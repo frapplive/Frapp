@@ -90,6 +90,14 @@ describe('SupabaseAskHistoryRepository — tenant scope', () => {
     ).resolves.toBeNull();
   });
 
+  it('treats a chat last opened exactly at the cutoff as gone', async () => {
+    const cutoff = new Date(OPENED);
+    await expect(
+      repo.findConversation('chat-a', OWNER_A, cutoff),
+    ).resolves.toBeNull();
+    await expect(repo.listConversations(OWNER_A, cutoff)).resolves.toEqual([]);
+  });
+
   it('listConversations lists only the chapter’s chats', async () => {
     const listed = await harness.expectTenantScoped(CHAPTER_A, () =>
       repo.listConversations(OWNER_A, before),
@@ -165,7 +173,7 @@ describe('SupabaseAskHistoryRepository — tenant scope', () => {
   });
 
   it('findTurnsReadingAuthor finds the author’s turns in every chapter', async () => {
-    const turns = await repo.findTurnsReadingAuthor('author');
+    const turns = await repo.findTurnsReadingAuthor('author', 100);
     expect(turns.map((turn) => turn.chapter_id).sort()).toEqual(
       [CHAPTER_A, CHAPTER_B].sort(),
     );

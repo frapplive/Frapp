@@ -135,7 +135,7 @@ describeIntegration('Ask History storage', () => {
     const turns = await repo.listTurns(chat!.id);
     expect(turns.map((turn) => turn.position)).toEqual([0, 1, 2]);
 
-    const reading = await repo.findTurnsReadingAuthor(author);
+    const reading = await repo.findTurnsReadingAuthor(author, 100);
     expect(reading.map((turn) => turn.position).sort()).toEqual([0, 2]);
 
     // The sweep's page skips the turn that read nobody.
@@ -146,7 +146,7 @@ describeIntegration('Ask History storage', () => {
 
     await repo.replaceTurn(turns[0].id, SEALED, []);
     expect(
-      (await repo.findTurnsReadingAuthor(author)).map((t) => t.id),
+      (await repo.findTurnsReadingAuthor(author, 100)).map((t) => t.id),
     ).toEqual([turns[2].id]);
   });
 

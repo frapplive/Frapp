@@ -30,7 +30,12 @@ export const ASK_HISTORY_RENAME_MAX_LENGTH = 80;
 export function askHistoryTitle(question: string): string {
   const line = question.replace(/\s+/g, " ").trim();
   if (line.length <= ASK_HISTORY_TITLE_MAX_LENGTH) return line;
-  const cut = line.slice(0, ASK_HISTORY_TITLE_MAX_LENGTH - 1);
+  // Cut by characters, not UTF-16 units, so an emoji is never split in half.
+  let cut = "";
+  for (const char of line) {
+    if (cut.length + char.length > ASK_HISTORY_TITLE_MAX_LENGTH - 1) break;
+    cut += char;
+  }
   const space = cut.lastIndexOf(" ");
   // A first word longer than half the limit is cut where it stands.
   const head =

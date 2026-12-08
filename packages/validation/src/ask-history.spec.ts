@@ -30,6 +30,15 @@ describe("askHistoryTitle", () => {
   });
 });
 
+describe("askHistoryTitle and emoji", () => {
+  it("never splits an emoji in half", () => {
+    const title = askHistoryTitle("x" + "😀".repeat(80));
+    expect(title.endsWith("…")).toBe(true);
+    expect(/[\uD800-\uDBFF]…$/.test(title)).toBe(false);
+    expect(title.length).toBeLessThanOrEqual(ASK_HISTORY_TITLE_MAX_LENGTH);
+  });
+});
+
 describe("the conversation event", () => {
   it("parses, and a reader that predates it would skip an unknown type", () => {
     const frame = { v: 1, type: "conversation", id: "c", title: "T" };

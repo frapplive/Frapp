@@ -153,8 +153,8 @@ function memoryStore() {
       dropWhere(
         (row) => new Date(row.last_opened_at).getTime() > cutoff.getTime(),
       ),
-    findTurnsReadingAuthor: async (author) =>
-      turns.filter((t) => t.chat_author_ids.includes(author)),
+    findTurnsReadingAuthor: async (author, limit) =>
+      turns.filter((t) => t.chat_author_ids.includes(author)).slice(0, limit),
     listTurnsReadingChat: async (after, limit) =>
       turns
         .filter((t) => t.chat_author_ids.length > 0)
@@ -340,6 +340,26 @@ describe('AskHistoryService', () => {
       expect(await saveAnswer(ME)).toBeNull();
       expect(memory.conversations).toHaveLength(0);
       expect(memory.turns).toHaveLength(0);
+    });
+
+    it('starts a new chat when the one named no longer opens (its key retired)', async () => {
+      const { saveAnswer, memory } = build();
+      const first = await saveAnswer(ME);
+      memory.conversations[0].sealed_title = 'v1.gone.n.t.c';
+      const next = await saveAnswer(ME, { conversationId: first!.id });
+      expect(next).not.toBeNull();
+      expect(next!.id).not.toBe(first!.id);
+    });
+
+    it('takes out an author who said No while the answer was written', async () => {
+      const { saveAnswer, consent, service } = build();
+      consent.chatAuthorsWhoSaidYes.mockImplementation(
+        async (_chapter: string, authors: readonly string[]) =>
+          new Set(authors.filter((author) => author !== 'user-2')),
+      );
+      const saved = await saveAnswer(ME, { authors: ['user-2', 'user-3'] });
+      const chat = await service.read(saved!.id, ME, NOW);
+      expect(chat.turns[0].removed).toBe(true);
     });
 
     it('never throws: a save that fails is reported and the turn goes on', async () => {
@@ -542,6 +562,30 @@ describe('AskHistoryService', () => {
       );
       // Taken out once: the turn no longer holds anyone.
       expect((await service.sweep(NOW)).takenOut).toBe(0);
+    });
+
+    it('leaves a turn alone on a server with no key, rather than deleting it', async () => {
+      const { saveAnswer, service, memory } = build();
+      await saveAnswer(ME, { authors: ['user-2'] });
+      delete process.env.AI_STORED_TEXT_KEY;
+      await service.sweep(NOW);
+      expect(memory.turns).toHaveLength(1);
+      expect(memory.turns[0].chat_author_ids).toEqual(['user-2']);
+    });
+
+    it('takes out every turn that read the author, past one page', async () => {
+      const { saveAnswer, sayNo, memory } = build();
+      const first = await saveAnswer(ME, { authors: ['user-2'] });
+      for (let i = 0; i < 501; i += 1) {
+        await saveAnswer(ME, {
+          conversationId: first!.id,
+          authors: ['user-2'],
+        });
+      }
+      await sayNo('user-2');
+      expect(
+        memory.turns.filter((turn) => turn.chat_author_ids.length > 0),
+      ).toEqual([]);
     });
 
     it('deletes a turn whose text can no longer be opened, since it cannot be edited', async () => {

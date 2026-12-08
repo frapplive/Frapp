@@ -244,7 +244,7 @@ export class AskController {
         // History is Ask's own: a question asked in a channel is answered
         // there and never saved (#7363).
         ...(dto.door !== 'chat_private' &&
-        (dto.save_history === true || dto.conversation_id !== undefined)
+        (dto.save_history === true || typeof dto.conversation_id === 'string')
           ? { save: { conversationId: dto.conversation_id ?? null } }
           : {}),
         signal: abort.signal,

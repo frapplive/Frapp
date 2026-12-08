@@ -1312,6 +1312,7 @@ Activity draws one card under Now (under the week card until #5779 replaced it w
 ## Stored AI text
 
 Frapp does not keep the text of prompts or answers, with six exceptions.
+_(Changed in #7363 by shawnatomklein-eng, 2026-12-08: five became six with Ask History, from Paul's picks on #4704; pending Paul's review of that PR.)_
 
 | Exception                                                          | What is kept                                                                            | Who reads it                                                                                                      | How long                                                      |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -1348,7 +1349,8 @@ Frapp does not keep the text of prompts or answers, with six exceptions.
   Each kept answer remembers whose channel messages the model was given, cited or not, and is taken out when one of them stops sharing with AI ([Chat as a source](#chat-as-a-source)): at once on their No, and within the hour for any other change (a new sheet version, a deleted account, the chapter's chat switch turned off), by the same sweep.
   The question stays; the answer's words, quotes and chat chips go, and the member reads "This answer used messages that are no longer available to Frapp." in its place.
   The consent version did not move for it (Paul, 2026-11-16: storing text in Frapp is not a new provider or a new kind of data sent to one).
-  Meet Frapp Intelligence says "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time." (`FRAPP_AI_COPY.history`, drawn by the screen that first saves chats), and the privacy page names it.
+  The sentence Paul approved for Meet Frapp Intelligence, "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time.", is `FRAPP_AI_COPY.history`; no screen draws it yet, and the first client that sends `save_history` (3E4) draws it in the same change. The privacy page names History.
+  A kept answer is checked against chat consent, and not yet against what the member can still open: an answer from a channel, minutes or a document they have since lost, from a message since deleted or from a member they have since blocked stays in their chat. Whether a read should check again is open in #7425, which 3E4 waits on.
   [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md) says why the team has no reader for it.
 - The diagnostics window exists for the beta only, and only on Ask.
   While it is on, Ask shows a line saying answers are being saved.

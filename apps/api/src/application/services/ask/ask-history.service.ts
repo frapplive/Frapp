@@ -195,14 +195,16 @@ export class AskHistoryService implements OnModuleInit {
               owner,
               askHistoryCutoff(now),
             );
-      let title: string;
-      if (conversation) {
-        title = openAiText(
-          ring,
-          conversation.sealed_title,
-          askHistoryTitleContext(owner.userId),
-        );
-      } else {
+      let title: string | null = conversation
+        ? this.openTitle(conversation)
+        : null;
+      if (conversation && title === null) {
+        // A chat whose name no longer opens (its key retired) no longer
+        // lists or opens either: the turn starts a new one, as for a chat
+        // that is gone.
+        conversation = null;
+      }
+      if (!conversation || title === null) {
         // Asked in a chat deleted or swept since (on another device, say):
         // the turn starts a new one.
         const member = await this.members.findByUserAndChapter(
@@ -247,6 +249,17 @@ export class AskHistoryService implements OnModuleInit {
       if (!(await this.stillAgrees(owner.userId))) {
         await this.store.deleteConversationsByUser(owner.userId);
         return null;
+      }
+      // Likewise an author whose messages it read and who said No while it
+      // was written: their listener ran before this turn existed.
+      if (input.chatAuthorIds.length > 0) {
+        const yes = await this.consent.chatAuthorsWhoSaidYes(
+          owner.chapterId,
+          input.chatAuthorIds,
+        );
+        for (const author of input.chatAuthorIds) {
+          if (!yes.has(author)) await this.takeOutAuthor(author);
+        }
       }
       return { id: conversation.id, title };
     } catch (error) {
@@ -369,6 +382,7 @@ export class AskHistoryService implements OnModuleInit {
    */
   private async reconcileAuthors(): Promise<number> {
     let takenOutCount = 0;
+    let failed = 0;
     let after: string | null = null;
     for (;;) {
       const page = await this.store.listTurnsReadingChat(after, SWEEP_PAGE);
@@ -381,29 +395,55 @@ export class AskHistoryService implements OnModuleInit {
         byChapter.set(turn.chapter_id, turns);
       }
       for (const [chapterId, turns] of byChapter) {
-        const yes = await this.consent.chatAuthorsWhoSaidYes(chapterId, [
-          ...new Set(turns.flatMap((turn) => turn.chat_author_ids)),
-        ]);
-        for (const turn of turns) {
-          if (turn.chat_author_ids.every((author) => yes.has(author))) {
-            continue;
+        try {
+          const yes = await this.consent.chatAuthorsWhoSaidYes(chapterId, [
+            ...new Set(turns.flatMap((turn) => turn.chat_author_ids)),
+          ]);
+          for (const turn of turns) {
+            if (turn.chat_author_ids.every((author) => yes.has(author))) {
+              continue;
+            }
+            const full = await this.store.findTurn(turn.id);
+            if (full && (await this.takeOut(full))) takenOutCount += 1;
           }
-          const full = await this.store.findTurn(turn.id);
-          if (full) {
-            await this.takeOut(full);
-            takenOutCount += 1;
-          }
+        } catch (error) {
+          // One chapter's failure must not stop the others' take-out; the
+          // sweep says so once every chapter has had its turn.
+          failed += 1;
+          reportCaughtFailure(this.logger, {
+            level: 'warning',
+            site: 'ask-history-reconcile',
+            message: 'Ask History: a chapter could not be reconciled',
+            error,
+          });
         }
       }
       if (page.length < SWEEP_PAGE) break;
+    }
+    if (failed > 0) {
+      throw new Error(
+        `Ask History reconcile failed for ${failed} chapter page(s); ${takenOutCount} answers taken out`,
+      );
     }
     return takenOutCount;
   }
 
   /** Takes this author's words out of every turn that read them. */
   private async takeOutAuthor(authorId: string): Promise<void> {
-    for (const turn of await this.store.findTurnsReadingAuthor(authorId)) {
-      await this.takeOut(turn);
+    // Each pass takes out what it read, which clears those turns' authors,
+    // so the next pass reads the next page. A pass that changed nothing
+    // (every turn left as it was) stops, so a fault can't loop forever.
+    for (;;) {
+      const turns = await this.store.findTurnsReadingAuthor(
+        authorId,
+        SWEEP_PAGE,
+      );
+      if (turns.length === 0) return;
+      let changed = 0;
+      for (const turn of turns) {
+        if (await this.takeOut(turn)) changed += 1;
+      }
+      if (changed === 0 || turns.length < SWEEP_PAGE) return;
     }
   }
 
@@ -413,42 +453,66 @@ export class AskHistoryService implements OnModuleInit {
    * whose text can no longer be opened (its key retired) is deleted, since
    * it can't be edited.
    */
-  private async takeOut(turn: AskConversationTurnRow): Promise<void> {
+  private async takeOut(turn: AskConversationTurnRow): Promise<boolean> {
     const ring = aiStoredTextKeyRing();
+    if (ring === null) {
+      // This server holds no key, so it can't edit the turn. Leave it for one
+      // that does (reads here can't open it either) and say so.
+      reportCaughtFailure(this.logger, {
+        level: 'warning',
+        site: 'ask-history-take-out',
+        message:
+          'Ask History: an answer to take out was left, with no key to edit it',
+        error: new Error('AI_STORED_TEXT_KEY is not set'),
+      });
+      return false;
+    }
     const context = askHistoryTurnContext(turn.user_id);
     let record: AskHistoryTurnRecord;
     try {
       record = JSON.parse(
         openAiText(ring, turn.sealed, context),
       ) as AskHistoryTurnRecord;
-    } catch {
+    } catch (error) {
+      // Sealed with a key this server no longer holds: it can't be edited,
+      // and its owner can't open it either, so it goes.
+      this.cannotOpen(error);
       await this.store.deleteTurn(turn.id);
-      return;
+      return true;
     }
     await this.store.replaceTurn(
       turn.id,
       sealAiText(ring, JSON.stringify(takenOut(record)), context),
       [],
     );
+    return true;
   }
 
-  private summary(row: AskConversationRow): AskConversationSummary | null {
+  /** A chat's name, or null when it no longer opens. */
+  private openTitle(row: AskConversationRow): string | null {
     try {
-      return {
-        id: row.id,
-        title: openAiText(
-          aiStoredTextKeyRing(),
-          row.sealed_title,
-          askHistoryTitleContext(row.user_id),
-        ),
-        created_at: row.created_at,
-        updated_at: row.updated_at,
-        last_opened_at: row.last_opened_at,
-      };
+      return openAiText(
+        aiStoredTextKeyRing(),
+        row.sealed_title,
+        askHistoryTitleContext(row.user_id),
+      );
     } catch (error) {
       this.cannotOpen(error);
       return null;
     }
+  }
+
+  private summary(row: AskConversationRow): AskConversationSummary | null {
+    const title = this.openTitle(row);
+    return title === null
+      ? null
+      : {
+          id: row.id,
+          title,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          last_opened_at: row.last_opened_at,
+        };
   }
 
   private turn(row: AskConversationTurnRow): AskConversationTurn | null {

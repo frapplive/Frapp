@@ -228,11 +228,14 @@ export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
 
   async findTurnsReadingAuthor(
     authorId: string,
+    limit: number,
   ): Promise<AskConversationTurnRow[]> {
     const { data, error } = await this.supabase
       .from('ai_ask_conversation_turns')
       .select(TURN_SELECT)
-      .contains('chat_author_ids', [authorId]);
+      .contains('chat_author_ids', [authorId])
+      .order('id', { ascending: true })
+      .limit(limit);
     if (error) throw new SupabaseQueryError(error);
     return data ?? [];
   }

@@ -85,8 +85,15 @@ export interface IAskHistoryRepository {
   /** Deletes every chat last opened before `cutoff`. Returns how many. */
   deleteConversationsOpenedBefore(cutoff: Date): Promise<number>;
 
-  /** Every turn, in any chapter, whose answer read this author's messages. */
-  findTurnsReadingAuthor(authorId: string): Promise<AskConversationTurnRow[]>;
+  /**
+   * Up to `limit` turns, in any chapter, whose answer read this author's
+   * messages. Taking one out clears its authors, so a caller pages by
+   * asking again.
+   */
+  findTurnsReadingAuthor(
+    authorId: string,
+    limit: number,
+  ): Promise<AskConversationTurnRow[]>;
 
   /**
    * One page of turns that read anyone's messages, by id after `afterId`,
