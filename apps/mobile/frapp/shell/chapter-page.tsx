@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { useListChapters } from "@repo/hooks";
+import {
+  chapterSettingsPages,
+  useListChapters,
+  useSettingsPages,
+} from "@repo/hooks";
 import {
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -75,7 +79,9 @@ export function ChapterPage() {
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   const pagePlaces = PAGE_PLACES.filter((place) => places.includes(place));
-  const settings = places.includes("chapterSettings");
+  // Chapter settings for someone who can change something there: the
+  // Settings lists' own rule (3F, #6456), as web's chapter button reads it.
+  const settings = chapterSettingsPages(useSettingsPages().pages).length > 0;
   const several = memberships.length > 1;
 
   const pick = (id: string) => {

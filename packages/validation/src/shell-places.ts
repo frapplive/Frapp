@@ -81,9 +81,11 @@ export type ShellAccess = {
 /**
  * Whether a member may open Chapter settings: they hold something one of
  * its pages needs. The phone's rule today (`chapterSettingsAccess`): the
- * chapter's own configuration, its roles, or making a channel. Settings'
- * own stage (3F, #6456) rebuilds those pages as seven and owns making this
- * exact for them.
+ * chapter's own configuration, its roles, or making a channel. The exact
+ * rule, a Chapter page holding a setting they can change, is the Settings
+ * window's (`settingsPagesFor` in `@repo/hooks`, 3F, #6456), which reads the
+ * settings index this package can't; the chapter's door on both apps reads
+ * that one. This stays the shell's cheap first guess.
  */
 export function mayOpenChapterSettings(
   permissions: readonly string[] | null | undefined,
@@ -172,6 +174,7 @@ export const SEARCH_WORDS = {
   messages: "Messages",
   people: "People",
   events: "Events",
+  settings: "Settings",
   recent: "Recent",
   unread: "Unread",
   failed: "Search didn't finish",

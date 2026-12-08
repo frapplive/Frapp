@@ -8,10 +8,14 @@ import {
   buildFindResults,
   jumpModeOf,
   rankChannelMatches,
+  searchSettings,
+  settingEntryById,
+  settingHomeHint,
   useChannelJump,
   useCurrentUser,
   useDebouncedValue,
   useSearch,
+  useSettingsPages,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -29,6 +33,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
+import { openSetting } from "@/lib/settings/settings-search";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
 import { SearchField } from "../ui/field";
@@ -49,6 +54,7 @@ const KINDS: readonly {
   symbol: SymbolName;
 }[] = [
   { group: "Channels", label: SEARCH_WORDS.channels, symbol: "channel" },
+  { group: "Settings", label: SEARCH_WORDS.settings, symbol: "settings" },
   { group: "Messages", label: SEARCH_WORDS.messages, symbol: "chat" },
   { group: "Members", label: SEARCH_WORDS.people, symbol: "profile" },
   { group: "Events", label: SEARCH_WORDS.events, symbol: "event" },
@@ -112,7 +118,9 @@ export function SearchScreen() {
 
   const hasCalendar = hasShellPlace("calendar", access);
   const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>(["Settings", "Backwork"]);
+    const hidden = new Set<FindGroup>(["Backwork"]);
+    // A council's few settings are on the web, with no search (#5933).
+    if (council) hidden.add("Settings");
     if (!searches) {
       hidden.add("Members");
       hidden.add("Messages");
@@ -121,8 +129,22 @@ export function SearchScreen() {
       hidden.add("Events");
     }
     return hidden;
-  }, [searches, hasCalendar]);
+  }, [searches, hasCalendar, council]);
   const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
+
+  // Settings are found with no wait for the server, by the Settings lists'
+  // own index and rule (3F, #6456), named by where they live there.
+  const settingsContext = useSettingsPages().context;
+  const settings = useMemo(
+    () =>
+      mode === null && !hiddenGroups.has("Settings")
+        ? searchSettings(letters, {
+            ...settingsContext,
+            platform: "phone",
+          }).map((match) => ({ ...match, hint: settingHomeHint(match.entry) }))
+        : [],
+    [mode, letters, settingsContext, hiddenGroups],
+  );
 
   const results = useMemo<FindResult[]>(
     () =>
@@ -132,10 +154,20 @@ export function SearchScreen() {
             filter,
             channels: jump.channels,
             payload: running ? search.data?.payload : undefined,
+            settings,
             hiddenGroups,
           })
         : [],
-    [mode, letters, filter, jump.channels, running, search.data, hiddenGroups],
+    [
+      mode,
+      letters,
+      filter,
+      jump.channels,
+      running,
+      search.data,
+      settings,
+      hiddenGroups,
+    ],
   );
   const lettersMatches = useMemo(
     () =>
@@ -150,9 +182,14 @@ export function SearchScreen() {
   const openChat = () => open(TABS.chat.path);
   const openResult = (result: FindResult) => {
     const target = result.target;
-    if (target.type === "channel" || target.type === "message") openChat();
-    else if (target.type === "member") router.replace(PLACE_PATHS.directory);
-    else if (target.type === "event") open(PLACE_PATHS.calendar);
+    if (target.type === "setting") {
+      const entry = settingEntryById(target.settingId);
+      if (entry) openSetting(router, entry, { chapterFeatures: !council });
+    } else if (target.type === "channel" || target.type === "message") {
+      openChat();
+    } else if (target.type === "member") {
+      router.replace(PLACE_PATHS.directory);
+    } else if (target.type === "event") open(PLACE_PATHS.calendar);
   };
 
   const mayAsk = !council && can("ai:use", permissions);

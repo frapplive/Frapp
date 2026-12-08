@@ -395,6 +395,14 @@ describe("leaving the preview", () => {
     expect(currentAppPathFor("/x/settings/appearance")).toBe("/preferences");
     expect(currentAppPathFor("/settings/appearance")).toBe("/preferences");
     expect(currentAppPathFor("/x/settings")).toBe("/settings");
+    // Settings' window (#6456): User's pages land on today's own settings,
+    // Chapter's on today's Chapter settings.
+    expect(currentAppPathFor("/x/settings/notifications")).toBe("/preferences");
+    expect(currentAppPathFor("/x/settings/chapter")).toBe("/settings");
+    expect(currentAppPathFor("/settings/chapter/points")).toBe("/settings");
+    expect(currentAppPathFor("/x/settings/chapter/points/more")).toBe(
+      "/settings/chapter/points/more",
+    );
     // A name every object has is not a page.
     expect(currentAppPathFor("/constructor")).toBe("/constructor");
   });

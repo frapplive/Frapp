@@ -101,6 +101,8 @@ export const SHELL_PATHS = {
   notifications: "/x/notifications",
   ask: "/x/ask",
   settings: "/x/settings",
+  /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
+  settingsPage: "/x/settings-page",
   /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
   appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
@@ -288,4 +290,12 @@ export function plusSheetActions<T extends string>(
   available: readonly T[],
 ): T[] {
   return available.filter((key) => key !== "hostCheckIn");
+}
+
+/**
+ * One page of the phone's two Settings lists (3F, #6456),
+ * `/x/settings-page?page=<id>`: the same nineteen pages as web's window.
+ */
+export function settingsPageRoute(page: { id: string }): string {
+  return `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
 }

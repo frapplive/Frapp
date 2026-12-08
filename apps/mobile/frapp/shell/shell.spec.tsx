@@ -26,20 +26,35 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", () => ({
-  useChapterAccent: () => null,
-  useCurrentChapter: () => ({ data: state.chapter }),
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-  useListChapters: () => ({ data: state.memberships }),
-  useNotifications: () => ({ data: state.notifications }),
-  useCurrentUser: () => ({
-    data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
-  }),
-  useOwnAvatarTint: () => null,
-  updateUserSettingsMutationKey: ["settings", "update-user-settings"],
-  useUserSettings: () => ({ data: { shape: state.shape } }),
-  useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
-}));
+vi.mock("@repo/hooks", async () => {
+  const pages = await vi.importActual<
+    typeof import("@repo/hooks/settings-pages")
+  >("@repo/hooks/settings-pages");
+  return {
+    chapterSettingsPages: pages.chapterSettingsPages,
+    // The Settings lists' rule, read from this spec's permissions (#6456).
+    useSettingsPages: () => {
+      const context = {
+        permissions: state.permissions,
+        aiAvailable: true,
+        isModuleEnabled: () => true,
+      };
+      return { pages: pages.settingsPagesFor(context), context };
+    },
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: state.chapter }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useListChapters: () => ({ data: state.memberships }),
+    useNotifications: () => ({ data: state.notifications }),
+    useCurrentUser: () => ({
+      data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+    }),
+    useOwnAvatarTint: () => null,
+    updateUserSettingsMutationKey: ["settings", "update-user-settings"],
+    useUserSettings: () => ({ data: { shape: state.shape } }),
+    useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
+  };
+});
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useIsMutating: () => 0,

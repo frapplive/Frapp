@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { NEW_ADDRESS_ROUTES, NEW_FRAPP_ROUTES } from "../preview.js";
+import { NEW_FRAPP_ROUTES } from "../preview.js";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,
@@ -124,12 +124,14 @@ describe("the window's form", () => {
 describe("the shell's pages", () => {
   it("serves every page it names, and names every page it serves", () => {
     // The gallery is the one new route that is not a page of the app.
-    // A page under another (`/settings/appearance`) is served by the route
-    // above it, so it has no entry of its own in the routing's list.
-    const under = Object.keys(NEW_ADDRESS_ROUTES);
+    // A page under another (`/settings/appearance`, the Settings window's
+    // pages) is served by the route above it, so it has no entry of its
+    // own in the routing's list.
+    const under = (path: string) =>
+      NEW_FRAPP_ROUTES.some((route) => path.startsWith(`${route}/`));
     expect(
       SHELL_PAGES.map((page) => page.path)
-        .filter((path) => !under.includes(path))
+        .filter((path) => !under(path))
         .sort(),
     ).toEqual(NEW_FRAPP_ROUTES.filter((route) => route !== "/gallery").sort());
   });
@@ -198,8 +200,15 @@ describe("a council's space", () => {
     };
     const drawn = SHELL_PLACES.filter((place) => hasShellPlace(place, access));
     expect(drawn.length).toBeGreaterThan(0);
+    // The gate lets a council through to a route and everything under it.
     for (const place of drawn) {
-      expect(COUNCIL_ROUTES).toContain(PLACE_PATHS[place]);
+      const path = PLACE_PATHS[place];
+      expect(
+        COUNCIL_ROUTES.some(
+          (route) => path === route || path.startsWith(`${route}/`),
+        ),
+        path,
+      ).toBe(true);
     }
   });
 

@@ -3,16 +3,15 @@
 import { ArrowLeftRight, ChevronDown, Settings2 } from "lucide-react";
 import { useMemo } from "react";
 import {
+  chapterSettingsPages,
   useAccessibleChapters,
   useCurrentChapter,
-  useMyPermissions,
+  useSettingsPages,
 } from "@repo/hooks";
 import {
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
-  hasShellPlace,
-  isTenantKind,
 } from "@repo/validation";
 import { useSelectChapter } from "@/lib/auth/select-chapter";
 import { cn } from "../ui/cn";
@@ -95,12 +94,11 @@ export function ChapterButton({
         name?: string;
         logo_url?: string | null;
         branding?: Record<string, unknown>;
-        enabled_modules?: Record<string, boolean>;
-        kind?: unknown;
       }
     | undefined;
-  const permissions = useMyPermissions().data?.permissions as
-    string[] | undefined;
+  // Chapter settings for someone who can change something there: the
+  // window's own rule (3F, #6456), so the door never opens on an empty group.
+  const { pages } = useSettingsPages();
   const memberships = useAccessibleChapters().data;
   const selectChapter = useSelectChapter();
 
@@ -118,11 +116,7 @@ export function ChapterButton({
   );
 
   const entries = chapterMenuEntries({
-    mayOpenSettings: hasShellPlace("chapterSettings", {
-      permissions,
-      enabledModules: chapter?.enabled_modules,
-      kind: isTenantKind(chapter?.kind) ? chapter.kind : undefined,
-    }),
+    mayOpenSettings: chapterSettingsPages(pages).length > 0,
     others,
     onOpenSettings,
     onSwitch: (chapterId) => {

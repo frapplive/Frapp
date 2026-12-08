@@ -53,18 +53,20 @@ export const PLACE_PATHS = {
   resources: "/documents",
   directory: "/members",
   recruitment: "/rush",
-  chapterSettings: "/settings",
+  // The Settings window at Chapter (3F, #6456): the chapter's name opens it.
+  chapterSettings: "/settings/chapter",
 } as const satisfies Record<ShellPlace, string>;
 
 /**
  * Where the pages that are none of the member's places open: the ones a
- * menu or a button leads to. Settings shares its address with Chapter
- * settings, as today: one page holds both until Settings' stage (3F, #6456).
+ * menu or a button leads to. Settings is one window with two doors (3F,
+ * #6456): your menu opens it at User (`settings`), the chapter's name at
+ * Chapter (`PLACE_PATHS.chapterSettings`).
  */
 export const PAGE_PATHS = {
   ask: "/ask",
   profile: "/profile",
-  settings: PLACE_PATHS.chapterSettings,
+  settings: "/settings",
   /**
    * A page of Settings with an address of its own (#6720): your menu opens
    * it until Settings' window is built and holds it (#6456).
@@ -116,6 +118,26 @@ export const SHELL_PAGES: readonly ShellPage[] = [
   {
     path: PAGE_PATHS.settings,
     title: SHELL_WORDS.settings,
+    row: null,
+    closes: true,
+  },
+  // The window's pages, by their route: a page of either group is named in
+  // the window's own list (`settings-pages.ts` in `@repo/hooks`).
+  {
+    path: "/settings/[page]",
+    title: SHELL_WORDS.settings,
+    row: null,
+    closes: true,
+  },
+  {
+    path: PLACE_PATHS.chapterSettings,
+    title: SHELL_PLACE_NAMES.chapterSettings,
+    row: null,
+    closes: true,
+  },
+  {
+    path: "/settings/chapter/[page]",
+    title: SHELL_PLACE_NAMES.chapterSettings,
     row: null,
     closes: true,
   },

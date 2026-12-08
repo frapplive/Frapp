@@ -73,7 +73,28 @@ export const PREVIEW_ONLY_ROUTES = Object.freeze(["/gallery"]);
  */
 export const NEW_ADDRESS_ROUTES = Object.freeze({
   "/settings/appearance": "/preferences",
+  // Settings' window (3F, #6456): User's pages under `/settings/<page>`,
+  // today's at `/preferences`, and Chapter's under `/settings/chapter`,
+  // today's Chapter settings at `/settings`. A `:page` is one segment, as
+  // in a Next.js redirect, and the order matters: the first that fits wins,
+  // so `/settings/chapter` comes before `/settings/:page`.
+  "/settings/chapter": "/settings",
+  "/settings/chapter/:page": "/settings",
+  "/settings/:page": "/preferences",
 });
+
+/** Whether an address fits a `NEW_ADDRESS_ROUTES` key, `:name` being one segment. */
+function fitsAddress(pattern, address) {
+  const want = pattern.split("/");
+  const have = address.split("/");
+  return (
+    want.length === have.length &&
+    want.every(
+      (part, index) =>
+        part === have[index] || (part.startsWith(":") && have[index] !== ""),
+    )
+  );
+}
 
 /**
  * Addresses something outside the page sends a member back to, which only
@@ -254,7 +275,10 @@ export function realPathFor(pathname) {
  */
 export function currentAppPathFor(pathname) {
   const real = realPathFor(pathname);
-  if (Object.hasOwn(NEW_ADDRESS_ROUTES, real)) return NEW_ADDRESS_ROUTES[real];
+  const address = Object.keys(NEW_ADDRESS_ROUTES).find((pattern) =>
+    fitsAddress(pattern, real),
+  );
+  if (address) return NEW_ADDRESS_ROUTES[address];
   const previewOnly = PREVIEW_ONLY_ROUTES.some(
     (route) => real === route || real.startsWith(`${route}/`),
   );
