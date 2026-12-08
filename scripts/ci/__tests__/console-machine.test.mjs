@@ -115,7 +115,7 @@ describe("the service", () => {
     assert.deepEqual(unit.filter((line) => /^(EnvironmentFile|LoadCredential|SetCredential)/.test(line)), []);
     assert.deepEqual(
       unit.filter((line) => line.startsWith("Environment=")),
-      ["Environment=NODE_ENV=production", "Environment=PORT=8080", "Environment=CONSOLE_CLAUDE_CLI=/opt/console/claude-cli/node_modules/@anthropic-ai/claude-code/cli.js"],
+      ["Environment=NODE_ENV=production", "Environment=PORT=8080", "Environment=CONSOLE_CLAUDE_CLI=/opt/console/claude-cli/claude"],
     );
   });
 
@@ -125,6 +125,7 @@ describe("the service", () => {
     assert.deepEqual(unit.filter((line) => line.startsWith("ReadWritePaths=")), []);
     const script = read("scripts/gcp/console-machine.sh");
     assert.match(script, /^CLAUDE_CLI_VERSION="\d+\.\d+\.\d+"$/m, "the CLI is pinned to one version");
+    assert.match(script, /^CLAUDE_CLI_SHA256="[0-9a-f]{64}"$/m, "and to the hash of its download");
   });
 
   it("runs the release `current` points at, with the Node the script installs", () => {

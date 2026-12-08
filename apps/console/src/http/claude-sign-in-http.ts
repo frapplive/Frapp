@@ -7,7 +7,8 @@
  * after the check, its scopes and the meter's limits.
  *
  * This is the proof the meter is built on. The Connect usage step on each
- * account's row (#7467 step 2) replaces this page.
+ * account's row (#7467 step 2) replaces this page, with the console's usual
+ * frame, notices and a way to remove a stored sign-in; this page has none.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -55,18 +56,18 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
     const rows = accounts.map((account) => {
       const said = shown.get(key(account));
       const hidden = `<input type="hidden" name="github_id" value="${account.githubId}"><input type="hidden" name="label" value="${escapeHtml(account.label)}">`;
-      const begin = post(session, `${CLAUDE_SIGN_IN_PATH}/begin`, `${hidden}<button class="btn gh sm" type="submit">Sign in</button>`, " data-once");
-      const check = post(session, `${CLAUDE_SIGN_IN_PATH}/check`, `${hidden}<button class="btn gh sm" type="submit">Check</button>`, " data-once");
+      const begin = post(session, `${CLAUDE_SIGN_IN_PATH}/begin`, `${hidden}<button class="btn gh sm" type="submit">Sign in</button>`);
+      const check = post(session, `${CLAUDE_SIGN_IN_PATH}/check`, `${hidden}<button class="btn gh sm" type="submit">Check</button>`);
       const code = said?.link
         ? `<p><a href="${escapeHtml(said.link)}" target="_blank" rel="noopener noreferrer">Open the claude.ai sign-in</a>, sign in as this account, then paste the code it shows.</p>` +
-          post(session, `${CLAUDE_SIGN_IN_PATH}/finish`, `${hidden}<input name="code" required autocomplete="off" aria-label="Code"><button class="btn sm" type="submit">Finish</button>`, " data-once")
+          post(session, `${CLAUDE_SIGN_IN_PATH}/finish`, `${hidden}<input name="code" required autocomplete="off" aria-label="Code"><button class="btn sm" type="submit">Finish</button>`)
         : "";
       const facts = said?.check ? `<ul>${checkLines(said.check).map((line) => `<li>${escapeHtml(line)}</li>`).join("")}</ul>` : "";
       const problem = said?.problem ? `<p class="mu">${escapeHtml(said.problem)}</p>` : "";
       return `<section><h2>${escapeHtml(account.label)}</h2><div>${begin}${check}</div>${code}${facts}${problem}</section>`;
     });
     const missing = host.cli.installed() ? "" : `<p class="mu">The Claude CLI is not on this machine yet: run the machine script again.</p>`;
-    return door("Claude sign-in", `${missing}${rows.join("") || `<p class="mu">No account has a start address.</p>`}<a class="btn gh" href="/settings">Back to Settings</a>`);
+    return door("Claude sign-in", `${missing}${rows.join("") || `<p class="mu">No Claude account is connected.</p>`}<a class="btn gh" href="/settings">Back to Settings</a>`);
   };
 
   return {
@@ -95,8 +96,9 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
           shown.set(key(account), { link: await host.cli.begin(account), at });
         } else if (step === "finish") {
           await host.cli.finish(account, form.get("code") ?? "");
-          shown.set(key(account), { check: await host.cli.check(account), at });
+          // Recorded once the CLI has the sign-in, whatever the check after it finds.
           await audit(host.db, "claude_signed_in", { githubId: session.githubId, login: session.login }, { account: account.label });
+          shown.set(key(account), { check: await host.cli.check(account), at });
         } else if (step === "check") {
           shown.set(key(account), { check: await host.cli.check(account), at });
         } else return false;

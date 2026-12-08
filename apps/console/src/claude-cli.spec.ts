@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -10,7 +10,7 @@ import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, parseStatus, 
 
 // A stand-in for the official CLI, as it behaves without a terminal (tried on 2.1.339): `auth login` prints its link and
 // reads the code from standard input; `auth status --json` says who is signed in. A good code stores a sign-in.
-const FAKE = `
+const FAKE = `#!${process.execPath}
 const fs = require("node:fs");
 const path = require("node:path");
 const dir = process.env.CLAUDE_CONFIG_DIR;
@@ -26,13 +26,11 @@ if (a === "auth" && b === "login") {
     process.stdout.write("Login successful.");
   });
 } else if (a === "auth" && b === "status") {
+  // Whether the real one renews the token here is what step 0 checks on the machine; this one leaves it as it is.
   const signedIn = fs.existsSync(file);
-  if (signedIn) {
-    const stored = JSON.parse(fs.readFileSync(file, "utf8"));
-    stored.claudeAiOauth.expiresAt += 3600000;
-    fs.writeFileSync(file, JSON.stringify(stored));
-  }
+  process.stderr.write("(node:1) Warning: something on standard error\\n");
   process.stdout.write(JSON.stringify(signedIn ? { loggedIn: true, email: "admin@example.com", subscriptionType: "max" } : { loggedIn: false }));
+  if (!signedIn) process.exit(1);
 } else process.exit(2);
 `;
 
@@ -43,8 +41,8 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
   let cli: string;
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "claude-cli-"));
-    cli = join(home, "cli.cjs");
-    await writeFile(cli, FAKE);
+    cli = join(home, "claude");
+    await writeFile(cli, FAKE, { mode: 0o755 });
   });
   afterEach(() => rm(home, { recursive: true, force: true }));
 
@@ -58,7 +56,7 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
 
   it("signs an account in with the pasted code, then reads who it is, its token's expiry before and after, and the meter", async () => {
     const seen: { auth?: string; beta?: string }[] = [];
-    const claude = createCli({ node: process.execPath, cli, home }, meterFetch(seen));
+    const claude = createCli({ cli, home }, meterFetch(seen));
     const link = await claude.begin(ACCOUNT);
     expect(link).toBe("https://claude.ai/oauth/authorize?code=true&state=abc");
     await claude.finish(ACCOUNT, "  good-code \n");
@@ -66,7 +64,7 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     expect(check).toEqual({
       signedIn: { loggedIn: true, email: "admin@example.com", subscription: "max" },
       expiresBefore: new Date(1765300000000).toISOString(),
-      expiresAfter: new Date(1765303600000).toISOString(),
+      expiresAfter: new Date(1765300000000).toISOString(),
       scopes: ["user:inference", "user:profile"],
       meter: { limits: [{ kind: "session", percent: 40, resetsAt: "2026-12-08T22:50:00Z", model: null }, { kind: "weekly_scoped", percent: 39, resetsAt: null, model: "fable" }] },
     });
@@ -81,17 +79,19 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
   });
 
   it("says a refused code, and a code with no sign-in waiting, without storing anything", async () => {
-    const claude = createCli({ node: process.execPath, cli, home }, meterFetch([]));
+    const claude = createCli({ cli, home }, meterFetch([]));
     await expect(claude.finish(ACCOUNT, "good-code")).rejects.toThrow("No sign-in is waiting");
     await claude.begin(ACCOUNT);
     await expect(claude.finish(ACCOUNT, "bad-code")).rejects.toBeInstanceOf(CliProblem);
+    // The refused sign-in is over: a second Finish finds none waiting, and writes to no ended pipe.
+    await expect(claude.finish(ACCOUNT, "good-code")).rejects.toThrow("No sign-in is waiting");
     const check = await claude.check(ACCOUNT);
     expect(check.signedIn.loggedIn).toBe(false);
     expect(check.meter).toEqual({ problem: "No sign-in is stored for this account." });
   });
 
   it("says the meter's refusal as its status, and that the CLI is missing where the machine has none", async () => {
-    const claude = createCli({ node: process.execPath, cli, home }, (async () => new Response("no", { status: 403 })) as unknown as typeof fetch);
+    const claude = createCli({ cli, home }, (async () => new Response("no", { status: 403 })) as unknown as typeof fetch);
     await claude.begin(ACCOUNT);
     await claude.finish(ACCOUNT, "good-code");
     expect((await claude.check(ACCOUNT)).meter).toEqual({ problem: "The usage meter answered HTTP 403." });
@@ -102,8 +102,19 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
   });
 
   it("keeps account directories apart and to safe names", () => {
-    expect(configDir({ home: "/var/lib/console/claude" }, ACCOUNT)).toBe("/var/lib/console/claude/42-frapp-devs-admin");
-    expect(configDir({ home: "/h" }, { githubId: 7, label: "../../etc" })).toBe("/h/7-etc");
+    expect(configDir({ home: "/var/lib/console/claude" }, ACCOUNT)).toMatch(/^\/var\/lib\/console\/claude\/42-frapp-devs-admin-[0-9a-f]{8}$/);
+    expect(configDir({ home: "/h" }, { githubId: 7, label: "../../etc" })).toMatch(/^\/h\/7-etc-[0-9a-f]{8}$/);
+    // Two labels that read the same once made safe still get two directories.
+    expect(configDir({ home: "/h" }, { githubId: 7, label: "Max 1" })).not.toBe(configDir({ home: "/h" }, { githubId: 7, label: "max.1" }));
+  });
+
+  it("never passes on a stored sign-in it cannot read, which would quote the token", async () => {
+    const claude = createCli({ cli, home }, meterFetch([]));
+    await mkdir(configDir({ home }, ACCOUNT), { recursive: true });
+    await writeFile(join(configDir({ home }, ACCOUNT), ".credentials.json"), '{"claudeAiOauth":{"accessToken":"secret-tok');
+    const failed = await claude.check(ACCOUNT).then(() => null, (error: unknown) => error);
+    expect(failed).toBeInstanceOf(CliProblem);
+    expect(String((failed as Error).message)).not.toContain("secret");
   });
 
   it("reads only what it needs from the status and the meter", () => {
@@ -129,7 +140,7 @@ describe("the Claude sign-in page (#7467 step 0)", () => {
     expect(page.status).toBe(200);
     const text = await page.text();
     expect(text).toContain("The Claude CLI is not on this machine yet");
-    expect(text).toContain("No account has a start address.");
+    expect(text).toContain("No Claude account is connected.");
     // A press naming no connected account changes nothing and comes back to the page.
     const pressed = await owner.post(`${CLAUDE_SIGN_IN_PATH}/begin`, { csrf: await owner.csrf(), github_id: "1", label: "Nobody" });
     expect(pressed.status).toBe(303);

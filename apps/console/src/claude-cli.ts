@@ -12,24 +12,27 @@
  *
  * Signing in: `claude auth login` prints a link and then reads the code the
  * claude.ai page shows from its standard input, with or without a terminal
- * (tried 2026-12-08 on CLI 2.1.339). The console starts it, shows the owner
- * the link, and writes the code they paste to it. The token never leaves the
- * machine and is never shown, logged or stored in the database.
+ * (tried 2026-12-08 on CLI 2.1.339, as far as the link and the prompt). The
+ * console starts it, shows the owner the link, and writes the code they paste
+ * to it. The token never leaves the machine and is never shown, logged or
+ * stored in the database; the CLI keeps it, unsealed, in the account's own
+ * directory under the service's state directory.
  *
- * Step 0 proves three things on Admin before the meter is built on this:
- * the sign-in, that a renewal happens without spending usage (the token's
- * expiry, read before and after `auth status`), and the meter read.
+ * Step 0 checks three things on Admin, by hand, before the meter is built on
+ * this: the sign-in, whether the CLI renews the token without spending usage
+ * (Check shows the token's expiry before and after `auth status`; a Check
+ * after the expiry has passed tells), and the meter read. None of the three
+ * is proven until it has been seen on the machine.
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdir, readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Where the CLI is and where each account's sign-in lives. Both are set by the machine (scripts/gcp/console/console.service). */
 export interface CliPlace {
-  /** The Node that runs the CLI: the console's own. */
-  node: string;
-  /** The CLI's entry, `cli.js` of the pinned `@anthropic-ai/claude-code`. Null where it is not installed. */
+  /** The CLI: the pinned native program the machine script installs. Null where it is not installed. */
   cli: string | null;
   /** The directory each account's config directory goes under; the console's service may write only there. */
   home: string;
@@ -64,14 +67,30 @@ export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
 export const USAGE_BETA = "oauth-2025-04-20";
 /** How long a started sign-in waits for its code before it is ended. */
 export const SIGN_IN_MINUTES = 10;
-const LINK = /https:\/\/claude\.ai\/oauth\/authorize\S+/;
+/** The sign-in link, once whitespace after it shows it is whole: a link cut between two reads is not taken. */
+const LINK = /https:\/\/claude\.ai\/oauth\/authorize\S+(?=\s)/;
+/** How long a CLI that was asked to stop gets to finish writing its files before it is killed. */
+const GRACE_MS = 5_000;
 
 export class CliProblem extends Error {}
 
-/** An account's own config directory: its GitHub id and label, kept to safe characters. */
+/**
+ * An account's own config directory: its GitHub id, its label kept to safe characters so a person can find it, and
+ * a hash of the exact label, so two labels that read the same once made safe ("Max 1", "max.1") never share one.
+ */
 export function configDir(place: Pick<CliPlace, "home">, account: { githubId: number; label: string }): string {
   const slug = account.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "account";
-  return join(place.home, `${account.githubId}-${slug}`);
+  const exact = createHash("sha256").update(account.label).digest("hex").slice(0, 8);
+  return join(place.home, `${account.githubId}-${slug}-${exact}`);
+}
+
+/** Stops a child: asked first, so a CLI writing its sign-in can finish the file, then killed. */
+function stop(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  child.kill("SIGTERM");
+  setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }, GRACE_MS).unref();
 }
 
 /** Reads `auth status --json`, which may say more than this; only these three are kept. */
@@ -107,9 +126,16 @@ async function stored(dir: string): Promise<{ token: string; expiresAt: string |
   } catch {
     return null;
   }
-  const oauth = ((JSON.parse(text) ?? {}) as { claudeAiOauth?: Record<string, unknown> }).claudeAiOauth;
+  // The file holds the token: a parse error's message would quote it, so it is never passed on.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new CliProblem("The stored sign-in could not be read (the CLI may be writing it). Check again in a moment.");
+  }
+  const oauth = ((parsed ?? {}) as { claudeAiOauth?: Record<string, unknown> }).claudeAiOauth;
   if (!oauth || typeof oauth.accessToken !== "string") return null;
-  const expires = typeof oauth.expiresAt === "number" ? new Date(oauth.expiresAt).toISOString() : null;
+  const expires = typeof oauth.expiresAt === "number" && Number.isFinite(new Date(oauth.expiresAt).getTime()) ? new Date(oauth.expiresAt).toISOString() : null;
   const scopes = Array.isArray(oauth.scopes) ? oauth.scopes.filter((scope): scope is string => typeof scope === "string") : [];
   return { token: oauth.accessToken, expiresAt: expires, scopes };
 }
@@ -126,22 +152,26 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     return place.cli;
   };
 
-  /** Runs the CLI to its end and gives back what it wrote. */
+  /**
+   * Runs the CLI to its end and gives back its standard output and its exit. Standard error is kept apart, so a
+   * warning on it never spoils an answer in JSON. A non-zero exit is the caller's to judge: `auth status` says
+   * who is signed in and exits 1 when nobody is.
+   */
   const run = (dir: string, args: readonly string[], seconds = 30) =>
-    new Promise<string>((resolve, reject) => {
-      const child = spawn(place.node, [need(), ...args], { env: env(dir), stdio: ["ignore", "pipe", "pipe"] });
+    new Promise<{ code: number | null; out: string; err: string }>((resolve, reject) => {
+      const child = spawn(need(), [...args], { env: env(dir), stdio: ["ignore", "pipe", "pipe"] });
       let out = "";
+      let err = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      child.stderr.on("data", (chunk: Buffer) => (out += chunk.toString()));
-      const timer = setTimeout(() => child.kill("SIGKILL"), seconds * 1000);
+      child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+      const timer = setTimeout(() => stop(child), seconds * 1000);
       child.on("error", (error) => {
         clearTimeout(timer);
         reject(new CliProblem(`The Claude CLI could not start: ${error.message}`));
       });
       child.on("close", (code) => {
         clearTimeout(timer);
-        if (code === 0) resolve(out);
-        else reject(new CliProblem(`claude ${args.join(" ")} ended with ${code ?? "a kill"}: ${out.trim().slice(-300)}`));
+        resolve({ code, out, err });
       });
     });
 
@@ -149,7 +179,7 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     const open = waiting.get(dir);
     if (!open) return;
     clearTimeout(open.timer);
-    open.child.kill("SIGKILL");
+    stop(open.child);
     waiting.delete(dir);
   };
 
@@ -160,9 +190,15 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     async begin(account: { githubId: number; label: string }): Promise<string> {
       const cli = need();
       const dir = configDir(place, account);
-      await mkdir(dir, { recursive: true, mode: 0o700 });
+      try {
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+      } catch (error) {
+        throw new CliProblem(`The account's sign-in directory could not be made: ${error instanceof Error ? error.message : String(error)}`);
+      }
       end(dir);
-      const child = spawn(place.node, [cli, "auth", "login", "--claudeai"], { env: env(dir), stdio: ["pipe", "pipe", "pipe"] });
+      const child = spawn(cli, ["auth", "login", "--claudeai"], { env: env(dir), stdio: ["pipe", "pipe", "pipe"] });
+      // A write to a CLI that has just ended fails on the pipe; the sign-in's own end says what happened.
+      child.stdin?.on("error", () => {});
       let out = "";
       const timer = setTimeout(() => end(dir), SIGN_IN_MINUTES * 60_000);
       waiting.set(dir, { child, timer, output: () => out });
@@ -201,13 +237,16 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     async finish(account: { githubId: number; label: string }, code: string): Promise<void> {
       const dir = configDir(place, account);
       const open = waiting.get(dir);
-      if (!open) throw new CliProblem("No sign-in is waiting for this account. Start it again.");
+      if (!open || open.child.exitCode !== null || open.child.signalCode !== null) throw new CliProblem("No sign-in is waiting for this account. Start it again.");
       const clean = code.trim();
       if (!clean || /\s/.test(clean)) throw new CliProblem("Paste the code exactly as the claude.ai page shows it.");
+      // Taken off the waiting list before the code is sent: a second Finish finds none, and never writes to the ended pipe.
+      clearTimeout(open.timer);
+      waiting.delete(dir);
       const before = open.output().length;
       await new Promise<void>((resolve, reject) => {
         const give = setTimeout(() => {
-          end(dir);
+          stop(open.child);
           reject(new CliProblem(`The sign-in did not end within a minute: ${open.output().slice(before).trim().slice(-300)}`));
         }, 60_000);
         open.child.once("close", (exit) => {
@@ -223,7 +262,13 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     async check(account: { githubId: number; label: string }): Promise<Check> {
       const dir = configDir(place, account);
       const before = await stored(dir);
-      const signedIn = parseStatus(await run(dir, ["auth", "status", "--json"]));
+      const status = await run(dir, ["auth", "status", "--json"]);
+      let signedIn: SignedIn;
+      try {
+        signedIn = parseStatus(status.out);
+      } catch {
+        throw new CliProblem(`claude auth status ended with ${status.code ?? "a stop"} and no answer in JSON: ${status.err.trim().slice(-300)}`);
+      }
       const after = await stored(dir);
       const scopes = after?.scopes ?? [];
       if (!after) return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: null, scopes, meter: { problem: "No sign-in is stored for this account." } };
@@ -243,10 +288,10 @@ export type Cli = ReturnType<typeof createCli>;
 
 /**
  * The CLI as the machine sets it up (scripts/gcp/console-machine.sh, console.service): `CONSOLE_CLAUDE_CLI`
- * names its `cli.js` and `STATE_DIRECTORY` the one directory the service may write. Without them (a laptop,
+ * names the program and `STATE_DIRECTORY` the one directory the service may write. Without them (a laptop,
  * a test) the console says the CLI is not installed.
  */
 export function cliFromEnv(env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch): Cli {
   const state = env.STATE_DIRECTORY?.split(":")[0] || null;
-  return createCli({ node: process.execPath, cli: env.CONSOLE_CLAUDE_CLI && state ? env.CONSOLE_CLAUDE_CLI : null, home: join(state ?? "/nonexistent", "claude") }, fetcher);
+  return createCli({ cli: env.CONSOLE_CLAUDE_CLI && state ? env.CONSOLE_CLAUDE_CLI : null, home: join(state ?? "/nonexistent", "claude") }, fetcher);
 }
