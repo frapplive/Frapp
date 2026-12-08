@@ -63,6 +63,12 @@ export interface GithubIssue {
   created_at: string;
   updated_at: string;
   closed_at?: string | null;
+  /** Which repository it is in: a "blocked by" link can name another repository's issue. */
+  repository_url?: string | null;
+  /** How many sub-issues it has. The list does not say which, or in what order: `readOrder` asks (#7181). */
+  sub_issues_summary?: { total?: number | null } | null;
+  /** How many issues its "blocked by" links name. The list does not say which: `readOrder` asks (#7181). */
+  issue_dependencies_summary?: { total_blocked_by?: number | null } | null;
 }
 
 interface ItemRow {
@@ -214,6 +220,45 @@ export async function storeItems(
   }
 }
 
+/**
+ * What the list of issues leaves out (#7181): the order of an epic's
+ * sub-issues, and what an issue's "blocked by" links name. Read only for an
+ * issue whose summary says it has some, so an issue with none costs no
+ * request; one whose summary says none has its links cleared. An issue the
+ * answer has no summary for is left as it was.
+ */
+export async function readOrder(db: Db, app: Pick<GithubApp, "get">, issues: readonly GithubIssue[]): Promise<void> {
+  for (const issue of issues) {
+    if (issue.pull_request != null || !Number.isInteger(issue.number)) continue;
+    const blockers = issue.issue_dependencies_summary?.total_blocked_by;
+    if (typeof blockers === "number") {
+      const named = blockers > 0 ? await allPages(app, `/issues/${issue.number}/dependencies/blocked_by`) : [];
+      // Another repository's issue has a number of its own there, which here would name something else.
+      const here = named.filter((one) => !issue.repository_url || !one.repository_url || one.repository_url === issue.repository_url).map((one) => one.number);
+      await db.query("update console.github_items set blocked_by = $2::jsonb where number = $1", [issue.number, JSON.stringify([...new Set(here)])]);
+    }
+    if ((issue.sub_issues_summary?.total ?? 0) > 0) {
+      const children = await allPages(app, `/issues/${issue.number}/sub_issues`);
+      const places = children.map((child, index) => ({ number: child.number, place: index + 1 }));
+      await db.query(
+        "update console.github_items i set sub_position = x.place from jsonb_to_recordset($1::jsonb) as x(number integer, place integer) where i.number = x.number",
+        [JSON.stringify(places)],
+      );
+    }
+  }
+}
+
+/** Every page of a list GitHub answers 100 at a time. */
+async function allPages(app: Pick<GithubApp, "get">, path: string): Promise<{ number: number; repository_url?: string | null }[]> {
+  const found: { number: number; repository_url?: string | null }[] = [];
+  for (let page = 1; ; page += 1) {
+    const { body } = await app.get<{ number?: unknown; repository_url?: string | null }[]>(`${path}?per_page=${PAGE}&page=${page}`);
+    if (!Array.isArray(body)) throw new Error(`GitHub's answer to ${path} was not a list.`);
+    for (const one of body) if (typeof one?.number === "number" && Number.isInteger(one.number)) found.push({ number: one.number, repository_url: one.repository_url ?? null });
+    if (body.length < PAGE) return found;
+  }
+}
+
 export interface CopyState {
   items: number;
   caughtUpTo: Date | null;
@@ -281,7 +326,7 @@ export function namedIn(event: string, payload: unknown): Named {
     const value = (body[key] as { number?: unknown } | undefined)?.number;
     return typeof value === "number" && Number.isInteger(value) ? [value] : [];
   };
-  const named = [...new Set([...numberOf("issue"), ...numberOf("pull_request"), ...numberOf("sub_issue"), ...numberOf("parent_issue")])];
+  const named = [...new Set([...numberOf("issue"), ...numberOf("pull_request"), ...numberOf("sub_issue"), ...numberOf("parent_issue"), ...numberOf("blocked_issue"), ...numberOf("blocking_issue")])];
   const nothing = { pulls: [], shas: [], queue: false };
   // A deleted or transferred issue no longer answers under this repository.
   if (event === "issues" && (body.action === "deleted" || body.action === "transferred")) return { read: [], gone: named, ...nothing };
@@ -389,6 +434,19 @@ export function createGithubCopy({
     if (at && (!waitUntil || at > waitUntil)) waitUntil = at;
   };
 
+  /**
+   * The sub-issue order and "blocked by" links of what was just stored (`readOrder`). A spent allowance stops the read
+   * that called it, as any read; anything else is logged, and the item's next read tries again.
+   */
+  const order = async (issues: readonly GithubIssue[]) => {
+    try {
+      await readOrder(db, app, issues);
+    } catch (error) {
+      if (error instanceof GithubRefused && error.retryAt) throw error;
+      log(JSON.stringify({ event: "github_copy_order_failed", reason: error instanceof Error ? error.message : String(error) }));
+    }
+  };
+
   /** Puts a failure in the journal and on Health. Returns Health's wording of it. */
   const failed = async (what: string, error: unknown) => {
     if (error instanceof GithubRefused && error.retryAt) waitUntil = error.retryAt;
@@ -415,6 +473,7 @@ export function createGithubCopy({
       const { body } = await app.get<GithubIssue[]>(`/issues?state=all&sort=updated&direction=asc&per_page=${PAGE}&page=${page}${since}`);
       if (!Array.isArray(body)) throw new Error("GitHub's list of issues was not a list.");
       await storeItems(db, body, now(), skipped);
+      await order(body);
       let newest: Date | null = null;
       for (const issue of body) {
         if (typeof issue?.number === "number") seen?.add(issue.number);
@@ -444,6 +503,7 @@ export function createGithubCopy({
     try {
       const { body } = await app.get<GithubIssue>(`/issues/${number}`);
       await storeItems(db, [body], now());
+      await order([body]);
     } catch (error) {
       if (!isGone(error)) throw error;
       await db.query("delete from console.github_items where number = $1", [number]);

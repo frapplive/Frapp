@@ -86,6 +86,54 @@ export const STATE_SYMBOL: Record<WorkState, Symbol> = {
   dropped: "off",
 };
 
+/** What `blockedBy` reads of an issue. */
+export interface BlockFacts {
+  number: number;
+  title: string;
+  body: string | null;
+  /** The issues GitHub's issue-dependency "blocked by" links name (the copy's `blocked_by`). */
+  links: readonly number[];
+}
+
+/**
+ * Every issue an issue says it waits for, open or closed (#7181), in the order
+ * it names them: GitHub's "blocked by" links, then each `#N` on a body line
+ * that starts "Blocked by", then the `#N` of a title that starts "After #N".
+ */
+export function blockersNamed(issue: BlockFacts): number[] {
+  const found = [...issue.links];
+  for (const line of (issue.body ?? "").split("\n")) {
+    // A list mark, a quote or bold around the words may come first: "- **Blocked by:** #1, #2".
+    if (!/^[\s>*_\-+]*blocked by\b/i.test(line)) continue;
+    for (const match of line.matchAll(/#(\d+)\b/g)) found.push(Number(match[1]));
+  }
+  const after = /^\s*(?:\[[^\]]*\]\s*)?after\s+#(\d+)\b/i.exec(issue.title);
+  if (after) found.push(Number(after[1]));
+  return [...new Set(found)].filter((number) => number !== issue.number);
+}
+
+/**
+ * The one rule for what still blocks an issue (#7181): the issues it waits for
+ * that are still open. An issue with any is never offered as next, a start of
+ * it is refused, and a Queue row on it waits. `isOpen` answers from the copy of
+ * GitHub: a number it does not hold (deleted, or another repository's) blocks nothing.
+ */
+export function blockedBy(issue: BlockFacts, isOpen: (number: number) => boolean): number[] {
+  return blockersNamed(issue).filter(isOpen);
+}
+
+/** "#6451", "#6451 and #6452", or "#6451 and 8 more": the open blockers, as a row says them. */
+export function blockersWords(blockers: readonly number[]): string {
+  const [first, second] = blockers;
+  if (first === undefined) return "";
+  if (blockers.length === 1) return `#${first}`;
+  if (blockers.length === 2) return `#${first} and #${second}`;
+  return `#${first} and ${blockers.length - 1} more`;
+}
+
+/** Why a start of a blocked issue is refused (#7181). */
+export const blockedRefusal = (issue: number, blockers: readonly number[]) => `#${issue} is blocked by ${blockersWords(blockers)}, still open. It can start once ${blockers.length === 1 ? "it closes" : "they close"}.`;
+
 // ── Pull request ─────────────────────────────────────────────────────────────
 
 /** How the copy's row of a pull request stands: an open one is ready for review or a draft; a closed one was merged or not. */
@@ -767,6 +815,8 @@ export interface RowFacts {
   afterPull: number | null;
   /** Why it still waits, when the runner said (an account full, say). */
   reason: string | null;
+  /** The open issues that block its issue (`blockedBy`): a plan or a build waits for them to close (#7181). */
+  blockedBy?: readonly number[];
 }
 
 /**
@@ -774,8 +824,15 @@ export interface RowFacts {
  * issue's page. A row whose `after` has not happened says what it waits on;
  * "Waiting for a free slot" is only for a row a slot is all it lacks.
  */
-export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull">): string {
-  const waitsOn = row.after !== null && !row.afterMet ? (row.afterPull !== null ? `Waiting on #${row.after} to merge (PR #${row.afterPull})` : `Waiting on #${row.after} to close`) : null;
+export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy">): string {
+  const waitsOn =
+    row.after !== null && !row.afterMet
+      ? row.afterPull !== null
+        ? `Waiting on #${row.after} to merge (PR #${row.afterPull})`
+        : `Waiting on #${row.after} to close`
+      : row.blockedBy?.length
+        ? `Waits for ${blockersWords(row.blockedBy)}`
+        : null;
   // A build that needs a yes, or a held row, says so first, and then what it will still wait on once it is let go.
   if (row.state === "needs_yes" || row.state === "held") return `${row.state === "held" ? "Held" : "Needs your yes"}${waitsOn ? ` · then ${waitsOn.charAt(0).toLowerCase()}${waitsOn.slice(1)}` : ""}`;
   if (row.state === "starting") return "Starting now";

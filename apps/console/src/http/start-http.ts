@@ -270,7 +270,7 @@ export function createStartRoutes(host: StartHost) {
           : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
               .catch(() => []);
-      const html = issueAgents(session, found.number, { refusal, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
+      const html = issueAgents(session, found.number, { refusal, blockedBy: found.blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
       const line = nowLine(
         {
           number: found.number,

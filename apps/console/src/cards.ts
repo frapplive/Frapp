@@ -427,7 +427,8 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
       const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
       if (builds && card.state === "open") {
         const found = await readItem(db, card.issue);
-        const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
+        // A yes to a build of a blocked issue is taken: its build waits in line until the blockers close (#7181, queue.ts).
+        const refusal = found ? notStartable({ ...found, blockedBy: [] }, "build") : `The console's copy of GitHub has no #${card.issue}.`;
         if (refusal) throw new NotStarted(refusal);
       }
 

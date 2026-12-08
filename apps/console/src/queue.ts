@@ -36,7 +36,7 @@ import { onAnnounce } from "./changes.js";
 import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
-import { item as readItem } from "./work.js";
+import { blockersOfNumbers, item as readItem } from "./work.js";
 
 
 export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
@@ -78,6 +78,8 @@ export interface QueueRow {
   place: number | null;
   /** The open card of the plan a build waits on a yes for; null for any other row, or once the card is answered. */
   card: number | null;
+  /** For a plan or a build, the open issues that block its issue (facts.ts `blockedBy`): it waits until they close (#7181). */
+  blockedBy: number[];
   createdAt: Date;
 }
 
@@ -322,8 +324,12 @@ const toRow = (row: QueueRecord): QueueRow => ({
   startId: num(row.start_id),
   place: num(row.place),
   card: num(row.card),
+  blockedBy: [],
   createdAt: new Date(row.created_at),
 });
+
+/** A plan or a build waits while its issue is blocked (#7181); a fix, an investigation or an answer does not. */
+const WAITS_ON_BLOCKERS = new Set<QueueKind>(["plan", "build"]);
 
 /** The start a row asks starts.ts for. */
 const askOf = (row: QueueRecord): StartAsk => ({
@@ -513,10 +519,12 @@ export function createQueue({
       [now(), NO_BUILD_REASON],
     );
     if (closed.length || unasked.length) changed();
-    const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind }>(
-      `select q.id, q.kind, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
+    const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind; issue: number | null }>(
+      `select q.id, q.kind, q.issue, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
     );
     if (!line.length) return;
+    // A plan or a build whose issue something still open blocks waits where it is (#7181): this pass starts it once they close.
+    const blocked = await blockersOfNumbers(db, line.flatMap((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? [row.issue] : [])));
     const cap = await atATime(db);
     let running = await runningCount();
     let moved = false;
@@ -525,6 +533,7 @@ export function createQueue({
     // others finding all full says the same of it. Rows naming an account are each tried.
     const full = { steps: false, any: false };
     for (const next of line) {
+      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) continue;
       const steps = STEPS_ONLY(next.kind);
       if (!next.named && (full.any || (steps && full.steps))) continue;
       if (running >= cap) break;
@@ -608,7 +617,15 @@ export function createQueue({
 
   async function one(id: number): Promise<QueueRow | null> {
     const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.id = $1`, [id]);
-    return rows[0] ? toRow(rows[0]) : null;
+    return (await withBlockers(rows))[0] ?? null;
+  }
+
+  /** The rows, each plan or build with its issue's open blockers (facts.ts `blockedBy`), read in one go. */
+  async function withBlockers(records: readonly QueueRecord[]): Promise<QueueRow[]> {
+    const rows = records.map(toRow);
+    const issues = rows.flatMap((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? [row.issue] : []));
+    const blockers = await blockersOfNumbers(db, issues);
+    return rows.map((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? { ...row, blockedBy: blockers.get(row.issue) ?? [] } : row));
   }
 
   /**
@@ -749,11 +766,11 @@ export function createQueue({
     },
     async line() {
       const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`);
-      return rows.map(toRow);
+      return withBlockers(rows);
     },
     async forIssue(issue) {
       const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.issue = $1 and r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`, [issue]);
-      return rows.map(toRow);
+      return withBlockers(rows);
     },
     runningStarts,
     running: runningCount,

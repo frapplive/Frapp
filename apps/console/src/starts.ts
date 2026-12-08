@@ -23,7 +23,7 @@
 import type { Actor } from "./audit.js";
 import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
-import { accountFlag, notPickingUp, outOfUsage, PROMPT_VERSION, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
+import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
@@ -548,7 +548,10 @@ export const INCIDENT_BUILD_STEPS = [
  * An incident stays with its owner (#7059): only an investigation is started on one, and a build only on the plan an
  * investigation posted, which `claim` checks (left out of `kind`, it is read as a plan).
  */
-export function notStartable(item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean }, kind: AnyKind = "plan"): string | null {
+export function notStartable(
+  item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean; /** Its open blockers (facts.ts `blockedBy`), when they were read. */ blockedBy?: readonly number[] },
+  kind: AnyKind = "plan",
+): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
   if (item.labels.includes("incident")) {
@@ -560,6 +563,8 @@ export function notStartable(item: { number: number; isPull: boolean; state: str
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
   if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
+  // A plan or a build of an issue something still open blocks (#7181); a Queue row on it waits instead of asking (queue.ts).
+  if ((kind === "plan" || kind === "build") && item.blockedBy?.length) return blockedRefusal(item.number, item.blockedBy);
   return null;
 }
 
