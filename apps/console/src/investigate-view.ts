@@ -1,6 +1,6 @@
 /**
  * What an incident's row draws for "Investigate" (#7059), as a pure rule with no imports, so the pages that
- * draw it (pages.ts, card-pages.ts, issue-now.ts) depend on nothing the reads in investigations.ts need.
+ * draw it (pages.ts, issue-now.ts) depend on nothing the reads in investigations.ts need.
  */
 
 /** How long a finding waiting for an answer keeps the button off its incident: after this, a new look is worth a press. */

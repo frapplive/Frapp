@@ -1,11 +1,9 @@
 /**
  * What the React Inbox reads (#7180, web/pages/inbox.tsx): the cards that
  * wait on the reader, split into plans and other decisions, and the steps
- * only their hands can do, each with every word it shows. The agent page's
- * card (card-pages.ts `cardSection`) draws the same size tiles and the same
- * given-back line from here. Its answers still say "Starts the build" where
- * the Inbox says "Opens its Queue row", since a press there comes back to
- * the agent's page; that card moves to React with the Agents page.
+ * only their hands can do, each with every word it shows. An agent's page
+ * (#7402, agents-data.ts) carries its plan's card from `inboxCard` too, so
+ * the two draw one card the same way (web/kit/card.tsx).
  */
 
 import type { WorkingAgent } from "../agent-talk.js";
@@ -21,7 +19,7 @@ import { markdown } from "./markdown.js";
 import { count } from "./text.js";
 
 /** The symbol each state of a change is drawn with, and its word, which is the symbol's name. */
-export const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
+const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
   conflict: { symbol: "bad", word: "Conflict" },
   failing: { symbol: "bad", word: "Failing" },
   running: { symbol: "run", word: "Running" },
@@ -37,7 +35,7 @@ const WHERE_WORD = { console: "Console only", members: "Members' app" } as const
  * A card's size as tiles: files, lines (with what was added and taken out when a pull request was read), migrations,
  * and where it lands. A pull request read from GitHub says its own size; the plan's estimate is for work not yet in one.
  */
-export function sizeTiles(card: Pick<Card, "facts" | "pull">): { value: string; word: string; split?: { added: number; removed: number } }[] {
+function sizeTiles(card: Pick<Card, "facts" | "pull">): { value: string; word: string; split?: { added: number; removed: number } }[] {
   const size = card.facts.size;
   const pull = card.pull;
   const read = pull && pull.additions !== null && pull.deletions !== null ? { added: pull.additions, removed: pull.deletions } : null;
@@ -58,7 +56,7 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
     : null;
 
 /** Where a press on an option leads: a building option's yes opens its row of the Queue, and any other starts nothing. */
-export const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
+const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
 
 const changeSide = (label: string, state: ChangeState | null) => ({ label, mark: state ? CHANGE_SYMBOL[state] : null });
 

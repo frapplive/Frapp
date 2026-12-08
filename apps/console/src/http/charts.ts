@@ -1,7 +1,6 @@
 /**
  * The server pages' small charts (#6949), until those pages move to React
- * (#7174): a stat tile with its change and trend, a split meter, and a row's
- * small bars over days. Each is inline SVG
+ * (#7174): a row's small bars over days. Each is inline SVG
  * built on the server from rows, so a page reads with no script, and each
  * returns a string. Every one is `role="img"` (or a group of them) with a
  * label stating its one fact; the row's bars also carry their rows as a
@@ -25,10 +24,6 @@ export const CHART_STYLES = `
 .lg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mut)}
 .lg span{display:inline-flex;align-items:center;gap:6px}
 .lg i,.sw{display:inline-block;width:9px;height:9px;border-radius:3px;flex:none}
-.va .mtr{margin-top:6px}
-.mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
-.mtr svg{display:block;width:100%;height:6px;stroke:none}
-.mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
 `;
 
 /** "Dec 5", from 2026-12-05. */
@@ -73,23 +68,8 @@ function factOf(rows: readonly DayValue[], word: string): string {
 }
 
 /**
- * A meter split in two, lines added and lines taken out (a plan's card,
- * #7054), in the colours their numbers are written in. Its fact is said in
- * words, as every chart's is.
- */
-export function splitMeter({ added, removed, said }: { added: number; removed: number; said: string }): string {
-  const all = Math.max(0, added) + Math.max(0, removed);
-  const share = all > 0 ? (Math.max(0, added) / all) * 100 : 0;
-  return (
-    `<span class="mtr" role="img" aria-label="${escapeHtml(said)}"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true">` +
-    (all > 0 ? `<rect class="pa" x="0" y="0" width="${share.toFixed(2)}" height="6"/><rect class="pd" x="${share.toFixed(2)}" y="0" width="${(100 - share).toFixed(2)}" height="6"/>` : "") +
-    `</svg></span>`
-  );
-}
-
-/**
- * Bars over days at a small fixed size with no axis, for a row's end (the
- * Agents page's tool calls a day). Its fact and rows are said the same way.
+ * Bars over days at a small fixed size with no axis, for a row's end (an
+ * account's tool calls a day on Settings › Starting agents). Its fact and rows are said the same way.
  */
 export function barsInline(rows: readonly DayValue[], { word, className }: { word: string; className: string }): string {
   const width = 8;

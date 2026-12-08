@@ -20,6 +20,7 @@ import "./styles/health.css";
 import "./styles/roadmap.css";
 import "./styles/issues.css";
 import "./styles/pulls.css";
+import "./styles/agents.css";
 
 const root = document.getElementById(APP_ROOT_ID);
 if (root) {

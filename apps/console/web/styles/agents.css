@@ -1,0 +1,18 @@
+/* The Agents pages (web/pages/agents.tsx, #7402): a folded Finished group, an agent's thread of notes and messages with the
+   box to write in under it, its calls, and its details as a two-column list. */
+.agf>summary.sec{cursor:pointer}
+.agf[open]>summary.sec{margin-bottom:6px}
+.hd>.mono{flex:none}
+.atk{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-top:1px solid var(--line);min-width:0}
+.atk:first-child{border-top:0}
+.atb{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;font-size:13px}
+.atb .fa{margin-left:auto}
+.amf{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+.amf:first-child{border-top:0}
+.amb{display:flex;align-items:center;gap:10px;min-width:0}
+.amb .note{padding:0}
+.acl{min-height:40px;gap:10px}
+.akv{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:6px 16px;margin:0;padding:12px 14px;font-size:13.5px}
+.akv>div{display:contents}
+.akv dt{color:var(--mut2)}
+.akv dd{margin:0;min-width:0}

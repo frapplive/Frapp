@@ -313,7 +313,7 @@ describe("the Agents page", () => {
     await call(agent, "check_in", { issue: 11, state: "blocked", note: "No Sentry connector" });
     await call(agent, "report_gap", SENTRY);
     const browser = await signedIn();
-    const page = textOf(await (await browser.get("/agents")).text());
+    const page = JSON.stringify(await (await browser.get("/agents.json")).json());
     expect(page).toContain("Blocked: No Sentry connector");
     expect(page).not.toContain("Cannot reach");
     expect((await inboxOf(browser)).hands.filter((hand) => hand.title === "Account A cannot reach Sentry")).toHaveLength(1);

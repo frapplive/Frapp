@@ -96,8 +96,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap and Pull requests, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap, Pull requests, Agents and each agent's page, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls", "/agents", "/agents/:id"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -110,6 +110,10 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
     expect(movedRoute("/roadmap")?.id).toBe("roadmap");
     expect(movedRoute("/pulls")?.id).toBe("pulls");
+    expect(movedRoute("/agents")?.id).toBe("agents");
+    expect(movedRoute(`/agents/${"a".repeat(43)}`)?.id).toBe("agent");
+    // An agent's read and the message written to it stay the server's (#7402).
+    for (const path of ["/agents.json", `/agents/${"a".repeat(43)}.json`, `/agents/${"a".repeat(43)}/message`]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
     expect(PULLS_READ.areas).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
     // A pull request's own page and the Fix press stay the server's (#7182).

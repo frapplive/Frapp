@@ -1,8 +1,8 @@
 /**
  * The routes for decision cards (src/cards.ts) and the Inbox (#7180): its
  * JSON reads for the React page (web/pages/inbox.tsx), the answer to a card
- * and "Granted" on a gap, which answer that page in JSON and an agent's page
- * (#7187) with a redirect, and Release on a stuck claim (#7173), which answers
+ * and "Granted" on a gap, which answer that page and an agent's page (#7402)
+ * in JSON, and Release on a stuck claim (#7173), which answers
  * the Roadmap's Stuck list (#7181) in JSON and an issue's page with a redirect.
  * Every one needs a signed-in person, and a write checks the form's token
  * first.
@@ -21,8 +21,7 @@ import { ACCOUNTS_PATH, NotStarted } from "../starts.js";
 import { clock } from "../day.js";
 import { outOfUsageNow, releaseOne } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
-import { ANSWERED_READ, INBOX_READ, QUEUE_PATH, type InboxAnswer, type Read } from "../../web/routes.js";
-import { CARDS_PATH } from "./card-pages.js";
+import { ANSWERED_READ, INBOX_PATH, INBOX_READ, QUEUE_PATH, type InboxAnswer, type Read } from "../../web/routes.js";
 import { answeredData, inboxData } from "./inbox-data.js";
 import { again, done, NOTICES } from "./notice.js";
 import { messagePage } from "./pages.js";
@@ -47,12 +46,7 @@ export interface CardHost {
   wantsJson(request: IncomingMessage): boolean;
   /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). Left out, `json`. */
   keptJson?(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
-  /** An agent's page drawn again with what was not done in its notice line: where a card answered there was refused (#7187). False when there is no such agent. */
-  showAgent(response: ServerResponse, session: Session, id: string, status: number, problem: string): Promise<boolean>;
 }
-
-/** The agent's page a card was answered on (#7187), by its own address and nothing else a form could name; null for any other press. */
-const agentBack = (asked: string | null) => (asked !== null && /^\/agents\/[A-Za-z0-9_-]{43}$/.test(asked) ? asked : null);
 
 /** More cards than could wait on one person at once; the sidebar counts these. */
 export const CARDS_MOST = 500;
@@ -79,13 +73,11 @@ export function createCardRoutes(host: CardHost) {
   };
 
   /**
-   * What was not done, told to whoever pressed: in JSON to the Inbox, on the agent's page it was pressed on, or, from a
-   * page drawn before the Inbox moved to React, on a page of its own. A press never ends in silence.
+   * What was not done, told to whoever pressed: in JSON to the Inbox or an agent's page (#7402), or, from a page drawn
+   * before those moved to React, on a page of its own. A press never ends in silence.
    */
-  const refuse = async (request: IncomingMessage, response: ServerResponse, session: Session, status: number, problem: string, back: string | null = null) => {
+  const refuse = (request: IncomingMessage, response: ServerResponse, status: number, problem: string) => {
     if (host.wantsJson(request)) return host.json(response, status, { problem } satisfies InboxAnswer);
-    const agent = back?.slice("/agents/".length);
-    if (agent && (await host.showAgent(response, session, agent, status, problem))) return;
     send(response, status, messagePage("Not done", problem));
   };
 
@@ -111,11 +103,11 @@ export function createCardRoutes(host: CardHost) {
         const person = personFor(config, session);
         const found = await gap(db, Number(granting[1]));
         if (!found) {
-          await refuse(request, response, session, 404, "That gap is not one the console knows.");
+          refuse(request, response, 404, "That gap is not one the console knows.");
           return true;
         }
         if (!mayGrant(found, person)) {
-          await refuse(request, response, session, 403, `${found.login}, whose account it is, or the owner marks this granted.`);
+          refuse(request, response, 403, `${found.login}, whose account it is, or the owner marks this granted.`);
           return true;
         }
         // Already granted, or seen granted by a check-in: either way it has gone from the list.
@@ -172,8 +164,6 @@ export function createCardRoutes(host: CardHost) {
       if (!answering || !posting) return false;
       const form = await host.requireCsrf(request, session);
       const id = Number(answering[1]);
-      // A card answered on its agent's page (#7187) comes back to that page. The Inbox asks for JSON, and is told where to go.
-      const back = agentBack(form.get("back"));
       const option = form.get("option");
       const person = personFor(config, session);
       let answered: Awaited<ReturnType<Cards["answer"]>>;
@@ -183,12 +173,12 @@ export function createCardRoutes(host: CardHost) {
       } catch (error) {
         if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
         const status = error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409;
-        await refuse(request, response, session, status, error.message, back);
+        refuse(request, response, status, error.message);
         return true;
       }
       // A press on a card whose plan was replaced meanwhile did nothing, and the person is told: the newer plan's card is the one to answer.
       if (!answered.done && answered.card.state === "withdrawn") {
-        await refuse(request, response, session, 409, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`, back);
+        refuse(request, response, 409, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
       // The build the yes started or queued, now or by an earlier press: its row of the Queue, which marks it (#7179).
@@ -197,20 +187,8 @@ export function createCardRoutes(host: CardHost) {
         host.json(response, 200, (row !== null ? { href: `${QUEUE_PATH}?row=${row}` } : { notice: answered.done ? NOTICES.answered.done : NOTICES.answered.again }) satisfies InboxAnswer);
         return true;
       }
-      // A form from a page drawn before the Inbox moved to React has no agent to come back to: it lands where the Inbox would.
-      if (!back) {
-        redirect(response, row !== null ? `${QUEUE_PATH}?row=${row}` : CARDS_PATH);
-        return true;
-      }
-      // Answered, or already answered by an earlier press: either way the card has folded away, and the agent's page says
-      // what came of it (#7187): the build it started, its build's place in the start queue (#7018) with a link to its row,
-      // "already in line" when that build was queued before this press, or that the answer was kept.
-      const to = answered.started
-        ? done(back, "started", { start: answered.started.id })
-        : answered.queued
-          ? done(back, "in_line", { row: answered.queued.row })
-          : done(back, "answered");
-      redirect(response, answered.done && !answered.queued?.already ? to : again(to));
+      // A form from a page drawn before the Inbox moved to React lands where the Inbox would.
+      redirect(response, row !== null ? `${QUEUE_PATH}?row=${row}` : INBOX_PATH);
       return true;
     },
   };

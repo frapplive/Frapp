@@ -273,7 +273,7 @@ describe("an account at its usage limit", () => {
 
 describe("the usage on the pages", () => {
 
-  it("shows each account's usage on the Agents page and Starting agents, and lets a person mark only their own account at its limit", async () => {
+  it("shows each account's usage on Starting agents, and lets a person mark only their own account at its limit", async () => {
     const db = await database();
     const a = await connection(db, OWNER, "Account A");
     await connection(db, STRANGER, "Account B");
@@ -292,15 +292,10 @@ describe("the usage on the pages", () => {
       return { status: response.status, html, text: textOf(html) };
     };
 
-    const agents = await read("/agents");
-    expect(agents.status).toBe(200);
-    expect(agents.text).toContain("Claude accounts 2");
-    expect(agents.text).toContain("Account A for octo-owner Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
-    expect(agents.text).toContain("Account B for octo-stranger Today 0 starts · 0 sessions · 0 calls · 0 h");
-    expect(agents.html).toContain('aria-label="3 tool calls over 7 days; most on Dec 4 (2)"');
-
+    // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is here and on Metrics.
     const before = await read("/settings/accounts");
-    expect(before.text).toContain("Today 1 start · 1 session · 2 calls · 1.5 h");
+    expect(before.text).toContain("Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
+    expect(before.html).toContain('aria-label="3 tool calls over 7 days; most on Dec 4 (2)"');
     // The mark is on the person's own row only.
     expect(before.html.match(/action="\/settings\/accounts\/limit"/g)).toHaveLength(1);
     const csrf = csrfOf(before.html);
@@ -316,9 +311,7 @@ describe("the usage on the pages", () => {
     const marked = await read("/settings/accounts");
     expect(marked.text).toContain("At its usage limit until Dec 4, 17:00 · marked by octo-owner just now");
     expect(marked.html).toContain('action="/settings/accounts/limit/clear"');
-    // The Agents page reuses what it read for half a minute.
     clock = new Date(NOON.getTime() + 60_000);
-    expect((await read("/agents")).text).toContain("At its usage limit until Dec 4, 17:00");
 
     expect((await browser.post("/settings/accounts/limit/clear", { csrf, label: "Account A" })).status).toBe(303);
     const cleared = await read("/settings/accounts");

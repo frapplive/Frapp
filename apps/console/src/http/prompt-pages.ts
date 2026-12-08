@@ -3,8 +3,7 @@
  * account needs of its person, shares (#6986, #6879): the control that
  * copies the prompt, the symbol and word for each flag, and the id of an
  * account's row on Starting agents. A leaf, importing no other page, so
- * Inbox (card-pages.ts) and Starting agents (start-pages.ts) both read it
- * without a cycle.
+ * Starting agents (start-pages.ts) reads it without a cycle.
  */
 
 import type { AccountFlagKind } from "../facts.js";

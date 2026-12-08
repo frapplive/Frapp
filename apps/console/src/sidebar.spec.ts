@@ -124,7 +124,7 @@ describe("the sidebar", () => {
 
   it("calls the gateway the MCP gateway wherever a person reads it", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/settings", "/settings/gateway", "/agents", "/settings/accounts"]) {
+    for (const path of ["/settings", "/settings/gateway", "/agents.json", "/settings/accounts"]) {
       const text = textOf(await (await browser.get(path)).text());
       expect(text, path).not.toMatch(/the gateway/i);
     }
@@ -155,10 +155,7 @@ describe("the sidebar", () => {
     expect(textOf(side)).toContain("Agents 3");
     // The dot is named for what it means: the agent waits on the reader (#7054 renamed "Needs you").
     expect(side).toContain('<span class="sbd" role="img" aria-label="Waiting on you" title="Waiting on you"></span>');
-    // On an agent's own page, its row is the one marked.
-    const own = sidebarOf(await (await browser.get(`/agents/${sessionId("b")}`)).text());
-    expect(own).toContain(`<a class="sbr" href="/agents/${sessionId("b")}" aria-current="page">`);
-    expect(own).not.toContain('class="rw on"');
+    // An agent's own page is a React page (#7402), whose sidebar marks its row (web/shell/sidebar.tsx).
   });
 
   it("shows the dot only to someone who can act on it: the owner, or the account's own person", async () => {

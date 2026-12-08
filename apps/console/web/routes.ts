@@ -828,12 +828,107 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "agents" | "agent";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
-  /** What the page reads, from its address's query. */
-  read(search: URLSearchParams): Read;
+  /** What the page reads, from its address's query and, for a page with a named part, its path. */
+  read(search: URLSearchParams, path?: string): Read;
 }
+
+/** The Agents page's address (#7402): what each agent is doing. Health › Agents (`AGENTS_PATH`) is the accounts'. */
+export const AGENTS_AT_WORK_PATH = "/agents";
+/** Its views, as `?view=` names them. "What needs to happen" is the default and is left out of the address. */
+export type AgentsView = "groups" | "epic";
+export const agentsView = (asked: string | null): AgentsView => (asked === "epic" ? "epic" : "groups");
+export const agentsHref = (view: AgentsView): string => (view === "epic" ? `${AGENTS_AT_WORK_PATH}?view=epic` : AGENTS_AT_WORK_PATH);
+/** One agent's page. */
+export const agentHref = (id: string): string => `${AGENTS_AT_WORK_PATH}/${id}`;
+
+/** One row of the Agents page: its work, its state, and where it opens (the plan's Inbox card while one waits, else its page). */
+export interface AgentsRow {
+  id: string;
+  href: string;
+  title: string;
+  /** False when it names no issue: the title then says so, quietly. */
+  named: boolean;
+  number: number | null;
+  /** Its account, what is true of it, its stages, for whom, and its last call, in one line. */
+  detail: string;
+  symbol: StatusSymbol;
+  words: string;
+}
+
+/** One group of rows. `empty` is said in place of rows when there are none; a folded group (Finished today) opens in place. */
+export interface AgentsGroup {
+  key: string;
+  title: string;
+  rows: readonly AgentsRow[];
+  empty: string | null;
+  folded: boolean;
+  /** "Open the epic", on a group under an epic. */
+  link: { label: string; href: string } | null;
+}
+
+/** `GET /agents.json`: the agents at work in one view, grouped. Every word comes from the server. */
+export interface AgentsAtWorkData {
+  view: AgentsView;
+  groups: readonly AgentsGroup[];
+}
+
+/** The Agents page's read: a session's calls, its plans and its work's issue and pull request each change a row. */
+export function agentsRead(search: URLSearchParams): Read {
+  const view = agentsView(search.get("view"));
+  return { key: ["agents", view], url: view === "epic" ? "/agents.json?view=epic" : "/agents.json", areas: ["agents", "plans", "issues", "pulls"] };
+}
+
+/** One entry in an agent's thread: a note it left, or a message to or from it. */
+export interface AgentTalk {
+  key: string;
+  at: string;
+  /** Who wrote it, and whether that was an agent's connection (drawn as an account) or a person. */
+  by: string;
+  /** "Finding", "To this agent". */
+  chip: string;
+  /** The issue a note is on, when that is not the agent's own. */
+  issue: { number: number; href: string } | null;
+  /** Whether a message for it was handed over yet. */
+  heard: { symbol: StatusSymbol; word: string } | null;
+  when: string;
+  /** The console's own safe HTML (src/http/markdown.ts). */
+  html: string;
+}
+
+/** `GET /agents/<id>.json`: one agent, what it said and did. Every word comes from the server. */
+export interface AgentData {
+  id: string;
+  title: string;
+  number: number | null;
+  account: string;
+  /** Its session's own link, which opens only for its account; null when it gave none. */
+  sessionLink: string | null;
+  callsHref: string;
+  /** Its plan's card while that waits for a yes, drawn as the Inbox draws it. */
+  card: InboxCard | null;
+  /** Notes and messages, oldest first. */
+  thread: readonly AgentTalk[];
+  textMost: number;
+  calls: { total: number; link: string; rows: readonly { id: number; symbol: StatusSymbol; word: string; tool: string; about: { number: number; href: string } | null; when: string }[] };
+  state: { symbol: StatusSymbol; words: string; lastCall: string };
+  work: readonly { number: number; title: string; href: string; symbol: StatusSymbol; word: string }[];
+  /** Said in place of its work when the copy holds none. */
+  workEmpty: string | null;
+  earlier: readonly { id: string; href: string; symbol: StatusSymbol; words: string; when: string }[];
+  details: readonly { label: string; value: string; mono: boolean }[];
+}
+
+/** One agent's read, by the id in its address. Its notes and messages, its calls, its plan's card and its work each change it. */
+export function agentRead(_search: URLSearchParams, path = ""): Read {
+  const id = path.slice(AGENTS_AT_WORK_PATH.length + 1);
+  return { key: ["agent", id], url: `${agentHref(id)}.json`, areas: ["agents", "talk", "plans", "cards", "issues", "pulls"] };
+}
+
+/** What a message sent from an agent's page tells it: what came of it, why it was not sent, or that the same press was already sent. */
+export type MessageAnswer = { notice: string } | { problem: string } | { again: true; href: string };
 
 /** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
 export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", areas: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
@@ -876,12 +971,15 @@ export const ROUTES: readonly MovedRoute[] = [
     read: roadmapRead,
   },
   { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
+  { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead },
+  { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead },
 ];
 
 const matches = (pattern: string, path: string) => {
   const want = pattern.split("/");
   const got = path.split("/");
-  return want.length === got.length && want.every((part, index) => (part.startsWith(":") ? Boolean(got[index]) : part === got[index]));
+  // A named part never ends in `.json`: `/agents/<id>.json` is the page's read, not the page.
+  return want.length === got.length && want.every((part, index) => (part.startsWith(":") ? Boolean(got[index]) && !got[index]?.endsWith(".json") : part === got[index]));
 };
 
 /** The moved page at a path, or null when the path is still the server's. */

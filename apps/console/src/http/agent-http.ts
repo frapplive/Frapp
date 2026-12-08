@@ -58,6 +58,7 @@ import { cookie, parseCookies } from "./cookies.js";
 import { setAccountMarks } from "./marks.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
+import type { Read } from "../../web/routes.js";
 
 /** Where a person lands once a connection is made. */
 const CONNECTED_PATH = `${CONNECT_PATH}/made`;
@@ -91,6 +92,8 @@ export interface DoorHost {
   cards: Cards;
   /** The stream open pages listen to. */
   live: Live;
+  /** A React page's JSON read, kept until what it shows changes (server.ts `keptJson`): the Agents pages' (#7402). */
+  keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
 }
 
 /** The most a client may send in one message: an issue's body and room around it. */
@@ -109,7 +112,7 @@ const CONNECT_TOO_LONG = "That request is longer than the console takes. Start t
 export function createDoor(host: DoorHost) {
   const { config, db, now, log, send } = host;
   const clients = createClients({ fetchImpl: host.fetchImpl, now });
-  const views = createAgentViews(host);
+  const views = createAgentViews({ ...host, json: (response, status, body, headers = {}) => send(response, status, JSON.stringify(body), headers, "application/json") });
   const NEXT_COOKIE = host.secure ? "__Host-console_next" : "console_next";
   const clearNext = cookie(NEXT_COOKIE, "", { maxAgeSeconds: 0, secure: host.secure });
   const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) =>
@@ -318,8 +321,6 @@ export function createDoor(host: DoorHost) {
   });
 
   return {
-    /** An agent's page drawn again with what was not done in its notice line (agent-view-http.ts). */
-    showAgent: views.showAgent,
     /** The addresses that need no browser session. True when the request was one of them and has been answered. */
     async open(request: IncomingMessage, response: ServerResponse, path: string): Promise<boolean> {
       const reading = request.method === "GET" || request.method === "HEAD";
