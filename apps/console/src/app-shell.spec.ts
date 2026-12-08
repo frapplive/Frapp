@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
-import { announce, areasForTool, listsForTool, parseFacts } from "./changes.js";
+import { announce, parseFacts } from "./changes.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
 import { SIDEBAR_AREAS } from "./http/pages.js";
@@ -153,10 +153,10 @@ describe("a React page's read (#7177)", () => {
     const tags = await Promise.all([SHELL_READ.url, QUEUE_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["playbook"]);
     for (const [index, path] of [SHELL_READ.url, QUEUE_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
-    // A comment is on one issue and no list (#7186): every list read is kept, though the server pages still hear "issues".
+    // Comments read in from GitHub are on one item and no list (#7186): every list read is kept, though the server pages still hear "talk".
     const lists = [SHELL_READ.url, QUEUE_READ.url, find, INBOX_READ.url];
     const listTags = await Promise.all(lists.map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
-    announce(live, areasForTool("add_comment"), 7, listsForTool("add_comment"));
+    announce(live, ["talk"], 7, []);
     for (const [index, path] of lists.entries()) expect((await browser.get(path, { "If-None-Match": listTags[index] ?? "" })).status, path).toBe(304);
     // The Inbox is read again when what only its reader can do changes (#7180): a gap reported, an issue that is theirs by hand.
     for (const area of ["gaps", "issues", "cards", "agents"] as const) {

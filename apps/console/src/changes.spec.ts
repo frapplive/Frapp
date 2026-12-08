@@ -30,7 +30,7 @@ describe("what changes reach which pages", () => {
     expect(landed).toBe(1);
   });
 
-  it("names a comment's issue alone as a fact, and a state's lists as well (#7186)", () => {
+  it("names the facts a write changed: a comment's item and the lists its row is on, not Agents; a delivery's every item (#7186)", () => {
     const heard: Change[] = [];
     const live = createLive();
     const stop = onAnnounce(live, (change) => heard.push(change));
@@ -38,13 +38,26 @@ describe("what changes reach which pages", () => {
     live.publish = <T,>(topic: string, change: T) => void (topic === CHANGES_TOPIC && sent.push(change as Change));
     for (const tool of ["add_comment", "set_state", "post_note"]) announce(live, areasForTool(tool), 7, listsForTool(tool));
     announce(live, ["issues", "pulls"]);
+    // Comments read in from GitHub: the item alone.
+    announce(live, ["talk"], 7, []);
+    // A GitHub delivery that read several items again: each once; the server pages are told no one item.
+    announce(live, ["issues", "pulls"], [5, 9, 5]);
     stop();
-    expect(heard.map((change) => change.facts)).toEqual([["issue:7"], ["issues", "pulls", "agents", "issue:7"], ["talk", "agents", "issue:7"], ["issues", "pulls"]]);
+    expect(heard.map((change) => change.facts)).toEqual([
+      ["issues", "pulls", "issue:7"],
+      ["issues", "pulls", "agents", "issue:7"],
+      ["talk", "agents", "issue:7"],
+      ["issues", "pulls"],
+      ["issue:7"],
+      ["issues", "pulls", "issue:5", "issue:9"],
+    ]);
+    expect(heard[5]).not.toHaveProperty("issue");
     // The server pages still hear a comment's areas until they go.
     expect(heard[0]).toMatchObject({ areas: ["issues", "pulls", "agents"], issue: 7 });
     expect(sent).toEqual(heard);
-    // Only add_comment is an item alone; every other tool moves its lists.
-    expect(listsForTool("add_comment")).toEqual([]);
+    // A comment moves its row (its count and when it changed), on no Agents read; every other tool moves all its areas.
+    expect(listsForTool("add_comment")).toEqual(["issues", "pulls"]);
+    expect(listsForTool("set_state")).toEqual(areasForTool("set_state"));
     expect(listsForTool("a_tool_from_tomorrow")).toEqual(AREAS);
   });
 

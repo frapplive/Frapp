@@ -10,10 +10,11 @@
  *   kind asks the server for its own markup again (script.ts).
  * - `facts` (#7186, step 12a), what the React pages and the kept reads
  *   (fact-cache.ts) go by: a list that changed ("issues": an issue joined,
- *   left or moved in a list) or one item (`issue:7`: something on #7
- *   alone, such as a comment). A change to one item names its list only
- *   when the item can have joined, left or moved in it, so a comment
- *   refetches the item's own reads and no list.
+ *   left or moved in a list, or a row's words changed) or one item
+ *   (`issue:7`). A change to one item names a list only when it can change
+ *   what that list shows, so comments read in from GitHub refetch the
+ *   item's own reads and no list, and a comment written refetches no
+ *   Agents read.
  * Either way what a page shows is what a load would show, read with the
  * person's own session. It rides on the console's live stream (live.ts).
  */
@@ -66,25 +67,35 @@ export function onAnnounce(live: Live, heard: (change: Change) => void): () => v
 
 /**
  * Tells every open page that listens to any of `areas`. Never throws (live.ts).
- * `lists` are the lists the change can have moved, when not every one of
- * `areas`: `[]` for a change to the named issue alone.
+ * `issue` is the issue or pull request the change was about, or the several
+ * a GitHub delivery read again. `lists` are the lists the change can have
+ * moved, when not every one of `areas`: `[]` for a change to its items alone.
  */
-export function announce(live: Live, areas: readonly Area[], issue?: number | null, lists: readonly Area[] = areas): void {
+export function announce(live: Live, areas: readonly Area[], issue?: number | readonly number[] | null, lists: readonly Area[] = areas): void {
   if (areas.length === 0) return;
-  const facts: Fact[] = [...lists, ...(issue ? [itemFact(issue)] : [])];
-  const change: Change = issue ? { areas, issue, facts } : { areas, facts };
-  // What is kept is dropped before any page hears, so the page that fetches itself again reads it fresh.
+  const items = typeof issue === "number" ? [issue] : (issue ?? []);
+  const facts: Fact[] = [...lists, ...new Set(items.filter((number) => number > 0).map(itemFact))];
+  // The server pages are told one item, as before (script.ts); the facts name every one.
+  const change: Change = typeof issue === "number" && issue > 0 ? { areas, issue, facts } : { areas, facts };
+  // What is kept is dropped before any page hears, so the page that fetches itself again reads it fresh. What is dropped is what
+  // `facts` names: a server page that hears a comment's areas fetches itself again and is given its lists as they were kept,
+  // which is what they still are, and only the item's own reads afresh. That refetch goes with the server pages (#7186).
   for (const heard of watchers.get(live) ?? []) heard(change);
   live.publish<Change>(CHANGES_TOPIC, change);
 }
 
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
 /**
- * Tools that change the issue they name and no list: what they write shows
- * only on that issue's own reads (a comment is on no list, Agents row or
- * count), so they name `issue:N` alone as a fact (#7186).
+ * Tools whose lists are fewer than their areas (#7186). A comment is on no
+ * Agents row or count, but it does move its item's row in the copy (its
+ * comment count and `updated_at`, github-act.ts `keepAgain`), which the
+ * Roadmap's active epics and All issues' Changed read, so it names the
+ * issues and pull requests lists as well as its item. Like a read-only call,
+ * the call itself still moves its session's last call, which an Agents row's
+ * "no call for N minutes" reads; that waits for the next change that names
+ * `agents`, or the read's ceiling.
  */
-const ITEM_ONLY: ReadonlySet<string> = new Set(["add_comment"]);
+const LISTS_BY_TOOL: Record<string, readonly Area[]> = { add_comment: ["issues", "pulls"] };
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
   check_in: ["agents", "playbook", "gaps"],
@@ -123,8 +134,8 @@ const BY_TOOL: Record<string, readonly Area[]> = {
  */
 export const areasForTool = (name: string): readonly Area[] => BY_TOOL[name] ?? AREAS;
 
-/** The lists a tool that writes can move: its areas, or none for a tool that changes only the issue it names. */
-export const listsForTool = (name: string): readonly Area[] => (ITEM_ONLY.has(name) ? [] : areasForTool(name));
+/** The lists a tool that writes can move: its areas, unless it names fewer (`LISTS_BY_TOOL`). */
+export const listsForTool = (name: string): readonly Area[] => LISTS_BY_TOOL[name] ?? areasForTool(name);
 
 /**
  * What the GitHub copy changed (github-copy.ts): issues and pull requests

@@ -422,7 +422,8 @@ export function createGithubCopy({
    * `items` is true when issues or pull requests themselves were read, and
    * false when only pull requests' checks, reviews or the queue were.
    */
-  changed?: (what: { items: boolean }) => void;
+  /** `numbers`: the issues and pull requests a delivery read again or found gone, when it names them (changes.ts item facts). */
+  changed?: (what: { items: boolean; numbers?: readonly number[] }) => void;
 }): GithubCopy {
   /** Reads never overlap: each waits for the one before, whatever its end. */
   let line: Promise<unknown> = Promise.resolve();
@@ -442,7 +443,7 @@ export function createGithubCopy({
   const skipped = (number: unknown, reason: string) => log(JSON.stringify({ event: "github_copy_item_skipped", number, reason }));
   const details = createPullDetails({ db, app, now, log });
   /** Word to the pages; whatever becomes of it, the copy carries on. */
-  const tell = (what: { items: boolean }) => {
+  const tell = (what: { items: boolean; numbers?: readonly number[] }) => {
     try {
       changed(what);
     } catch (error) {
@@ -649,7 +650,7 @@ export function createGithubCopy({
       }
       const items = read.length + gone.length > 0;
       // Told as soon as the item is stored, so a page does not wait on its details to show it.
-      if (items) tell({ items: true });
+      if (items) tell({ items: true, numbers: [...read, ...gone] });
       // The item first: details are stored only for a pull request the copy holds as open.
       if (pulls.length + shas.length > 0 || queue) {
         allowanceBack(await details.readNamed(pulls, shas, queue));
