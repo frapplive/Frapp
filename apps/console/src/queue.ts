@@ -589,9 +589,15 @@ export function createQueue({
     // accounts whose task runs the current prompt (starts.ts STEPS_ONLY), so it finding none full says nothing of the rest; the
     // others finding all full says the same of it. Rows naming an account are each tried.
     const full = { steps: false, any: false };
+    // Why the row that found no room waits: a row passed over for the same reason says it too (#7182: "In line" says why).
+    const fullWhy: { steps: string | null; any: string | null } = { steps: null, any: null };
     for (const next of line) {
       const steps = STEPS_ONLY(next.kind);
-      if (!next.named && (full.any || (steps && full.steps))) continue;
+      if (!next.named && (full.any || (steps && full.steps))) {
+        const why = full.any ? fullWhy.any : fullWhy.steps;
+        if (why) await db.query("update console.agent_queue set reason = $2 where id = $1 and state = 'waiting' and reason is distinct from $2", [next.id, why]);
+        continue;
+      }
       if (running >= cap) break;
       const { rows } = await db.query<QueueRecord>(
         "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::boolean as after_met, null::bigint as after_pull, null::bigint as place, null::bigint as card",
@@ -625,7 +631,10 @@ export function createQueue({
           // Anthropic's own 429: the account is marked at its limit for the hour (usage.ts, as its agent would mark it; a person's
           // mark still ahead is kept), so the next pass chooses another account, not it again.
           if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
-          if (!next.named) full[steps ? "steps" : "any"] = true;
+          if (!next.named) {
+            full[steps ? "steps" : "any"] = true;
+            fullWhy[steps ? "steps" : "any"] = error.message.slice(0, 400);
+          }
         } else {
           await refused(row, error);
           moved = true;
