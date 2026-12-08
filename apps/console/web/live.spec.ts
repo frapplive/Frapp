@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { listen, RETRY_MS } from "./live.js";
 import { createClient, queryOf } from "./query.js";
-import { findRead, LIVE_AREAS, movedRoute, ROUTES, SHELL_READ } from "./routes.js";
+import { errorsRead, findRead, LIVE_AREAS, movedRoute, ROUTES, SHELL_READ, speedHref, speedRead } from "./routes.js";
 import { answer, liveStream } from "./testing/render.js";
 
 const FIND = findRead(new URLSearchParams("q=sign-in"));
@@ -96,8 +96,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and Health's three React tabs, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and Health's six tabs, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -105,8 +105,22 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/inbox/answered")?.id).toBe("answered");
     expect(movedRoute("/health")?.id).toBe("health");
     expect(movedRoute("/health/agents")?.id).toBe("health-agents");
-    // The Stuck page, the Inbox's writes, Health's Speed, Errors and Deploys (#7183) and its key dialogs stay the server's.
-    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed", "/health/errors", "/health/deploys", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+    expect(movedRoute("/health/speed")?.id).toBe("health-speed");
+    expect(movedRoute("/health/errors")?.id).toBe("health-errors");
+    expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
+    // The Stuck page, the Inbox's writes, Health's reads and its key dialogs stay the server's.
+    for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
+  });
+
+  it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {
+    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", areas: ["health"] });
+    expect(speedRead(new URLSearchParams("source=api&env=production"))).toMatchObject({ key: ["health", "speed", "api", "production"], url: "/health/speed.json?source=api&env=production" });
+    // An unknown source is the console's pages; an unknown environment is Staging.
+    expect(speedRead(new URLSearchParams("source=nope&env=nope")).url).toBe("/health/speed.json?source=console");
+    expect(speedRead(new URLSearchParams("source=web&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
+    expect([speedHref("console", "production"), speedHref("web"), speedHref("api", "production")]).toEqual(["/health/speed", "/health/speed?source=web", "/health/speed?source=api&env=production"]);
+    expect(errorsRead(new URLSearchParams("errors=all"))).toEqual({ key: ["health", "errors", "all"], url: "/health/errors.json?errors=all", areas: ["errors"] });
+    expect(errorsRead(new URLSearchParams("")).url).toBe("/health/errors.json");
   });
 
   it("reads Find by its question and kind, and an unknown kind is all", () => {

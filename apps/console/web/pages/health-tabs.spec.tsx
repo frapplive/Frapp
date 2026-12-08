@@ -1,0 +1,200 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { leave } from "../api.js";
+import type { DeploysData, ErrorsData, ShellData, SpeedData } from "../routes.js";
+import { answer, drawApp, liveStream } from "../testing/render.js";
+
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: false, agents: [], moreAgents: 0 };
+
+const choices = (on: string, all: [string, string][]) => all.map(([label, href]) => ({ label, href, on: label === on }));
+const SOURCES: [string, string][] = [
+  ["Console pages", "/health/speed"],
+  ["API", "/health/speed?source=api"],
+  ["Web", "/health/speed?source=web"],
+];
+
+const CONSOLE_SPEED: SpeedData = {
+  sources: choices("Console pages", SOURCES),
+  envs: null,
+  stats: [
+    { label: "Database round trip", value: "3 ms" },
+    { label: "Event loop delay", value: "2.5 ms at worst for 99%" },
+  ],
+  goalMs: 300,
+  goal: "Goal 300 ms",
+  bars: [
+    { key: "/issues/:n", label: "/issues/:n", ms: 1_300, said: "1,300 ms", bad: true, tip: "worst 1,400 ms · 12 reads a load · 2 loads" },
+    { key: "/health.json", label: "/health.json", ms: 80, said: "80 ms", bad: false, tip: "worst 80 ms · 1 read a load · 1 load" },
+  ],
+  line: { title: "Median page time since the console last started", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] },
+  empty: null,
+};
+
+const API_SPEED: SpeedData = {
+  ...CONSOLE_SPEED,
+  sources: choices("API", SOURCES),
+  envs: choices("Production", [
+    ["Staging", "/health/speed?source=api"],
+    ["Production", "/health/speed?source=api&env=production"],
+  ]),
+  stats: [],
+  bars: [],
+  line: { title: "API median in Production, last 24 hours", points: [] },
+  empty: "Not reading: SENTRY_API_TOKEN not stored.",
+};
+
+const ERRORS: ErrorsData = {
+  note: null,
+  total: 7,
+  rows: [
+    { id: "7000000001", symbol: "bad", word: "Error", title: "TypeError: x is undefined", href: "https://frapp-live.sentry.io/issues/7000000001/", facts: "FRAPP-API-1A · frapp-api · production · 3 events · 1 person · new 2h ago", action: { kind: "file", label: "File and plan it" } },
+    { id: "7000000002", symbol: "wt", word: "Warning", title: "Slow query", href: "https://frapp-live.sentry.io/issues/7000000002/", facts: "FRAPP-API-1B · frapp-api · 1 event · 1 person · new 1h ago", action: { kind: "issue", label: "Issue #5", href: "/issues/5" } },
+  ],
+  more: { label: "Show all 7", href: "/health/errors?errors=all" },
+  tail: null,
+};
+
+const DEPLOYS: DeploysData = {
+  envs: [
+    {
+      key: "staging",
+      name: "Staging",
+      deploys: [
+        { id: "1", symbol: "run", word: "Deploying", sha: "aaaaaaa", when: "5m ago", href: "https://github.com/frapplive/Frapp/actions/runs/1/job/2", label: "Run" },
+        { id: "2", symbol: "ok", word: "Deployed", sha: "bbbbbbb", when: "2h ago", href: "https://github.com/frapplive/Frapp/commit/bbb", label: "Commit" },
+      ],
+      none: null,
+    },
+    { key: "production", name: "Production", deploys: [], none: "No deploy found" },
+  ],
+  waiting: "12 commits waiting on main, not in production",
+  synced: "Last synced December 8, 2026 at 1:00 AM Eastern",
+  unread: null,
+};
+
+function opened(at: string, reads: Record<string, unknown> = {}, write?: Parameters<typeof answer>[2]) {
+  liveStream();
+  const asked = answer(
+    {
+      "/shell.json": SHELL,
+      "/health/speed.json?source=console": CONSOLE_SPEED,
+      "/health/speed.json?source=api&env=production": API_SPEED,
+      "/health/errors.json": ERRORS,
+      "/health/deploys.json": DEPLOYS,
+      ...reads,
+    },
+    200,
+    write,
+  );
+  drawApp(at);
+  return asked;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("Health › Speed", () => {
+  it("draws the console's pages as bars against the goal, then the median over time, with the round trip and loop delay above, and no rows of words", async () => {
+    opened("/health/speed");
+    expect(await screen.findByRole("img", { name: "/issues/:n: 1,300 ms, worst 1,400 ms · 12 reads a load · 2 loads" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Median time, slowest first" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Median page time since the console last started" })).toBeTruthy();
+    expect(screen.getAllByText("Goal 300 ms").length).toBe(2);
+    expect(screen.getByText("Database round trip").nextSibling?.textContent).toBe("3 ms");
+    expect(screen.getByText("Event loop delay").nextSibling?.textContent).toBe("2.5 ms at worst for 99%");
+    // The tab is marked, and the source switch marks the console's pages; the console has no environment switch.
+    expect(within(screen.getByRole("navigation", { name: "Health views" })).getByRole("link", { name: "Speed" }).getAttribute("aria-current")).toBe("page");
+    expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Console pages" }).getAttribute("aria-current")).toBe("page");
+    expect(screen.queryByRole("navigation", { name: "Environment" })).toBeNull();
+    expect(document.title).toBe("Speed · Health · Frapp Console");
+  });
+
+  it("reads another source and environment from the address, and says why it has nothing", async () => {
+    const asked = opened("/health/speed?source=api&env=production");
+    expect(await screen.findByText("Not reading: SENTRY_API_TOKEN not stored.")).toBeTruthy();
+    expect(asked).toContain("/health/speed.json?source=api&env=production");
+    const envs = screen.getByRole("navigation", { name: "Environment" });
+    expect(within(envs).getByRole("link", { name: "Production" }).getAttribute("aria-current")).toBe("page");
+    expect(within(envs).getByRole("link", { name: "Staging" }).getAttribute("href")).toBe("/health/speed?source=api");
+    // No bars and no points: neither chart is drawn.
+    expect(screen.queryByRole("group", { name: "Median time, slowest first" })).toBeNull();
+    expect(screen.queryByRole("group", { name: /last 24 hours/ })).toBeNull();
+  });
+
+  it("moves between sources in the app, each switch changing the read's address", async () => {
+    const asked = opened("/health/speed");
+    const api = await within(await screen.findByRole("navigation", { name: "Source" })).findByRole("link", { name: "API" });
+    expect(api.getAttribute("href")).toBe("/health/speed?source=api");
+    fireEvent.click(api);
+    await waitFor(() => expect(asked).toContain("/health/speed.json?source=api&env=staging"));
+  });
+});
+
+describe("Health › Errors", () => {
+  it("lists Sentry's new errors, each title opening Sentry in a new tab, each ending in its issue or the press that files it", async () => {
+    opened("/health/errors");
+    const sentry = await screen.findByRole("link", { name: /TypeError: x is undefined/ });
+    expect([sentry.getAttribute("href"), sentry.getAttribute("target")]).toEqual(["https://frapp-live.sentry.io/issues/7000000001/", "_blank"]);
+    expect(within(sentry).getByRole("img", { name: "Opens in a new tab" })).toBeTruthy();
+    expect(screen.getByText("FRAPP-API-1A · frapp-api · production · 3 events · 1 person · new 2h ago")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Issue #5" }).getAttribute("href")).toBe("/issues/5");
+    expect(screen.getByRole("button", { name: "File and plan it: TypeError: x is undefined" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Show all 7" }).getAttribute("href")).toBe("/health/errors?errors=all");
+    expect(document.getElementById("error-7000000001")).toBeTruthy();
+  });
+
+  it("files an error and goes to its issue, where the frame says what came of it", async () => {
+    const went = vi.spyOn(leave, "to").mockImplementation(() => {});
+    const asked = opened("/health/errors", {}, (path) => (path === "/errors/7000000001/file" ? { status: 200, body: { href: "/issues/9?done=error_filed&n=9" } } : undefined));
+    fireEvent.click(await screen.findByRole("button", { name: "File and plan it: TypeError: x is undefined" }));
+    await waitFor(() => expect(went).toHaveBeenCalledWith("/issues/9?done=error_filed&n=9"));
+    expect(asked.some((one) => one.startsWith("POST /errors/7000000001/file "))).toBe(true);
+  });
+
+  it("says why an error was not filed, and keeps the page", async () => {
+    opened("/health/errors", {}, () => ({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be filed from here." } }));
+    fireEvent.click(await screen.findByRole("button", { name: "File and plan it: TypeError: x is undefined" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("The console is not connected to GitHub, so nothing can be filed from here.");
+    expect(screen.getByRole("button", { name: "File and plan it: TypeError: x is undefined" }).hasAttribute("disabled")).toBe(false);
+  });
+
+  it("reads all of them with ?errors=all, and draws no section when there are none", async () => {
+    const asked = opened("/health/errors?errors=all", { "/health/errors.json?errors=all": { note: "No new errors in the last 7 days.", total: 0, rows: [], more: null, tail: null } satisfies ErrorsData });
+    expect(await screen.findByText("No new errors in the last 7 days.")).toBeTruthy();
+    expect(asked).toContain("/health/errors.json?errors=all");
+    expect(screen.queryByRole("region", { name: "New errors" })).toBeNull();
+  });
+
+  it("says Sentry is not connected in one line", async () => {
+    opened("/health/errors", { "/health/errors.json": { note: "Sentry is not connected.", total: 0, rows: [], more: null, tail: null } satisfies ErrorsData });
+    expect(await screen.findByText("Sentry is not connected.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "New errors" })).toBeNull();
+  });
+});
+
+describe("Health › Deploys", () => {
+  it("lists each environment's deploys, each leading to where it ran in a new tab, then what production does not have", async () => {
+    opened("/health/deploys");
+    const staging = await screen.findByRole("region", { name: "Staging" });
+    const runs = within(staging).getAllByRole("link");
+    expect(runs.map((link) => [link.getAttribute("href"), link.getAttribute("target")])).toEqual([
+      ["https://github.com/frapplive/Frapp/actions/runs/1/job/2", "_blank"],
+      ["https://github.com/frapplive/Frapp/commit/bbb", "_blank"],
+    ]);
+    expect(within(runs[0]!).getByText("aaaaaaa")).toBeTruthy();
+    expect(within(runs[0]!).getByText("Deploying · 5m ago · Run")).toBeTruthy();
+    expect(within(runs[0]!).getByRole("img", { name: "Opens in a new tab" })).toBeTruthy();
+    expect(within(staging).getByRole("img", { name: "Deploying" })).toBeTruthy();
+    expect(within(screen.getByRole("region", { name: "Production" })).getByText("No deploy found")).toBeTruthy();
+    expect(screen.getByText("12 commits waiting on main, not in production")).toBeTruthy();
+    expect(screen.getByText(DEPLOYS.synced)).toBeTruthy();
+  });
+
+  it("says GitHub has not been read, rather than showing no deploys", async () => {
+    opened("/health/deploys", { "/health/deploys.json": { envs: [], waiting: null, synced: "Last synced: never.", unread: "The deploys are not loaded yet: GitHub has not been read." } satisfies DeploysData });
+    expect(await screen.findByText("The deploys are not loaded yet: GitHub has not been read.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Staging" })).toBeNull();
+  });
+});

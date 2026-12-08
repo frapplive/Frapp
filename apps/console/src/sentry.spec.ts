@@ -23,6 +23,7 @@ import {
 } from "./sentry.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import type { ErrorFiled, ErrorsData } from "../web/routes.js";
 import { toolNamed } from "./tools.js";
 import type { ToolContext } from "./tool-kit.js";
 
@@ -401,7 +402,7 @@ async function console(items: Stored[], { clientSecret = SECRET as string | null
   const origin = running.origin;
   const hook = (body: Buffer, headers: Record<string, string> = {}) =>
     fetch(`${origin}/hooks/sentry`, { method: "POST", body: new Uint8Array(body), headers: { "Content-Type": "application/json", "Sentry-Hook-Resource": "issue", "Request-ID": "req-1", ...headers } });
-  return { db, page, post, hook, sentry, read: made.reader, github, logs: running.logs, disconnect: () => (sentryNow = null) };
+  return { db, page, post, hook, sentry, read: made.reader, github, browser, logs: running.logs, disconnect: () => (sentryNow = null) };
 }
 
 /** A post that states a body over the cap and sends none of it: the answer comes before any byte is read. */
@@ -448,12 +449,15 @@ describe("the webhook route", () => {
     release();
     sentry.state.hold = null;
     await read.settled();
-    const health = await page("/health/errors");
-    expect(health.text).toContain("New errors 1");
-    expect(health.text).toContain("Read from the API");
-    expect(health.text).toContain("FRAPP-API-1A · frapp-api · production · 2 events · 1 person");
-    expect(health.html).toContain('href="https://frapp-live.sentry.io/issues/7000000001/"');
-    expect(health.text).toContain("File and plan it");
+    const health = JSON.parse((await page("/health/errors.json")).html) as ErrorsData;
+    expect(health.total).toBe(1);
+    expect(health.rows[0]).toMatchObject({
+      id: "7000000001",
+      title: "Read from the API",
+      href: "https://frapp-live.sentry.io/issues/7000000001/",
+      action: { kind: "file", label: "File and plan it" },
+    });
+    expect(health.rows[0]?.facts).toContain("FRAPP-API-1A · frapp-api · production · 2 events · 1 person");
     // The delivery's own line is among the console's on Overview (#7183).
     expect((await page("/health.json")).html).toContain('"label":"Last Sentry delivery"');
   });
@@ -477,6 +481,22 @@ describe("File and plan it", () => {
     expect((await db.query<{ github_issue: number }>("select github_issue from console.sentry_errors")).rows[0]?.github_issue).toBe(2);
   });
 
+  it("answers Health's React press in JSON: where the issue is, or why it was not filed", async () => {
+    const { sentry, read, browser } = await console([issue(1, { labelled: ["area:api"] })]);
+    sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
+    await read.refresh();
+    const csrf = await browser.csrf();
+    const press = async (id: string) => {
+      const response = await browser.post(`/errors/${id}/file`, { csrf }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as ErrorFiled };
+    };
+    expect(await press("7000000001")).toEqual({ status: 200, body: { href: "/issues/2?done=error_filed&n=2" } });
+    expect(await press("7000000001")).toEqual({ status: 200, body: { href: "/issues/2?done=error_filed&n=2&again=1" } });
+    const missing = await press("7000000099");
+    expect(missing.status).toBe(404);
+    expect(missing.body).toHaveProperty("problem");
+  });
+
   it("files one issue for two presses at once", async () => {
     const { post, sentry, read, github } = await console([issue(1, { labelled: ["area:api"] })]);
     sentry.issues.set("7000000001", apiIssue("7000000001", { shortId: "FRAPP-API-1A" }));
@@ -496,7 +516,8 @@ describe("File and plan it", () => {
     await read.refresh();
     expect((await post("/errors/7000000001/file")).location).toBe("/issues/5?done=error_filed&n=5&again=1");
     expect(github.sent.filter((sent) => sent.path === "/issues")).toHaveLength(0);
-    expect((await page("/health/errors")).text).toContain("Issue #5");
+    const health = JSON.parse((await page("/health/errors.json")).html) as ErrorsData;
+    expect(health.rows[0]?.action).toEqual({ kind: "issue", label: "Issue #5", href: "/issues/5" });
   });
 
   it("is a press of the signed-in person only, from the console's own page", async () => {

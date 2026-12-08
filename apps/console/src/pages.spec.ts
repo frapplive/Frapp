@@ -10,7 +10,7 @@ import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
 import { OWNER, start, textOf, type Running } from "./testing/harness.js";
 import { overviewText } from "./testing/lines.js";
-import type { HealthData } from "../web/routes.js";
+import type { DeploysData, HealthData } from "../web/routes.js";
 
 let running: Running | undefined;
 afterEach(async () => {
@@ -45,11 +45,11 @@ describe("what the Health page reads from GitHub", () => {
     expect(first).toBeGreaterThan(0);
     expect(first).toBeLessThanOrEqual(5);
     // The Deploys tab reads the same kept answer.
-    await browser.get("/health/deploys");
-    await browser.get("/health/deploys");
+    await browser.get("/health/deploys.json");
+    await browser.get("/health/deploys.json");
     expect(running.providers.repositoryRequests.length).toBe(first);
     clock = new Date(NOON.getTime() + 16 * 60_000);
-    await browser.get("/health/deploys");
+    await browser.get("/health/deploys.json");
     await vi.waitFor(() => expect(running.providers.repositoryRequests.length).toBe(first * 2));
   });
 
@@ -127,12 +127,12 @@ describe("the Health page", () => {
     expect(text).toContain("Running|Running since|December 4, 2026 at 12:00 PM Eastern");
     expect(text).toContain("Count|Signed-in sessions|1");
     expect(text).toContain("[bad] Failing|Checks on main|ccccccc · 10m ago");
-    const deploys = await (await browser.get("/health/deploys")).text();
-    const shownDeploys = textOf(deploys);
-    expect(shownDeploys).toContain("Staging aaaaaaa · 22m ago");
-    expect(shownDeploys).toContain("Production bbbbbbb · November 20");
-    expect(shownDeploys).toContain("12 commits waiting On main, not in production");
-    expect(deploys).not.toMatch(/\sstyle=/);
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect(deploys.envs.map((env) => [env.name, env.deploys.map((deploy) => `${deploy.sha} · ${deploy.when}`)])).toEqual([
+      ["Staging", ["aaaaaaa · 22m ago"]],
+      ["Production", ["bbbbbbb · November 20"]],
+    ]);
+    expect(deploys.waiting).toBe("12 commits waiting on main, not in production");
   });
 
   it("says how long ago in the middle of a sentence without a capital", async () => {
@@ -156,7 +156,8 @@ describe("the Health page", () => {
     expect(data.incidents).toBeNull();
     expect(data.checks).toBeNull();
     expect(text).toContain("Last synced: never. GitHub could not be read just now");
-    expect(textOf(await (await browser.get("/health/deploys")).text())).toContain("Not loaded.");
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect([deploys.envs, deploys.unread]).toEqual([[], "The deploys are not loaded yet: GitHub has not been read."]);
   });
 
   it("says so when no incident is open and production has everything on main", async () => {
@@ -164,9 +165,12 @@ describe("the Health page", () => {
     running.providers.repository.deployments = { production: [{ sha: "b".repeat(40), created_at: "2026-12-04T15:00:00Z" }] };
     // No open incident is an empty list, which the page does not draw.
     expect((await overview(browser)).data.incidents).toEqual([]);
-    const text = textOf(await (await browser.get("/health/deploys")).text());
-    expect(text).not.toContain("waiting");
-    expect(text).toContain("Staging No deploy found");
+    const deploys = (await (await browser.get("/health/deploys.json")).json()) as DeploysData;
+    expect(deploys.waiting).toBeNull();
+    expect(deploys.envs.map((env) => [env.name, env.none])).toEqual([
+      ["Staging", "No deploy found"],
+      ["Production", null],
+    ]);
   });
 });
 
@@ -227,8 +231,8 @@ describe("the pages' frame", () => {
 
   it("marks the section a person is on", async () => {
     const { browser } = await signedIn();
-    // A server tab under Health marks Health.
-    const html = await (await browser.get("/health/speed")).text();
+    // A server page under Health (a key's dialog over its frame) marks Health.
+    const html = await (await browser.get("/health/connect?provider=posthog")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     expect(html).toContain('<a class="rw" href="/issues">');
   });

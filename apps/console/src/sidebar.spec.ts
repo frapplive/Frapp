@@ -53,8 +53,8 @@ const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"
 describe("the sidebar", () => {
   it("lists Inbox, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
-    // A server tab under Health (#7183), which marks Health.
-    const html = await (await browser.get("/health/speed")).text();
+    // A server page under Health (a key's dialog over its frame), which marks Health.
+    const html = await (await browser.get("/health/connect?provider=posthog")).text();
     expect(placesOf(html)).toEqual(["/inbox", "/queue", "/issues", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
