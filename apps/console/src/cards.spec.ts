@@ -832,7 +832,7 @@ describe("the Inbox (#7180)", () => {
     // A tool that posts or answers a card names the cards among what it changed, and the Inbox's read listens for them.
     expect(areasForTool("post_plan")).toContain("cards");
     expect(areasForTool("answer_card")).toEqual(expect.arrayContaining(["cards", "plans"]));
-    expect(INBOX_READ.areas).toContain("cards");
+    expect(INBOX_READ.facts).toContain("cards");
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });
 
     const stream = await listen(origin, browser, "/live?areas=cards");

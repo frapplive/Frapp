@@ -1493,6 +1493,29 @@ describe("pages that update by themselves", () => {
     await other.live.close();
   });
 
+  it("names the facts a write changed to a React page's stream: one item for a comment, its lists as well for a state (#7186)", async () => {
+    await console_([issue(6)]);
+    const { client } = await connected();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const facts = await listen((running as Running).origin, browser, "/live?facts=issues,agents,nonsense");
+    const { live: areas } = await stream("issues");
+    await facts.drop();
+    await areas.drop();
+    await call(client, "add_comment", { number: 6, text: "A comment." });
+    // A comment is on no list: the React pages hear its item alone, the server pages still their areas.
+    expect((await facts.next("changed"))?.data).toEqual({ facts: ["issue:6"] });
+    expect((await areas.next("changed"))?.data).toEqual({ areas: ["issues"], issue: 6 });
+    await call(client, "set_priority", { number: 6, priority: "P1" });
+    // A priority can move the issue in a list: its lists, then the item.
+    expect((await facts.next("changed"))?.data).toEqual({ facts: ["issues", "agents", "issue:6"] });
+    // A change the page lists nothing of, on no item, is not sent.
+    await call(client, "add_lesson", { what_happened: "Something happened here.", do_next: "Do this next time instead.", area: "dx" });
+    expect(await facts.next("changed", 300)).toBeNull();
+    await facts.close();
+    await areas.close();
+  });
+
   it("tells a page of a person's change made from another tab, and of a new agent session", async () => {
     await console_([issue(6)]);
     const { live } = await stream("agents");

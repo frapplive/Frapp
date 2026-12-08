@@ -4,11 +4,18 @@
  * change is announced, and it says which pages care; every page also
  * listens for the sidebar's own areas (`SIDEBAR_AREAS`, http/pages.ts).
  *
- * What is sent is small on purpose: the kinds of thing that changed, never
- * the thing itself. A page that hears its kind asks the server for its own
- * markup again (script.ts), so what it shows is always what a load would
- * show, read with the person's own session, and no page needs a renderer of
- * its own for the stream. It rides on the console's live stream (live.ts).
+ * What is sent is small on purpose: what changed, never the thing itself.
+ * It is said two ways while the server pages last (#7186):
+ * - `areas`, the kinds of thing that changed. A server page that hears its
+ *   kind asks the server for its own markup again (script.ts).
+ * - `facts` (#7186, step 12a), what the React pages and the kept reads
+ *   (fact-cache.ts) go by: a list that changed ("issues": an issue joined,
+ *   left or moved in a list) or one item (`issue:7`: something on #7
+ *   alone, such as a comment). A change to one item names its list only
+ *   when the item can have joined, left or moved in it, so a comment
+ *   refetches the item's own reads and no list.
+ * Either way what a page shows is what a load would show, read with the
+ * person's own session. It rides on the console's live stream (live.ts).
  */
 
 import type { Live } from "./live.js";
@@ -17,11 +24,30 @@ import type { Live } from "./live.js";
 export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys"] as const;
 export type Area = (typeof AREAS)[number];
 
+/**
+ * One fact a read depends on: a list (an area's name) or one issue or pull
+ * request (`issue:N`; GitHub numbers both in one series, so one form names
+ * either).
+ */
+export type Fact = Area | `issue:${number}`;
+
+/** The fact for one issue or pull request. */
+export const itemFact = (number: number): Fact => `issue:${number}`;
+
+/** The item a fact names, or null for a list. */
+export function itemOf(fact: string): number | null {
+  const found = /^issue:(\d{1,9})$/.exec(fact);
+  return found ? Number(found[1]) : null;
+}
+
 /** What one announcement carries. */
 export interface Change {
+  /** What the server pages listen to (script.ts), until they are gone (#7186). */
   areas: readonly Area[];
   /** The issue or pull request it was about, when one was named. */
   issue?: number;
+  /** What changed, by fact: what the kept reads and the React pages go by. */
+  facts: readonly Fact[];
 }
 
 /** The live stream's topic for changes. */
@@ -38,16 +64,27 @@ export function onAnnounce(live: Live, heard: (change: Change) => void): () => v
   return () => void set.delete(heard);
 }
 
-/** Tells every open page that listens to any of `areas`. Never throws (live.ts). */
-export function announce(live: Live, areas: readonly Area[], issue?: number | null): void {
+/**
+ * Tells every open page that listens to any of `areas`. Never throws (live.ts).
+ * `lists` are the lists the change can have moved, when not every one of
+ * `areas`: `[]` for a change to the named issue alone.
+ */
+export function announce(live: Live, areas: readonly Area[], issue?: number | null, lists: readonly Area[] = areas): void {
   if (areas.length === 0) return;
-  const change: Change = issue ? { areas, issue } : { areas };
+  const facts: Fact[] = [...lists, ...(issue ? [itemFact(issue)] : [])];
+  const change: Change = issue ? { areas, issue, facts } : { areas, facts };
   // What is kept is dropped before any page hears, so the page that fetches itself again reads it fresh.
   for (const heard of watchers.get(live) ?? []) heard(change);
   live.publish<Change>(CHANGES_TOPIC, change);
 }
 
 const TRACKER: readonly Area[] = ["issues", "pulls", "agents"];
+/**
+ * Tools that change the issue they name and no list: what they write shows
+ * only on that issue's own reads (a comment is on no list, Agents row or
+ * count), so they name `issue:N` alone as a fact (#7186).
+ */
+const ITEM_ONLY: ReadonlySet<string> = new Set(["add_comment"]);
 const BY_TOOL: Record<string, readonly Area[]> = {
   // What an agent is on, and how far along, is the Agents page. Starting also hands it lessons, which counts them.
   check_in: ["agents", "playbook", "gaps"],
@@ -86,6 +123,9 @@ const BY_TOOL: Record<string, readonly Area[]> = {
  */
 export const areasForTool = (name: string): readonly Area[] => BY_TOOL[name] ?? AREAS;
 
+/** The lists a tool that writes can move: its areas, or none for a tool that changes only the issue it names. */
+export const listsForTool = (name: string): readonly Area[] => (ITEM_ONLY.has(name) ? [] : areasForTool(name));
+
 /**
  * What the GitHub copy changed (github-copy.ts): issues and pull requests
  * themselves, or only pull requests' checks, reviews and the merge queue.
@@ -113,4 +153,15 @@ export const areasForPage = (section: string): readonly Area[] => BY_PAGE[sectio
 export function parseAreas(text: string | null): Area[] {
   const asked = new Set((text ?? "").split(",").map((word) => word.trim()));
   return AREAS.filter((area) => asked.has(area));
+}
+
+/** The facts a page or a read names: the lists it knows, then the items, each once; unknown words are dropped. */
+export function parseFacts(words: string | readonly string[] | null): Fact[] {
+  const asked = (typeof words === "string" ? words.split(",") : (words ?? [])).map((word) => word.trim());
+  const items = new Set<Fact>();
+  for (const word of asked) {
+    const number = itemOf(word);
+    if (number !== null && number > 0) items.add(itemFact(number));
+  }
+  return [...parseAreas(asked.join(",")), ...items];
 }

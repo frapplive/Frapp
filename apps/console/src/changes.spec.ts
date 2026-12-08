@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { AREAS, areasForPage, areasForTool, parseAreas } from "./changes.js";
+import { announce, AREAS, areasForPage, areasForTool, CHANGES_TOPIC, listsForTool, onAnnounce, parseAreas, parseFacts, type Change } from "./changes.js";
 import { createGithub } from "./github.js";
+import { createLive } from "./live.js";
 import { SECTIONS } from "./http/pages.js";
 import { TOOLS } from "./tools.js";
 
@@ -27,6 +28,30 @@ describe("what changes reach which pages", () => {
     // A fresh answer is kept, and nothing new has landed.
     await github.health();
     expect(landed).toBe(1);
+  });
+
+  it("names a comment's issue alone as a fact, and a state's lists as well (#7186)", () => {
+    const heard: Change[] = [];
+    const live = createLive();
+    const stop = onAnnounce(live, (change) => heard.push(change));
+    const sent: Change[] = [];
+    live.publish = <T,>(topic: string, change: T) => void (topic === CHANGES_TOPIC && sent.push(change as Change));
+    for (const tool of ["add_comment", "set_state", "post_note"]) announce(live, areasForTool(tool), 7, listsForTool(tool));
+    announce(live, ["issues", "pulls"]);
+    stop();
+    expect(heard.map((change) => change.facts)).toEqual([["issue:7"], ["issues", "pulls", "agents", "issue:7"], ["talk", "agents", "issue:7"], ["issues", "pulls"]]);
+    // The server pages still hear a comment's areas until they go.
+    expect(heard[0]).toMatchObject({ areas: ["issues", "pulls", "agents"], issue: 7 });
+    expect(sent).toEqual(heard);
+    // Only add_comment is an item alone; every other tool moves its lists.
+    expect(listsForTool("add_comment")).toEqual([]);
+    expect(listsForTool("a_tool_from_tomorrow")).toEqual(AREAS);
+  });
+
+  it("reads the facts a page asks for: known lists, then items once, and drops the rest", () => {
+    expect(parseFacts("issue:7,agents,nonsense,issue:7,issue:0,issue:x, pulls")).toEqual(["agents", "pulls", "issue:7"]);
+    expect(parseFacts(["issue:12"])).toEqual(["issue:12"]);
+    expect(parseFacts(null)).toEqual([]);
   });
 
   it("reads the areas a page asks for, and drops words it does not know", () => {

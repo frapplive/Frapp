@@ -12,11 +12,16 @@
 /** The element the shell page holds for the app (src/http/app-shell.ts writes it, main.tsx mounts into it). */
 export const APP_ROOT_ID = "app";
 
-/** One JSON read: its cache key, its address, and the live areas (src/changes.ts) that make it stale. */
+/**
+ * One JSON read: its cache key, its address, and the facts (src/changes.ts
+ * `Fact`) whose change makes it stale: the lists it shows ("issues"), and
+ * the one issue it is about when it is (`issue:N`). A comment names only its
+ * issue, so a list read is not refetched for one (#7186).
+ */
 export interface Read {
   key: readonly string[];
   url: string;
-  areas: readonly string[];
+  facts: readonly string[];
 }
 
 /** The state symbols the server draws with (src/http/pages.ts `Symbol`), as the browser's kit names them. */
@@ -105,7 +110,7 @@ export interface QueueData {
 }
 
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
-export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
+export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, facts: ["agents", "plans", "pulls", "issues"] };
 
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
@@ -283,7 +288,7 @@ export function speedRead(search: URLSearchParams): Read {
   const source = speedSource(search.get("source"));
   const env = speedEnv(search.get("env"));
   const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams({ source, env });
-  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, areas: ["health"] };
+  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, facts: ["health"] };
 }
 
 /** What an error's row ends with: the issue that holds it, the press that files it, or why it cannot be filed from here. */
@@ -316,7 +321,7 @@ export type ErrorFiled = { href: string } | { problem: string };
 /** Errors' read: the first few, or all of them with `?errors=all`. */
 export function errorsRead(search: URLSearchParams): Read {
   const all = search.get("errors") === "all";
-  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, areas: ["errors"] };
+  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, facts: ["errors"] };
 }
 
 /** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran. */
@@ -335,12 +340,12 @@ export interface DeploysData {
   unread: string | null;
 }
 
-export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, areas: ["health"] };
+export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, facts: ["health"] };
 
 /** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
-export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
-export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, areas: ["health"] };
-export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, areas: ["agents", "plans"] };
+export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, facts: ["health", "errors", "issues", "agents"] };
+export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, facts: ["health"] };
+export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, facts: ["agents", "plans"] };
 
 /** The Inbox's address (#7180), and its page of answered cards. Each read is the same address with `.json`. */
 export const INBOX_PATH = "/inbox";
@@ -413,8 +418,8 @@ export interface AnsweredData {
 export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
 
 /** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
-export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, areas: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
-export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, areas: ["cards"] };
+export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, facts: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
+export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, facts: ["cards"] };
 
 /** The Metrics page's address (#7185). Its read is the same address with `.json`. */
 export const METRICS_PATH = "/metrics";
@@ -481,7 +486,7 @@ export function metricsRead(search: URLSearchParams): Read {
   const account = (search.get("account") ?? "").trim().slice(0, 100);
   const query = new URLSearchParams({ days: String(days) });
   if (account) query.set("account", account);
-  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
+  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, facts: ["journeys", "agents"] };
 }
 
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
@@ -541,7 +546,7 @@ export function issuesRead(search: URLSearchParams): Read {
     key: ["roadmap", "issues", text],
     url: `${ROADMAP_PATH}/issues.json${text ? `?${text}` : ""}`,
     // What a row shows: the copy's issues and pull requests, who is on one (an agent's claim), and what is stuck.
-    areas: ["issues", "pulls", "agents", "stalls"],
+    facts: ["issues", "pulls", "agents", "stalls"],
   };
 }
 
@@ -563,7 +568,7 @@ export function epicsRead(search: URLSearchParams): Read {
   if (stuck) query.set("stuck", "1");
   if (epic !== null) query.set("epic", String(epic));
   const text = query.toString();
-  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, areas: ["issues", "pulls", "agents", "plans", "stalls"] };
+  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, facts: ["issues", "pulls", "agents", "plans", "stalls"] };
 }
 
 /** What an epic's Next row offers: the one thing to do next on it, with every word it says. */
@@ -753,7 +758,7 @@ export function findHref(text: string, kind: FindKind = "all"): string {
 export function findRead(search: URLSearchParams): Read {
   const text = (search.get("q") ?? "").trim();
   const kind = findKind(search.get("kind"));
-  return { key: ["find", text, kind], url: `/find.json?${new URLSearchParams({ q: text, kind })}`, areas: ["issues", "pulls"] };
+  return { key: ["find", text, kind], url: `/find.json?${new URLSearchParams({ q: text, kind })}`, facts: ["issues", "pulls"] };
 }
 
 export interface MovedRoute {
@@ -765,7 +770,7 @@ export interface MovedRoute {
 }
 
 /** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
-export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", areas: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
+export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", facts: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
 
 export const ROUTES: readonly MovedRoute[] = [
   {
@@ -815,5 +820,5 @@ const matches = (pattern: string, path: string) => {
 /** The moved page at a path, or null when the path is still the server's. */
 export const movedRoute = (path: string): MovedRoute | null => ROUTES.find((route) => matches(route.path, path)) ?? null;
 
-/** Every area a React page can listen to: what the browser asks the live stream for. */
-export const LIVE_AREAS: readonly string[] = [...new Set([...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)])];
+/** Every list a React page can listen to: what the browser asks the live stream for. Each item's change is sent without asking (src/http/live-http.ts). */
+export const LIVE_FACTS: readonly string[] = [...new Set([...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).facts)])];

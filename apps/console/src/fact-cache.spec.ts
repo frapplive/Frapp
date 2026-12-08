@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createFactCache } from "./fact-cache.js";
+import { createFactCache, keptByFacts } from "./fact-cache.js";
 
 /** A cache on a clock the test moves, and a read that counts how often it ran. */
 function setUp(options: { keptMs?: number; most?: number } = {}) {
@@ -33,9 +33,9 @@ describe("the fact cache", () => {
   it("reads again once an area it depends on is announced, and not for another area", async () => {
     const { cache, read } = setUp();
     expect(await cache.kept("a", { areas: ["issues", "pulls"] }, read())).toBe("answer 1");
-    cache.heard({ areas: ["playbook"] });
+    cache.heard({ areas: ["playbook"], facts: ["playbook"] });
     expect(await cache.kept("a", { areas: ["issues", "pulls"] }, read())).toBe("answer 1");
-    cache.heard({ areas: ["pulls"] });
+    cache.heard({ areas: ["pulls"], facts: ["pulls"] });
     expect(await cache.kept("a", { areas: ["issues", "pulls"] }, read())).toBe("answer 2");
   });
 
@@ -45,9 +45,26 @@ describe("the fact cache", () => {
     const two = { areas: [], issue: 2 } as const;
     expect(await cache.kept("one", one, read("one"))).toBe("one 1");
     expect(await cache.kept("two", two, read("two"))).toBe("two 2");
-    cache.heard({ areas: ["talk"], issue: 1 });
+    cache.heard({ areas: ["talk"], issue: 1, facts: ["talk", "issue:1"] });
     expect(await cache.kept("one", one, read("one"))).toBe("one 3");
     expect(await cache.kept("two", two, read("two"))).toBe("two 2");
+  });
+
+  it("goes by a change's facts, not its areas: a change to one item keeps every list's reads (#7186)", async () => {
+    const { cache, read } = setUp();
+    const list = { areas: ["issues", "pulls"] } as const;
+    const item = keptByFacts(["issues", "issue:7"]);
+    expect(item).toEqual({ areas: ["issues"], issue: 7 });
+    expect(await cache.kept("list", list, read("list"))).toBe("list 1");
+    expect(await cache.kept("item", item, read("item"))).toBe("item 2");
+    // What add_comment announces: the server pages still hear its areas, the kept reads only its item.
+    cache.heard({ areas: ["issues", "pulls", "agents"], issue: 7, facts: ["issue:7"] });
+    expect(await cache.kept("list", list, read("list"))).toBe("list 1");
+    expect(await cache.kept("item", item, read("item"))).toBe("item 3");
+    // A change that moves the list drops both.
+    cache.heard({ areas: ["issues"], issue: 8, facts: ["issues", "issue:8"] });
+    expect(await cache.kept("list", list, read("list"))).toBe("list 4");
+    expect(await cache.kept("item", item, read("item"))).toBe("item 5");
   });
 
   it("reads again past its ceiling, its own or the cache's", async () => {
@@ -95,7 +112,7 @@ describe("the fact cache", () => {
     const tag = cache.tagOf("a", by);
     expect(tag).toMatch(/^"[\w-]{22}"$/);
     expect(cache.tagOf("a", by)).toBe(tag);
-    cache.heard({ areas: ["agents"] });
+    cache.heard({ areas: ["agents"], facts: ["agents"] });
     expect(cache.tagOf("a", by)).toBeNull();
     await cache.kept("a", by, read());
     expect(cache.tagOf("a", by)).not.toBe(tag);
