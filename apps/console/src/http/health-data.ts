@@ -5,7 +5,7 @@
  */
 
 import { accountState, type AccountFacts } from "../facts.js";
-import { githubUrl, type Deploy, type DeployState, type Loaded, type RepoHealth } from "../github.js";
+import { commitUrl, githubUrl, type Deploy, type DeployState, type Loaded, type RepoHealth } from "../github.js";
 import type { InvestigateView } from "../investigate-view.js";
 import { ACCOUNT_SYMBOL, stateWords } from "../health.js";
 import { stripDays, type ChipState, type UptimeRow } from "../uptime.js";
@@ -138,7 +138,8 @@ const deployRow = (deploy: Deploy, now: Date) => ({
   sha: shortSha(deploy.sha),
   when: ago(deploy.at, now),
   href: deploy.href,
-  label: deploy.href.includes("/actions/runs/") ? "Run" : "Commit",
+  // The run on GitHub or the provider's page for it; the commit only when the status named neither.
+  label: deploy.href === commitUrl(deploy.sha) ? "Commit" : "Run",
 });
 
 /** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran, then the commits production does not have. */

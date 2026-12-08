@@ -115,7 +115,7 @@ interface FakeIssue {
 
 interface FakeRepository {
   issues: FakeIssue[];
-  /** Newest first, by environment. An id is made up from the place when left out; `status` is its newest status. */
+  /** Newest first, by environment. An id is made up from the place when left out; `status` is its newest status, a success when left out. */
   deployments: Record<string, { id?: number; sha: string; created_at: string; status?: { state: string; log_url?: string | null; target_url?: string | null } }[]>;
   aheadBy: number;
   runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[];
@@ -139,7 +139,7 @@ function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
   const statuses = /^\/repos\/frapplive\/Frapp\/deployments\/(\d+)\/statuses$/.exec(path);
   if (statuses) {
     const one = deployments.find((deploy) => deploy.id === Number(statuses[1]));
-    return one?.status ? [one.status] : [];
+    return one ? [one.status ?? { state: "success" }] : [];
   }
   if (path.startsWith(`${REPO}/compare/`)) return { ahead_by: repository.aheadBy };
   if (path === `${REPO}/actions/workflows/ci.yml/runs`) return { workflow_runs: repository.runs.slice(0, 1) };

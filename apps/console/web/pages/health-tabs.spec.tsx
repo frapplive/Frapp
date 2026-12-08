@@ -27,7 +27,7 @@ const CONSOLE_SPEED: SpeedData = {
     { key: "/issues/:n", label: "/issues/:n", ms: 1_300, said: "1,300 ms", bad: true, tip: "worst 1,400 ms · 12 reads a load · 2 loads" },
     { key: "/health.json", label: "/health.json", ms: 80, said: "80 ms", bad: false, tip: "worst 80 ms · 1 read a load · 1 load" },
   ],
-  line: { title: "Median page time since the console last started", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] },
+  line: { title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] },
   empty: null,
 };
 
@@ -100,7 +100,7 @@ describe("Health › Speed", () => {
     opened("/health/speed");
     expect(await screen.findByRole("img", { name: "/issues/:n: 1,300 ms, worst 1,400 ms · 12 reads a load · 2 loads" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Median time, slowest first" })).toBeTruthy();
-    expect(screen.getByRole("group", { name: "Median page time since the console last started" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Median page time over the console's last 500 loads" })).toBeTruthy();
     expect(screen.getAllByText("Goal 300 ms").length).toBe(2);
     expect(screen.getByText("Database round trip").nextSibling?.textContent).toBe("3 ms");
     expect(screen.getByText("Event loop delay").nextSibling?.textContent).toBe("2.5 ms at worst for 99%");
@@ -143,6 +143,22 @@ describe("Health › Errors", () => {
     expect(screen.getByRole("button", { name: "File and plan it: TypeError: x is undefined" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Show all 7" }).getAttribute("href")).toBe("/health/errors?errors=all");
     expect(document.getElementById("error-7000000001")).toBeTruthy();
+  });
+
+  // The shell's ScrollRestoration lands on the hash (shell.tsx); the rows are drawn before the page is, since its loader waits for them.
+  it("lands on the row an error's address names, once, and stays put when the rows are read again", async () => {
+    const scrolled: string[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.id);
+    };
+    liveStream();
+    const asked = answer({ "/shell.json": SHELL, "/health/errors.json?errors=all": ERRORS });
+    const { client } = drawApp("/health/errors?errors=all#error-7000000002");
+    await waitFor(() => expect(scrolled).toEqual(["error-7000000002"]));
+    const reads = asked.length;
+    await client.invalidateQueries({ queryKey: ["health", "errors", "all"] });
+    await waitFor(() => expect(asked.length).toBeGreaterThan(reads));
+    expect(scrolled).toEqual(["error-7000000002"]);
   });
 
   it("files an error and goes to its issue, where the frame says what came of it", async () => {

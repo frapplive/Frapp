@@ -110,7 +110,7 @@ export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, are
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
-/** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
+/** Health's tabs, in order, with where each lives. One list, so the server's frame for the key dialogs (src/http/health-pages.ts) and the React pages draw the same row. */
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;

@@ -4,7 +4,7 @@ import type { Db } from "../db.js";
 import { speedReads, storeRead, storeSummary, storeWindow } from "../speed.js";
 import { testDatabase } from "../testing/harness.js";
 import { createTimings } from "../timing.js";
-import { appSpeed, BAD_MS, consoleSpeed, GOAL_MS } from "./speed-data.js";
+import { appSpeed, BAD_MS, consoleSpeed, GOAL_MS, windowLabels } from "./speed-data.js";
 
 const NOW = new Date("2026-12-08T17:00:00Z");
 const open: Db[] = [];
@@ -17,7 +17,7 @@ async function database() {
   return db;
 }
 
-const load = (path: string, ms: number, at: number, queries = 4) => ({ path, ms, queries, waves: 2, dbWallMs: ms / 2, otherMs: 1, live: false, at });
+const load = (path: string, ms: number, at: number, queries = 4) => ({ path, ms, queries, at });
 
 describe("Speed for the console's own pages", () => {
   it("draws one bar per page against a 300 ms goal, past a second in the bad colour, with its worst, reads and loads on hover", () => {
@@ -38,7 +38,7 @@ describe("Speed for the console's own pages", () => {
       { label: "Event loop delay", value: "2.5 ms at worst for 99%" },
     ]);
     // One point a five-minute window, written in the owner's time.
-    expect(data.line).toEqual({ title: "Median page time since the console last started", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] });
+    expect(data.line).toEqual({ title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] });
     // The console's pages have no environment; every source is offered, this one marked.
     expect(data.envs).toBeNull();
     expect(data.sources).toEqual([
@@ -47,6 +47,11 @@ describe("Speed for the console's own pages", () => {
       { label: "Web", href: "/health/speed?source=web", on: false },
     ]);
     expect(data.empty).toBeNull();
+  });
+
+  it("writes each window's day beside its time once the line runs over more than one day", () => {
+    expect(windowLabels([new Date("2026-12-08T14:05:00Z"), new Date("2026-12-08T14:10:00Z")])).toEqual(["9:05 AM", "9:10 AM"]);
+    expect(windowLabels([new Date("2026-12-07T14:05:00Z"), new Date("2026-12-08T14:05:00Z")])).toEqual(["Dec 7, 9:05 AM", "Dec 8, 9:05 AM"]);
   });
 
   it("says why there are no bars before a page is timed", () => {

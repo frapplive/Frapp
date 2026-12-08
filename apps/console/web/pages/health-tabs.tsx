@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useState } from "react";
+import { useSearchParams } from "react-router";
 
 import { leave, postForm } from "../api.js";
 import { Bars } from "../kit/bars.js";
@@ -105,15 +105,9 @@ function ErrorEnd({ row, onFile, busy }: { row: ErrorRow; onFile: (id: string) =
 export function ErrorsPage() {
   useTitle("Errors");
   const [search] = useSearchParams();
-  const { hash } = useLocation();
   const { data, isError } = useQuery(queryOf<ErrorsData>(errorsRead(search)));
   const [pressing, setPressing] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
-  // An error's address (`…?errors=all#error-<id>`, from list_errors) lands on its row once the rows are drawn.
-  useEffect(() => {
-    if (data && hash.startsWith("#error-")) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: "center" });
-  }, [data, hash]);
-
   /** "File and plan it": the console files the issue and the page goes to it, where the frame says what came of it. */
   const file = async (id: string) => {
     setPressing(id);

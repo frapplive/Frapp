@@ -26,8 +26,9 @@ const RETRY_MS = 60_000;
 /** An answer older than this is not shown while a newer one is read: the page waits for it. */
 const SHOWABLE_MS = 60 * 60_000;
 const REQUEST_MS = 8_000;
-/** How many deploys each environment lists. */
+/** How many deploys each environment lists, one a commit, and how many of GitHub's records are read to find them. */
 export const RECENT_DEPLOYS = 5;
+const DEPLOYMENTS_READ = 30;
 
 /** Where a commit is on GitHub: a deploy's link when its status names no run. */
 export const commitUrl = (sha: string) => `https://github.com/${REPOSITORY}/commit/${sha}`;
@@ -75,7 +76,7 @@ export interface RepoHealth {
   /** The newest `RECENT_DEPLOYS` of each, newest first. */
   stagingRecent: Deploy[];
   productionRecent: Deploy[];
-  /** Commits on main that production does not have; null when it could not be counted. */
+  /** Commits on main past production's newest deploy that went out; null when it could not be counted. */
   waiting: number | null;
   checks: { state: "passing" | "failing" | "running"; sha: string; at: Date } | null;
 }
@@ -123,29 +124,36 @@ export function createGithub({
     return (await response.json()) as T;
   }
 
-  // A deploy's newest status, kept for good once it has settled, so each one is read from GitHub at most once or twice
-  // (an unauthenticated machine has 60 requests an hour).
+  // A deploy's newest status, kept for good once it has settled (deployed or failed); one still deploying is read again
+  // on each read of Health, at most every fifteen minutes (an unauthenticated machine has 60 requests an hour).
   const settled = new Map<number, { state: DeployState; href: string }>();
   async function statusOf(id: number, sha: string): Promise<{ state: DeployState; href: string }> {
     const known = settled.get(id);
     if (known) return known;
-    try {
-      const [status] = await get<{ state: string; log_url?: string | null; target_url?: string | null }[]>(`/repos/${REPOSITORY}/deployments/${id}/statuses?per_page=1`);
-      const found = { state: (status && DEPLOY_STATE[status.state]) ?? "unknown", href: httpsOr(status?.log_url || status?.target_url, commitUrl(sha)) };
-      if (SETTLED.has(found.state)) settled.set(id, found);
-      return found;
-    } catch {
-      // The deploy is still worth listing without its run.
-      return { state: "unknown", href: commitUrl(sha) };
-    }
+    // A refusal fails the whole read, like every other one here, so the page keeps its last answer and says why.
+    const [status] = await get<{ state: string; log_url?: string | null; target_url?: string | null }[]>(`/repos/${REPOSITORY}/deployments/${id}/statuses?per_page=1`);
+    const found = { state: (status && DEPLOY_STATE[status.state]) ?? "unknown", href: httpsOr(status?.log_url || status?.target_url, commitUrl(sha)) };
+    if (SETTLED.has(found.state)) settled.set(id, found);
+    return found;
   }
 
   async function loadHealth(): Promise<RepoHealth> {
     const recent = async (environment: string): Promise<Deploy[]> => {
-      const deploys = await get<{ id: number; sha: string; created_at: string }[]>(
-        `/repos/${REPOSITORY}/deployments?environment=${environment}&per_page=${RECENT_DEPLOYS}`,
+      const records = await get<{ id: number; sha: string; created_at: string }[]>(
+        `/repos/${REPOSITORY}/deployments?environment=${environment}&per_page=${DEPLOYMENTS_READ}`,
       );
-      return Promise.all(deploys.map(async (deploy) => ({ id: deploy.id, sha: deploy.sha, at: new Date(deploy.created_at), ...(await statusOf(deploy.id, deploy.sha)) })));
+      // Each job that names the environment is a record of its own: a release writes several, and jobs that ship nothing
+      // (the nightly backups, Vercel's prune) write more at the commit already out. One row per commit, from its first
+      // record: the release that brought it. GitHub lists them newest first.
+      const first = new Map<string, (typeof records)[number]>();
+      for (const record of records) first.set(record.sha, record);
+      const commits = [...first.keys()].slice(0, RECENT_DEPLOYS);
+      return Promise.all(
+        commits.map(async (sha) => {
+          const deploy = first.get(sha)!;
+          return { id: deploy.id, sha, at: new Date(deploy.created_at), ...(await statusOf(deploy.id, sha)) };
+        }),
+      );
     };
     const [incidents, stagingRecent, productionRecent, runs] = await Promise.all([
       get<ApiIssue[]>(`/repos/${REPOSITORY}/issues?state=open&labels=incident&sort=updated&per_page=100`),
@@ -157,10 +165,12 @@ export function createGithub({
     ]);
     const staging = stagingRecent[0] ?? null;
     const production = productionRecent[0] ?? null;
+    // What production runs is its newest deploy that went out: not one waiting for approval or one that failed.
+    const live = productionRecent.find((deploy) => deploy.state === "deployed") ?? null;
     let waiting: number | null = null;
-    if (production) {
+    if (live) {
       try {
-        waiting = (await get<{ ahead_by: number }>(`/repos/${REPOSITORY}/compare/${production.sha}...main`)).ahead_by;
+        waiting = (await get<{ ahead_by: number }>(`/repos/${REPOSITORY}/compare/${live.sha}...main`)).ahead_by;
       } catch {
         // The rest of the page is still true without the count.
       }

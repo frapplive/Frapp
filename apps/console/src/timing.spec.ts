@@ -264,41 +264,36 @@ describe("the meter", () => {
     const timings = createTimings({ most: 4, loop: () => loop, clock: () => clock });
     expect(timings.read()).toEqual({
       slowest: [],
-      requests: 0,
-      liveShare: null,
       roundTrip: null,
       loop: null,
       series: [],
     });
     loop = { p99Ms: 1.5, maxMs: 30 };
-    const split = (waves: number, dbWallMs: number, otherMs: number) => ({ waves, dbWallMs, otherMs });
-    timings.record({ path: "/hub", ms: 10, queries: 4, ...split(2, 6, 4), live: false });
+    timings.record({ path: "/hub", ms: 10, queries: 4 });
     clock = 60_000;
-    timings.record({ path: "/issues/:n", ms: 50, queries: 9, ...split(5, 40, 10), live: true });
+    timings.record({ path: "/issues/:n", ms: 50, queries: 9 });
     clock = 290_000;
-    timings.record({ path: "/issues/:n", ms: 30, queries: 9, ...split(4, 25, 5), live: false });
+    timings.record({ path: "/issues/:n", ms: 30, queries: 9 });
     // A new five-minute window.
     clock = 300_000;
-    timings.record({ path: "/issues/:n", ms: 90, queries: 11, ...split(7, 80, 10), live: true });
+    timings.record({ path: "/issues/:n", ms: 90, queries: 11 });
     clock = 610_000;
-    timings.record({ path: "/hub", ms: 20, queries: 4, ...split(2, 12, 8), live: false }); // the first /hub is pushed out
+    timings.record({ path: "/hub", ms: 20, queries: 4 }); // the first /hub is pushed out
     timings.roundTrip(3);
     timings.roundTrip(5);
     timings.roundTrip(40);
     expect(timings.read()).toEqual({
       slowest: [
-        { path: "/issues/:n", loads: 3, medianMs: 50, worstMs: 90, queries: 9, waves: 5, dbWallMs: 40, otherMs: 10 },
-        { path: "/hub", loads: 1, medianMs: 20, worstMs: 20, queries: 4, waves: 2, dbWallMs: 12, otherMs: 8 },
+        { path: "/issues/:n", loads: 3, medianMs: 50, worstMs: 90, queries: 9 },
+        { path: "/hub", loads: 1, medianMs: 20, worstMs: 20, queries: 4 },
       ],
-      requests: 4,
-      liveShare: 0.5,
-      roundTrip: { median: 5, latest: 40, samples: 3 },
+      roundTrip: 5,
       loop: { p99Ms: 1.5, maxMs: 30 },
       // The median load per window, oldest first: the pushed-out /hub is in none.
       series: [
-        { at: 0, medianMs: 40, loads: 2 },
-        { at: 300_000, medianMs: 90, loads: 1 },
-        { at: 600_000, medianMs: 20, loads: 1 },
+        { at: 0, medianMs: 40 },
+        { at: 300_000, medianMs: 90 },
+        { at: 600_000, medianMs: 20 },
       ],
     });
   });

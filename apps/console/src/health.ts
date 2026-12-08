@@ -16,6 +16,7 @@ import { ACCOUNT_WORD, accountState, type AccountState } from "./facts.js";
 import type { QueueRow } from "./queue.js";
 import { accountNeeds, ACCOUNTS_PATH, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, STARTS_AN_HOUR, type Account } from "./starts.js";
 import type { AgentsData, LineAction, StatusSymbol } from "../web/routes.js";
+import { plural } from "./http/text.js";
 
 /** How far back "lost to it" counts. */
 export const LOST_DAYS = 7;
@@ -56,7 +57,6 @@ function fixOf(state: AccountState, needs: ReturnType<typeof accountNeeds>): Lin
   return state.state === "not_picking_up" ? { label: "Starting agents", href: ACCOUNTS_PATH, outside: false } : null;
 }
 
-const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
 /**
  * The tab's rows from what starting already reads (starts.ts `accounts`), the line (queue.ts), and what `accountFacts`

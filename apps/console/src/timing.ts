@@ -13,7 +13,7 @@
  *
  * What leaves the process is numbers and fixed names only: the
  * `Server-Timing` header, a few fields on the request's log line, and the
- * Health page's table of the slowest pages. Never a query's text, a path's
+ * bars of Health › Speed. Never a query's text, a path's
  * query string, a cookie or a token.
  */
 
@@ -38,9 +38,9 @@ export interface Meter {
   busyMs: number;
   /** What is in flight now, and since when each kind has been. */
   inFlight: { db: number; gh: number; dbSince: number; ghSince: number; busySince: number };
-  /** Set when the answer was a page (HTML): only pages go in Health's table. */
+  /** Set when the answer was a page (HTML) or a React page's JSON read: only those go in Health › Speed. */
   page?: boolean;
-  /** Set once the request is known to come from a signed-in person: only theirs go in Health's table. */
+  /** Set once the request is known to come from a signed-in person: only theirs go in Health › Speed. */
   signedIn?: boolean;
   /** Reads shared inside this one request (`once`); only a request that reads keeps any. */
   shared?: Map<string, Promise<unknown>>;
@@ -195,48 +195,38 @@ export function pathPattern(path: string): string {
   );
 }
 
-/** One request, as Health's table keeps it. */
+/** One request, as Health › Speed keeps it. */
 export interface Timed {
   path: string;
   ms: number;
   queries: number;
-  /** Round trips in a row (`Meter.waves`). */
-  waves: number;
-  dbWallMs: number;
-  otherMs: number;
-  /** Fetched again by an open page because something changed, not opened by a click (script.ts). */
-  live: boolean;
   /** When it was answered, in milliseconds since the epoch; set by `record` when left out. */
   at?: number;
 }
 
-/** One row of Health's table: a page pattern and how its loads went. */
+/** One bar of Health › Speed: a page pattern and how its loads went. */
 export interface SlowRow {
   path: string;
   loads: number;
   medianMs: number;
   worstMs: number;
+  /** The median number of queries a load. */
   queries: number;
-  /** The medians of round trips in a row, database wall time and what was left. */
-  waves: number;
-  dbWallMs: number;
-  otherMs: number;
 }
 
 export interface Timings {
-  /** What Health's table keeps; only pages a person or their open tab asked for. */
+  /** What Health › Speed keeps: only pages and JSON reads a person or their open tab asked for. */
   record(timed: Timed): void;
   /** A sample of the database round trip, in milliseconds. */
   roundTrip(ms: number): void;
   read(): {
     slowest: SlowRow[];
-    requests: number;
-    liveShare: number | null;
-    roundTrip: { median: number; latest: number; samples: number } | null;
+    /** The median of the round trips sampled. */
+    roundTrip: number | null;
     /** The event loop's delay over the last full window, or null before the first window has ended. */
     loop: LoopDelay | null;
     /** The median load per `SERIES_MS` window, oldest first: what Speed's line draws. Windows with no load are left out. */
-    series: { at: number; medianMs: number; loads: number }[];
+    series: { at: number; medianMs: number }[];
   };
 }
 
@@ -315,17 +305,12 @@ export function createTimings({
           medianMs: round(median(loads.map((load) => load.ms))),
           worstMs: round(Math.max(...loads.map((load) => load.ms))),
           queries: Math.round(median(loads.map((load) => load.queries))),
-          waves: Math.round(median(loads.map((load) => load.waves))),
-          dbWallMs: round(median(loads.map((load) => load.dbWallMs))),
-          otherMs: round(median(loads.map((load) => load.otherMs))),
         }))
         .sort((a, b) => b.medianMs - a.medianMs)
         .slice(0, rows);
       return {
         slowest,
-        requests: kept.length,
-        liveShare: kept.length ? kept.filter((one) => one.live).length / kept.length : null,
-        roundTrip: samples.length ? { median: round(median(samples)), latest: round(samples[samples.length - 1] as number), samples: samples.length } : null,
+        roundTrip: samples.length ? round(median(samples)) : null,
         loop: loop(),
         series: seriesOf(kept),
       };
@@ -334,7 +319,7 @@ export function createTimings({
 }
 
 /** The median load per window, oldest first. */
-function seriesOf(kept: readonly Timed[]): { at: number; medianMs: number; loads: number }[] {
+function seriesOf(kept: readonly Timed[]): { at: number; medianMs: number }[] {
   const byWindow = new Map<number, number[]>();
   for (const one of kept) {
     const at = Math.floor((one.at ?? 0) / SERIES_MS) * SERIES_MS;
@@ -342,5 +327,5 @@ function seriesOf(kept: readonly Timed[]): { at: number; medianMs: number; loads
   }
   return [...byWindow]
     .sort(([a], [b]) => a - b)
-    .map(([at, loads]) => ({ at, medianMs: round(median(loads)), loads: loads.length }));
+    .map(([at, loads]) => ({ at, medianMs: round(median(loads)) }));
 }

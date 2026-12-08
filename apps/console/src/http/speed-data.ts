@@ -10,12 +10,12 @@
  *   five-minute windows of the last 24 hours, weighted by calls, for the line.
  */
 
-import { ZONE } from "../day.js";
+import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
-import type { SpeedRead } from "../speed.js";
+import { keyNotStored, type SpeedRead } from "../speed.js";
 import type { Timings } from "../timing.js";
 import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
-import { count } from "./text.js";
+import { count, plural } from "./text.js";
 
 /** The goal every bar is drawn against, and the median past which a bar is drawn in the bad colour. */
 export const GOAL_MS = 300;
@@ -28,6 +28,18 @@ const ENV_WORD: Record<SpeedEnv, string> = { staging: "Staging", production: "Pr
 
 const ms = (value: number) => `${count(value < 10 ? Math.round(value * 10) / 10 : Math.round(value))} ms`;
 const TIME = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, hour: "numeric", minute: "2-digit" });
+const DAY_TIME = new Intl.DateTimeFormat("en-US", { timeZone: ZONE, month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Each window's words along the line: its time, with its day once the line runs over more than one (the owner's). */
+export function windowLabels(ats: readonly Date[]): string[] {
+  const days = new Set(ats.map((at) => dayIn(at)));
+  return ats.map((at) => (days.size > 1 ? DAY_TIME : TIME).format(at));
+}
+
+const pointsOf = (points: readonly { at: Date; ms: number }[]) => {
+  const labels = windowLabels(points.map((point) => point.at));
+  return points.map((point, index) => ({ label: labels[index] as string, ms: point.ms }));
+};
 
 const bar = (key: string, label: string, median: number, tip: string): SpeedBar => ({ key, label, ms: median, said: ms(median), bad: median > BAD_MS, tip });
 
@@ -41,19 +53,18 @@ function switches(source: SpeedSource, env: SpeedEnv): Pick<SpeedData, "sources"
   };
 }
 
-const plural = (n: number, one: string) => `${count(n)} ${one}${n === 1 ? "" : "s"}`;
 
 /** Speed for the console's own pages, from what timing.ts kept. */
 export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
   const stats = [
-    ...(read.roundTrip ? [{ label: "Database round trip", value: ms(read.roundTrip.median) }] : []),
+    ...(read.roundTrip !== null ? [{ label: "Database round trip", value: ms(read.roundTrip) }] : []),
     ...(read.loop ? [{ label: "Event loop delay", value: `${ms(read.loop.p99Ms)} at worst for 99%` }] : []),
   ];
   return {
     ...switches("console", "staging"),
     stats,
     bars: read.slowest.map((row) => bar(row.path, row.path, row.medianMs, `worst ${ms(row.worstMs)} · ${plural(row.queries, "read")} a load · ${plural(row.loads, "load")}`)),
-    line: { title: "Median page time since the console last started", points: read.series.map((point) => ({ label: TIME.format(new Date(point.at)), ms: point.medianMs })) },
+    line: { title: "Median page time over the console's last 500 loads", points: pointsOf(read.series.map((point) => ({ at: new Date(point.at), ms: point.medianMs }))) },
     empty: read.slowest.length ? null : "No pages timed since the console last started.",
   };
 }
@@ -62,7 +73,7 @@ export function consoleSpeed(read: ReturnType<Timings["read"]>): SpeedData {
 function whyEmpty(reads: readonly SpeedRead[], source: Exclude<SpeedSource, "console">, env: SpeedEnv): string {
   const read = reads.find((one) => one.source === source && one.env === env);
   if (!read) return "Not read yet.";
-  if (!read.ok && /^[A-Z_]+ not stored$/.test(read.reason ?? "")) return `Not reading: ${read.reason ?? ""}.`;
+  if (!read.ok && keyNotStored(read.reason)) return `Not reading: ${read.reason ?? ""}.`;
   if (!read.ok) return `Failing: ${read.reason ?? ""}`;
   return "No requests in the last 24 hours.";
 }
@@ -87,7 +98,7 @@ export async function appSpeed(db: Db, source: Exclude<SpeedSource, "console">, 
     ),
     line: {
       title: `${SOURCE_WORD[source]} median in ${ENV_WORD[env]}, last 24 hours`,
-      points: windows.rows.map((row) => ({ label: TIME.format(new Date(row.at)), ms: Math.round(Number(row.ms)) })),
+      points: pointsOf(windows.rows.map((row) => ({ at: new Date(row.at), ms: Math.round(Number(row.ms)) }))),
     },
     empty: routes.rows.length ? null : whyEmpty(reads, source, env),
   };

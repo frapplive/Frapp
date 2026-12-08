@@ -133,7 +133,7 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
         </g>
         {points.map((point, index) => (
           <rect
-            key={point.label}
+            key={index}
             className="hit"
             x={EDGE.left + slot * index}
             y={0}

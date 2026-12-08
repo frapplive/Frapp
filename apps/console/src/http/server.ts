@@ -81,7 +81,7 @@ import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, refusedFor, noticeOf } from "./notice.js";
-import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, walls, type Meter, type Timings } from "../timing.js";
+import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
 
@@ -359,7 +359,7 @@ export function createApp(options: AppOptions) {
     type = "text/html; charset=utf-8",
   ) {
     const meter = currentMeter();
-    // Read back by `handle` for Health's table: headers given to `writeHead` cannot be read with `getHeader`.
+    // Read back by `handle` for Health › Speed: headers given to `writeHead` cannot be read with `getHeader`.
     // A React page's wait is its JSON read, so those count as pages too (#7184).
     if (meter) meter.page = type.startsWith("text/html") || type.startsWith("application/json");
     const location = headers.Location;
@@ -1436,7 +1436,6 @@ export function createApp(options: AppOptions) {
     }
     // The request's split is read before the settle below: that write comes after the answer and is not the page's time.
     const fields = logFields(meter);
-    const split = walls(meter);
     // The form's one-time value, settled now that its work has ended, however the answer reached the browser, or did not.
     const claimed = claims.get(request);
     if (claimed) {
@@ -1446,14 +1445,15 @@ export function createApp(options: AppOptions) {
     }
     // The path only: a query string can carry a sign-in code.
     const path = (request.url ?? "/").split("?")[0] ?? "/";
-    // A page fetched again because something changed says so (script.ts), so Health can tell it from a click.
+    // A page fetched again because something changed says so (script.ts), so the log can tell it from a click.
     const live = request.headers["x-console-live"] === "1";
     const ms = Date.now() - started;
     log(JSON.stringify({ event: "request", method: request.method, path, status: response.statusCode, ms, ...fields, ...(live ? { live } : {}) }));
-    // Health's table is of pages: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
+    // Health › Speed is of pages and their JSON reads: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
-    if (meter.signedIn && meter.page && request.method === "GET" && !path.endsWith("/stream")) {
-      timings.record({ path: pathPattern(path), ms, queries: meter.queries, waves: meter.waves, dbWallMs: split.db, otherMs: split.other, live });
+    // A 304 is a JSON read the browser already held, answered before anything is read: not a load anyone waited on.
+    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304 && !path.endsWith("/stream")) {
+      timings.record({ path: pathPattern(path), ms, queries: meter.queries });
     }
   }
 
