@@ -1,27 +1,25 @@
 /**
  * What the React Inbox reads (#7180, web/pages/inbox.tsx): the cards that
  * wait on the reader, split into plans and other decisions, and the steps
- * only their hands can do, each with every word it shows. The agent page's
- * card (card-pages.ts `cardSection`) draws the same size tiles and the same
- * given-back line from here. Its answers still say "Starts the build" where
- * the Inbox says "Opens its Queue row", since a press there comes back to
- * the agent's page; that card moves to React with the Agents page.
+ * only their hands can do, each with every word it shows. An agent's page
+ * (#7402, agents-data.ts) carries its plan's card from `inboxCard` too, so
+ * the two draw one card the same way (web/kit/card.tsx).
  */
 
-import type { WorkingAgent } from "../agent-talk.js";
-import { answerOf, type Card, type ChangeState } from "../cards.js";
+import { workTitle, type WorkingAgent } from "../agent-talk.js";
+import { answerOf, mayAnswer, type Card, type ChangeState } from "../cards.js";
 import { agoInline } from "./pages.js";
 import { INBOX_WORD, OPTION_LEADS_WORD, STATE_WORD, type Symbol } from "../facts.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import { WAITING_WORD, type Person, type Waiting } from "../home.js";
 import { GIVE_BACK_MINUTES } from "../starts.js";
 import { hrefOf, type IssueRow } from "../work.js";
-import type { AnsweredData, InboxCard, InboxData, InboxHand } from "../../web/routes.js";
+import { agentHref, type AnsweredData, type InboxCard, type InboxData, type InboxHand } from "../../web/routes.js";
 import { markdown } from "./markdown.js";
 import { count } from "./text.js";
 
 /** The symbol each state of a change is drawn with, and its word, which is the symbol's name. */
-export const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
+const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
   conflict: { symbol: "bad", word: "Conflict" },
   failing: { symbol: "bad", word: "Failing" },
   running: { symbol: "run", word: "Running" },
@@ -37,7 +35,7 @@ const WHERE_WORD = { console: "Console only", members: "Members' app" } as const
  * A card's size as tiles: files, lines (with what was added and taken out when a pull request was read), migrations,
  * and where it lands. A pull request read from GitHub says its own size; the plan's estimate is for work not yet in one.
  */
-export function sizeTiles(card: Pick<Card, "facts" | "pull">): { value: string; word: string; split?: { added: number; removed: number } }[] {
+function sizeTiles(card: Pick<Card, "facts" | "pull">): { value: string; word: string }[] {
   const size = card.facts.size;
   const pull = card.pull;
   const read = pull && pull.additions !== null && pull.deletions !== null ? { added: pull.additions, removed: pull.deletions } : null;
@@ -45,7 +43,7 @@ export function sizeTiles(card: Pick<Card, "facts" | "pull">): { value: string; 
   const lines = read ? read.added + read.removed : (size?.lines ?? null);
   return [
     ...(files !== null ? [{ value: count(files), word: files === 1 ? "File" : "Files" }] : []),
-    ...(lines !== null ? [{ value: count(lines), word: "Lines", ...(read ? { split: read } : {}) }] : []),
+    ...(lines !== null ? [{ value: count(lines), word: "Lines" }] : []),
     ...(size?.migrations !== null && size?.migrations !== undefined ? [{ value: count(size.migrations), word: size.migrations === 1 ? "Migration" : "Migrations" }] : []),
     ...(size?.where ? [{ value: WHERE_WORD[size.where], word: "Where" }] : []),
   ];
@@ -61,12 +59,12 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
 export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
 /** Where a press on an option leads: a building option's yes opens its row of the Queue, and any other starts nothing. */
-export const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
+const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
 
 const changeSide = (label: string, state: ChangeState | null) => ({ label, mark: state ? CHANGE_SYMBOL[state] : null });
 
-/** One open card, with every word the Inbox shows on it. */
-export function inboxCard(card: Card): InboxCard {
+/** One open card, with every word the Inbox shows on it, for a reader who may answer it or, on an agent's page (#7402), may not. */
+export function inboxCard(card: Card, reader: Pick<Person, "githubId" | "owner"> | null = null): InboxCard {
   const pull = card.pull;
   return {
     id: card.id,
@@ -83,23 +81,24 @@ export function inboxCard(card: Card): InboxCard {
     pull: pull ? { number: pull.number, href: hrefOf({ isPull: true, number: pull.number }), added: pull.additions, removed: pull.deletions } : null,
     changes: card.facts.changes.map((change) => ({ what: change.what, now: changeSide(change.now, change.nowState), after: changeSide(change.after, change.afterState) })),
     youWillSee: card.facts.youWillSee,
-    size: sizeTiles(card).map(({ value, word }) => ({ value, word })),
+    size: sizeTiles(card),
     // The recommended answer first; `value` keeps its place on the card, which is what an answer names.
     options: card.options
       .map((option, index) => ({ value: index + 1, label: option.label, effect: option.effect, recommended: option.recommended, builds: option.builds && card.planId !== null, leads: optionLeads(card, option) }))
       .sort((a, b) => Number(b.recommended) - Number(a.recommended)),
     planHtml: card.planBody ? markdown(card.planBody) : null,
+    answeredBy: reader && !mayAnswer(card, reader) ? `${card.byLogin}, whose account asked, or the owner answers this.` : null,
   };
 }
 
 /** An agent waiting on the reader: its work, its account and what is true of it, leading to its page. */
 const agentHand = (agent: WorkingAgent, now: Date): InboxHand => ({
   key: `agent-${agent.id}`,
-  title: agent.work?.title ?? agent.title ?? (agent.workingOn === null ? "No issue named" : `Issue #${agent.workingOn}`),
+  title: workTitle(agent),
   detail: [agent.label, ...(agent.workingOn === null ? [] : [`#${agent.workingOn}`]), `last call ${agoInline(agent.lastSeenAt, now)}`].join(" · "),
   symbol: agent.summary.symbol,
   word: agent.summary.words,
-  href: `/agents/${agent.id}`,
+  href: agentHref(agent.id),
   grant: null,
 });
 
@@ -127,7 +126,7 @@ const byHandHand = (issue: IssueRow): InboxHand => ({
 
 /** The whole Inbox for one reader: the open cards they may answer, newest first, and what else waits on them alone (home.ts `INBOX_KINDS`). */
 export function inboxData(open: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand">, answered: number, person: Pick<Person, "githubId" | "owner">, now: Date): InboxData {
-  const cards = open.map(inboxCard);
+  const cards = open.map((card) => inboxCard(card));
   return {
     words: INBOX_WORD,
     plans: cards.filter((_, index) => open[index]?.planId !== null),

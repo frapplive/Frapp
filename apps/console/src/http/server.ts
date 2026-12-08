@@ -1126,6 +1126,7 @@ export function createApp(options: AppOptions) {
     starts,
     queue,
     cards,
+    keptJson,
   });
 
   const playbook = createPlaybook({ db, now, send, redirect, requireCsrf });
@@ -1228,7 +1229,6 @@ export function createApp(options: AppOptions) {
     json,
     keptJson,
     wantsJson,
-    showAgent: (response, session, id, status, problem) => door.showAgent(response, session, id, status, problem),
   });
 
   const roadmapRoutes = createRoadmapRoutes({

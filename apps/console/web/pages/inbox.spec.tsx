@@ -28,6 +28,7 @@ const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
     { value: 2, label: "Hold", effect: "Starts nothing.", recommended: false, builds: false, leads: "Starts nothing" },
   ],
   planHtml: "<h3>Steps</h3><p>Change the one line.</p>",
+  answeredBy: null,
   ...over,
 });
 

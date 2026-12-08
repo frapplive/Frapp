@@ -56,7 +56,7 @@ export function Link({ to, children, current, ...rest }: LinkProps) {
   const ahead = () => {
     const url = new URL(to, window.location.origin);
     const route = movedRoute(url.pathname);
-    if (route) void client.prefetchQuery(queryOf(route.read(url.searchParams)));
+    if (route) void client.prefetchQuery(queryOf(route.read(url.searchParams, url.pathname)));
   };
   return (
     <RouterLink to={to} onMouseEnter={ahead} onFocus={ahead} {...marks}>

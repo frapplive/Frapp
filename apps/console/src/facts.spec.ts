@@ -66,6 +66,7 @@ import { notStartable, WORK_NOT_OVER } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
+import type { AgentData, AgentsAtWorkData, InboxAnswer, ShellData } from "../web/routes.js";
 
 /**
  * What is true of an agent's work, as one sentence (#6875): every case of
@@ -487,33 +488,30 @@ describe("the pages", () => {
     await seat(db, "Account F", "f", "working", QUIET_HOURS + 1, 5, "claude/five");
 
     const browser = await signedIn();
-    const html = await (await browser.get("/agents")).text();
-    const text = textOf(html);
-    for (const [group, count] of [
+    const data = (await (await browser.get("/agents.json")).json()) as AgentsAtWorkData;
+    const json = JSON.stringify(data);
+    expect(data.groups.map((group) => [group.title, group.rows.length])).toEqual([
       ["Waiting on you", 2],
       ["Working", 1],
       ["Stuck", 1],
       ["Finished today", 1],
-    ] as const)
-      expect(text).toContain(`${group} ${count}`);
-    expect(text.indexOf("Waiting on you 2")).toBeLessThan(text.indexOf("Working 1"));
-    expect(text).toContain("Waiting on the owner's merge of #10");
-    expect(text).toContain(`Plan ${(await db.query<{ id: number }>("select id from console.agent_plans")).rows[0]?.id} waits for a yes`);
+    ]);
+    expect(json).toContain("Waiting on the owner's merge of #10");
+    expect(json).toContain(`Plan ${(await db.query<{ id: number }>("select id from console.agent_plans")).rows[0]?.id} waits for a yes`);
+    const rows = data.groups.flatMap((group) => group.rows);
     // The row that waits on a plan opens its card in the inbox, not a second inbox.
-    expect(html).toContain(`href="/inbox#card-${card}"`);
-    expect(text).toContain("Building · plan, then build");
-    expect(text).not.toContain("Account C · ");
-    const pane = html.slice(html.indexOf('<main class="pane"'));
-    expect(pane.match(/Being built/g) ?? []).toHaveLength(1);
-    expect(text).toContain("#50 checks failed: lint");
+    expect(rows.map((row) => row.href)).toContain(`/inbox#card-${card}`);
+    // A plan session and the build after it are one row.
+    expect(rows.filter((row) => row.title === "Being built").map((row) => row.detail)).toEqual([expect.stringContaining("Building · plan, then build")]);
+    expect(json).toContain("#50 checks failed: lint");
     // Merged work is folded under Finished.
-    expect(html).toMatch(/<details class="cdn st" id="finished"><summary class="sec">Finished today <span class="n">1<\/span><\/summary><div class="grp">[\s\S]*#40 merged/);
+    expect(data.groups.at(-1)).toMatchObject({ title: "Finished today", folded: true, rows: [expect.objectContaining({ words: expect.stringContaining("#40 merged") })] });
     // The sidebar counts what needs a person and what is working, not every session seen.
-    expect(textOf(/<div class="sba">[\s\S]*?<\/div>/.exec(html)?.[0] ?? "").trim()).toMatch(/^Agents 3/);
+    const shell = (await (await browser.get("/shell.json")).json()) as ShellData;
+    expect(shell.agents.length + shell.moreAgents).toBe(3);
     // The build's page links the plan session before it.
-    const build = textOf(await (await browser.get(`/agents/${sessionId("d")}`)).text());
-    expect(build).toContain("Before it on this work 1");
-    expect(build).toContain("Plan session");
+    const build = (await (await browser.get(`/agents/${sessionId("d")}.json`)).json()) as AgentData;
+    expect(build.earlier).toEqual([expect.objectContaining({ words: expect.stringContaining("Plan session") })]);
   });
 
   it("show a waiting plan's card on its agent's page, and take an answered, queued or closed plan out of Waiting on you (#7187)", async () => {
@@ -529,34 +527,30 @@ describe("the pages", () => {
     await db.query("update console.agent_cards set state = 'answered', answer_option = 1, answered_by_login = $2, answered_at = $3 where id = $1", [closed, OWNER.login, NOON]);
 
     const browser = await signedIn();
-    const text = textOf(await (await browser.get("/agents")).text());
-    expect(text).toContain("Waiting on you 1");
-    expect(text).toContain("Working 1");
+    const data = (await (await browser.get("/agents.json")).json()) as AgentsAtWorkData;
+    const text = JSON.stringify(data);
+    expect(data.groups.map((group) => [group.title, group.rows.length])).toEqual([
+      ["Waiting on you", 1],
+      ["Working", 1],
+      ["Finished today", 1],
+    ]);
     expect(text).toContain("Build queued, place 1");
-    expect(text).toContain("Finished today 1");
     expect(text).toContain("Closed, no build");
-    expect(text.match(/waits for a yes/g) ?? []).toHaveLength(1);
+    expect(data.groups.flatMap((group) => group.rows).filter((row) => row.words.includes("waits for a yes"))).toHaveLength(1);
 
-    // The agent's own page shows the plan's words and the choices, and the answer comes back to it.
-    const page = await (await browser.get(`/agents/${planner}`)).text();
-    const drawn = page.slice(page.indexOf(`id="card-${card}"`), page.indexOf('id="talk"'));
-    expect(drawn).toContain("Build it?");
-    expect(drawn).toContain("The plan.");
-    expect(drawn).toContain(`<input type="hidden" name="back" value="/agents/${planner}">`);
-    expect([...drawn.matchAll(/<button class="opt[^"]*" type="submit" name="option" value="(\d)">/g)].map((found) => found[1])).toEqual(["1", "2"]);
-    // A refused press comes back to the same page, with what was not done in its notice line (#7180).
-    const refused = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "9", back: `/agents/${planner}` });
+    // The agent's own page carries the plan's card as the Inbox draws it: its words and its choices, the recommended first.
+    const page = (await (await browser.get(`/agents/${planner}.json`)).json()) as AgentData;
+    expect(page.card).toMatchObject({ id: card, question: "Build it?", planHtml: expect.stringContaining("The plan.") });
+    expect(page.card?.options.map((option) => option.value).sort()).toEqual([1, 2]);
+    // A refused press is told in JSON, so the card says why in place (#7402).
+    const refused = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "9" }, { Origin: (running as Running).origin, Accept: "application/json" });
     expect(refused.status).toBe(409);
-    const again = await refused.text();
-    expect(again).toMatch(/<div class="ntc bad" role="alert" data-notice="stay">.*?That is not one of the card&#39;s options\./);
-    expect(again).toContain(`id="card-${card}"`);
-    const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2", back: `/agents/${planner}` });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/agents/${planner}?done=answered`]);
+    expect((await refused.json()) as InboxAnswer).toEqual({ problem: "That is not one of the card's options." });
+    const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2" }, { Origin: (running as Running).origin, Accept: "application/json" });
+    expect([pressed.status, await pressed.json()]).toEqual([200, { notice: "Answer sent" }]);
     // Answered, the card is gone from the page, and so is the row from Waiting on you.
-    expect(await (await browser.get(`/agents/${planner}`)).text()).not.toContain(`id="card-${card}"`);
-    expect(textOf(await (await browser.get("/agents")).text())).toContain("Nothing waits on a person.");
-    // A `back` that is not an agent's page is not followed.
-    expect(await (await browser.get(`/agents/${sessionId("c")}`)).text()).not.toContain('name="back"');
+    expect(((await (await browser.get(`/agents/${planner}.json`)).json()) as AgentData).card).toBeNull();
+    expect(JSON.stringify(await (await browser.get("/agents.json")).json())).toContain("Nothing waits on a person.");
   });
 
   it("show an issue's pull request on top, name each page's kind, and let a merged one close its issue", async () => {
