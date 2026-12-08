@@ -137,6 +137,8 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
           </Skeleton>
         ) : editor.status === "gone" ? (
           <EmptyLine>{COPY.gone}</EmptyLine>
+        ) : editor.status === "readOnly" ? (
+          <EmptyLine>{COPY.cantEdit}</EmptyLine>
         ) : editor.status === "error" ? (
           <ErrorCard
             title={COPY.cantLoad}

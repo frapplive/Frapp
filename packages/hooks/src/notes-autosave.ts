@@ -27,6 +27,12 @@ export const NOTES_SAVE_AFTER_MS = 800;
 export function useNotesAutosave(meetingId: string | null, initial: string) {
   const save = useSaveMeetingNotes();
   const [text, setText] = useState(initial);
+  /**
+   * The box as last typed, for a flush called from a promise that began
+   * renders ago (the start card's start lands after the keystroke that
+   * asked for it): a render's `text` would be the box before that keystroke.
+   */
+  const latest = useRef(initial);
   const [status, setStatus] = useState<NotesSaveStatus>("idle");
   const savedText = useRef(initial);
   /** The same as `savedText`, for render: a ref can't be read there. */
@@ -69,9 +75,12 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
 
   function change(value: string) {
     setText(value);
+    latest.current = value;
     if (timer.current) clearTimeout(timer.current);
-    pending.current = value;
+    // Over the limit, the server would refuse it: the last text within it
+    // stays the one a leave sends.
     if (value.length > MEETING_NOTES_MAX_LENGTH) return;
+    pending.current = value;
     timer.current = setTimeout(() => void persist(value), NOTES_SAVE_AFTER_MS);
   }
 
@@ -81,6 +90,7 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
     timer.current = null;
     pending.current = null;
     savedText.current = value;
+    latest.current = value;
     setSaved(value);
     setText(value);
     setStatus("idle");
@@ -108,6 +118,6 @@ export function useNotesAutosave(meetingId: string | null, initial: string) {
     status,
     unsaved: text !== saved,
     /** Save now. With `id`, the minutes just started: save to them. */
-    flush: (id?: string) => persist(text, id ?? idRef.current),
+    flush: (id?: string) => persist(latest.current, id ?? idRef.current),
   };
 }

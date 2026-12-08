@@ -2,7 +2,7 @@
  * `useMinutesNotYet` (3B5, #7281): every state a meeting with no posted
  * minutes shows on its event page, in the order the hook decides them.
  */
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
 import { useMinutesNotYet, useMinutesStartCard } from "./minutes-not-yet";
@@ -19,6 +19,9 @@ const state = vi.hoisted(() => ({
   request: null as Record<string, unknown> | null | undefined,
   recording: null as Record<string, unknown> | null,
   mutate: vi.fn(),
+  start: vi.fn(),
+  save: vi.fn(),
+  invalidate: vi.fn(),
 }));
 
 const query = (data: unknown, error: unknown = null) => ({
@@ -47,8 +50,19 @@ vi.mock("./use-minutes-request", () => ({
   useRequestMinutes: () => ({ isPending: false, mutateAsync: state.mutate }),
 }));
 vi.mock("./start-minutes", () => ({
-  MinutesStartError: class extends Error {},
-  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+  MinutesStartError: class MinutesStartError extends Error {
+    constructor(
+      message: string,
+      readonly alreadyStarted: boolean,
+    ) {
+      super(message);
+    }
+  },
+  useStartMinutes: () => ({ start: state.start, isPending: false }),
+}));
+vi.mock("./use-frapp-client", () => ({ useActiveChapterId: () => "c1" }));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: state.invalidate }),
 }));
 vi.mock("./use-meetings", () => ({
   useMeetings: () => query(state.list, state.listError),
@@ -62,7 +76,7 @@ vi.mock("./use-meetings", () => ({
   useMeetingRecording: () => query(state.recording),
   useAddMeetingNoteTaker: () => ({ mutateAsync: vi.fn() }),
   useRequestMeetingDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useSaveMeetingNotes: () => ({ mutateAsync: vi.fn() }),
+  useSaveMeetingNotes: () => ({ mutateAsync: state.save }),
 }));
 
 const status = () => renderHook(() => useMinutesNotYet("e1")).result.current;
@@ -79,6 +93,9 @@ beforeEach(() => {
   state.request = null;
   state.mutate = vi.fn();
   state.recording = null;
+  state.start = vi.fn();
+  state.save = vi.fn().mockResolvedValue({});
+  state.invalidate = vi.fn();
 });
 
 describe("useMinutesNotYet", () => {
@@ -129,6 +146,31 @@ describe("useMinutesNotYet", () => {
     if (answer.status !== "drafting") return;
     expect(answer.startedLine).toMatch(/^Started at /);
     expect(answer.steps.map((step) => step.state)).toEqual(["done", "now", "next"]);
+  });
+
+  it("never hands someone else's draft over as the member's own, named or not", () => {
+    // The roster hasn't named the author yet.
+    state.list = [{ id: "m1", status: "draft", created_by: "tess" }];
+    state.meeting = { id: "m1", content: EMPTY_MEETING_CONTENT };
+    expect(status()).toEqual({ status: "others", line: "Someone is drafting" });
+    // Being drafted is someone else's steps, not this member's.
+    state.list = [{ id: "m1", status: "draft", created_by: "elias" }];
+    state.draft = { status: "drafting", requested_at: "2026-11-30T00:52:00Z" };
+    expect(status()).toEqual({ status: "others", line: "Elias Brandt is drafting" });
+    state.list = [
+      { id: "m1", status: "draft", created_by: "elias", recording_by: "elias" },
+    ];
+    expect(status()).toEqual({ status: "others", line: "Elias Brandt is recording" });
+  });
+
+  it("holds the row while the member's own draft or the other reads load", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    expect(status()).toEqual({ status: "loading" });
+    state.list = [];
+    state.taking = undefined;
+    expect(status()).toEqual({ status: "loading" });
+    state.permissions = [];
+    expect(status()).toEqual({ status: "hidden" });
   });
 
   it("names whoever else is drafting minutes this member may read", () => {
@@ -190,5 +232,53 @@ describe("useMinutesStartCard", () => {
   it("drafts from a recording that is written out, with no notes typed", () => {
     state.recording = { status: "ready", transcript: "Elias: Next is crews." };
     expect(card().canDraft).toBe(true);
+  });
+});
+
+describe("useMinutesStartCard, starting the minutes", () => {
+  const mount = () =>
+    renderHook(() =>
+      useMinutesStartCard({
+        eventId: "e1",
+        eventName: "Chapter",
+        eventStart: "2026-11-29T23:48:00Z",
+        meetingId: null,
+        role: "author",
+      }),
+    );
+
+  it("starts once on the first keystroke and saves what was typed to them", async () => {
+    let land!: (value: unknown) => void;
+    state.start.mockReturnValue(new Promise((resolve) => (land = resolve)));
+    const card = mount();
+    act(() => card.result.current.change("F"));
+    act(() => card.result.current.change("Formal moves"));
+    expect(state.start).toHaveBeenCalledTimes(1);
+    expect(state.start).toHaveBeenCalledWith({
+      kind: "event",
+      event: { id: "e1", name: "Chapter" },
+    });
+    await act(async () => land({ id: "m1", eventName: "Chapter", existing: false }));
+    // The latest words, not the box as it was when the start was asked for.
+    expect(state.save).toHaveBeenCalledWith({ id: "m1", notes: "Formal moves" });
+    expect(card.result.current.meetingId).toBe("m1");
+    expect(card.result.current.saveStatus).toBe("saved");
+  });
+
+  it("doesn't start again on every key after a start failed, and re-reads on already started", async () => {
+    const { MinutesStartError } = await import("./start-minutes");
+    state.start.mockRejectedValue(
+      new (MinutesStartError as unknown as new (m: string, a: boolean) => Error)(
+        "already",
+        true,
+      ),
+    );
+    const card = mount();
+    await act(async () => card.result.current.change("F"));
+    act(() => card.result.current.change("Fo"));
+    act(() => card.result.current.change("For"));
+    expect(state.start).toHaveBeenCalledTimes(1);
+    expect(state.invalidate).toHaveBeenCalledWith({ queryKey: ["meetings", "c1"] });
+    expect(card.result.current.problem).toMatch(/Someone else started minutes/);
   });
 });

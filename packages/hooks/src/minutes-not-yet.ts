@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { codeOf } from "@repo/api-sdk";
 import { formatClockShort } from "@repo/formatting";
 import {
@@ -21,6 +22,8 @@ import {
   type MinutesDraftStep,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
+import { errorCopy } from "./error-copy";
+import { useActiveChapterId } from "./use-frapp-client";
 import { useNotesAutosave } from "./notes-autosave";
 import { MinutesStartError, useStartMinutes } from "./start-minutes";
 import { useMinutesRequest, useRequestMinutes } from "./use-minutes-request";
@@ -119,6 +122,23 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
   if (own && own.status !== "draft") return { status: "hidden" };
 
   if (ownDraft) {
+    // Someone else's minutes listed to this member (an officer who may read
+    // them) say who is on them. Whose they are is `created_by`, never
+    // whether a name was found: a roster still loading must not hand an
+    // officer someone else's start card.
+    if (ownDraft.created_by !== viewerId) {
+      const about = ownDraft.recording_by ?? ownDraft.created_by;
+      const who =
+        minutesStateWho(ownDraft, viewerId, names.nameFor) ??
+        (about === viewerId ? null : MINUTES_NOT_YET_COPY.someone);
+      return {
+        status: "others",
+        line: minutesDraftStateLabel(
+          ownDraft.recording_by ? "recording" : "drafting",
+          who,
+        ),
+      };
+    }
     const draft = draftRead.data;
     if (draft?.status === "drafting") {
       return {
@@ -130,18 +150,6 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
             )
           : null,
         steps: minutesDraftSteps("notes"),
-      };
-    }
-    // Someone else's minutes listed to this member (an officer who may read
-    // them) say who is on them.
-    const who = minutesStateWho(ownDraft, viewerId, names.nameFor);
-    if (who) {
-      return {
-        status: "others",
-        line: minutesDraftStateLabel(
-          ownDraft.recording_by ? "recording" : "drafting",
-          who,
-        ),
       };
     }
     if (!ownRead.data) return { status: "loading" };
@@ -178,7 +186,6 @@ export function useMinutesNotYet(eventId: string): MinutesNotYet {
       },
     };
   }
-  if (request.isPending && !canRecord) return { status: "hidden" };
   if (canRecord) {
     return { status: "start", meetingId: null, role: "author", authorName: null };
   }
@@ -243,7 +250,7 @@ export function useMinutesStartCard({
 }): MinutesStartCard {
   const [startedId, setStartedId] = useState<string | null>(null);
   const meetingId = givenId ?? startedId;
-  const notesRead = useMeetingNotes(givenId);
+  const notesRead = useMeetingNotes(meetingId);
   const draftRead = useMeetingDraft(meetingId, { enabled: role === "author" });
   const meetingRead = useMeeting(role === "author" ? meetingId : null);
   // An uploaded recording, written out, is enough to draft from with no
@@ -257,8 +264,15 @@ export function useMinutesStartCard({
   const autosave = useNotesAutosave(meetingId, initial);
   const [seeded, setSeeded] = useState(!givenId);
   // The box starts empty while started minutes' notes are read, then takes
-  // them once, before anything is typed.
-  if (!seeded && givenId && (notesRead.isFetched || draftRead.isFetched)) {
+  // them once, before anything is typed. Either read carries the member's
+  // own notes; a read that failed doesn't count, so an error never seeds an
+  // empty box over notes the other read is still bringing. Both failing
+  // leaves the box empty and usable.
+  const notesKnown =
+    notesRead.isSuccess ||
+    (role === "author" && draftRead.isSuccess) ||
+    (notesRead.isError && (role !== "author" || draftRead.isError));
+  if (!seeded && givenId && notesKnown) {
     setSeeded(true);
     if (!autosave.unsaved) autosave.reset(initial);
   }
@@ -270,6 +284,11 @@ export function useMinutesStartCard({
   const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
     null,
   );
+  // A start that failed isn't tried again on every keystroke: only a press
+  // (Draft, Write them by hand, Upload, Add a note-taker) tries again.
+  const [startFailed, setStartFailed] = useState(false);
+  const queryClient = useQueryClient();
+  const chapterId = useActiveChapterId();
 
   function ensureStarted(): Promise<string | null> {
     if (meetingId) return Promise.resolve(meetingId);
@@ -283,10 +302,22 @@ export function useMinutesStartCard({
       })
       .catch((error: unknown) => {
         setStartPromise(null);
+        setStartFailed(true);
+        const already = error instanceof MinutesStartError && error.alreadyStarted;
+        // Someone else started them: read the event's minutes again, as
+        // `useStartMinutes` asks, so the slot moves on to whatever this
+        // member may see of them.
+        if (already) {
+          void queryClient.invalidateQueries({
+            queryKey: ["meetings", chapterId],
+          });
+        }
         setProblem(
-          error instanceof MinutesStartError
-            ? error.message
-            : MINUTES_NOT_YET_COPY.startFailed,
+          already
+            ? MINUTES_NOT_YET_COPY.alreadyStarted
+            : error instanceof MinutesStartError
+              ? error.message
+              : MINUTES_NOT_YET_COPY.startFailed,
         );
         return null;
       });
@@ -314,7 +345,7 @@ export function useMinutesStartCard({
     loadingNotes: !seeded,
     change: (text) => {
       autosave.change(text);
-      if (!meetingId && text.trim()) void ensureStarted();
+      if (!meetingId && !startFailed && text.trim()) void ensureStarted();
     },
     canDraft:
       role === "author" &&
@@ -359,7 +390,7 @@ export function useMinutesStartCard({
               ? MEETING_DRAFT_FAILURE_COPY.consent_required
               : code === "ai.chapter_off"
                 ? MEETING_DRAFT_FAILURE_COPY.chapter_off
-                : MEETING_NOTES_COPY.startFailed,
+                : errorCopy(error, MEETING_NOTES_COPY.startFailed),
         );
       }
     },

@@ -76,6 +76,7 @@ function minutes(overrides: Record<string, unknown> = {}) {
     event_start_time: "2026-11-29T23:48:00.000Z",
     event_end_time: "2026-11-30T00:48:00.000Z",
     status: "draft",
+    can_edit: true,
     meeting_type: "chapter",
     other_label: null,
     created_by: "u1",
@@ -218,6 +219,16 @@ describe("writing minutes by hand", () => {
       "Three people on each kitchen crew mine",
     );
     expect(screen.getByText("Not saved")).toBeTruthy();
+    // A draft refused as stale is the one draft whose words a leave would
+    // lose: Back asks first.
+    await userEvent.click(screen.getByRole("button", { name: /^Back to Chapter/ }));
+    expect(state.closeTo).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole(
+        "button",
+        { name: "Keep editing" },
+      ),
+    );
     await userEvent.click(
       within(banner).getByRole("button", { name: MEETING_COPY.loadTheirs }),
     );
@@ -297,6 +308,13 @@ describe("editing a posted set", () => {
 });
 
 describe("minutes that can't be shown", () => {
+  it("offers no form for minutes the member may read but not change", () => {
+    state.meeting = minutes({ status: "posted", can_edit: false });
+    render(<EventsPlace />);
+    expect(screen.getByText("You can't edit these minutes")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
   it("says they aren't here", () => {
     state.meeting = undefined;
     state.error = { status: 404 };

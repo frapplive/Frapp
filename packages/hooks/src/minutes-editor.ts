@@ -74,13 +74,23 @@ export interface MinutesEditor {
 export type MinutesEditorRead =
   | { status: "loading" }
   | { status: "gone" }
+  /**
+   * Minutes this member may read but not change (`can_edit` false), opened
+   * by their address: the page says so rather than offering a form the
+   * server would refuse (`meetings.md` § Permissions).
+   */
+  | { status: "readOnly"; meeting: MeetingMinutes }
   | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
   | ({ status: "ready" } & MinutesEditor);
 
 /** The minutes by id, and the editor over them once they are read. */
 export function useMinutesEditor(meetingId: string): MinutesEditorRead {
   const read = useMeeting(meetingId);
-  const editor = useMinutesEditorOver(read.data ?? null, () => read.refetch());
+  const editable = read.data?.can_edit ? read.data : null;
+  const editor = useMinutesEditorOver(editable, () => read.refetch());
+  if (read.data && !read.data.can_edit) {
+    return { status: "readOnly", meeting: read.data };
+  }
   if (editor) return { status: "ready", ...editor };
   if (read.isError) {
     if (statusOf(read.error) === 404) {
@@ -265,7 +275,9 @@ export function useMinutesEditorOver(
     savedAt,
     failure,
     edit: (patch) => {
-      setFailure((was) => (was?.kind === "save" ? null : was));
+      // Typing again is the next try: a failed save or post stops autosave
+      // only until the words change, so nothing typed after it is stranded.
+      setFailure(null);
       setDraft((current) =>
         current
           ? { ...current, content: { ...current.content, ...patch } }

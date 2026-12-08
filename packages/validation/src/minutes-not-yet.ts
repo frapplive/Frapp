@@ -7,6 +7,9 @@
  * The legacy screens keep `MINUTES_REQUEST_COPY`'s Request minutes and
  * Requested: legacy is frozen, and the boards' words are the new tree's.
  */
+const ONLY_YOU = "Only you";
+const DRAFT_ONLY_YOU = `Draft · ${ONLY_YOU} can see it`;
+
 export const MINUTES_NOT_YET_COPY = {
   heading: "Minutes",
   notPosted: "Not posted yet",
@@ -23,11 +26,10 @@ export const MINUTES_NOT_YET_COPY = {
   record: "Record",
   byHand: "Write them by hand",
   noteTakers: "Note-takers",
-  onlyYou: "Only you",
   /** "Only you", "You and Tess Vaughn", "You and 2 others". */
   noteTakersLine: (others: readonly string[]) =>
     others.length === 0
-      ? "Only you"
+      ? ONLY_YOU
       : others.length === 1
         ? `You and ${others[0]}`
         : `You and ${others.length} others`,
@@ -40,7 +42,12 @@ export const MINUTES_NOT_YET_COPY = {
   draftFailed: "Couldn't draft the minutes",
   draftAgain: "Draft again",
   /** The note-taker's own draft, written or drafted, not posted. */
-  draftRow: "Draft · Only you can see it",
+  draftRow: DRAFT_ONLY_YOU,
+  /** Whose minutes, when their name isn't known yet: "Someone is drafting". */
+  someone: "Someone",
+  /** The start failed because someone else started these minutes first. */
+  alreadyStarted:
+    "Someone else started minutes for this meeting. You can ask for them once it ends.",
   open: "Open",
   /** A note-taker someone else added, on their own notes. */
   takingNotesFor: (author: string) => `Notes for ${author}'s minutes`,
@@ -54,7 +61,11 @@ export const MINUTES_NOT_YET_COPY = {
 
 /** The one-page editor's words (3B6). */
 export const MINUTES_PAGE_EDITOR_COPY = {
-  draftBadge: "Draft · Only you can see it",
+  /** The same words as the event page's row for this draft. */
+  draftBadge: DRAFT_ONLY_YOU,
+  /** Minutes this member may read but not change, opened by their address. */
+  cantEdit: "You can't edit these minutes",
+  cantEditBody: "Only whoever wrote them, or an officer who edits minutes, can change them.",
   /** The head's type line, "Chapter meeting"; an Other type's own name stands alone. */
   typeLine: (type: string) => `${type} meeting`,
   /** The phone's bar, under Draft. */

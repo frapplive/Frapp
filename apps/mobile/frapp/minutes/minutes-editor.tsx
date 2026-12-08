@@ -28,7 +28,7 @@ import {
   type MeetingDecision,
   type MeetingTabledItem,
 } from "@repo/validation";
-import { eventPath } from "../shell/places";
+import { PLACE_PATHS, eventPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
 import { BulletBox } from "../ui/bullet-box";
@@ -96,6 +96,11 @@ export function MinutesEditorScreen({ meetingId }: { meetingId: string }) {
           <Text style={styles.goneTitle}>{MINUTES_PAGE_EDITOR_COPY.gone}</Text>
           <EmptyLine line={MINUTES_PAGE_EDITOR_COPY.goneBody} />
         </View>
+      ) : read.status === "readOnly" ? (
+        <View style={styles.inset}>
+          <Text style={styles.goneTitle}>{MINUTES_PAGE_EDITOR_COPY.cantEdit}</Text>
+          <EmptyLine line={MINUTES_PAGE_EDITOR_COPY.cantEditBody} />
+        </View>
       ) : (
         <ErrorCard
           title={MINUTES_PAGE_EDITOR_COPY.cantLoad}
@@ -141,9 +146,16 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     if (failure.kind !== "save") clearFailure.current();
   }, [failure]);
 
+  // Back goes where the header says: the event, or Calendar for minutes
+  // with no meeting (a cold link's stack has the tabs' first place under
+  // it, which is Chat, not Calendar).
   const goBack = () => {
-    if (router.canGoBack()) router.back();
-    else if (meeting.event_id) router.replace(eventPath(meeting.event_id));
+    if (meeting.event_id) {
+      if (router.canGoBack()) router.back();
+      else router.replace(eventPath(meeting.event_id));
+    } else {
+      router.replace(PLACE_PATHS.calendar);
+    }
   };
   const leave = () => guard.attempt(goBack);
 
@@ -178,7 +190,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
 
   const saveLine = editor.saving
     ? MINUTES_PAGE_EDITOR_COPY.saving
-    : failure?.kind === "save"
+    : editor.stale || failure?.kind === "save"
       ? MINUTES_PAGE_EDITOR_COPY.notSaved
       : editor.savedAt
         ? MINUTES_PAGE_EDITOR_COPY.savedAt(formatClockShort(editor.savedAt))

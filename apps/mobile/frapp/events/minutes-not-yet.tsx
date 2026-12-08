@@ -130,9 +130,11 @@ function MinutesNotYetSlot({
     case "start":
       return (
         <StartCard
-          // Started minutes read their notes into the box once, so a new
-          // id is a new card.
-          key={state.meetingId ?? "new"}
+          // Keyed by whose card it is, never by the minutes' id: the id
+          // arrives with the first keystroke, and a new key would remount
+          // the card mid-sentence and drop the keyboard. `useMinutesStartCard`
+          // takes the id as it comes without seeding the box again.
+          key={`${eventId}:${state.role}`}
           eventId={eventId}
           eventName={eventName}
           eventStart={eventStart}

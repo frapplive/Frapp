@@ -244,11 +244,31 @@ describe("the minutes editor on the phone", () => {
     expect(read.post).not.toHaveBeenCalled();
   });
 
+  it("goes back to Calendar from minutes with no meeting, whatever is under them", async () => {
+    state.read = ready({}, { event_id: null });
+    await draw();
+    await press("Back to Calendar");
+    expect(state.replace).toHaveBeenCalledWith("/x/calendar");
+    expect(state.back).not.toHaveBeenCalled();
+  });
+
   it("keeps the typing when someone else saved, and loads their version on asking", async () => {
-    const read = ready({ stale: true, dirty: true });
+    const read = ready({
+      stale: true,
+      dirty: true,
+      savedAt: new Date(2026, 10, 29, 21, 41),
+    });
     state.read = read;
     await draw();
     expect(screenText(tree!)).toContain(MEETING_COPY.stale);
+    // The bar says the words aren't stored, never the save before.
+    expect(screenText(tree!)).toContain(MINUTES_PAGE_EDITOR_COPY.notSaved);
+    expect(screenText(tree!)).not.toContain("Saved at");
+    // A draft refused as stale is the one draft a leave would lose: back asks.
+    await press("Back to Chapter");
+    expect(state.back).not.toHaveBeenCalled();
+    expect(screenText(tree!)).toContain(UNSAVED_CHANGES_WORDS.title);
+    await press(UNSAVED_CHANGES_WORDS.keep);
     await act(async () =>
       input(MINUTES_EDITOR_COPY.decision.label(1)).props.onChangeText(
         "Four people on each kitchen crew",
@@ -347,6 +367,16 @@ describe("the minutes editor on the phone", () => {
     ).toBe(MINUTES_PAGE_EDITOR_COPY.announcementsPlaceholder);
     await act(async () => tabled.props.onPress());
     expect(read.addRow).toHaveBeenCalledWith("tabled");
+  });
+
+  it("offers no form for minutes the member may read but not change", async () => {
+    state.read = {
+      status: "readOnly",
+      meeting: ready().meeting,
+    };
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_PAGE_EDITOR_COPY.cantEdit);
+    expect(labelled(MINUTES_PAGE_EDITOR_COPY.save)).toHaveLength(0);
   });
 
   it("says minutes that are gone, and minutes that didn't load", async () => {

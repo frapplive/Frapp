@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { codeOf } from "@repo/api-sdk";
+import { errorCopy } from "@repo/hooks/error-copy";
 import { formatBytes } from "@repo/formatting";
 import {
   inspectMeetingRecordingFile,
@@ -189,7 +190,7 @@ export function useRecordingUpload({
             ? MEETING_RECORDING_FAILURE_COPY.consent_required
             : code === "ai.chapter_off"
               ? MEETING_RECORDING_FAILURE_COPY.chapter_off
-              : COPY.startFailed,
+              : errorCopy(error, COPY.startFailed),
       );
       return;
     }
@@ -229,7 +230,7 @@ export function useRecordingUpload({
             : error.failure === "too_large"
               ? COPY.tooLarge
               : COPY.refused
-          : COPY.didntFinish,
+          : errorCopy(error, COPY.didntFinish),
       );
     } finally {
       abort.current = null;

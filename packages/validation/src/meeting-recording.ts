@@ -534,11 +534,13 @@ export function transcriptTurns(transcript: string): TranscriptTurn[] {
 /**
  * Uploading a recording from the web (`spec/behavior/meetings.md` §
  * Uploading a recording): the checks on a picked file, and the line under
- * the start card while it uploads and is written out. Shared by today's
- * notes box (`apps/web/components/meetings/recording-upload.tsx`) and the
- * new tree's start card (`apps/web/frapp/events/recording-upload.tsx`,
- * #7281), so a file is refused in the same words in both. Sizes arrive
- * already worded (`formatBytes`).
+ * the start card while it uploads and is written out, for the new tree's
+ * start card (`apps/web/frapp/events/recording-upload.tsx`, #7281). The
+ * file checks (`inspectMeetingRecordingFile` in `@repo/hooks`) use them for
+ * today's notes box too, so a file is refused in the same words in both;
+ * that box keeps its own inline lines for the rest until the cutover
+ * deletes it (legacy is frozen). Sizes arrive already worded
+ * (`formatBytes`).
  */
 export const MEETING_RECORDING_UPLOAD_COPY = {
   notRecording: `That file isn't a recording Frapp can read. Choose ${MEETING_RECORDING_FORMATS_LABEL}.`,
@@ -573,7 +575,7 @@ export const MEETING_RECORDING_UPLOAD_COPY = {
   transcribing: (seconds: number) =>
     `Transcribing ${recordingLengthInWords(seconds)} of audio. This takes a few minutes, and you can leave this page.`,
   ready: (seconds: number, speakers: number | null) =>
-    `The transcript is ready (${recordingLengthInWords(seconds)}${recordingSpeakersLabel(speakers)}), and the draft reads it with everyone's notes.`,
+    `The transcript is ready (${recordingLengthInWords(seconds)}${recordingSpeakersLabel(speakers)}), and the draft reads it with everyone's notes. Speakers are numbered, not named. The recording is kept for playback until the minutes are posted.`,
   uploadAnother: "Upload another",
   stop: "Stop",
   stopTitle: "Stop transcribing?",

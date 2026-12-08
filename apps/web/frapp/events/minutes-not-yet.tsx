@@ -104,11 +104,11 @@ export function MinutesNotYet({ event }: { event: MinutesEvent }) {
     case "start":
       return (
         <StartCard
-          key={
-            shown.meetingId === null || shown.meetingId === startedHere
-              ? "here"
-              : shown.meetingId
-          }
+          // Keyed by whose card it is, never by the minutes' id: the id
+          // arrives with the first keystroke, and a new key would remount
+          // the card mid-sentence. `useMinutesStartCard` takes the id as it
+          // comes without seeding the box again.
+          key={`${event.id}:${shown.role}`}
           event={event}
           meetingId={shown.meetingId}
           role={shown.role}

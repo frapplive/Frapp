@@ -36,6 +36,7 @@ function minutes(overrides: Partial<Meeting> = {}): Meeting {
     event_id: "e1",
     event_name: "Chapter",
     status: "draft",
+    can_edit: true,
     meeting_type: "chapter",
     other_label: null,
     updated_at: "2026-11-29T22:00:00.000Z",
@@ -185,6 +186,19 @@ describe("useMinutesEditor", () => {
     });
     expect(ready(result).failure?.kind).toBe("post");
     expect(ready(result).draft.content.tldr).toBe("Formal moves");
+    // Typing again is the next try: autosave picks up after a failed post.
+    act(() => ready(result).edit({ tldr: "Formal moves, again" }));
+    expect(ready(result).failure).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+    });
+    expect(state.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no form for minutes the member may read but not change", () => {
+    state.meeting = minutes({ status: "posted", can_edit: false });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    expect(result.current.status).toBe("readOnly");
   });
 
   it("never saves posted minutes by itself: they wait for Save, and Cancel puts them back", async () => {
