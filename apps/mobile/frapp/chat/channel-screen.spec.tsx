@@ -1328,6 +1328,23 @@ describe("a channel on the phone", () => {
       expect(state.chat.unreact).toHaveBeenCalledWith(held.id, "👍");
     });
 
+    it("opens the same picker from the chips' + (#6967)", async () => {
+      const held = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
+        reactions: { "reaction:👍": ["u1"] },
+      } as Partial<ChatMessage>);
+      state.chat = { ...state.chat, messages: [held] };
+      await draw();
+      await press(MESSAGE_MENU_WORDS.react);
+      const search = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+      )[0]!;
+      await act(async () => search.props.onChangeText("thumbs up"));
+      await press("thumbs up");
+      expect(state.chat.react).toHaveBeenCalledWith(held.id, "👍");
+    });
+
     it("joins the chip already there when the picker spells it its own way", async () => {
       const held = message("u1", "Dues are in", "2026-12-04T18:07:00Z", {
         reactions: { "reaction:👍": ["u1"] },

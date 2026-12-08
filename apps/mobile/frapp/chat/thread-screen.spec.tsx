@@ -18,8 +18,10 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("react-native", async () => {
-  const { reactNativeStub } = await import("@/test/react-native-stub");
-  return reactNativeStub;
+  const { reactNativeStub, RenderingSectionList } =
+    await import("@/test/react-native-stub");
+  // The emoji picker's sections are drawn, so a pick can be pressed (#6967).
+  return { ...reactNativeStub, SectionList: RenderingSectionList };
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
@@ -136,8 +138,10 @@ vi.mock("@/lib/chat/use-thread-block-list", () => ({
 }));
 
 import {
+  CHAT_PICKER_WORDS,
   COMPOSER_WORDS,
   GIF_PICKER_WORDS,
+  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   REACTORS_WORDS,
   SIDE_PANE_WORDS,
@@ -408,6 +412,25 @@ describe("a thread on the phone", () => {
     await draw();
     await press(MESSAGE_WORDS.reactedWith(1, "👍"));
     expect(state.writes.react).toHaveBeenCalledWith("m2", "👍");
+  });
+
+  it("opens the emoji picker from a reply's chips' +, and reacts in the chips' spelling (#6967)", async () => {
+    const replies = state.thread.messages as ChatMessage[];
+    replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };
+    await draw();
+    const search = () =>
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "TextInput" &&
+          node.props.accessibilityLabel === CHAT_PICKER_WORDS.searchEmoji,
+      );
+    expect(search()).toHaveLength(0);
+    await press(MESSAGE_MENU_WORDS.react);
+    expect(search()).toHaveLength(1);
+    await act(async () => search()[0]!.props.onChangeText("thumbs up"));
+    await press("thumbs up");
+    expect(state.writes.react).toHaveBeenCalledWith("m2", "👍");
+    expect(search()).toHaveLength(0);
   });
 
   it("shows who reacted to a reply, or the first message, on a chip's long-press (#6627)", async () => {

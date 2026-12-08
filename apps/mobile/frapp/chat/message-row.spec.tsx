@@ -38,11 +38,13 @@ vi.mock("@repo/hooks", async () => {
 
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import type { BlockState } from "@repo/chat-core/blocks";
+import { PickReactionContext } from "@/lib/chat/pick-reaction";
 import {
   SEE_WHO_REACTED_A11Y_LABEL,
   SeeReactionsContext,
 } from "@/lib/chat/see-reactions";
 import {
+  MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   TASK_MENTION_HIDDEN_LABEL,
   recordMentionToken,
@@ -1049,6 +1051,113 @@ describe("a message on the phone, in the new look", () => {
           .accessibilityActions as { label: string }[]
       ).map((action) => action.label);
       expect(labels).not.toContain(SEE_WHO_REACTED_A11Y_LABEL);
+    });
+
+    describe("the + after the chips (#6967)", () => {
+      const addOf = (drawn: ReactTestRenderer) =>
+        drawn.root.findAll(
+          (node) =>
+            (node.type as unknown) === "Pressable" &&
+            node.props.testID === "reaction-add",
+        );
+      const drawPicking = (
+        row: ChatMessage,
+        over: Partial<RowKit> = {},
+        seeReactions: ((id: string, action: string) => void) | null = null,
+      ) => {
+        const pickReaction = vi.fn();
+        act(() => {
+          tree = create(
+            <SeeReactionsContext.Provider value={seeReactions}>
+              <PickReactionContext.Provider value={pickReaction}>
+                <MessageRow
+                  message={row}
+                  startsRun
+                  endsRun
+                  tombstone={false}
+                  kit={kit(over)}
+                />
+              </PickReactionContext.Provider>
+            </SeeReactionsContext.Provider>,
+          );
+        });
+        return { drawn: tree!, pickReaction };
+      };
+
+      it("ends the chips with a +, named Add a reaction, that opens the picker on this message", () => {
+        const { drawn, pickReaction } = drawPicking(
+          message("Dues", { reactions: reacted }),
+        );
+        const chips = drawn.root
+          .findByProps({ testID: "reaction-chips" })
+          .findAll(
+            (node) =>
+              (node.type as unknown) === "Pressable" &&
+              typeof node.props.testID === "string",
+          )
+          .map((node) => node.props.testID);
+        expect(chips).toEqual([
+          "reaction-chip",
+          "reaction-chip",
+          "reaction-add",
+        ]);
+        const [add] = addOf(drawn);
+        expect(add!.props.accessibilityLabel).toBe(MESSAGE_MENU_WORDS.react);
+        expect(add!.props.accessibilityRole).toBe("button");
+        act(() => add!.props.onPress());
+        expect(pickReaction).toHaveBeenCalledWith("m1");
+      });
+
+      it("offers the + as an action on the row, since the row is one element to a screen reader", () => {
+        const { drawn, pickReaction } = drawPicking(
+          message("Dues", { reactions: reacted }),
+        );
+        const whole = drawn.root.findAllByProps({ accessible: true })[0]!;
+        const labels = (
+          whole.props.accessibilityActions as { label: string }[]
+        ).map((action) => action.label);
+        expect(labels).toContain(MESSAGE_MENU_WORDS.react);
+        act(() =>
+          whole.props.onAccessibilityAction({
+            nativeEvent: { actionName: "pick-reaction" },
+          }),
+        );
+        expect(pickReaction).toHaveBeenCalledWith("m1");
+      });
+
+      it("leaves the + out where the member can't react, and the chips still show who reacted", () => {
+        const seeReactions = vi.fn();
+        const { drawn } = drawPicking(
+          message("Dues", { reactions: reacted }),
+          { canReact: false },
+          seeReactions,
+        );
+        expect(addOf(drawn)).toHaveLength(0);
+        const [chip] = chipsOf(drawn);
+        // Lesson 100: a disabled Pressable drops its long-press too.
+        expect(chip!.props.disabled).toBe(false);
+        act(() => chip!.props.onLongPress());
+        expect(seeReactions).toHaveBeenCalledWith("m1", "reaction:👍");
+      });
+
+      it("leaves the + out on a message not sent yet, or with no reactions", () => {
+        const pending = drawPicking(
+          message("Dues", { reactions: reacted, _status: "pending" }),
+        );
+        expect(addOf(pending.drawn)).toHaveLength(0);
+        const bare = drawPicking(message("Dues"));
+        expect(addOf(bare.drawn)).toHaveLength(0);
+      });
+
+      it("leaves the + out where no screen hosts the picker", () => {
+        const drawn = draw(message("Dues", { reactions: reacted }));
+        expect(addOf(drawn)).toHaveLength(0);
+        const labels = (
+          drawn.root.findAllByProps({ accessible: true })[0]!.props
+            .accessibilityActions as { label: string }[]
+        ).map((action) => action.label);
+        expect(labels).not.toContain(MESSAGE_MENU_WORDS.react);
+      });
     });
 
     it("toggles a reaction from the row's actions on a message that also has a link", () => {

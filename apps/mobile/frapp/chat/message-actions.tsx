@@ -32,18 +32,17 @@ import {
   messageLinkUrl,
 } from "@repo/validation";
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
-import { recordEmojiUse } from "@/lib/chat/emoji-choices";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { toast, toastLine } from "../ui/toast";
-import { EmojiPicker } from "./emoji-picker";
 import { ForwardPicker } from "./forward-picker";
 import {
   MessageSheet,
   messageSheetEntries,
   type MessageSheetHandlers,
 } from "./message-sheet";
+import { useReactionPicker } from "./reaction-picker";
 import { RemindSheet, RemindTimesSheet } from "./remind-sheet";
 import { ReportSheet } from "./report-sheet";
 
@@ -116,6 +115,8 @@ export function useMessageActions(input: MessageActionsInput): {
   openActions: (message: ChatMessage) => void;
   /** The message whose sheet is open, lit above it. */
   heldId: string | null;
+  /** Opens the tall emoji picker on a message: the chips' + (#6967). */
+  pickReaction: (messageId: string) => void;
   node: ReactNode;
 } {
   const {
@@ -138,7 +139,6 @@ export function useMessageActions(input: MessageActionsInput): {
     startEdit,
   } = input;
   const [actingId, setActingId] = useState<string | null>(null);
-  const [pickingId, setPickingId] = useState<string | null>(null);
   const [reportingId, setReportingId] = useState<string | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   // The message Forward was picked on, while its picker asks where.
@@ -172,14 +172,9 @@ export function useMessageActions(input: MessageActionsInput): {
   );
   const acting = find(actingId);
 
-  const reactWith = useCallback(
-    (message: ChatMessage, emoji: string) => {
-      const pick = reactionPick(message, emoji, viewerId);
-      if (pick.adds) recordEmojiUse(pick.emoji);
-      toggleReaction(message, pick.emoji);
-    },
-    [viewerId, toggleReaction],
-  );
+  // The pick rule and the tall picker, shared with the chips' + (#6967).
+  const picker = useReactionPicker({ messages, viewerId, toggleReaction });
+  const { reactWith } = picker;
 
   const entries = useMemo(() => {
     if (!acting) return [];
@@ -279,7 +274,6 @@ export function useMessageActions(input: MessageActionsInput): {
   ]);
 
   const closeSheet = useCallback(() => setActingId(null), []);
-  const picking = find(pickingId);
 
   const node = (
     <>
@@ -292,18 +286,12 @@ export function useMessageActions(input: MessageActionsInput): {
             ? {
                 mine: (emoji) => !reactionPick(acting, emoji, viewerId).adds,
                 onReact: (emoji) => reactWith(acting, emoji),
-                onMore: () => setPickingId(acting.id),
+                onMore: () => picker.open(acting.id),
               }
             : null
         }
       />
-      <EmojiPicker
-        open={picking !== null}
-        onClose={() => setPickingId(null)}
-        onPick={(emoji) => {
-          if (picking) reactWith(picking, emoji);
-        }}
-      />
+      {picker.node}
       <RemindTimesSheet
         open={reminding?.step === "times"}
         onClose={() => setReminding(null)}
@@ -379,6 +367,7 @@ export function useMessageActions(input: MessageActionsInput): {
   return {
     openActions: useCallback((message: ChatMessage) => setActingId(message.id), []),
     heldId: acting ? actingId : null,
+    pickReaction: picker.open,
     node,
   };
 }
