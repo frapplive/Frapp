@@ -178,7 +178,8 @@ vi.mock("./ask-proposal", async (importOriginal) => ({
 }));
 
 const { AskTurn } = await import("./ask-answer");
-import { askSourceBackworkId, askSourceHref } from "./ask-source-link";
+import { askSourceBackworkId } from "@repo/validation";
+import { askSourceHref } from "./ask-source-link";
 
 /**
  * An answer on screen (#451): each cited sentence carries a marker that opens

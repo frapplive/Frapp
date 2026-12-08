@@ -1,12 +1,5 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { AskSource } from "@repo/validation";
-
-const betaOff = vi.hoisted(() => ({ keys: ["dues"] as string[] }));
-vi.mock("@repo/validation", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/validation")>()),
-  isBetaOffModule: (key: string) => betaOff.keys.includes(key),
-}));
-
 import { askSourceOpening } from "./source-route";
 
 function source(target: AskSource["target"]): AskSource {
@@ -19,10 +12,6 @@ function source(target: AskSource["target"]): AskSource {
     target,
   };
 }
-
-afterEach(() => {
-  betaOff.keys = ["dues"];
-});
 
 describe("askSourceOpening", () => {
   it("opens a document as a document, not a route", () => {
@@ -78,13 +67,10 @@ describe("askSourceOpening", () => {
     });
   });
 
+  // Dues coming back once the beta turns it on is `askSourceOpenTarget`'s
+  // rule, tested in `@repo/validation`.
   it("has no link to Dues while Dues is off for the beta", () => {
     expect(askSourceOpening(source({ type: "page", page: "dues" }))).toBeNull();
-    betaOff.keys = [];
-    expect(askSourceOpening(source({ type: "page", page: "dues" }))).toEqual({
-      kind: "route",
-      target: { pathname: "/dues" },
-    });
   });
 
   it("has no link for what this build can't open", () => {

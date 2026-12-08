@@ -20,15 +20,13 @@ import {
   ASK_COPY,
   ASK_MENTION_NAME,
   ASK_POST_COPY,
+  ASK_SOURCE_OPEN_FAILED,
   askPostRestrictedList,
   type AskAnswer,
 } from "@repo/validation";
 import { useAiConsentGate } from "@/components/ai/meet-frapp-ai";
 import { AskReply } from "@/components/ask/ask-turn";
-import {
-  SOURCE_OPEN_FAILED,
-  useAskTurns,
-} from "@/components/ask/use-ask-turns";
+import { useAskTurns } from "@/components/ask/use-ask-turns";
 import { MESSAGE_AVATAR_SIZE } from "@/components/chat/message-item";
 import { EyeOffGlyph } from "@/components/control-glyphs";
 import { FrappCrest } from "@/components/frapp-crest";
@@ -257,7 +255,7 @@ function AskChannelTurn({
         <AskReply {...reply} />
         {sourceFailed ? (
           <Text accessibilityLiveRegion="polite" style={styles.caption}>
-            {SOURCE_OPEN_FAILED}
+            {ASK_SOURCE_OPEN_FAILED}
           </Text>
         ) : null}
         {exchange.phase !== "working" ? (

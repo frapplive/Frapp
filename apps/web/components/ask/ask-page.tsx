@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { ArrowUp } from "lucide-react";
 import {
+  ASK_STARTER_KEY_PREFIX,
+  askStarterStore,
   useActStatus,
   useAsk,
   useAskStatus,
@@ -26,7 +28,7 @@ import {
 } from "@repo/validation";
 import { useAiConsentGate } from "@/components/ai/meet-frapp-ai";
 import { AskTurn } from "@/components/ask/ask-answer";
-import { ASK_STARTER_STORE, AskOpening } from "@/components/ask/ask-opening";
+import { AskOpening } from "@/components/ask/ask-opening";
 import { NewActions } from "@/components/ask/new-actions";
 import { useSharedAskCardEdits } from "@/components/ask/ask-in-channel";
 import {
@@ -51,6 +53,12 @@ import { useIsCouncil } from "@/lib/hooks/use-tenant-kind";
 import { JumpToLatestButton } from "@/components/chat/jump-to-latest-button";
 import { prefersReducedMotion } from "@/components/chat/use-rail-flip";
 import { useGrowWithText } from "@/lib/hooks/use-grow-with-text";
+
+/** Where this browser remembers a member has seen the first-open starter. */
+const ASK_STARTER_STORE = askStarterStore({
+  storage: () => window.localStorage,
+  keyPrefix: ASK_STARTER_KEY_PREFIX.web,
+});
 
 /**
  * Frapp Intelligence on web (#450, #451, #718): one conversation with Frapp, the
