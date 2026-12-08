@@ -574,8 +574,9 @@ describe("answering a card", () => {
         },
       },
     });
-    await expect(built.answer(second?.id ?? 0, { option: 0 }, { ...owner, owner: true })).rejects.toBeInstanceOf(NotStarted);
-    expect(await cards.get(second?.id ?? 0)).toMatchObject({ state: "answered", answerOption: null });
+    // The press is handed the build that yes started (#7182): the same agent, not a second one, and not an error.
+    await expect(built.answer(second?.id ?? 0, { option: 0 }, { ...owner, owner: true })).resolves.toMatchObject({ done: true });
+    expect(await cards.get(second?.id ?? 0)).toMatchObject({ state: "answered" });
     expect(await cards.open()).toEqual([]);
     expect(made.fired).toHaveLength(1);
   });

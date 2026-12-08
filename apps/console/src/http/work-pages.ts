@@ -372,8 +372,23 @@ export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
 const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
-/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. */
+/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press's status says itself, on its chip. */
 const fixWords = (fix: NonNullable<FixView>) => (fix.kind === "fixing" ? FIXING_WORD[fix.job] : fix.kind === "on" ? fix.words : "");
+
+/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
+const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
+
+/**
+ * A press's status in the button's place (#7182): one chip that opens its Queue row or its agent, with the button back
+ * beside it once the fix has ended. A second press is handed the same status (queue.ts `add`), never a second agent.
+ */
+function pressControl(session: Session, number: number, fix: Extract<NonNullable<FixView>, { kind: "pressed" }>, back: string): string {
+  const words = escapeHtml(fix.press.words);
+  const chip = fix.press.href
+    ? `<a class="chip press" href="${escapeHtml(fix.press.href)}" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></a>`
+    : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
+  return fix.again ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
+}
 
 function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: NonNullable<FixView> | null = null): string {
   const facts = pull.facts;
@@ -382,7 +397,7 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
   // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
   // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
   const conflicts = open && facts !== null && conflictsOf(facts);
-  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : null;
+  const busy = fix && fix.kind !== "fix" && fix.kind !== "pressed" ? fixWords(fix) : null;
   // A fix under way, or another agent on it (#7052), takes the place of the conflict or the failed checks: one symbol, and the words of
   // what is happening. Changes asked for still leads, since it waits on a person whatever the agent does.
   const review = !open
@@ -400,7 +415,8 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
   const notReady = pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
   const reasons = busy ? [busy, ...notReady.filter((reason) => reason === REVIEW_WORD.changes_requested)] : notReady;
   const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
-  const symbol = fix?.kind === "fixing" ? status("run", busy ?? "") : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
+  const busySymbol = fixSymbol(fix);
+  const symbol = busySymbol ? status(busySymbol, fix?.kind === "pressed" ? fix.press.words : (busy ?? "")) : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
   const row =
     `<a class="tb" href="/pulls/${pull.number}">${symbol}` +
     `<span class="mono mu">#${pull.number}</span>` +
@@ -412,7 +428,10 @@ function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: 
     person(pull.askedBy, " x-ask") +
     `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`;
   // The button can't sit inside the row's link, so a row with one is the link and the button side by side (styles.ts `.tbx`).
-  return fix?.kind === "fix" && session ? `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>` : row;
+  if (!session) return row;
+  if (fix?.kind === "fix") return `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>`;
+  if (fix?.kind === "pressed") return `<div class="tbx" id="pull-${pull.number}">${row}<div class="ra">${pressControl(session, pull.number, fix, "/pulls")}</div></div>`;
+  return row;
 }
 
 function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes): string {
@@ -537,9 +556,10 @@ function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   // "Fix conflicts" / "Fix checks" (#7052) sits on the row of what it fixes: the conflict's when there is one, else the checks'.
   const fix = acts.fixes?.get(item.number) ?? null;
   const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
-  const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : "";
+  const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : fix?.kind === "pressed" ? pressControl(acts.session, item.number, fix, hrefOf(item)) : "";
   const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
-  const busySymbol = fix?.kind === "fixing" ? status("run", busy) : null;
+  const busyKind = fixSymbol(fix);
+  const busySymbol = busyKind ? status(busyKind, fix?.kind === "pressed" ? fix.press.words : busy) : null;
   const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
   const checksRow = !checks
     ? row(status("idle", "Not read"), "Checks", "Not read")
@@ -611,8 +631,13 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
     }
     const fix = acts.fixes?.get(pull.number) ?? null;
     const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
-    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : fix?.kind === "fixing" ? "run" : openPullState(pull).symbol;
+    const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : (fixSymbol(fix) ?? openPullState(pull).symbol);
     const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
+    if (fix?.kind === "pressed")
+      return (
+        `<div class="r ac">${status(symbol, words)}<a class="bx el" href="${href}" rel="noreferrer">${escapeHtml(words)}</a>` +
+        `<div class="ra">${pressControl(acts.session, pull.number, fix, hrefOf(item))}</div></div>`
+      );
     // With "Fix conflicts" or "Fix checks" (#7052), the row is the link and the button side by side, as for a merged pull request's Close.
     if (fix?.kind === "fix")
       return (
