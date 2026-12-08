@@ -119,7 +119,7 @@ export interface TimedNote {
 export function timedNoteLine(text: string, at: Date): string {
   const time = at
     .toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
-    .replace(/ /g, " ");
+    .replace(/\u202f/g, " ");
   return `${time} ${text.replace(/\s+/g, " ").trim()}`;
 }
 
