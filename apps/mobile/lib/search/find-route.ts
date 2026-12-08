@@ -48,6 +48,9 @@ export function findTargetRoute(
         : null;
     case "backwork":
       return null;
+    // The new look's Documents group (3C4); this Search never lists it.
+    case "document":
+      return null;
     case "setting": {
       const entry = settingEntryById(target.settingId);
       return entry ? settingPhoneRoute(entry, options) : null;

@@ -381,6 +381,14 @@ export function withFrappLink(
 /** `/documents?document=<id>` opens that file in the web viewer. */
 export const DOCUMENT_LINK_PATH = "/documents";
 export const DOCUMENT_LINK_PARAM = "document";
+/**
+ * A file's page on the web: `/documents?document=<id>` opens it in the
+ * viewer. A Frapp link to a document and Resources' Copy link read it.
+ */
+export function documentWebHref(documentId: string): string {
+  return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(documentId)}`;
+}
+
 /** `/events?event=<id>` opens that event's sheet on the web. */
 export const EVENT_LINK_PATH = "/events";
 export const EVENT_LINK_PARAM = "event";
@@ -402,6 +410,22 @@ export function minutesEditorWebHref(meetingId: string): string {
 /** `/meetings/<id>` is that meeting's minutes on the web. */
 export const MINUTES_LINK_PATH_PREFIX = "/meetings/";
 
+/** A meeting's minutes on the web: `/meetings/<id>`. */
+export function minutesWebHref(meetingId: string): string {
+  return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(meetingId)}`;
+}
+
+/**
+ * Resources standing in a place on the web: `/documents?folder=<key>`, a
+ * folder's id or `gap:<id>` (the new look's Resources, 3C2 #7294), or the
+ * top with no key. Resources' address and its Copy link read it.
+ */
+export function documentsFolderWebHref(key: string | null): string {
+  return key
+    ? `${DOCUMENT_LINK_PATH}?folder=${encodeURIComponent(key)}`
+    : DOCUMENT_LINK_PATH;
+}
+
 /**
  * Where a link opens on the web dashboard: the address itself for a web
  * link, and the dashboard's own relative path for a record.
@@ -411,9 +435,9 @@ export function frappLinkWebHref(link: FrappLink): string {
     case "link":
       return link.url;
     case "document":
-      return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(link.document_id)}`;
+      return documentWebHref(link.document_id);
     case "minutes":
-      return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(link.meeting_id)}`;
+      return minutesWebHref(link.meeting_id);
     case "event":
       return eventWebHref(link.event_id);
     case "message":

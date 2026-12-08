@@ -1,7 +1,9 @@
-import { formatDay, formatDayTime } from "@repo/formatting";
+import { formatChangedDay, formatDay, formatDayTime } from "@repo/formatting";
 import { backworkCourseCode, plainRecordMentions } from "@repo/validation";
 import { memberLabel } from "./display-names";
 import { jumpableChannels, rankChannelMatches } from "./channel-jump";
+import type { FileKind } from "./document-library";
+import { FILE_KIND_WORD } from "./resources-browse";
 import type { SettingMatch } from "./settings-search";
 
 /**
@@ -13,7 +15,10 @@ import type { SettingMatch } from "./settings-search";
  * either. Each result names what it is (`target`); where that opens is the
  * client's own routing.
  *
- * **Group order is Channels, Settings, Members, Messages, Events, Backwork.**
+ * **Group order is Channels, Settings, Members, Messages, Events, Backwork,
+ * Documents.** Documents (cutover 3C4, #7296) is the new look's: it is
+ * matched on the device over the library Resources already read
+ * (`searchResources`), so only a client that passes `documents` lists it.
  * Channels, Members and Messages, in that order, are the board's ranking
  * (`1d` pins 2-4): channels are where a member goes most, and they come from
  * the channel list the member can already read, because `/v1/search` has no
@@ -37,6 +42,7 @@ export const FIND_GROUPS = [
   "Messages",
   "Events",
   "Backwork",
+  "Documents",
 ] as const;
 
 export type FindGroup = (typeof FIND_GROUPS)[number];
@@ -51,6 +57,8 @@ export type FindTarget =
   | { type: "member"; userId: string | null }
   | { type: "event"; eventId: string | null }
   | { type: "backwork"; entryId: string | null }
+  /** A file, and the place it is filed in (null at the top) to open. */
+  | { type: "document"; documentId: string; placeKey: string | null }
   | { type: "setting"; settingId: string };
 
 export type FindResult = {
@@ -104,6 +112,16 @@ type BackworkRow = {
 };
 
 type DepartmentRow = { id?: string; code?: string | null };
+
+/** A Resources search result (`searchResources`), as Find lists it. */
+export type FindDocumentRow = {
+  doc: { id: string; title: string };
+  kind: FileKind;
+  where: string | null;
+  placeKey: string | null;
+  changedAt: string;
+};
+
 
 /** Per-group cap under "All". The list is a shortlist, not a results page. */
 export const ALL_GROUP_LIMIT = 5;
@@ -168,6 +186,11 @@ export type FindInput = {
    * it knows its platform, grants and AI.
    */
   settings?: readonly SettingMatch[];
+  /**
+   * The files that match, newest change first (`searchResources` over the
+   * library the client already read). Left out, no Documents group.
+   */
+  documents?: readonly FindDocumentRow[];
   now?: Date;
 };
 
@@ -179,6 +202,7 @@ export function buildFindResults({
   departments,
   hiddenGroups,
   settings,
+  documents,
   now = new Date(),
 }: FindInput): FindResult[] {
   const needle = query.trim().toLowerCase();
@@ -304,6 +328,28 @@ export function buildFindResults({
         label: row.title?.trim() || "Untitled file",
         hint: backworkHint(row, codes, now),
         target: { type: "backwork", entryId: row.id ?? null },
+      });
+    }
+  }
+
+  if (wants("Documents")) {
+    for (const row of (documents ?? []).slice(0, limit)) {
+      out.push({
+        id: `document-${row.doc.id}`,
+        group: "Documents",
+        label: row.doc.title.trim() || "Untitled file",
+        // What it is, where it lives and when it changed, because titles
+        // like BUDGET repeat (R4Search).
+        hint: joinHint([
+          FILE_KIND_WORD[row.kind],
+          row.where,
+          formatChangedDay(row.changedAt, now),
+        ]),
+        target: {
+          type: "document",
+          documentId: row.doc.id,
+          placeKey: row.placeKey,
+        },
       });
     }
   }

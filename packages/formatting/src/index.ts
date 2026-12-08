@@ -37,6 +37,7 @@ export { formatBytes } from "./bytes";
 export { localClock, localIsoDate } from "./local-date";
 export {
   formatDay,
+  formatChangedDay,
   formatDayHeading,
   formatDayWords,
   formatDayRange,

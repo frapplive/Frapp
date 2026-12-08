@@ -1,0 +1,298 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  ResourceDocumentRow,
+  ResourceFolderRow,
+  ResourcesData,
+} from "@repo/hooks";
+
+// Tuesday, December 8, at noon, built from local parts so the days hold in
+// any time zone (`mobile-tests-tokyo` too).
+const NOW = new Date(2026, 11, 8, 12, 0);
+
+const state = vi.hoisted(() => ({
+  data: null as unknown,
+  pin: vi.fn(),
+  deleteFile: vi.fn(),
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/lib/more/document-file", () => ({
+  shareDocumentFile: vi.fn(async () => true),
+}));
+const mutation = (mutate: (...args: unknown[]) => void) => ({
+  mutate,
+  mutateAsync: vi.fn(async () => ({})),
+  isPending: false,
+});
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useNow: () => NOW.getTime(),
+  useNowDate: () => NOW,
+  useResourcesData: () => state.data,
+  useDocumentDownloadUrl: () => mutation(vi.fn()),
+  useSetDocumentPin: () => mutation(state.pin),
+  useUpdateDocument: () => mutation(vi.fn()),
+  useUpdateDocumentFolder: () => mutation(vi.fn()),
+  useDeleteDocument: () => mutation(state.deleteFile),
+  useDeleteDocumentFolder: () => mutation(vi.fn()),
+}));
+
+import { router } from "expo-router";
+import { shareDocumentFile } from "@/lib/more/document-file";
+import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
+import { ResourcesScreen } from "@/frapp/resources/resources-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+let nextId = 0;
+
+function folder(
+  name: string,
+  over: Partial<ResourceFolderRow> = {},
+): ResourceFolderRow {
+  nextId += 1;
+  return {
+    id: `folder-${nextId}`,
+    chapter_id: "chapter-1",
+    name,
+    sort_order: 0,
+    created_at: "2026-11-01T00:00:00Z",
+    pinned_at: null,
+    who_can_see: null,
+    can_edit: [],
+    can_manage: [],
+    my_level: "view",
+    my_can_add: false,
+    drive_folder_id: null,
+    minutes_series_key: null,
+    ...over,
+  };
+}
+
+function doc(
+  title: string,
+  over: Partial<ResourceDocumentRow> = {},
+): ResourceDocumentRow {
+  nextId += 1;
+  return {
+    id: `doc-${nextId}`,
+    chapter_id: "chapter-1",
+    title,
+    description: null,
+    folder: null,
+    storage_path: `chapter-1/${nextId}.pdf`,
+    uploaded_by: "user-uploader",
+    created_at: "2026-11-01T00:00:00Z",
+    content_type: "application/pdf",
+    byte_size: 1024,
+    document_type: null,
+    effective_date: null,
+    pinned_at: null,
+    drive_file_id: null,
+    drive_modified_at: null,
+    drive_url: null,
+    drive_held_folder_id: null,
+    drive_link_status: null,
+    drive_synced_at: null,
+    who_can_see: null,
+    meeting_id: null,
+    ...over,
+  };
+}
+
+const OFFICERS = [
+  { entry: "tier:officers", kind: "tier" as const, name: "Officers" },
+];
+
+function library() {
+  const folders = [
+    folder("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
+    folder("Chapter files / Committees", {
+      drive_folder_id: "d-c",
+      who_can_see: ["tier:officers"],
+    }),
+    folder("House", { my_level: "manage", my_can_add: true }),
+    folder("Minutes", { minutes_series_key: "root" }),
+  ];
+  const documents = [
+    doc("Chapter bylaws", { folder: "House", pinned_at: "2026-11-02T00:00:00Z" }),
+    doc("Rush budget", { folder: "House", created_at: "2025-10-25T12:00:00Z" }),
+    doc("Recording Committee Meeting", {
+      folder: "Minutes",
+      meeting_id: "meeting-1",
+      storage_path: null,
+      uploaded_by: null,
+      content_type: null,
+      created_at: new Date(2026, 10, 20, 12).toISOString(),
+    }),
+  ];
+  return { folders, documents };
+}
+
+function resources(
+  {
+    folders,
+    documents,
+  }: { folders: ResourceFolderRow[]; documents: ResourceDocumentRow[] },
+  manages = true,
+  over: Partial<ResourcesData> = {},
+): ResourcesData {
+  return {
+    index: buildResourceIndex(folders, documents),
+    folderRows: folders,
+    viewer: { userId: "user-me", manages, uploads: manages },
+    audience: (list) => resourceAudienceLabel(list, OFFICERS),
+    loading: false,
+    failed: false,
+    error: undefined,
+    retrying: false,
+    retry: vi.fn(),
+    ...over,
+  };
+}
+
+/**
+ * Resources on the phone (3C3, #7295; R4Phones, R4Phones2, R4Phones3): the
+ * same places and words as web, from `@repo/hooks/resources-view`.
+ */
+describe("the phone's Resources", () => {
+  let tree: ReactTestRenderer | undefined;
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    nextId = 0;
+    state.data = resources(library());
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (folderKey: string | null = null) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ResourcesScreen folder={folderKey} />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const named = (start: string) =>
+    pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
+    );
+  const press = async (start: string) => {
+    const node = named(start);
+    if (!node) throw new Error(`Nothing to press named "${start}"`);
+    await act(async () => node.props.onPress());
+  };
+  const longPress = async (start: string) => {
+    const node = named(start);
+    if (!node) throw new Error(`Nothing to hold named "${start}"`);
+    await act(async () =>
+      node.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+
+  it("opens on Pinned, Changed lately and the first level's folders", async () => {
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("Documents");
+    expect(text).toContain("Backwork");
+    expect(text).toContain("Pinned");
+    expect(text).toContain("Chapter bylaws");
+    expect(text).toContain("Changed lately");
+    expect(text).toContain("Minutes · November 20");
+    expect(text).toContain("Committees");
+    expect(text).toContain("Empty · Officers only");
+  });
+
+  it("steps into a folder, pushed so Back steps out", async () => {
+    await draw();
+    await press("House");
+    expect(router.push).toHaveBeenCalledWith("/x/resources?folder=folder-3");
+  });
+
+  it("titles a folder by its name, with the path under it as links", async () => {
+    await draw("folder-3");
+    const text = screenText(tree!);
+    expect(text).toContain("House");
+    expect(text).toContain("2 files · Everyone");
+    expect(text).toContain("Rush budget");
+    expect(text).toContain("PDF · October 2025");
+    await press("Documents");
+    expect(router.dismissTo).toHaveBeenCalledWith("/x/resources");
+  });
+
+  it("offers a member nothing on day one", async () => {
+    state.data = resources({ folders: [], documents: [] }, false);
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain("No documents yet");
+    expect(text).toContain("Officers put the chapter's files here.");
+    expect(named("Connect")).toBeUndefined();
+  });
+
+  it("offers an officer the ways in on day one", async () => {
+    state.data = resources({ folders: [], documents: [] });
+    await draw();
+    expect(named("Connect")).toBeDefined();
+    expect(named("New folder")).toBeDefined();
+  });
+
+  it("says it didn't load, with Try again", async () => {
+    const retry = vi.fn();
+    state.data = resources(library(), true, { index: null, failed: true, retry });
+    await draw();
+    expect(screenText(tree!)).toContain("Resources didn't load");
+    await press("Try again");
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it("opens a file's menu as a sheet with no Open, and asks before Delete", async () => {
+    await draw("folder-3");
+    await longPress("Rush budget");
+    const text = screenText(tree!);
+    expect(text).toContain("Save or share");
+    expect(text).toContain("Pin for the chapter");
+    expect(text).not.toMatch(/\bOpen\b(?! in)/);
+    await press("Delete");
+    expect(screenText(tree!)).toContain("Delete Rush budget?");
+    expect(state.deleteFile).not.toHaveBeenCalled();
+  });
+
+  it("hands a tapped file to the share sheet, never shows it as a page", async () => {
+    await draw("folder-3");
+    await press("Rush budget");
+    expect(shareDocumentFile).toHaveBeenCalledWith(
+      "doc-6",
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
+  it("shows three changed lately, then all of them", async () => {
+    const folders = [folder("House", { my_level: "manage" })];
+    const documents = Array.from({ length: 9 }, (_, at) =>
+      doc(`Budget ${at + 1}`, {
+        folder: "House",
+        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
+        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
+      }),
+    );
+    state.data = resources({ folders, documents });
+    await draw();
+    expect(screenText(tree!)).not.toContain("Budget 6");
+    await press("Show all");
+    expect(screenText(tree!)).toContain("Budget 6");
+    expect(named("Show fewer")).toBeDefined();
+  });
+});

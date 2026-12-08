@@ -317,6 +317,9 @@ export function renderFrappBase(): string {
       "    *:focus-within {",
       `      scrollbar-color: ${scrollbar.thumb} transparent;`,
       "    }",
+      "    textarea[data-grows]:not(:hover) {",
+      "      scrollbar-color: transparent transparent;",
+      "    }",
       "  }",
     ].join("\n"),
     rule("*::-webkit-scrollbar", [
@@ -343,6 +346,17 @@ export function renderFrappBase(): string {
       "*::-webkit-scrollbar-thumb:hover,\n  *::-webkit-scrollbar-thumb:active",
       [`background-color: ${scrollbar.thumbHover}`],
     ),
+    "  /* A composer that grows with its words (`data-grows`) holds the focus\n" +
+      "   * the whole time it is typed in, so its bar shows only under the\n" +
+      "   * pointer, or while its thumb is dragged: typed words never sit beside\n" +
+      "   * a thumb. A fixed-height text area keeps the focus rule above, its\n" +
+      "   * one sign of lines out of view. */",
+    rule("textarea[data-grows]:not(:hover)::-webkit-scrollbar-thumb", [
+      "background-color: transparent",
+    ]),
+    rule("textarea[data-grows]::-webkit-scrollbar-thumb:active", [
+      `background-color: ${scrollbar.thumbHover}`,
+    ]),
   ];
   // A comment sits on the rule it explains, with no blank line between.
   const body = rules.join("\n\n").replace(/\*\/\n\n/g, "*/\n");

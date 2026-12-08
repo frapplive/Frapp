@@ -104,9 +104,17 @@ describe("the new Frapp's route guard on the phone", () => {
       gestureEnabled: true,
     });
     // A channel's own options: the launch jump lands with no slide (#7153).
-    const channel = stack.findByType("Stack.Screen" as never);
-    expect(channel.props.name).toBe("channel");
-    expect(channel.props.options).toBe(channelScreenOptions);
+    const [channel, resources] = stack.findAllByType("Stack.Screen" as never);
+    expect(channel!.props.name).toBe("channel");
+    expect(channel!.props.options).toBe(channelScreenOptions);
+    // Resources' places are told apart by their folder, so a step of the
+    // path pops back to its screen (3C3, #7295).
+    expect(resources!.props.name).toBe("resources");
+    const id = resources!.props.getId as (route: {
+      params?: Record<string, unknown>;
+    }) => string;
+    expect(id({ params: { folder: "f1" } })).toBe("f1");
+    expect(id({ params: {} })).toBe("top");
   });
 
   it.each([

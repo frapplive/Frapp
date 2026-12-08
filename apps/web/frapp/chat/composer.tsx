@@ -666,6 +666,7 @@ export function Composer({
       ) : null}
       <textarea
         ref={field}
+        data-grows
         rows={1}
         value={text}
         readOnly={busy || forwardOut}

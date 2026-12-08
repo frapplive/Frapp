@@ -113,6 +113,13 @@ const GLYPH = {
 
   /** Put off to a later meeting (web's Lucide `circle-pause`). */
   tabled: "pause-circle",
+  /** Resources (3C3): a file's kinds, and its menu's rows (R4Phones2). */
+  sheet: "grid",
+  slides: "monitor",
+  newFolder: "folder-plus",
+  drive: "triangle",
+  share: "share",
+  details: "info",
 
   done: "check-circle",
   waiting: "clock",
