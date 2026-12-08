@@ -95,8 +95,6 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 
 /** What each place's pages show. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  // "pulls" since the owner's ready pull requests are its rows (#7076): one whose checks just went green appears at once.
-  "/inbox": ["cards", "gaps", "stalls", "plans", "agents", "issues", "pulls"],
   // A pull request going green or merging changes what an agent's row says (facts.ts `stateSentence`).
   "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
   "/issues": ["issues", "pulls", "plans", "talk", "agents", "stalls"],

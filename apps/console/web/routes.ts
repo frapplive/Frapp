@@ -35,7 +35,7 @@ interface ShellAgent {
 /** `GET /shell.json`: who is signed in, the sidebar's counts, and the running agents. */
 export interface ShellData {
   login: string;
-  /** What waits on this person. */
+  /** What waits on this person (#7180): open cards they may answer, and the steps only their hands can do. */
   inbox: number;
   /** Starts waiting for a slot. */
   queue: number;
@@ -107,6 +107,80 @@ export interface QueueData {
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
 export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
 
+/** The Inbox's address (#7180), and its page of answered cards. Each read is the same address with `.json`. */
+export const INBOX_PATH = "/inbox";
+export const ANSWERED_PATH = `${INBOX_PATH}/answered`;
+
+/** One side of a plan's change: its label, and the state it names, if any, as a symbol and that symbol's word. */
+interface ChangeSide {
+  label: string;
+  mark: { symbol: StatusSymbol; word: string } | null;
+}
+
+/** One card waiting on the reader, with every word it shows. */
+export interface InboxCard {
+  id: number;
+  issue: number;
+  title: string | null;
+  issueHref: string;
+  /** The headline: what is true after (a plan's outcome), else the card's question. */
+  headline: string;
+  question: string;
+  /** The Claude account that asked. */
+  by: string;
+  askedAt: string;
+  /** Why the recommended option is recommended. */
+  reason: string;
+  /** Said when a build of it never checked in and the plan waits again (#7087); null otherwise. */
+  returned: string | null;
+  pull: { number: number; href: string; added: number | null; removed: number | null } | null;
+  changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
+  youWillSee: readonly string[];
+  /** The size, as tiles: a number or a short word over what it counts. */
+  size: readonly { value: string; word: string }[];
+  /** Recommended first. `value` is what the answer sends; `leads` says where a press on it lands. */
+  options: readonly { value: number; label: string; effect: string; recommended: boolean; builds: boolean; leads: string }[];
+  /** The plan's words as the console's own safe HTML (src/http/markdown.ts); null for a card with no plan. */
+  planHtml: string | null;
+}
+
+/** One step only the reader's hands can do: an agent waiting on them, a gap only they can grant, or a `[human]` issue of theirs. */
+export interface InboxHand {
+  key: string;
+  title: string;
+  detail: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Where the row leads: the agent's page, or the issue. Null for a gap that names no issue. */
+  href: string | null;
+  /** The gap a "Granted" press marks, when the reader may; null otherwise. */
+  grant: number | null;
+}
+
+/** `GET /inbox.json`: only what waits on the reader (#7180). Every word comes from the server. */
+export interface InboxData {
+  words: { plans: string; decisions: string; hands: string; answered: string };
+  plans: readonly InboxCard[];
+  decisions: readonly InboxCard[];
+  hands: readonly InboxHand[];
+  /** How many cards have been answered: the foot's quiet link shows only above zero. */
+  answered: number;
+}
+
+/** `GET /inbox/answered.json`: the newest answered cards, one row each. */
+export interface AnsweredData {
+  title: string;
+  total: number;
+  cards: readonly { id: number; question: string; answer: string; detail: string; issueHref: string }[];
+}
+
+/** What an answer or a Granted press tells the Inbox: where to go, what came of it, or why nothing was done. */
+export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
+
+/** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
+export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, areas: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
+export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, areas: ["cards"] };
+
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
 export const findKind = (asked: string | null): FindKind => FIND_KINDS.find((kind) => kind === asked) ?? "all";
@@ -128,7 +202,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue";
+  id: "find" | "queue" | "inbox" | "answered";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -148,6 +222,16 @@ export const ROUTES: readonly MovedRoute[] = [
     id: "queue",
     path: QUEUE_PATH,
     read: () => QUEUE_READ,
+  },
+  {
+    id: "inbox",
+    path: INBOX_PATH,
+    read: () => INBOX_READ,
+  },
+  {
+    id: "answered",
+    path: ANSWERED_PATH,
+    read: () => ANSWERED_READ,
   },
 ];
 
