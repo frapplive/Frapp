@@ -6,6 +6,7 @@ import {
   FORM_PARAGRAPH_ANSWER_MAX_LENGTH,
   FORM_SHORT_ANSWER_MAX_LENGTH,
 } from "@repo/validation";
+import { Button } from "../../ui/button";
 import { Checkbox } from "../../ui/checkbox";
 import { TextArea, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
@@ -52,6 +53,7 @@ export function QuestionField({
         <TextField
           id={controlId}
           value={text}
+          placeholder="Your answer"
           maxLength={FORM_SHORT_ANSWER_MAX_LENGTH}
           aria-invalid={invalid}
           aria-describedby={describedBy}
@@ -64,6 +66,7 @@ export function QuestionField({
         <TextArea
           id={controlId}
           value={text}
+          placeholder="Your answer"
           maxLength={FORM_PARAGRAPH_ANSWER_MAX_LENGTH}
           aria-invalid={invalid}
           aria-describedby={describedBy}
@@ -149,6 +152,14 @@ export function QuestionField({
               </div>
             );
           })}
+          {/* An optional question answered by mistake can be left blank again. */}
+          {text && !question.required ? (
+            <div>
+              <Button size="small" onClick={() => onChange(undefined)}>
+                Clear selection
+              </Button>
+            </div>
+          ) : null}
         </div>
       );
       break;

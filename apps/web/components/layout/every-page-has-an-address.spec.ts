@@ -206,6 +206,17 @@ describe("every new-tree page has an address", () => {
   });
 
   it("names public pages only the routing serves as public", () => {
+    // Both ways: a public route left with no page would have its rewrite
+    // send a previewer to a 404 in place of today's working page.
+    for (const prefix of PUBLIC_ROUTES) {
+      expect(
+        Object.keys(NEW_TREE_PUBLIC).some((route) => {
+          const address = realPathFor(route);
+          return address === prefix || address.startsWith(`${prefix}/`);
+        }),
+        prefix,
+      ).toBe(true);
+    }
     for (const route of Object.keys(NEW_TREE_PUBLIC)) {
       expect(NEW_TREE_ROUTES).toContain(route);
       const address = realPathFor(route);

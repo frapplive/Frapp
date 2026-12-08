@@ -494,6 +494,19 @@ address table. The address walk exempts it as preview only (`NEW_TREE_PREVIEW_ON
 with what the flip owes. Leaving the preview from it lands on today's front door, since the same
 address would be a 404 there. The flip PR decides whether it stays as an internal page.
 
+Since 3G9 ([#7422](https://github.com/frapplive/Frapp/issues/7422)) web also has the new tree's
+**public pages**, which a prospect opens with no account: a chapter's interest form at `/f/<slug>`,
+the withdraw link's page at `/withdraw` and the bid confirmation at `/recruitment/confirm`. They live
+in their own route group inside `(frapp)`, `app/(frapp)/(public)/x/<route>/page.tsx`, under a layout
+of their own (`app/(frapp)/(public)/x/layout.tsx`: the new tree's root and stylesheet, with no
+preview gate, no app gate and no shell, and its own `error.tsx` with no shell). Being inside
+`(frapp)`, the fence holds them as the new tree's. They join through `PUBLIC_ROUTES` in
+`frapp/preview.js`, not `NEW_FRAPP_ROUTES`: rewritten the same way, with the cookie on, but held
+ungated by `tests/proxy.spec.ts` and kept out of the shell's table and the member's address table
+(`NEW_TREE_PUBLIC` in the address walk, `NEW_TREE_OWES` in the way-back walk). Until the flip only a
+previewing browser sees them in the new look; signing out clears the cookie, so a tester checks
+them signed in. Every prospect keeps today's `(public)` pages until the flip.
+
 **On the phone, since the shell's phone half ([#6447](https://github.com/frapplive/Frapp/issues/6447)),**
 the switch shows the whole shell there too, and no tab opens today's app. The new routes are one
 stack that opens on a tab navigator (`app/(app)/(frapp)/x/(tabs)/`): Chat at `/x/chat`, where the
@@ -637,8 +650,11 @@ deleted every legacy component and the Signet theme, and a migration that droppe
 
 On Paul's go. Everything that decides which app a member gets changes here, and nothing else:
 
-1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, phone
-   `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or its tab.
+1. Each route moves out from under `x/`: web `app/(frapp)/x/<route>` to `app/(frapp)/<route>`, and
+   the public pages' `app/(frapp)/(public)/x/<route>` to `app/(frapp)/(public)/<route>` (their
+   legacy files are today's `app/(public)/f`, `app/(public)/withdraw` and
+   `app/(auth)/recruitment/confirm`); phone `app/(app)/(frapp)/x/<route>` to `app/(app)/<route>` or
+   its tab.
 2. The legacy route file at each of those addresses goes in this PR, because two pages can't answer
    one address: on web the legacy page under `app/` with its own `layout.tsx` and `loading.tsx`, on
    the phone the screen file the new one takes the place of. Only the route files go; the components

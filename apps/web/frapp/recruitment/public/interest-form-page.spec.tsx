@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   verifyMutate: vi.fn(),
   submitMutate: vi.fn(),
   form: { isPending: false, isError: false, data: undefined as unknown },
+  asked: [] as (string | null)[],
 }));
 
 const FORM = {
@@ -45,7 +46,10 @@ const FORM = {
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  usePublicInterestForm: () => state.form,
+  usePublicInterestForm: (_slug: string, src: string | null) => {
+    state.asked.push(src);
+    return state.form;
+  },
   useStartInterestFormCode: () => ({
     mutate: state.startMutate,
     isPending: false,
@@ -118,6 +122,38 @@ describe("the public interest form in the new look", () => {
     expect(screen.queryByText(/Your major/)).toBeNull();
   });
 
+  it("asks for the form with the QR code's label", () => {
+    state.asked = [];
+    render(<InterestFormPage slug="k3mz8qpt2a" src="tabling-quad" />);
+    expect(state.asked).toContain("tabling-quad");
+  });
+
+  it("keeps the form on screen when a refetch fails behind it", () => {
+    sendCode();
+    state.form = { isPending: false, isError: true, data: FORM };
+    fireEvent.change(screen.getByLabelText("Code, digit 1 of 6"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByLabelText("Code, digit 1 of 6")).toBeTruthy();
+  });
+
+  it("fixes one digit without losing the rest", () => {
+    sendCode();
+    fireEvent.paste(screen.getByLabelText("Code, digit 1 of 6"), {
+      clipboardData: { getData: () => "12345" },
+    });
+    // The fourth box held 4: typing 9 over it, with a caret after the 4.
+    fireEvent.change(screen.getByLabelText("Code, digit 4 of 6"), {
+      target: { value: "49" },
+    });
+    const boxes = [1, 2, 3, 4, 5].map(
+      (at) =>
+        (screen.getByLabelText(`Code, digit ${at} of 6`) as HTMLInputElement)
+          .value,
+    );
+    expect(boxes.join("")).toBe("12395");
+  });
+
   it("checks the code once all six boxes are filled", () => {
     verify();
     expect(state.verifyMutate).toHaveBeenCalledWith(
@@ -165,8 +201,12 @@ describe("the public interest form in the new look", () => {
       screen.getByText("Tick the box to agree before you send."),
     ).toBeTruthy();
 
+    state.submitMutate.mockImplementation((_body, options) =>
+      options.onSuccess(),
+    );
     fireEvent.click(screen.getByLabelText("I agree, and I'm 18 or older"));
     fireEvent.click(send);
+    expect(screen.getByText("You're on the list")).toBeTruthy();
     expect(state.submitMutate).toHaveBeenCalledWith(
       expect.objectContaining({
         proof: "proof",

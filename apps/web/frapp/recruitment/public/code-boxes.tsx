@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, type ClipboardEvent, type KeyboardEvent } from "react";
+import {
+  useEffect,
+  useRef,
+  type ClipboardEvent,
+  type KeyboardEvent,
+} from "react";
 import { cn } from "../../ui/cn";
 
 const BOX_CLASS =
@@ -63,11 +68,24 @@ export function CodeBoxes({
   };
 
   const onType = (at: number, typed: string) => {
-    const digits = codeDigits(typed, length);
+    // A filled box tapped with a caret rather than a selection holds its
+    // old digit beside the new one: the new one is what was typed.
+    const old = value[at];
+    let entered = typed;
+    if (old && typed.length === 2) {
+      if (typed.startsWith(old)) entered = typed.slice(1);
+      else if (typed.endsWith(old)) entered = typed.slice(0, -1);
+    }
+    const digits = codeDigits(entered, length);
     if (!digits) return;
     // More than one digit landed in a box: a phone's code suggestion, or a
-    // fast typist. It fills from here on.
-    const next = (value.slice(0, at) + digits).slice(0, length);
+    // fast typist. It fills from here on, over what was there, and keeps
+    // the digits after it.
+    const next = (
+      value.slice(0, at) +
+      digits +
+      value.slice(at + digits.length)
+    ).slice(0, length);
     write(next, at + digits.length);
   };
 

@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WithdrawPage } from "./withdraw-page";
 
@@ -37,6 +38,7 @@ describe("the withdraw link's page in the new look", () => {
     state.mutate.mockReset();
     state.tokens = [];
     state.preview.isError = false;
+    state.preview.data = { chapter_name: "Phi Gamma Delta", at_school: true };
     window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
   });
 
@@ -68,6 +70,44 @@ describe("the withdraw link's page in the new look", () => {
     ).toBeTruthy();
   });
 
+  it("deletes everywhere when that is the pick", () => {
+    state.mutate.mockImplementation((_body, options) => options.onSuccess());
+    render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Delete my information everywhere/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.mutate).toHaveBeenCalledWith(
+      { token: TOKEN, scope: "everywhere" },
+      expect.anything(),
+    );
+    expect(
+      screen.getByText("Your recruitment information is deleted."),
+    ).toBeTruthy();
+  });
+
+  it("keeps the done line when the spent link's preview fails afterwards", () => {
+    state.mutate.mockImplementation((_body, options) => options.onSuccess());
+    const { rerender } = render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    state.preview.isError = true;
+    rerender(<WithdrawPage />);
+    expect(
+      screen.getByText("You've withdrawn from Phi Gamma Delta."),
+    ).toBeTruthy();
+  });
+
+  it("keeps the token through React's development double run", () => {
+    render(
+      <StrictMode>
+        <WithdrawPage />
+      </StrictMode>,
+    );
+    expect(state.tokens.at(-1)).toBe(TOKEN);
+    expect(screen.queryByText("This link doesn't work")).toBeNull();
+  });
+
   it("goes back from the confirmation without withdrawing", () => {
     render(<WithdrawPage />);
     fireEvent.click(screen.getByLabelText(/Delete my information everywhere/));
@@ -85,6 +125,7 @@ describe("the withdraw link's page in the new look", () => {
 
     window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
     state.preview.isError = true;
+    state.preview.data = undefined;
     render(<WithdrawPage />);
     expect(screen.getByText("This link doesn't work")).toBeTruthy();
   });

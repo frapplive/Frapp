@@ -8,7 +8,8 @@ import { BidConfirmPage } from "./bid-confirm-page";
  * nothing, the button confirms, and a used link says so in one line.
  */
 
-const { preview, confirm } = vi.hoisted(() => ({
+const { preview, confirm, confirmState } = vi.hoisted(() => ({
+  confirmState: { isError: false, error: undefined as unknown },
   preview: {
     current: {} as Record<string, unknown>,
     token: null as string | null,
@@ -25,7 +26,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmRushBidByToken: () => ({
     mutate: confirm,
     isPending: false,
-    isError: false,
+    ...confirmState,
   }),
 }));
 
@@ -52,6 +53,8 @@ function showing(data: unknown, extra: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   confirm.mockReset();
+  confirmState.isError = false;
+  confirmState.error = undefined;
   showing(WAITING);
   window.history.replaceState(null, "", "/recruitment/confirm#tok-123");
 });
@@ -84,6 +87,32 @@ describe("the bid confirmation in the new look", () => {
       screen.getByText("FIJI emailed you an invite to join.", { exact: false }),
     ).toBeTruthy();
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("offers nothing to confirm on a closed bid", () => {
+    showing({ ...WAITING, status: "closed" });
+    render(<BidConfirmPage />);
+    expect(
+      screen.getByText(/This bid is closed, so there's nothing to confirm/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says the link is gone when the bid closed before the tap", () => {
+    confirmState.isError = true;
+    confirmState.error = { status: 404 };
+    render(<BidConfirmPage />);
+    expect(screen.getByText("This link doesn't work any more")).toBeTruthy();
+    expect(
+      screen.queryByRole("button", { name: "Confirm I accepted" }),
+    ).toBeNull();
+  });
+
+  it("says why a tap failed, and offers it again", () => {
+    confirmState.isError = true;
+    confirmState.error = new TypeError("Failed to fetch");
+    render(<BidConfirmPage />);
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't confirm");
   });
 
   it("says a used or missing link doesn't work any more", () => {

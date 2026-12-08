@@ -53,11 +53,13 @@ function Withdraw({ token }: { token: string }) {
   const [done, setDone] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Done first: the link is spent once it worked, and a refetch of its
+  // preview (on reconnecting) fails without unsaying what happened.
+  if (done) return <PublicNotice title={COPY.title} body={done} />;
   if (preview.isPending) return <Opening />;
-  if (preview.isError || !preview.data) return <LinkGone />;
+  if (!preview.data) return <LinkGone />;
 
   const chapter = preview.data.chapter_name;
-  if (done) return <PublicNotice title={COPY.title} body={done} />;
 
   const options: {
     scope: InterestFormWithdrawalScope;

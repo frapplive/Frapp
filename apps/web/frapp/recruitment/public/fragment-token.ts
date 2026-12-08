@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 /**
  * The token an emailed link carries in its fragment (`/withdraw#<token>`,
@@ -19,10 +19,15 @@ export function useFragmentToken({
   drop: boolean;
 }): string | null | undefined {
   const [token, setToken] = useState<string | null | undefined>(undefined);
+  // Read once: with `drop`, a second run of the effect (React's development
+  // double run, a remount after an error's retry) would find the fragment
+  // already gone and lose the token.
+  const read = useRef<string | null | undefined>(undefined);
   useEffect(() => {
-    const read = window.location.hash.replace(/^#/, "").trim();
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- the fragment exists only in the browser, after hydration
-    setToken(read || null);
+    if (read.current === undefined) {
+      read.current = window.location.hash.replace(/^#/, "").trim() || null;
+    }
+    setToken(read.current);
     if (drop && window.location.hash) {
       window.history.replaceState(
         null,

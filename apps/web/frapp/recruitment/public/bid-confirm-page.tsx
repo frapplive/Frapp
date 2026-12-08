@@ -66,11 +66,15 @@ function ConfirmBid({ token }: { token: string }) {
     );
   }
   if (!preview.data) return <LinkGone />;
+  // The bid was answered, expired or confirmed elsewhere between opening the
+  // page and the tap: the API answers that link with a 404, as the preview
+  // does, so it reads the same.
+  if (confirm.isError && statusOf(confirm.error) === 404) return <LinkGone />;
   return (
     <BidCard
       bid={preview.data}
       pending={confirm.isPending}
-      failed={confirm.isError}
+      failure={confirm.isError ? confirm.error : undefined}
       onConfirm={() => confirm.mutate(token)}
     />
   );
@@ -83,12 +87,13 @@ function ConfirmBid({ token }: { token: string }) {
 function BidCard({
   bid,
   pending,
-  failed,
+  failure,
   onConfirm,
 }: {
   bid: RushBidConfirmationPreview;
   pending: boolean;
-  failed: boolean;
+  /** Why the last tap failed, read through the shared words. */
+  failure: unknown;
   onConfirm: () => void;
 }) {
   const title = WORDS.title(bid.chapter_name);
@@ -129,13 +134,14 @@ function BidCard({
           {WORDS.confirm}
         </Button>
       </div>
-      <div aria-live="polite">
-        {failed ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {`${WORDS.confirmFailed}. ${WORDS.confirmFailedBody}`}
-          </p>
-        ) : null}
-      </div>
+      {failure !== undefined ? (
+        <ErrorCard
+          title={WORDS.confirmFailed}
+          error={failure}
+          onRetry={onConfirm}
+          retrying={pending}
+        />
+      ) : null}
       <p className="fr:m-0 fr:text-body fr:text-text-muted">
         {WORDS.leaveIt(expires)}
       </p>
