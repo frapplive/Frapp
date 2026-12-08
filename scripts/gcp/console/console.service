@@ -23,13 +23,20 @@ WorkingDirectory=/opt/console/current
 ExecStart=/opt/console/node/bin/node /opt/console/current/server.mjs
 Environment=NODE_ENV=production
 Environment=PORT=8080
+# The official Claude CLI (scripts/gcp/console-machine.sh) and the one
+# directory the service may write, /var/lib/console, which holds each Claude
+# account's sign-in (apps/console/src/claude-cli.ts, #7467). systemd makes it,
+# owned by the console user, and passes it as STATE_DIRECTORY.
+Environment=CONSOLE_CLAUDE_CLI=/opt/console/claude-cli/node_modules/@anthropic-ai/claude-code/cli.js
+StateDirectory=console
+StateDirectoryMode=0700
 Restart=always
 RestartSec=5
 TimeoutStopSec=20
 MemoryMax=1500M
 
-# What the process may not do. It needs the network and nothing on disk but
-# its own release, which it only reads.
+# What the process may not do. It needs the network, its own release, which it
+# only reads, and its state directory above.
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes

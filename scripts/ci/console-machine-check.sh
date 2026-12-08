@@ -111,6 +111,9 @@ PID="$(systemctl show -p MainPID --value console.service)"
 LISTENING="$(ss -Hltn 'sport = :8080' | awk '{print $4}')"
 [[ "$LISTENING" == "127.0.0.1:8080" ]] || fail "the console listens on $LISTENING, which the network could reach"
 if sudo -u console test -w /opt/console/current/server.mjs; then fail "the console's user can rewrite its own release"; fi
+# The Claude CLI the console drives (#7467): installed, runnable by the console's user, and with a state directory only it may enter.
+sudo -u console /opt/console/node/bin/node /opt/console/claude-cli/node_modules/@anthropic-ai/claude-code/cli.js --version | grep -q . || fail "the console's user cannot run the Claude CLI"
+[[ "$(sudo stat -c '%U %a' /var/lib/console)" == "console 700" ]] || fail "the console's state directory is $(sudo stat -c '%U %a' /var/lib/console)"
 
 say "The agent door is closed to an address that is not Anthropic's"
 if CODE="$(door -o /dev/null -w '%{http_code}' "https://$HOST/agent/anything")"; then

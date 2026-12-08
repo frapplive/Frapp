@@ -115,8 +115,16 @@ describe("the service", () => {
     assert.deepEqual(unit.filter((line) => /^(EnvironmentFile|LoadCredential|SetCredential)/.test(line)), []);
     assert.deepEqual(
       unit.filter((line) => line.startsWith("Environment=")),
-      ["Environment=NODE_ENV=production", "Environment=PORT=8080"],
+      ["Environment=NODE_ENV=production", "Environment=PORT=8080", "Environment=CONSOLE_CLAUDE_CLI=/opt/console/claude-cli/node_modules/@anthropic-ai/claude-code/cli.js"],
     );
+  });
+
+  it("may write only its own state directory, where the Claude CLI keeps each account's sign-in (#7467)", () => {
+    assert.ok(unit.includes("StateDirectory=console"));
+    assert.ok(unit.includes("StateDirectoryMode=0700"));
+    assert.deepEqual(unit.filter((line) => line.startsWith("ReadWritePaths=")), []);
+    const script = read("scripts/gcp/console-machine.sh");
+    assert.match(script, /^CLAUDE_CLI_VERSION="\d+\.\d+\.\d+"$/m, "the CLI is pinned to one version");
   });
 
   it("runs the release `current` points at, with the Node the script installs", () => {

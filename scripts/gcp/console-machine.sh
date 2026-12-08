@@ -54,6 +54,11 @@ TEST_AGENT_RANGE=""
 NODE_VERSION="24.23.0"
 NODE_SHA256="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
 
+# The official Claude CLI the console drives to sign each Claude account in
+# and read its usage meter (apps/console/src/claude-cli.ts, #7467). Pinned;
+# npm checks the package against the registry's integrity hash.
+CLAUDE_CLI_VERSION="2.1.339"
+
 usage() {
   echo "usage: sudo bash scripts/gcp/console-machine.sh [--host <name>] [--bucket <name>]" >&2
   exit 2
@@ -162,6 +167,19 @@ if [[ "$("$ROOT/node/bin/node" --version 2>/dev/null || true)" != "v$NODE_VERSIO
   rm -f "$DOWNLOAD"
   ln -sfn "node-v$NODE_VERSION" "$ROOT/node"
   changed "Node $NODE_VERSION"
+fi
+
+step "Claude CLI $CLAUDE_CLI_VERSION"
+CLI_DIR="$ROOT/claude-cli"
+CLI_JS="$CLI_DIR/node_modules/@anthropic-ai/claude-code/cli.js"
+if [[ "$("$ROOT/node/bin/node" "$CLI_JS" --version 2>/dev/null || true)" != "$CLAUDE_CLI_VERSION"* ]]; then
+  rm -rf "$CLI_DIR.new"
+  install -d -o root -g root -m 755 "$CLI_DIR.new"
+  PATH="$ROOT/node/bin:$PATH" npm install --prefix "$CLI_DIR.new" --ignore-scripts --no-audit --no-fund --loglevel=error \
+    "@anthropic-ai/claude-code@$CLAUDE_CLI_VERSION"
+  rm -rf "$CLI_DIR"
+  mv "$CLI_DIR.new" "$CLI_DIR"
+  changed "Claude CLI $CLAUDE_CLI_VERSION"
 fi
 
 step "The user the console runs as"

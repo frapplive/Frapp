@@ -371,6 +371,12 @@ The speed reader uses the token kept here first and `VERCEL_READ_TOKEN` as the f
 
 Make the token as in step 1, then in the console's Infisical project, Production, store it as `VERCEL_READ_TOKEN`. Within five minutes Health's Speed data line shows Web (Vercel) as read, and the Vercel key line says From Infisical.
 
+## Signing Claude accounts in
+
+Step 0 of [#7467](https://github.com/frapplive/Frapp/issues/7467) (Paul, 2026-12-08: "Read the real meter"). The console will learn whether a Claude account is out of usage from the account's own usage meter (`GET https://api.anthropic.com/api/oauth/usage`, header `anthropic-beta: oauth-2025-04-20`, proven per account on 2026-12-07 in [#7347](https://github.com/frapplive/Frapp/issues/7347)), which answers only to that account's Claude sign-in. Anthropic keeps a subscription's sign-in to Claude Code and claude.ai, so the console runs no OAuth client of its own: the official Claude CLI, installed on the machine by the machine script, signs each account in and keeps its tokens in that account's own directory under the service's state directory (`/var/lib/console/claude/<github id>-<label>`, `StateDirectory=console`, mode 700, the only place the service may write). The console drives it ([`src/claude-cli.ts`](../../apps/console/src/claude-cli.ts)) and never shows, logs or stores the token.
+
+The owner opens `/settings/claude-sign-in` (anyone else is refused). Each account with a start address has **Sign in**, which starts `claude auth login` and shows its claude.ai link; signing in there as that account shows a code, which goes in the field under the link, and **Finish** hands it to the CLI. **Check** then says who is signed in (`claude auth status --json`), the token's expiry before and after that call, its scopes, and every entry of the meter's `limits` (kind, percent, reset). A Check after the token's expiry has passed shows whether the CLI renewed it without a prompt (the expiry moves). The page keeps what it showed until the console restarts; it is the proof the meter is built on, and the Connect usage step on each account's row (#7467 step 2) replaces it.
+
 ## How a change reaches the machine
 
 Nobody logs in to the machine to deploy, and nothing in GitHub can.
@@ -407,7 +413,7 @@ Two scripts, both safe to run again. The first runs in Cloud Shell, because clou
    gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-through-iap --quiet --command='rm -rf /tmp/frapp && mkdir /tmp/frapp && curl -fsSL https://codeload.github.com/frapplive/Frapp/tar.gz/refs/heads/main | tar -xz -C /tmp/frapp --strip-components=1 --wildcards "*/scripts/gcp" && sudo bash /tmp/frapp/scripts/gcp/console-machine.sh'
    ```
 
-   It installs Caddy, one pinned Node, the user `console`, the hardened service and the updater, then fetches whatever release is published. It ends with the machine's state and how many things it changed, which is 0 on a machine already set up.
+   It installs Caddy, one pinned Node, the pinned official Claude CLI (`CLAUDE_CLI_VERSION`, [§ Signing Claude accounts in](#signing-claude-accounts-in)), the user `console`, the hardened service and the updater, then fetches whatever release is published. It ends with the machine's state and how many things it changed, which is 0 on a machine already set up.
 
 The machine takes SSH only through Identity-Aware Proxy, with OS Login; port 22 does not answer from the internet. Run the machine script again after a change under [`scripts/gcp/console/`](../../scripts/gcp/console/) or to the Node version in the script. A change to the console's own code needs no visit.
 
