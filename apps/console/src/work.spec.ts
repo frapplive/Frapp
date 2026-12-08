@@ -5,13 +5,12 @@ import { GithubRefused, type GithubApp } from "./github-app.js";
 import { createGithubCopy, storeItems, type GithubIssue } from "./github-copy.js";
 import { markdown } from "./http/markdown.js";
 import { SCRIPT } from "./http/script.js";
-import { parseFilter } from "./http/work-pages.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
-import { find, issueBoard, item, pullBoard } from "./work.js";
+import { find, issueBoard, item, parseFilter, pullBoard } from "./work.js";
 import type { HealthData } from "../web/routes.js";
-import type { RoadmapData } from "../web/routes.js";
+import type { IssuesData, RoadmapData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -712,31 +711,45 @@ describe("the Work pages", () => {
     pull(40, { title: "Sign-in", body: "Sign-in.\n\nFixes #11" }),
   ];
 
+  /** All issues' read (#7181): the Roadmap's fourth tab, which was Issues' own page. */
+  const allIssues = async (page: (path: string) => Promise<{ html: string }>, query = "") => JSON.parse((await page(`/roadmap/issues.json${query}`)).html) as IssuesData;
+  const rowsOf = (data: IssuesData, key: string) => data.sections.find((section) => section.key === key);
+
   it("list the tracker by state, and every row opens in the console", async () => {
     const { page } = await signedIn(board);
-    const { status, html, text } = await page("/issues");
-    expect(status).toBe(200);
-    expect(text).toContain("In review 1");
-    expect(text).toMatch(/#11 Sign-in page High The console O octo-builder #40 P Paul 25m ago/);
-    expect(text).toContain("In progress 1");
-    // Nobody is assigned, so the agent account that claimed it stands in.
-    expect(text).toMatch(/#12 Health page None AB Account B None O octo-author Yesterday/);
-    expect(text).toContain("Backlog 2");
-    expect(text).toMatch(/#10 The console Epic None No one yet/);
-    expect(text).toContain("Triage 1");
-    expect(text).toContain("Push is failing Incident");
-    expect(text).toContain("Copied from GitHub just now");
-    expect(html).toContain('<a class="tb" href="/issues/11">');
-    // GitHub is one menu item away, and nothing else on the page leaves the console.
-    expect([...html.matchAll(/href="(https:[^"]+)"/g)].map((match) => match[1])).toEqual([
-      "https://github.com/frapplive/Frapp/issues/new/choose",
-      "https://github.com/frapplive/Frapp/issues",
+    const data = await allIssues(page);
+    expect(data.sections.map((section) => [section.word, section.total])).toEqual([
+      ["In review", 1],
+      ["In progress", 1],
+      ["Backlog", 2],
+      ["Triage", 1],
+      ["Parked", 0],
     ]);
+    expect(rowsOf(data, "in_review")?.rows[0]).toEqual({
+      number: 11,
+      title: "Sign-in page",
+      href: "/issues/11",
+      symbol: expect.any(String),
+      word: "In review",
+      chips: [{ words: "High", bad: false }],
+      epic: { words: "The console", none: false },
+      on: { words: "octo-builder", none: false },
+      pull: { words: "#40", none: false },
+      askedBy: "Paul",
+      changed: "25m ago",
+    });
+    // Nobody is assigned, so the agent account that claimed it stands in.
+    expect(rowsOf(data, "in_progress")?.rows[0]).toMatchObject({ number: 12, on: { words: "Account B", none: false }, pull: { words: "None", none: true }, changed: "Yesterday" });
+    expect(rowsOf(data, "backlog")?.rows.find((row) => row.number === 10)).toMatchObject({ chips: [{ words: "Epic", bad: false }], epic: { words: "None", none: true }, on: { words: "No one yet", none: true } });
+    expect(rowsOf(data, "triage")?.rows[0]?.chips).toEqual([{ words: "Incident", bad: true }]);
+    expect(data.copiedAt).toBe("Copied from GitHub just now");
+    // Every row opens inside the console.
+    expect(data.sections.flatMap((section) => section.rows.map((row) => row.href)).every((href) => /^\/issues\/\d+$/.test(href))).toBe(true);
   });
 
-  it("escape what a title and a name carry, and carry no style or script of their own", async () => {
+  it("escape what a title and a name carry on the pages the server still draws, and hand the rest over as text", async () => {
     const { page } = await signedIn(board);
-    for (const path of ["/issues", "/pulls", "/issues/14", "/pulls/40"]) {
+    for (const path of ["/pulls", "/issues/14", "/pulls/40"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(html).not.toContain("<script>alert");
@@ -746,44 +759,48 @@ describe("the Work pages", () => {
       expect(html).not.toMatch(/\son[a-z]+=/);
       expect([...html.matchAll(/<script[^>]*>/g)].map((match) => match[0])).toEqual(['<script src="/assets/console.js" defer>']);
     }
-    expect((await page("/issues")).html).toContain("&lt;script&gt;alert(&quot;x&quot;)&lt;/script&gt;");
+    // All issues is drawn by React, which draws a title as text.
+    expect(rowsOf(await allIssues(page), "backlog")?.rows.find((row) => row.number === 14)).toMatchObject({ title: '<script>alert("x")</script>', askedBy: "<b>someone</b>" });
   });
 
   it("narrow from the filter menu, and each filter in force takes itself off", async () => {
     const { page } = await signedIn(board);
-    const { html, text } = await page("/issues?priority=P2&epic=10");
-    expect(text).toContain("In review 1");
-    expect(text).toContain("Backlog 0");
-    expect(text).toContain("Nothing is waiting in the backlog.");
-    expect(html).toContain('<a class="chip on" href="/issues?epic=10" aria-label="Remove the filter High">');
-    expect(html).toContain('<a class="chip on" href="/issues?priority=P2" aria-label="Remove the filter The console">');
-    expect(html).toContain('<a href="/issues">Clear filters</a>');
+    const data = await allIssues(page, "?priority=P2&epic=10");
+    expect(rowsOf(data, "in_review")?.total).toBe(1);
+    expect([rowsOf(data, "backlog")?.total, rowsOf(data, "backlog")?.empty]).toEqual([0, "Nothing is waiting in the backlog."]);
+    expect(data.chips).toEqual([
+      { label: "High", href: "/roadmap?tab=issues&epic=10" },
+      { label: "The console", href: "/roadmap?tab=issues&priority=P2" },
+    ]);
+    expect(data.clear).toBe("/roadmap?tab=issues");
     // In the menu, the chosen priority is marked and choosing it again takes it off; another one replaces it.
-    expect(html).toContain('<a class="chip on" href="/issues?epic=10" aria-current="true">High</a>');
-    expect(html).toContain('<a class="chip" href="/issues?priority=P1&amp;epic=10">Urgent</a>');
+    const priority = data.menu.find((group) => group.title === "Priority")?.choices;
+    expect(priority?.find((choice) => choice.label === "High")).toEqual({ label: "High", on: true, href: "/roadmap?tab=issues&epic=10" });
+    expect(priority?.find((choice) => choice.label === "Urgent")).toEqual({ label: "Urgent", on: false, href: "/roadmap?tab=issues&priority=P1&epic=10" });
   });
 
   it("offer the whole of a section that was cut", async () => {
     const { page } = await signedIn(Array.from({ length: 30 }, (_, index) => issue(100 + index)));
-    const cut = await page("/issues");
-    expect(cut.text).toContain("Backlog 30 Show all 30");
-    expect(cut.html).toContain('<a href="/issues?show=backlog">Show all 30</a>');
-    const whole = await page("/issues?show=backlog");
+    const cut = rowsOf(await allIssues(page), "backlog");
+    expect([cut?.total, cut?.more]).toEqual([30, { words: "Show all 30", href: "/roadmap?tab=issues&show=backlog" }]);
+    const whole = await allIssues(page, "?show=backlog");
     // No Triage section: only its view link, with its number (#7076).
-    expect(whole.html).not.toContain('<div class="sec">Triage');
-    expect(whole.html).toContain('<a href="/issues">All sections</a>');
-    expect(whole.html.match(/<a class="tb" /g)).toHaveLength(30);
+    expect(whole.sections.map((section) => section.key)).toEqual(["backlog"]);
+    expect(whole.allSections).toBe("/roadmap?tab=issues");
+    expect(whole.sections[0]?.rows).toHaveLength(30);
   });
 
   it("say so when nothing has been copied yet, on every tab", async () => {
     const { db, page } = await signedIn([]);
     await db.query("update console.github_sync set last_read_at = null");
-    for (const path of ["/issues", "/pulls"]) {
+    for (const path of ["/pulls"]) {
       const { status, text } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(text).toContain("Nothing has been copied from GitHub yet");
       expect(text).toContain("Not copied from GitHub yet");
     }
+    const all = await allIssues(page);
+    expect([all.copied, all.notCopied, all.copiedAt]).toEqual([false, "Nothing has been copied from GitHub yet. Health says why.", "Not copied from GitHub yet"]);
     // The Roadmap is a React page (#7181): its read says so, and the page draws it in place of the epics.
     const roadmap = JSON.parse((await page("/roadmap.json")).html) as RoadmapData;
     expect([roadmap.copied, roadmap.notCopied]).toEqual([false, "Nothing has been copied from GitHub yet. Health says why."]);
@@ -826,6 +843,7 @@ describe("the Work pages", () => {
       { tab: "active", word: "Active", count: 5 },
       { tab: "quiet", word: "Idle", count: 1 },
       { tab: "finished", word: "Finished", count: 1 },
+      { tab: "issues", word: "All issues", count: null },
     ]);
     // Every tile is drawn, a 0 as well as the rest. Ready to merge leads to Pull requests; Stuck has nothing to open.
     expect([data.tiles.moving.value, data.tiles.moving.word, data.tiles.agents.value, data.tiles.agents.word]).toEqual([5, "Epics moving", 0, "Agents on them"]);

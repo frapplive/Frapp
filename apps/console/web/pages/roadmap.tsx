@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
+import { IssuesButtons, IssuesTab, useFilterPanel } from "./issues-tab.js";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { PageHeader } from "../kit/page-header.js";
@@ -10,9 +11,9 @@ import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import {
+  epicsRead,
   QUEUE_READ,
   roadmapHref,
-  roadmapRead,
   roadmapTab,
   SHELL_READ,
   type RoadmapAnswer,
@@ -338,7 +339,7 @@ function Tiles({ data, stuckHref }: { data: RoadmapData; stuckHref: string }) {
 }
 
 /**
- * Roadmap (#7181): Active, Idle and Finished epics as tabs. Active has four tiles across the active epics, then a card
+ * Roadmap (#7181): Active, Idle and Finished epics as tabs, and All issues, the list that was Issues' page (issues-tab.tsx). Active has four tiles across the active epics, then a card
  * for each with its progress as one bar, its finished issues a day, who is on it, and the one thing to do next on it.
  * Idle epics are rows with the same Next and, for the owner, Park. The Stuck tile and each epic's "N stuck" chip open
  * the Stuck list on this page, one row per stuck thing with its one fix. A press that starts something lands on its
@@ -348,7 +349,11 @@ export function RoadmapPage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const client = useQueryClient();
-  const { data, isError } = useQuery(queryOf<RoadmapData>(roadmapRead(search)));
+  const tab = roadmapTab(search.get("tab"));
+  const onIssues = tab === "issues";
+  // All issues reads its own list (issues-tab.tsx); the epics' read still gives every tab's heading its count.
+  const { data, isError } = useQuery(queryOf<RoadmapData>(epicsRead(onIssues ? new URLSearchParams() : search)));
+  const filter = useFilterPanel();
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -357,7 +362,6 @@ export function RoadmapPage() {
     document.title = "Roadmap · Frapp Console";
   }, []);
 
-  const tab = roadmapTab(search.get("tab"));
   const all = search.get("all") === "1";
   const showStuck = search.get("show") === "stuck";
   const here = roadmapHref({ tab, all });
@@ -394,7 +398,7 @@ export function RoadmapPage() {
     })();
   };
 
-  const tabs = data?.tabs.map((one) => ({ label: `${one.word} ${one.count}`, to: roadmapHref({ tab: one.tab }), current: one.tab === tab })) ?? [];
+  const tabs = data?.tabs.map((one) => ({ label: one.count === null ? one.word : `${one.word} ${one.count}`, to: roadmapHref({ tab: one.tab }), current: one.tab === tab })) ?? [];
   const showAll = (shown: number, total: number) =>
     total > shown && !all ? (
       <Link to={roadmapHref({ tab, all: true })} className="tail">
@@ -404,9 +408,12 @@ export function RoadmapPage() {
 
   return (
     <>
-      <PageHeader title="Roadmap" tabs={tabs} />
+      <PageHeader title="Roadmap" tabs={tabs}>
+        {onIssues ? <IssuesButtons filtering={filter.open} onFilter={filter.toggle} panel={filter.id} /> : null}
+      </PageHeader>
       <div className="col">
-        {isError ? (
+        {onIssues ? <IssuesTab filterOpen={filter.open} filterId={filter.id} /> : null}
+        {isError && !onIssues ? (
           <p className="note" role="alert">
             The console did not answer. Open the page again.
           </p>
@@ -421,12 +428,12 @@ export function RoadmapPage() {
             {notice}
           </p>
         ) : null}
-        {data && !data.copied ? (
+        {data && !data.copied && !onIssues ? (
           <p className="note">
             {data.notCopied} <Link to="/health">Open Health</Link>
           </p>
         ) : null}
-        {data && data.copied ? (
+        {data && data.copied && !onIssues ? (
           <>
             {showStuck ? <StuckList data={data} tab={tab} close={here} press={press} busy={busy} /> : null}
             {tab === "active" ? (

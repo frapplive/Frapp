@@ -208,6 +208,24 @@ export interface IssueFilter {
   show?: Section | "by_hand";
 }
 
+/**
+ * The filter an address asks for (web/routes.ts `issueQuery` reads its keys). Anything it does not recognise is
+ * dropped, not guessed at: a priority that is not one, a section that is not one.
+ */
+export function parseFilter(query: URLSearchParams): IssueFilter {
+  const text = (key: string) => (query.get(key) ?? "").trim().slice(0, 60);
+  const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
+  const show = text("show");
+  return {
+    ...(isPriority(text("priority")) ? { priority: text("priority") } : {}),
+    ...(text("area") ? { area: text("area") } : {}),
+    ...(epic !== undefined ? { epic } : {}),
+    ...(text("asked") ? { askedBy: text("asked") } : {}),
+    ...(text("on") ? { onIt: text("on") } : {}),
+    ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
+  };
+}
+
 export interface IssueBoard {
   /** False until the first issue has been copied. */
   copied: boolean;

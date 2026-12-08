@@ -230,7 +230,7 @@ describe("the pages' frame", () => {
     // A server tab under Health marks Health.
     const html = await (await browser.get("/health/speed")).text();
     expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/issues">');
+    expect(html).toContain('<a class="rw" href="/roadmap">');
   });
 });
 

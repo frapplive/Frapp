@@ -374,8 +374,8 @@ export function metricsRead(search: URLSearchParams): Read {
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
 
-/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`. */
-export const ROADMAP_TABS = ["active", "quiet", "finished"] as const;
+/** The Roadmap's tabs, in their order. "Idle" keeps its old address, `?tab=quiet`; All issues is the list that was Issues' page (#7181). */
+export const ROADMAP_TABS = ["active", "quiet", "finished", "issues"] as const;
 export type RoadmapTab = (typeof ROADMAP_TABS)[number];
 export const roadmapTab = (asked: string | null): RoadmapTab => ROADMAP_TABS.find((tab) => tab === asked) ?? "active";
 
@@ -384,6 +384,7 @@ export const epicIn = (asked: string | null): number | null => (asked !== null &
 
 /** The Roadmap's address for a tab, "Show all", and the Stuck list (cut to an epic), without the parts that are the default. */
 export function roadmapHref({ tab = "active", all = false, stuck = false, epic = null }: { tab?: RoadmapTab; all?: boolean; stuck?: boolean; epic?: number | null }): string {
+  if (tab === "issues") return issuesHref({});
   const query = new URLSearchParams();
   if (tab !== "active") query.set("tab", tab);
   if (all && tab !== "finished") query.set("all", "1");
@@ -393,12 +394,52 @@ export function roadmapHref({ tab = "active", all = false, stuck = false, epic =
   return search ? `${ROADMAP_PATH}?${search}` : ROADMAP_PATH;
 }
 
+/** The All issues tab's filters, as its address names them. One list, so the address, the read and the server agree. */
+export const ISSUE_FILTER_KEYS = ["priority", "area", "epic", "asked", "on", "show"] as const;
+export type IssueFilterKey = (typeof ISSUE_FILTER_KEYS)[number];
+/** The filters an address carries, as text: what each means (a priority, a section) is the server's to judge (src/work.ts `parseFilter`). */
+export type IssueQuery = Partial<Record<IssueFilterKey, string>>;
+
+/** The filters in an address. An epic is a number or nothing; every other value is cut short, never guessed at. */
+export function issueQuery(search: URLSearchParams): IssueQuery {
+  const query: IssueQuery = {};
+  for (const key of ISSUE_FILTER_KEYS) {
+    const value = (search.get(key) ?? "").trim().slice(0, 60);
+    if (value && (key !== "epic" || /^\d{1,9}$/.test(value))) query[key] = value;
+  }
+  return query;
+}
+
+/** All issues' address with these filters, one part of them changed or dropped. */
+export function issuesHref(query: IssueQuery, change: Partial<Record<IssueFilterKey, string | null>> = {}): string {
+  const search = new URLSearchParams({ tab: "issues" });
+  for (const key of ISSUE_FILTER_KEYS) {
+    const value = key in change ? change[key] : query[key];
+    if (value) search.set(key, value);
+  }
+  return `${ROADMAP_PATH}?${search}`;
+}
+
+/** All issues' read for an address: its filters. The list shows what Issues' page listened to (src/changes.ts). */
+export function issuesRead(search: URLSearchParams): Read {
+  const query = issueQuery(search);
+  const text = new URLSearchParams(ISSUE_FILTER_KEYS.flatMap((key) => (query[key] ? [[key, query[key]] as [string, string]] : []))).toString();
+  return {
+    key: ["roadmap", "issues", text],
+    url: `${ROADMAP_PATH}/issues.json${text ? `?${text}` : ""}`,
+    areas: ["issues", "pulls", "plans", "talk", "agents", "stalls"],
+  };
+}
+
+/** The Roadmap's read for an address: All issues' list on that tab, else the epics. */
+export const roadmapRead = (search: URLSearchParams): Read => (roadmapTab(search.get("tab")) === "issues" ? issuesRead(search) : epicsRead(search));
+
 /**
- * The Roadmap's read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
+ * The epics' read for an address: every epic or the first of each tab, and the epic the Stuck list is cut to. The tab
  * and whether the Stuck list is open are drawn from the same answer, so they are not in it. What it shows changes with
  * the copy's issues and pull requests, a stall, an agent and a plan.
  */
-export function roadmapRead(search: URLSearchParams): Read {
+export function epicsRead(search: URLSearchParams): Read {
   const all = search.get("all") === "1";
   // The Stuck list is worked out only while it is open: the tiles and chips count what is stuck from the saved rows.
   const stuck = search.get("show") === "stuck";
@@ -485,7 +526,8 @@ export interface RoadmapData {
   copied: boolean;
   notCopied: string;
   owner: boolean;
-  tabs: readonly { tab: RoadmapTab; word: string; count: number }[];
+  /** Each tab's word and, for the epics' tabs, how many it holds. All issues has no number. */
+  tabs: readonly { tab: RoadmapTab; word: string; count: number | null }[];
   legend: readonly { key: string; word: string }[];
   tiles: {
     /** Active epics, and how many things moved under them each of the last seven days. */
@@ -514,6 +556,62 @@ export interface RoadmapData {
     usageWord: string;
     usage: readonly { number: number; title: string; href: string; detail: string }[];
   };
+}
+
+/** One issue in All issues, with every word its row shows. */
+export interface IssueRowData {
+  number: number;
+  title: string;
+  href: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Incident, Stuck, Urgent or High, By hand, Epic: in that order, only those that hold. */
+  chips: readonly { words: string; bad: boolean }[];
+  /** The epic it is under, or the word for none. */
+  epic: { words: string; none: boolean };
+  /** Who is on it: a person assigned, else the agent account that claimed it, else the words for no one. */
+  on: { words: string; none: boolean };
+  pull: { words: string; none: boolean };
+  askedBy: string;
+  changed: string;
+}
+
+/** One section of All issues: its rows, or its heading alone when it is held back to its count (Parked). */
+export interface IssueSectionData {
+  key: string;
+  word: string;
+  total: number;
+  rows: readonly IssueRowData[];
+  /** Said in place of rows when it has none. */
+  empty: string;
+  /** "Show all 40" (with its address), or "The first 200" (none) when the rows are cut short. */
+  more: { words: string; href: string | null } | null;
+  /** Its heading alone: held back to its count, with nothing drawn under it. */
+  headOnly: boolean;
+}
+
+/** `GET /roadmap/issues.json`: All issues for a filter (#7181), as Issues' page drew it. Every word comes from the server. */
+export interface IssuesData {
+  copied: boolean;
+  notCopied: string;
+  /** "Copied from GitHub 2 minutes ago". */
+  copiedAt: string;
+  /** New issue: its address, or why it is greyed. */
+  file: { href: string; can: boolean; why: string };
+  /** By hand and Triage, each with its number; pressing the one in force goes back to every section. */
+  views: readonly { key: string; word: string; count: number; on: boolean; href: string }[];
+  /** The filter menu's groups, each choice an address that adds it or, when it is in force, takes it off. */
+  menu: readonly { title: string; choices: readonly { label: string; on: boolean; href: string }[] }[];
+  /** The filters in force, each a chip whose address takes it off. */
+  chips: readonly { label: string; href: string }[];
+  /** Clear filters (keeping a section shown alone), and All sections; null when there is nothing to undo. */
+  clear: string | null;
+  allSections: string | null;
+  /** The columns' words, left to right after the state and number. */
+  columns: { issue: string; epic: string; on: string; pull: string; asked: string; changed: string };
+  /** With By hand shown: its rows, in place of the sections. */
+  byHand: IssueSectionData | null;
+  sections: readonly IssueSectionData[];
 }
 
 /** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
