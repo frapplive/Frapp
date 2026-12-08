@@ -49,6 +49,8 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     hours: "hours",
     excuse: "excuse",
+    /** Take / Edit attendance over the event (3A7, #7006): `attend=1`. */
+    attend: "attend",
     // The new Calendar (3A5 #7004, 3A8 #7007): a task's page, and the
     // Tasks view. Today's app opens a task on Activity (`activity.task`).
     task: "task",

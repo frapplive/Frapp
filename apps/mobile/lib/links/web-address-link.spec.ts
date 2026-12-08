@@ -178,17 +178,31 @@ describe("a web address opens its phone screen (#6050)", () => {
   it("passes through what isn't a dashboard address the phone has a screen for", () => {
     for (const link of [
       `${ORIGIN}/join?t=abc`,
-      `${ORIGIN}/check-in?event=e1&t=x`,
       `${ORIGIN}/backwork`,
       `${ORIGIN}/settings?tab=roles`,
       "https://example.com/events?event=e1",
-      "frapp://event-details?id=e1",
-      "/event-details?id=e1",
+      "frapp://chat?channelId=c1",
       "not a url",
     ]) {
       expect(redirectSystemPath({ path: link, initial: false }), link).toBe(
         link,
       );
+    }
+  });
+
+  // An event's or a check-in's route opened from outside the app is marked,
+  // so it can hand off to the new Frapp's event page (#7412).
+  it("marks an event or check-in link as arriving from outside", () => {
+    for (const [link, out] of [
+      [
+        `${ORIGIN}/check-in?event=e1&t=x`,
+        `${ORIGIN}/check-in?event=e1&t=x&from=link`,
+      ],
+      ["frapp://event-details?id=e1", "frapp://event-details?id=e1&from=link"],
+      ["/event-details?id=e1", "/event-details?id=e1&from=link"],
+      [`${ORIGIN}/events?event=e1`, "/event-details?id=e1&from=link"],
+    ] as const) {
+      expect(redirectSystemPath({ path: link, initial: true }), link).toBe(out);
     }
   });
 });

@@ -142,10 +142,18 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["channel", "thread", "message"]),
   // Calendar's event page (3A6, #7005): an event, and the one-shot mark
   // that opens its Ask to be excused; and Calendar landing on a day in
-  // Schedule (3A3, #7002).
-  // A task's page and the Tasks view with whose tasks it shows (3A8 #7007,
-  // 3A5 #7004).
-  "/events": Object.freeze(["event", "excuse", "day", "task", "view", "whose"]),
+  // Schedule (3A3, #7002); Take / Edit attendance over the event (3A7,
+  // #7006); and a task's page and the Tasks view with whose tasks it shows
+  // (3A8 #7007, 3A5 #7004).
+  "/events": Object.freeze([
+    "event",
+    "excuse",
+    "day",
+    "attend",
+    "task",
+    "view",
+    "whose",
+  ]),
 });
 
 /**

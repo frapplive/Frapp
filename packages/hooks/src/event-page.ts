@@ -22,6 +22,10 @@ import {
   type EventTimingFields,
 } from "@repo/validation";
 import { rosterRowCame } from "./event-roster";
+import {
+  rollCallComparator,
+  type FraternalOrderMember,
+} from "./fraternal-order";
 import { seriesCadenceOf, type SeriesEventLike } from "./event-series";
 import { memberLabel } from "./display-names";
 import { selectOwnAttendance, useMyAttendance } from "./use-attendance";
@@ -40,6 +44,7 @@ import { useEventTypes } from "./use-event-types";
 import { useEvent, useEvents } from "./use-events";
 import { useMemberDisplayNames, useMembers } from "./use-members";
 import { useNow } from "./use-now";
+import { usePledgeClasses } from "./use-pledge-classes";
 import { useAttendanceRoster } from "./use-take-attendance";
 import { useMyPermissions, useViewerUserId } from "./use-user";
 
@@ -65,6 +70,9 @@ export const EVENT_PAGE_WORDS = {
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
   happeningNow: "Happening now",
+  /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
+  takeAttendance: "Take attendance",
+  editAttendance: "Edit attendance",
   here: (here: number, of: number) => `${here} of ${of} here`,
   came: EVENT_PAGE_COPY.came,
   until: (end: string) => `Until ${end}`,
@@ -245,6 +253,14 @@ export type EventPage =
       askSubtitle: string;
       canEdit: boolean;
       canTakeAttendance: boolean;
+      /**
+       * The attendance button's words once check-in opens, for whoever takes
+       * it: Take attendance while it is on, Edit attendance after (3A7,
+       * #7006). `null` for anyone else, and before it opens.
+       */
+      attendanceAction: string | null;
+      /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
+      cameLine: string | null;
       /** The phase card: live for everyone; `null` before and after. */
       live: {
         /** "38 of 50 here" (organizer), or the member's own line. */
@@ -400,13 +416,20 @@ export function useEventPage(eventId: string): EventPage {
   const mine = useMyEventExcuse(eventId, { enabled: !!event });
   const own = useMyAttendance(eventId, { enabled: !!event });
   const members = useMembers();
+  const classes = usePledgeClasses({ enabled: showsRoster });
   const invitees = useEventInvitees(
     (event ?? {}) as unknown as EventAttendanceFields,
   );
 
   const rosterPeople = useMemo<EventPagePerson[] | null>(() => {
     if (!roster.data) return null;
-    return roster.data.rows
+    // In the roll call's order, as Take attendance reads it (#6526).
+    const compare = rollCallComparator(
+      (members.data as FraternalOrderMember[] | undefined) ?? null,
+      (classes.data as { id: string }[] | undefined) ?? null,
+    );
+    return [...roster.data.rows]
+      .sort(compare)
       .map((row) => ({
         row,
         came: rosterRowCame({ status: row.status ?? "UNRECORDED" }),
@@ -419,7 +442,7 @@ export function useEventPage(eventId: string): EventPage {
         came,
         excused: row.status === "EXCUSED",
       }));
-  }, [roster.data]);
+  }, [roster.data, members.data, classes.data]);
 
   if (!event) {
     if (statusOf(read.error) === 404) return { status: "gone" };
@@ -551,6 +574,12 @@ export function useEventPage(eventId: string): EventPage {
       .join(" · "),
     canEdit: canUpdateEvents,
     canTakeAttendance: takes,
+    attendanceAction: showsRoster
+      ? phase === "past"
+        ? EVENT_PAGE_WORDS.editAttendance
+        : EVENT_PAGE_WORDS.takeAttendance
+      : null,
+    cameLine: came,
     live,
     excuses: excuseRows
       ? {

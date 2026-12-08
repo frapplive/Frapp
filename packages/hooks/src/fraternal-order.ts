@@ -8,8 +8,9 @@
  * number, and members with neither come last, by name.
  *
  * One definition, so every surface that sorts this way agrees: the web
- * Directory's sort, the mobile Directory's, and the Settings class editor,
- * which lists a class's members in it.
+ * Directory's sort, the mobile Directory's, the Settings class editor,
+ * which lists a class's members in it, and Take attendance's roll call
+ * (`take-attendance-page.ts`, #6526).
  */
 
 import { memberLabel } from "./display-names";
@@ -86,6 +87,49 @@ export function usesFraternalOrder(
     (member) =>
       numberOrNull(member.order_number) !== null || !!member.pledge_class_id,
   );
+}
+
+/** A person on a list that reads in roll-call order: an attendance roster row. */
+export type RollCallPerson = { user_id: string; display_name?: string | null };
+
+/**
+ * The roll call's order (#6526): the chapter's fraternal order when it keeps
+ * one, from the member list and the classes; otherwise by name. Take
+ * attendance's list and the event page's People read it. A person the
+ * member list doesn't hold (they left) has no class or number, so they sort
+ * with the unnumbered, by name. Either read missing (failed) reads by name.
+ */
+export function rollCallComparator(
+  members:
+    | readonly (FraternalOrderMember & { user_id?: string | null })[]
+    | null,
+  classes: readonly OrderedClass[] | null,
+): (a: RollCallPerson, b: RollCallPerson) => number {
+  const byName = (a: RollCallPerson, b: RollCallPerson) =>
+    memberLabel(a.display_name, a.user_id).localeCompare(
+      memberLabel(b.display_name, b.user_id),
+      undefined,
+      { sensitivity: "base" },
+    );
+  if (!members || !classes || !usesFraternalOrder(classes, members)) {
+    return byName;
+  }
+  const byId = new Map(
+    members
+      .filter((member) => !!member.user_id)
+      .map((member) => [member.user_id!, member]),
+  );
+  const compare = fraternalOrderComparator(classes);
+  const asMember = (person: RollCallPerson): FraternalOrderMember => {
+    const member = byId.get(person.user_id);
+    return {
+      pledge_class_id: member?.pledge_class_id ?? null,
+      order_number: member?.order_number ?? null,
+      display_name: person.display_name,
+      user_id: person.user_id,
+    };
+  };
+  return (a, b) => compare(asMember(a), asMember(b));
 }
 
 /** A member as `fraternalRank` reads them: the sort's fields and the flag. */

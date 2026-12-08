@@ -59,6 +59,7 @@ function Segments<T extends string>({
   label,
   size: step,
   stretch,
+  clearable = false,
 }: {
   role: "tablist" | "radiogroup";
   options: readonly SegmentOption<T>[];
@@ -68,6 +69,8 @@ function Segments<T extends string>({
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
+  /** A press on the held answer reaches `onChange` too, which clears it. */
+  clearable?: boolean;
 }) {
   return (
     <View
@@ -104,7 +107,7 @@ function Segments<T extends string>({
             disabled={option.disabled}
             hitSlop={SEGMENT_REACH[step]}
             onPress={() => {
-              if (held) return;
+              if (held && !clearable) return;
               selectionHaptic();
               onChange(option.value);
             }}
@@ -184,6 +187,7 @@ export function Choice<T extends string>({
   onChange,
   label,
   size: step = "base",
+  clearable = false,
 }: {
   options: readonly SegmentOption<T>[];
   /** `null` while nothing is answered: no segment is held. */
@@ -192,6 +196,12 @@ export function Choice<T extends string>({
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
   size?: SegmentSize;
+  /**
+   * A press on the held answer is passed on as well, for an answer a second
+   * tap takes back (attendance's Here, Late, Excused). Web's `Choice`
+   * always passes it on.
+   */
+  clearable?: boolean;
 }) {
   return (
     <Segments
@@ -202,6 +212,7 @@ export function Choice<T extends string>({
       label={label}
       size={step}
       stretch={false}
+      clearable={clearable}
     />
   );
 }

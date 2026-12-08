@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   EVENT_PAGE_WORDS,
@@ -6,7 +7,9 @@ import {
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
 import { EVENT_PAGE_COPY, eventTypeColorKeyOrNull } from "@repo/validation";
+import { attendancePath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { ActionBar } from "../ui/action-bar";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -33,8 +36,11 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
- * Take attendance comes with 3A7 (#7006); the minutes tabs are 3B's. Edit
- * comes with the new event form (3A9): the phone draws none until then.
+ * Take attendance (3A7, #7006) is the action bar's one white button while
+ * it is on, beside who is here, and Edit attendance after it, beside who
+ * came (R3Phones, R7Phones), for whoever takes it; both push
+ * `/x/attendance` (`attendancePath`). The minutes tabs are 3B's. Edit comes
+ * with the new event form (3A9): the phone draws none until then.
  */
 export function EventScreen({
   eventId,
@@ -43,6 +49,7 @@ export function EventScreen({
   eventId: string;
   askOnOpen?: boolean;
 }) {
+  const router = useRouter();
   const page = useEventPage(eventId);
   const [asking, setAsking] = useState(false);
   // The link's ask waits until the page knows whether one can be asked, then
@@ -59,8 +66,31 @@ export function EventScreen({
     if (offer) setAsking(true);
   }
 
+  const attend =
+    page.status === "ready" && page.attendanceAction
+      ? {
+          label: page.attendanceAction,
+          summary: page.live
+            ? { title: page.live.title, meta: page.live.detail || undefined }
+            : page.cameLine
+              ? { title: page.cameLine }
+              : undefined,
+        }
+      : null;
+
   return (
     <Screen
+      bar={
+        attend ? (
+          <ActionBar
+            summary={attend.summary}
+            main={{
+              label: attend.label,
+              onPress: () => router.push(attendancePath(eventId)),
+            }}
+          />
+        ) : undefined
+      }
       header={
         <Header
           lead="back"

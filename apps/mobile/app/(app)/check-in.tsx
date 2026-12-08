@@ -78,6 +78,10 @@ import {
   GlassCloseButton,
   GlassCloseSpacer,
 } from "@/components/glass-close-button";
+import { arrivedByLink } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
+import { eventPath } from "@/frapp/shell/places";
+import { firstParam } from "@/lib/route-params";
 
 /**
  * s18 — Check in (2026-11-13: the phone's camera, or Scan code in the app).
@@ -249,7 +253,29 @@ const SUCCESS_MARK_SIZE = 72;
 /** The glyph above the location state. */
 const STATE_GLYPH_SIZE = 56;
 
-export default function CheckInScreen() {
+/**
+ * The new Frapp takes no check-in codes (Paul, 2026-12-06, #7005). A code
+ * opened from outside the app (`lib/links/link-handoff.ts`) by an account
+ * whose preview switch answers on lands on the event's page, the code
+ * ignored (#7412). Until the switch answers the screen isn't drawn, so no
+ * code can go; a failed read, or the switch off, keeps this screen.
+ */
+export default function CheckInRoute() {
+  const params = useLocalSearchParams<{
+    event?: string | string[];
+    eventId?: string | string[];
+    from?: string | string[];
+  }>();
+  const id = firstParam(params.event ?? params.eventId)?.trim() || null;
+  const held = useLinkHandoff(
+    id ? eventPath(id) : null,
+    id,
+    arrivedByLink(params.from),
+  );
+  return held ? null : <CheckInScreen />;
+}
+
+function CheckInScreen() {
   const { tokens } = useFrappTheme();
   const { accent, accentPrimary, accentOnPrimary } = useChapterBranding();
   const styles = createStyles(tokens, accent);
