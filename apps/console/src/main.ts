@@ -28,7 +28,7 @@ import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, sealKey, sweepStarts } from "./starts.js";
 import { connectionKey, createConnections, sentryLookup, vercelLookup, type KeySource, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
-import { pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
+import { oneAtATime, pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
 import { sweepStalls } from "./stalls.js";
 import { probePass, pruneUptime } from "./uptime.js";
 
@@ -387,12 +387,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
   // disconnected is let go. A pass still running skips the next.
   let vercelToken: string | null = null;
   let vercelBlocked: string | null = null;
-  let speedRunning = false;
-  // A key kept or removed while a pass runs: one more pass once it ends, so the change is not left for five minutes.
-  let speedAgain = false;
-  const keepSpeed = async (): Promise<void> => {
-    if (speedRunning) return;
-    speedRunning = true;
+  const speedOnce = async (): Promise<void> => {
     try {
       try {
         const next = await vercelLookup(providerKeys, () => loadVercelToken({ projectId: config.gcpProjectId, env }), vercelSource);
@@ -423,18 +418,12 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       if (changed) announce(live, ["health"]);
     } catch (error) {
       console.error(JSON.stringify({ event: "speed_failed", reason: reason(error) }));
-    } finally {
-      speedRunning = false;
-      if (speedAgain) {
-        speedAgain = false;
-        void keepSpeed();
-      }
     }
   };
-  speedNow = () => {
-    if (speedRunning) speedAgain = true;
-    else void keepSpeed();
-  };
+  // The five-minute mark skips a pass while one runs; a Vercel key change asked for meanwhile runs once it ends.
+  const speedPasses = oneAtATime(speedOnce);
+  const keepSpeed = speedPasses.tick;
+  speedNow = speedPasses.now;
   // A little after the mark, so the window that just closed has reached the providers.
   const untilNextWindow = () => WINDOW_MS - (Date.now() % WINDOW_MS) + 30_000;
   const nextSpeed = () =>

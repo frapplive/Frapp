@@ -397,6 +397,36 @@ export async function speedPass(db: Db, keys: SpeedKeys, { fetchImpl = fetch, no
   return changed;
 }
 
+/**
+ * Runs `run` one at a time (main.ts `keepSpeed`). `tick` is the five-minute mark: skipped while a pass runs.
+ * `now` is a Vercel key kept or removed on Health (#7401): it starts a pass at once, or, while one runs, one more
+ * once it ends, so the change is never left for the next mark. `run` catches its own errors.
+ */
+export function oneAtATime(run: () => Promise<void>): { tick(): Promise<void>; now(): void } {
+  let running = false;
+  let again = false;
+  const tick = async (): Promise<void> => {
+    if (running) return;
+    running = true;
+    try {
+      await run();
+    } finally {
+      running = false;
+      if (again) {
+        again = false;
+        void tick();
+      }
+    }
+  };
+  return {
+    tick,
+    now() {
+      if (running) again = true;
+      else void tick();
+    },
+  };
+}
+
 // ── For Health ───────────────────────────────────────────────────────────────
 
 export interface SpeedRead {

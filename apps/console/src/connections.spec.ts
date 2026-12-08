@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, vercelLookup, type ConnectionInput } from "./connections.js";
 import type { Db } from "./db.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
-import type { HealthData } from "../web/routes.js";
+import type { HealthData, SpeedData } from "../web/routes.js";
 
 /** Made-up keys in the providers' shapes, built here so the repository's secret scan does not take them for real ones. */
 const SENTRY_KEY = "c0ffee42".repeat(8);
@@ -411,6 +411,22 @@ describe("connecting from Health", () => {
     // Told which provider changed: only Vercel's starts a speed pass at once (main.ts).
     expect(providersChanged).toEqual(["vercel", "vercel"]);
     for (const text of [first.html, paste.html, refused.html, tested.html, health.html, asked.html, ...running!.logs]) expect(text).not.toContain(VERCEL_KEY);
+  });
+
+  it("offers Connect Vercel on Speed's Web view to the owner alone, with reads kept, so no one is served the owner's press", async () => {
+    const db = await database();
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], connectionKey: () => KEY, fetchFor: providers().answer, keptMs: 60_000 });
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored')", [NOON]);
+    const read = async (account: { id: number; login: string }) => {
+      const browser = running!.browser();
+      await browser.signIn(account);
+      return (await (await browser.get("/health/speed.json?source=web&env=staging")).json()) as SpeedData;
+    };
+    expect((await read(OWNER)).emptyAction).toEqual({ label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false });
+    // Read after the owner's answer was kept: theirs has the words and no press.
+    const theirs = await read(STRANGER);
+    expect(theirs.empty).toBe("Not reading: VERCEL_READ_TOKEN not stored.");
+    expect(theirs.emptyAction).toBeNull();
   });
 
   it("says when web speed reads with Infisical's VERCEL_READ_TOKEN, and offers to connect a token here", async () => {
