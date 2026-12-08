@@ -1,7 +1,7 @@
 /**
- * Asking for more time on a task, on the phone (#6096, `spec/behavior/tasks.md`
- * § Asking for more time): what the task screen says about it and what the
- * Ask sheet sends, kept here where they are unit-tested. The words and the
+ * Asking for more time on a task (#6096, `spec/behavior/tasks.md` § Asking
+ * for more time): what a task's page says about it and what the Ask sheet
+ * sends, on the phone and the new web task page alike. The words and the
  * rule of who may ask are `@repo/validation`'s (`TASK_EXTENSION_COPY`,
  * `cantAskForMoreTime`), shared with web's `task-extension.tsx`, whose lines
  * these follow in the same order.
@@ -13,16 +13,16 @@ import {
   localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
+import { extensionDueWords } from "./activity-rows";
 import {
   extensionDecidedLine,
-  extensionDueWords,
   type RequestTaskExtensionResult,
-} from "@repo/hooks";
+} from "./use-task-extensions";
 import { TASK_EXTENSION_COPY } from "@repo/validation";
 import {
   rowCantAskForMoreTime,
   type TaskRowModel,
-} from "@repo/hooks/task-page";
+} from "./task-page";
 
 /** Said under the reason when it is sent empty, as web's dialog says it. */
 export const EXTENSION_REASON_MISSING = TASK_EXTENSION_COPY.reasonMissing;
@@ -215,6 +215,3 @@ export function extensionAskedLine(
 export function declineProblem(reason: string): string | null {
   return reason.trim() ? null : EXTENSION_DECLINE_REASON_MISSING;
 }
-
-/** Shared with web (`@repo/hooks`), so both apps redden the same rows. */
-export { activityRowFixedDeadline as activityRowFixedDue } from "@repo/hooks";

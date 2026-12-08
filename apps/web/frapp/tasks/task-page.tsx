@@ -1,0 +1,609 @@
+"use client";
+
+import { CirclePlay, RotateCcw, Trash2, Undo2, UserMinus } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  taskProofRefusal,
+  useApproveTaskExtension,
+  useConfirmTask,
+  useDeleteTask,
+  useMemberDisplayNames,
+  useReleaseTask,
+  useRemoveFromTaskGroup,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { useUploadTaskPhotos } from "@repo/hooks/task-photo-upload";
+import {
+  markDoneProblem,
+  TASK_PAGE_WORDS,
+  useTaskPage,
+  useTaskStatusMoves,
+  type TaskPage as TaskPageData,
+  type TaskPagePerson,
+} from "@repo/hooks/use-task-page";
+import { moreLabel, taskMarkDoneCheck } from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { Button } from "../ui/button";
+import { Face } from "../ui/face";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { PaneHeader } from "../ui/pane-header";
+import { Pane, PaneBody } from "../ui/pane";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
+import { toast } from "../ui/toast";
+import {
+  AskMoreTimeDialog,
+  ConfirmDialog,
+  DeclineDialog,
+  SendBackDialog,
+} from "./task-dialogs";
+import {
+  EMPTY_PROOF,
+  HandedIn,
+  ProofFields,
+  TaskPhoto,
+  type ProofDraft,
+} from "./task-proof";
+import { CALENDAR_TASKS_PATH, taskPagePath } from "./task-paths";
+
+type Ready = Extract<TaskPageData, { status: "ready" }>;
+
+/** What a dialog on the page is open for. */
+type Open =
+  | { kind: "sendBack"; taskId: string; name: string }
+  | { kind: "decline"; taskId: string; requestId: string; name: string }
+  | { kind: "takeOff"; taskId: string; userId: string; name: string }
+  | { kind: "delete" }
+  | { kind: "askMore" }
+  | null;
+
+/**
+ * A task's page in the new look (cutover 3A8, #7007; R3Task, R3Phones,
+ * R15Calendar's "off a task"), at `/events?task=<id>` with the preview on:
+ * Calendar holds tasks, as it holds events. Everything about the task is
+ * here, for whoever may do it: its head, the proof Mark done waits for,
+ * what was handed in, More time, the people with Send back and Confirm or
+ * Decline and Approve side by side, Take off this task in a person's menu,
+ * and the history. What it says, and for whom, is `useTaskPage`
+ * (`@repo/hooks/use-task-page`), which the phone's screen reads too.
+ *
+ * Editing the task is the new form's (3A9, #7008).
+ */
+export function TaskPage({ taskId }: { taskId: string }) {
+  const router = useRouter();
+  const page = useTaskPage(taskId);
+  const calendar = shellPage(PLACE_PATHS.calendar);
+  const [open, setOpen] = useState<Open>(null);
+  const release = useReleaseTask();
+  const remove = useRemoveFromTaskGroup();
+  const del = useDeleteTask();
+  const moves = useTaskStatusMoves();
+  const back = () => router.push(CALENDAR_TASKS_PATH);
+
+  const ready = page.status === "ready" ? page : null;
+  const more: MenuEntry[] = [];
+  if (ready) {
+    const { controls, task } = ready;
+    if (controls.start) {
+      more.push({
+        label: TASK_PAGE_WORDS.start,
+        icon: <CirclePlay />,
+        onSelect: () =>
+          void moves.start(task).catch((error: unknown) =>
+            toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
+          ),
+      });
+    }
+    if (controls.release) {
+      more.push({
+        label: TASK_PAGE_WORDS.giveBack,
+        icon: <Undo2 />,
+        onSelect: () =>
+          release.mutate(task.id, {
+            onSuccess: () => {
+              toast({ line: TASK_PAGE_WORDS.givenBack });
+              back();
+            },
+            onError: (error) =>
+              toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
+          }),
+      });
+    }
+    if (controls.delete) {
+      if (more.length > 0) more.push("separator");
+      more.push({
+        label: TASK_PAGE_WORDS.delete,
+        icon: <Trash2 />,
+        danger: true,
+        onSelect: () => setOpen({ kind: "delete" }),
+      });
+    }
+  }
+
+  return (
+    <Pane>
+      <PaneHeader
+        title={ready ? ready.task.title : calendar.title}
+        back={{ to: TASK_PAGE_WORDS.back, onBack: back }}
+        more={more}
+        onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody>
+        <TaskPageBody
+          page={page}
+          onOpen={setOpen}
+          onPerson={(person) => router.push(taskPagePath(person.taskId))}
+        />
+      </PaneBody>
+      {ready ? (
+        <>
+          {open?.kind === "sendBack" ? (
+            <SendBackDialog
+              taskId={open.taskId}
+              name={open.name}
+              open
+              onOpenChange={(next) => (next ? null : setOpen(null))}
+            />
+          ) : null}
+          {open?.kind === "decline" ? (
+            <DeclineDialog
+              taskId={open.taskId}
+              requestId={open.requestId}
+              name={open.name}
+              open
+              onOpenChange={(next) => (next ? null : setOpen(null))}
+            />
+          ) : null}
+          {open?.kind === "askMore" ? (
+            <AskMoreTimeDialog
+              task={ready.task}
+              now={new Date()}
+              open
+              onOpenChange={(next) => (next ? null : setOpen(null))}
+            />
+          ) : null}
+          <ConfirmDialog
+            open={open?.kind === "takeOff"}
+            onOpenChange={(next) => (next ? null : setOpen(null))}
+            title={TASK_PAGE_WORDS.takeOffTitle(
+              open?.kind === "takeOff" ? open.name : "",
+            )}
+            line={TASK_PAGE_WORDS.takeOffBody}
+            commit={TASK_PAGE_WORDS.takeOff}
+            pending={remove.isPending}
+            onConfirm={() => {
+              if (open?.kind !== "takeOff") return;
+              const { taskId: copyId, userId, name } = open;
+              remove.mutate(
+                { id: copyId, assigneeIds: [userId] },
+                {
+                  onSuccess: () => {
+                    setOpen(null);
+                    toast({ line: TASK_PAGE_WORDS.takenOff(name) });
+                    // The copy on the page was theirs: nothing is left here.
+                    if (copyId === taskId) back();
+                  },
+                  onError: (error) =>
+                    toast({
+                      line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                    }),
+                },
+              );
+            }}
+          />
+          <ConfirmDialog
+            open={open?.kind === "delete"}
+            onOpenChange={(next) => (next ? null : setOpen(null))}
+            title={TASK_PAGE_WORDS.deleteTitle}
+            line={TASK_PAGE_WORDS.deleteBody}
+            commit={TASK_PAGE_WORDS.delete}
+            pending={del.isPending}
+            onConfirm={() =>
+              del.mutate(ready.task.id, {
+                onSuccess: () => {
+                  setOpen(null);
+                  toast({ line: TASK_PAGE_WORDS.deleted });
+                  back();
+                },
+                onError: (error) =>
+                  toast({
+                    line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                  }),
+              })
+            }
+          />
+        </>
+      ) : null}
+    </Pane>
+  );
+}
+
+function TaskPageBody({
+  page,
+  onOpen,
+  onPerson,
+}: {
+  page: TaskPageData;
+  onOpen: (open: Open) => void;
+  onPerson: (person: TaskPagePerson) => void;
+}) {
+  switch (page.status) {
+    case "loading":
+      return (
+        <Skeleton label={TASK_PAGE_WORDS.loading}>
+          <SkeletonLine />
+          <SkeletonLine />
+          <SkeletonRow />
+          <SkeletonRow />
+        </Skeleton>
+      );
+    case "gone":
+      return <EmptyLine>{TASK_PAGE_WORDS.gone}</EmptyLine>;
+    case "error":
+      return (
+        <ErrorCard
+          title={TASK_PAGE_WORDS.cantLoad}
+          error={page.error}
+          retrying={page.retrying}
+          onRetry={page.retry}
+        />
+      );
+    default:
+      return (
+        <>
+          <TaskHead page={page} />
+          {page.sentBack ? (
+            <section
+              aria-label={TASK_PAGE_WORDS.sentBackToYou}
+              className="fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3"
+            >
+              <p className="fr:m-0 fr:text-body fr:font-semibold fr:text-text">
+                {TASK_PAGE_WORDS.sentBackToYou}
+              </p>
+              {page.sentBack.reason ? (
+                <p className="fr:m-0 fr:text-label fr:text-text">
+                  “{page.sentBack.reason}”
+                </p>
+              ) : null}
+              {page.sentBack.meta ? (
+                <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+                  {page.sentBack.meta}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+          {page.handedIn ? (
+            <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
+          ) : null}
+          {page.mine ? (
+            <MyMoves page={page} onAskMore={() => onOpen({ kind: "askMore" })} />
+          ) : null}
+          {page.people ? (
+            <People page={page} onOpen={onOpen} onPerson={onPerson} />
+          ) : null}
+          {page.history.length > 0 ? (
+            <section className="fr:flex fr:flex-col fr:gap-1">
+              <SectionHeader title={TASK_PAGE_WORDS.history} />
+              {page.history.map((line) => (
+                <p
+                  key={line.key}
+                  className="fr:m-0 fr:text-label fr:text-text-muted"
+                >
+                  {line.title} · {line.meta}
+                </p>
+              ))}
+            </section>
+          ) : null}
+        </>
+      );
+  }
+}
+
+/**
+ * "Task", the name, when it is due, and the quiet line (R3Task). The name
+ * is the header's `h1` too, read aloud there, so here it is drawn only.
+ */
+function TaskHead({ page }: { page: Ready }) {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-1">
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {TASK_PAGE_WORDS.eyebrow}
+      </p>
+      <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">
+        {page.task.title}
+      </p>
+      <p
+        className={
+          page.dueUrgent
+            ? "fr:m-0 fr:text-body fr:font-semibold fr:text-bad"
+            : "fr:m-0 fr:text-body fr:font-semibold fr:text-text"
+        }
+      >
+        {page.due}
+      </p>
+      {page.meta ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
+      ) : null}
+      {page.task.description ? (
+        <p className="fr:m-0 fr:mt-2 fr:text-body fr:whitespace-pre-wrap fr:text-text">
+          {page.task.description}
+        </p>
+      ) : null}
+      {page.moreTimeLines.map((line) => (
+        <p
+          key={line.text}
+          className={
+            line.tone === "danger"
+              ? "fr:m-0 fr:text-meta fr:text-bad"
+              : "fr:m-0 fr:text-meta fr:text-text-muted"
+          }
+        >
+          {line.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * The assignee's own moves (R3Phones' member pages): the proof, then More
+ * time and Mark done, Mark done greyed until its proof is there; or Mark
+ * not done on their own completion an officer hasn't confirmed.
+ */
+function MyMoves({ page, onAskMore }: { page: Ready; onAskMore: () => void }) {
+  const { task, controls } = page;
+  const moves = useTaskStatusMoves();
+  const upload = useUploadTaskPhotos();
+  const hold = usePaidWriteHold();
+  const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
+  const [sending, setSending] = useState(false);
+  const sentBack = page.sentBack !== null;
+  const proofDraft = {
+    link: draft.link,
+    note: draft.note,
+    photoCount: draft.photos.length,
+  };
+  const missing = markDoneProblem(
+    { proofKind: task.proofKind, sentBack },
+    proofDraft,
+  );
+
+  async function markDone() {
+    const check = taskMarkDoneCheck(
+      { proofKind: task.proofKind, sentBack },
+      proofDraft,
+    );
+    if (!check.ok || sending) return;
+    setSending(true);
+    try {
+      const photoPaths =
+        draft.photos.length > 0 ? await upload(draft.photos) : [];
+      await moves.markDone(task, {
+        photoPaths,
+        link: check.proof.proofLink,
+        note: check.proof.completionNote,
+      });
+      setDraft(EMPTY_PROOF);
+    } catch (error) {
+      toast({
+        line:
+          taskProofRefusal(error) ??
+          `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+      });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  if (!controls.markDone && !controls.reopen && !controls.askForMoreTime) {
+    return null;
+  }
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-3">
+      {controls.markDone ? (
+        <ProofFields
+          proofKind={task.proofKind}
+          sentBack={sentBack}
+          draft={draft}
+          onChange={setDraft}
+        />
+      ) : null}
+      <div className="fr:flex fr:flex-wrap fr:gap-2">
+        {controls.askForMoreTime ? (
+          <Button unmet={hold.hold} onClick={onAskMore}>
+            {TASK_PAGE_WORDS.moreTime}
+          </Button>
+        ) : null}
+        {controls.markDone ? (
+          <Button
+            variant="main"
+            pending={sending}
+            unmet={hold.hold ?? missing}
+            onClick={() => void markDone()}
+          >
+            {TASK_PAGE_WORDS.markDone}
+          </Button>
+        ) : null}
+        {controls.reopen ? (
+          <Button
+            pending={moves.pending}
+            unmet={hold.hold}
+            onClick={() =>
+              void moves.reopen(task).catch((error: unknown) =>
+                toast({
+                  line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+                }),
+              )
+            }
+          >
+            <RotateCcw aria-hidden="true" />
+            {TASK_PAGE_WORDS.reopen}
+          </Button>
+        ) : null}
+      </div>
+    </section>
+  );
+}
+
+/**
+ * People (R3Task): everyone the task went to, each with where their part
+ * stands, and the one choice waiting on the viewer beside it: Send back and
+ * Confirm, or Decline and Approve, both answers together. Take off this
+ * task is last in a person's menu, in red (R15Calendar). A row opens that
+ * person's part.
+ */
+function People({
+  page,
+  onOpen,
+  onPerson,
+}: {
+  page: Ready;
+  onOpen: (open: Open) => void;
+  onPerson: (person: TaskPagePerson) => void;
+}) {
+  const people = page.people!;
+  const { avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const confirm = useConfirmTask();
+  const approve = useApproveTaskExtension();
+  const hold = usePaidWriteHold();
+  const [acting, setActing] = useState<string | null>(null);
+  const failed = (error: unknown) =>
+    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-2">
+      <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
+      <Group>
+        {people.rows.map((person) => (
+          <Row
+            key={person.taskId}
+            lead={
+              <Face
+                name={person.name}
+                src={avatarFor(person.userId)}
+                tint={avatarTintFor(person.userId)}
+              />
+            }
+            title={person.name}
+            meta={person.line}
+            current={person.taskId === page.task.id && people.rows.length > 1}
+            onOpen={
+              person.taskId === page.task.id
+                ? undefined
+                : () => onPerson(person)
+            }
+            trailing={
+              <>
+                {person.review && person.photo ? (
+                  <TaskPhoto
+                    taskId={person.taskId}
+                    photo={person.photo}
+                    size="thumb"
+                  />
+                ) : null}
+                {person.review ? (
+                  <>
+                    <Button
+                      size="small"
+                      unmet={hold.hold}
+                      disabled={acting !== null}
+                      onClick={() =>
+                        onOpen({
+                          kind: "sendBack",
+                          taskId: person.taskId,
+                          name: person.name,
+                        })
+                      }
+                    >
+                      {TASK_PAGE_WORDS.sendBack}
+                    </Button>
+                    <Button
+                      size="small"
+                      variant="main"
+                      unmet={hold.hold}
+                      pending={acting === `confirm:${person.taskId}`}
+                      disabled={acting !== null}
+                      onClick={() => {
+                        setActing(`confirm:${person.taskId}`);
+                        confirm.mutate(person.taskId, {
+                          onError: failed,
+                          onSettled: () => setActing(null),
+                        });
+                      }}
+                    >
+                      {TASK_PAGE_WORDS.confirm}
+                    </Button>
+                  </>
+                ) : null}
+                {person.extensionId ? (
+                  <>
+                    <Button
+                      size="small"
+                      disabled={acting !== null}
+                      onClick={() =>
+                        onOpen({
+                          kind: "decline",
+                          taskId: person.taskId,
+                          requestId: person.extensionId!,
+                          name: person.name,
+                        })
+                      }
+                    >
+                      {TASK_PAGE_WORDS.decline}
+                    </Button>
+                    <Button
+                      size="small"
+                      pending={acting === `approve:${person.taskId}`}
+                      disabled={acting !== null}
+                      onClick={() => {
+                        setActing(`approve:${person.taskId}`);
+                        approve.mutate(
+                          {
+                            taskId: person.taskId,
+                            requestId: person.extensionId!,
+                          },
+                          { onError: failed, onSettled: () => setActing(null) },
+                        );
+                      }}
+                    >
+                      {TASK_PAGE_WORDS.approve}
+                    </Button>
+                  </>
+                ) : null}
+                {person.removable ? (
+                  <MoreMenu
+                    size="small"
+                    label={moreLabel(person.name)}
+                    entries={[
+                      {
+                        label: TASK_PAGE_WORDS.takeOff,
+                        icon: <UserMinus />,
+                        danger: true,
+                        onSelect: () =>
+                          onOpen({
+                            kind: "takeOff",
+                            taskId: person.taskId,
+                            userId: person.userId,
+                            name: person.name,
+                          }),
+                      },
+                    ]}
+                  />
+                ) : null}
+              </>
+            }
+          />
+        ))}
+      </Group>
+    </section>
+  );
+}

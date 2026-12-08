@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TASK_EXTENSION_COPY } from "@repo/validation";
-import type { TaskExtensionSummary } from "@repo/hooks";
-import { toTaskRow, type TaskRowModel } from "@repo/hooks/task-page";
+import type { TaskExtensionSummary } from "./use-task-extensions";
+import { toTaskRow, type TaskRowModel } from "./task-page";
 import {
   EXTENSION_DUE_NOT_LATER,
   EXTENSION_REASON_MISSING,
@@ -12,7 +12,7 @@ import {
   extensionLines,
   rowDueUrgentForViewer,
   declineProblem,
-} from "./extension";
+} from "./task-more-time";
 
 const NOW = new Date(2026, 10, 18, 12, 0);
 

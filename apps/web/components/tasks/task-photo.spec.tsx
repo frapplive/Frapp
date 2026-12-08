@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { TaskProof, taskPhotosProblem } from "./task-photo";
+import { taskPhotosProblem } from "@repo/hooks/task-photo-upload";
+import { TaskProof } from "./task-photo";
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),

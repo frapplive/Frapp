@@ -18,6 +18,16 @@ const MEMBERS_QUERY = {
 
 // The Who picker's reads, from the "@repo/hooks" stubs below (#5502).
 vi.mock("@repo/hooks/use-who-directory", () => import("@/tests/who-directory"));
+// Photo uploads (`@repo/hooks/task-photo-upload`) read these at their own
+// paths, out of reach of the barrel's mock.
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: photo.requestUrl }),
+}));
+vi.mock("@repo/hooks/put-signed-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/put-signed-upload")>()),
+  putSignedUpload: photo.put,
+}));
 vi.mock("@repo/hooks", () => ({
   // Task photos (#4565): no photo reads or uploads in these cases.
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: photo.requestUrl }),

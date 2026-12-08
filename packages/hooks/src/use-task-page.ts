@@ -1,0 +1,502 @@
+"use client";
+
+import { useCallback, useMemo } from "react";
+import { statusOf } from "@repo/api-sdk";
+import {
+  formatActedLabel,
+  formatDueOn,
+  formatPointsChip,
+} from "@repo/formatting";
+import {
+  can,
+  memberLabel,
+  TASK_EXTENSION_COPY,
+  taskMarkDoneCheck,
+  type TaskMarkDoneDraft,
+  type TaskProofKind,
+} from "@repo/validation";
+import { extensionDueWords } from "./activity-rows";
+import { useMemberDisplayNames } from "./use-members";
+import { useMeeting } from "./use-meetings";
+import { useNow } from "./use-now";
+import {
+  nextTapSequence,
+  TASK_ACTION_LABELS,
+  taskStatusLabel,
+  taskStatusTone,
+} from "./task-card";
+import type { LiveTaskPhoto, TaskStatusTone } from "./task-card";
+import {
+  copyRemovable,
+  groupCopies,
+  rowGroupLabel,
+  rowIsSentBack,
+  rowStatus,
+  sortCopies,
+  taskHistory,
+  taskScreenControls,
+  toTaskRow,
+  type TaskHistoryLine,
+  type TaskRowModel,
+  type TaskScreenControls,
+} from "./task-page";
+import { extensionLines, type ExtensionLine } from "./task-more-time";
+import { taskHandedInLine } from "./task-review";
+import { useTask, useTasks, useUpdateTaskStatus } from "./use-tasks";
+import { useMyPermissions, useViewerUserId } from "./use-user";
+
+/**
+ * A task's page in the new look (cutover 3A8, #7007; boards R3Task,
+ * R3Phones, R15Calendar's "off a task"): one page per task with every
+ * action on it, on web (`apps/web/frapp/tasks/`) and the phone
+ * (`apps/mobile/frapp/tasks/`). Both apps draw what {@link useTaskPage}
+ * answers, in the same order and the same words ({@link TASK_PAGE_WORDS}).
+ *
+ * Who may do what is `taskScreenControls` (`./task-page`), the rules the
+ * phone's task screen has kept since #5492, which follow the API's guards.
+ * A group task's people are its copies, read off the officer's
+ * `GET /v1/tasks` (the whole chapter's tasks for a `tasks:manage` holder,
+ * `groupCopies`); a member's read holds only their own, so a member sees
+ * no People list. No new endpoint.
+ */
+
+export const TASK_PAGE_WORDS = {
+  back: "Calendar",
+  eyebrow: "Task",
+  loading: "Loading the task",
+  cantLoad: "Couldn't load this task",
+  gone: "This task isn't available. It may have been deleted, or it isn't for you.",
+  noDue: "No due date",
+  from: (meeting: string) => `From ${meeting}`,
+  givenByYou: "Given by you",
+  givenBy: (name: string) => `Given by ${name}`,
+  needs: {
+    photo: "A photo is needed",
+    link: "A link is needed",
+  } satisfies Partial<Record<TaskProofKind, string>>,
+  sentBackToYou: "Sent back to you",
+  proof: "Proof",
+  linkLabel: "Link",
+  linkPlaceholder: "Paste the link",
+  addPhotos: "Add photos",
+  removePhoto: "Remove photo",
+  replyLabel: "Reply to the officer",
+  replyPlaceholder: "What you changed",
+  people: "People",
+  alsoOnThisTask: "Also on this task",
+  peopleCount: (people: number, done: number, waiting: number) =>
+    [
+      people === 1 ? "1 person" : `${people} people`,
+      done > 0 ? `${done} done` : null,
+      waiting > 0 ? `${waiting} waiting on you` : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join(" · "),
+  you: "You",
+  history: "History",
+  markDone: TASK_ACTION_LABELS.complete,
+  start: TASK_ACTION_LABELS.start,
+  reopen: TASK_ACTION_LABELS.reopen,
+  confirm: TASK_ACTION_LABELS.confirm,
+  sendBack: TASK_ACTION_LABELS.reject,
+  moreTime: "More time",
+  approve: TASK_EXTENSION_COPY.approve,
+  decline: TASK_EXTENSION_COPY.decline,
+  giveBack: "Give it back",
+  takeOff: "Take off this task",
+  takeOffTitle: (name: string) => `Take ${name} off this task?`,
+  takeOffBody: "Their part goes. The task stays with everyone else.",
+  delete: "Delete task",
+  deleteTitle: "Delete this task?",
+  deleteBody: "It goes for whoever has it. This can't be undone.",
+  cancel: "Cancel",
+  sendBackTitle: "Send it back",
+  sendBackLabel: "What needs to change?",
+  sendBackPlaceholder: "The photo shows the wrong room",
+  sendBackUnmet: "Say what needs to change first",
+  declineTitle: TASK_EXTENSION_COPY.declineTitle,
+  declineLabel: TASK_EXTENSION_COPY.declineReasonLabel,
+  declinePlaceholder: TASK_EXTENSION_COPY.declineReasonPlaceholder,
+  declineUnmet: "Say why first",
+  askTitle: TASK_EXTENSION_COPY.title,
+  askNewDue: TASK_EXTENSION_COPY.newDue,
+  askTime: "Time",
+  askReasonLabel: TASK_EXTENSION_COPY.reasonLabel,
+  askReasonPlaceholder: TASK_EXTENSION_COPY.reasonPlaceholder,
+  askHint: TASK_EXTENSION_COPY.hint,
+  send: TASK_EXTENSION_COPY.send,
+  failed: "Couldn't save that. Try again.",
+  takenOff: (name: string) => `${name} is off this task`,
+  deleted: "Task deleted",
+  givenBack: "Given back",
+} as const;
+
+/** One person on a task (R3Task's People): a copy, with what it waits on. */
+export interface TaskPagePerson {
+  /** The copy's own task id: an action on this person acts on it. */
+  taskId: string;
+  userId: string;
+  name: string;
+  /** "Marked it done today at 12:05 AM", "Sent back on Tuesday · …". */
+  line: string;
+  tone: TaskStatusTone;
+  /** The viewer's own copy. */
+  isViewer: boolean;
+  /** Waits on the viewer's Confirm or Send back. */
+  review: boolean;
+  /** A request for more time the viewer can approve or decline. */
+  extensionId: string | null;
+  /** The viewer may take this person off the task (a group's copy). */
+  removable: boolean;
+  /** The first proof photo, drawn small beside a review. */
+  photo: LiveTaskPhoto | null;
+}
+
+/** What was handed in: the line, and the proof that came with it. */
+export interface TaskPageHandedIn {
+  line: string;
+  photos: LiveTaskPhoto[];
+  link: string | null;
+  note: string | null;
+}
+
+export type TaskPage =
+  | { status: "loading" }
+  | { status: "gone" }
+  | {
+      status: "error";
+      error: unknown;
+      retrying: boolean;
+      retry: () => void;
+    }
+  | {
+      status: "ready";
+      task: TaskRowModel;
+      viewerId: string | null;
+      canManage: boolean;
+      /** The viewer's own copy: they mark it done. */
+      mine: boolean;
+      /** "Due Sunday, December 6", or "No due date". */
+      due: string;
+      /** The due reads in red: overdue, or a fixed deadline of theirs. */
+      dueUrgent: boolean;
+      /** "From Cabinet Meeting · Given by you · A photo is needed · 5 points". */
+      meta: string | null;
+      /** Where it stands, for one person's task read by its assignee. */
+      statusLabel: string;
+      statusTone: TaskStatusTone;
+      /** The officer's reason, on the assignee's sent-back task. */
+      sentBack: { reason: string | null; meta: string | null } | null;
+      /** What was handed in, once it is marked done. */
+      handedIn: TaskPageHandedIn | null;
+      /** What more time is doing: answered, waiting, can't ask. */
+      moreTimeLines: ExtensionLine[];
+      controls: TaskScreenControls;
+      /**
+       * The task's request for more time the viewer may decide, on a task
+       * that isn't theirs.
+       */
+      extensionToDecide: { id: string; line: string } | null;
+      /** Everyone the task went to, for an officer; `null` for a member. */
+      people: {
+        rows: TaskPagePerson[];
+        count: string;
+      } | null;
+      history: TaskHistoryLine[];
+    };
+
+type Ready = Extract<TaskPage, { status: "ready" }>;
+
+/** What a person's row says: what waits, else where their copy stands. */
+export function personLine(copy: TaskRowModel, now: Date): string {
+  const extension = copy.extension;
+  if (extension?.status === "pending") {
+    const asked = `Asked for until ${extensionDueWords(extension, now)}`;
+    return extension.reason ? `${asked} · “${extension.reason}”` : asked;
+  }
+  if (copy.isDone && copy.completedAt && !copy.pointsAwarded) {
+    return (
+      formatActedLabel("Marked it done", copy.completedAt, now) ??
+      taskStatusLabel(rowStatus(copy))
+    );
+  }
+  if (rowIsSentBack(copy) && copy.sentBackAt) {
+    const sent = formatActedLabel("Sent back", copy.sentBackAt, now);
+    if (sent) {
+      return copy.sentBackReason ? `${sent} · “${copy.sentBackReason}”` : sent;
+    }
+  }
+  return taskStatusLabel(rowStatus(copy));
+}
+
+/** One copy as a People row, read for this viewer. */
+export function taskPagePerson(
+  copy: TaskRowModel,
+  {
+    viewerId,
+    canManage,
+    nameOf,
+    now,
+  }: {
+    viewerId: string | null;
+    canManage: boolean;
+    nameOf: (userId: string) => string;
+    now: Date;
+  },
+): TaskPagePerson | null {
+  if (!copy.assigneeId) return null;
+  const isViewer = copy.assigneeId === viewerId;
+  const controls = taskScreenControls({
+    row: copy,
+    viewerId,
+    canManage,
+    toggleRefused: false,
+  });
+  const extension = copy.extension;
+  return {
+    taskId: copy.id,
+    userId: copy.assigneeId,
+    name: isViewer ? TASK_PAGE_WORDS.you : nameOf(copy.assigneeId),
+    line: personLine(copy, now),
+    tone: taskStatusTone(rowStatus(copy)),
+    isViewer,
+    review: !isViewer && controls.confirm && controls.sendBack,
+    extensionId:
+      canManage && !isViewer && extension?.status === "pending"
+        ? extension.id
+        : null,
+    removable: canManage && copy.groupId !== null && copyRemovable(copy),
+    photo: copy.photos.find((photo) => photo.kind === "proof") ?? null,
+  };
+}
+
+/** The head's quiet line, in the board's order. */
+export function taskPageMeta(parts: {
+  meeting: string | null;
+  givenBy: string | null;
+  proofKind: TaskProofKind;
+  points: number | null;
+  /** "6 people", for a member's copy of a group task. */
+  group: string | null;
+}): string | null {
+  const needs =
+    parts.proofKind === "photo" || parts.proofKind === "link"
+      ? TASK_PAGE_WORDS.needs[parts.proofKind]
+      : null;
+  const line = [
+    parts.meeting ? TASK_PAGE_WORDS.from(parts.meeting) : null,
+    parts.givenBy,
+    parts.group,
+    needs,
+    parts.points ? formatPointsChip(parts.points) : null,
+  ]
+    .filter((part): part is string => !!part)
+    .join(" · ");
+  return line || null;
+}
+
+/**
+ * Why Mark done stays greyed (R3Phones: "Mark done stays greyed out until
+ * the link is added"), or `null` once it can go. The proof rule is the
+ * server's own (`taskMarkDoneCheck`, which `PATCH /status` enforces).
+ */
+export function markDoneProblem(
+  task: Pick<TaskRowModel, "proofKind"> & { sentBack: boolean },
+  draft: TaskMarkDoneDraft,
+): string | null {
+  const check = taskMarkDoneCheck(
+    { proofKind: task.proofKind, sentBack: task.sentBack },
+    draft,
+  );
+  return check.ok ? null : check.problem;
+}
+
+export function useTaskPage(taskId: string): TaskPage {
+  const now = new Date(useNow());
+  const read = useTask(taskId);
+  const viewerId = useViewerUserId();
+  const permissions = useMyPermissions().data?.permissions as
+    | readonly string[]
+    | undefined;
+  const canManage = can("tasks:manage", permissions);
+  const { nameFor } = useMemberDisplayNames();
+  const task = useMemo(
+    () =>
+      read.data && typeof read.data === "object"
+        ? toTaskRow(read.data as Record<string, unknown>)
+        : null,
+    [read.data],
+  );
+  // The chapter's tasks, for an officer's People: the copies of a group
+  // task, or the one person a task went to.
+  const all = useTasks({ enabled: canManage && !!task?.groupId });
+  const meeting = useMeeting(task?.meetingId ?? null);
+
+  if (!task) {
+    if (statusOf(read.error) === 404) return { status: "gone" };
+    if (read.isError) {
+      return {
+        status: "error",
+        error: read.error,
+        retrying: read.isFetching,
+        retry: () => void read.refetch(),
+      };
+    }
+    return { status: "loading" };
+  }
+
+  const nameOf = (userId: string) =>
+    memberLabel(nameFor(userId) ?? null, userId);
+  const inLine = (userId: string) =>
+    userId === viewerId ? TASK_PAGE_WORDS.you.toLowerCase() : nameOf(userId);
+  const mine = viewerId !== null && task.assigneeId === viewerId;
+  const controls = taskScreenControls({
+    row: task,
+    viewerId,
+    canManage,
+    toggleRefused: false,
+  });
+
+  const copies = task.groupId
+    ? sortCopies(groupCopies(all.data, task.groupId), nameOf)
+    : [task];
+  const showPeople = canManage && (task.groupId !== null || !mine);
+  const rows = showPeople
+    ? copies
+        .map((copy) =>
+          taskPagePerson(copy, { viewerId, canManage, nameOf, now }),
+        )
+        .filter((row): row is TaskPagePerson => row !== null)
+    : [];
+
+  const givenBy = task.createdBy
+    ? task.createdBy === viewerId
+      ? TASK_PAGE_WORDS.givenByYou
+      : TASK_PAGE_WORDS.givenBy(nameOf(task.createdBy))
+    : null;
+  const status = rowStatus(task);
+  const sentBack = mine && rowIsSentBack(task);
+  const handedLine = task.isDone
+    ? taskHandedInLine(
+        {
+          stored_status: task.storedStatus,
+          status: task.displayStatus,
+          completed_at: task.completedAt,
+          completed_by: task.completedBy,
+          assignee_id: task.assigneeId,
+          sent_back_at: task.sentBackAt,
+        },
+        inLine,
+        now,
+      )
+    : null;
+  const extension = task.extension;
+  const extensionToDecide =
+    canManage && !mine && extension?.status === "pending"
+      ? {
+          id: extension.id,
+          line: personLine(task, now),
+        }
+      : null;
+
+  const ready: Ready = {
+    status: "ready",
+    task,
+    viewerId,
+    canManage,
+    mine,
+    due:
+      formatDueOn(task.dueAt ?? task.dueDay, now) ?? TASK_PAGE_WORDS.noDue,
+    dueUrgent:
+      !task.isDone &&
+      (task.isOverdue || (mine && task.fixedDeadline && !!task.dueDay)),
+    meta: taskPageMeta({
+      meeting: meeting.data?.event_name ?? null,
+      givenBy,
+      proofKind: task.proofKind,
+      points: task.pointReward,
+      group: canManage ? null : rowGroupLabel(task),
+    }),
+    statusLabel: taskStatusLabel(status),
+    statusTone: taskStatusTone(status),
+    sentBack: sentBack
+      ? {
+          reason: task.sentBackReason,
+          meta: task.sentBackAt
+            ? formatActedLabel("Sent back", task.sentBackAt, now)
+            : null,
+        }
+      : null,
+    handedIn: handedLine
+      ? {
+          line: handedLine,
+          photos: task.photos.filter((photo) => photo.kind === "proof"),
+          link: task.proofLink,
+          note: task.completionNote,
+        }
+      : null,
+    moreTimeLines: extensionLines(task, { viewerId, canManage, now }),
+    controls,
+    extensionToDecide,
+    people:
+      rows.length > 0
+        ? {
+            rows,
+            count: TASK_PAGE_WORDS.peopleCount(
+              rows.length,
+              copies.filter((copy) => copy.isDone).length,
+              rows.filter((row) => row.review || row.extensionId).length,
+            ),
+          }
+        : null,
+    history: taskHistory(task, inLine, now),
+  };
+  return ready;
+}
+
+/** The proof a Mark done carries, already checked and uploaded. */
+export interface TaskDoneProof {
+  photoPaths: string[];
+  link?: string;
+  note?: string;
+}
+
+/**
+ * Mark done as the page sends it: the server takes `TODO → IN_PROGRESS →
+ * COMPLETED` one rung at a time (`nextTapSequence`), and the proof rides
+ * with the last. Start and Mark not done are one write each.
+ */
+export function useTaskStatusMoves() {
+  const update = useUpdateTaskStatus();
+  const { mutateAsync } = update;
+  const markDone = useCallback(
+    async (task: TaskRowModel, proof: TaskDoneProof) => {
+      for (const status of nextTapSequence(
+        task.storedStatus,
+        task.displayStatus,
+      )) {
+        await mutateAsync({
+          id: task.id,
+          body:
+            status === "COMPLETED"
+              ? {
+                  status,
+                  ...(proof.photoPaths.length > 0
+                    ? { proof_photo_paths: proof.photoPaths }
+                    : {}),
+                  ...(proof.link ? { proof_link: proof.link } : {}),
+                  ...(proof.note ? { completion_note: proof.note } : {}),
+                }
+              : { status },
+        });
+      }
+    },
+    [mutateAsync],
+  );
+  const toInProgress = useCallback(
+    (task: TaskRowModel) =>
+      mutateAsync({ id: task.id, body: { status: "IN_PROGRESS" } }),
+    [mutateAsync],
+  );
+  return { markDone, start: toInProgress, reopen: toInProgress, pending: update.isPending };
+}

@@ -116,7 +116,7 @@ import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { MarkDoneHost, useTaskToggle } from "@/lib/tasks/use-task-toggle";
 import { useTaskReview } from "@/lib/tasks/use-task-review";
 import { useAskForMoreTime } from "@/lib/tasks/use-ask-for-more-time";
-import { extensionLines, rowDueUrgentForViewer } from "@/lib/tasks/extension";
+import { extensionLines, rowDueUrgentForViewer } from "@repo/hooks/task-more-time";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { FrappLinksEditor } from "@/components/frapp-links";
 import { ListPanel } from "@/components/list-section";

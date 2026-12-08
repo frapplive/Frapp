@@ -38,6 +38,12 @@ vi.mock("@/lib/providers/network-provider", async () => {
   return networkMock(mockOffline);
 });
 
+// Photo uploads (`@repo/hooks/task-photo-upload`) read these at their own
+// paths, out of reach of the barrel's mock.
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: vi.fn() }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   // The shared card rules (`taskCardControls`, `readLiveTask`, the labels) stay
   // real, so these cases test the rules the mobile card applies too.

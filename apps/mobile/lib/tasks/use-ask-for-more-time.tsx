@@ -3,7 +3,7 @@ import { AccessibilityInfo } from "react-native";
 import { useRequestTaskExtension } from "@repo/hooks";
 import { AskForMoreTimeSheet } from "@/components/tasks/ask-more-time-sheet";
 import { type TaskRowModel } from "@repo/hooks/task-page";
-import { extensionAskedLine } from "@/lib/tasks/extension";
+import { extensionAskedLine } from "@repo/hooks/task-more-time";
 
 export interface AskForMoreTime {
   /** Opens the Ask sheet on this task. */
