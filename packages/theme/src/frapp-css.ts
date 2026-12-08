@@ -317,6 +317,9 @@ export function renderFrappBase(): string {
       "    *:focus-within {",
       `      scrollbar-color: ${scrollbar.thumb} transparent;`,
       "    }",
+      "    textarea:not(:hover) {",
+      "      scrollbar-color: transparent transparent;",
+      "    }",
       "  }",
     ].join("\n"),
     rule("*::-webkit-scrollbar", [
@@ -343,6 +346,12 @@ export function renderFrappBase(): string {
       "*::-webkit-scrollbar-thumb:hover,\n  *::-webkit-scrollbar-thumb:active",
       [`background-color: ${scrollbar.thumbHover}`],
     ),
+    "  /* A text field holds the focus the whole time it is typed in, so its\n" +
+      "   * bar shows only under the pointer: typed words never sit beside a\n" +
+      "   * thumb. */",
+    rule("textarea:not(:hover)::-webkit-scrollbar-thumb", [
+      "background-color: transparent",
+    ]),
   ];
   // A comment sits on the rule it explains, with no blank line between.
   const body = rules.join("\n\n").replace(/\*\/\n\n/g, "*/\n");

@@ -468,8 +468,16 @@ export const size = {
   dialogWide: 580,
   /** A toast. */
   toast: 360,
-  /** A text area before it grows. */
+  /**
+   * A text area before it grows, and the most a one-row composer grows to
+   * (about four lines) before it scrolls.
+   */
   fieldArea: 96,
+  /**
+   * The most Frapp Intelligence's start box grows to (about eight lines)
+   * before it scrolls: a long request stays readable as it is written.
+   */
+  fieldAreaTall: 188,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**

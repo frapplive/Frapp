@@ -86,7 +86,17 @@ export function AskField({
           if (!blocked) onSend();
         }
       }}
-      className="fr:max-h-field-area fr:min-w-0 fr:flex-1 fr:resize-none fr:self-center fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:truncate fr:placeholder:text-text-faint"
+      className={cn(
+        "fr:min-w-0 fr:resize-none fr:border-0 fr:bg-transparent fr:py-1.5 fr:text-body fr:text-text fr:outline-none fr:placeholder:truncate fr:placeholder:text-text-faint",
+        // The start box stacks its words over the spark and Send, so the
+        // words take the box's whole width from its top-left corner and grow
+        // downward. Centring them (as the one-row field centres its line
+        // between the spark and Send) shrank them to the textarea's own
+        // narrow default width in the middle of the box.
+        tall
+          ? "fr:block fr:w-full fr:max-h-field-area-tall"
+          : "fr:max-h-field-area fr:flex-1 fr:self-center",
+      )}
     />
   );
   return (

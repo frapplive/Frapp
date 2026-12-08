@@ -176,6 +176,7 @@
   --spacing-dialog-wide: 580px;
   --spacing-toast: 360px;
   --spacing-field-area: 96px;
+  --spacing-field-area-tall: 188px;
   --spacing-list-pane: 340px;
   --spacing-board-column: 168px;
   --spacing-side-pane: 364px;
@@ -409,6 +410,9 @@
     *:focus-within {
       scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
     }
+    textarea:not(:hover) {
+      scrollbar-color: transparent transparent;
+    }
   }
 
   *::-webkit-scrollbar {
@@ -443,5 +447,12 @@
   *::-webkit-scrollbar-thumb:hover,
   *::-webkit-scrollbar-thumb:active {
     background-color: rgba(255, 255, 255, 0.32);
+  }
+
+  /* A text field holds the focus the whole time it is typed in, so its
+   * bar shows only under the pointer: typed words never sit beside a
+   * thumb. */
+  textarea:not(:hover)::-webkit-scrollbar-thumb {
+    background-color: transparent;
   }
 }
