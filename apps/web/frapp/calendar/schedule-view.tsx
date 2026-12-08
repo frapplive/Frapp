@@ -1,0 +1,185 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import { useEffect } from "react";
+import {
+  CALENDAR_WORDS,
+  calendarTaskAccessibleLabel,
+  useCalendarSchedule,
+  useMemberDisplayNames,
+  type CalendarData,
+  type ScheduleDay,
+  type ScheduleRow,
+} from "@repo/hooks";
+import { localIsoDate } from "@repo/formatting";
+import { eventWebHref } from "@repo/validation";
+import { tasksTaskLink } from "@/lib/tasks/task-links";
+import { Chip } from "../ui/chip";
+import {
+  DayGroup,
+  DayList,
+  DaySection,
+  TaskCircle,
+  TimeRow,
+} from "../ui/day-list";
+import { Face } from "../ui/face";
+import { Group } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine } from "../ui/states";
+import { scrollWithin } from "../ui/scroll-within";
+import { StatusSymbol } from "../ui/status-symbol";
+
+/** The id a day's section carries, so `?day=` can land on it. */
+export function scheduleDayId(day: string): string {
+  return `calendar-day-${day}`;
+}
+
+/**
+ * Schedule (R2Schedule, R15Required): today first, then each day with
+ * something on it, its tasks above its timed events. Overdue tasks are one
+ * row under Today, which opens Tasks. With Required on: what is coming, then
+ * "Earlier this semester" with how each went, and no count anywhere.
+ */
+export function ScheduleView({
+  data,
+  now,
+  day,
+  onOverdue,
+}: {
+  data: CalendarData;
+  now: Date;
+  /** A day the address names: listed, and scrolled to. */
+  day?: string;
+  onOverdue: () => void;
+}) {
+  const schedule = useCalendarSchedule(data, now, day);
+  const names = useMemberDisplayNames();
+
+  useEffect(() => {
+    if (!day) return;
+    scrollWithin(document.getElementById(scheduleDayId(day)), {
+      block: "start",
+    });
+  }, [day]);
+
+  const rowOf = (row: ScheduleRow) => {
+    if (row.kind === "event") {
+      return (
+        <TimeRow
+          key={row.key}
+          time={row.time}
+          color={row.color}
+          title={row.event.name}
+          meta={row.meta}
+          href={eventWebHref(row.event.id)}
+          trailing={
+            row.mark ? (
+              <StatusSymbol status={row.mark.status} word={row.mark.word} />
+            ) : row.required ? (
+              <Chip>{CALENDAR_WORDS.required}</Chip>
+            ) : undefined
+          }
+        />
+      );
+    }
+    if (row.kind === "task") {
+      const taskId =
+        row.task.kind === "mine"
+          ? row.task.taskId
+          : row.task.assignees[0]?.taskId;
+      return (
+        <TimeRow
+          key={row.key}
+          lead={<TaskCircle overdue={row.task.state === "overdue"} />}
+          title={row.task.title}
+          meta={row.meta}
+          label={calendarTaskAccessibleLabel(row.task)}
+          href={taskId ? tasksTaskLink(taskId) : undefined}
+        />
+      );
+    }
+    return null;
+  };
+
+  const section = (entry: ScheduleDay, isToday: boolean) => {
+    const birthdays = entry.rows.filter((row) => row.kind === "birthday");
+    const rows = entry.rows.filter((row) => row.kind !== "birthday");
+    const overdue = isToday ? schedule.overdue : null;
+    return (
+      <DaySection
+        key={entry.day}
+        id={scheduleDayId(entry.day)}
+        heading={entry.heading}
+        date={entry.date}
+        current={isToday}
+        above={
+          birthdays.length > 0 ? (
+            <div className="fr:flex fr:flex-col fr:gap-1 fr:px-control-inset">
+              {birthdays.map((row) =>
+                row.kind === "birthday" ? (
+                  <p
+                    key={row.key}
+                    className="fr:m-0 fr:flex fr:items-center fr:gap-3 fr:text-label fr:text-text-muted"
+                  >
+                    <Face
+                      name={row.birthday.title}
+                      src={names.avatarFor(row.birthday.userId)}
+                      tint={names.avatarTintFor(row.birthday.userId)}
+                      size="small"
+                    />
+                    {CALENDAR_WORDS.birthday(row.birthday)}
+                  </p>
+                ) : null,
+              )}
+            </div>
+          ) : undefined
+        }
+      >
+        {rows.length > 0 || overdue ? (
+          <DayGroup>
+            {overdue ? (
+              <TimeRow
+                title={CALENDAR_WORDS.overdue(overdue.count)}
+                meta={overdue.line}
+                onOpen={onOverdue}
+                trailing={
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="fr:size-icon fr:text-text-muted"
+                  />
+                }
+              />
+            ) : null}
+            {rows.map(rowOf)}
+          </DayGroup>
+        ) : birthdays.length === 0 ? (
+          <Group>
+            <EmptyLine>
+              {isToday
+                ? CALENDAR_WORDS.nothingToday
+                : CALENDAR_WORDS.nothingThisDay}
+            </EmptyLine>
+          </Group>
+        ) : null}
+      </DaySection>
+    );
+  };
+
+  const today = localIsoDate(now);
+  return (
+    <DayList label={CALENDAR_WORDS.schedule}>
+      {data.picks.required &&
+      schedule.days.length === 0 &&
+      schedule.earlier.length === 0 ? (
+        <EmptyLine>{CALENDAR_WORDS.nothingRequired}</EmptyLine>
+      ) : null}
+      {schedule.days.map((entry) => section(entry, entry.day === today))}
+      {schedule.earlier.length > 0 ? (
+        <>
+          <SectionHeader title={CALENDAR_WORDS.earlier} />
+          {schedule.earlier.map((entry) => section(entry, false))}
+        </>
+      ) : null}
+    </DayList>
+  );
+}

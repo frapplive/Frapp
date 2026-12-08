@@ -101,6 +101,8 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze(["channel", "thread", "message", "new"]),
   "/chat": Object.freeze(["channel", "thread", "message"]),
+  // Calendar lands on a day in Schedule (3A3, #7002).
+  "/events": Object.freeze(["day"]),
 });
 
 /**
@@ -118,7 +120,6 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze([
-    "day",
     "event",
     "edit",
     "hours",

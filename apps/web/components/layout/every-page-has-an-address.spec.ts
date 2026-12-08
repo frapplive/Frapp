@@ -102,8 +102,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // that builds the page makes it open them, empties its
   // LEGACY_ADDRESS_PARAMS entry and removes its line.
   "/x/events":
-    "Calendar's placeholder, served at /events. A link to a day or an event " +
-    "stays on today's page until Stage 3A (#6451) builds this one.",
+    "Calendar, served at /events, lands on a day (`day`) since 3A3 (#7002). " +
+    "A link to an event, its edit, hours or excuse, or a new event, stays " +
+    "on today's page until the rest of Stage 3A (#6451) learns them.",
   "/x/documents":
     "Resources' placeholder, served at /documents. A link to a folder or a " +
     "document stays on today's page until Stage 3C (#6453) builds this one.",

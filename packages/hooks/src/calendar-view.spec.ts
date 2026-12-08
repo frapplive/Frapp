@@ -1,0 +1,380 @@
+import { describe, expect, it } from "vitest";
+import { localIsoDate } from "@repo/formatting";
+import type { EventAttendanceFields } from "@repo/validation";
+import type { CalendarTask } from "./calendar-tasks";
+import {
+  CALENDAR_WORDS,
+  DEFAULT_CALENDAR_PICKS,
+  calendarFilterCount,
+  calendarMonth,
+  calendarSchedule,
+  readCalendarEvent,
+  readCalendarEvents,
+  readCalendarTypes,
+  requiredMark,
+  shiftMonth,
+  type CalendarPicks,
+  type CalendarScheduleInput,
+} from "./calendar-view";
+import type { RequiredEvent } from "./use-activity-required-events";
+
+// Built from local parts, so the fixture's days hold in any time zone
+// (`testing` § CI parity checklist).
+const NOW = new Date(2026, 11, 3, 12, 0); // Thursday, December 3, noon
+const day = (offset: number) =>
+  localIsoDate(new Date(2026, 11, 3 + offset, 12, 0));
+const at = (offset: number, hour: number, minute = 0) =>
+  new Date(2026, 11, 3 + offset, hour, minute).toISOString();
+
+function eventRow(
+  id: string,
+  offset: number,
+  hour: number,
+  extra: Record<string, unknown> = {},
+) {
+  return {
+    id,
+    name: `Event ${id}`,
+    location: "Chapter house",
+    start_time: at(offset, hour),
+    end_time: at(offset, hour + 1),
+    point_value: 5,
+    event_type_id: "type-a",
+    is_mandatory: false,
+    ...extra,
+  };
+}
+
+function task(
+  key: string,
+  offset: number,
+  extra: Partial<CalendarTask> = {},
+): CalendarTask {
+  return {
+    kind: "mine",
+    key,
+    taskId: key,
+    title: `Task ${key}`,
+    day: day(offset),
+    dueAt: null,
+    dueMinute: null,
+    timeLabel: null,
+    state: "open",
+    label: "To do",
+    createdBy: null,
+    ...extra,
+  } as CalendarTask;
+}
+
+const invitedIds = new Set(["mine", "req"]);
+const invited = (event: EventAttendanceFields & { id?: string }) =>
+  invitedIds.has((event as unknown as { __id: string }).__id);
+
+/** Tags each event's attendance with its id, so `invited` can tell them apart. */
+function events(rows: ReturnType<typeof eventRow>[]) {
+  return readCalendarEvents(rows).map((event) => ({
+    ...event,
+    attendance: {
+      ...event.attendance,
+      __id: event.id,
+    } as EventAttendanceFields,
+  }));
+}
+
+function input(
+  over: Partial<Omit<CalendarScheduleInput, "picks">> & {
+    picks?: Partial<CalendarPicks>;
+  } = {},
+): CalendarScheduleInput {
+  return {
+    events: [],
+    tasks: [],
+    birthdays: [],
+    types: [{ id: "type-a", name: "Chapter", color: "amber" }],
+    invited,
+    required: (event) => (event as unknown as { __id: string }).__id === "req",
+    now: NOW,
+    ...over,
+    picks: { ...DEFAULT_CALENDAR_PICKS, ...over.picks },
+  };
+}
+
+describe("readCalendarEvent", () => {
+  it("drops a row it can't draw", () => {
+    expect(readCalendarEvent({ id: "x", name: "No times" })).toBeNull();
+    expect(readCalendarEvent(null)).toBeNull();
+    expect(readCalendarEvents("nope")).toEqual([]);
+  });
+
+  it("sorts by start", () => {
+    const rows = readCalendarEvents([eventRow("b", 2, 9), eventRow("a", 1, 9)]);
+    expect(rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("readCalendarTypes", () => {
+  it("keeps a known colour key and drops an unknown one", () => {
+    expect(
+      readCalendarTypes([
+        { id: "1", name: "Chapter", color_key: "amber" },
+        { id: "2", name: "New", color_key: "violet" },
+        { name: "No id" },
+      ]),
+    ).toEqual([
+      { id: "1", name: "Chapter", color: "amber" },
+      { id: "2", name: "New", color: null },
+    ]);
+  });
+});
+
+describe("calendarSchedule", () => {
+  it("opens on Today, even with nothing on it", () => {
+    const schedule = calendarSchedule(input());
+    expect(schedule.days).toHaveLength(1);
+    expect(schedule.days[0]).toMatchObject({
+      day: day(0),
+      heading: "Today",
+      rows: [],
+    });
+    expect(schedule.overdue).toBeNull();
+  });
+
+  it("shows under Mine only what invites the viewer, and the rest under Whole chapter", () => {
+    const list = events([eventRow("mine", 1, 20), eventRow("other", 1, 21)]);
+    const mine = calendarSchedule(input({ events: list }));
+    expect(mine.days[1]!.rows.map((row) => row.key)).toEqual([
+      `event:mine:${day(1)}`,
+    ]);
+    const chapter = calendarSchedule(
+      input({ events: list, picks: { scope: "chapter" } }),
+    );
+    expect(chapter.days[1]!.rows).toHaveLength(2);
+  });
+
+  it("lists a day's tasks above its timed events, and colours an event by its type", () => {
+    const schedule = calendarSchedule(
+      input({
+        events: events([eventRow("mine", 0, 19)]),
+        tasks: [task("t1", 0)],
+      }),
+    );
+    const rows = schedule.days[0]!.rows;
+    expect(rows.map((row) => row.kind)).toEqual(["task", "event"]);
+    expect(rows[1]).toMatchObject({ kind: "event", color: "amber" });
+    expect(rows[0]).toMatchObject({ meta: "Due today" });
+  });
+
+  it("gathers overdue tasks into one row under Today", () => {
+    const schedule = calendarSchedule(
+      input({
+        tasks: [
+          task("late1", -3, { state: "overdue" }),
+          task("late2", -1, { state: "overdue" }),
+        ],
+      }),
+    );
+    expect(schedule.overdue?.count).toBe(2);
+    expect(schedule.overdue?.line).toMatch(/^The oldest was due /);
+    expect(schedule.days[0]!.rows).toEqual([]);
+  });
+
+  it("files a task by its date, whatever its status says", () => {
+    const schedule = calendarSchedule(
+      input({ tasks: [task("ahead", 2, { state: "overdue" })] }),
+    );
+    expect(schedule.overdue).toBeNull();
+    expect(schedule.days[1]!.rows[0]).toMatchObject({ key: "ahead" });
+  });
+
+  it("leaves a done task out, and Mine leaves out what the viewer handed out", () => {
+    const assigned = {
+      ...task("given", 1),
+      kind: "assigned",
+      assignees: [],
+      doneCount: 0,
+      progress: "0 of 3 done",
+    } as unknown as CalendarTask;
+    const list = [task("done", 1, { state: "waiting" }), assigned];
+    expect(calendarSchedule(input({ tasks: list })).days).toHaveLength(1);
+    const chapter = calendarSchedule(
+      input({ tasks: list, picks: { scope: "chapter" } }),
+    );
+    expect(chapter.days[1]!.rows[0]).toMatchObject({
+      kind: "task",
+      meta: "Due tomorrow · 0 of 3 done",
+    });
+  });
+
+  it("hides a type, tasks and birthdays the viewer switched off", () => {
+    const schedule = calendarSchedule(
+      input({
+        events: events([eventRow("mine", 1, 9)]),
+        tasks: [task("t", 1)],
+        birthdays: [
+          {
+            kind: "birthdays",
+            key: "b",
+            title: "Jordan",
+            userId: "u",
+            day: day(1),
+          },
+        ],
+        picks: {
+          hiddenTypes: new Set(["type-a"]),
+          showTasks: false,
+          showBirthdays: false,
+        },
+      }),
+    );
+    expect(schedule.days).toHaveLength(1);
+  });
+
+  it("marks an event required of the viewer", () => {
+    const schedule = calendarSchedule(
+      input({ events: events([eventRow("req", 2, 14)]) }),
+    );
+    expect(schedule.days[1]!.rows[0]).toMatchObject({ required: true });
+  });
+
+  it("lands on a past day a link names", () => {
+    const schedule = calendarSchedule(
+      input({ events: events([eventRow("mine", -2, 9)]), from: day(-2) }),
+    );
+    expect(schedule.days.map((d) => d.day)).toEqual([day(-2), day(0)]);
+  });
+
+  describe("Required", () => {
+    const required = (
+      id: string,
+      offset: number,
+      status: RequiredEvent["status"],
+    ): RequiredEvent =>
+      ({
+        event: eventRow(id, offset, 18),
+        status,
+        marked_by: null,
+        excuse_pending: false,
+      }) as unknown as RequiredEvent;
+
+    it("lists what is coming, then the semester's closed ones newest first with how each went", () => {
+      const schedule = calendarSchedule(
+        input({
+          tasks: [task("t", 1)],
+          picks: { required: true },
+          requiredEvents: [
+            required("a", -14, "PRESENT"),
+            required("b", -7, "ABSENT"),
+            required("c", 3, null),
+          ],
+        }),
+      );
+      expect(schedule.overdue).toBeNull();
+      expect(schedule.days.map((d) => d.day)).toEqual([day(3)]);
+      expect(schedule.days[0]!.rows[0]).toMatchObject({
+        required: false,
+        mark: null,
+      });
+      expect(schedule.earlier.map((d) => d.day)).toEqual([day(-7), day(-14)]);
+      expect(schedule.earlier[0]!.rows[0]).toMatchObject({
+        mark: { status: "absent", word: "Missed" },
+      });
+    });
+
+    it("keeps an event that hasn't happened under what is coming, with a mark set ahead", () => {
+      const schedule = calendarSchedule(
+        input({
+          picks: { required: true },
+          requiredEvents: [required("x", 2, "EXCUSED")],
+        }),
+      );
+      expect(schedule.earlier).toEqual([]);
+      expect(schedule.days[0]!.rows[0]).toMatchObject({
+        mark: { status: "excused" },
+      });
+    });
+
+    it("draws no mark while an excuse is still pending", () => {
+      const schedule = calendarSchedule(
+        input({
+          picks: { required: true },
+          requiredEvents: [
+            { ...required("p", -2, null), excuse_pending: true },
+          ],
+        }),
+      );
+      expect(schedule.earlier[0]!.rows[0]).toMatchObject({ mark: null });
+    });
+  });
+
+  it("reads a busy week for 50 members in one pass", () => {
+    const rows = Array.from({ length: 40 }, (_, index) =>
+      eventRow(index % 2 ? "mine" : `e${index}`, index % 7, 8 + (index % 12)),
+    ).map((row, index) => ({ ...row, id: `${row.id}-${index}` }));
+    const tasks = Array.from({ length: 60 }, (_, index) =>
+      task(`t${index}`, (index % 9) - 2, {
+        state: index % 9 < 2 ? "overdue" : "open",
+      }),
+    );
+    const schedule = calendarSchedule(
+      input({
+        events: readCalendarEvents(rows),
+        tasks,
+        picks: { scope: "chapter" },
+      }),
+    );
+    expect(schedule.overdue?.count).toBeGreaterThan(0);
+    const listed = schedule.days.flatMap((d) => d.rows);
+    expect(listed.filter((row) => row.kind === "event")).toHaveLength(40);
+    // Every day is in order, and Today leads.
+    expect(schedule.days[0]!.day).toBe(day(0));
+    expect([...schedule.days.map((d) => d.day)].sort()).toEqual(
+      schedule.days.map((d) => d.day),
+    );
+  });
+});
+
+describe("calendarMonth", () => {
+  it("draws the weeks holding the month, with each day's events and open tasks", () => {
+    const month = calendarMonth(
+      input({
+        events: events([eventRow("mine", 2, 9)]),
+        tasks: [task("t", 2), task("done", 2, { state: "confirmed" })],
+      }) as never as Parameters<typeof calendarMonth>[0],
+    );
+    expect(month.title).toMatch(/December/);
+    // December 2026 starts on a Tuesday and ends on a Thursday: five weeks.
+    expect(month.weeks).toHaveLength(5);
+    const cell = month.weeks.flat().find((d) => d.day === day(2))!;
+    expect(cell.events).toHaveLength(1);
+    expect(cell.tasks).toHaveLength(1);
+    expect(month.weeks.flat().find((d) => d.today)?.day).toBe(day(0));
+  });
+
+  it("moves a month at a time", () => {
+    expect(shiftMonth("2026-12-14", 1)).toBe("2027-01-01");
+    expect(shiftMonth("2026-01-31", -1)).toBe("2025-12-01");
+  });
+});
+
+describe("filters", () => {
+  it("counts what is on", () => {
+    expect(calendarFilterCount(DEFAULT_CALENDAR_PICKS)).toBe(0);
+    expect(
+      calendarFilterCount({
+        ...DEFAULT_CALENDAR_PICKS,
+        required: true,
+        hiddenTypes: new Set(["a", "b"]),
+      }),
+    ).toBe(2);
+  });
+
+  it("words a required event's mark", () => {
+    expect(requiredMark(null)).toBeNull();
+    expect(requiredMark("EXCUSED")).toEqual({
+      status: "excused",
+      word: "Excused",
+    });
+    expect(CALENDAR_WORDS.typesShown(8, 8)).toBe("8 event types shown");
+    expect(CALENDAR_WORDS.typesShown(5, 8)).toBe("5 of 8 event types shown");
+  });
+});

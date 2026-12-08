@@ -1,0 +1,138 @@
+"use client";
+
+import { useRouter, useSearchParams } from "next/navigation";
+import { useState } from "react";
+import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
+import {
+  CALENDAR_WORDS,
+  useCalendarData,
+  useNow,
+  type CalendarViewKey,
+} from "@repo/hooks";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { NewButton, PaneHeader } from "../ui/pane-header";
+import { Pane, PaneBody } from "../ui/pane";
+import { ViewSwitch } from "../ui/segments";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { CalendarFilters } from "./calendar-filters";
+import { MonthView } from "./month-view";
+import { ScheduleView } from "./schedule-view";
+
+const VIEWS = [
+  { value: "schedule", label: CALENDAR_WORDS.schedule },
+  { value: "month", label: CALENDAR_WORDS.month },
+  { value: "tasks", label: CALENDAR_WORDS.tasks },
+] as const satisfies readonly { value: CalendarViewKey; label: string }[];
+
+/** Today's form for a new event, until the new one is built (3A9, #7008). */
+const NEW_EVENT_PATH = `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1`;
+
+/** `/events?day=2026-12-14`: that day in Schedule. */
+function dayPath(day: string): string {
+  return `${PLACE_PATHS.calendar}?${WEB_ADDRESS_PARAMS.events.day}=${day}`;
+}
+
+/** A day named in the address: `?day=2026-12-14`, or nothing. */
+function dayParam(value: string | null): string | undefined {
+  return value && parseBareDateLocalNoon(value) ? value : undefined;
+}
+
+/**
+ * Calendar in the new look (#7002 Schedule, #7003 Month; boards R2Schedule,
+ * R2Month, R15Required), at `/events`. Schedule, Month and Tasks in the
+ * header; under it Mine or Whole chapter, Required, and which event types
+ * show (`CalendarFilters`). What each view lists is worked out once for web
+ * and the phone (`@repo/hooks/calendar-view`).
+ *
+ * `?day=` lands on that day in Schedule (the Month's day numbers link
+ * there). An event opens today's event page until the new one is built
+ * (3A6, #7005), and New event today's form (3A9, #7008); Tasks is built in
+ * 3A5 (#7004).
+ */
+export function CalendarPage() {
+  const router = useRouter();
+  const params = useSearchParams();
+  const page = shellPage(PLACE_PATHS.calendar);
+  const now = new Date(useNow());
+  const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
+  const [view, setView] = useState<CalendarViewKey>("schedule");
+  const [month, setMonth] = useState(() => day ?? localIsoDate(now));
+  const data = useCalendarData(now);
+
+  // A day's number on Month opens it in Schedule: the address changes, and
+  // the view follows it below.
+  const [landed, setLanded] = useState(day);
+  if (day !== landed) {
+    setLanded(day);
+    if (day) setView("schedule");
+  }
+
+  let body;
+  if (data.failed) {
+    body = (
+      <ErrorCard
+        title={CALENDAR_WORDS.cantLoad}
+        retrying={data.retrying}
+        onRetry={data.retry}
+      />
+    );
+  } else if (data.loading) {
+    body = (
+      <Skeleton label={CALENDAR_WORDS.loading}>
+        <SkeletonRow lead="none" />
+        <SkeletonRow lead="none" />
+        <SkeletonRow lead="none" />
+      </Skeleton>
+    );
+  } else if (view === "schedule") {
+    body = (
+      <ScheduleView
+        data={data}
+        now={now}
+        day={day}
+        onOverdue={() => setView("tasks")}
+      />
+    );
+  } else if (view === "month") {
+    body = <MonthView data={data} now={now} month={month} dayHref={dayPath} />;
+  } else {
+    body = <EmptyLine>{CALENDAR_WORDS.tasksSoon}</EmptyLine>;
+  }
+
+  return (
+    <Pane>
+      <PaneHeader
+        title={page.title}
+        views={
+          <ViewSwitch
+            label={CALENDAR_WORDS.views}
+            views={VIEWS}
+            value={view}
+            onChange={setView}
+          />
+        }
+        action={
+          <NewButton
+            thing={CALENDAR_WORDS.event}
+            onClick={() => router.push(NEW_EVENT_PATH)}
+          />
+        }
+        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
+      />
+      <PaneBody>
+        {view === "tasks" ? null : (
+          <CalendarFilters
+            data={data}
+            month={
+              view === "month"
+                ? { value: month, onChange: setMonth, now }
+                : undefined
+            }
+          />
+        )}
+        {body}
+      </PaneBody>
+    </Pane>
+  );
+}

@@ -13,6 +13,8 @@ type FilterButtonProps = {
    * quiet base (36) button, for a row of filters in a pane.
    */
   form?: "symbol" | "worded";
+  /** The sheet's head, when a page names its filters: "Shown on Calendar". */
+  title?: string;
   /** The filters: rows of `Choice`, `Picker` and `Chip`. */
   children: ReactNode;
 };
@@ -27,6 +29,7 @@ type FilterButtonProps = {
 export function FilterButton({
   count = 0,
   form = "symbol",
+  title = CONTROL_WORDS.filter,
   children,
 }: FilterButtonProps) {
   const [open, setOpen] = useState(false);
@@ -56,7 +59,7 @@ export function FilterButton({
       <Sheet
         open={open}
         onClose={() => setOpen(false)}
-        title={CONTROL_WORDS.filter}
+        title={title}
       >
         <View style={styles.filters}>{children}</View>
       </Sheet>
