@@ -45,12 +45,24 @@ const PAGE_PLACES: readonly ShellPlace[] = [
 export function chapterPageHasRows(
   places: readonly ShellPlace[],
   chapterCount: number,
+  /** Whether they have a Chapter settings page (`useHasChapterSettings`). */
+  chapterSettings: boolean,
 ): boolean {
   return (
     chapterCount > 1 ||
-    places.includes("chapterSettings") ||
+    chapterSettings ||
     PAGE_PLACES.some((place) => places.includes(place))
   );
+}
+
+/**
+ * Whether this member has Chapter settings: a Chapter page holding a
+ * setting they can change, by the Settings lists' own rule (3F, #6456), as
+ * web's chapter button reads it. The chapter's name and the page's row both
+ * read this, so the name never opens a page without the row it promised.
+ */
+export function useHasChapterSettings(): boolean {
+  return chapterSettingsPages(useSettingsPages("phone").pages).length > 0;
 }
 
 /**
@@ -79,9 +91,7 @@ export function ChapterPage() {
 
   const memberships = Array.isArray(chapters.data) ? chapters.data : [];
   const pagePlaces = PAGE_PLACES.filter((place) => places.includes(place));
-  // Chapter settings for someone who can change something there: the
-  // Settings lists' own rule (3F, #6456), as web's chapter button reads it.
-  const settings = chapterSettingsPages(useSettingsPages().pages).length > 0;
+  const settings = useHasChapterSettings();
   const several = memberships.length > 1;
 
   const pick = (id: string) => {

@@ -51,8 +51,10 @@ vi.mock("@repo/hooks", async () => {
     // The Settings lists' rule, read from this spec's permissions (#6456).
     useSettingsPages: () => ({
       pages: [],
+      ready: true,
       context: {
         permissions: state.permissions,
+        platform: "phone",
         aiAvailable: true,
         isModuleEnabled: () => true,
       },

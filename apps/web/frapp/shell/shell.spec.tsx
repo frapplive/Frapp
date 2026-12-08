@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { NEW_FRAPP_ROUTES } from "../preview.js";
+import { NEW_ADDRESS_ROUTES, NEW_FRAPP_ROUTES } from "../preview.js";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,
@@ -124,11 +124,13 @@ describe("the window's form", () => {
 describe("the shell's pages", () => {
   it("serves every page it names, and names every page it serves", () => {
     // The gallery is the one new route that is not a page of the app.
-    // A page under another (`/settings/appearance`, the Settings window's
-    // pages) is served by the route above it, so it has no entry of its
-    // own in the routing's list.
+    // A page at an address today's app has no page at (Appearance, the
+    // Settings window's pages) is reached by the rewrite of the route above
+    // it, so it has no entry of its own in the routing's list; it is named
+    // in NEW_ADDRESS_ROUTES instead, `[page]` written `:page`.
+    const own = Object.keys(NEW_ADDRESS_ROUTES);
     const under = (path: string) =>
-      NEW_FRAPP_ROUTES.some((route) => path.startsWith(`${route}/`));
+      own.includes(path.replace(/\[(\w+)\]/g, ":$1"));
     expect(
       SHELL_PAGES.map((page) => page.path)
         .filter((path) => !under(path))

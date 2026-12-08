@@ -43,6 +43,11 @@ does the nearest job, which is where leaving the preview from it lands (`/prefer
 Appearance), and where the address itself is sent whenever today's app would answer it (no cookie, or
 marked for today's app), so it is never a 404. The address table lists only pages that draw today, so such a page has no row in
 `WEB_ADDRESSES` until the flip; the address walk names it with what the flip owes.
+Since 3F1 ([#6456](https://github.com/frapplive/Frapp/issues/6456)) a key may hold a `:page` segment, as
+a Next.js redirect does: the Settings window's pages are `/settings/:page` (User's, landing on
+`/preferences`) and `/settings/chapter/:page` (Chapter's, landing on `/settings`), with
+`/settings/chapter` itself. The first key that fits wins, so `/settings/chapter` is listed before
+`/settings/:page`; `preview.spec.ts` holds the landings.
 
 ### The new tree's own root
 
@@ -460,9 +465,11 @@ pixels it folds to a rail of symbols. Every one of those opens a page of
 the new tree, served at today's address (Calendar at `/events`, Resources at `/documents`, the
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
-2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360) and
-Appearance (`/settings/appearance`, built 2026-12-06, #6720) is a placeholder that
-says "Not built yet." until its stage builds it. Appearance is the one page there at an address today's
+2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Recruitment (#7360),
+Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
+`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
+settings, each opening today's page) is a placeholder that
+says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
 opened the chat placeholder, and the shell, not the address, kept which channel.
@@ -508,7 +515,9 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), and Calendar's 3A6 an event's page (`/x/event`, #7005); every other page (the four places behind the chapter's page, your Settings,
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), and 3F1 (#6456) your Settings
+and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at `/x/settings-page?page=<id>`);
+every other page (the four places behind the chapter's page but Chapter settings,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them

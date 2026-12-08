@@ -4,8 +4,11 @@ import {
   chapterSettingsPages,
   searchSettingsPages,
   settingHomeHint,
+  settingsMatchCount,
   settingsOnPage,
+  settingsPageById,
   settingsPageBySlug,
+  settingsPageSections,
   settingsPagePath,
   settingsPagesFor,
   type SettingsPagesContext,
@@ -118,13 +121,57 @@ describe("the new Settings' pages", () => {
 
   it("splits search into User and Chapter (R12Search)", () => {
     const found = searchSettingsPages("points", as(["*"]));
-    expect(found.personal.map((match) => match.entry.id)).toContain(
+    expect(found.map((group) => group.area)).toEqual(["personal", "chapter"]);
+    expect(found[0]!.matches.map((match) => match.entry.id)).toContain(
       "chapter-alerts",
     );
-    expect(found.chapter[0]?.entry.id).toBe("module-points");
-    expect(found.chapter[0]?.hint).toBe("Points and hours · Points");
-    expect(searchSettingsPages("points", as(["members:view"])).chapter).toEqual(
-      [],
+    expect(found[1]!.matches[0]?.entry.id).toBe("module-points");
+    expect(found[1]!.matches[0]?.hint).toBe("Points and hours · Points");
+    expect(settingsMatchCount(found)).toBe(
+      found[0]!.matches.length + found[1]!.matches.length,
     );
+    expect(
+      searchSettingsPages("points", as(["members:view"])).map((g) => g.area),
+    ).toEqual(["personal"]);
+  });
+
+  it("lists on web only what web can open", () => {
+    const web = { ...as(["*"]), platform: "web" as const };
+    const ids = settingsOnPage("notifications", web).map((entry) => entry.id);
+    expect(ids).toContain("quiet-hours");
+    expect(ids).not.toContain("push");
+    expect(ids).not.toContain("nudges");
+    expect(
+      settingsOnPage("notifications", { ...web, platform: "phone" }).map(
+        (entry) => entry.id,
+      ),
+    ).toContain("push");
+  });
+
+  it("gives a council no Chapter pages, whatever its grants (#5933)", () => {
+    const council = { ...as(["*"]), council: true };
+    expect(chapterSettingsPages(settingsPagesFor(council))).toEqual([]);
+    expect(
+      searchSettingsPages("points", council).map((group) => group.area),
+    ).toEqual(["personal"]);
+  });
+
+  it("draws a page's settings under its tabs, one row per name", () => {
+    const sections = settingsPageSections(
+      settingsPageById("points-and-hours"),
+      as(["*"]),
+    );
+    expect(sections.map((section) => section.title)).toEqual([
+      "Points",
+      "Service hours",
+      "Study hours",
+    ]);
+    const study = sections[2]!.entries.map((entry) => entry.label);
+    expect(study.filter((label) => label === "Study zones")).toHaveLength(1);
+    expect(
+      settingsPageSections(settingsPageById("roles"), as(["*"])).map(
+        (section) => section.title,
+      ),
+    ).toEqual([""]);
   });
 });

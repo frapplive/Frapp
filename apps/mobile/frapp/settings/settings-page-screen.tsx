@@ -2,9 +2,8 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
-  settingsOnPage,
+  settingsPageSections,
   useSettingsPages,
-  type SettingsPage,
 } from "@repo/hooks";
 import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
@@ -21,38 +20,39 @@ import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
  * is built, it lists its settings under its tabs, each opening where it
  * lives today, lit at it; each step of 3F swaps its pages in.
  */
-export function SettingsPageScreen({ id }: { id: string | undefined }) {
-  const { context } = useSettingsPages();
-  const page: SettingsPage | undefined = SETTINGS_PAGES.find(
-    (candidate) => candidate.id === id,
-  );
-  const entries = page ? settingsOnPage(page.id, context) : [];
-  const sections = (page?.tabs ?? [{ id: undefined, title: "" }])
-    .map((tab) => ({
-      tab,
-      entries: entries.filter((entry) => entry.home.tab === tab.id),
-    }))
-    .filter((section) => section.entries.length > 0);
+export function SettingsPageScreen({
+  id,
+  straight = false,
+}: {
+  id: string | undefined;
+  /** Opened in its list's place (a chair's one area): back is the chapter's page. */
+  straight?: boolean;
+}) {
+  const { context, ready } = useSettingsPages("phone");
+  const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
+  const sections = page && ready ? settingsPageSections(page, context) : [];
   return (
     <Screen
       header={
         <Header
           lead="back"
-          backTo={page ? SETTINGS_LIST_TITLES[page.area] : undefined}
+          backTo={
+            page && !straight ? SETTINGS_LIST_TITLES[page.area] : undefined
+          }
           title={page?.title}
         />
       }
     >
-      {sections.length === 0 ? (
+      {!ready ? null : sections.length === 0 ? (
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       ) : (
         <View style={styles.groups}>
           <Text style={styles.line}>{SETTINGS_WINDOW_WORDS.pending}</Text>
-          {sections.map(({ tab, entries: rows }) => (
-            <View key={tab.id ?? "page"}>
-              {tab.title ? <SectionHeader title={tab.title} /> : null}
+          {sections.map((section) => (
+            <View key={section.tab ?? "page"}>
+              {section.title ? <SectionHeader title={section.title} /> : null}
               <Group>
-                {rows.map((entry) => (
+                {section.entries.map((entry) => (
                   <SettingRow key={entry.id} entry={entry} />
                 ))}
               </Group>

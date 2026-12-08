@@ -5,6 +5,7 @@ import { useRouter } from "expo-router";
 const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
   council: false,
+  aiKnown: true,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -25,10 +26,16 @@ vi.mock("@repo/hooks", async () => {
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
+        platform: "phone" as const,
         aiAvailable: true,
+        council: state.council,
         isModuleEnabled: () => true,
       };
-      return { pages: pages.settingsPagesFor(context), context };
+      return {
+        pages: pages.settingsPagesFor(context),
+        context,
+        ready: state.permissions !== undefined && state.aiKnown,
+      };
     },
   };
 });
@@ -53,6 +60,7 @@ describe("the phone's Settings lists", () => {
     vi.clearAllMocks();
     state.permissions = ["members:view"];
     state.council = false;
+    state.aiKnown = true;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -125,8 +133,29 @@ describe("the phone's Settings lists", () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsListScreen area="chapter" />);
     expect(router.replace).toHaveBeenCalledWith(
-      "/x/settings-page?page=chapter-chat",
+      "/x/settings-page?page=chapter-chat&straight=1",
     );
+    expect(router.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a council no Chapter pages (#5933)", async () => {
+    state.permissions = ["*"];
+    state.council = true;
+    await draw(<SettingsListScreen area="chapter" />);
+    expect(screenText(tree!)).not.toContain("Chapter profile");
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("backs out of a chair's one area to the chapter's page, not a list of one", async () => {
+    state.permissions = ["members:view", "channels:manage"];
+    await draw(<SettingsPageScreen id="chapter-chat" straight />);
+    expect(names()).not.toContain("Back to Chapter settings");
+  });
+
+  it("calls nothing someone else's until the AI read answers", async () => {
+    state.aiKnown = false;
+    await draw(<SettingsPageScreen id="intelligence" />);
+    expect(screenText(tree!)).not.toContain("Your role can't");
   });
 
   it("waits for the grants before deciding there is one area", async () => {

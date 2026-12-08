@@ -37,7 +37,9 @@ vi.mock("@repo/hooks", async () => {
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
     useSettingsPages: () => ({
       pages: [],
+      ready: true,
       context: {
+        platform: "web",
         permissions: state.permissions,
         aiAvailable: true,
         isModuleEnabled: () => true,

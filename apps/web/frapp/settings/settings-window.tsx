@@ -3,23 +3,24 @@
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronRight, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useMemo, useState, type ComponentType } from "react";
 import {
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   searchSettingsPages,
-  settingHomeHint,
   settingWebPath,
-  settingsOnPage,
+  settingsMatchCount,
   settingsPageBySlug,
+  settingsPageSections,
   settingsPagePath,
   useCurrentChapter,
   useCurrentUser,
   useSettingsPages,
   type SettingEntry,
-  type SettingMatch,
   type SettingsArea,
+  type SettingsMatchGroup,
   type SettingsPage,
+  type SettingsPageId,
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { SHELL_WORDS } from "@repo/validation";
@@ -51,9 +52,22 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
  * it doesn't have yet; each step of 3F swaps its pages in.
  */
 
-/** Where a setting opens: today's page, until its page is built here. */
-function settingHref(entry: SettingEntry): string {
-  return settingWebPath(entry) ?? CHAT_PATH;
+/**
+ * The pages built in the new look, by their id: each step of 3F adds its
+ * own, with its id in `BUILT_SETTINGS_PAGES` (`@repo/hooks`), which the
+ * window's spec holds this to. Every other page is a `PendingPage`.
+ */
+export const BUILT_PAGE_VIEWS: Partial<
+  Record<SettingsPageId, ComponentType<{ context: SettingsPagesContext }>>
+> = {};
+
+/**
+ * Where a setting opens: today's page, lit at it, until its page is built
+ * here. The window lists only what web can open (`platform: "web"`), so
+ * every entry it draws has one.
+ */
+function settingHref(entry: SettingEntry): string | undefined {
+  return settingWebPath(entry) ?? undefined;
 }
 
 const LIST_ROW_CLASSES = {
@@ -85,7 +99,7 @@ export function SettingsWindow({
 }) {
   const host = useLayerHost();
   const router = useRouter();
-  const { pages, context } = useSettingsPages();
+  const { pages, context, ready } = useSettingsPages("web");
   const [typed, setTyped] = useState("");
   const userName =
     (useCurrentUser().data as { display_name?: string | null } | undefined)
@@ -94,8 +108,8 @@ export function SettingsWindow({
     (useCurrentChapter().data as { name?: string | null } | undefined)?.name ??
     "";
 
-  // Until the grants answer, the Chapter group isn't known yet.
-  const loading = context.permissions === undefined;
+  // Until the grants and the AI read answer, the list isn't known yet.
+  const loading = !ready;
   const page = loading ? undefined : openedPage(pages, area, slug);
   // An address of a page this viewer has no setting on.
   const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
@@ -105,9 +119,7 @@ export function SettingsWindow({
     [typed, context],
   );
   const title = found
-    ? SETTINGS_WINDOW_WORDS.results(
-        found.personal.length + found.chapter.length,
-      )
+    ? SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))
     : (page ?? (notYours ? settingsPageBySlug(area, slug) : undefined))?.title;
 
   return (
@@ -164,7 +176,7 @@ export function SettingsWindow({
                   </Group>
                 </Skeleton>
               ) : page ? (
-                <PendingPage page={page} context={context} />
+                <OpenPage page={page} context={context} />
               ) : (
                 <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
               )}
@@ -267,6 +279,22 @@ function SettingRow({ entry, meta }: { entry: SettingEntry; meta?: string }) {
   );
 }
 
+/** A page: its new look once its step has built it, else its settings. */
+function OpenPage({
+  page,
+  context,
+}: {
+  page: SettingsPage;
+  context: SettingsPagesContext;
+}) {
+  const Built = BUILT_PAGE_VIEWS[page.id];
+  return Built ? (
+    <Built context={context} />
+  ) : (
+    <PendingPage page={page} context={context} />
+  );
+}
+
 /**
  * A page not yet built in the new look: its settings, grouped by tab on a
  * feature page, each opening today's page lit at it.
@@ -278,23 +306,19 @@ function PendingPage({
   page: SettingsPage;
   context: SettingsPagesContext;
 }) {
-  const entries = settingsOnPage(page.id, context);
-  const sections = (page.tabs ?? [{ id: undefined, title: "" }])
-    .map((tab) => ({
-      tab,
-      entries: entries.filter((entry) => entry.home.tab === tab.id),
-    }))
-    .filter((section) => section.entries.length > 0);
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
         {SETTINGS_WINDOW_WORDS.pending}
       </p>
-      {sections.map(({ tab, entries: rows }) => (
-        <div key={tab.id ?? "page"} className="fr:flex fr:flex-col fr:gap-1">
-          {tab.title ? <SectionHeader title={tab.title} /> : null}
+      {settingsPageSections(page, context).map((section) => (
+        <div
+          key={section.tab ?? "page"}
+          className="fr:flex fr:flex-col fr:gap-1"
+        >
+          {section.title ? <SectionHeader title={section.title} /> : null}
           <Group>
-            {rows.map((entry) => (
+            {section.entries.map((entry) => (
               <SettingRow key={entry.id} entry={entry} />
             ))}
           </Group>
@@ -308,20 +332,13 @@ function PendingPage({
  * Search settings, typed (R12Search): the matches under User and Chapter,
  * each with where it lives; the count is the window's title.
  */
-function SearchResults({
-  found,
-}: {
-  found: Record<SettingsArea, SettingMatch[]>;
-}) {
-  const groups = (["personal", "chapter"] as const)
-    .map((area) => ({ area, matches: found[area] }))
-    .filter((group) => group.matches.length > 0);
-  if (groups.length === 0) {
+function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
+  if (found.length === 0) {
     return <EmptyLine>{SETTINGS_WINDOW_WORDS.none}</EmptyLine>;
   }
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
-      {groups.map(({ area, matches }) => (
+      {found.map(({ area, matches }) => (
         <div key={area} className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
           <Group>
@@ -329,7 +346,7 @@ function SearchResults({
               <SettingRow
                 key={match.entry.id}
                 entry={match.entry}
-                meta={settingHomeHint(match.entry)}
+                meta={match.hint}
               />
             ))}
           </Group>

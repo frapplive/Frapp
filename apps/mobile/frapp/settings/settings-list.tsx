@@ -7,11 +7,12 @@ import {
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   searchSettingsPages,
-  settingHomeHint,
   settingPhoneTarget,
+  settingsMatchCount,
   useSettingsPages,
   type SettingEntry,
   type SettingsArea,
+  type SettingsMatchGroup,
   type SettingsPage,
 } from "@repo/hooks";
 import { SHELL_PLACE_NAMES, SHELL_WORDS } from "@repo/validation";
@@ -82,19 +83,23 @@ export function SettingRow({
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
   const open = useShellNav();
-  const { pages, context } = useSettingsPages();
+  const { pages, context, ready } = useSettingsPages("phone");
   const [typed, setTyped] = useState("");
   const [legal, setLegal] = useState(false);
   const inArea =
     area === "chapter"
       ? chapterSettingsPages(pages)
       : pages.filter((page) => page.area === "personal");
-  const known = context.permissions !== undefined;
-  const straightTo = area === "chapter" && known && inArea.length === 1;
+  // A chair's one area, once the list is known: their door goes there.
+  // Keyed by the page's id, so it replaces this list once.
+  const onlyPageId =
+    area === "chapter" && ready && inArea.length === 1 ? inArea[0]!.id : null;
 
   useEffect(() => {
-    if (straightTo) router.replace(settingsPageRoute(inArea[0]!));
-  }, [straightTo, router, inArea]);
+    if (onlyPageId) {
+      router.replace(settingsPageRoute({ id: onlyPageId }, { straight: true }));
+    }
+  }, [onlyPageId, router]);
 
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, context) : null),
@@ -181,23 +186,16 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
 }
 
 /** Search settings, typed: the matches under User and Chapter (R12Search). */
-function SearchResults({
-  found,
-}: {
-  found: ReturnType<typeof searchSettingsPages>;
-}) {
-  const groups = (["personal", "chapter"] as const)
-    .map((area) => ({ area, matches: found[area] }))
-    .filter((group) => group.matches.length > 0);
-  if (groups.length === 0)
+function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
+  if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;
-  const count = groups.reduce((sum, group) => sum + group.matches.length, 0);
+  }
   return (
     <>
       <Text accessibilityLiveRegion="polite" style={styles.count}>
-        {SETTINGS_WINDOW_WORDS.results(count)}
+        {SETTINGS_WINDOW_WORDS.results(settingsMatchCount(found))}
       </Text>
-      {groups.map(({ area, matches }) => (
+      {found.map(({ area, matches }) => (
         <View key={area}>
           <SectionHeader title={SETTINGS_WINDOW_WORDS.groups[area]} />
           <Group>
@@ -205,7 +203,7 @@ function SearchResults({
               <SettingRow
                 key={match.entry.id}
                 entry={match.entry}
-                meta={settingHomeHint(match.entry)}
+                meta={match.hint}
               />
             ))}
           </Group>

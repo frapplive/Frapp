@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   permissions: undefined as string[] | undefined,
+  council: false,
+  aiKnown: true,
   push: vi.fn(),
 }));
 
@@ -20,15 +22,22 @@ vi.mock("@repo/hooks", async () => {
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
+        platform: "web" as const,
         aiAvailable: true,
+        council: state.council,
         isModuleEnabled: () => true,
       };
-      return { pages: actual.settingsPagesFor(context), context };
+      return {
+        pages: actual.settingsPagesFor(context),
+        context,
+        ready: state.permissions !== undefined && state.aiKnown,
+      };
     },
   };
 });
 
-import { SettingsWindow } from "./settings-window";
+import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
+import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
 
 const MEMBER = ["members:view"];
 const CHAIR = ["members:view", "channels:manage"];
@@ -41,6 +50,8 @@ function list() {
 describe("the Settings window", () => {
   beforeEach(() => {
     state.permissions = MEMBER;
+    state.council = false;
+    state.aiKnown = true;
     state.push.mockReset();
   });
 
@@ -71,6 +82,40 @@ describe("the Settings window", () => {
     expect(screen.getByRole("link", { name: "Read receipts" })).toHaveAttribute(
       "href",
       "/preferences?section=chat&setting=read-receipts",
+    );
+  });
+
+  it("lists only what web can open: no phone-only rows", () => {
+    render(<SettingsWindow area="personal" />);
+    expect(
+      screen.getByRole("link", { name: "Quiet hours" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Push notifications")).toBeNull();
+    for (const link of screen.getAllByRole("link")) {
+      expect(link.getAttribute("href")).not.toBe("/chat");
+    }
+  });
+
+  it("gives a council no Chapter group (#5933)", () => {
+    state.permissions = ["*"];
+    state.council = true;
+    render(<SettingsWindow area="personal" />);
+    expect(list().queryByText("Chapter")).toBeNull();
+    expect(list().getAllByRole("button")).toHaveLength(5);
+  });
+
+  it("calls nothing someone else's until the AI read answers", () => {
+    state.aiKnown = false;
+    render(<SettingsWindow area="personal" slug="intelligence" />);
+    expect(screen.queryByText(/Your role can't/)).toBeNull();
+    expect(
+      screen.getByRole("status", { name: "Loading your settings" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has a view for every page built in the new look, and only those", () => {
+    expect(Object.keys(BUILT_PAGE_VIEWS).sort()).toEqual(
+      [...BUILT_SETTINGS_PAGES].sort(),
     );
   });
 

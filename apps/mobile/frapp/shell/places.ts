@@ -296,6 +296,12 @@ export function plusSheetActions<T extends string>(
  * One page of the phone's two Settings lists (3F, #6456),
  * `/x/settings-page?page=<id>`: the same nineteen pages as web's window.
  */
-export function settingsPageRoute(page: { id: string }): string {
-  return `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+export function settingsPageRoute(
+  page: { id: string },
+  options: { straight?: boolean } = {},
+): string {
+  const route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  // A chair's one area, opened in the list's place: its back goes to the
+  // chapter's page, not to a list of one.
+  return options.straight ? `${route}&straight=1` : route;
 }

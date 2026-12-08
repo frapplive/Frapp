@@ -10,9 +10,16 @@ import { MODULE_SETTINGS } from "./module-settings";
 /**
  * Settings search: one list of every setting a member can change, with the
  * words people use for it, read by the search field on both settings pages
- * (web's Chapter settings and Settings, the phone's Chapter settings and
- * Settings) and by web's Find dialog and the phone's Search screen, which list
- * the matches as their Settings group (`find-results.ts`).
+ * (today's: web's Chapter settings and Settings, the phone's Chapter settings
+ * and Settings; the new tree's: web's Settings window and the phone's two
+ * lists, through `settings-pages.ts`) and by web's Find dialog and the phone's
+ * Search screen, which list the matches as their Settings group
+ * (`find-results.ts`).
+ *
+ * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
+ * its nineteen pages and, on a feature page, its tab. `settings-pages.ts`
+ * holds the pages and decides who has which from these entries, and
+ * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
  * **Why an index, not the rail.** Typing "donate" has to find the Donation link
  * field inside the Chapter page, and "rush" the Recruitment page, so the
@@ -1425,7 +1432,11 @@ export function scoreSetting(entry: SettingEntry, query: string): number {
 
 export type SettingMatch = {
   entry: SettingEntry;
-  /** `"Chapter settings · Roles"`: where it lives, as the pages name it. */
+  /**
+   * Where it lives: `"Chapter settings · Roles"` from today's pages
+   * (`settingHint`), or `"Points and hours · Service hours"` where the new
+   * tree names it by its home (`withHomeHints` in `settings-pages.ts`).
+   */
   hint: string;
   /** False on the phone for a setting only the web dashboard changes. */
   opensHere: boolean;

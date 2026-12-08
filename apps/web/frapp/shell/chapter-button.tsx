@@ -98,7 +98,7 @@ export function ChapterButton({
     | undefined;
   // Chapter settings for someone who can change something there: the
   // window's own rule (3F, #6456), so the door never opens on an empty group.
-  const { pages } = useSettingsPages();
+  const { pages } = useSettingsPages("web");
   const memberships = useAccessibleChapters().data;
   const selectChapter = useSelectChapter();
 

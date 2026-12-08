@@ -10,9 +10,11 @@ import {
 import { CHAPTER_VOCABULARY_FIELDS } from "./chapter-tab";
 import { MODULE_SETTINGS } from "./module-settings";
 import {
+  BUILT_SETTINGS_PAGES,
   SETTINGS_PAGES,
   searchSettingsPages,
   settingsPageById,
+  settingsPageSections,
 } from "./settings-pages";
 import {
   SETTINGS_INDEX,
@@ -67,6 +69,24 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "page.account": "sign-in",
   "page.blocked": "blocked-members",
   "page.invoices": "my-invoices",
+  // NOTIFICATION_CATEGORIES: each its switch among the chapter's alerts.
+  "alerts.events": "chapter-alerts",
+  "alerts.points": "chapter-alerts",
+  "alerts.billing": "chapter-alerts",
+  "alerts.tasks": "chapter-alerts",
+  "alerts.service": "chapter-alerts",
+  "alerts.members": "chapter-alerts",
+  "alerts.recap": "chapter-alerts",
+  // ChapterDuesConfigSchema: Dues' amounts and plan (off for the beta).
+  "dues.cadence": "dues-amounts",
+  "dues.active_amount_cents": "dues-amounts",
+  "dues.new_member_amount_cents": "dues-amounts",
+  "dues.alumni_amount_cents": "dues-amounts",
+  "dues.installments_allowed": "dues-amounts",
+  "dues.installment_count": "dues-amounts",
+  "dues.late_fee_cents": "dues-amounts",
+  "dues.grace_days": "dues-amounts",
+  "dues.scholarship_pool_cents": "dues-amounts",
 };
 
 /**
@@ -89,13 +109,31 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
 };
 
 /**
- * The pages whose new look isn't built yet: each still lists its settings,
- * opening today's page. Each step of 3F removes its pages, and 3F10 empties
- * it.
+ * The pages whose new look isn't built yet, written out: each still lists
+ * its settings, opening today's page. Each step of 3F moves its pages from
+ * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
  */
-const PENDING_PAGES: readonly SettingsPageId[] = SETTINGS_PAGES.map(
-  (page) => page.id,
-);
+const PENDING_PAGES: readonly SettingsPageId[] = [
+  "notifications",
+  "chat",
+  "linked-apps",
+  "intelligence",
+  "account",
+  "chapter-profile",
+  "semester",
+  "billing",
+  "roles",
+  "members",
+  "chapter-chat",
+  "calendar",
+  "points-and-hours",
+  "meetings",
+  "resources",
+  "recruitment",
+  "chapter-intelligence",
+  "logs",
+  "reports",
+];
 
 /** A schema's own keys, through its optional and nullable wrappers. */
 type Schema = { unwrap?: () => unknown; shape?: Record<string, unknown> };
@@ -158,9 +196,7 @@ function entryIdFor(key: string): string | undefined {
   if (key in KEY_ENTRY) return KEY_ENTRY[key];
   const [family, name] = key.split(".");
   if (family === "module") return moduleSettingId(name!);
-  if (family === "dues") return "dues-amounts";
   if (family === "vocabulary") return `vocab-${name}`;
-  if (family === "alerts") return "chapter-alerts";
   return undefined;
 }
 
@@ -209,16 +245,34 @@ describe("every setting has a home in the new Settings", () => {
   it.each(SETTINGS_INDEX.map((entry) => [entry.id, entry] as const))(
     "%s is found by its own name",
     (_id, entry) => {
-      const found = searchSettingsPages(entry.label, EVERYONE)[entry.area];
+      const found = searchSettingsPages(entry.label, EVERYONE).flatMap(
+        (group) => group.matches,
+      );
       // Plan and billing's dues rows are off for the beta, as their module is.
       if (entry.module === "dues" || entry.betaModule === "dues") return;
       expect(found.map((match) => match.entry.id)).toContain(entry.id);
     },
   );
 
-  it("names only pages that exist as not built", () => {
-    for (const id of PENDING_PAGES) expect(settingsPageById(id)).toBeDefined();
+  it("names every page once, as built or not built", () => {
+    expect([...PENDING_PAGES, ...BUILT_SETTINGS_PAGES].sort()).toEqual(
+      SETTINGS_PAGES.map((page) => page.id).sort(),
+    );
   });
+
+  it.each(PENDING_PAGES)(
+    "%s, not built yet, has a row that opens somewhere on each app",
+    (id) => {
+      const page = settingsPageById(id);
+      for (const platform of ["web", "phone"] as const) {
+        const rows = settingsPageSections(page, { ...EVERYONE, platform })
+          .flatMap((section) => section.entries)
+          .filter((entry) => platform === "phone" || entry.web);
+        // Your own Frapp Intelligence needs the server's AI, as its rows do.
+        expect(rows.length, `${id} on ${platform}`).toBeGreaterThan(0);
+      }
+    },
+  );
 
   it("puts a setting on every page", () => {
     const homed = new Set(SETTINGS_INDEX.map((entry) => entry.home.page));

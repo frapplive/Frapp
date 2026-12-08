@@ -36,10 +36,11 @@ vi.mock("@repo/hooks", async () => {
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
+        platform: "phone" as const,
         aiAvailable: true,
         isModuleEnabled: () => true,
       };
-      return { pages: pages.settingsPagesFor(context), context };
+      return { pages: pages.settingsPagesFor(context), context, ready: true };
     },
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: state.chapter }),
@@ -536,11 +537,16 @@ describe("the phone's shell", () => {
 
   describe("the chapter's page", () => {
     it("says whether it would hold a row", () => {
-      expect(chapterPageHasRows([], 1)).toBe(false);
-      expect(chapterPageHasRows(["messages", "calendar"], 1)).toBe(false);
-      expect(chapterPageHasRows(["directory"], 1)).toBe(true);
-      expect(chapterPageHasRows(["chapterSettings"], 1)).toBe(true);
-      expect(chapterPageHasRows([], 2)).toBe(true);
+      expect(chapterPageHasRows([], 1, false)).toBe(false);
+      expect(chapterPageHasRows(["messages", "calendar"], 1, false)).toBe(
+        false,
+      );
+      expect(chapterPageHasRows(["directory"], 1, false)).toBe(true);
+      expect(chapterPageHasRows([], 2, false)).toBe(true);
+      // Chapter settings by the Settings lists' rule (#6456), not the
+      // shell's first guess: a place alone opens nothing.
+      expect(chapterPageHasRows([], 1, true)).toBe(true);
+      expect(chapterPageHasRows(["chapterSettings"], 1, false)).toBe(false);
     });
 
     it("lists the chapter's places this member has, in the boards' order", async () => {

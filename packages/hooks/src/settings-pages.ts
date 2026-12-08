@@ -227,11 +227,35 @@ export function settingsPagePath(page: SettingsPage): string {
     : `/settings/${page.slug}`;
 }
 
-/** What decides which pages a viewer has: the search's context, anywhere. */
-export type SettingsPagesContext = Omit<
-  SettingsSearchContext,
-  "platform" | "area"
->;
+/**
+ * What decides which pages a viewer has: the search's context, with the
+ * platform drawing them, so web never lists a setting only the phone has
+ * (Push notifications) and the reverse falls to the web dashboard as the
+ * phone's search does. `council` is a council's space (#5933): its few
+ * settings are on one page of today's app, so it has no Chapter pages
+ * here, as Find and the phone's search leave its Settings out.
+ */
+export type SettingsPagesContext = Omit<SettingsSearchContext, "area"> & {
+  council?: boolean;
+};
+
+function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
+  if (ctx.council && entry.area === "chapter") return false;
+  return isSettingListed(entry, ctx);
+}
+
+/**
+ * The pages built in the new look, each step of 3F adding its own (#6456):
+ * every other page lists its settings, each opening where it lives today
+ * (`settingsPageSections`), so no pane is empty. Web's window and the
+ * phone's page screen both read it, and the registry test holds it and its
+ * pending list to the nineteen.
+ */
+export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [];
+
+export function isSettingsPageBuilt(id: SettingsPageId): boolean {
+  return BUILT_SETTINGS_PAGES.includes(id);
+}
 
 /** The settings on a page this viewer can change, in the index's order. */
 export function settingsOnPage(
@@ -239,8 +263,34 @@ export function settingsOnPage(
   ctx: SettingsPagesContext,
 ): SettingEntry[] {
   return SETTINGS_INDEX.filter(
-    (entry) => entry.home.page === id && isSettingListed(entry, ctx),
+    (entry) => entry.home.page === id && listedHere(entry, ctx),
   );
+}
+
+/**
+ * A page not yet built, as both apps list it: its settings under its tabs
+ * (one untitled section on a page with none), empty tabs left out, and one
+ * row per name where two entries share it (a module's switch and its tool,
+ * both "Study zones").
+ */
+export function settingsPageSections(
+  page: SettingsPage,
+  ctx: SettingsPagesContext,
+): { tab?: SettingsTabId; title: string; entries: SettingEntry[] }[] {
+  const entries = settingsOnPage(page.id, ctx).filter(
+    (entry, index, all) =>
+      all.findIndex((other) => other.label === entry.label) === index,
+  );
+  const tabs: readonly { id?: SettingsTabId; title: string }[] = page.tabs ?? [
+    { title: "" },
+  ];
+  return tabs
+    .map((tab) => ({
+      tab: tab.id,
+      title: tab.title,
+      entries: entries.filter((entry) => entry.home.tab === tab.id),
+    }))
+    .filter((section) => section.entries.length > 0);
 }
 
 /**
@@ -250,7 +300,7 @@ export function settingsOnPage(
  */
 export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
   const listed = new Set(
-    SETTINGS_INDEX.filter((entry) => isSettingListed(entry, ctx)).map(
+    SETTINGS_INDEX.filter((entry) => listedHere(entry, ctx)).map(
       (entry) => entry.home.page,
     ),
   );
@@ -272,19 +322,49 @@ export function settingHomeHint(entry: SettingEntry): string {
 }
 
 /**
+ * Settings search's matches named by where they live in the new Settings
+ * (`settingHomeHint`): the window's and the lists' search, web's Find and
+ * the phone's Search all read their hint from here.
+ */
+export function withHomeHints(
+  matches: readonly SettingMatch[],
+): SettingMatch[] {
+  return matches.map((match) => ({
+    ...match,
+    hint: settingHomeHint(match.entry),
+  }));
+}
+
+/** A search's matches under the two groups' names, an empty group left out. */
+export type SettingsMatchGroup = {
+  area: SettingsArea;
+  matches: SettingMatch[];
+};
+
+/**
  * Search settings in the window and the lists (R12Search): the matches,
- * best first, split into the two groups, each with where it lives.
+ * best first, under User and Chapter, each with where it lives.
  */
 export function searchSettingsPages(
   query: string,
   ctx: SettingsPagesContext,
-): Record<SettingsArea, SettingMatch[]> {
-  const matches = searchSettings(query, ctx).map((match) => ({
-    ...match,
-    hint: settingHomeHint(match.entry),
-  }));
-  return {
-    personal: matches.filter((match) => match.entry.area === "personal"),
-    chapter: matches.filter((match) => match.entry.area === "chapter"),
-  };
+): SettingsMatchGroup[] {
+  const matches = withHomeHints(
+    searchSettings(query, ctx).filter(
+      (match) => !(ctx.council && match.entry.area === "chapter"),
+    ),
+  );
+  return (["personal", "chapter"] as const)
+    .map((area) => ({
+      area,
+      matches: matches.filter((match) => match.entry.area === area),
+    }))
+    .filter((group) => group.matches.length > 0);
+}
+
+/** How many matches a search's groups hold: the window's title. */
+export function settingsMatchCount(
+  groups: readonly SettingsMatchGroup[],
+): number {
+  return groups.reduce((sum, group) => sum + group.matches.length, 0);
 }

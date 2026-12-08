@@ -26,7 +26,6 @@ import {
   recentChannelsStorageKey,
   searchSettings,
   settingEntryById,
-  settingHomeHint,
   settingWebPath,
   useActiveChapterId,
   useChannelJump,
@@ -36,6 +35,7 @@ import {
   useMyPermissions,
   useSearch,
   useSettingsPages,
+  withHomeHints,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -225,13 +225,11 @@ export function FindDialog({
 
   // Settings are found here with no wait for the server, by the window's
   // own index and rule (3F, #6456), named by where they live in it.
-  const settingsContext = useSettingsPages().context;
+  const settingsContext = useSettingsPages("web").context;
   const settings = useMemo(
     () =>
       mode === null && !hiddenGroups.has("Settings")
-        ? searchSettings(letters, { ...settingsContext, platform: "web" }).map(
-            (match) => ({ ...match, hint: settingHomeHint(match.entry) }),
-          )
+        ? withHomeHints(searchSettings(letters, settingsContext))
         : [],
     [mode, letters, settingsContext, hiddenGroups],
   );

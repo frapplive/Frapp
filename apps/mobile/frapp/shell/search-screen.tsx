@@ -4,18 +4,19 @@ import { useRouter } from "expo-router";
 import {
   JUMP_RECENT_LIMIT,
   JUMP_UNREAD_LIMIT,
+  SETTINGS_SEARCH_COPY,
   SEARCH_MIN_QUERY_LENGTH,
   buildFindResults,
   jumpModeOf,
   rankChannelMatches,
   searchSettings,
   settingEntryById,
-  settingHomeHint,
   useChannelJump,
   useCurrentUser,
   useDebouncedValue,
   useSearch,
   useSettingsPages,
+  withHomeHints,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -42,6 +43,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
+import { toast } from "../ui/toast";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { PLACE_PATHS, SHELL_PATHS, TABS } from "./places";
 import { useShellAccess } from "./use-shell-access";
@@ -134,14 +136,18 @@ export function SearchScreen() {
 
   // Settings are found with no wait for the server, by the Settings lists'
   // own index and rule (3F, #6456), named by where they live there.
-  const settingsContext = useSettingsPages().context;
+  const settingsContext = useSettingsPages("phone").context;
   const settings = useMemo(
     () =>
       mode === null && !hiddenGroups.has("Settings")
-        ? searchSettings(letters, {
-            ...settingsContext,
-            platform: "phone",
-          }).map((match) => ({ ...match, hint: settingHomeHint(match.entry) }))
+        ? // A setting only the web dashboard changes says so, as the
+          // Settings lists' rows do.
+          withHomeHints(searchSettings(letters, settingsContext)).map(
+            (match) =>
+              match.opensHere
+                ? match
+                : { ...match, hint: SETTINGS_SEARCH_COPY.onWeb },
+          )
         : [],
     [mode, letters, settingsContext, hiddenGroups],
   );
@@ -184,7 +190,13 @@ export function SearchScreen() {
     const target = result.target;
     if (target.type === "setting") {
       const entry = settingEntryById(target.settingId);
-      if (entry) openSetting(router, entry, { chapterFeatures: !council });
+      if (entry) {
+        openSetting(router, entry, {
+          chapterFeatures: !council,
+          onBrowserFailed: () =>
+            toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
+        });
+      }
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
