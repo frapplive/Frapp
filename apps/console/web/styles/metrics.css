@@ -4,6 +4,7 @@
 .fld.pick select option{background:var(--float);color:#f5f5f5}
 
 .funnel .fbox{position:relative}
+.funnel .fbox>svg{display:block;width:100%;height:auto;stroke-width:1;overflow:visible}
 .funnel .fv{stroke:none;fill:#f5f5f5;font-size:15px;font-weight:700}
 .funnel .fw{stroke:none;fill:var(--mut);font-size:13px;font-weight:600}
 .funnel .on .br{fill:var(--acc)}
@@ -21,6 +22,9 @@
 .mseg{align-self:flex-start;margin-left:0}
 @media (max-width:640px){
   .fld.pick select{max-width:130px}
+  /* The drawing is scaled to the screen: its words are drawn larger so they read at about 11px. */
+  .funnel .fv{font-size:26px}
+  .funnel .fw{font-size:21px}
   .ftip{max-width:96%}
   .ftip.at1,.ftip.at2{left:2%}
 }
