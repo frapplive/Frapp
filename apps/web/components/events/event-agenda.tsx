@@ -64,7 +64,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { QUIET_LINK } from "@/components/ui/quiet-link";
 import { FOCUS_RING, FOCUS_RING_OFFSET } from "@/components/ui/focus";
 import { FrappLinksEditor } from "@/components/shared/frapp-links";
-import { useSortableList } from "@/components/shared/use-sortable-list";
+import { useSortableList } from "@/frapp/ui/sortable-list";
 import { RowMenu, type RowMenuEntry } from "@/components/shared/row-menu";
 import {
   dashboardCheckboxHitAreaClassName,
@@ -396,6 +396,9 @@ function AgendaPart({
   const [said, setSaid] = useState("");
   const refocus = useRefocusGrip();
   const sortable = useSortableList({
+    // Today's look: the grip's tooltip, and the rows' slide.
+    titled: true,
+    transition: "transform 150ms ease",
     count: rows.length,
     disabled: locked || !reshape,
     // By id, against the list as it stands when the update runs: a save

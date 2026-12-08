@@ -9,6 +9,7 @@ import {
   FileText,
   Folder,
   Hash,
+  IndentIncrease,
   Link2,
   Maximize2,
   Megaphone,
@@ -37,6 +38,7 @@ import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
+import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
 import {
   EmptyLine,
@@ -413,6 +415,95 @@ function Rows() {
           <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="everyone" emphasis="read" onOpen={noop} />
           <Row size="compact" lead={<Hash aria-hidden="true" className="fr:size-icon-small fr:text-text-faint" />} title="brotherhood" emphasis="read" onOpen={noop} />
         </Group>
+      </Sample>
+    </div>
+  );
+}
+
+/** The boards' agenda (R15Meetings), for the sortable list. */
+const AGENDA_SAMPLE = [
+  { key: "a1", text: "Whether seniors keep their parking spots in the spring", meta: "Tabled from Sunday, November 29" },
+  { key: "a2", text: "A second washer for the third floor", meta: "Tabled from Sunday, November 29" },
+  { key: "a3", text: "Spring housing forms", meta: "Added by Tess Vaughn" },
+  { key: "a4", text: "Quiet hours during finals", meta: "Added by you" },
+];
+
+function Sortables() {
+  const [rows, setRows] = useState(AGENDA_SAMPLE);
+  const [nested, setNested] = useState<string[]>([]);
+  const move = (from: number, to: number) =>
+    setRows((current) => {
+      const next = [...current];
+      const [row] = next.splice(from, 1);
+      if (row) next.splice(to, 0, row);
+      return next;
+    });
+  const sortableRows: SortableRow[] = rows.map((row, index) => ({
+    key: row.key,
+    label: row.text,
+    title: row.text,
+    meta: row.meta,
+    depth: nested.includes(row.key) ? 1 : 0,
+    menu: [
+      {
+        label: "Indent",
+        icon: <IndentIncrease />,
+        onSelect: () => setNested((keys) => [...keys, row.key]),
+        disabled: index === 0 || nested.includes(row.key),
+      },
+      "separator",
+      {
+        label: "Remove",
+        icon: <Trash2 />,
+        danger: true,
+        onSelect: () => setRows((current) => current.filter((entry) => entry.key !== row.key)),
+      },
+    ],
+    onIndent: index > 0 ? () => setNested((keys) => [...keys, row.key]) : undefined,
+    onOutdent: () => setNested((keys) => keys.filter((key) => key !== row.key)),
+  }));
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-5">
+      <Sample stack label="Movable: drag a row by its grip, or focus the grip and use the arrows; Ctrl or ⌘ with ] and [ nest it. The ... shows under the pointer, and a right click opens the same menu. Add an item is the last row.">
+        <Sortable label="Agenda" rows={sortableRows} movable onMove={move}>
+          <AddLine
+            label="Add an agenda item"
+            placeholder="Add an item"
+            gripSpace
+            onAdd={(text) => {
+              const clean = text.trim();
+              if (!clean) return false;
+              setRows((current) => [
+                ...current,
+                { key: `n${current.length}-${clean}`, text: clean, meta: "Added by you" },
+              ]);
+              return true;
+            }}
+          />
+        </Sortable>
+      </Sample>
+      <Sample stack label="Read only, as a member sees it: no grips, no menu, no add line.">
+        <Sortable
+          label="Agenda"
+          rows={AGENDA_SAMPLE.map((row, index) => ({
+            key: row.key,
+            label: row.text,
+            title: row.text,
+            meta: row.meta,
+            lead: (
+              <span aria-hidden="true" className="fr:min-w-5 fr:text-body fr:tabular-nums fr:text-text-muted">
+                {index + 1}.
+              </span>
+            ),
+          }))}
+          movable={false}
+          onMove={noop}
+        />
+      </Sample>
+      <Sample stack label="Waiting: the grips and the add line show but wait while a write is out.">
+        <Sortable label="Agenda" rows={sortableRows.slice(0, 2)} movable waiting onMove={noop}>
+          <AddLine label="Add an agenda item" placeholder="Add an item" gripSpace disabled onAdd={() => false} />
+        </Sortable>
       </Sample>
     </div>
   );
@@ -997,6 +1088,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "IconButton", body: <IconButtons /> },
   { name: "Row and Group", body: <Rows /> },
   { name: "Section header", body: <SectionHeaders /> },
+  { name: "Sortable and Add line", body: <Sortables /> },
   { name: "View switch, Tabs and Choice", body: <Switches /> },
   { name: "Menu", body: <Menus /> },
   { name: "Dialog", body: <Dialogs /> },

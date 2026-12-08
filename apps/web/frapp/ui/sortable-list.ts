@@ -10,6 +10,8 @@ import {
   type PointerEvent,
 } from "react";
 
+import { SORTABLE_WORDS } from "@repo/validation";
+
 /**
  * Drag to reorder a short vertical list (an event's agenda, #5561 follow-up;
  * Paul 2026-11-19: "who thought arrows to move agenda items around was
@@ -26,15 +28,27 @@ import {
  *
  * No library: a list this short (30 at most) measures its rows once when a
  * drag starts, and every move after that is arithmetic on those rects.
+ *
+ * The new tree's `Sortable` (`sortable.tsx`) draws it; today's agenda and
+ * rush stages read it from here too, one copy until the sweep (#7283 moved
+ * it out of `components/shared/`). The new tree slides the rows with its own
+ * motion token and names the grip with its words, so `titled` (the
+ * browser's tooltip on the grip) and `transition` are today's app's.
  */
 export function useSortableList({
   count,
   onMove,
   disabled = false,
+  titled = false,
+  transition,
 }: {
   count: number;
   onMove: (from: number, to: number) => void;
   disabled?: boolean;
+  /** Put `SORTABLE_WORDS.hint` on the grip as the browser's tooltip. */
+  titled?: boolean;
+  /** How a passed row slides, as a CSS `transition`; none when left out. */
+  transition?: string;
 }) {
   const rows = useRef<(HTMLElement | null)[]>([]);
   const session = useRef<{
@@ -75,7 +89,7 @@ export function useSortableList({
 
   const moveTo = (from: number, to: number, label: string) => {
     onMove(from, to);
-    setAnnouncement(`${label}, ${to + 1} of ${count}`);
+    setAnnouncement(SORTABLE_WORDS.movedTo(label, to + 1, count));
   };
 
   const end = (commit: boolean) => {
@@ -91,9 +105,9 @@ export function useSortableList({
 
   function handleProps(index: number, label: string) {
     return {
-      "aria-label": `Reorder ${label}`,
+      "aria-label": SORTABLE_WORDS.reorder(label),
       "aria-keyshortcuts": "ArrowUp ArrowDown",
-      title: "Drag to reorder, or use the arrow keys",
+      ...(titled ? { title: SORTABLE_WORDS.hint } : {}),
       "data-sortable-grip": "",
       disabled,
       onPointerDown: (event: PointerEvent<HTMLElement>) => {
@@ -181,7 +195,7 @@ export function useSortableList({
     }
     return {
       transform: offset ? `translateY(${offset}px)` : undefined,
-      transition: "transform 150ms ease",
+      transition,
     };
   }
 

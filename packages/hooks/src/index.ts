@@ -37,6 +37,7 @@ export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
 export * from "./error-copy";
+export * from "./event-agenda";
 export * from "./event-card-check-in";
 export * from "./event-minutes";
 export * from "./event-page";

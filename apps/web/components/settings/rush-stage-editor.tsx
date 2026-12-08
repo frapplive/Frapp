@@ -14,7 +14,7 @@ import {
   type RushStageCategory,
 } from "@repo/validation";
 import { ProfileSection } from "@/components/profile/profile-section";
-import { useSortableList } from "@/components/shared/use-sortable-list";
+import { useSortableList } from "@/frapp/ui/sortable-list";
 import { InlineNameField } from "@/components/settings/inline-name-field";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
@@ -111,6 +111,9 @@ function CategoryStages({
   const [adding, setAdding] = useState(false);
   const own = drafts.filter((draft) => draft.category === category);
   const sortable = useSortableList({
+    // Today's look: the grip's tooltip, and the rows' slide.
+    titled: true,
+    transition: "transform 150ms ease",
     count: own.length,
     disabled: !canEdit || own.length < 2,
     onMove: (from, to) => {

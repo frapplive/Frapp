@@ -272,6 +272,7 @@
 
   /* Opacity */
   --opacity-hidden: 0;
+  --opacity-shown: 1;
   --opacity-disabled: 0.38;
   --opacity-away: 0.55;
   --opacity-pressed: 0.6;

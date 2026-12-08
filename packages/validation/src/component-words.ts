@@ -69,6 +69,21 @@ export const CONTROL_WORDS = {
   nextMonth: "Next month",
 } as const;
 
+/**
+ * A list a person reorders (`Sortable` on both apps): the grip's name, what
+ * a screen reader offers in place of a drag, and what a move says.
+ */
+export const SORTABLE_WORDS = {
+  reorder: (label: string) => `Reorder ${label}`,
+  /** Said on the grip under the pointer: how else to move it. */
+  hint: "Drag to reorder, or use the arrow keys",
+  moveUp: "Move up",
+  moveDown: "Move down",
+  /** Where a moved row landed: "Spring housing forms, 2 of 4". */
+  movedTo: (label: string, at: number, of: number) =>
+    `${label}, ${at} of ${of}`,
+} as const;
+
 /** The Filter button once filters are on: "Filter, 2 on". */
 export function filterButtonLabel(count: number): string {
   return count > 0

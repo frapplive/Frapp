@@ -800,6 +800,11 @@ export type LayerToken = keyof typeof layer;
 export const opacity = {
   /** Where a layer that fades in starts from. */
   hidden: 0,
+  /**
+   * Drawn in full: what a control hidden at rest comes back to under the
+   * pointer or on focus (a sortable row's "...", #7283).
+   */
+  shown: 1,
   /** A main action that cannot be pressed yet, and anything else disabled. */
   disabled: 0.38,
   /**
