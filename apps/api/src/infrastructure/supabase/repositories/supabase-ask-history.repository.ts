@@ -1,0 +1,285 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { SUPABASE_CLIENT } from '../supabase.provider';
+import type { FrappSupabaseClient, TablesInsert } from '../database.types';
+import { SupabaseQueryError } from '../supabase-query-error';
+import type {
+  AskConversationRow,
+  AskConversationTurnRow,
+} from '#domain/entities/ask-history.entity';
+import type {
+  AskConversationOwner,
+  AskTurnAuthors,
+  IAskHistoryRepository,
+} from '#domain/repositories/ask-history.repository.interface';
+
+const CONVERSATION_SELECT =
+  'id, chapter_id, member_id, user_id, sealed_title, created_at, updated_at, last_opened_at';
+const TURN_SELECT =
+  'id, conversation_id, chapter_id, user_id, position, sealed, chat_author_ids, created_at';
+/** Postgres `unique_violation`: another turn took the same position. */
+const UNIQUE_VIOLATION = '23505';
+/** Postgres `foreign_key_violation`: the chat (or the member) is gone. */
+const FOREIGN_KEY_VIOLATION = '23503';
+/** Two turns of one chat at once is rare; a few tries settle it. */
+const APPEND_TRIES = 3;
+
+/**
+ * `ai_ask_conversations` and `ai_ask_conversation_turns` through the service
+ * role (#7363, `20261208180921_ask_conversations.sql`).
+ *
+ * Every read and write a member's request makes is keyed by the owner's user
+ * and chapter as well as the chat's id, so no route can reach another
+ * member's chat by guessing an id. Three writes are not, on purpose: a No on
+ * the AI sheet deletes a person's chats everywhere
+ * (`deleteConversationsByUser`), the sweep deletes whatever has gone 90 days
+ * unopened wherever it is (`deleteConversationsOpenedBefore`), and an author
+ * who stops sharing chat has their words taken out of other members' turns
+ * (`findTurnsReadingAuthor`, `replaceTurn`).
+ */
+@Injectable()
+export class SupabaseAskHistoryRepository implements IAskHistoryRepository {
+  constructor(
+    @Inject(SUPABASE_CLIENT) private readonly supabase: FrappSupabaseClient,
+  ) {}
+
+  async createConversation(input: {
+    owner: AskConversationOwner;
+    memberId: string;
+    sealedTitle: string;
+    now: Date;
+  }): Promise<AskConversationRow | null> {
+    const at = input.now.toISOString();
+    const row: TablesInsert<'ai_ask_conversations'> = {
+      chapter_id: input.owner.chapterId,
+      member_id: input.memberId,
+      user_id: input.owner.userId,
+      sealed_title: input.sealedTitle,
+      created_at: at,
+      updated_at: at,
+      last_opened_at: at,
+    };
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .insert(row)
+      .select(CONVERSATION_SELECT)
+      .single();
+    if (error) {
+      if (error.code === FOREIGN_KEY_VIOLATION) return null;
+      throw new SupabaseQueryError(error);
+    }
+    return data;
+  }
+
+  async findConversation(
+    id: string,
+    owner: AskConversationOwner,
+    openedAfter: Date,
+  ): Promise<AskConversationRow | null> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .select(CONVERSATION_SELECT)
+      .eq('id', id)
+      .eq('user_id', owner.userId)
+      .eq('chapter_id', owner.chapterId)
+      .gt('last_opened_at', openedAfter.toISOString())
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
+  }
+
+  async listConversations(
+    owner: AskConversationOwner,
+    openedAfter: Date,
+  ): Promise<AskConversationRow[]> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .select(CONVERSATION_SELECT)
+      .eq('user_id', owner.userId)
+      .eq('chapter_id', owner.chapterId)
+      .gt('last_opened_at', openedAfter.toISOString())
+      .order('last_opened_at', { ascending: false })
+      .order('id', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async appendTurn(input: {
+    conversation: Pick<AskConversationRow, 'id' | 'chapter_id' | 'user_id'>;
+    sealed: string;
+    chatAuthorIds: readonly string[];
+    now: Date;
+  }): Promise<boolean> {
+    const at = input.now.toISOString();
+    for (let attempt = 0; attempt < APPEND_TRIES; attempt += 1) {
+      const { data: last, error: lastError } = await this.supabase
+        .from('ai_ask_conversation_turns')
+        .select('position')
+        .eq('conversation_id', input.conversation.id)
+        .order('position', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (lastError) throw new SupabaseQueryError(lastError);
+      const row: TablesInsert<'ai_ask_conversation_turns'> = {
+        conversation_id: input.conversation.id,
+        chapter_id: input.conversation.chapter_id,
+        user_id: input.conversation.user_id,
+        position: last ? last.position + 1 : 0,
+        sealed: input.sealed,
+        chat_author_ids: [...new Set(input.chatAuthorIds)],
+        created_at: at,
+      };
+      const { error } = await this.supabase
+        .from('ai_ask_conversation_turns')
+        .insert(row);
+      if (!error) {
+        const { error: touchError } = await this.supabase
+          .from('ai_ask_conversations')
+          .update({ updated_at: at, last_opened_at: at })
+          .eq('id', input.conversation.id);
+        if (touchError) throw new SupabaseQueryError(touchError);
+        return true;
+      }
+      if (error.code === FOREIGN_KEY_VIOLATION) return false;
+      if (error.code !== UNIQUE_VIOLATION) throw new SupabaseQueryError(error);
+    }
+    throw new Error('Ask History: a turn could not take a position');
+  }
+
+  async listTurns(conversationId: string): Promise<AskConversationTurnRow[]> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversation_turns')
+      .select(TURN_SELECT)
+      .eq('conversation_id', conversationId)
+      .order('position', { ascending: true });
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async markOpened(conversationId: string, now: Date): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_ask_conversations')
+      .update({ last_opened_at: now.toISOString() })
+      .eq('id', conversationId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async rename(
+    id: string,
+    owner: AskConversationOwner,
+    sealedTitle: string,
+    now: Date,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .update({ sealed_title: sealedTitle, updated_at: now.toISOString() })
+      .eq('id', id)
+      .eq('user_id', owner.userId)
+      .eq('chapter_id', owner.chapterId)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data?.length ?? 0) > 0;
+  }
+
+  async deleteConversation(
+    id: string,
+    owner: AskConversationOwner,
+  ): Promise<boolean> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .delete()
+      .eq('id', id)
+      .eq('user_id', owner.userId)
+      .eq('chapter_id', owner.chapterId)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return (data?.length ?? 0) > 0;
+  }
+
+  async deleteConversations(owner: AskConversationOwner): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .delete()
+      .eq('user_id', owner.userId)
+      .eq('chapter_id', owner.chapterId)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return data?.length ?? 0;
+  }
+
+  async deleteConversationsByUser(userId: string): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .delete()
+      .eq('user_id', userId)
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return data?.length ?? 0;
+  }
+
+  async deleteConversationsOpenedBefore(cutoff: Date): Promise<number> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversations')
+      .delete()
+      .lte('last_opened_at', cutoff.toISOString())
+      .select('id');
+    if (error) throw new SupabaseQueryError(error);
+    return data?.length ?? 0;
+  }
+
+  async findTurnsReadingAuthor(
+    authorId: string,
+  ): Promise<AskConversationTurnRow[]> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversation_turns')
+      .select(TURN_SELECT)
+      .contains('chat_author_ids', [authorId]);
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async listTurnsReadingChat(
+    afterId: string | null,
+    limit: number,
+  ): Promise<AskTurnAuthors[]> {
+    let query = this.supabase
+      .from('ai_ask_conversation_turns')
+      .select('id, conversation_id, chapter_id, user_id, chat_author_ids')
+      .filter('chat_author_ids', 'neq', '{}')
+      .order('id', { ascending: true })
+      .limit(limit);
+    if (afterId !== null) query = query.gt('id', afterId);
+    const { data, error } = await query;
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? [];
+  }
+
+  async findTurn(id: string): Promise<AskConversationTurnRow | null> {
+    const { data, error } = await this.supabase
+      .from('ai_ask_conversation_turns')
+      .select(TURN_SELECT)
+      .eq('id', id)
+      .maybeSingle();
+    if (error) throw new SupabaseQueryError(error);
+    return data ?? null;
+  }
+
+  async deleteTurn(id: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_ask_conversation_turns')
+      .delete()
+      .eq('id', id);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
+  async replaceTurn(
+    id: string,
+    sealed: string,
+    chatAuthorIds: readonly string[],
+  ): Promise<void> {
+    const { error } = await this.supabase
+      .from('ai_ask_conversation_turns')
+      .update({ sealed, chat_author_ids: [...chatAuthorIds] })
+      .eq('id', id);
+    if (error) throw new SupabaseQueryError(error);
+  }
+}

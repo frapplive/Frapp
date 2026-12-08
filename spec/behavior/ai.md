@@ -473,6 +473,20 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
 - **The conversation is this sitting's.**
   It is held on the member's device, survives closing and reopening Ask, and is gone when the page reloads or the app restarts.
   The server keeps nothing between questions that it did not keep before ([Stored AI text](#stored-ai-text)): keeping conversations on the server waits on consent, privacy and store wording Paul has not approved yet.
+  _(Changed in #7363 by shawnatomklein-eng, 2026-12-08: Paul approved keeping chats on 2026-11-16 and their wording and keep period on 2026-11-22 (#4704); the server now keeps them, as the next point says. The screens that open and list them come in 3E4 and 3E8 (#6455); until a client asks to save, a conversation is still this sitting's.)_
+- **Chats are kept, for their member only (Ask History).**
+  A client that asks to save (`save_history`, or `conversation_id` for a chat it already has) has each turn kept on the server once it ends in an answer, "couldn't find that", a refusal or a card; a turn that failed or was unavailable is not kept, and a turn that could not be kept still reaches the member.
+  The first kept turn starts a chat, named from its question (on one line, cut at a word boundary to 60 characters; no model writes it), and the member can rename it (up to 80 characters).
+  The stream then carries a `conversation` event naming the chat just before `done` or `proposal`, so the next question is sent with its `conversation_id`.
+  A chat the member asks in that is no longer there (deleted on another device, or past its 90 days) is not an error: the turn starts a new chat.
+  A question asked from a channel is never kept: History is Ask's own ([Asking from a channel](#asking-from-a-channel)).
+  What is kept is the question and the answer as it was shown, with its source chips, its citations and the ids of any cards; not the report receipt, contact cards, card notes or the ask's id, which are live only.
+  A card is kept by its suggestion's id: reading the chat back shows the card as it now stands, or "No longer waiting" when it is gone.
+  Only the member sees their chats, on any device they sign in on: `GET /v1/ai/ask/conversations` lists theirs in this chapter, newest opened first, and `GET /v1/ai/ask/conversations/{id}` opens one, which restarts its 90 days.
+  `PATCH` renames one; `DELETE` deletes one, or, without an id, all of theirs in the chapter, and the two deletes work whether or not AI is on or the member still holds `ai:use`.
+  A chat goes 90 days after it was last opened or asked in, when the member deletes it, answers No on the AI sheet (every chat in every chapter), leaves the chapter or deletes their account ([Stored AI text](#stored-ai-text)).
+  The server does not yet read a kept chat back as `history`: the client still sends the earlier turns.
+  Built in #7363 and #7364 from Paul's picks on #4704 (2026-11-22) and his pick that a chapter's chats go when the member leaves it (2026-12-08).
 - **New conversation** in Ask's header clears the thread.
   Cards still waiting are not cancelled by it; they expire in a day like any other.
   It takes the answers drawn in channels with it, since they are turns of this conversation ([Asking from a channel](#asking-from-a-channel)).
@@ -1297,7 +1311,7 @@ Activity draws one card under Now (under the week card until #5779 replaced it w
 
 ## Stored AI text
 
-Frapp does not keep the text of prompts or answers, with five exceptions.
+Frapp does not keep the text of prompts or answers, with six exceptions.
 
 | Exception                                                          | What is kept                                                                            | Who reads it                                                                                                      | How long                                                      |
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -1306,6 +1320,7 @@ Frapp does not keep the text of prompts or answers, with five exceptions.
 | Suggested agenda items                                             | Each item the model suggested (a few words, and why), whether it was added or dismissed | The event's editors while it waits; after that only the prompt, as an example for meetings with the same audience | Until the event, or the minutes it was drawn from, is deleted |
 | What people change in a suggestion                                 | The member's question, the text the suggestion proposed and the text they saved         | The Frapp team, and Frapp Intelligence's later suggestions in the same chapter (below)                            | 90 days, encrypted                                            |
 | A member asks for more time on a task (#6096)                      | AI's valid-or-invalid and its note (up to 200 characters) on the request, beside the member's own reason | Officers who decide the request, in Activity                                                                       | With the request; deleted with the member's account |
+| A member's Ask chats (Ask History, #7363)                          | Each question, the answer as it was shown, and the chat's name                          | The member alone, in Ask; no route serves them to anyone else, and the Frapp team has no reader for them          | 90 days after the chat was last opened, encrypted             |
 
 - A suggested task from minutes sent with **Add to next meeting's agenda** (#5790) is decided, so it keeps no text; the item it became keeps its words, which are the posted action item (no model wrote them; [`meetings.md` § Suggested tasks](meetings.md#suggested-tasks)). A copy of the suggestion as it stood is kept for one day so Undo can put it back, then emptied by the hourly sweep.
 - **What people change in a suggestion is kept, so Frapp learns what it got wrong** (Paul, 2026-11-22: "we defo need to log what humans change when Frapp AI makes suggestions. that's how we learn what is good and not good").
@@ -1326,6 +1341,15 @@ Frapp does not keep the text of prompts or answers, with five exceptions.
   The weekly review turns the same record, codes only, into eval cases and prompt fixes for every chapter ([`ai-edits-review`](../../.claude/skills/ai-edits-review/SKILL.md)).
   The privacy page names it.
   Minutes drafts, Backwork's fill and other AI-filled forms are to write to the same record next.
+- **Ask History keeps a member's chats for them** (Paul, 2026-11-16 and 2026-11-22, #4704; built in #7363 and #7364).
+  The question, the answer as it was shown and the chat's name are sealed with the stored-text key, bound to the member; without the key nothing is kept, and there is no plaintext fallback.
+  A chat is deleted 90 days after it was last opened or asked in (reads stop serving it at that moment, and an hourly sweep deletes it), when the member deletes it, answers No on the AI sheet (every chat they have, in every chapter), leaves the chapter or deletes their account.
+  Unlike the diagnostics window it keeps answers that drew on chat, because only the member who was shown the answer reads it again.
+  Each kept answer remembers whose channel messages the model was given, cited or not, and is taken out when one of them stops sharing with AI ([Chat as a source](#chat-as-a-source)): at once on their No, and within the hour for any other change (a new sheet version, a deleted account, the chapter's chat switch turned off), by the same sweep.
+  The question stays; the answer's words, quotes and chat chips go, and the member reads "This answer used messages that are no longer available to Frapp." in its place.
+  The consent version did not move for it (Paul, 2026-11-16: storing text in Frapp is not a new provider or a new kind of data sent to one).
+  Meet Frapp Intelligence says "Your chats with Frapp are saved so you can come back to them. Only you can see them, and you can delete any chat at any time." (`FRAPP_AI_COPY.history`, drawn by the screen that first saves chats), and the privacy page names it.
+  [`docs/ops/ai-stored-text.md`](../../docs/ops/ai-stored-text.md) says why the team has no reader for it.
 - The diagnostics window exists for the beta only, and only on Ask.
   While it is on, Ask shows a line saying answers are being saved.
   It never covers meeting features, and it never keeps an answer that drew on chat.

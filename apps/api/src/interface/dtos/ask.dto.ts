@@ -120,7 +120,7 @@ export class AskRequestDto {
     type: [AskHistoryTurnDto],
     maxItems: ASK_HISTORY_MAX_TURNS,
     description:
-      'The conversation before this question, oldest first, so a follow-up is understood. The server keeps nothing between questions; the client holds the conversation and sends it.',
+      'The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history.',
   })
   @IsOptional()
   @IsArray()
@@ -164,6 +164,23 @@ export class AskRequestDto {
   @IsOptional()
   @IsIn(ASK_DOORS)
   door?: AskDoor;
+
+  @ApiPropertyOptional({
+    description:
+      'Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  save_history?: boolean;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The caller’s chat to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A chat that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.',
+  })
+  @IsOptional()
+  @IsUUID()
+  conversation_id?: string;
 
   @ApiPropertyOptional({
     type: AskFromDto,

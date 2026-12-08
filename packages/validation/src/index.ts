@@ -33,6 +33,8 @@ export * from "./ask-effort";
 export * from "./ask-entities";
 // Thumbs on an Ask answer and the taps under it (#4902).
 export * from "./ask-feedback";
+// Ask History (#7363): kept chats, their shapes and their words.
+export * from "./ask-history";
 // What Ask opens on: the day, a greeting, the first-open starter (#4904).
 export * from "./ask-greeting";
 // A Frapp Intelligence answer posted to a channel (#4713).

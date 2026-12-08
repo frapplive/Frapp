@@ -291,6 +291,9 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   // A thumbs or a tap on an Ask answer (#4902) whose trace is gone: past its
   // 90 days, or the member answered No on the AI sheet since it was drawn.
   "ai.ask.feedback.not_found",
+  // An Ask History chat (#7363) that is gone: deleted on another device,
+  // past its 90 days, or the member answered No on the AI sheet.
+  "ai.ask.conversation.not_found",
   // Start pressed away from the study zone, or on a zone an officer turned
   // off. The study screen says which.
   "study.outside_zone",

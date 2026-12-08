@@ -7,6 +7,7 @@ import {
 import { CHAPTER_AGENT_TOOLS } from '../../application/services/ask/agent/tools-chapter';
 import { CONVERSATION_AGENT_TOOLS } from '../../application/services/ask/agent/tools-conversations';
 import { AskDiagnosticsService } from '../../application/services/ask/ask-diagnostics.service';
+import { AskHistoryService } from '../../application/services/ask/ask-history.service';
 import {
   ASK_TOOLS,
   type AskTool,
@@ -19,17 +20,24 @@ import { AskService } from '../../application/services/ask/ask.service';
 import { AskDictationService } from '../../application/services/ask/ask-dictation.service';
 import { ChapterAuditLogService } from '../../application/services/chapter-audit-log.service';
 import { AskDiagnosticsSweepService } from '../../application/workers/ask-diagnostics-sweep.service';
+import { AskHistorySweepService } from '../../application/workers/ask-history-sweep.service';
 import {
   AskController,
   AskDiagnosticsStopController,
 } from '../../interface/controllers/ask.controller';
+import {
+  AskHistoryController,
+  AskHistoryDeleteController,
+} from '../../interface/controllers/ask-history.controller';
 import { AiEnabledGuard } from '../../interface/guards/ai-enabled.guard';
 import { SupabaseAskDiagnosticsRepository } from '../../infrastructure/supabase/repositories/supabase-ask-diagnostics.repository';
+import { SupabaseAskHistoryRepository } from '../../infrastructure/supabase/repositories/supabase-ask-history.repository';
 import { SupabaseChapterAuditLogRepository } from '../../infrastructure/supabase/repositories/supabase-chapter-audit-log.repository';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositories/supabase-role.repository';
 import { SupabaseUserRepository } from '../../infrastructure/supabase/repositories/supabase-user.repository';
 import { ASK_DIAGNOSTICS_REPOSITORY } from '#domain/repositories/ask-diagnostics.repository.interface';
+import { ASK_HISTORY_REPOSITORY } from '#domain/repositories/ask-history.repository.interface';
 import { CHAPTER_AUDIT_LOG_REPOSITORY } from '#domain/repositories/chapter-audit-log.repository.interface';
 import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interface';
 import { ROLE_REPOSITORY } from '#domain/repositories/role.repository.interface';
@@ -91,7 +99,13 @@ import { TaskModule } from '../task/task.module';
     ChapterAgentToolsModule,
     AskObserveModule,
   ],
-  controllers: [AskController, AskDiagnosticsStopController],
+  controllers: [
+    AskController,
+    AskDiagnosticsStopController,
+    // Ask History (#7363): a member's kept chats.
+    AskHistoryController,
+    AskHistoryDeleteController,
+  ],
   providers: [
     AskService,
     AskFromService,
@@ -99,6 +113,8 @@ import { TaskModule } from '../task/task.module';
     AskSuggestionsService,
     AskDiagnosticsService,
     AskDiagnosticsSweepService,
+    AskHistoryService,
+    AskHistorySweepService,
     // Dictation's cleanup (#5276): the gateway alone, nothing stored.
     AskDictationService,
     AiEnabledGuard,
@@ -122,6 +138,7 @@ import { TaskModule } from '../task/task.module';
       provide: ASK_DIAGNOSTICS_REPOSITORY,
       useClass: SupabaseAskDiagnosticsRepository,
     },
+    { provide: ASK_HISTORY_REPOSITORY, useClass: SupabaseAskHistoryRepository },
     // The window is the president's to start and stop, and both are audited.
     { provide: ROLE_REPOSITORY, useClass: SupabaseRoleRepository },
     { provide: USER_REPOSITORY, useClass: SupabaseUserRepository },
