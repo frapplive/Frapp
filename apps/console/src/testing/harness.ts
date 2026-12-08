@@ -229,9 +229,9 @@ export interface Browser {
 }
 
 export async function start(
-  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sentrySource?: AppOptions["sentrySource"]; connectionKey?: AppOptions["connectionKey"]; connectionsChanged?: AppOptions["connectionsChanged"]; fetchFor?: (url: URL, init?: RequestInit) => Response | null; keptMs?: number; savedState?: boolean; github?: AppOptions["github"]; timings?: AppOptions["timings"]; web?: AppOptions["web"]; runQueue?: AppOptions["runQueue"] } = {},
+  overrides: Partial<ConsoleConfig> & { db?: Db; now?: () => Date; backups?: boolean; copy?: AppOptions["copy"]; copyBlocked?: AppOptions["copyBlocked"]; githubState?: AppOptions["githubState"]; fire?: AppOptions["fire"]; startKey?: AppOptions["startKey"]; live?: AppOptions["live"]; manager?: AppOptions["manager"]; sentry?: AppOptions["sentry"]; sentryBlocked?: AppOptions["sentryBlocked"]; sentrySource?: AppOptions["sentrySource"]; vercelSource?: AppOptions["vercelSource"]; connectionKey?: AppOptions["connectionKey"]; connectionsChanged?: AppOptions["connectionsChanged"]; fetchFor?: (url: URL, init?: RequestInit) => Response | null; keptMs?: number; savedState?: boolean; github?: AppOptions["github"]; timings?: AppOptions["timings"]; web?: AppOptions["web"]; runQueue?: AppOptions["runQueue"] } = {},
 ): Promise<Running> {
-  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sentrySource, connectionKey, connectionsChanged, fetchFor, keptMs = 0, savedState = false, github, timings, web = WEB, runQueue, ...configOverrides } = overrides;
+  const { db: givenDb, now, backups = false, copy, copyBlocked, githubState, fire, startKey, live, manager, sentry, sentryBlocked, sentrySource, vercelSource, connectionKey, connectionsChanged, fetchFor, keptMs = 0, savedState = false, github, timings, web = WEB, runQueue, ...configOverrides } = overrides;
   const db = givenDb ?? (await testDatabase());
   const providers = fakeProviders(fetchFor);
   const logs: string[] = [];
@@ -270,6 +270,7 @@ export async function start(
       ...(sentry ? { sentry } : {}),
       ...(sentryBlocked ? { sentryBlocked } : {}),
       ...(sentrySource ? { sentrySource } : {}),
+      ...(vercelSource ? { vercelSource } : {}),
       ...(connectionKey ? { connectionKey } : {}),
       ...(connectionsChanged ? { connectionsChanged } : {}),
       ...(github ? { github } : {}),

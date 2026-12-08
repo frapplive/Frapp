@@ -1,23 +1,25 @@
 import { afterEach, describe, expect, it } from "vitest";
 
-import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, type ConnectionInput } from "./connections.js";
+import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, vercelLookup, type ConnectionInput } from "./connections.js";
 import type { Db } from "./db.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
-import type { HealthData } from "../web/routes.js";
+import type { HealthData, SpeedData } from "../web/routes.js";
 
 /** Made-up keys in the providers' shapes, built here so the repository's secret scan does not take them for real ones. */
 const SENTRY_KEY = "c0ffee42".repeat(8);
 const SENTRY_SECRET = "5ec2e7aa".repeat(8);
 const POSTHOG_KEY = `phx_${"Zq7".repeat(14)}`;
+const VERCEL_KEY = `vtest${"Kq9".repeat(8)}`;
+const VERCEL_QUERY = "https://api.vercel.com/v2/observability/query?teamId=team_j9XLIANou5EpvALrr4bM9Nee";
 const KEY = connectionKey("a private key for tests");
 const NOON = new Date("2026-12-06T17:00:00Z");
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const ALL_PROJECTS = [{ slug: "frapp-api" }, { slug: "frapp-web" }, { slug: "frapp-mobile" }];
 
-/** Sentry and PostHog as the console calls them: a key is good when it is the one given here. */
-function providers(answers: { sentry?: (key: string) => Response; posthog?: (key: string) => Response } = {}) {
-  const calls: { url: string; auth: string; redirect: RequestRedirect | undefined }[] = [];
+/** Sentry, PostHog and Vercel as the console calls them: a key is good when it is the one given here. */
+function providers(answers: { sentry?: (key: string) => Response; posthog?: (key: string) => Response; vercel?: (key: string) => Response } = {}) {
+  const calls: { url: string; auth: string; redirect: RequestRedirect | undefined; method?: string; body?: string }[] = [];
   const answer = (url: URL, init?: RequestInit): Response | null => {
     const auth = new Headers(init?.headers).get("authorization") ?? "";
     const key = auth.replace(/^Bearer /, "");
@@ -28,6 +30,10 @@ function providers(answers: { sentry?: (key: string) => Response; posthog?: (key
     if (url.pathname === "/api/projects/" && (url.hostname === "us.posthog.com" || url.hostname === "eu.posthog.com")) {
       calls.push({ url: url.href, auth, redirect: init?.redirect });
       return answers.posthog ? answers.posthog(key) : key === POSTHOG_KEY ? json(200, { results: [{ id: 1, name: "Frapp" }] }) : json(401, { detail: "Invalid key" });
+    }
+    if (url.href === VERCEL_QUERY && init?.method === "POST") {
+      calls.push({ url: url.href, auth, redirect: init.redirect, method: init.method, body: String(init.body) });
+      return answers.vercel ? answers.vercel(key) : key === VERCEL_KEY ? json(200, { data: [], summary: [] }) : json(403, { error: { code: "forbidden" } });
     }
     return null;
   };
@@ -62,6 +68,32 @@ describe("a provider key", () => {
     expect(() => checkInput("posthog", { key: SENTRY_KEY, extra: null, host: "us.posthog.com" })).toThrow(/phx_/);
     expect(() => checkInput("posthog", { key: POSTHOG_KEY, extra: null, host: null })).toThrow(/region/);
     expect(checkInput("posthog", { key: ` ${POSTHOG_KEY} `, extra: "ignored", host: "eu.posthog.com" })).toEqual({ key: POSTHOG_KEY, extra: null, host: "eu.posthog.com" });
+  });
+
+  it("takes a Vercel token loosely, with no client secret and no region", () => {
+    expect(checkInput("vercel", { key: ` ${VERCEL_KEY} `, extra: "ignored", host: "us.posthog.com" })).toEqual({ key: VERCEL_KEY, extra: null, host: null });
+    expect(() => checkInput("vercel", { key: "too short", extra: null, host: null })).toThrow(/not a Vercel token/);
+    expect(() => checkInput("vercel", { key: `${VERCEL_KEY} more`, extra: null, host: null })).toThrow(NotConnected);
+  });
+
+  it("tests a Vercel token with the speed reader's own query, to api.vercel.com alone", async () => {
+    const { calls, fetchImpl } = providers();
+    expect(await testCall("vercel", { key: VERCEL_KEY, extra: null, host: null }, fetchImpl, NOON)).toEqual({ ok: true, found: "Reads frapp-web" });
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({ url: VERCEL_QUERY, auth: `Bearer ${VERCEL_KEY}`, redirect: "error", method: "POST" });
+    expect(JSON.parse(calls[0]?.body ?? "{}")).toMatchObject({ metric: "vercel.function_invocation.count", aggregation: "sum", filter: "request_hostname eq 'app.frapp.live'", scope: { projectIds: ["prj_xkn32taKrJCgYRZoN6pZRfGfPT9T"] } });
+
+    const vercel = { key: `${"x".repeat(23)}1`, extra: null, host: null };
+    expect(await testCall("vercel", vercel, fetchImpl)).toEqual({ ok: false, reason: "Vercel refused the token (HTTP 403). Make it again with its scope set to the Frapp team." });
+    expect(await testCall("vercel", vercel, providers({ vercel: () => json(401, {}) }).fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/Vercel did not take the key \(HTTP 401\)/) });
+    expect(await testCall("vercel", vercel, providers({ vercel: () => json(200, { error: "x" }) }).fetchImpl)).toEqual({ ok: false, reason: expect.stringMatching(/answer had no rows/) });
+    const redirected = (async () => {
+      throw new TypeError("fetch failed: redirect mode is set to error");
+    }) as unknown as typeof fetch;
+    const refused = await testCall("vercel", vercel, redirected);
+    expect(refused).toEqual({ ok: false, reason: expect.stringMatching(/Vercel could not be reached/) });
+    // No reason ever carries the token.
+    for (const tested of [refused]) expect(JSON.stringify(tested)).not.toContain(vercel.key);
   });
 
   it("is tested with one read call that follows no redirect", async () => {
@@ -145,6 +177,33 @@ describe("a provider key", () => {
     expect(await sentryLookup(connections, down, "infisical")).toEqual({ keep: true, blocked: expect.stringMatching(/HTTP 403/) });
   });
 
+  it("is the Vercel token speed reads with before Infisical's VERCEL_READ_TOKEN, sealed to Vercel alone", async () => {
+    const db = await database();
+    const connections = createConnections({ db, key: () => KEY, fetchImpl: providers().fetchImpl, now: () => NOON });
+    const fallback = async () => "from-infisical";
+    const down = async (): Promise<never> => {
+      throw new Error("Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN in console-test.");
+    };
+    expect(await vercelLookup(connections, fallback, null)).toEqual({ use: "from-infisical", source: "infisical" });
+    expect(await vercelLookup(connections, async () => null, "infisical")).toEqual({ stop: true, blocked: null });
+
+    expect(await connections.connect(OWNER_ACTOR, "vercel", { key: VERCEL_KEY, extra: null, host: null })).toEqual({ ok: true, found: "Reads frapp-web", hint: VERCEL_KEY.slice(-4) });
+    expect(await vercelLookup(connections, fallback, "infisical")).toEqual({ use: VERCEL_KEY, source: "console" });
+    expect(await vercelLookup(connections, down, "console")).toEqual({ use: VERCEL_KEY, source: "console" });
+
+    // Sealed to Vercel: moved to Sentry's row it does not open.
+    await db.query("update console.provider_keys set provider = 'sentry' where provider = 'vercel'");
+    expect(await connections.read("sentry")).toBeNull();
+    await db.query("update console.provider_keys set provider = 'vercel' where provider = 'sentry'");
+    expect(await connections.read("vercel")).toEqual({ key: VERCEL_KEY, extra: null, host: null });
+
+    // Disconnected: Infisical's again; when Infisical can't be read, a reader on the removed token stops, one on Infisical's keeps it.
+    await connections.remove("vercel");
+    expect(await vercelLookup(connections, fallback, "console")).toEqual({ use: "from-infisical", source: "infisical" });
+    expect(await vercelLookup(connections, down, "console")).toEqual({ stop: true, blocked: expect.stringMatching(/HTTP 403/) });
+    expect(await vercelLookup(connections, down, "infisical")).toEqual({ keep: true, blocked: expect.stringMatching(/HTTP 403/) });
+  });
+
   it("reads as waiting, not unreadable, while the console holds no key to open it with", async () => {
     const db = await database();
     let key: Buffer | null = KEY;
@@ -167,18 +226,23 @@ describe("a provider key", () => {
 
 const OWNER_ACTOR = { githubId: OWNER.id, login: OWNER.login };
 
-async function console_(options: { key?: Buffer | null; source?: "console" | "infisical" } = {}) {
+async function console_(options: { key?: Buffer | null; source?: "console" | "infisical"; vercelSource?: "console" | "infisical" } = {}) {
   const db = await database();
   const fake = providers();
   let changed = 0;
+  const providersChanged: string[] = [];
   running = await start({
     db,
     now: () => NOON,
     allowlist: [OWNER, STRANGER],
     connectionKey: () => (options.key === undefined ? KEY : options.key),
-    connectionsChanged: () => (changed += 1),
+    connectionsChanged: (provider) => {
+      changed += 1;
+      providersChanged.push(provider);
+    },
     fetchFor: fake.answer,
     ...(options.source ? { sentrySource: () => options.source ?? null } : {}),
+    ...(options.vercelSource ? { vercelSource: () => options.vercelSource ?? null } : {}),
   });
   const as = async (account: { id: number; login: string }) => {
     const browser = running!.browser();
@@ -199,7 +263,7 @@ async function console_(options: { key?: Buffer | null; source?: "console" | "in
       formOnce,
     };
   };
-  return { db, fake, as, changed: () => changed };
+  return { db, fake, as, changed: () => changed, providersChanged };
 }
 
 /** Overview's lines as "label value presses" text, from a read of /health.json (#7183: Health's lines are data). */
@@ -300,6 +364,74 @@ describe("connecting from Health", () => {
     const health = await (await as(OWNER)).page("/health.json");
     expect(linesOf(health.html)).toMatch(/Sentry key From Infisical Connect here/);
     expect(linesOf(health.html)).toMatch(/PostHog Not connected Connect/);
+  });
+
+  it("connects Vercel in three steps, from the Speed data line's press, and disconnects it", async () => {
+    const { db, fake, as, changed, providersChanged } = await console_();
+    const owner = await as(OWNER);
+    // No pass has read yet; once one finds no token, the Speed data line offers the owner Connect Vercel.
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'staging', $1, true, null)", [NOON]);
+    const before = await owner.page("/health.json");
+    expect(linesOf(before.html)).toMatch(/Vercel key Not connected Connect/);
+    expect(linesOf(before.html)).toMatch(/Speed data API \(Sentry\) read just now · Web \(Vercel\) not reading: VERCEL_READ_TOKEN not stored Connect Vercel/);
+    expect(before.html).toContain('"href":"/health/connect?provider=vercel&step=1"');
+    // Anyone else reads the line with nothing to press.
+    const theirs = await (await as(STRANGER)).page("/health.json");
+    expect(theirs.html).not.toContain("provider=vercel");
+
+    const first = await owner.page("/health/connect?provider=vercel&step=1");
+    expect(first.text).toMatch(/Make a key in Vercel/);
+    expect(first.text).toMatch(/Press Create Token Name it Frapp console speed Scope to give it Team: Frapp/);
+    expect(first.text).toMatch(/can't be made read only/);
+    expect(first.html).toContain('href="https://vercel.com/account/settings/tokens" target="_blank"');
+    const paste = await owner.page("/health/connect?provider=vercel&step=2");
+    expect(paste.text).toMatch(/Token/);
+    expect(paste.html).not.toContain('name="host"');
+
+    const wrong = `${"x".repeat(23)}1`;
+    const refused = await owner.post("/health/connect", { provider: "vercel", key: wrong });
+    expect(refused.status).toBe(400);
+    expect(refused.text).toMatch(/Vercel refused the token \(HTTP 403\)/);
+    expect(refused.html).not.toContain(wrong);
+    const kept = await owner.post("/health/connect", { provider: "vercel", key: VERCEL_KEY });
+    expect(kept.location).toMatch(/^\/health\/connect\?provider=vercel&step=3/);
+    expect(changed()).toBe(1);
+    const tested = await owner.page(kept.location ?? "");
+    expect(tested.text).toMatch(new RegExp(`Test it Vercel Key …${VERCEL_KEY.slice(-4)}, tested just now`));
+    expect(tested.text).toMatch(/Speed data reads web speed with it within a minute/);
+    expect(fake.calls.every((call) => call.url === VERCEL_QUERY && call.redirect === "error")).toBe(true);
+    const health = await owner.page("/health.json");
+    expect(linesOf(health.html)).toMatch(new RegExp(`Vercel key Connected in the console: Key …${VERCEL_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
+
+    const asked = await owner.page("/health/disconnect?provider=vercel");
+    expect(asked.text).toMatch(/VERCEL_READ_TOKEN from Infisical, if one is stored, and otherwise web speed stops reading/);
+    await owner.post("/health/disconnect", { provider: "vercel" });
+    expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
+    expect(changed()).toBe(2);
+    // Told which provider changed: only Vercel's starts a speed pass at once (main.ts).
+    expect(providersChanged).toEqual(["vercel", "vercel"]);
+    for (const text of [first.html, paste.html, refused.html, tested.html, health.html, asked.html, ...running!.logs]) expect(text).not.toContain(VERCEL_KEY);
+  });
+
+  it("offers Connect Vercel on Speed's Web view to the owner alone, with reads kept, so no one is served the owner's press", async () => {
+    const db = await database();
+    running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], connectionKey: () => KEY, fetchFor: providers().answer, keptMs: 60_000 });
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored')", [NOON]);
+    const read = async (account: { id: number; login: string }) => {
+      const browser = running!.browser();
+      await browser.signIn(account);
+      return (await (await browser.get("/health/speed.json?source=web&env=staging")).json()) as SpeedData;
+    };
+    expect((await read(OWNER)).emptyAction).toEqual({ label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false });
+    // Read after the owner's answer was kept: theirs has the words and no press.
+    const theirs = await read(STRANGER);
+    expect(theirs.empty).toBe("Not reading: VERCEL_READ_TOKEN not stored.");
+    expect(theirs.emptyAction).toBeNull();
+  });
+
+  it("says when web speed reads with Infisical's VERCEL_READ_TOKEN, and offers to connect a token here", async () => {
+    const { as } = await console_({ vercelSource: "infisical" });
+    expect(linesOf((await (await as(OWNER)).page("/health.json")).html)).toMatch(/Vercel key From Infisical Connect here/);
   });
 
   it("refuses anyone but the owner, and keeps nothing", async () => {
