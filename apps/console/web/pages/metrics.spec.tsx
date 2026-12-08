@@ -53,7 +53,7 @@ describe("the Metrics page", () => {
   it("draws the funnel and the usage chart, with the period and the account as filters", async () => {
     const { container } = opened();
     expect(await screen.findByRole("group", { name: "Plans, followed to their end" })).toBeTruthy();
-    expect([...container.querySelectorAll("text.fv")].map((text) => text.textContent)).toEqual(["5", "4", "4", "4", "2"]);
+    expect([...container.querySelectorAll("text.fv")].map((text) => text.textContent)).toEqual(["5", "4 · 80%", "4 · 100%", "4 · 100%", "2 · 50%"]);
     expect(screen.getByRole("navigation", { name: "Period" }).textContent).toBe("7 days14 days30 days");
     expect(screen.getByRole("link", { name: "14 days" }).getAttribute("aria-current")).toBe("page");
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("");
