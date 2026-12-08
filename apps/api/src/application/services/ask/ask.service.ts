@@ -233,6 +233,14 @@ export interface AskInput {
    * (`AskConversationService`). Left out, the answer goes straight on.
    */
   mayGoOn?: () => Promise<boolean>;
+  /**
+   * Told, when an answer is settled and before `done` is sent, whose channel
+   * messages were among the sources the model was given, cited or not. Ask
+   * History keeps these ids beside a saved turn so the answer can be taken
+   * out when one of them stops sharing with AI (#7364). Not told for a turn
+   * that ends unavailable or in a card.
+   */
+  onChatAuthors?: (authorIds: readonly string[]) => void;
 }
 
 /**
@@ -1414,6 +1422,11 @@ export class AskService {
     run: AskRun,
     now: Date,
   ): Promise<boolean> {
+    // Every answer that is shown passes here, so Ask History hears from here
+    // whose messages it read (`AskInput.onChatAuthors`).
+    input.onChatAuthors?.([
+      ...new Set(entries.flatMap((entry) => entry.authorIds)),
+    ]);
     if (!input.savedNoticeShown) return false;
     if (answer.status === 'unavailable') return false;
     if (entries.some((entry) => entry.chat)) return false;

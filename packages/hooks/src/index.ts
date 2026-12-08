@@ -123,6 +123,8 @@ export * from "./use-ask";
 export * from "./use-ask-cards";
 export * from "./use-ask-dictation";
 export * from "./use-ask-feedback";
+// Ask History (#7363): the member's kept chats.
+export * from "./use-ask-history";
 export * from "./use-ask-post";
 export * from "./use-attendance";
 export * from "./use-backwork";
