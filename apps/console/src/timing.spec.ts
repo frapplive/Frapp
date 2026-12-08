@@ -533,7 +533,7 @@ describe("what #6947 changed", () => {
       keptMs: 60_000,
       live,
     });
-    const queries = async () => timingOf(await browser.get("/playbook")).queries;
+    const queries = async () => timingOf(await browser.get("/settings")).queries;
     // The first load warms what is kept a while besides; a change then drops the sidebar for the load measured.
     await queries();
     announce(live, ["agents"]);

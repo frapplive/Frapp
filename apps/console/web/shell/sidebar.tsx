@@ -4,6 +4,7 @@ import { useLocation } from "react-router";
 
 import { leave, postForm } from "../api.js";
 import { Count } from "../kit/count.js";
+import { Face } from "../kit/face.js";
 import { Icon, type IconName } from "../kit/icon.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
@@ -24,10 +25,11 @@ const PLACES: readonly { title: string; to: string; icon: IconName; count?: (she
 ];
 
 /** The pages in the user's menu, in its order. */
-const MENU: readonly { title: string; to: string; icon: IconName }[] = [
+const MENU: readonly { title: string; to: string; icon: IconName; under?: boolean }[] = [
   { title: "Settings", to: "/settings", icon: "settings" },
   { title: "MCP gateway", to: "/settings/gateway", icon: "gateway" },
-  { title: "Playbook", to: "/playbook", icon: "playbook" },
+  // Marked on a lesson, New lesson and Rewrite too: they are the Playbook's.
+  { title: "Playbook", to: "/playbook", icon: "playbook", under: true },
 ];
 
 /** The session ends on the server, then the browser goes to sign in. False when the server did not end it: the person is still signed in and is told so. */
@@ -40,17 +42,6 @@ async function signOut(): Promise<boolean> {
   }
   leave.to("/");
   return true;
-}
-
-/** The same face colour for the same name every time, with its first letter (the server pages' `face`). */
-function Face({ name }: { name: string }) {
-  let sum = 0;
-  for (const character of name) sum = (sum + character.charCodeAt(0)) % 6;
-  return (
-    <span className={`av c${sum + 1}`} aria-hidden="true">
-      {[...name].slice(0, 1).join("").toUpperCase()}
-    </span>
-  );
 }
 
 export function Sidebar() {
@@ -123,7 +114,7 @@ export function Sidebar() {
             </summary>
             <div className="pop">
               {MENU.map((item) => (
-                <Link key={item.to} to={item.to} className="mi">
+                <Link key={item.to} to={item.to} className="mi" current={pathname === item.to || (item.under === true && pathname.startsWith(`${item.to}/`))}>
                   <Icon name={item.icon} />
                   {item.title}
                 </Link>

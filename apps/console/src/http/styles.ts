@@ -1,6 +1,5 @@
 import { CHART_STYLES } from "./charts.js";
 import { USAGE_STYLES } from "./usage-pages.js";
-import { PLAYBOOK_STYLES } from "./playbook-styles.js";
 import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
 
 /**
@@ -158,6 +157,8 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .note{font-size:13px;color:var(--mut2);padding:0 4px}
 
 .chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:600;white-space:nowrap;flex:none;color:var(--mut)}
+/* An address or a number drawn as a chip: the MCP gateway page's address (agent-pages.ts) and a call's number (call-pages.ts). */
+.chip.mono{font-family:var(--mono);font-weight:500}
 .chip.bad{color:var(--bad);border-color:rgba(255,156,156,.4)}
 .chip.on{border-color:var(--acc-bd);background:var(--acc-bg);color:var(--acc)}
 a.chip,button.chip{background:none;cursor:pointer}
@@ -257,6 +258,8 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .r[hidden]{display:none}
 .r .k{width:104px;flex:none}
 .r .lb{flex:none}
+/* A label in a filter form, such as the call log's (call-pages.ts): the group's gap is its spacing. */
+form.fg .lb{margin-bottom:0}
 .r .va{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere;padding:4px 0}
 .r .stack2{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cmf{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
@@ -430,4 +433,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 }
 `;
 
-export const STYLES = BASE + PLAYBOOK_STYLES + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";

@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
-import { IssuesButtons, IssuesTab, useFilterPanel } from "./issues-tab.js";
+import { useFilterPanel } from "../kit/filter-panel.js";
+import { IssuesButtons, IssuesTab } from "./issues-tab.js";
 import { postForm } from "../api.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { PageHeader } from "../kit/page-header.js";

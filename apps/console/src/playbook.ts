@@ -20,6 +20,7 @@ import type { Db } from "./db.js";
 import { clean, NotAllowed, NotValid } from "./github-act.js";
 import { holdsSecret } from "./secret-shapes.js";
 import { containing } from "./work.js";
+import { PLAYBOOK_SHELVES, type PlaybookShelf } from "../web/routes.js";
 
 // ── What a lesson is ─────────────────────────────────────────────────────────
 
@@ -306,9 +307,9 @@ export async function verdicts(db: Db, id: number, limit = 50): Promise<Verdict[
   return rows.map((row) => ({ held: row.held, why: row.why, login: row.github_login, label: row.label, issue: row.issue, at: new Date(row.at) }));
 }
 
-/** Which lessons a list shows. */
-export type Shelf = "in_use" | "ready" | "in_repo" | "retired";
-export const SHELVES: readonly Shelf[] = ["in_use", "ready", "in_repo", "retired"];
+/** Which lessons a list shows: the Playbook's tabs (web/routes.ts names them for the page). */
+export type Shelf = PlaybookShelf;
+export const SHELVES: readonly Shelf[] = PLAYBOOK_SHELVES;
 
 const SHELF_SQL: Record<Shelf, string> = {
   in_use: "c.retired_at is null and c.graduated_at is null",

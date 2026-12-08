@@ -11,7 +11,6 @@ import { ADDRESS_PATH, REMOVE_PATH } from "./http/start-pages.js";
 import { LIMIT_CLEAR_PATH, LIMIT_PATH } from "./http/usage-pages.js";
 import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
 import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
-import { addLesson } from "./playbook.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
@@ -147,7 +146,7 @@ describe("a form's one-time value", () => {
   });
 });
 
-/** A console with everything a person can press: issues on GitHub, an account that can be started, a plan's card, a gap, a lesson, an agent, a connection and a new error. */
+/** A console with everything a person can press: issues on GitHub, an account that can be started, a plan's card, a gap, an agent, a connection and a new error. */
 async function desk() {
   const items: Stored[] = [issue(1), issue(2, { labelled: ["P2"] }), issue(3, { labelled: ["triage", "P2"] }), issue(4, { labelled: ["P2"] }), issue(5, { title: "Pull 5", pull_request: { merged_at: null }, user: { login: OWNER.login } })];
   const db = await testDatabase();
@@ -187,7 +186,6 @@ async function desk() {
   const card = { question: "Build the plan for #4?", options: [{ label: "Build it", effect: "Starts the build.", recommended: true, builds: true }, { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false }], reason: "" };
   await starts.planPosted(4, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" }, card);
   const { gap } = await reportGap(db, { githubId: OWNER.id, login: OWNER.login, label: "Account A" }, { kind: "connector", what: "Sentry", neededFor: "reading errors", couldGoOn: true, issue: 1 }, NOON);
-  const { id: lesson } = await addLesson(db, { githubId: OWNER.id, login: OWNER.login }, { whatHappened: "A thing happened.", doNext: "Do the other thing." }, NOON);
   await db.query(
     "insert into console.sentry_errors (sentry_id, short_id, title, project, level, status, first_seen, last_seen, events, users, web_url, seen_new_at, updated_at) values ('4242', 'CONSOLE-1', 'TypeError: x is undefined', 'console', 'error', 'unresolved', $1, $1, 3, 1, 'https://frapp-live.sentry.io/issues/4242/', $1, $1)",
     [NOON],
@@ -209,7 +207,7 @@ async function desk() {
     const html = await response.text();
     return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
   };
-  return { db, github, browser, post, fired, gap: gap.id, lesson, connection, waiting, csrf };
+  return { db, github, browser, post, fired, gap: gap.id, connection, waiting, csrf };
 }
 
 /** The code a location carries, and whether the frame knows it. */
@@ -221,7 +219,7 @@ describe("every POST route a person presses", () => {
    * Each route, in an order that leaves the next one something to do, with the
    * code its redirect carries. Sign out is left out: it lands on the sign-in page.
    */
-  const ROUTES = (ids: { gap: number; lesson: number; connection: number; waiting: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
+  const ROUTES = (ids: { gap: number; connection: number; waiting: number }): { name: string; path: string; form: Record<string, string>; code: NoticeCode }[] => [
     { name: "file an issue", path: "/issues/new", form: { title: "A new one", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" }, code: "filed" },
     { name: "comment", path: "/issues/1/comment", form: { text: "Seen." }, code: "commented" },
     { name: "set the priority", path: "/issues/1/priority", form: { priority: "P1" }, code: "priority_set" },
@@ -241,12 +239,6 @@ describe("every POST route a person presses", () => {
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
-    { name: "add a lesson", path: "/playbook/new", form: { whatHappened: "Something.", doNext: "Something else next time.", area: "", tool: "", issue: "" }, code: "lesson_added" },
-    { name: "rewrite a lesson", path: `/playbook/${ids.lesson}/edit`, form: { whatHappened: "A thing happened.", doNext: "Do the other thing, again.", area: "", tool: "", issue: "" }, code: "lesson_saved" },
-    { name: "mark a lesson moved", path: `/playbook/${ids.lesson}/moved`, form: { where: "AGENTS.md" }, code: "lesson_moved" },
-    { name: "mark it not moved", path: `/playbook/${ids.lesson}/not-moved`, form: {}, code: "lesson_not_moved" },
-    { name: "retire a lesson", path: `/playbook/${ids.lesson}/retire`, form: {}, code: "lesson_retired" },
-    { name: "bring it back", path: `/playbook/${ids.lesson}/bring-back`, form: {}, code: "lesson_back" },
     { name: "remove a start address", path: REMOVE_PATH, form: { label: "Account A", typed: "Account A" }, code: "address_removed" },
     { name: "end a connection", path: `/settings/connections/${ids.connection}/end`, form: {}, code: "connection_ended" },
   ];
@@ -348,20 +340,13 @@ describe("the same press received twice", () => {
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
   }, 30_000);
 
-  it("keeps one message to an agent, and one lesson", async () => {
-    const { post, db, browser, csrf } = await desk();
+  it("keeps one message to an agent (one lesson: playbook.spec.ts)", async () => {
+    const { db, browser, csrf } = await desk();
     // An agent's page asks in JSON (#7402): the repeat is told the first was sent, and sends nothing.
     const message = newOnce();
     const asJson = () => browser.post(`/agents/${AGENT}/message`, { csrf, once: message, text: "Look at #1." }, { Origin: running?.origin ?? "", Accept: "application/json" });
     expect([(await asJson()).status, await (await asJson()).json()]).toEqual([201, { again: true, href: `/agents/${AGENT}#talk` }]);
-    const value = newOnce();
-    const form = { whatHappened: "Once.", doNext: "Only once.", area: "", tool: "", issue: "" };
-    await post("/playbook/new", form, value);
-    const second = await post("/playbook/new", form, value);
-    expect(second.status).toBe(303);
-    expect(second.location).toContain("again=1");
     expect((await db.query("select count(*)::int as n from console.agent_messages")).rows).toEqual([{ n: 1 }]);
-    expect((await db.query("select count(*)::int as n from console.lessons")).rows).toEqual([{ n: 2 }]);
   });
 
   it("ends in the same state for close, reopen, priority, backlog, the limit, the gap and the stall settings", async () => {

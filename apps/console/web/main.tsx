@@ -21,6 +21,7 @@ import "./styles/roadmap.css";
 import "./styles/issues.css";
 import "./styles/pulls.css";
 import "./styles/agents.css";
+import "./styles/playbook.css";
 
 const root = document.getElementById(APP_ROOT_ID);
 if (root) {

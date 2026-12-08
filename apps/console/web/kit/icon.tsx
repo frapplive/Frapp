@@ -1,4 +1,4 @@
-/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings, six dots for a row's grip, three stacked dots for a row's ⋮ menu, and an arrow for a plan's before → after). */
+/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings, six dots for a row's grip, three stacked dots for a row's ⋮ menu, an arrow for a plan's before → after, and Back, New and Filter for the Playbook). */
 const ICONS = {
   mark: "M6 8l4 4-4 4M13 16h5",
   find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
@@ -17,6 +17,9 @@ const ICONS = {
   grip: "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01",
   out: "M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5",
   arrow: "M5 12h14M13 6l6 6-6 6",
+  back: "M15 5l-7 7 7 7",
+  plus: "M12 5v14M5 12h14",
+  filter: "M4 6h16M7 12h10M10 18h4",
 } as const;
 
 export type IconName = keyof typeof ICONS;

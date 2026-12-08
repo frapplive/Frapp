@@ -24,13 +24,14 @@ import {
   WHY_MOST,
   type Lesson,
 } from "./playbook.js";
+import { lessonHref } from "../web/routes.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 
 const NO_SECRETS = "Never put a token, a key, a password or anyone's private details in it: say where a secret is kept, by name.";
 const ISSUE = { type: "integer", description: "The issue or pull request this came from. The one you checked in on when left out.", min: 1, optional: true } as const;
 const LESSON = { type: "integer", description: "The lesson's number, as find_lessons or check_in gave it.", min: 1 } as const;
 
-const pageOf = (context: ToolContext, id: number) => `${context.publicUrl}/playbook/${id}`;
+const pageOf = (context: ToolContext, id: number) => `${context.publicUrl}${lessonHref(id)}`;
 const out = (context: ToolContext, one: Lesson) => ({ ...lessonOut(one), console_url: pageOf(context, one.id) });
 
 /** The agent as the playbook records it: its connection is what it is known by, since a session is new at every reconnect. */

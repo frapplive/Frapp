@@ -79,12 +79,12 @@ describe("a route that has moved to React", () => {
 
   it("leaves a route not moved yet to the server's own page", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/playbook", "/settings"]) {
+    for (const path of ["/settings"]) {
       const html = await (await browser.get(path)).text();
       expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
     }
     // The old pages' Find dialog still lands on Find.
-    expect(await (await browser.get("/playbook")).text()).toContain('<form class="cmdin" method="get" action="/find" role="search">');
+    expect(await (await browser.get("/settings")).text()).toContain('<form class="cmdin" method="get" action="/find" role="search">');
   });
 });
 
@@ -118,7 +118,7 @@ describe("the sidebar's read", () => {
     // checks are left out of both on purpose (pages.ts `SIDEBAR_AREAS`): the count catches up on the minute's read.
     expect(SHELL_READ.facts).toEqual([...SIDEBAR_AREAS, "plans"]);
     // Every read names lists the console announces, or one item in the form it announces them (src/changes.ts `Fact`).
-    for (const fact of [...LIVE_FACTS, ...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).facts)]) expect(parseFacts(fact)).toEqual([fact]);
+    for (const fact of [...LIVE_FACTS, ...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams(), route.path).facts)]) expect(parseFacts(fact)).toEqual([fact]);
   });
 });
 

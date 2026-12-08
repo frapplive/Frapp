@@ -1,0 +1,619 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+
+import { postForm } from "../api.js";
+import { Button, LinkButton } from "../kit/button.js";
+import { Chip } from "../kit/chip.js";
+import { Failed } from "../kit/failed.js";
+import { FilterPanel, useFilterPanel, type FilterGroup } from "../kit/filter-panel.js";
+import { Face } from "../kit/face.js";
+import { Icon } from "../kit/icon.js";
+import { Menu, type MenuItem } from "../kit/menu.js";
+import { PageHeader } from "../kit/page-header.js";
+import { StatusMark } from "../kit/status-mark.js";
+import { Link } from "../link.js";
+import { queryOf } from "../query.js";
+import {
+  lessonHref,
+  lessonRead,
+  NEW_LESSON_PATH,
+  PLAYBOOK_PATH,
+  playbookHref,
+  playbookRead,
+  playbookView,
+  type LessonAct,
+  type LessonAnswer,
+  type LessonData,
+  type LessonFields,
+  type LessonLimits,
+  type PlaybookData,
+  type PlaybookView,
+} from "../routes.js";
+
+/** Every read of the playbook starts with this key, so one write refetches the list and the lesson. */
+const PLAYBOOK_KEY = ["playbook"];
+
+/** What a write said, carried to the page it lands on: a lesson's page, after its form went back to it. */
+const said: { at: string; words: string } | { at: null } = { at: null };
+function sayOn(path: string, words: string) {
+  Object.assign(said, { at: path, words });
+}
+/** The line a write left for this page, taken once: it is taken off the history entry too, so a reload or Back does not say it again. */
+function useSaid(path: string): string | null {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const carried = (location.state as { notice?: string } | null)?.notice ?? null;
+  const [words] = useState(() => {
+    const taken = carried ?? (said.at === path ? said.words : null);
+    if (said.at === path) Object.assign(said, { at: null });
+    return taken;
+  });
+  useEffect(() => {
+    if (carried) void navigate(`${location.pathname}${location.search}`, { replace: true, state: isOutside(location) ? { outside: true } : null });
+  }, [carried, location, navigate]);
+  return words;
+}
+
+/**
+ * True when the page has nothing of the app's before it: opened from outside (a link, a new tab), or put in the place of
+ * a page that was (`state.outside`), since a replaced page gets a key of its own.
+ */
+const isOutside = (location: { key: string; state: unknown }) => location.key === "default" || Boolean((location.state as { outside?: boolean } | null)?.outside);
+
+/** Back: where the person came from inside the app, or `home` in the page's place when they opened it from outside. */
+function useBack(home: string) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return () => void (isOutside(location) ? navigate(home, { replace: true, state: { outside: true } }) : navigate(-1));
+}
+
+/** A JSON write's answer, or the words for none. */
+async function answerOf(response: Response): Promise<LessonAnswer> {
+  const body = (await response.json().catch(() => null)) as LessonAnswer | null;
+  return body ?? { problem: `The console answered ${response.status}.` };
+}
+
+function Notice({ words, bad = false }: { words: string | null; bad?: boolean }) {
+  if (!words) return null;
+  return (
+    <p className={`note${bad ? " bad" : ""}`} role={bad ? "alert" : "status"}>
+      {words}
+    </p>
+  );
+}
+
+// ── The list ─────────────────────────────────────────────────────────────────
+
+/** The filter panel: the words to look for, then every area and tool as a chip that adds itself, or takes itself off when it is in force. */
+function Filters({ view, data, id }: { view: PlaybookView; data: PlaybookData; id: string }) {
+  const navigate = useNavigate();
+  const [text, setText] = useState(view.text ?? "");
+  const look = (event: FormEvent) => {
+    event.preventDefault();
+    void navigate(playbookHref(view, { q: text.trim() || null }));
+  };
+  const group = (title: string, key: "area" | "tool", names: readonly string[]): FilterGroup => ({
+    title,
+    mono: key === "tool",
+    choices: names.map((name) => ({ label: name, href: playbookHref(view, { [key]: view[key] === name ? null : name }), on: view[key] === name })),
+  });
+  return (
+    <FilterPanel id={id} label="Filter lessons" groups={[group("Area", "area", data.areas), group("Tool or command", "tool", data.tools)]}>
+      <form className="fg" role="search" onSubmit={look}>
+        <label className="lb" htmlFor={`${id}-q`}>
+          Words
+        </label>
+        <span className="fld">
+          <Icon name="find" />
+          <input id={`${id}-q`} type="search" maxLength={120} autoComplete="off" value={text} onChange={(event) => setText(event.target.value)} />
+        </span>
+      </form>
+    </FilterPanel>
+  );
+}
+
+/**
+ * The Playbook (#7404): the lessons agents left, by how they stand, narrowed by words, area and tool. Each tab and
+ * each filter is an address, so Back undoes it. A row opens the lesson. Every word of a lesson's state is the server's.
+ */
+export function PlaybookPage() {
+  const [search] = useSearchParams();
+  const view = playbookView(search);
+  const { data, isError } = useQuery(queryOf<PlaybookData>(playbookRead(search)));
+  const filtered = Boolean(view.text || view.area || view.tool);
+  const filter = useFilterPanel();
+
+  useEffect(() => {
+    document.title = `${data && view.shelf !== "in_use" ? `${data.title} · ` : ""}Playbook · Frapp Console`;
+  }, [data, view.shelf]);
+
+  const off = (key: "q" | "area" | "tool", label: string) => (
+    <Link key={key} to={playbookHref(view, { [key]: null })} className="chip on" aria-label={`Remove the filter ${label}`}>
+      {label}
+      <span aria-hidden="true">×</span>
+    </Link>
+  );
+
+  return (
+    <>
+      <PageHeader title="Playbook" current={playbookHref({ shelf: view.shelf })} tabs={(data?.tabs ?? []).map((tab) => ({ label: tab.label, to: playbookHref({ shelf: tab.shelf }), count: tab.count }))}>
+        <span className="ivb">
+          <LinkButton to={NEW_LESSON_PATH} quiet>
+            <Icon name="plus" />
+            New lesson
+          </LinkButton>
+          {data ? (
+            <button type="button" className={`btn gh${filter.open ? " on" : ""}`} aria-expanded={filter.open} aria-controls={filter.id} onClick={filter.toggle}>
+              <Icon name="filter" />
+              Filter
+            </button>
+          ) : null}
+        </span>
+      </PageHeader>
+      <div className="col pbk">
+        <Failed failed={isError} />
+        {filter.open && data ? <Filters key={view.text ?? ""} view={view} data={data} id={filter.id} /> : null}
+        {filtered ? (
+          <div className="ivc">
+            {view.text ? off("q", view.text) : null}
+            {view.area ? off("area", view.area) : null}
+            {view.tool ? off("tool", view.tool) : null}
+            <span className="fx" />
+            <Link to={playbookHref({ shelf: view.shelf })}>Clear filters</Link>
+          </div>
+        ) : null}
+        {data ? (
+          <section className="st" aria-label={data.title}>
+            <h2 className="sec">
+              {data.title} <span className="n">{data.count}</span>
+              {data.tail ? <span className="fa sm tail">{data.tail}</span> : null}
+            </h2>
+            <div className="grp">
+              {data.rows.length ? (
+                data.rows.map((row) => (
+                  <Link key={row.id} to={lessonHref(row.id)} className="r">
+                    <StatusMark symbol={row.standing.symbol} word={row.standing.word} />
+                    <span className="bx">
+                      <span className="tt el">{row.doNext}</span>
+                      <span className="mt el">{row.detail}</span>
+                    </span>
+                    {row.area || row.tool ? (
+                      <span className="pba">
+                        {row.area ? <span className="chip">{row.area}</span> : null}
+                        {row.tool ? <span className="chip mono">{row.tool}</span> : null}
+                      </span>
+                    ) : null}
+                  </Link>
+                ))
+              ) : (
+                <div className="r">
+                  <span className="mt">{data.empty}</span>
+                </div>
+              )}
+            </div>
+          </section>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+// ── One lesson ───────────────────────────────────────────────────────────────
+
+/** The words each press on a lesson says, and where it posts. Rewrite and Mark as moved open a form instead. */
+const PRESS: Record<Exclude<LessonAct, "rewrite" | "mark-moved">, string> = { retire: "Retire", "bring-back": "Bring it back", "not-moved": "Not in the repo after all" };
+
+function TextBox({ title, text }: { title: string; text: string }) {
+  return (
+    <section className="st" aria-label={title}>
+      <h2 className="sec">{title}</h2>
+      <div className="grp pbt">
+        <p>{text}</p>
+      </div>
+    </section>
+  );
+}
+
+/** The one step a ready lesson waits on: a person saying where in the repository it now is. */
+function MovedForm({ limit, open, busy, onMoved }: { limit: number; open: boolean; busy: boolean; onMoved: (where: string) => void }) {
+  const [where, setWhere] = useState("");
+  const id = useId();
+  return (
+    <form
+      className="pbm"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onMoved(where);
+      }}
+    >
+      <label className="lb" htmlFor={id}>
+        Where it is in the repo
+      </label>
+      <span className="mid">
+        <span className="fld fx">
+          {/* Opened from the menu, it takes the focus: the person asked for it. */}
+          <input id={id} required maxLength={limit} autoComplete="off" autoFocus={open} value={where} onChange={(event) => setWhere(event.target.value)} />
+        </span>
+        <Button type="submit" quiet disabled={busy}>
+          Mark as moved
+        </Button>
+      </span>
+    </form>
+  );
+}
+
+/**
+ * One lesson (#7404): Next time and What happened, what agents found when they tried it, its state and details. Rare
+ * changes live in the ⋮ menu; a disputed lesson's Retire and a ready lesson's "Mark as moved" are in its State box,
+ * since that is what it waits on. Back returns to where the person came from.
+ */
+export function LessonPage() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { pathname } = location;
+  const [search] = useSearchParams();
+  const read = lessonRead(pathname);
+  const { data, isError, error } = useQuery(queryOf<LessonData>(read));
+  const back = useBack(PLAYBOOK_PATH);
+  const carried = useSaid(pathname);
+  const [line, setLine] = useState<{ bad: boolean; words: string } | null>(carried ? { bad: false, words: carried } : null);
+  const [busy, setBusy] = useState(false);
+  const moving = search.get("move") === "1";
+  const id = useParams().id ?? "";
+
+  useEffect(() => {
+    document.title = `Lesson ${id} · Frapp Console`;
+  }, [id]);
+
+  const press = async (what: string, fields: Record<string, string> = {}) => {
+    if (busy) return;
+    setBusy(true);
+    setLine(null);
+    try {
+      const answer = await answerOf(await postForm(`${lessonHref(Number(id))}/${what}`, fields));
+      setLine("problem" in answer ? { bad: true, words: answer.problem } : "notice" in answer ? { bad: false, words: answer.notice } : null);
+      // The form that asked for "Mark as moved" has done its work: Back steps off it to the lesson it was opened over, or,
+      // opened from outside, its address gives way to the lesson's, so Back does not open it again.
+      if (!("problem" in answer) && moving) void (isOutside(location) ? navigate(pathname, { replace: true, state: { outside: true } }) : navigate(-1));
+    } catch {
+      setLine({ bad: true, words: "Nothing was changed. The console did not answer." });
+    }
+    await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+    setBusy(false);
+  };
+
+  const header = (
+    <header className="hd">
+      <button type="button" className="ib" onClick={back} aria-label="Back" title="Back">
+        <Icon name="back" />
+      </button>
+      <h1>Lesson {id}</h1>
+      <span className="fx" />
+      {data ? (
+        <Menu
+          label={`More for lesson ${data.id}`}
+          items={data.acts.map(
+            (act): MenuItem =>
+              act === "rewrite"
+                ? { label: "Rewrite", onPress: () => void navigate(`${lessonHref(data.id)}/edit`) }
+                : act === "mark-moved"
+                  ? { label: "Mark as moved to the repo", onPress: () => void navigate(`${lessonHref(data.id)}?move=1`) }
+                  : { label: PRESS[act], onPress: () => void press(act), disabled: busy },
+          )}
+        />
+      ) : null}
+    </header>
+  );
+
+  if (!data) {
+    const missing = isError && error.message.includes("404");
+    return (
+      <>
+        {header}
+        <div className="col">
+          {missing ? (
+            <p className="note">
+              The playbook has no lesson {id}. <Link to={PLAYBOOK_PATH}>Open the Playbook</Link>
+            </p>
+          ) : (
+            <Failed failed={isError} />
+          )}
+        </div>
+      </>
+    );
+  }
+
+  return (
+    <>
+      {header}
+      <div className="col pbk">
+        <Failed failed={isError} />
+        <Notice words={line?.words ?? null} bad={line?.bad} />
+        <div className="pbg">
+          <div className="pbs">
+            <p className="pbw">
+              <Face name={data.writer.name} square={data.writer.agent} />
+              <span className="tt">{data.writer.name}</span>
+              <span className="mu el">{data.writer.said}</span>
+            </p>
+            <TextBox title="Next time" text={data.doNext} />
+            <TextBox title="What happened" text={data.whatHappened} />
+            <section className="st" aria-label="What agents found">
+              <h2 className="sec">
+                What agents found <span className="n">{data.found}</span>
+              </h2>
+              <div className="grp">
+                {data.verdicts.length ? (
+                  data.verdicts.map((verdict, index) => (
+                    <div className="r pbv" key={index}>
+                      <StatusMark symbol={verdict.standing.symbol} word={verdict.standing.word} />
+                      <span className="bx">
+                        <span className="pbx">{verdict.why}</span>
+                        <span className="mt" title={verdict.at}>
+                          {verdict.detail}
+                        </span>
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="r">
+                    <span className="mt">No agent has tested it yet.</span>
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
+          <div className="pbs">
+            <section className="st" aria-label="State">
+              <h2 className="sec">State</h2>
+              <div className="grp">
+                <div className="r">
+                  <StatusMark symbol={data.standing.symbol} word={data.standing.word} />
+                  <span className="bx">
+                    <span className="tt">{data.state.word}</span>
+                    {data.state.detail ? <span className="mt">{data.state.detail}</span> : null}
+                  </span>
+                  {data.waitsOn === "retire" ? (
+                    <Button quiet disabled={busy} onPress={() => void press("retire")}>
+                      Retire
+                    </Button>
+                  ) : null}
+                </div>
+                {data.waitsOn === "moved" || (moving && data.acts.includes("mark-moved")) ? <MovedForm limit={data.limits.where} open={moving} busy={busy} onMoved={(where) => void press("moved", { where })} /> : null}
+              </div>
+            </section>
+            <section className="st" aria-label="Details">
+              <h2 className="sec">Details</h2>
+              <div className="grp pbt">
+                <dl className="pbd">
+                  {data.details.map((detail) => (
+                    <Detail key={detail.label} label={detail.label}>
+                      {detail.filter ? (
+                        <Chip to={playbookHref({ shelf: "in_use" }, { [detail.filter.key]: detail.value })}>{detail.filter.mono ? <span className="mono">{detail.value}</span> : detail.value}</Chip>
+                      ) : (
+                        detail.value
+                      )}
+                    </Detail>
+                  ))}
+                  {data.from ? (
+                    <Detail label="From">
+                      <Link to={data.from.href} className="el">
+                        {data.from.title ?? `#${data.from.number}`}
+                      </Link>
+                      {data.from.title ? <span className="mono mu">#{data.from.number}</span> : null}
+                    </Detail>
+                  ) : null}
+                </dl>
+              </div>
+            </section>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Detail({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <>
+      <dt>{label}</dt>
+      <dd>{children}</dd>
+    </>
+  );
+}
+
+// ── Adding and rewriting ─────────────────────────────────────────────────────
+
+const EMPTY: LessonFields = { doNext: "", whatHappened: "", area: "", tool: "", issue: "" };
+
+/**
+ * The form a person adds or rewrites a lesson with. Ctrl+Enter or Cmd+Enter in a text box saves, as in every box that
+ * sends. What was typed stays when the console refuses it, with the one line saying why.
+ */
+function LessonForm({ start, limits, areas, tools, save, onSave, onCancel }: {
+  start: LessonFields;
+  limits: LessonLimits;
+  areas: readonly string[];
+  tools: readonly string[];
+  save: string;
+  onSave: (fields: LessonFields) => Promise<string | null>;
+  onCancel: () => void;
+}) {
+  const [fields, setFields] = useState(start);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const set = (name: keyof LessonFields) => (event: { target: { value: string } }) => setFields((was) => ({ ...was, [name]: event.target.value }));
+  const send = async () => {
+    if (busy) return;
+    setBusy(true);
+    setProblem(null);
+    const refused = await onSave(fields);
+    setProblem(refused);
+    setBusy(false);
+  };
+  const keys = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  };
+  const text = (name: "doNext" | "whatHappened", label: string, first = false) => (
+    <div className="fg">
+      <label className="lb" htmlFor={`${id}-${name}`}>
+        {label}
+      </label>
+      {/* The form was opened to be written in. */}
+      <textarea className="ta" id={`${id}-${name}`} rows={3} required maxLength={limits.text} autoFocus={first} value={fields[name]} onChange={set(name)} onKeyDown={keys} />
+    </div>
+  );
+  const line = (name: "area" | "tool" | "issue", label: string, most: number, list?: readonly string[]) => (
+    <div className="fg">
+      <label className="lb" htmlFor={`${id}-${name}`}>
+        {label}
+      </label>
+      <span className="fld">
+        <input
+          id={`${id}-${name}`}
+          autoComplete="off"
+          spellCheck={false}
+          maxLength={most}
+          value={fields[name]}
+          onChange={set(name)}
+          {...(name === "issue" ? { inputMode: "numeric" as const, pattern: "#?[0-9]{1,9}" } : {})}
+          {...(list?.length ? { list: `${id}-${name}-list` } : {})}
+        />
+      </span>
+      {list?.length ? (
+        <datalist id={`${id}-${name}-list`}>
+          {list.map((one) => (
+            <option key={one} value={one} />
+          ))}
+        </datalist>
+      ) : null}
+    </div>
+  );
+  return (
+    <form
+      className="grp pbn"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void send();
+      }}
+    >
+      <Notice words={problem} bad />
+      {text("doNext", "Next time", true)}
+      {text("whatHappened", "What happened")}
+      <div className="pb3">
+        {line("area", "Area", limits.area, areas)}
+        {line("tool", "Tool or command", limits.tool, tools)}
+        {line("issue", "From issue", 10)}
+      </div>
+      <div className="pbb">
+        <span className="fx" />
+        <Button quiet onPress={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={busy}>
+          {save}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+/** New lesson (#7404): the form, with the areas and tools lessons already name as suggestions. Saved, it opens the lesson. */
+export function NewLessonPage() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { data, isError } = useQuery(queryOf<PlaybookData>(playbookRead(new URLSearchParams())));
+  const back = useBack(PLAYBOOK_PATH);
+
+  useEffect(() => {
+    document.title = "New lesson · Playbook · Frapp Console";
+  }, []);
+
+  const save = async (fields: LessonFields): Promise<string | null> => {
+    try {
+      const answer = await answerOf(await postForm(NEW_LESSON_PATH, { ...fields }));
+      if ("problem" in answer) return answer.problem;
+      if (!("href" in answer)) return "The lesson was not added. The console said nothing of where it is.";
+      await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      // The form gives way to the lesson it made: Back from the lesson goes where the form was opened from.
+      void navigate(answer.href, { replace: true, state: { notice: "notice" in answer ? answer.notice : null, outside: isOutside(location) } });
+      return null;
+    } catch {
+      return "Nothing was added. The console did not answer.";
+    }
+  };
+
+  return (
+    <>
+      <header className="hd">
+        <button type="button" className="ib" onClick={back} aria-label="Back" title="Back">
+          <Icon name="back" />
+        </button>
+        <h1>New lesson</h1>
+      </header>
+      <div className="col pbk">
+        <Failed failed={isError} />
+        {data ? <LessonForm start={EMPTY} limits={data.limits} areas={data.areas} tools={data.tools} save="Add lesson" onSave={save} onCancel={back} /> : null}
+      </div>
+    </>
+  );
+}
+
+/** Rewrite (#7404): the lesson's own form. Saved or cancelled, it goes back to the lesson. */
+export function LessonEditPage() {
+  const client = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { data, isError } = useQuery(queryOf<LessonData>(lessonRead(location.pathname)));
+  const id = useParams().id ?? "";
+  const page = lessonHref(Number(id));
+  const back = useBack(page);
+
+  useEffect(() => {
+    document.title = `Rewrite lesson ${id} · Frapp Console`;
+  }, [id]);
+
+  const save = async (fields: LessonFields): Promise<string | null> => {
+    try {
+      const answer = await answerOf(await postForm(`${page}/edit`, { ...fields }));
+      if ("problem" in answer) return answer.problem;
+      await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
+      const words = "notice" in answer ? answer.notice : null;
+      // Opened from the lesson, the form steps back to it; opened from outside, it gives way to it.
+      if (isOutside(location)) void navigate(page, { replace: true, state: { notice: words, outside: true } });
+      else {
+        if (words) sayOn(page, words);
+        void navigate(-1);
+      }
+      return null;
+    } catch {
+      return "Nothing was saved. The console did not answer.";
+    }
+  };
+
+  return (
+    <>
+      <header className="hd">
+        <button type="button" className="ib" onClick={back} aria-label="Back" title="Back">
+          <Icon name="back" />
+        </button>
+        <h1>Rewrite lesson {id}</h1>
+      </header>
+      <div className="col pbk">
+        {isError ? (
+          <p className="note">
+            The playbook has no lesson {id}, or the console did not answer. <Link to={PLAYBOOK_PATH}>Open the Playbook</Link>
+          </p>
+        ) : null}
+        {data ? <LessonForm key={data.id} start={data.fields} limits={data.limits} areas={[]} tools={[]} save="Save" onSave={save} onCancel={back} /> : null}
+      </div>
+    </>
+  );
+}
