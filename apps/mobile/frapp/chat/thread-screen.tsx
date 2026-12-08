@@ -23,6 +23,7 @@ import {
 } from "@/lib/chat/use-message-thread";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useThreadRowWrites } from "@/lib/chat/use-thread-row-writes";
+import { SeeReactionsContext } from "@/lib/chat/see-reactions";
 import { useConnection } from "@/lib/connection/use-connection";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { color, size, space, text } from "../theme";
@@ -41,6 +42,7 @@ import { Composer, type ComposerSend } from "./composer";
 import { useThreadGifAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { MessageRow, type RowKit } from "./message-row";
+import { useReactorsSheet } from "./reactors-sheet";
 import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
 
 /**
@@ -207,6 +209,18 @@ function Thread({
   );
 
   const mentionTargets = useMentionTargets();
+  // Who reacted (#6627), on the first message and every reply.
+  const reactable = useMemo(
+    () => (root ? [root, ...thread.messages] : thread.messages),
+    [root, thread.messages],
+  );
+  const reactors = useReactorsSheet({
+    scope: `${channelId}:${rootId}`,
+    messages: reactable,
+    blockState,
+    viewerId,
+    faceOf: people.faceOf,
+  });
 
   // A new reply keeps the list at its end while the member is there; the
   // first replies to load put it there.
@@ -286,91 +300,95 @@ function Thread({
   } else {
     body = (
       <MentionChipTargetsContext.Provider value={mentionTargets}>
-        <ScrollView
-          ref={list}
-          accessibilityLabel={SIDE_PANE_WORDS.thread}
-          style={styles.fill}
-          contentContainerStyle={styles.list}
-          keyboardShouldPersistTaps="handled"
-          scrollEventThrottle={64}
-          onScroll={({ nativeEvent }) => {
-            const { contentOffset, contentSize, layoutMeasurement } =
-              nativeEvent;
-            atEnd.current =
-              contentSize.height - contentOffset.y - layoutMeasurement.height <
-              AT_END_WITHIN;
-          }}
-          onContentSizeChange={() => {
-            if (atEnd.current) list.current?.scrollToEnd({ animated: false });
-          }}
-        >
-          <MessageRow
-            message={root}
-            startsRun
-            endsRun
-            tombstone={rootView === "tombstone"}
-            kit={kit}
-          />
-          <ReplyLine count={shown} />
-          {thread.hasOlder ? (
-            <View style={styles.earlier}>
-              <Button
-                size="base"
-                variant="quiet"
-                label={SIDE_PANE_WORDS.earlierReplies}
-                pending={thread.isLoadingOlder}
-                onPress={() => {
-                  atEnd.current = false;
-                  void thread
-                    .loadOlder()
-                    .then(({ error }) => setOlderFailed(Boolean(error)));
-                }}
-              />
-              {olderFailed ? (
-                <Text style={styles.earlierFailed}>
-                  {SIDE_PANE_WORDS.earlierFailed}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
-          {thread.repliesError && rows.length === 0 ? (
-            <View style={styles.inset}>
-              <ErrorCard
-                title={SIDE_PANE_WORDS.threadFailed}
-                error={thread.repliesError}
-                onRetry={thread.retryLoad}
-              />
-            </View>
-          ) : thread.isLoading && rows.length === 0 ? (
-            <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
-              <SkeletonRow />
-            </Skeleton>
-          ) : rows.length === 0 && blocked.heldCount === 0 ? (
-            <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
-          ) : null}
-          {blocked.heldCount > 0 ? (
-            <Text style={styles.held}>
-              {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
-            </Text>
-          ) : null}
-          {rows.map(({ row, startsRun, endsRun }) => (
+        <SeeReactionsContext.Provider value={reactors.open}>
+          <ScrollView
+            ref={list}
+            accessibilityLabel={SIDE_PANE_WORDS.thread}
+            style={styles.fill}
+            contentContainerStyle={styles.list}
+            keyboardShouldPersistTaps="handled"
+            scrollEventThrottle={64}
+            onScroll={({ nativeEvent }) => {
+              const { contentOffset, contentSize, layoutMeasurement } =
+                nativeEvent;
+              atEnd.current =
+                contentSize.height -
+                  contentOffset.y -
+                  layoutMeasurement.height <
+                AT_END_WITHIN;
+            }}
+            onContentSizeChange={() => {
+              if (atEnd.current) list.current?.scrollToEnd({ animated: false });
+            }}
+          >
             <MessageRow
-              key={row.message.client_message_id}
-              message={row.message}
-              startsRun={startsRun}
-              endsRun={endsRun}
-              tombstone={row.visibility === "tombstone"}
+              message={root}
+              startsRun
+              endsRun
+              tombstone={rootView === "tombstone"}
               kit={kit}
             />
-          ))}
-          <Text
-            accessibilityLiveRegion="polite"
-            numberOfLines={1}
-            style={styles.typing}
-          >
-            {typing ?? ""}
-          </Text>
-        </ScrollView>
+            <ReplyLine count={shown} />
+            {thread.hasOlder ? (
+              <View style={styles.earlier}>
+                <Button
+                  size="base"
+                  variant="quiet"
+                  label={SIDE_PANE_WORDS.earlierReplies}
+                  pending={thread.isLoadingOlder}
+                  onPress={() => {
+                    atEnd.current = false;
+                    void thread
+                      .loadOlder()
+                      .then(({ error }) => setOlderFailed(Boolean(error)));
+                  }}
+                />
+                {olderFailed ? (
+                  <Text style={styles.earlierFailed}>
+                    {SIDE_PANE_WORDS.earlierFailed}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
+            {thread.repliesError && rows.length === 0 ? (
+              <View style={styles.inset}>
+                <ErrorCard
+                  title={SIDE_PANE_WORDS.threadFailed}
+                  error={thread.repliesError}
+                  onRetry={thread.retryLoad}
+                />
+              </View>
+            ) : thread.isLoading && rows.length === 0 ? (
+              <Skeleton label={SIDE_PANE_WORDS.threadLoading}>
+                <SkeletonRow />
+              </Skeleton>
+            ) : rows.length === 0 && blocked.heldCount === 0 ? (
+              <EmptyLine line={SIDE_PANE_WORDS.noReplies} />
+            ) : null}
+            {blocked.heldCount > 0 ? (
+              <Text style={styles.held}>
+                {MESSAGE_WORDS.hiddenCount(blocked.heldCount)}
+              </Text>
+            ) : null}
+            {rows.map(({ row, startsRun, endsRun }) => (
+              <MessageRow
+                key={row.message.client_message_id}
+                message={row.message}
+                startsRun={startsRun}
+                endsRun={endsRun}
+                tombstone={row.visibility === "tombstone"}
+                kit={kit}
+              />
+            ))}
+            <Text
+              accessibilityLiveRegion="polite"
+              numberOfLines={1}
+              style={styles.typing}
+            >
+              {typing ?? ""}
+            </Text>
+          </ScrollView>
+        </SeeReactionsContext.Provider>
       </MentionChipTargetsContext.Provider>
     );
   }
@@ -409,6 +427,7 @@ function Thread({
           )}
         </View>
       </KeyboardAvoidingArea>
+      {reactors.sheet}
     </ConversationFrame>
   );
 }

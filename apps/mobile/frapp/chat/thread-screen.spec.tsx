@@ -139,13 +139,14 @@ import {
   COMPOSER_WORDS,
   GIF_PICKER_WORDS,
   MESSAGE_WORDS,
+  REACTORS_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import * as expoRouter from "expo-router";
 import { ThreadScreen } from "@/frapp/chat/thread-screen";
 import { Header } from "@/frapp/ui/header";
 import { FrappUi } from "@/frapp/ui/provider";
-import { screenText } from "@/test/screen-text";
+import { drawnText, screenText } from "@/test/screen-text";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
   __blur: () => void;
@@ -409,6 +410,43 @@ describe("a thread on the phone", () => {
     expect(state.writes.react).toHaveBeenCalledWith("m2", "👍");
   });
 
+  it("shows who reacted to a reply, or the first message, on a chip's long-press (#6627)", async () => {
+    const replies = state.thread.messages as ChatMessage[];
+    replies[0] = { ...replies[0]!, reactions: { "reaction:👍": ["u1"] } };
+    state.thread = {
+      ...state.thread,
+      root: {
+        ...(state.thread.root as ChatMessage),
+        reactions: { "reaction:🎉": ["u1", "u2"] },
+      },
+    };
+    await draw();
+    const chip = (label: string) =>
+      tree!.root
+        .findAll((node) => (node.type as unknown) === "Pressable")
+        .find((node) => node.props.accessibilityLabel === label);
+    expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
+    await act(async () =>
+      chip(MESSAGE_WORDS.reactedWith(1, "👍"))!.props.onLongPress(),
+    );
+    expect(screenText(tree!)).toContain(REACTORS_WORDS.title);
+    expect(chip(REACTORS_WORDS.tab("👍", 1))?.props.accessibilityState).toEqual(
+      { selected: true },
+    );
+    // Named from the chapter's names, through the screen's own lookup.
+    expect(
+      drawnText(tree!.root.findByProps({ testID: "reactor-row-u1" })),
+    ).toContain("Jordan Ellis");
+    await press("Done");
+    expect(screenText(tree!)).not.toContain(REACTORS_WORDS.title);
+    await act(async () =>
+      chip(MESSAGE_WORDS.reactedWith(2, "🎉"))!.props.onLongPress(),
+    );
+    expect(chip(REACTORS_WORDS.tab("🎉", 2))?.props.accessibilityState).toEqual(
+      { selected: true },
+    );
+  });
+
   it("says why a reply didn't send, and keeps it as a row to retry", async () => {
     const failed = message("u2", "Lost words", { _status: "failed" });
     state.thread = {
@@ -477,7 +515,10 @@ describe("a thread on the phone", () => {
         (node) =>
           node.props.accessibilityLabel === MESSAGE_WORDS.reactedWith(1, "👍"),
       )!;
-    expect(chip.props.disabled).toBe(true);
+    // The tap is held still; who reacted stays open (#6627).
+    expect(chip.props.onPress).toBeUndefined();
+    expect(chip.props.accessibilityState).toMatchObject({ disabled: true });
+    expect(typeof chip.props.onLongPress).toBe("function");
   });
 
   it("offers no reply in the audit log", async () => {

@@ -592,7 +592,7 @@ describe("what #6947 changed", () => {
     // When GitHub answers, the page is told to fetch itself again, and then shows them.
     answer?.();
     await new Promise((resolve) => setTimeout(resolve, 20));
-    expect(published).toContainEqual({ areas: ["talk"], issue: 1 });
+    expect(published).toContainEqual({ areas: ["talk"], issue: 1, facts: ["issue:1"] });
     expect(await (await browser.get("/issues/1")).text()).toContain("First!");
   });
 

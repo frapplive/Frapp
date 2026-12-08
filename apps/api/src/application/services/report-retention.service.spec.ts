@@ -48,6 +48,7 @@ describe('ReportRetentionService', () => {
           _prefix: string,
         ): Promise<StorageObject[]> => [],
       ),
+      statObject: jest.fn(),
       listFolders: jest.fn(
         async (_bucket: string, _prefix: string): Promise<string[]> => [],
       ),

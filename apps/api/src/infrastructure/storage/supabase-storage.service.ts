@@ -225,6 +225,24 @@ export class SupabaseStorageService implements IStorageProvider {
     return new Uint8Array(await data.arrayBuffer());
   }
 
+  async statObject(
+    bucket: string,
+    path: string,
+  ): Promise<{ sizeBytes?: number } | null> {
+    assertSafeObjectPath(path);
+    const { data, error } = await this.supabase.storage.from(bucket).info(path);
+    // Matched narrowly on *object*, as `downloadFile` does and for its
+    // reason: a missing bucket is a misconfiguration, not a missing file.
+    if (error) {
+      if (/object not found/i.test(error.message)) return null;
+      throw error;
+    }
+    const size: unknown = data?.size;
+    return typeof size === 'number' && Number.isFinite(size) && size >= 0
+      ? { sizeBytes: size }
+      : {};
+  }
+
   async deleteFile(bucket: string, path: string): Promise<void> {
     assertSafeObjectPath(path);
     const { error } = await this.supabase.storage.from(bucket).remove([path]);

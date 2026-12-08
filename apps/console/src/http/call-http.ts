@@ -8,7 +8,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { connections } from "../agent-door.js";
-import { announce, areasForTool } from "../changes.js";
+import { announce, areasForTool, listsForTool } from "../changes.js";
 import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, newestCallId, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayStart } from "../day.js";
@@ -60,7 +60,7 @@ export function createCallLog(host: CallLogHost) {
     // A new session is a new row on the Agents page.
     if (call.method === "initialize") return announce(live, ["agents"]);
     if (call.method !== "tools/call" || !call.tool || !toolNamed(call.tool)?.writes) return;
-    announce(live, areasForTool(call.tool), call.target);
+    announce(live, areasForTool(call.tool), call.target, listsForTool(call.tool));
   };
 
   // Rows are written one after another, so the order they are told to the pages in is the order of their ids:

@@ -174,6 +174,7 @@ describe('BackworkService', () => {
         UPLOADED_NAMES.map((name) => `${folder}/${name}`),
       ),
       listObjects: jest.fn().mockResolvedValue([]),
+      statObject: jest.fn(),
       listFolders: jest.fn().mockResolvedValue([]),
       deleteFiles: jest.fn(),
     };

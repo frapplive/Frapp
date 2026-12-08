@@ -80,6 +80,11 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
           {card.returned}
         </p>
       ) : null}
+      {card.carryOn ? (
+        <p className="note" role="note">
+          {card.carryOn}
+        </p>
+      ) : null}
       <dl className="cf">
         <div>
           <dt>Issue</dt>

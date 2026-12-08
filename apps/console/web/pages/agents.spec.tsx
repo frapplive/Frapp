@@ -156,6 +156,7 @@ const CARD: InboxCard = {
   ],
   planHtml: "<p>The plan.</p>",
   answeredBy: null,
+  carryOn: null,
 };
 
 const AGENT: AgentData = {

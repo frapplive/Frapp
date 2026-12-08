@@ -102,6 +102,9 @@ const card = {
   facts: { outcome: null, changes: [], youWillSee: [], pull: null, size: null },
   pull: null,
   returned: null,
+  carryOn: false,
+  askedFrom: null,
+  answerHandedAt: null,
 } as Card;
 
 const read = (over: Partial<Parameters<typeof agentData>[0]> = {}) =>

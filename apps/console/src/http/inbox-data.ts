@@ -55,6 +55,9 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
     ? `Build ${card.returned.start} never ran${card.returned.account ? ` in ${card.returned.account}` : ""} (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.`
     : null;
 
+/** On an `ask` card whose agent did not stop to wait (#6887). */
+export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
+
 /** Where a press on an option leads: a building option's yes opens its row of the Queue, and any other starts nothing. */
 const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
 
@@ -74,6 +77,7 @@ export function inboxCard(card: Card, reader: Pick<Person, "githubId" | "owner">
     askedAt: card.askedAt.toISOString(),
     reason: card.reason,
     returned: returnedWords(card),
+    carryOn: card.planId === null && card.carryOn ? CARRY_ON_WORDS : null,
     pull: pull ? { number: pull.number, href: hrefOf({ isPull: true, number: pull.number }), added: pull.additions, removed: pull.deletions } : null,
     changes: card.facts.changes.map((change) => ({ what: change.what, now: changeSide(change.now, change.nowState), after: changeSide(change.after, change.afterState) })),
     youWillSee: card.facts.youWillSee,
