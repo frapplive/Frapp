@@ -19,7 +19,7 @@ import { NewButton, PaneHeader } from "../../ui/pane-header";
  *
  * The grey tiles are stand-ins for photos; no real picture is drawn.
  */
-export const ALBUMS = [
+const ALBUMS = [
   { name: "Formal 2026", meta: "84 photos" },
   { name: "Philanthropy 5K", meta: "37 photos" },
   { name: "Bid Day Fall 2026", meta: "122 photos" },

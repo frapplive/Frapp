@@ -44,7 +44,7 @@ export function Gallery() {
       label: "3H sheet",
       icon: "open",
       onSelect: () =>
-        router.push({ pathname: "/x/gallery", params: { sheet: "index" } }),
+        router.push({ pathname: SHELL_PATHS.gallery, params: { sheet: "index" } }),
     },
     {
       label: "Show a toast",

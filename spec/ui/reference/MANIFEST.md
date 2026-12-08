@@ -4,7 +4,7 @@ Paul's concept canvases for the new Frapp, frozen in the repo on 2026-12-01 for 
 
 ## How to use this
 
-1. Find your screen family in the tables below. Open the PNG and the HTML of every **picked** board for it, and read the notes under its row: Paul's words, what is real, how other apps do it, and where the design is weak.
+1. Find your screen family in the tables below. Open the PNG and the HTML of every **picked** board for it (a board from [Stage 3H's sheet](#stage-3hs-sheet-screens-no-board-draws-proposed) has only its PNG), and read the notes under its row: Paul's words, what is real, how other apps do it, and where the design is weak.
 2. Read [Rulings after the boards](#rulings-after-the-boards). Paul kept deciding after some boards were drawn; a ruling there beats the board.
 3. Build only what is **picked**. Read **context** boards for the flow and the reasoning, never as a look to copy. Build a **planned** board only when its feature is being built.
 4. A state no board draws is designed from the principles in the `ui-development` skill and the new components, and listed in your PR.
@@ -20,6 +20,7 @@ Paul's concept canvases for the new Frapp, frozen in the repo on 2026-12-01 for 
 ## Files
 
 - `app/<Board>.html` and `app/<Board>.png`, with `app.css` (and `app-light.css` for the parked light board) beside them. Open the HTML straight from disk; it needs no server. It does need the network for its typeface: every board loads Figtree from Google Fonts, and where that host can't be reached (offline, or a sandbox whose allowlist lacks `fonts.googleapis.com` and `fonts.gstatic.com`) the HTML falls back to the system face, so text widths and line breaks shift. Read sizes, wrapping and line breaks from the PNG then, which shows the board in Figtree. The PNG is a 1x render, its colours reduced to a palette to keep the repo small.
+- `app/P3H<Board>.png` alone: the proposed boards of [Stage 3H's sheet](#stage-3hs-sheet-screens-no-board-draws-proposed), captured from the new tree rather than exported from a canvas, so they have no HTML.
 - `onboarding/<Board>.html` and `onboarding/<Board>.png`, with `onb.css` and the walkthrough's frames in `paths/`. On the canvas many onboarding boards play; here each is drawn at its first screen, and [O-Paths](onboarding/O-Paths.html) shows every flow step by step.
 - The chapter on every board is the made-up "Northfield" at "State University", and every person is made up. The boards that captured real staging screens are not exported.
 - The export and this manifest were generated from the canvases' files by two scripts kept in Paul's project folder (`ui-cutover-2026-12-01/export_reference.mjs` and `build_manifest.py`). Re-export only on Paul's word; a board changed by hand here no longer matches his canvas.
@@ -3363,7 +3364,7 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 
 ## Stage 3H's sheet: screens no board draws (proposed)
 
-Added 2026-12-08 ([#7423](https://github.com/frapplive/Frapp/issues/7423), step 0 of [#6458](https://github.com/frapplive/Frapp/issues/6458)). Not from Paul's canvas: each screen is composed from the new tree's real components with made-up content, served behind the preview switch at `/gallery?sheet=<screen>` on web (`apps/web/frapp/gallery/sheet/`) and `/x/gallery?sheet=<screen>` on the phone (`apps/mobile/frapp/gallery/sheet/`), and captured there: web at 1280 inside the real shell with the local demo chapter in the sidebar, the phone at 390 through Expo's web build. There is no HTML: open the PNG, or the live page. Grey tiles stand in for photos. The phone captures are react-native-web, so they lack the iPhone's system font and its Liquid Glass.
+Added 2026-12-08 ([#7423](https://github.com/frapplive/Frapp/issues/7423), step 0 of [#6458](https://github.com/frapplive/Frapp/issues/6458)). Not from Paul's canvas: each screen is composed from the new tree's real components with made-up content, served behind the preview switch at `/gallery?sheet=<screen>` on web (`apps/web/frapp/gallery/sheet/`) and `/x/gallery?sheet=<screen>` on the phone (`apps/mobile/frapp/gallery/sheet/`), and captured there: web at 1280 inside the real shell with the local demo chapter (renamed Northfield for the captures) in the sidebar, Get the app at 390 in a phone-width browser, the phone at 390 through Expo's web build. There is no HTML: open the PNG, or the live page. Grey tiles stand in for photos. The phone captures are react-native-web, so they lack the iPhone's system font and its Liquid Glass.
 
 Each row names two comparable apps. They were named from knowledge; Mobbin was not reachable from the session that drew the sheet, so none was checked there.
 
@@ -3371,7 +3372,7 @@ Paul's yes flips a row to **picked**; a row he sends back is redrawn here. Each 
 
 | Board | Screen family | Status | Platform | What it shows | Comparable apps |
 | --- | --- | --- | --- | --- | --- |
-| [P3HPhotos](app/P3HPhotos.png) | Photos | **proposed** | Web | Albums as a grid of covers under More, search and New album | Google Photos' Albums, GroupMe's Gallery |
+| [P3HPhotos](app/P3HPhotos.png) | Photos | **proposed** | Web | Albums as a grid of covers, search and New album. Its row under More is not drawn: the shell's More has no Photos row until the build adds it | Google Photos' Albums, GroupMe's Gallery |
 | [P3HAlbum](app/P3HAlbum.png) | Photos | **proposed** | Web | One album: every photo, Add photos, Rename, Change cover and Delete album in "..." | Google Photos' album, Apple Photos' shared album |
 | [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos | **proposed** | Phone | Photos as a row on the chapter's page | Discord's server menu, GroupMe's group page |
 | [P3HPhonePhotos](app/P3HPhonePhotos.png) | Photos | **proposed** | Phone | Albums two to a line, New album as the plus | Google Photos' Albums, GroupMe's Gallery |
@@ -3388,8 +3389,9 @@ Paul's yes flips a row to **picked**; a row he sends back is redrawn here. Each 
 | [P3HBackworkUpload](app/P3HBackworkUpload.png) | Backwork upload | **proposed** | Web | The files with a state each, the one in hand described beside them; Publish greyed until all are | Google Drive's and Dropbox's upload panels |
 | [P3HDiscord](app/P3HDiscord.png) | Discord import | **proposed** | Web | The first step: how it comes over, and what does | Slack's importer, Notion's import |
 | [P3HDiscordChannels](app/P3HDiscordChannels.png) | Discord import | **proposed** | Web | The channels step: merged or new, who reads it, one needing attention holds Continue | Slack's importer, Notion's import |
-| [P3HPhoneNotifications](app/P3HPhoneNotifications.png) | Notification settings | **proposed** | Phone | Push, quiet hours, then the chapter's: chat level and one switch per kind | Slack's and Discord's iOS notification settings |
-| [P3HShellNotices](app/P3HShellNotices.png) | Shell notices | **proposed** | Web | Get the desktop app and Role preview as glass bars; Get the app as a row in a phone's browser | Slack's and Notion's app prompts; Discord's "View server as role" |
+| [P3HPhoneNotifications](app/P3HPhoneNotifications.png) | Notification settings | **proposed** | Phone | Push, quiet hours, then the chapter's: chat level and one switch per kind, Nudges on Activity last. Push's unavailable state and the saving and retry lines keep today's words and are not drawn | Slack's and Discord's iOS notification settings |
+| [P3HShellNotices](app/P3HShellNotices.png) | Shell notices | **proposed** | Web | Get the desktop app (Download, or Open in the desktop app for an account that has it) and Role preview as glass bars | Slack's and Notion's desktop prompts; Discord's "View server as role" |
+| [P3HGetTheApp](app/P3HGetTheApp.png) | Shell notices | **proposed** | Web, a phone's browser | Get the app as its main button, Open the app beside it, and a close | Notion's and Slack's mobile web banners |
 
 ## Not exported, not picked
 

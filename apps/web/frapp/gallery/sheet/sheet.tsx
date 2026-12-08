@@ -9,7 +9,7 @@ import { BackworkUploadSheet } from "./backwork-upload";
 import { CouncilHomeSheet, StartCouncilSheet } from "./council";
 import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
 import { AlbumSheet, PhotosSheet } from "./photos";
-import { ShellExtrasSheet } from "./shell-extras";
+import { GetTheAppSheet, ShellExtrasSheet } from "./shell-extras";
 import { ErrorSheet, LoadingSheet, NotFoundSheet } from "./system";
 import { WhatsNewSheet } from "./whats-new";
 
@@ -37,8 +37,20 @@ export const SHEET_SCREENS: readonly {
   { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },
   { key: "discord-import", title: "Discord import", draw: () => <DiscordImportSheet /> },
   { key: "discord-channels", title: "Discord import: channels", draw: () => <DiscordChannelsSheet /> },
-  { key: "shell-extras", title: "Get the app, desktop bar, role preview", draw: () => <ShellExtrasSheet /> },
+  { key: "shell-extras", title: "Desktop app bar and role preview", draw: () => <ShellExtrasSheet /> },
+  { key: "get-the-app", title: "Get the app, in a phone's browser", draw: () => <GetTheAppSheet /> },
 ];
+
+/** Every screen of the sheet, one row each: the gallery's section and the sheet's index. */
+export function SheetIndex() {
+  return (
+    <Group>
+      {SHEET_SCREENS.map((item) => (
+        <Row key={item.key} title={item.title} href={`/gallery?sheet=${item.key}`} />
+      ))}
+    </Group>
+  );
+}
 
 /** One screen of the sheet, or the list of them when the key names none. */
 export function Sheet({ screen }: { screen: string }) {
@@ -49,15 +61,7 @@ export function Sheet({ screen }: { screen: string }) {
       <PaneHeader title="3H sheet" />
       <PaneBody>
         <SectionHeader title="Screens with no board" count={SHEET_SCREENS.length} />
-        <Group>
-          {SHEET_SCREENS.map((item) => (
-            <Row
-              key={item.key}
-              title={item.title}
-              href={`/gallery?sheet=${item.key}`}
-            />
-          ))}
-        </Group>
+        <SheetIndex />
       </PaneBody>
     </Pane>
   );

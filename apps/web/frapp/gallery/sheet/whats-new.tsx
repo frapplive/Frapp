@@ -6,6 +6,7 @@ import {
   formatReleaseNoteDate,
   nothingMatchesLine,
   releaseNoteChangeMeta,
+  releaseNoteChangesByDate,
   releaseNoteGroups,
 } from "@repo/validation";
 import { Pane, PaneBody } from "../../ui/pane";
@@ -23,21 +24,17 @@ import { EmptyLine } from "../../ui/states";
 export function WhatsNewSheet() {
   const [query, setQuery] = useState("");
   const wanted = query.trim().toLowerCase();
-  const days = RELEASE_NOTES.slice(0, 6)
-    .map((note) => ({
-      date: note.date,
-      changes: releaseNoteGroups(note).flatMap((group) =>
-        group.lines
-          .filter((line) => !wanted || line.toLowerCase().includes(wanted))
-          .map((line) => ({ line, place: group.place })),
-      ),
-    }))
-    .filter((day) => day.changes.length > 0);
-  const total = RELEASE_NOTES.reduce(
-    (sum, note) =>
-      sum + releaseNoteGroups(note).reduce((n, g) => n + g.lines.length, 0),
-    0,
+  const all = RELEASE_NOTES.flatMap((note) =>
+    releaseNoteGroups(note).flatMap((group) =>
+      group.lines.map((line) => ({ date: note.date, place: group.place, line })),
+    ),
   );
+  // Every note, grouped by day as the dialog groups them; the search
+  // covers the same changes its placeholder counts.
+  const days = releaseNoteChangesByDate(
+    all.filter((change) => !wanted || change.line.toLowerCase().includes(wanted)),
+  );
+  const total = all.length;
   return (
     <Pane>
       <PaneHeader

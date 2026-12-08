@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type as typeRoles } from "@repo/theme/tokens";
 import { Gallery } from "./gallery";
+import { SHEET_SCREENS } from "./sheet/sheet";
 
 /**
  * The new tree's `cn` joins classes and does not merge them
@@ -129,6 +130,25 @@ describe("one class per property on every element the gallery draws", () => {
       "<i> fr:px-2.5 and fr:pr-1 (p-right)",
       "<i> fr:text-text and fr:text-bad (color)",
     ]);
+  });
+
+  // Stage 3H's batch sheet (#7423): each screen is drawn by `?sheet=` and
+  // captured as a proposed board, so it holds the same rule.
+  it.each(SHEET_SCREENS.map((item) => [item.key]))("the sheet's %s screen", (key) => {
+    const { container } = render(<Gallery sheet={key} />);
+    expect(container.querySelector("section")).not.toBeNull();
+    expect(screen.queryByRole("heading", { name: "Gallery" })).toBeNull();
+    expect(conflictsIn(document.body)).toEqual([]);
+  });
+
+  it("an unknown sheet key lists the sheet's screens", () => {
+    render(<Gallery sheet="index" />);
+    for (const item of SHEET_SCREENS) {
+      expect(screen.getByRole("link", { name: item.title })).toHaveAttribute(
+        "href",
+        `/gallery?sheet=${item.key}`,
+      );
+    }
   });
 
   it("the gallery at rest", () => {

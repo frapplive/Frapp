@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { Header } from "../../ui/header";
 import { Group, Row } from "../../ui/row";
 import { Screen } from "../../ui/screen";
+import { SHELL_PATHS } from "../../shell/places";
 import { AlbumSheet, ChapterPageSheet, PhotosSheet } from "./photos";
 import { ArrangeChannelsSheet, NotificationSettingsSheet } from "./settings";
 import { ErrorSheet, LoadingSheet, NotFoundSheet, WhatsNewSheet } from "./system";
@@ -40,7 +41,7 @@ export function Sheet({ screen }: { screen: string }) {
             key={item.key}
             size="base"
             title={item.title}
-            onOpen={() => router.push({ pathname: "/x/gallery", params: { sheet: item.key } })}
+            onOpen={() => router.push({ pathname: SHELL_PATHS.gallery, params: { sheet: item.key } })}
           />
         ))}
       </Group>

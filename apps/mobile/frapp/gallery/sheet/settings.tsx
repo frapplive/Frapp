@@ -18,7 +18,7 @@ import { TimeField } from "../../ui/date-field";
  * Arrange channels: the chapter's channels under their categories, each
  * with a handle to drag it (iOS's own reorder, as Slack's and Discord's
  * phone apps arrange a sidebar). A channel dropped under another heading
- * moves into that category. A category moves up or down from its "...".
+ * moves into that category. A category moves by the handle on its heading.
  * It saves as it moves, so the screen has no Save. Web's new tree has no
  * arrange yet; when it does it opens from the channel list's menu.
  *
@@ -70,7 +70,15 @@ const CHAT_LEVELS = [
   { value: "mentions", label: "Mentions and DMs only" },
 ] as const;
 
-const KINDS = ["Events", "Tasks", "Points", "Service hours", "Someone joins the chapter", "Weekly recap"];
+const KINDS = [
+  "Events",
+  "Tasks",
+  "Points",
+  "Service hours",
+  "Someone joins the chapter",
+  "Weekly recap",
+  "Nudges on Activity",
+];
 
 export function NotificationSettingsSheet() {
   const router = useRouter();
@@ -88,11 +96,12 @@ export function NotificationSettingsSheet() {
         </Group>
         <Group>
           <Row size="base" title="Quiet hours" trailing={<Switch label="Quiet hours" checked={quiet} onCheckedChange={setQuiet} />} />
+          {/* Two rows, not a fragment: `Group` rules apart only its direct rows. */}
           {quiet ? (
-            <>
-              <Row size="base" title="From" trailing={<TimeField label="Quiet hours from" value={from} onChange={setFrom} />} />
-              <Row size="base" title="Until" trailing={<TimeField label="Quiet hours until" value={until} onChange={setUntil} />} />
-            </>
+            <Row key="from" size="base" title="From" trailing={<TimeField label="Quiet hours from" value={from} onChange={setFrom} />} />
+          ) : null}
+          {quiet ? (
+            <Row key="until" size="base" title="Until" trailing={<TimeField label="Quiet hours until" value={until} onChange={setUntil} />} />
           ) : null}
         </Group>
         <View style={styles.group}>

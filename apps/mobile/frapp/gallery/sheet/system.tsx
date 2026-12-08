@@ -4,6 +4,7 @@ import {
   RELEASE_NOTES,
   formatReleaseNoteDate,
   releaseNoteChangeMeta,
+  releaseNoteChangesByDate,
   releaseNoteGroups,
 } from "@repo/validation";
 import { color, size, space, text } from "../../theme";
@@ -21,12 +22,14 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../..
  */
 export function WhatsNewSheet() {
   const router = useRouter();
-  const days = RELEASE_NOTES.slice(0, 3).map((note) => ({
-    date: note.date,
-    changes: releaseNoteGroups(note).flatMap((group) =>
-      group.lines.map((line) => ({ line, place: group.place })),
+  // Every note, grouped by day as the dialog groups them.
+  const days = releaseNoteChangesByDate(
+    RELEASE_NOTES.flatMap((note) =>
+      releaseNoteGroups(note).flatMap((group) =>
+        group.lines.map((line) => ({ date: note.date, place: group.place, line })),
+      ),
     ),
-  }));
+  );
   return (
     <Screen header={<Header lead="back" backTo="Profile" onLead={() => router.back()} title="What's new" />}>
       <View style={styles.days}>
@@ -34,8 +37,8 @@ export function WhatsNewSheet() {
           <View key={day.date} style={styles.day}>
             <SectionHeader title={formatReleaseNoteDate(day.date)} count={day.changes.length} />
             <Group>
-              {day.changes.map((change, index) => (
-                <View key={change.line} style={[styles.change, index > 0 && styles.rule]}>
+              {day.changes.map((change) => (
+                <View key={change.line} style={styles.change}>
                   <Text style={styles.meta}>{releaseNoteChangeMeta(change.line, change.place)}</Text>
                   <Text style={styles.line}>{change.line}</Text>
                 </View>
@@ -112,7 +115,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: size.controlInset,
     paddingVertical: space[3],
   },
-  rule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: color.line },
   meta: { ...text("small"), color: color.textMuted },
   line: { ...text("body"), color: color.text },
 });

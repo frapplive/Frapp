@@ -17,12 +17,17 @@ import { SkeletonRow } from "../../ui/states";
  *
  * - Get the desktop app: a glass bar over the page in a computer's browser
  *   (Slack's and Notion's desktop prompts), one main button and a close;
- *   any press hides it for good in that browser.
+ *   any press hides it for good in that browser. To an account that already
+ *   has the app it says Open in the desktop app instead, with Download as a
+ *   quiet word beside it (Paul, 2026-11-30, #6491).
  * - Role preview: a glass bar over every page while an officer views as a
  *   role (Discord's "View server as role", GitHub's "view as"). It has no
  *   close: Exit preview is the only way out, as today.
  * - Get the app: a phone's browser, as a row at the top of the page with
- *   Open the app and a close (Notion's and Slack's mobile web banners).
+ *   Get the app as its main button (most who see it don't have the app
+ *   yet), Open the app beside it and a close (Notion's and Slack's mobile
+ *   web banners). It is its own screen, `GetTheAppSheet`, drawn at a
+ *   phone's width.
  *
  * Each is drawn over a page in its loading shape, so the notice is what is
  * being looked at.
@@ -54,6 +59,15 @@ export function ShellExtrasSheet() {
           <Button size="small" variant="main">Download for Mac</Button>
           <IconButton size="small" label="Close"><X aria-hidden="true" /></IconButton>
         </Glass>
+        <Glass className={BAR_CLASS}>
+          <Monitor aria-hidden="true" className="fr:size-icon fr:shrink-0 fr:text-text-muted" />
+          <span className="fr:min-w-0 fr:flex-1 fr:truncate fr:text-label fr:text-text">
+            Keep chat in its own window with the Frapp desktop app.
+          </span>
+          <Button size="small">Download</Button>
+          <Button size="small" variant="main">Open in the desktop app</Button>
+          <IconButton size="small" label="Close"><X aria-hidden="true" /></IconButton>
+        </Glass>
         <PageUnder />
 
         <SectionHeader title="Role preview, on every page until it ends" />
@@ -66,27 +80,36 @@ export function ShellExtrasSheet() {
         </Glass>
         <PageUnder />
 
-        <SectionHeader title="Get the app, in a phone's browser" />
-        <div className="fr:flex fr:w-pane-narrow fr:max-w-full fr:flex-col fr:gap-3">
-          <Group>
-            <Row
-              lead={
-                <Face name="Frapp" shape="thing" size="medium">
-                  <Smartphone aria-hidden="true" className="fr:size-icon-small" />
-                </Face>
-              }
-              title="Frapp works best in the app"
-              meta="Chat, events and notifications on your phone"
-              trailing={
-                <span className="fr:flex fr:items-center fr:gap-1">
-                  <Button size="small" variant="main">Open the app</Button>
-                  <IconButton size="small" label="Close"><X aria-hidden="true" /></IconButton>
-                </span>
-              }
-            />
-          </Group>
-          <PageUnder />
+      </PaneBody>
+    </Pane>
+  );
+}
+
+/** Get the app, at the top of a page in a phone's browser. */
+export function GetTheAppSheet() {
+  return (
+    <Pane>
+      <PaneHeader title="Messages" />
+      <PaneBody>
+        <Group>
+          <Row
+            lead={
+              <Face name="Frapp" shape="thing" size="medium">
+                <Smartphone aria-hidden="true" className="fr:size-icon-small" />
+              </Face>
+            }
+            title="Frapp works best in the app"
+            meta="Chat, events and notifications on your phone"
+            trailing={
+              <IconButton size="small" label="Close"><X aria-hidden="true" /></IconButton>
+            }
+          />
+        </Group>
+        <div className="fr:flex fr:justify-end fr:gap-2">
+          <Button size="small">Open the app</Button>
+          <Button size="small" variant="main">Get the app</Button>
         </div>
+        <PageUnder />
       </PaneBody>
     </Pane>
   );

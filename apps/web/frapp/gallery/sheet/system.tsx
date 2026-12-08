@@ -1,5 +1,6 @@
 "use client";
 
+import { FRAPP_ERROR_WORDS } from "../../root/frapp-error";
 import { Pane, PaneBody } from "../../ui/pane";
 import { PaneHeader } from "../../ui/pane-header";
 import { LinkButton } from "../../ui/section-header";
@@ -16,11 +17,11 @@ import { Group } from "../../ui/row";
 /** A page that threw, inside the shell: the card `FrappError` already draws. */
 export function ErrorSheet() {
   return (
-    <Pane aria-label="Something went wrong">
+    <Pane aria-label={FRAPP_ERROR_WORDS.label}>
       <PaneBody>
         <ErrorCard
-          title="Something broke on our side"
-          body="The error has been reported. Trying again usually clears it."
+          title={FRAPP_ERROR_WORDS.broke}
+          body={FRAPP_ERROR_WORDS.brokeLine}
           onRetry={() => {}}
         />
       </PaneBody>

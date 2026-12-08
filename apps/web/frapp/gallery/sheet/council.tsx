@@ -138,6 +138,10 @@ export function StartCouncilSheet() {
   const [type, setType] = useState<string>("ifc");
   const [title, setTitle] = useState<string>("president");
   const [terms, setTerms] = useState(false);
+  // The name follows the type until it is typed over.
+  const [typedName, setTypedName] = useState<string | null>(null);
+  const shortName = { ifc: "IFC", panhellenic: "Panhellenic", nphc: "NPHC", mgc: "MGC" }[type] ?? "";
+  const name = typedName ?? `State ${shortName}`;
   return (
     <Pane width="narrow" className="fr:mx-auto">
       <PaneHeader
@@ -151,7 +155,7 @@ export function StartCouncilSheet() {
       />
       <PaneBody>
         <Field label="Name">
-          <TextField defaultValue="State IFC" />
+          <TextField value={name} onChange={(event) => setTypedName(event.target.value)} />
         </Field>
         <Group>
           <Row title="School" trailing={<span className="fr:text-label fr:text-text-muted">State University</span>} />
