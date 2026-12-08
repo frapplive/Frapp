@@ -41,7 +41,7 @@ import { WEB_ADDRESS_PARAMS, documentWebHref } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
-import { copyToClipboard } from "../ui/clipboard";
+import { copyText } from "../ui/copy";
 import { toast } from "../ui/toast";
 import { ResourceDetails } from "./resource-details";
 import {
@@ -94,10 +94,11 @@ export function menuEntries(
 
 /** Copies an address in Frapp, whole, and says so. */
 function copyLink(path: string) {
-  copyToClipboard(`${window.location.origin}${path}`, {
-    done: RESOURCES_WORDS.linkCopied,
-    failed: RESOURCES_WORDS.copyFailed,
-  });
+  copyText(
+    `${window.location.origin}${path}`,
+    RESOURCES_WORDS.linkCopied,
+    RESOURCES_WORDS.copyFailed,
+  );
 }
 
 /** Opens a page in a new tab, out of Frapp's reach. */

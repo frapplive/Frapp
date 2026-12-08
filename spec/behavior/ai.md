@@ -695,6 +695,7 @@ How Frapp finds out whether an answer was any good, without keeping anyone's wor
 
 - **How it reads on screen** (added in #4904 by pdcarlson, 2026-11-13, the building session's, Paul's to change).
   The thumbs are two icons in the answer's row, between Copy and Report ([`components.md` §11](../ui/design-system/components.md)).
+  Changed in #7365 by shawnatomklein-eng, 2026-12-08: in the new app (board R11Answer, picked by Paul 2026-11-30, after his 2026-11-13 "report shouldn't be so obvious") the row is Copy, the thumbs and "...", and Report this and Think harder sit inside the "...". Today's app keeps its row until the cutover's flip.
   An up is answered with "Thanks for the feedback."
   A down opens the four reasons under the row and, under them, the line and the send offer with "Not now" beside it.
   Report this opens on the matching reason ("It's wrong" on wrong, "Something else" on the other three), so the member does not pick twice, and can still change it there.
