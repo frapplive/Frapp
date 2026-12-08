@@ -5,6 +5,10 @@ import { reportCaughtFailure } from '../../../infrastructure/observability/repor
 import { ActService } from '../act/act.service';
 import type { ActOutcome } from '../act/act-tool';
 import { askAgentEnabled } from '../../../config/ai-config';
+import {
+  AskHistoryService,
+  type AskHistoryOutcome,
+} from './ask-history.service';
 import { AskService, type AskInput, type AskTurnEvent } from './ask.service';
 
 export interface AskConversationInput extends AskInput {
@@ -23,6 +27,12 @@ export interface AskConversationInput extends AskInput {
    * (`card_shapes`). Read with `answerCards`.
    */
   cardShapes?: boolean;
+  /**
+   * Save the turn to the member's History (#7363): `conversationId` is the
+   * chat to add it to, or null to start one. Left out, nothing is saved,
+   * which is every build from before History.
+   */
+  save?: { conversationId: string | null };
 }
 
 /** An outcome of the request lane that is shown as a card. */
@@ -36,6 +46,29 @@ export type AskProposal = Extract<
  * place of an answer, the proposal the member's words asked for.
  */
 export type AskConversationEvent = AskTurnEvent;
+
+/**
+ * What a turn's last event saves to History: an answer that was shown, or
+ * the card in its place. Null for every other event, and for an answer that
+ * could not be given (`unavailable`).
+ */
+function historyOutcome(event: AskConversationEvent): AskHistoryOutcome | null {
+  if (event.type === 'act') {
+    return {
+      card: {
+        status: event.outcome.status,
+        suggestion_id:
+          event.outcome.status === 'proposed'
+            ? event.outcome.suggestion.id
+            : null,
+      },
+    };
+  }
+  if (event.type === 'done' && event.answer.status !== 'unavailable') {
+    return { answer: event.answer };
+  }
+  return null;
+}
 
 /**
  * One conversation (`spec/behavior/ai.md` § One conversation): the member
@@ -92,11 +125,63 @@ export class AskConversationService {
   constructor(
     private readonly askService: AskService,
     private readonly actService: ActService,
+    private readonly history: AskHistoryService,
   ) {}
 
+  /**
+   * One turn. For a request that asked to save, a turn that ends in an
+   * answer or a card is saved to the member's History before that last
+   * event goes out, and a `conversation` event naming the chat goes just
+   * ahead of it. A turn that failed or was unavailable is not saved, and a
+   * turn that could not be saved still ends as it would have.
+   */
   async *converse(
     input: AskConversationInput,
     now: Date = new Date(),
+  ): AsyncGenerator<AskConversationEvent, void, void> {
+    const keep = input.save;
+    if (!keep) {
+      yield* this.turn(input, now);
+      return;
+    }
+    let chatAuthorIds: readonly string[] = [];
+    const turn = this.turn(
+      {
+        ...input,
+        onChatAuthors: (authorIds) => {
+          chatAuthorIds = authorIds;
+          input.onChatAuthors?.(authorIds);
+        },
+      },
+      now,
+    );
+    for await (const event of turn) {
+      const outcome = historyOutcome(event);
+      if (outcome !== null) {
+        const saved = await this.history.save({
+          owner: { userId: input.userId, chapterId: input.chapterId },
+          conversationId: keep.conversationId,
+          question: input.question,
+          outcome,
+          chatAuthorIds,
+          now,
+        });
+        if (saved) {
+          yield {
+            v: ASK_STREAM_VERSION,
+            type: 'conversation',
+            id: saved.id,
+            title: saved.title,
+          };
+        }
+      }
+      yield event;
+    }
+  }
+
+  private async *turn(
+    input: AskConversationInput,
+    now: Date,
   ): AsyncGenerator<AskConversationEvent, void, void> {
     if (!input.actions) {
       yield* this.askService.ask(input, now);

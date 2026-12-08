@@ -271,6 +271,28 @@ describe('AskController', () => {
     expect(kept).toEqual([false, true]);
   });
 
+  it('saves to History only when asked, and never a question from a channel (#7363)', async () => {
+    const { ask, conversation } = build(async function* () {
+      yield done;
+    });
+    await ask(undefined, {});
+    await ask(undefined, { save_history: true });
+    await ask(undefined, { conversation_id: 'chat-1' });
+    // An explicit null is not a chat, and does not ask to save.
+    await ask(undefined, { conversation_id: null as unknown as string });
+    await ask(undefined, { door: 'chat_private', save_history: true });
+    const saves = conversation.converse.mock.calls.map(
+      (call) => (call as unknown as [{ save?: unknown }])[0].save,
+    );
+    expect(saves).toEqual([
+      undefined,
+      { conversationId: null },
+      { conversationId: 'chat-1' },
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('counts the question by its door, with none of its words (#4713)', async () => {
     const { ask, analytics } = build(async function* () {
       yield done;

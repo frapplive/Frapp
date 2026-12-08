@@ -196,6 +196,13 @@ describe("the Group filter (Paul, 2026-11-19)", () => {
       ),
     ).toEqual([{ user_id: "u2" }]);
   });
+
+  it("keeps nobody for a picked major whose members aren't known yet", () => {
+    const rows = [{ user_id: "u1" }, { user_id: "u2" }];
+    expect(
+      filterActives(rows, { ...NO_ACTIVES_FILTER, groupId: "g-house" }),
+    ).toEqual([]);
+  });
 });
 
 describe("activesFilterRoles and the Everyone role (#4191)", () => {

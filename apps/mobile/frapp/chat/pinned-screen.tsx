@@ -4,14 +4,17 @@ import { useRouter } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { setMessagePinned } from "@repo/chat-core/chat-client";
 import { canChangeMessagePin } from "@repo/chat-core/message-actions";
+import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay } from "@repo/formatting";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
+  useBlockedUserIds,
   useMemberDisplayNames,
   useMyPermissions,
   usePinnedMessages,
+  useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useMentionChips } from "@repo/hooks/mention-chips";
@@ -49,9 +52,11 @@ import { useScreenChannel } from "./screen-channel";
  *
  * It lists every pin the conversation has (`GET /v1/channels/{id}/pins`),
  * not only those already loaded. A pin from a member the viewer blocked is
- * left out and counted, never drawn (`sender_blocked`). The pins route says
- * when a message was pinned, not who pinned it, so the line under a pin
- * reads "Pinned November 22", as web's does.
+ * left out and counted, never drawn (`sender_blocked`). The line under a
+ * pin names who pinned it, "Pinned by Jordan · November 22", as web's does
+ * (#7220), and reads "Pinned November 22" when no one can be named: a pin
+ * from before the server kept the pinner, or a pinner the viewer blocked
+ * (`pinnedByName`).
  */
 export function PinnedScreen({ channelId }: { channelId: string }) {
   const router = useRouter();
@@ -185,7 +190,10 @@ function PinnedMessage({
     () => parseMessageBody(message.content, chips),
     [message.content, chips],
   );
+  const viewerId = useViewerUserId();
+  const blockList = useBlockedUserIds();
   const author = resolveAuthorLabel(message, nameFor, null);
+  const pinner = pinnedByName(message, viewerId, blockList, nameFor);
   const pinnedDay = formatDay(message.pinned_at);
   const entries: MenuEntry[] = [
     {
@@ -230,8 +238,13 @@ function PinnedMessage({
       {pinnedDay ? (
         <View style={styles.pinnedOn}>
           <Symbol name="pin" size="small" tint={color.textFaint} />
-          <Text style={styles.faint}>
-            {SIDE_PANE_WORDS.pinnedOn(pinnedDay)}
+          <Text numberOfLines={1} style={[styles.faint, styles.shrink]}>
+            {emojiText(
+              pinner
+                ? SIDE_PANE_WORDS.pinnedByOn(pinner, pinnedDay)
+                : SIDE_PANE_WORDS.pinnedOn(pinnedDay),
+              "small",
+            )}
           </Text>
         </View>
       ) : null}
@@ -265,6 +278,7 @@ const styles = StyleSheet.create({
   },
   faint: { ...text("small"), color: color.textFaint },
   fill: { flex: 1 },
+  shrink: { flexShrink: 1 },
   words: { ...text("label"), paddingTop: space[1] },
   pinnedOn: {
     flexDirection: "row",

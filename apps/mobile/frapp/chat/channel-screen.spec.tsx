@@ -53,6 +53,7 @@ const state = vi.hoisted(() => ({
   pinnedIds: new Set<string>(),
   pinToTop: vi.fn(),
   leave: vi.fn(),
+  rename: vi.fn(),
   pickLevel: vi.fn(),
   /** Forward (#7028): the request, the cache it merges into, the link. */
   forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
@@ -88,6 +89,15 @@ vi.mock("@/lib/chat/last-channel", () => ({
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
+// The rename form (`useNameConversationForm`) reads the mutation from its own
+// module, so it is stubbed there as well as on the barrel.
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
+  useNameGroupConversation: () => ({
+    mutate: state.rename,
+    isPending: false,
+  }),
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -104,6 +114,9 @@ vi.mock("@repo/hooks", async () => {
   const hide = await vi.importActual<
     typeof import("@repo/hooks/hide-conversation")
   >("@repo/hooks/hide-conversation");
+  const naming = await vi.importActual<
+    typeof import("@repo/hooks/name-conversation")
+  >("@repo/hooks/name-conversation");
   const words =
     await vi.importActual<typeof import("@repo/validation")>(
       "@repo/validation",
@@ -111,6 +124,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     ...hide,
+    ...naming,
     useViewerUserId: () => "u2",
     useNotificationLevel: () => ({
       known: true,
@@ -2201,6 +2215,7 @@ describe("a channel on the phone", () => {
       await draw();
       await openMore("Jordan Ellis, Ava Stone");
       expect(menuRows()).toEqual([
+        CONVERSATION_MENU_WORDS.name,
         CONVERSATION_MENU_WORDS.pinnedMessages,
         NOTIFY_ROW,
         CONVERSATION_MENU_WORDS.unpinFromTop,
@@ -2211,6 +2226,52 @@ describe("a channel on the phone", () => {
         channelId: "ch1",
         pinned: false,
       });
+    });
+
+    it("names a group from its first row, and says a refusal as a sentence (#7220)", async () => {
+      state.channels = [{ ...group, name: "group-dm-1" }];
+      await draw();
+      await openMore("Jordan Ellis, Ava Stone");
+      await press(CONVERSATION_MENU_WORDS.name);
+      expect(screenText(tree!)).toContain(CONVERSATION_MENU_WORDS.nameLine);
+      const field = () =>
+        tree!.root.find(
+          (node) =>
+            (node.type as unknown) === "TextInput" &&
+            node.props.placeholder === CONVERSATION_MENU_WORDS.namePlaceholder,
+        );
+      // A group named for its people opens empty, with no name to remove.
+      expect(field().props.value).toBe("");
+      expect(
+        pressables().some(
+          (node) =>
+            node.props.accessibilityLabel ===
+            CONVERSATION_MENU_WORDS.nameRemove,
+        ),
+      ).toBe(false);
+      await act(async () => field().props.onChangeText(" Formal crew "));
+      await press(CONVERSATION_MENU_WORDS.nameSave);
+      expect(state.rename).toHaveBeenCalledWith(
+        { id: "ch1", name: "Formal crew" },
+        expect.anything(),
+      );
+      const sent = state.rename.mock.calls[0]![1] as {
+        onError: (error: unknown) => void;
+      };
+      await act(async () => sent.onError({ statusCode: 400 }));
+      expect(screenText(tree!)).toContain(CONVERSATION_MENU_WORDS.nameArchived);
+    });
+
+    it("takes a group's own name off", async () => {
+      state.channels = [{ ...group, name: "Formal crew" }];
+      await draw();
+      await openMore("Formal crew");
+      await press(CONVERSATION_MENU_WORDS.name);
+      await press(CONVERSATION_MENU_WORDS.nameRemove);
+      expect(state.rename).toHaveBeenCalledWith(
+        { id: "ch1", name: null },
+        expect.anything(),
+      );
     });
 
     it("asks before hiding, then goes back to Messages", async () => {

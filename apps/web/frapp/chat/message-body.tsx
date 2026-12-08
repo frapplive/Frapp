@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, type ReactNode } from "react";
-import ReactMarkdown from "react-markdown";
+import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isSafeHref } from "@repo/chat-core/links";
 import {
@@ -41,18 +41,27 @@ const ALLOWED = new Set(MESSAGE_RENDER_ELEMENTS);
 const RENDERED = [...MESSAGE_RENDER_ELEMENTS, MESSAGE_EMOJI_ELEMENT];
 
 const TITLE_CLASS = "fr:m-0 fr:inline-block fr:w-full fr:align-top";
-const MENTION_CLASS =
+export const MENTION_CLASS =
   "fr:rounded-bar fr:bg-transparent fr:font-semibold fr:text-accent-text";
 const CODE_CLASS =
   "fr:rounded-mark fr:bg-fill-active fr:px-1 fr:py-0.5 fr:font-mono fr:text-meta";
 const CODE_BLOCK_CLASS =
   "fr:inline-block fr:w-full fr:overflow-x-auto fr:rounded-tile fr:bg-fill-active fr:px-3 fr:py-2 fr:align-top fr:font-mono fr:text-meta fr:whitespace-pre";
 
-/** Lays the parsed body out the way the shared rules say (`layOutMessageBody`). */
-function rehypeMessageFlow({ source }: { source: string }) {
+/**
+ * Lays the parsed body out the way the shared rules say (`layOutMessageBody`).
+ * Ask's answer passes its own `allowed` (`frapp/ask/ask-markdown.tsx`).
+ */
+export function rehypeMessageFlow({
+  source,
+  allowed = ALLOWED,
+}: {
+  source: string;
+  allowed?: ReadonlySet<string>;
+}) {
   return (root: HastNode): void => {
     const { children, endsOnOwnLine } = layOutMessageBody(root.children ?? [], {
-      allowed: ALLOWED,
+      allowed,
       source,
     });
     if (endsOnOwnLine && children.length > 0) {
@@ -73,6 +82,24 @@ function EmojiElement({
   const emoji = emojiOf(node as HastNode | undefined);
   return emoji ? <Emoji emoji={emoji} /> : <>{children}</>;
 }
+
+/**
+ * How a paragraph and code draw in a message's words, shared with an Ask
+ * answer (`frapp/ask/ask-markdown.tsx`) so the two read alike. A fenced
+ * block and inline code both arrive as `code`; only a block holds a line
+ * break, and its `pre` adds nothing.
+ */
+export const WORD_ELEMENTS: Components = {
+  p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
+  code: ({ children }) => (
+    <code
+      className={/\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS}
+    >
+      {children}
+    </code>
+  ),
+  pre: ({ children }) => <>{children}</>,
+};
 
 export const MessageBody = memo(function MessageBody({
   content,
@@ -103,7 +130,7 @@ export const MessageBody = memo(function MessageBody({
       allowedElements={RENDERED}
       unwrapDisallowed
       components={{
-        p: ({ children }) => <p className="fr:m-0 fr:inline">{children}</p>,
+        ...WORD_ELEMENTS,
         // Only `remarkRecordMentions` makes a `data`: a mentioned record's
         // pill, its kind in `data-record-mention`.
         data: ({ value, children, ...rest }) => {
@@ -137,20 +164,10 @@ export const MessageBody = memo(function MessageBody({
           ) : (
             <>{children}</>
           ),
-        code: ({ children }) => (
-          <code
-            className={
-              /\n/.test(String(children)) ? CODE_BLOCK_CLASS : CODE_CLASS
-            }
-          >
-            {children}
-          </code>
-        ),
         mark: ({ className, children }) => (
           <mark className={className}>{children}</mark>
         ),
         [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
-        pre: ({ children }) => <>{children}</>,
       }}
     >
       {flatten ? "" : content}

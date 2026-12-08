@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cacheFromPage, writeConversationCache } from "@repo/chat-core/cache";
 import type { RawChatMessage } from "@repo/chat-core/types";
 
 /**
@@ -410,6 +411,53 @@ describe("useMessageThread reopened over a held cache (#4034)", () => {
     act(() => mocks.emit("reconnecting"));
     act(() => mocks.emit("live"));
     await waitFor(() => expect(mocks.fetchThread).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("useMessageThread over a reply that made its cache (#7421)", () => {
+  const KEY = ["chat", "c1", "thread", "root", "replies"];
+  const LIVE: RawChatMessage = {
+    ...ROOT,
+    id: "r9",
+    client_message_id: "c-r9",
+    thread_root_id: "root",
+    created_at: "2026-11-10T13:00:00.000Z",
+  };
+  /** A live reply landing where no replies are held, as chat-core writes it. */
+  function liveReplyMakesCache() {
+    writeConversationCache(queryClient, KEY, () => cacheFromPage([LIVE], []));
+  }
+  const olderThanLive = () =>
+    mocks.loadThreadReplies.mock.calls.some(
+      (call) => call[4] === LIVE.created_at,
+    );
+
+  it("reads the replies before it after the first read failed", async () => {
+    mocks.loadThreadReplies.mockRejectedValueOnce(new Error("offline"));
+    const { result } = open();
+    await waitFor(() => expect(result.current.repliesError).toBeTruthy());
+
+    mocks.loadThreadReplies.mockResolvedValue({ hasMore: true });
+    act(() => liveReplyMakesCache());
+
+    await waitFor(() => expect(olderThanLive()).toBe(true));
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
+  });
+
+  it("reads the replies before it after the cache was cleared under the open thread", async () => {
+    const { result, rerender } = open();
+    await waitFor(() => expect(result.current.isLoading).toBe(false));
+    expect(olderThanLive()).toBe(false);
+
+    mocks.loadThreadReplies.mockResolvedValue({ hasMore: true });
+    act(() => {
+      queryClient.clear();
+      liveReplyMakesCache();
+    });
+    rerender();
+
+    await waitFor(() => expect(olderThanLive()).toBe(true));
+    await waitFor(() => expect(result.current.hasOlder).toBe(true));
   });
 });
 

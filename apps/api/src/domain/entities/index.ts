@@ -6,6 +6,7 @@ export * from './ai-report.entity';
 export * from './ai-run.entity';
 export * from './ai-suggestion.entity';
 export * from './ask-diagnostics.entity';
+export * from './ask-history.entity';
 export * from './ask-trace.entity';
 export * from './backwork.entity';
 export * from './birthday-post.entity';

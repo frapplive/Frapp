@@ -1224,6 +1224,25 @@ describe('AskService', () => {
       expect(diagnostics.keep).not.toHaveBeenCalled();
     });
 
+    it('tells History whose channel messages the answer read, cited or not (#7364)', async () => {
+      const { service } = build({
+        passages: [
+          passage(),
+          passage({
+            id: 'chat-1',
+            sourceType: 'chat_message',
+            title: '#general',
+            authorIds: ['author-1'],
+          }),
+        ],
+      });
+      const heard: string[][] = [];
+      await run(service, {
+        onChatAuthors: (ids: readonly string[]) => heard.push([...ids]),
+      });
+      expect(heard).toEqual([['author-1']]);
+    });
+
     it('never keeps an ask that was not attempted', async () => {
       const { service, diagnostics } = build({
         passages: [passage()],

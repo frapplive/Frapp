@@ -1,14 +1,16 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 /**
- * Encryption at rest for the two places Frapp keeps AI text
+ * Encryption at rest for the places Frapp keeps AI text
  * (`spec/behavior/ai.md` § Stored AI text, ADR-28 decision 8): a reported
- * exchange (#4315) and the beta diagnostics window on Ask.
+ * exchange (#4315), the beta diagnostics window on Ask, the suggestion
+ * change log's words, and a member's Ask History chats (#7363).
  *
  * AES-256-GCM with a fresh 96-bit nonce per value. The stored envelope names
  * the key that sealed it, so a key can be rotated: add the new key first in
- * `AI_STORED_TEXT_KEY`, keep the old one behind it until every row it sealed
- * has aged out (30 days at most), then drop it.
+ * `AI_STORED_TEXT_KEY`, keep the old one behind it until no row it sealed is
+ * left, then drop it. Ask History's rows have no fixed end, so count them
+ * first (`docs/ops/ai-stored-text.md` § Setting the key).
  *
  * The envelope is text: `v1.<key id>.<nonce>.<tag>.<ciphertext>`, the last
  * three in base64url. `context` is bound in as additional authenticated

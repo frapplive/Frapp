@@ -332,11 +332,11 @@ A message thread (#3785) opened from the channel shows the same background behin
   A name a member types that reads as that internal form (`group-dm-` and digits) is a 400, since no screen would show it, and so is naming an archived group (everyone else left), which is frozen to every write.
   The answer is the channel as `GET /v1/channels/:id` serves it.
   The other members see it the next time their app reads the channel list, as with an officer's rename of a channel: `chat_channels` is not in the Realtime publication, so no channel change is pushed. It leaves no line in the conversation.
-  No screen offers it yet; the new look's conversation menu is where it goes (#6450).
+  The new look offers it as the first row of a group's three-dot menu on web and the phone, behind the preview (#7220): a dialog that opens on the group's name, or empty for one named for its people, with "Remove name" for a group that has a name of its own; the answer is written into the app's own channel list. A one-to-one's menu has no such row.
 - A user can leave a Group DM (`POST /v1/channels/:id/leave`), which removes them from the channel's member list.
   Once membership drops to one remaining member, the Group DM is archived (`chat_channels.archived_at` set) and drops out of the active channel list; it stays directly readable by id, so the last member's history is not deleted.
   Nobody can post, reply in a thread, or answer or close a card there: the API refuses each with its own sentence to a member who can still read it (`ARCHIVED_CHANNEL_REFUSAL` in `@repo/validation`, thrown by `ChannelAccessService`), and the phone and web's new look draw a card's answers, Close and Find a time's Schedule as unavailable (`channelTakesCardAnswers`) (#5388). A member's own form answers still open to be read.
-  No client offers Leave on a Group DM yet, except web's new look behind the preview, in the conversation's three-dot menu since 2026-12-03 (#6450); it asks first.
+  Only the new look offers Leave on a Group DM, behind the preview, in the conversation's three-dot menu on web (since 2026-12-03, #6450) and on the phone; it asks first.
 - **A user can hide a 1-on-1 DM from their own list** (#2303).
   The same route does it: on a `DM` it hides rather than leaves, and on any non-DM channel it is still rejected, since there is no exit from a chapter channel.
   A hide is per member and destroys nothing.

@@ -1,0 +1,118 @@
+import { ApiProperty } from '@nestjs/swagger';
+import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import {
+  ASK_HISTORY_RENAME_MAX_LENGTH,
+  type AskAnswer,
+  type AskConversation,
+  type AskConversationSummary,
+  type AskConversationTurn,
+} from '@repo/validation';
+import { Trim } from '../decorators/trim.decorator';
+
+/** One of the caller's kept chats with Frapp (#7363). */
+export class AskConversationSummaryDto implements AskConversationSummary {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({
+    description:
+      'The chat’s name: cut from its first question, or what the member renamed it to.',
+  })
+  title: string;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description: 'When a turn was last added or the chat was renamed.',
+  })
+  updated_at: string;
+
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'When the member last opened it or asked in it. The chat is deleted 90 days after this.',
+  })
+  last_opened_at: string;
+}
+
+export class AskConversationListDto {
+  @ApiProperty({
+    type: [AskConversationSummaryDto],
+    description:
+      'The caller’s chats in this chapter, newest opened first. Only the caller’s own: no route lists another member’s.',
+  })
+  conversations: AskConversationSummaryDto[];
+}
+
+export class AskConversationCardDto {
+  @ApiProperty({
+    description:
+      'What the card was: `proposed`, `needs_event` or `unclear`, open on the wire.',
+  })
+  status: string;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The suggestion the card was, when one was made (`proposed`). Read it back by listing the caller’s waiting requests; one that is gone is no longer waiting.',
+  })
+  suggestion_id: string | null;
+}
+
+export class AskConversationTurnDto implements AskConversationTurn {
+  @ApiProperty({ minimum: 0 })
+  position: number;
+
+  @ApiProperty({ description: 'What the member asked, as they asked it.' })
+  question: string;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: true,
+    nullable: true,
+    description:
+      'The answer as it was shown, in the shape the stream’s `done` carries (`AskAnswerSchema` in `@repo/validation`), without its report receipt, contact cards, card notes or ask id, which are live only. Null on a turn that ended in a card.',
+  })
+  answer: AskAnswer | null;
+
+  @ApiProperty({
+    type: AskConversationCardDto,
+    nullable: true,
+    description: 'The card the turn ended in, in place of an answer.',
+  })
+  card: AskConversationCardDto | null;
+
+  @ApiProperty({
+    description:
+      'The answer was taken out because it used channel messages whose author no longer shares them with AI. Its text is empty; a client shows `ASK_HISTORY_COPY.removedAnswer` in its place.',
+  })
+  removed: boolean;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+export class AskConversationDto
+  extends AskConversationSummaryDto
+  implements AskConversation
+{
+  @ApiProperty({ type: [AskConversationTurnDto] })
+  turns: AskConversationTurnDto[];
+}
+
+export class RenameAskConversationDto {
+  @ApiProperty({ minLength: 1, maxLength: ASK_HISTORY_RENAME_MAX_LENGTH })
+  @Trim()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(ASK_HISTORY_RENAME_MAX_LENGTH)
+  title: string;
+}
+
+export class AskConversationsDeletedDto {
+  @ApiProperty({ description: 'How many chats were deleted.' })
+  deleted: number;
+}

@@ -1,0 +1,132 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { StrictMode } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { WithdrawPage } from "./withdraw-page";
+
+/**
+ * The withdraw link's page in the new look (3G9, #7422), ported from today's
+ * page's spec: the token from the fragment, one choice of two, a
+ * confirmation step, then done; a dead link says what to do.
+ */
+
+const state = vi.hoisted(() => ({
+  preview: {
+    isPending: false,
+    isError: false,
+    data: { chapter_name: "Phi Gamma Delta", at_school: true } as
+      { chapter_name: string; at_school: boolean } | undefined,
+  },
+  mutate: vi.fn(),
+  tokens: [] as (string | null)[],
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useInterestFormWithdrawalPreview: (token: string | null) => {
+    state.tokens.push(token);
+    return state.preview;
+  },
+  useWithdrawInterestForm: () => ({ mutate: state.mutate, isPending: false }),
+}));
+
+afterEach(cleanup);
+
+const TOKEN = "t".repeat(43);
+
+describe("the withdraw link's page in the new look", () => {
+  beforeEach(() => {
+    state.mutate.mockReset();
+    state.tokens = [];
+    state.preview.isError = false;
+    state.preview.data = { chapter_name: "Phi Gamma Delta", at_school: true };
+    window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
+  });
+
+  it("reads the token from the fragment, then drops it from the address bar", () => {
+    render(<WithdrawPage />);
+    expect(state.tokens).toContain(TOKEN);
+    expect(window.location.hash).toBe("");
+    expect(
+      screen.getByRole("heading", { name: "Your recruitment information" }),
+    ).toBeTruthy();
+  });
+
+  it("asks before it withdraws, then says it's done", () => {
+    state.mutate.mockImplementation((_body, options) => options.onSuccess());
+    render(<WithdrawPage />);
+    const continueButton = screen.getByRole("button", { name: "Continue" });
+    expect((continueButton as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
+    fireEvent.click(continueButton);
+    expect(state.mutate).not.toHaveBeenCalled();
+    expect(screen.getByText(/This can't be undone/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.mutate).toHaveBeenCalledWith(
+      { token: TOKEN, scope: "chapter" },
+      expect.anything(),
+    );
+    expect(
+      screen.getByText("You've withdrawn from Phi Gamma Delta."),
+    ).toBeTruthy();
+  });
+
+  it("deletes everywhere when that is the pick", () => {
+    state.mutate.mockImplementation((_body, options) => options.onSuccess());
+    render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Delete my information everywhere/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.mutate).toHaveBeenCalledWith(
+      { token: TOKEN, scope: "everywhere" },
+      expect.anything(),
+    );
+    expect(
+      screen.getByText("Your recruitment information is deleted."),
+    ).toBeTruthy();
+  });
+
+  it("keeps the done line when the spent link's preview fails afterwards", () => {
+    state.mutate.mockImplementation((_body, options) => options.onSuccess());
+    const { rerender } = render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Withdraw from Phi Gamma Delta/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    state.preview.isError = true;
+    rerender(<WithdrawPage />);
+    expect(
+      screen.getByText("You've withdrawn from Phi Gamma Delta."),
+    ).toBeTruthy();
+  });
+
+  it("keeps the token through React's development double run", () => {
+    render(
+      <StrictMode>
+        <WithdrawPage />
+      </StrictMode>,
+    );
+    expect(state.tokens.at(-1)).toBe(TOKEN);
+    expect(screen.queryByText("This link doesn't work")).toBeNull();
+  });
+
+  it("goes back from the confirmation without withdrawing", () => {
+    render(<WithdrawPage />);
+    fireEvent.click(screen.getByLabelText(/Delete my information everywhere/));
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    fireEvent.click(screen.getByRole("button", { name: "Back" }));
+    expect(state.mutate).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+  });
+
+  it("says the link doesn't work when it has no token, or a used one", () => {
+    window.history.replaceState(null, "", "/withdraw");
+    render(<WithdrawPage />);
+    expect(screen.getByText("This link doesn't work")).toBeTruthy();
+    cleanup();
+
+    window.history.replaceState(null, "", `/withdraw#${TOKEN}`);
+    state.preview.isError = true;
+    state.preview.data = undefined;
+    render(<WithdrawPage />);
+    expect(screen.getByText("This link doesn't work")).toBeTruthy();
+  });
+});

@@ -26,20 +26,36 @@ vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
 }));
-vi.mock("@repo/hooks", () => ({
-  useChapterAccent: () => null,
-  useCurrentChapter: () => ({ data: state.chapter }),
-  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-  useListChapters: () => ({ data: state.memberships }),
-  useNotifications: () => ({ data: state.notifications }),
-  useCurrentUser: () => ({
-    data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
-  }),
-  useOwnAvatarTint: () => null,
-  updateUserSettingsMutationKey: ["settings", "update-user-settings"],
-  useUserSettings: () => ({ data: { shape: state.shape } }),
-  useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
-}));
+vi.mock("@repo/hooks", async () => {
+  const pages = await vi.importActual<
+    typeof import("@repo/hooks/settings-pages")
+  >("@repo/hooks/settings-pages");
+  return {
+    chapterSettingsPages: pages.chapterSettingsPages,
+    // The Settings lists' rule, read from this spec's permissions (#6456).
+    useSettingsPages: () => {
+      const context = {
+        permissions: state.permissions,
+        platform: "phone" as const,
+        aiAvailable: true,
+        isModuleEnabled: () => true,
+      };
+      return { pages: pages.settingsPagesFor(context), context, ready: true };
+    },
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: state.chapter }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useListChapters: () => ({ data: state.memberships }),
+    useNotifications: () => ({ data: state.notifications }),
+    useCurrentUser: () => ({
+      data: { id: "u1", display_name: "Jordan Ellis", avatar_url: null },
+    }),
+    useOwnAvatarTint: () => null,
+    updateUserSettingsMutationKey: ["settings", "update-user-settings"],
+    useUserSettings: () => ({ data: { shape: state.shape } }),
+    useUpdateUserSettings: () => ({ mutateAsync: vi.fn() }),
+  };
+});
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
   useIsMutating: () => 0,
@@ -521,11 +537,16 @@ describe("the phone's shell", () => {
 
   describe("the chapter's page", () => {
     it("says whether it would hold a row", () => {
-      expect(chapterPageHasRows([], 1)).toBe(false);
-      expect(chapterPageHasRows(["messages", "calendar"], 1)).toBe(false);
-      expect(chapterPageHasRows(["directory"], 1)).toBe(true);
-      expect(chapterPageHasRows(["chapterSettings"], 1)).toBe(true);
-      expect(chapterPageHasRows([], 2)).toBe(true);
+      expect(chapterPageHasRows([], 1, false)).toBe(false);
+      expect(chapterPageHasRows(["messages", "calendar"], 1, false)).toBe(
+        false,
+      );
+      expect(chapterPageHasRows(["directory"], 1, false)).toBe(true);
+      expect(chapterPageHasRows([], 2, false)).toBe(true);
+      // Chapter settings by the Settings lists' rule (#6456), not the
+      // shell's first guess: a place alone opens nothing.
+      expect(chapterPageHasRows([], 1, true)).toBe(true);
+      expect(chapterPageHasRows(["chapterSettings"], 1, false)).toBe(false);
     });
 
     it("lists the chapter's places this member has, in the boards' order", async () => {

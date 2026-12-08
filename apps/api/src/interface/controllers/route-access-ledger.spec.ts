@@ -172,6 +172,10 @@ const SCHOOL_ROUTES: Record<string, string> = {
 const MEMBERSHIP_ONLY_ROUTES: Record<string, string> = {
   'AskDiagnosticsStopController.stopDiagnostics':
     "Ends the chapter's Ask diagnostics window; the service lets only the president stop it.",
+  'AskHistoryDeleteController.removeAll':
+    "Deletes the caller's own kept Ask chats in the chapter (#7364); a member may delete what Frapp kept of theirs whatever their role now holds.",
+  'AskHistoryDeleteController.remove':
+    "Deletes one of the caller's own kept Ask chats (#7364); the service keys the delete by the caller, so no one else's can be reached.",
   'GoogleCalendarController.status':
     "The caller's own Google Calendar connection; connecting needs members:view.",
   'GoogleCalendarController.disconnect':
