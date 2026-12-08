@@ -135,6 +135,7 @@ import {
 } from "./targets";
 import type { NotificationTarget } from "./targets";
 import type { PushNotificationResponse } from "./push-types";
+import { markTargetArrival } from "../links/link-arrival";
 
 let handlerConfigured = false;
 
@@ -276,7 +277,10 @@ export function usePushRuntime(): void {
       void clearLocalNotification(identifier);
     }
     setPendingTap({
-      target: resolveNotificationTarget(data),
+      // Marked as arriving from outside the app, so an event's push opens
+      // the new Frapp's event page once the preview switch answers on
+      // (#7412); the in-app notification list stays on today's screens.
+      target: markTargetArrival(resolveNotificationTarget(data)),
       notificationId: notificationIdFrom(data),
       decision,
       chapterId: pushChapterIdFrom(data),

@@ -65,6 +65,9 @@ export const EVENT_PAGE_WORDS = {
   cantLoad: "Couldn't load this event",
   gone: "This event isn't available. It may have been deleted, or it isn't for you.",
   happeningNow: "Happening now",
+  /** The one white button for whoever takes attendance (R3Phones, R7Phones). */
+  takeAttendance: "Take attendance",
+  editAttendance: "Edit attendance",
   here: (here: number, of: number) => `${here} of ${of} here`,
   came: EVENT_PAGE_COPY.came,
   until: (end: string) => `Until ${end}`,
@@ -245,6 +248,14 @@ export type EventPage =
       askSubtitle: string;
       canEdit: boolean;
       canTakeAttendance: boolean;
+      /**
+       * The attendance button's words once check-in opens, for whoever takes
+       * it: Take attendance while it is on, Edit attendance after (3A7,
+       * #7006). `null` for anyone else, and before it opens.
+       */
+      attendanceAction: string | null;
+      /** After it, for whoever takes it: "9 of 11 came", beside Edit attendance. */
+      cameLine: string | null;
       /** The phase card: live for everyone; `null` before and after. */
       live: {
         /** "38 of 50 here" (organizer), or the member's own line. */
@@ -551,6 +562,12 @@ export function useEventPage(eventId: string): EventPage {
       .join(" · "),
     canEdit: canUpdateEvents,
     canTakeAttendance: takes,
+    attendanceAction: showsRoster
+      ? phase === "past"
+        ? EVENT_PAGE_WORDS.editAttendance
+        : EVENT_PAGE_WORDS.takeAttendance
+      : null,
+    cameLine: came,
     live,
     excuses: excuseRows
       ? {

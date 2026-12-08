@@ -105,6 +105,10 @@ import { EventMinutesRow } from "@/components/minutes/event-minutes-row";
 import { EventMeetingLists } from "@/components/events/event-agenda";
 import { EventFormGlyph } from "@/components/events/event-form-rows";
 import { useNotesLabel } from "@/lib/minutes/meetings-on";
+import { arrivedByLink } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
+import { eventPath } from "@/frapp/shell/places";
+import { firstParam } from "@/lib/route-params";
 import {
   ScrollRevealProvider,
   useScrollReveal,
@@ -168,7 +172,34 @@ import {
  * between items without closing it.
  */
 
-export default function EventDetailsScreen() {
+/**
+ * An event link or push from outside the app (`lib/links/link-handoff.ts`)
+ * opens the new Frapp's event page for an account whose preview switch
+ * answers on, the excuse mark kept (#7412). Today's own pushes (Calendar,
+ * Activity, a chat card) never carry the mark, so an officer keeps this
+ * screen's editor and Host check-in. While the switch is unread it shows the
+ * loading skeleton both screens open on.
+ */
+export default function EventDetailsRoute() {
+  const params = useLocalSearchParams<{
+    id?: string | string[];
+    excuse?: string | string[];
+    from?: string | string[];
+  }>();
+  const id = firstParam(params.id);
+  const held = useLinkHandoff(
+    id ? eventPath(id, { excuse: firstParam(params.excuse) === "1" }) : null,
+    arrivedByLink(params.from),
+  );
+  if (!held) return <EventDetailsScreen />;
+  return (
+    <ScreenShell back={BACK_TO_EVENTS} title="Event">
+      <EventDetailSkeleton />
+    </ScreenShell>
+  );
+}
+
+function EventDetailsScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const requiredOf = useRequiredOfViewer();
