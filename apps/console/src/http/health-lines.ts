@@ -11,7 +11,7 @@ import type { Granted } from "../github-app.js";
 import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
 import type { Loaded } from "../github.js";
 import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
-import { keyNotStored, type Source, type SpeedRead } from "../speed.js";
+import { keyMissing, keyNotStored, type Source, type SpeedRead } from "../speed.js";
 import type { HealthLine, LineAction, StatusSymbol } from "../../web/routes.js";
 import { agoInline, writtenDate } from "./pages.js";
 import { count } from "./text.js";
@@ -66,7 +66,8 @@ const SPEED_BEHIND_MS = 15 * 60_000 + 60_000;
  * "Speed data" (#7111): per source, its last good read, or why it is not reading: a key not stored (by name) or the
  * provider's refusal. Red when a source is failing, amber when one is behind, grey while a key is not stored (as the
  * manager's missing key is, so it never turns the console amber by itself), green when both read. A source whose key
- * is not stored carries `connect`'s presses (the owner's "Connect Vercel", #7401), so the line has something to press.
+ * is missing (not stored, or Secret Manager would not give it) carries `connect`'s presses (the owner's "Connect
+ * Vercel", #7401), so the line has something to press.
  */
 export function speedDataLine(reads: readonly SpeedRead[], now: Date, connect: (source: Source) => readonly LineAction[] = () => []): HealthLine {
   if (!reads.length) return healthLine("idle", "Not read yet", "Speed data", "Not read yet");
@@ -83,6 +84,7 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date, connect: (
     const failing = mine.find((read) => !read.ok && !unstored(read));
     if (failing) {
       worse("bad");
+      if (keyMissing(failing.reason)) actions.push(...connect(source));
       return `${SPEED_SOURCE[source]} failing in ${failing.env}: ${failing.reason ?? ""}`;
     }
     if (missing) {

@@ -274,9 +274,9 @@ export interface SpeedData {
   bars: readonly SpeedBar[];
   /** The median over time, one point a window, oldest first, with what it covers ("Since the console last started"). */
   line: { title: string; points: readonly { label: string; ms: number }[] };
-  /** Why there are no bars, when there are none. */
+  /** Why there are no bars, when there are none; or, over the last figures read, that the source is not reading for want of a key. */
   empty: string | null;
-  /** The owner's press under `empty` when a key is not stored ("Connect Vercel", #7401); null otherwise. */
+  /** The owner's press under `empty` when the source's key is missing ("Connect Vercel", #7401); null otherwise. */
   emptyAction: LineAction | null;
 }
 

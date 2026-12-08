@@ -78,7 +78,7 @@ import { monthSpend } from "../manager/spend.js";
 import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsData, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
-import { createConnections, type KeySource, type SentrySource } from "../connections.js";
+import { createConnections, type KeySource, type Provider, type SentrySource } from "../connections.js";
 import { connectAction, connectionLines } from "./connect-pages.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
@@ -133,8 +133,8 @@ export interface AppOptions {
   vercelSource?: () => KeySource;
   /** The key provider keys are sealed with (connections.ts), or null while the console holds no secret to make it from. */
   connectionKey?: () => Buffer | null;
-  /** Told when a provider key is kept or removed, so the process reads it again now and not in five minutes. */
-  connectionsChanged?: () => void;
+  /** Told when a provider's key is kept or removed, so the process reads it again now and not in five minutes. */
+  connectionsChanged?: (provider: Provider) => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
   /** The longest a read is kept (fact-cache.ts), unless something it shows is announced as changed first. A test that writes the database behind the console's back sets 0, which keeps none. */
@@ -1202,7 +1202,7 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
-    changed: () => options.connectionsChanged?.(),
+    changed: (provider) => options.connectionsChanged?.(provider),
     // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
     showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
   });

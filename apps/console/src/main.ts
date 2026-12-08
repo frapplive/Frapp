@@ -198,11 +198,12 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       sentrySource: () => sentrySource,
       vercelSource: () => vercelSource,
       connectionKey: () => providerKey,
-      // A key kept or removed on Health is taken at the next minute's tick, not in five; and speed is read again now,
-      // so a fresh Vercel token shows "read just now" without waiting for the next five-minute mark.
-      connectionsChanged: () => {
+      // A key kept or removed on Health is taken at the next minute's tick, not in five. A Vercel token also starts a
+      // speed pass now, so it shows "read just now" without waiting for the five-minute mark. Only Vercel's: a pass
+      // started on a Sentry change would still hold the token from before it until that minute's tick.
+      connectionsChanged: (provider) => {
         sentryLookedAt = -Infinity;
-        speedNow();
+        if (provider === "vercel") speedNow();
       },
     }),
   );

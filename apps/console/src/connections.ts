@@ -122,8 +122,9 @@ function testRequest(provider: Provider, input: ConnectionInput, now: Date): { u
   const headers = { Authorization: `Bearer ${input.key}`, Accept: "application/json" };
   if (provider === "sentry") return { url: `${SENTRY_API}/organizations/${SENTRY_ORG}/projects/`, init: { headers } };
   if (provider === "posthog") return { url: `https://${input.host}/api/projects/`, init: { headers } };
-  // The speed pass's own query (speed.ts), on production over the last hour: a token that passes it reads speed.
-  const body = vercelQueryBody("vercel.function_invocation.count", "sum", [], "production", "1h", now);
+  // The speed pass's first query (speed.ts `readVercel`), on production over the last hour: the same body, so a
+  // token that passes it reads speed, and an answer it can't read is said here, not after the token is kept.
+  const body = vercelQueryBody("vercel.function_invocation.count", "sum", ["route", "http_status"], "production", "1h", now);
   return { url: VERCEL_QUERY, init: { method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body } };
 }
 

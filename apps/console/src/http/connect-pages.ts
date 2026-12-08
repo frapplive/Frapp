@@ -168,9 +168,12 @@ export function disconnectDialog(session: Session, provider: Provider, stored: C
   );
 }
 
+/** An owner-only press on a line; nothing for anyone else. */
+const press = (owner: boolean, href: string, label: string): LineAction[] => (owner ? [{ label, href, outside: false }] : []);
+
 /** The owner's press to connect a provider from its first step; nothing for anyone else. */
 export function connectAction(provider: Provider, owner: boolean, label = `Connect ${PROVIDER_NAME[provider]}`): LineAction[] {
-  return owner ? [{ label, href: connectHref(provider, 1), outside: false }] : [];
+  return press(owner, connectHref(provider, 1), label);
 }
 
 /** Where each reader's key came from now (main.ts): kept on Health, Infisical's fallback, or nowhere. */
@@ -191,12 +194,11 @@ const MEANWHILE: Partial<Record<Provider, string>> = {
  * else reads the status.
  */
 export function connectionLines(stored: ReadonlyMap<Provider, ConnectionStatus>, sources: KeySources, owner: boolean, now: Date): HealthLine[] {
-  const press = (href: string, label: string): LineAction[] => (owner ? [{ label, href, outside: false }] : []);
   const one = (provider: Provider, label: string, source: KeySource): HealthLine => {
     const kept = stored.get(provider);
     if (kept) {
       const facts = `Key …${kept.hint}, by ${kept.setBy}, tested ${agoInline(kept.testedAt, now)}`;
-      const actions = [...press(connectHref(provider, 2), "Replace"), ...press(disconnectHref(provider), "Disconnect")];
+      const actions = [...press(owner, connectHref(provider, 2), "Replace"), ...press(owner, disconnectHref(provider), "Disconnect")];
       if (kept.readable === null) return healthLine("wt", "Waiting", label, `Kept (key …${kept.hint}), opened once the console is connected to GitHub`);
       // An unreadable key leaves the reader on Infisical's value when there is one: said, so the line does not read as reading nothing.
       const meanwhile = source === "infisical" ? (MEANWHILE[provider] ?? "") : "";
@@ -204,8 +206,8 @@ export function connectionLines(stored: ReadonlyMap<Provider, ConnectionStatus>,
         ? healthLine("ok", "Connected", label, `Connected in the console: ${facts}`, { actions })
         : healthLine("bad", "Unreadable", label, `The kept key can no longer be read. Store it again.${meanwhile}`, { actions });
     }
-    if (source === "infisical") return healthLine("ok", "Connected", label, "From Infisical", { actions: press(connectHref(provider), "Connect here") });
-    return healthLine("idle", "Not connected", label, "Not connected", { actions: press(connectHref(provider), "Connect") });
+    if (source === "infisical") return healthLine("ok", "Connected", label, "From Infisical", { actions: press(owner, connectHref(provider), "Connect here") });
+    return healthLine("idle", "Not connected", label, "Not connected", { actions: press(owner, connectHref(provider), "Connect") });
   };
   return [one("sentry", "Sentry key", sources.sentry), one("posthog", "PostHog", null), one("vercel", "Vercel key", sources.vercel)];
 }

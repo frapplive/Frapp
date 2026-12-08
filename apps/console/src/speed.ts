@@ -53,6 +53,8 @@ const ROUTE_MOST = 200;
 export const KEY_NAMES: Record<Source, string> = { api: "SENTRY_API_TOKEN", web: "VERCEL_READ_TOKEN" };
 /** True for a read that did not happen because its key is not stored ("VERCEL_READ_TOKEN not stored"), not a refusal. */
 export const keyNotStored = (reason: string | null) => /^[A-Z_]+ not stored$/.test(reason ?? "");
+/** True for a read that did not happen for want of a key: not stored, or Secret Manager would not give it. Connecting one on Health mends either (#7401). */
+export const keyMissing = (reason: string | null) => keyNotStored(reason) || /^Can't read [A-Z_]+: /.test(reason ?? "");
 
 /** Sentry: the API's project id (frapp-api), as Sentry's events endpoint asks for it. */
 export const SENTRY_API_PROJECT = "4511001018040320";
@@ -214,8 +216,8 @@ function merged(counts: readonly VercelRow[], p50: readonly VercelRow[], p95: re
  */
 /**
  * One observability query's body: a metric of the web project (frapp-web) on one environment's hostname, over a
- * range ending on the five-minute mark at or before `now`. The speed pass and the Connect dialog's test call
- * (connections.ts) send this same body, so a token that passes its test reads speed.
+ * range ending on the five-minute mark at or before `now`. The Connect dialog's test call (connections.ts) sends
+ * the first of `readVercel`'s bodies, so a token that passes its test reads speed.
  */
 export function vercelQueryBody(metric: string, aggregation: string, groupBy: readonly string[], env: Env, range: Range, now: Date): string {
   const end = new Date(Math.floor(now.getTime() / WINDOW_MS) * WINDOW_MS);

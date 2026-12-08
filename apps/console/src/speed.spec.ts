@@ -255,6 +255,9 @@ describe("a pass", () => {
     const html = speedDataLine(reads, NOW);
     expect(html).toContain("[bad]");
     expect(html).toContain("API (Sentry) not reading");
+    // A key Secret Manager would not give is still mended by connecting one on Health: the web source carries its press.
+    const press = (source: string) => [{ label: `Connect ${source}`, href: `/health/connect?provider=${source}&step=1`, outside: false }];
+    expect(speedDataLineData(reads, NOW, press).actions.map((action) => action.label)).toEqual(["Connect api", "Connect web"]);
   });
 
   it("calls a store's failure the console's own, and keeps its error in the log only", async () => {

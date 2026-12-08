@@ -24,8 +24,8 @@ export interface ConnectHost {
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
   /** Whether this GitHub account is the owner, who alone connects a provider. */
   isOwner(githubId: number): boolean;
-  /** Told when a key is kept or removed. */
-  changed(): void;
+  /** Told when a provider's key is kept or removed. */
+  changed(provider: Provider): void;
   /** Health with a dialog over it. */
   showHealth(response: ServerResponse, session: Session, status: number, over: string): Promise<void>;
 }
@@ -102,7 +102,7 @@ export function createConnectRoutes(host: ConnectHost) {
           return true;
         }
         await audit(db, "connection_set", session, { provider, hint });
-        host.changed();
+        host.changed(provider);
         redirect(response, done(connectHref(provider, 3), "provider_connected"));
         return true;
       }
@@ -115,7 +115,7 @@ export function createConnectRoutes(host: ConnectHost) {
       const stored = (await connections.status()).get(provider);
       if (await connections.remove(provider)) {
         await audit(db, "connection_removed", session, { provider, hint: stored?.hint ?? null });
-        host.changed();
+        host.changed(provider);
       }
       redirect(response, done("/health", "provider_disconnected"));
       return true;

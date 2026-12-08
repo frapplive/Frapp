@@ -230,12 +230,16 @@ async function console_(options: { key?: Buffer | null; source?: "console" | "in
   const db = await database();
   const fake = providers();
   let changed = 0;
+  const providersChanged: string[] = [];
   running = await start({
     db,
     now: () => NOON,
     allowlist: [OWNER, STRANGER],
     connectionKey: () => (options.key === undefined ? KEY : options.key),
-    connectionsChanged: () => (changed += 1),
+    connectionsChanged: (provider) => {
+      changed += 1;
+      providersChanged.push(provider);
+    },
     fetchFor: fake.answer,
     ...(options.source ? { sentrySource: () => options.source ?? null } : {}),
     ...(options.vercelSource ? { vercelSource: () => options.vercelSource ?? null } : {}),
@@ -259,7 +263,7 @@ async function console_(options: { key?: Buffer | null; source?: "console" | "in
       formOnce,
     };
   };
-  return { db, fake, as, changed: () => changed };
+  return { db, fake, as, changed: () => changed, providersChanged };
 }
 
 /** Overview's lines as "label value presses" text, from a read of /health.json (#7183: Health's lines are data). */
@@ -363,7 +367,7 @@ describe("connecting from Health", () => {
   });
 
   it("connects Vercel in three steps, from the Speed data line's press, and disconnects it", async () => {
-    const { db, fake, as, changed } = await console_();
+    const { db, fake, as, changed, providersChanged } = await console_();
     const owner = await as(OWNER);
     // No pass has read yet; once one finds no token, the Speed data line offers the owner Connect Vercel.
     await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'staging', $1, true, null)", [NOON]);
@@ -404,6 +408,8 @@ describe("connecting from Health", () => {
     await owner.post("/health/disconnect", { provider: "vercel" });
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(2);
+    // Told which provider changed: only Vercel's starts a speed pass at once (main.ts).
+    expect(providersChanged).toEqual(["vercel", "vercel"]);
     for (const text of [first.html, paste.html, refused.html, tested.html, health.html, asked.html, ...running!.logs]) expect(text).not.toContain(VERCEL_KEY);
   });
 
