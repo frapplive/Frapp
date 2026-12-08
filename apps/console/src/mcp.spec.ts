@@ -904,9 +904,9 @@ describe("what an agent is working on", () => {
 
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    const agents = await (await browser.get("/agents")).text();
-    expect(textOf(agents)).toContain("Messages arrive twice #6");
-    expect(textOf(agents)).toContain("Working · for octo-owner · last call just now");
+    const agents = JSON.stringify(await (await browser.get("/agents.json")).json());
+    expect(agents).toContain('"title":"Messages arrive twice","named":true,"number":6');
+    expect(agents).toContain("Working · for octo-owner · last call just now");
     // The session's link is not on the list: it opens only for the Claude account that owns the session (talk.spec.ts).
     expect(agents).not.toContain("https://claude.ai/code/session_abc");
     // The gateway's log, narrowed to that issue, holds the calls made while working on it and the ones about it:
@@ -1578,8 +1578,7 @@ describe("pages that update by themselves", () => {
     await console_([issue(6)]);
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
-    // Issues' list and Pull requests are React pages (#7181, #7182); an issue's own page is still the server's.
+    // Issues' list, Pull requests and Agents are React pages (#7181, #7182, #7402); an issue's own page is still the server's.
     expect(await (await browser.get("/issues/6")).text()).toContain('<main class="pane" data-live-areas="');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");

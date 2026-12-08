@@ -2,7 +2,7 @@
  * Decision cards: a question an agent has for a person, with two to four
  * answers to pick from, one of them recommended, and always the person's own
  * words as another answer ("Something else"). Every open card is in one
- * list, "Inbox" (http/card-pages.ts) and `list_cards`, so a person
+ * list, "Inbox" (web/pages/inbox.tsx) and `list_cards`, so a person
  * answers in one press instead of opening each issue's page.
  *
  * A plan is posted with a card (starts.ts writes the two in one step). An
@@ -127,7 +127,7 @@ export function askCard(ask: CardAsk): PlanCard {
 
 // ── What a plan says will change (#7054) ─────────────────────────────────────
 
-/** The states a change's side is drawn with, each one of the console's status symbols (card-pages.ts). */
+/** The states a change's side is drawn with, each one of the console's status symbols (http/inbox-data.ts `CHANGE_SYMBOL`). */
 export const CHANGE_STATES = ["conflict", "failing", "running", "green", "queued", "merged", "none"] as const;
 export type ChangeState = (typeof CHANGE_STATES)[number];
 export const OUTCOME_MOST = 100;

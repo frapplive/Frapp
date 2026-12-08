@@ -79,7 +79,7 @@ describe("a route that has moved to React", () => {
 
   it("leaves a route not moved yet to the server's own page", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/agents", "/settings"]) {
+    for (const path of ["/settings"]) {
       const html = await (await browser.get(path)).text();
       expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
     }

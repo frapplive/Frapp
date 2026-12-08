@@ -35,7 +35,7 @@ import { pressesOn } from "../presses.js";
 import { chipOf } from "./pulls-data.js";
 import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
-import { CARDS_PATH } from "./card-pages.js";
+import { CARDS_PATH } from "./pages.js";
 import { ACCOUNTS_PATH, ADDRESS_PATH, REMOVE_PATH, REPLACE_PATH, SETUP_PATH, accountsPage, isSetupStep, issueAgents, removeDialog, replaceDialog, setupDialog, setupHref, type SetupStep } from "./start-pages.js";
 
 export interface StartHost {

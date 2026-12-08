@@ -137,7 +137,7 @@ const PAGES = [
   "/roadmap/issues.json",
   "/issues/1",
   "/pulls",
-  "/agents",
+  "/agents.json",
   "/health.json",
   "/health/uptime.json",
   "/health/agents.json",
@@ -165,7 +165,9 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
   "/pulls": 26,
-  "/agents": 33,
+  // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
+  // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
+  "/agents.json": 7,
   // One more for the accounts not picking up starts (#7087): `readAccounts`, one query, read beside the others.
   // One more for Health's domains and Uptime (#7071, uptime.ts `uptimeView`): one query, day counts and the newest checks together.
   // One more for the provider keys connected on Health (#7072, connections.ts `status`): one query on that table, read beside the others.
@@ -531,7 +533,7 @@ describe("what #6947 changed", () => {
       keptMs: 60_000,
       live,
     });
-    const queries = async () => timingOf(await browser.get("/agents")).queries;
+    const queries = async () => timingOf(await browser.get("/settings")).queries;
     // The first load warms what is kept a while besides; a change then drops the sidebar for the load measured.
     await queries();
     announce(live, ["agents"]);

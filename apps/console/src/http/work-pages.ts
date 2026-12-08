@@ -173,7 +173,7 @@ interface ItemActs {
   draft?: string;
   /** The issue's one Agents section, already drawn (start-pages.ts `issueAgents`). */
   agents?: string;
-  /** The notes agents left on it (agent-view-pages.ts), already drawn. */
+  /** The notes agents left on it (issue-agents.ts), already drawn. */
   notes?: string;
   /** What the stuck rule holds of it (stalls.ts): flagged, or released. */
   stall?: Stall | null;

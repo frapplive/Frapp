@@ -151,8 +151,6 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 
 /** What each place's pages show. Every page also listens for the sidebar's own counts and agents (pages.ts). */
 const BY_PAGE: Record<string, readonly Area[]> = {
-  // A pull request going green or merging changes what an agent's row says (facts.ts `stateSentence`).
-  "/agents": ["agents", "gaps", "plans", "talk", "issues", "pulls"],
   // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
   "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/pulls": ["issues", "pulls", "agents"],

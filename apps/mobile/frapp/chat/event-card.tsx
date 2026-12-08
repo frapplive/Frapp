@@ -48,10 +48,8 @@ const FACES_SHOWN = 3;
  * Drawn from the event as it is now where it has been read, else from the
  * snapshot the card was posted with. Who checked in is the roster, which
  * only `events:update` and `events:view_attendance` may read. Checking in,
- * and Can't make it, are on the event's page, as on web: Open event opens
- * the dashboard's page in the in-app browser (`openBodyLink`, as
- * `RecordPill` opens an event), since events have no screen in the new look
- * until Calendar is built (#6451).
+ * and Can't make it, are on the event's page, as on web: Open event pushes
+ * the event's screen (`openBodyLink`, as `RecordPill` opens an event, #7005).
  *
  * An event the API answers 404 for says it isn't available, with no page to
  * open: deleted since, or aimed at roles the viewer isn't in, which the API

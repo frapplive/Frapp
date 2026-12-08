@@ -1,7 +1,7 @@
 /**
  * The pages about agents: the screen where a person lets a Claude account
  * in, the gateway (its address, who is connected, the tools, and the log of
- * every call). The Agents page is in agent-view-pages.ts.
+ * every call). The Agents pages are React (web/pages/agents.tsx).
  */
 
 import { MCP_PATH, type Client, type Connection, type ConnectRequest } from "../agent-door.js";

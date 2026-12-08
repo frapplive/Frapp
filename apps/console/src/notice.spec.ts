@@ -62,13 +62,13 @@ describe("the notice codes", () => {
       "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'build', 6948, $1, $2, 'started')",
       [OWNER.id, OWNER.login],
     );
-    // What a card's yes says when its build starts at once.
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toEqual({
+    // A line that names the start it made (`{start}`), as an investigation's does.
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=1"))).toEqual({
       kind: "ok",
-      words: "Started a build agent on #6948 in Burner Account",
+      words: "A build agent on #6948 in Burner Account",
       link: { href: "/issues/6948", text: "#6948" },
     });
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=99"))).toEqual({ kind: "ok", words: "Started an agent" });
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=99"))).toEqual({ kind: "ok", words: "An agent" });
   });
 
   it("draw one line with its symbol, its words escaped and the thing as a link, and a close mark", () => {
@@ -234,14 +234,11 @@ describe("every POST route a person presses", () => {
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },
     { name: "replace a start address", path: ADDRESS_PATH, form: { label: "Account A", url: URL_A, token: TOKEN_A, from: "replace" }, code: "address_stored" },
     { name: "start a test agent", path: "/settings/accounts/test", form: { label: "Account A" }, code: "test_started" },
-    // On the agent's page that shows it (#7187); the React Inbox answers in JSON (cards.spec.ts).
-    { name: "answer a card", path: "/inbox/1/answer", form: { option: "2", back: `/agents/${AGENT}` }, code: "answered" },
     { name: "mark a gap granted", path: `/inbox/gaps/${ids.gap}/granted`, form: {}, code: "granted" },
     { name: "mark an account at its limit", path: LIMIT_PATH, form: { label: "Account A", hours: "1" }, code: "limit_marked" },
     { name: "clear its limit", path: LIMIT_CLEAR_PATH, form: { label: "Account A" }, code: "limit_cleared" },
     // No claim is stalled here, so it was already given back: still a line, saying so.
     { name: "release a stalled claim", path: "/inbox/stalls/1/release", form: {}, code: "released" },
-    { name: "message an agent", path: `/agents/${AGENT}/message`, form: { text: "Look at #1." }, code: "message_sent" },
     { name: "remove a start address", path: REMOVE_PATH, form: { label: "Account A", typed: "Account A" }, code: "address_removed" },
     { name: "end a connection", path: `/settings/connections/${ids.connection}/end`, form: {}, code: "connection_ended" },
   ];
@@ -274,8 +271,10 @@ describe("every POST route a person presses", () => {
     expect(refused.status).toBe(422);
     expect(refused.html).toContain('<div class="ntc bad" role="alert" data-notice="stay">');
     expect(refused.text).toContain("That priority is not one the tracker has.");
-    const unsent = await post(`/agents/${AGENT}/message`, { text: "" });
-    expect(unsent.html).toContain('class="ntc bad"');
+    // An agent's page asks in JSON (#7402): what was not sent is said beside the box, which keeps what was typed.
+    const { browser, csrf } = await desk();
+    const unsent = await browser.post(`/agents/${AGENT}/message`, { csrf, once: newOnce(), text: "" }, { Origin: running?.origin ?? "", Accept: "application/json" });
+    expect([unsent.status, await unsent.json()]).toEqual([422, { problem: expect.any(String) }]);
   });
 });
 
@@ -315,7 +314,7 @@ describe("the same press received twice", () => {
   });
 
   it("files one issue, starts one agent, and answers a card once", async () => {
-    const { post, fired, db } = await desk();
+    const { post, fired, db, browser, csrf } = await desk();
     const filing = newOnce();
     const form = { title: "Twice", text: "", where: "backlog", priority: "P2", area: "", kind: "bug", epic: "" };
     const [a, b] = [await post("/issues/new", form, filing), await post("/issues/new", form, filing)];
@@ -332,25 +331,21 @@ describe("the same press received twice", () => {
     // After the desk's own proven test: one plan and one test, each sent twice.
     expect((await db.query("select kind from console.agent_starts order by id offset 1")).rows).toEqual([{ kind: "plan" }, { kind: "test" }]);
 
-    // A card answered twice, even from two pages (two values): one answer, one start, and the second says so.
-    const back = `/agents/${AGENT}`;
-    const firstAnswer = await post("/inbox/1/answer", { option: "1", back });
-    const secondAnswer = await post("/inbox/1/answer", { option: "1", back });
-    expect(firstAnswer.location).toBe(`${back}?done=started&start=4`);
-    expect(secondAnswer.location).toBe(`${back}?done=answered&again=1`);
+    // A card answered twice, even from two pages (two values), as the Inbox and an agent's page ask (#7402): one answer,
+    // one start, and the second says it was already answered.
+    const answer = async () => (await browser.post("/inbox/1/answer", { csrf, once: newOnce(), option: "1" }, { Origin: running?.origin ?? "", Accept: "application/json" })).json();
+    const firstAnswer = await answer();
+    expect(firstAnswer).toEqual({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
+    expect(await answer()).toEqual({ notice: "Already answered" });
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
-    expect(textOf(await (await (await desk()).browser.get(`${back}?done=answered&again=1`)).text())).toContain("Already answered");
   }, 30_000);
 
   it("keeps one message to an agent (one lesson: playbook.spec.ts)", async () => {
-    const { post, db } = await desk();
-    for (const [path, form] of [[`/agents/${AGENT}/message`, { text: "Look at #1." }]] as const) {
-      const value = newOnce();
-      await post(path, form, value);
-      const second = await post(path, form, value);
-      expect(second.status, path).toBe(303);
-      expect(second.location, path).toContain("again=1");
-    }
+    const { db, browser, csrf } = await desk();
+    // An agent's page asks in JSON (#7402): the repeat is told the first was sent, and sends nothing.
+    const message = newOnce();
+    const asJson = () => browser.post(`/agents/${AGENT}/message`, { csrf, once: message, text: "Look at #1." }, { Origin: running?.origin ?? "", Accept: "application/json" });
+    expect([(await asJson()).status, await (await asJson()).json()]).toEqual([201, { again: true, href: `/agents/${AGENT}#talk` }]);
     expect((await db.query("select count(*)::int as n from console.agent_messages")).rows).toEqual([{ n: 1 }]);
   });
 

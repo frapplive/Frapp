@@ -1,0 +1,196 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  EVENT_PAGE_WORDS,
+  useEventPage,
+  type EventPage as EventPageData,
+} from "@repo/hooks/event-page";
+import { EVENT_PAGE_COPY, eventTypeColorKeyOrNull } from "@repo/validation";
+import { color, radius, size, space, text } from "../theme";
+import { Chip, EventDot } from "../ui/chip";
+import { Header } from "../ui/header";
+import { Screen } from "../ui/screen";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
+import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventPeople } from "./event-people";
+
+type Ready = Extract<EventPageData, { status: "ready" }>;
+
+/**
+ * An event's screen on the phone (cutover 3A6, #7005; R3Phones' first three
+ * phones, R15Calendar's "Asking to be excused on the phone"), web's
+ * `EventPage` (`apps/web/frapp/events/event-page.tsx`) with its words in its
+ * order: the head, the live card while it is on, the excuses to decide or
+ * the member's own, and the people. What it says, and for whom, is
+ * `useEventPage` (`@repo/hooks/event-page`), which web reads too.
+ *
+ * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
+ * `excuse=1`) opens Ask to be excused once, when it can be asked.
+ *
+ * Take attendance comes with 3A7 (#7006); the minutes tabs are 3B's. Edit
+ * comes with the new event form (3A9): the phone draws none until then.
+ */
+export function EventScreen({
+  eventId,
+  askOnOpen = false,
+}: {
+  eventId: string;
+  askOnOpen?: boolean;
+}) {
+  const page = useEventPage(eventId);
+  const [asking, setAsking] = useState(false);
+  // The link's ask waits until the page knows whether one can be asked, then
+  // opens once (state set while rendering, as React's "storing information
+  // from previous renders" does, so it opens in the same paint).
+  const [askWaiting, setAskWaiting] = useState(askOnOpen);
+  const offer = page.status === "ready" && page.myExcuse.kind === "offer";
+  const settled =
+    page.status === "gone" ||
+    page.status === "error" ||
+    (page.status === "ready" && page.myExcuse.kind !== "none");
+  if (askWaiting && settled) {
+    setAskWaiting(false);
+    if (offer) setAsking(true);
+  }
+
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={EVENT_PAGE_WORDS.back}
+          thing={page.status === "ready" ? page.event.name : undefined}
+        />
+      }
+    >
+      <View style={styles.body}>
+        <EventScreenBody page={page} onAsk={() => setAsking(true)} />
+      </View>
+      {page.status === "ready" ? (
+        <AskExcuseSheet
+          eventId={eventId}
+          subtitle={page.askSubtitle}
+          editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
+          open={asking}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+function EventScreenBody({
+  page,
+  onAsk,
+}: {
+  page: EventPageData;
+  onAsk: () => void;
+}) {
+  switch (page.status) {
+    case "loading":
+      return (
+        <Skeleton label={EVENT_PAGE_WORDS.loading}>
+          <SkeletonLine />
+          <SkeletonLine />
+          <SkeletonRow />
+          <SkeletonRow />
+        </Skeleton>
+      );
+    case "gone":
+      return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+    case "error":
+      return (
+        <View style={styles.inset}>
+          <ErrorCard
+            title={EVENT_PAGE_WORDS.cantLoad}
+            error={page.error}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        </View>
+      );
+    default:
+      return (
+        <>
+          <EventHead page={page} />
+          {page.live ? <LiveCard live={page.live} /> : null}
+          {page.excuses && page.excuses.rows.length > 0 ? (
+            <EventExcuses eventId={page.event.id} excuses={page.excuses} />
+          ) : null}
+          <MyExcuse
+            eventId={page.event.id}
+            mine={page.myExcuse}
+            onAsk={onAsk}
+          />
+          <EventPeople page={page} />
+        </>
+      );
+  }
+}
+
+/** The type and Required, the name, when, and the quiet line (R3Phones). */
+function EventHead({ page }: { page: Ready }) {
+  const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
+  return (
+    <View style={[styles.inset, styles.head]}>
+      {page.type || page.required ? (
+        <View style={styles.typeLine}>
+          {page.type ? (
+            <View style={styles.type}>
+              {dot ? <EventDot type={dot} /> : null}
+              <Text style={styles.typeName}>{page.type.name}</Text>
+            </View>
+          ) : null}
+          {page.required ? <Chip label={EVENT_PAGE_COPY.required} /> : null}
+        </View>
+      ) : null}
+      <Text accessibilityRole="header" style={styles.name}>
+        {page.event.name}
+      </Text>
+      {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
+      {page.meta ? <Text style={styles.meta}>{page.meta}</Text> : null}
+    </View>
+  );
+}
+
+/** While it is on: Happening now, who is here, until when (R3Phones). */
+function LiveCard({ live }: { live: NonNullable<Ready["live"]> }) {
+  return (
+    <View
+      accessibilityLabel={EVENT_PAGE_WORDS.happeningNow}
+      style={[styles.card, styles.live]}
+    >
+      <Chip tone="ok" label={EVENT_PAGE_WORDS.happeningNow} />
+      <Text style={styles.liveTitle}>{live.title}</Text>
+      {live.detail ? <Text style={styles.meta}>{live.detail}</Text> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: space[5] },
+  inset: { paddingHorizontal: size.screenInset },
+  head: { gap: space[1] },
+  typeLine: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  type: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  typeName: { ...text("label"), color: color.textMuted },
+  name: { ...text("display"), color: color.text },
+  when: { ...text("body", "semibold"), color: color.text },
+  meta: { ...text("meta"), color: color.textMuted },
+  card: {
+    marginHorizontal: size.screenInset,
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.pane,
+    padding: space[3],
+  },
+  live: { alignItems: "flex-start", gap: space[1.5] },
+  liveTitle: { ...text("title"), color: color.text },
+});

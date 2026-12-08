@@ -1,36 +1,36 @@
 /**
- * The HTTP around the pages in agent-view-pages.ts: the Agents page, one
- * agent's page, the form a person writes to an agent with, and what an
- * issue's page is told about the agents and notes on it.
+ * The HTTP behind the React Agents pages (#7402, web/pages/agents.tsx): the
+ * Agents read, one agent's read, the message a person writes to an agent,
+ * and what an issue's server page is told about the agents and notes on it.
  */
 
-import { connectedUsage } from "../usage.js";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { calls } from "../call-log.js";
 import { agentById, agentsAtWork, agentsOn, conversation, notes, sameWork, sendMessage, type WorkingAgent } from "../agent-talk.js";
 import { audit } from "../audit.js";
-import type { Db } from "../db.js";
-import { NotValid } from "../github-act.js";
-import type { Session } from "../sessions.js";
-import { underEpic, type Item } from "../work.js";
-import { agentHref, agentsPage, agentViewPage, notesSection } from "./agent-view-pages.js";
-import { cardSection } from "./card-pages.js";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
-import { personFor } from "../home.js";
-import { done, refusedFor } from "./notice.js";
-import type { Viewer } from "./pages.js";
+import type { Db } from "../db.js";
+import { NotValid } from "../github-act.js";
+import { personFor, type Person } from "../home.js";
+import type { Session } from "../sessions.js";
+import { underEpic, type Item } from "../work.js";
+import { agentRead, agentsRead, agentsView, type MessageAnswer, type Read } from "../../web/routes.js";
+import { agentData, agentsAtWorkData } from "./agents-data.js";
+import { notesSection } from "./issue-agents.js";
+import { NOTICES } from "./notice.js";
 
-/** What these pages need of the server they sit in. */
+/** What these reads need of the server they sit in. */
 interface ViewHost {
   config: Pick<ConsoleConfig, "allowlist">;
   db: Db;
   cards: Pick<Cards, "get">;
   now(): Date;
-  send(response: ServerResponse, status: number, body: string): void;
-  redirect(response: ServerResponse, location: string): void;
   requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
+  json(response: ServerResponse, status: number, body: unknown, headers?: Record<string, string>): void;
+  /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). */
+  keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
 }
 
 /** The newest calls shown on an agent's page; the rest are in the log. */
@@ -38,9 +38,11 @@ const CALLS_SHOWN = 15;
 const NOTES_SHOWN = 30;
 /** Room for the longest message in a form, percent-encoded, and the form's token. */
 const MAX_MESSAGE_FORM_BYTES = 64 * 1024;
+const AGENT_JSON = /^\/agents\/([A-Za-z0-9_-]{43})\.json$/;
+const AGENT_MESSAGE = /^\/agents\/([A-Za-z0-9_-]{43})\/message$/;
 
 /**
- * The agents and the notes on an issue, for its page: for an epic, on
+ * The agents and the notes on an issue, for its server page: for an epic, on
  * everything under it. The agents are handed over as they are, for the
  * issue's one Agents section (start-pages.ts `issueAgents`), which also
  * holds what was started on it; the notes are drawn.
@@ -52,70 +54,98 @@ export async function itemTalk(db: Db, found: Item, now: Date): Promise<{ agents
   return { agents, notes: notesSection(written, now, numbers.length > 1) };
 }
 
-/** How long the Agents page reuses the accounts' usage: it re-renders on every agent call, and the numbers are read by the day. */
-const USAGE_FRESH_MS = 30_000;
+/** What no read finds: the page says "No such agent". */
+class Missing extends Error {}
 
 export function createAgentViews(host: ViewHost) {
-  const { db, now, send } = host;
-  let usageRead: { at: number; rows: Awaited<ReturnType<typeof connectedUsage>> } | null = null;
-  const usageNow = async () => {
-    const at = now().getTime();
-    if (usageRead && at - usageRead.at >= 0 && at - usageRead.at < USAGE_FRESH_MS) return usageRead.rows;
-    usageRead = { at, rows: await connectedUsage(db, now()) };
-    return usageRead.rows;
-  };
+  const { db, now } = host;
 
-  async function view(response: ServerResponse, session: Session, id: string, status: number, said: { problem?: string; draft?: string } = {}): Promise<boolean> {
+  /** One agent's page. Throws `Missing` when the console knows no such session. */
+  async function readAgent(id: string, reader: Pick<Person, "githubId" | "owner">) {
     const agent = await agentById(db, id, now());
-    if (!agent) return false;
+    if (!agent) throw new Missing();
     const [written, messages, called, earlier] = await Promise.all([
       notes(db, { session: agent.id }, NOTES_SHOWN),
       conversation(db, agent.id),
       calls(db, { session: agent.id }, { limit: CALLS_SHOWN }),
       sameWork(db, agent, now()),
     ]);
-    const { problem, ...typed } = said;
-    // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered here.
-    const open = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
-    const card = open?.state === "open" ? cardSection(open, { session, person: personFor(host.config, session), now: now(), back: agentHref(agent) }) : undefined;
-    // What was not sent is said in the frame's notice line (notice.ts); what was typed stays in the box.
-    const viewer: Viewer = refusedFor(session, problem);
-    send(response, status, agentViewPage(viewer, { agent, notes: written, messages, calls: called, earlier, now: now(), ...typed, ...(card ? { card } : {}) }));
-    return true;
+    // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered there. Who
+    // may answer is the Inbox's rule (cards.ts `mayAnswer`): anyone else is told who answers it, so the read is kept per person.
+    const card = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
+    return agentData({
+      agent,
+      notes: written,
+      messages,
+      calls: called,
+      earlier,
+      card,
+      reader,
+      now: now(),
+    });
   }
 
   return {
-    /** An agent's page drawn again with what was not done in its notice line: a card answered on it was refused (#7187). False when there is no such agent. */
-    showAgent: (response: ServerResponse, session: Session, id: string, status: number, problem: string) => view(response, session, id, status, { problem }),
-    /** True when the request was for one of these pages and has been answered. */
+    /** True when the request was for one of these reads or the message form, and has been answered. */
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
       const posting = request.method === "POST";
-      if (path === "/agents" && !posting) {
-        const view = url.searchParams.get("view") === "epic" ? "epic" : "groups";
-        const [agents, usage] = await Promise.all([agentsAtWork(db, now()), usageNow()]);
-        send(response, 200, agentsPage(session, agents, now(), view, usage));
+      if (path === "/agents.json" && !posting) {
+        const view = agentsView(url.searchParams.get("view"));
+        await host.keptJson(request, response, agentsRead(url.searchParams), "anyone", async () => agentsAtWorkData(await agentsAtWork(db, now()), now(), view));
         return true;
       }
-      const one = /^\/agents\/([A-Za-z0-9_-]{43})(\/message)?$/.exec(path);
-      if (!one) return false;
-      const id = one[1] as string;
-      if (!one[2]) return !posting && view(response, session, id, 200);
-      if (!posting) return false;
+      const reading = AGENT_JSON.exec(path);
+      if (reading && !posting) {
+        const id = reading[1] as string;
+        const person = personFor(host.config, session);
+        try {
+          await host.keptJson(request, response, agentRead(url.searchParams, `/agents/${id}`), `${person.githubId}:${person.owner}`, () => readAgent(id, person));
+        } catch (error) {
+          if (!(error instanceof Missing)) throw error;
+          host.json(response, 404, { problem: "No such agent." });
+        }
+        return true;
+      }
+      const writing = AGENT_MESSAGE.exec(path);
+      if (!writing || !posting) return false;
       const form = await host.requireCsrf(request, session, MAX_MESSAGE_FORM_BYTES);
-      const agent = await agentById(db, id, now());
-      if (!agent) return false;
-      const text = form.get("text") ?? "";
+      const agent = await agentById(db, writing[1] as string, now());
+      if (!agent) {
+        host.json(response, 404, {
+          problem: "No such agent.",
+        } satisfies MessageAnswer);
+        return true;
+      }
       try {
         // The same act the send_message tool makes, from a person: the agent is handed it with its next call.
-        await sendMessage(db, { login: session.login, connectionId: null, label: null, sessionId: null }, { session: agent.id }, { text, about: agent.workingOn }, now());
+        await sendMessage(
+          db,
+          {
+            login: session.login,
+            connectionId: null,
+            label: null,
+            sessionId: null,
+          },
+          { session: agent.id },
+          { text: form.get("text") ?? "", about: agent.workingOn },
+          now(),
+        );
       } catch (error) {
-        if (error instanceof NotValid) return view(response, session, id, 422, { problem: error.message, draft: text.slice(0, 8_000) });
-        throw error;
+        if (!(error instanceof NotValid)) throw error;
+        host.json(response, 422, {
+          problem: error.message,
+        } satisfies MessageAnswer);
+        return true;
       }
       // Who wrote to which agent, about which issue: never what was written.
-      await audit(db, "agent_message_sent", session, { to: agent.label, ...(agent.workingOn === null ? {} : { issue: agent.workingOn }) });
-      host.redirect(response, done(`${agentHref(agent)}#talk`, "message_sent"));
+      await audit(db, "agent_message_sent", session, {
+        to: agent.label,
+        ...(agent.workingOn === null ? {} : { issue: agent.workingOn }),
+      });
+      // 201 with where it went keeps the form's one-time value (once.ts `outcomeOf`): the same press received again sends
+      // nothing, and is told `{again}` (server.ts).
+      host.json(response, 201, { notice: NOTICES.message_sent.done } satisfies MessageAnswer, { Location: `/agents/${agent.id}#talk` });
       return true;
     },
   };

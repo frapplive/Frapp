@@ -14,6 +14,13 @@ export const leave = {
 /** The session ended: the browser is on its way to sign in. */
 class SignedOut extends Error {}
 
+/** A read the console answered with an error: its status, so a page can tell "no such thing" (404) from a failure. */
+export class ReadFailed extends Error {
+  constructor(readonly status: number) {
+    super(`The console answered ${status}.`);
+  }
+}
+
 export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(url, { headers: { Accept: "application/json" }, credentials: "same-origin", ...(signal ? { signal } : {}) });
   // 401: no session. 403: the account is no longer on the allowlist, and the server has ended its session.
@@ -22,7 +29,7 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
     leave.to("/");
     throw new SignedOut("Signed out.");
   }
-  if (!response.ok) throw new Error(`The console answered ${response.status}.`);
+  if (!response.ok) throw new ReadFailed(response.status);
   return (await response.json()) as T;
 }
 

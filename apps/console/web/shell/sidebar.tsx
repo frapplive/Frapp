@@ -79,12 +79,12 @@ export function Sidebar() {
         </div>
         {agents.length > 0 ? (
           <div className="sba">
-            <Link to="/agents" className="sbh">
+            <Link to="/agents" className="sbh" current={pathname === "/agents"}>
               Running agents
             </Link>
             <div className="sbl">
               {agents.map((agent) => (
-                <Link key={agent.id} to={`/agents/${agent.id}`} className="sbr">
+                <Link key={agent.id} to={`/agents/${agent.id}`} className="sbr" current={pathname === `/agents/${agent.id}`}>
                   <StatusMark symbol={agent.symbol} word={agent.words} />
                   <span className="bx">
                     <span className="tt el">{agent.label}</span>

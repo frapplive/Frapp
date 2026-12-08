@@ -14,6 +14,7 @@ import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUT
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
+import type { AgentData } from "../web/routes.js";
 import { toolNamed } from "./tools.js";
 
 /**
@@ -1092,19 +1093,17 @@ describe("the pages for starting agents", () => {
     await session(db, burner, id, 1);
     await db.query("update console.agent_sessions set session_link = $2 where id = $1", [id, "https://claude.ai/code/session_01?from=check-in"]);
     await db.query("insert into console.agent_calls (session_id, connection_id, method, tool, outcome, at) values ($1, $2, 'tools/call', 'check_in', 'ok', $3)", [id, burner, clock]);
-    for (const path of ["/issues/1", "/agents"]) expect((await read(path)).text, path).toContain("start 1 · ");
+    for (const path of ["/issues/1", "/agents.json"]) expect((await read(path)).text, path).toContain("start 1 · ");
     // The session's row stands in for the start's own on the issue's page: the two links are the same session.
     expect((await read("/issues/1")).text).not.toContain("Plan start 1 · Burner Account");
     // The plan it posts is said by its number on its page.
     const plan = await createStarts({ db, fire: fakeFire().fire, key: () => KEY, now: () => clock }).planPosted(1, "The plan.", { ...owner, label: "Burner Account", session: id });
-    const own = await read(`/agents/${id}`);
-    expect(own.text).toContain("Start start 1");
-    expect(own.text).toContain(`Plan plan ${plan}`);
-    expect(own.html).toContain('title="Burner Account">BA<');
+    const own = JSON.parse((await read(`/agents/${id}.json`)).html) as AgentData;
+    expect(own.details).toEqual(expect.arrayContaining([{ label: "Start", value: "start 1", mono: false }, { label: "Plan", value: `plan ${plan}`, mono: false }]));
     // A session the console did not start says no number.
     const loose = "t".repeat(43);
     await session(db, burner, loose, 2);
-    expect((await read(`/agents/${loose}`)).text).not.toContain("Start start");
+    expect((JSON.parse((await read(`/agents/${loose}.json`)).html) as AgentData).details.map((one) => one.label)).not.toContain("Start");
 
     // A session that gave no link is tied to its start by its account and issue: its row on the issue's page
     // stands in for the start's own, and keeps the number.
