@@ -32,7 +32,9 @@ import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, copyRead, find, hrefOf, issueBoard, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
 import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
-import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
+import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
+import { jobOf } from "../facts.js";
+import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
@@ -236,11 +238,12 @@ const HEALTH_KEPT_MS = 30_000;
 /** How often the database round trip is sampled for Health. */
 const ROUND_TRIP_EVERY_MS = 30_000;
 
-/** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076): its "Show all" links, kept working. */
+/** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076 and #7180): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
-  merge: "/inbox#merge",
-  agents: "/inbox#agents",
-  gaps: "/inbox#gaps",
+  // Ready pull requests live on Pull requests (#7180), and account warnings on Settings.
+  merge: "/pulls",
+  agents: "/inbox",
+  gaps: "/inbox",
   // Every stuck claim is a row on the Stuck page, with Release (#7173).
   stuck: STALLS_PATH,
   // Health › Agents is the accounts' one home (#7183).
@@ -1124,6 +1127,12 @@ export function createApp(options: AppOptions) {
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
+  /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
+  const fixesWithPresses = async (pulls: Parameters<typeof fixViews>[1], at: Date) => {
+    // Only a pull request that needs a job has a Fix button to put a status in place of.
+    const needing = pulls.filter((pull) => jobOf(pull) !== null);
+    return fixViews(db, pulls, at, needing.length ? await pressesOn(db, needing.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
+  };
   /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     const session: Viewer = refusedFor(viewer, problem);
@@ -1134,8 +1143,8 @@ export function createApp(options: AppOptions) {
         found.isPull ? null : stallOf(db, found.number),
         // "Fix conflicts" / "Fix checks" (#7052): on a pull request's own page, and on an issue's pull request strip.
         found.isPull
-          ? fixTarget(db, found.number).then((target) => fixViews(db, target ? [target] : [], now()))
-          : fixViews(db, found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
+          ? fixTarget(db, found.number).then((target) => fixesWithPresses(target ? [target] : [], now()))
+          : fixesWithPresses(found.pulls.map((pull) => fixPullOf({ ...pull, author: pull.author ?? "" })), now()),
       ]);
       return { talk, stall, fixes };
     };
@@ -1209,7 +1218,10 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
-    kept: (key, areas, read) => cache.kept(key, { areas }, read),
+    json,
+    keptJson,
+    wantsJson,
+    showAgent: (response, session, id, status, problem) => door.showAgent(response, session, id, status, problem),
   });
 
   /**
@@ -1350,7 +1362,7 @@ export function createApp(options: AppOptions) {
     if (path === "/pulls") {
       const board = await pullBoard(db, moment);
       // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).
-      const fixes = await fixViews(db, board.open.map(fixPullOf), moment);
+      const fixes = await fixesWithPresses(board.open.map(fixPullOf), moment);
       return send(response, 200, pullsPage(session, board, moment, fixes));
     }
     if (path === "/find.json") {

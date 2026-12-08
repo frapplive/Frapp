@@ -1,45 +1,29 @@
 /**
- * "Inbox": only what waits on the reader alone, each row cleared by one
- * press (#7076, Paul picked "Split as drawn"). First the decision cards
- * they may answer (src/cards.ts: the owner every account's, anyone else
- * their own), newest first; then, for the owner, the pull requests ready to
- * merge; the agents waiting on them; what their accounts could not reach;
- * and their accounts that need them (starts.ts `accountNeeds`, home.ts
- * `INBOX_KINDS`). The sidebar's number counts exactly these rows. Answered
- * cards fold away under a count. By hand and triage are on Issues,
- * incidents on Health, and stuck claims on their issue's page and on the
- * Stuck page below (`stallsPage`, #7173), which the Roadmap leads to.
+ * A decision card drawn by the server (src/cards.ts), for the one server page
+ * that still shows one: an agent's own page, while its plan waits for a yes
+ * (#7187, `cardSection`). The Inbox itself is a React page (#7180,
+ * web/pages/inbox.tsx, read from inbox-data.ts), and both say a card's size
+ * and given-back line from inbox-data.ts. Also the Stuck page (#7173).
  *
  * A card leads with the one thing that matters, its question, then the
- * answers as buttons: one press answers it. Who asked, on which issue, and
- * the plan's words are smaller and lower.
- *
- * A plan posted with what it changes (#7054: `outcome`, `changes`,
- * `you_will_see`, cards.ts `planFacts`) is drawn as something to look at
- * instead: what kind of plan and whose, the outcome as the headline, the
- * issue and pull request, one before → after row per change drawn with the
- * state symbols, what a person will see, the size as tiles, the answers as
- * short buttons, and the links. A card without an outcome keeps the layout
- * above, so the cards posted before still read as they did.
+ * answers as buttons: one press answers it. A plan posted with what it
+ * changes (#7054) is drawn as something to look at instead: the outcome as
+ * the headline, the issue and pull request, one before → after row per
+ * change, what a person will see, the size as tiles, and the answers.
  */
 
-import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
-import { fixPlace, mayGrant, type Gap } from "../gaps.js";
+import { ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import type { Session } from "../sessions.js";
-import { GIVE_BACK_MINUTES } from "../starts.js";
-import type { InboxKind, Waiting } from "../home.js";
-import { hrefOf, type PullRow } from "../work.js";
+import { hrefOf } from "../work.js";
 import { clock } from "../day.js";
-import { githubUrl } from "../github.js";
 import { quietFor, releaseWords } from "../issue-now.js";
 import { ACCOUNT_WORD, FIX_WORD, START_WORD } from "../facts.js";
 import type { OutOfUsage, StuckItem, StuckRow } from "../stalls.js";
-import { agentRow } from "./agent-view-pages.js";
-import { READY_WORD, releaseButton } from "./work-pages.js";
+import { releaseButton } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, stallsHref, STALLS_PATH, status, type Viewer } from "./pages.js";
 import { splitMeter } from "./charts.js";
-import type { Symbol } from "./pages.js";
+import { CHANGE_SYMBOL, returnedWords, sizeTiles } from "./inbox-data.js";
 
 export { CARDS_PATH, STALLS_PATH };
 interface Drawn {
@@ -52,7 +36,7 @@ interface Drawn {
   back?: string | undefined;
 }
 
-/** The field that carries `back` with an answer; nothing on the Inbox, which is where an answer comes back to anyway. */
+/** The field that carries `back` with an answer: the agent's page the card is drawn on, where the answer comes back to. */
 const backField = (drawn: Drawn) => (drawn.back ? `<input type="hidden" name="back" value="${escapeHtml(drawn.back)}">` : "");
 
 /** What was not done about this card, if that is what the last press was about. */
@@ -61,11 +45,11 @@ const problemFor = (drawn: Drawn, card: number) =>
 
 const issueLink = (card: Card) => `<a href="${hrefOf({ isPull: false, number: card.issue })}">Issue <span class="mono">#${card.issue}</span></a>${card.title ? ` · ${escapeHtml(card.title)}` : ""}`;
 
-/** On a card opened again because its build never checked in (#7087, starts.ts `giveBack`): what happened, so a press is not taken for a second build. */
-export const returnedNote = (card: Pick<Card, "returned" | "state">) =>
-  card.returned && card.state === "open"
-    ? `<div class="mid gap" role="note">${status("wt", "Given back")}<span class="fx">Build ${card.returned.start} never ran${card.returned.account ? ` in ${escapeHtml(card.returned.account)}` : ""} (no check-in in ${GIVE_BACK_MINUTES} min). The plan waits again.</span></div>`
-    : "";
+/** On a card opened again because its build never checked in (#7087): what happened, so a press is not taken for a second build. */
+const returnedNote = (card: Pick<Card, "returned" | "state">) => {
+  const words = returnedWords(card);
+  return words ? `<div class="mid gap" role="note">${status("wt", "Given back")}<span class="fx">${escapeHtml(words)}</span></div>` : "";
+};
 
 /** One card that waits: the question, the answers, then who asked and the plan. */
 function openCard(card: Card, drawn: Drawn): string {
@@ -110,17 +94,6 @@ function openCard(card: Card, drawn: Drawn): string {
 }
 
 
-/** The symbol each state of a change is drawn with, and its word, which is the symbol's name. */
-const CHANGE_SYMBOL: Record<ChangeState, { symbol: Symbol; word: string }> = {
-  conflict: { symbol: "bad", word: "Conflict" },
-  failing: { symbol: "bad", word: "Failing" },
-  running: { symbol: "run", word: "Running" },
-  green: { symbol: "ok", word: "Green" },
-  queued: { symbol: "wt", word: "In the queue" },
-  merged: { symbol: "mg", word: "Merged" },
-  none: { symbol: "off", word: "None" },
-};
-
 /** One side of a change: its symbol when it names a state, then its short label. */
 const side = (label: string, state: ChangeState | null) =>
   `<span class="cs">${state ? status(CHANGE_SYMBOL[state].symbol, CHANGE_SYMBOL[state].word) : ""}<span class="el">${escapeHtml(label)}</span></span>`;
@@ -132,28 +105,13 @@ const changeRow = (change: PlanChange) =>
 /** A tile: a number, or a short word, over what it counts. */
 const tile = (value: string, word: string, extra = "") => `<div class="cz"><span class="v">${value}</span><span class="w">${escapeHtml(word)}</span>${extra}</div>`;
 
-const WHERE_WORD = { console: "Console only", members: "Members' app" } as const;
-
-/** The size tiles: files, lines (with a meter of added against taken out when a pull request was read), migrations, where. */
+/** The size tiles (inbox-data.ts `sizeTiles`), with a meter of added against taken out when a pull request was read. */
 function tiles(card: Card): string {
-  const size = card.facts.size;
-  const pull = card.pull;
-  const read = pull && pull.additions !== null && pull.deletions !== null ? { added: pull.additions, removed: pull.deletions } : null;
-  // A pull request read from GitHub says its own size; the plan's estimate is for work not yet in one.
-  const files = read ? (pull?.files ?? null) : (size?.files ?? null);
-  const lines = read ? read.added + read.removed : (size?.lines ?? null);
-  const all = [
-    files !== null ? tile(count(files), files === 1 ? "File" : "Files") : "",
-    lines !== null
-      ? tile(
-          count(lines),
-          "Lines",
-          read ? splitMeter({ added: read.added, removed: read.removed, said: `${count(read.added)} added, ${count(read.removed)} taken out` }) : "",
-        )
-      : "",
-    size?.migrations !== null && size?.migrations !== undefined ? tile(count(size.migrations), size.migrations === 1 ? "Migration" : "Migrations") : "",
-    size?.where ? tile(escapeHtml(WHERE_WORD[size.where]), "Where") : "",
-  ].join("");
+  const all = sizeTiles(card)
+    .map(({ value, word, split }) =>
+      tile(escapeHtml(value), word, split ? splitMeter({ added: split.added, removed: split.removed, said: `${count(split.added)} added, ${count(split.removed)} taken out` }) : ""),
+    )
+    .join("");
   return all ? `<div class="czs">${all}</div>` : "";
 }
 
@@ -229,9 +187,6 @@ function factCard(card: Card, drawn: Drawn): string {
 /** One card that waits, in the layout its plan was posted for. */
 const oneCard = (card: Card, drawn: Drawn) => (card.facts.outcome ? factCard(card, drawn) : openCard(card, drawn));
 
-/** The cards that wait, each answerable where it stands. */
-const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${cards.map((card) => oneCard(card, drawn)).join("")}</div>`;
-
 /**
  * A plan's open card as the Inbox draws it, for its agent's own page (#7187): the plan's words and the choices, so the
  * choice can be made there. It answers through the Inbox's own route, and the answer comes back to `back`.
@@ -239,94 +194,11 @@ const openCards = (cards: readonly Card[], drawn: Drawn) => `<div class="cds">${
 export const cardSection = (card: Card, drawn: Drawn & { back: string }) =>
   `<section class="st" id="card"><div class="sec">Waiting for an answer</div><div class="cds">${oneCard(card, drawn)}</div></section>`;
 
-/** What an answered card says of its answer, in a line. */
-function answerLine(card: Card): string {
-  const { picked, text } = answerOf(card);
-  if (picked) return escapeHtml(picked);
-  if (text) return `Something else: ${escapeHtml(text.length > 160 ? `${text.slice(0, 160)}…` : text)}`;
-  return "Built from the issue's page";
-}
-
-const answeredRow = (card: Card, now: Date) =>
-  `<div class="r t top" id="card-${card.id}">${status("ok", "Answered")}<div class="bx"><div class="tt">${escapeHtml(card.question)}</div>` +
-  `<div class="mt">Answered: ${answerLine(card)}</div>` +
-  `<div class="mt">${card.answeredBy ? `${escapeHtml(card.answeredBy)} · ` : ""}${escapeHtml(card.byLabel)} asked · ${issueLink(card)}${card.answeredAt ? ` · ${escapeHtml(agoInline(card.answeredAt, now))}` : ""}</div></div></div>`;
-
-export interface InboxData {
-  /** The cards the reader may answer, newest first. */
-  open: readonly Card[];
-  /** For anyone but the owner: other people's open cards, folded away and not counted, to read without buttons. */
-  others?: readonly Card[];
-  answered: { total: number; cards: readonly Card[] };
-  /** What else waits on the reader alone, read at length (home.ts `INBOX_KINDS`). */
-  waiting: Pick<Waiting, InboxKind>;
-}
-
-
-export const GAPS_PATH = `${CARDS_PATH}/gaps`;
-
-/**
- * One gap: who cannot reach what, for which issue, how often it was said,
- * and where it is put right. Its account's person, or the owner, presses
- * "Granted" once it is; anyone else reads it.
- */
-function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date): string {
-  const reports = gap.reports > 1 ? ` · ${count(gap.reports)} reports, the newest ${escapeHtml(agoInline(gap.lastAt, now))}` : ` · ${escapeHtml(agoInline(gap.lastAt, now))}`;
-  const issue = gap.issue !== null ? ` · <a href="${hrefOf({ isPull: false, number: gap.issue })}">Issue <span class="mono">#${gap.issue}</span></a>` : "";
-  const grant = mayGrant(gap, person)
-    ? post(session, `${GAPS_PATH}/${gap.id}/granted`, `<button class="btn gh sm" type="submit" aria-label="Granted: ${escapeHtml(gap.label)} can reach ${escapeHtml(gap.what)}">Granted</button>`, " data-once")
-    : "";
-  return (
-    `<div class="r t top${grant ? " ac" : ""}" id="gap-${gap.id}">${status(gap.couldGoOn ? "wt" : "bad", gap.couldGoOn ? "Went on without it" : "Stopped by it")}` +
-    `<div class="bx"><div class="tt">${escapeHtml(gap.label)} cannot reach ${escapeHtml(gap.what)}</div>` +
-    `<div class="mt">Needed for: ${escapeHtml(gap.neededFor)}</div>` +
-    `<div class="mt">${escapeHtml(fixPlace(gap.kind))}</div>` +
-    `<div class="mt mid gap"><span class="who">${face(gap.label, true, true, true)}</span><span>${escapeHtml(gap.kind)}${issue}${reports}</span></div></div>` +
-    `${grant ? `<div class="ra">${grant}</div>` : ""}</div>`
-  );
-}
-
-/** "Can't reach": the open gaps under the cards. Nothing when there are none. */
-const gapsSection = (gaps: Waiting["gaps"], session: Session, person: Drawn["person"], now: Date) => rowsSection("gaps", "Can't reach", gaps, (gap) => gapRow(gap, session, person, now));
-
-/**
- * One pull request ready to merge: its title opens it in the console, and the one press, merging or queueing it, is
- * on GitHub, which the button beside it opens. The console never merges (developer-console.md).
- */
-function mergeRow(pull: PullRow, now: Date): string {
-  return (
-    `<div class="r t ac" id="merge-${pull.number}">${status("ok", READY_WORD.ready)}` +
-    `<div class="bx"><a class="tt el" href="${hrefOf({ isPull: true, number: pull.number })}">${escapeHtml(pull.title)}</a><div class="mt el">Pull request <span class="mono">#${pull.number}</span> · ${escapeHtml(pull.author)} · ${escapeHtml(agoInline(pull.changedAt, now))}</div></div>` +
-    `<div class="ra"><a class="btn gh sm" href="${githubUrl(pull.number, true)}" target="_blank" rel="noreferrer" aria-label="Merge #${pull.number} on GitHub">${icon("out")}<span>Merge on GitHub</span></a></div></div>`
-  );
-}
-
 /** A section of rows under its title and count, the first rows when there are more. Nothing when it is empty. */
 function rowsSection<Row>(id: string, title: string, group: { total: number; rows: readonly Row[] }, row: (one: Row) => string): string {
   if (!group.total) return "";
   const more = group.total > group.rows.length ? `<p class="note">The first ${count(group.rows.length)} of ${count(group.total)}.</p>` : "";
   return `<section class="st" id="${id}"><div class="sec">${title} <span class="n">${count(group.total)}</span></div><div class="grp">${group.rows.map(row).join("")}</div>${more}</section>`;
-}
-
-export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, "session" | "from">): string {
-  const lead = `<div class="sec lead">Waiting for an answer${data.open.length ? ` <span class="n">${count(data.open.length)}</span>` : ""}</div>`;
-  const waiting = data.open.length
-    ? openCards(data.open, { ...drawn, session })
-    : `<div class="grp"><div class="r">${status("ok", "Nothing waiting")}<span class="mu">No card is waiting for an answer.</span></div></div>`;
-  const folded = data.answered.total
-    ? `<details class="cdn st" id="answered"><summary class="sec">Answered <span class="n">${count(data.answered.total)}</span></summary>` +
-      `<div class="grp">${data.answered.cards.map((card) => answeredRow(card, drawn.now)).join("") || emptyRow("None.")}</div>` +
-      (data.answered.total > data.answered.cards.length ? `<p class="note">The newest ${count(data.answered.cards.length)}.</p>` : "") +
-      `</details>`
-    : "";
-  const others = data.others?.length
-    ? `<details class="cdn st" id="others"><summary class="sec">Waiting on others <span class="n">${count(data.others.length)}</span></summary>${openCards(data.others, { ...drawn, session })}</details>`
-    : "";
-  const rest =
-    rowsSection("merge", "Pull requests to merge", data.waiting.merge, (pull) => mergeRow(pull, drawn.now)) +
-    rowsSection("agents", "Agents waiting on you", data.waiting.agents, (agent) => agentRow(agent, drawn.now)) +
-    gapsSection(data.waiting.gaps, session, drawn.person, drawn.now);
-  return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${rest}${others}${folded}</div>`);
 }
 
 // ── Stuck ────────────────────────────────────────────────────────────────────

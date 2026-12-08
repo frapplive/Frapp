@@ -311,7 +311,11 @@ describe("pull request details in the copy", () => {
 
   it("cost one request a pass once settled, and three again when the pull request changes", async () => {
     const github = await copying([pull(40)], { 40: pullFixture("a") });
+    // When the copy first held the head: what a fix's status reads as "Pushed at" (#7182).
+    const headSeen = async () => (await github.db.query<{ head_seen_at: Date | null }>("select head_seen_at from console.github_pulls where number = 40")).rows[0]?.head_seen_at ?? null;
     await github.copy.refresh();
+    const first = await headSeen();
+    expect(first).not.toBeNull();
     github.taken();
     github.at(later(5));
     expect(await github.copy.refresh()).toBe("caught_up");
@@ -324,6 +328,14 @@ describe("pull request details in the copy", () => {
     await github.copy.refresh();
     expect(github.taken()).toEqual(["pull 40", "checks b", "reviews 40", "queue"]);
     expect(await github.ready(40)).toEqual({ state: "not_ready", reasons: ["Checks running, 0 of 1 passed"], stopped: false });
+    // The new head moved it; reading the same head again does not.
+    const pushed = await headSeen();
+    expect(pushed?.getTime()).toBeGreaterThan(first?.getTime() ?? Infinity);
+    github.touch(40, later(12));
+    github.pulls.set(40, pullFixture("b", { mergeable_state: "clean" }));
+    github.at(later(15));
+    await github.copy.refresh();
+    expect((await headSeen())?.getTime()).toBe(pushed?.getTime());
   });
 
   it("read running checks again every pass at first, and hourly once the pull request has sat for half a day", async () => {

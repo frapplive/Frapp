@@ -22,10 +22,10 @@ import { kindTitle, rowAsker, type MoveTo, type NotReleased, type Queue, type Qu
 import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
+import { canBeStarted, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
-import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, QUEUE_READ, type QueueData, type Read } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -62,18 +62,6 @@ export interface StartHost {
   isOwner(githubId: number): boolean;
   /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
   showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
-}
-
-/**
- * Why an account would not pick up a start now, as its own flag says it (starts.ts `accountNeeds`): what a start that never
- * reached the console says on its tile (#7353). Null when the account shows no reason.
- */
-export function accountWhy(account: Account, at: Date): string | null {
-  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
-  const flag = accountNeeds(account, { at, facts: account });
-  if (!flag) return null;
-  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
-  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
 }
 
 /** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
@@ -408,7 +396,10 @@ export function createStartRoutes(host: StartHost) {
         const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
         try {
           const { placed } = await startFix(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "fix_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          // Back to that pull request's row, where the button is now its status (#7182). A press handed the fix already under way says "Already".
+          const landing = back === "/pulls" ? `/pulls#pull-${number}` : back;
+          const location = placed.state === "started" ? done(landing, "fix_started", { start: placed.started.id }) : done(landing, "queued", { n: number });
+          redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           const found = await readItem(db, number);
@@ -425,12 +416,17 @@ export function createStartRoutes(host: StartHost) {
         const number = Number(investigating[1]);
         // Back to the page the press was made on: Health, or the incident's own page (and the Inbox, from a page drawn before #7076 moved incidents out).
         const asked = form.get("back") ?? "";
-        const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
+        // The React Inbox draws no notice line (#7180), so a press from a stale Inbox page lands on the incident's page instead.
+        const back = asked === "/health" || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
+          const location = placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number });
           // Health's Overview is a React page and asks for JSON (#7183): it says the outcome itself and reads its rows again.
-          if (host.wantsJson(request)) host.json(response, 200, { notice: placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.` });
-          else redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          // A press handed the investigation already under way (#7182) says so, and started nothing.
+          if (host.wantsJson(request)) {
+            const words = placed.already ? `An investigation of #${number} is already under way.` : placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.`;
+            host.json(response, 200, { notice: words });
+          } else redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           if (host.wantsJson(request)) {
@@ -504,7 +500,7 @@ export function createStartRoutes(host: StartHost) {
         }
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
-        else if (answered.started) host.json(response, 200, { ok: true, notice: `Build started on #${number}.` });
+        else if (answered.started) host.json(response, 200, { ok: true, notice: answered.started.already ? `The build on #${number} was already running.` : `Build started on #${number}.` });
         else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });

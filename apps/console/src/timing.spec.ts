@@ -132,7 +132,7 @@ function timingOf(response: Response) {
 }
 
 const PAGES = [
-  "/inbox",
+  "/inbox.json",
   "/issues",
   "/issues/1",
   "/pulls",
@@ -154,7 +154,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
   // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
   // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
-  "/inbox": 29,
+  // The Inbox is a React page (#7180): its read, with no sidebar and no account marks (the shell's own read has them).
+  "/inbox.json": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
   "/issues": 32,
@@ -449,7 +450,7 @@ describe("queries per page", () => {
  * Health's Overview is a JSON read since #7183 (server.ts `keptJson`): a second load with nothing announced is its kept
  * answer, so it reads the session alone. Its fresh round trip and session count are read when the answer is made again.
  */
-const WARM_MOST = { "/inbox": 3, "/roadmap": 2, "/issues/1": 4, "/health.json": 1 } as const;
+const WARM_MOST = { "/inbox.json": 1, "/roadmap": 2, "/issues/1": 4, "/health.json": 1 } as const;
 
 describe("what #7177 changed", () => {
   it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {

@@ -127,9 +127,12 @@ export async function startInvestigation(
   now: Date,
   agent?: { connectionId: number; label: string; session: string | null },
 ): Promise<Placed> {
-  const refusal = await investigateRefusal(db, await incidentTarget(db, number), number, now, agent?.session ?? null);
-  if (refusal) throw new NotStarted(refusal);
-  return queue.add({ kind: "investigate", issue: number, account: null, by, ...(agent ? { agent } : {}) });
+  const target = await incidentTarget(db, number);
+  const refusal = await investigateRefusal(db, target, number, now, agent?.session ?? null);
+  // One already investigating is handed to the press (#7182), as a fix under way is: the same status, no second agent.
+  const investigating = refusal !== null && (await incidentFacts(db, [number], now, agent?.session ?? null)).get(number)?.investigating;
+  if (refusal && !investigating) throw new NotStarted(refusal);
+  return queue.add({ kind: "investigate", issue: number, account: null, by, ...(refusal ? { onlyIfOpen: refusal } : {}), ...(agent ? { agent } : {}) });
 }
 
 /** Whether this session is the one an investigate start on this incident was bound to (get_start binds it): the only session that may post a plan on an incident. */

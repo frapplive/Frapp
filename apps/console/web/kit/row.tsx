@@ -12,10 +12,12 @@ interface RowProps {
   end?: ReactNode;
   /** Where the whole row goes. A row with a button at its end has no address of its own. */
   to?: string;
+  /** Its anchor, so a link elsewhere can land on it (`/inbox#gap-12`). */
+  id?: string;
 }
 
 /** One row of a raised group. */
-export function Row({ title, detail, mark, end, to }: RowProps) {
+export function Row({ title, detail, mark, end, to, id }: RowProps) {
   const inner = (
     <>
       {mark}
@@ -27,9 +29,11 @@ export function Row({ title, detail, mark, end, to }: RowProps) {
     </>
   );
   return to === undefined ? (
-    <div className="r">{inner}</div>
+    <div className="r" id={id}>
+      {inner}
+    </div>
   ) : (
-    <Link to={to} className="r">
+    <Link to={to} className="r" id={id}>
       {inner}
     </Link>
   );

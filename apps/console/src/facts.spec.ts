@@ -30,6 +30,12 @@ import {
   LIVE_MINUTES,
   PLAN_STATES,
   PLAN_WORD,
+  PRESS_ENDED_FIX_WORD,
+  PRESS_STATES,
+  PRESS_WORD,
+  pressNow,
+  requeues,
+  type PressFacts,
   planStateOf,
   PULL_NOW,
   PULL_NOW_WORD,
@@ -538,6 +544,12 @@ describe("the pages", () => {
     expect(drawn).toContain("The plan.");
     expect(drawn).toContain(`<input type="hidden" name="back" value="/agents/${planner}">`);
     expect([...drawn.matchAll(/<button class="opt[^"]*" type="submit" name="option" value="(\d)">/g)].map((found) => found[1])).toEqual(["1", "2"]);
+    // A refused press comes back to the same page, with what was not done in its notice line (#7180).
+    const refused = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "9", back: `/agents/${planner}` });
+    expect(refused.status).toBe(409);
+    const again = await refused.text();
+    expect(again).toMatch(/<div class="ntc bad" role="alert" data-notice="stay">.*?That is not one of the card&#39;s options\./);
+    expect(again).toContain(`id="card-${card}"`);
     const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2", back: `/agents/${planner}` });
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/agents/${planner}?done=answered`]);
     // Answered, the card is gone from the page, and so is the row from Waiting on you.
@@ -807,7 +819,7 @@ describe("one module owns the state words (#7175)", () => {
   });
 
   it("no file but facts.ts exports a state rule", () => {
-    const rules = ["blockedBy", "blockersNamed", "stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf", "queueTileOf", "queueRowWords"];
+    const rules = ["blockedBy", "blockersNamed", "stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf", "queueTileOf", "queueRowWords", "pressNow"];
     const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+(${rules.join("|")})\\b|export\\s*\\{[^}]*\\b(${rules.join("|")})\\b[^}]*\\}`, "g");
     const elsewhere = sources().flatMap(({ file, code }) => (file === "facts.ts" ? [] : [...code.matchAll(exported)].map((match) => `${file}: ${match[1] ?? match[2]}`)));
     expect(elsewhere).toEqual([]);
@@ -940,5 +952,115 @@ describe("the Queue page's tiles and rows (#7353)", () => {
     expect(startNowConfirm({ ...row, issue: null, afterPull: null })).toBe("This row waits for #7175, which is still open. Start anyway?");
     expect(startNowConfirm({ ...row, afterMet: true })).toBeNull();
     expect(startNowConfirm({ ...row, after: null, afterPull: null })).toBeNull();
+  });
+});
+
+describe("what came of a press (#7182)", () => {
+  const AT = new Date("2026-12-08T12:00:00Z");
+  const ago = (minutes: number) => new Date(AT.getTime() - minutes * 60_000);
+  const hhmm = (at: Date) => at.toISOString().slice(11, 16);
+  const start = (over: Partial<NonNullable<PressFacts["start"]>> = {}): NonNullable<PressFacts["start"]> => ({
+    id: 7,
+    kind: "chore",
+    account: "Admin",
+    sentAt: ago(30),
+    released: false,
+    holdsSlot: true,
+    row: 3,
+    accountWhy: null,
+    goesBack: false,
+    limitUntil: null,
+    session: null,
+    pull: false,
+    ...over,
+  });
+  const row = (over: Partial<NonNullable<PressFacts["row"]>> = {}): NonNullable<PressFacts["row"]> => ({
+    id: 3,
+    state: "waiting",
+    place: 2,
+    after: null,
+    afterMet: true,
+    afterPull: null,
+    reason: "Every account is out of usage.",
+    requeuedFrom: null,
+    ...over,
+  });
+  const press = (facts: Partial<PressFacts>) => pressNow({ row: null, start: null, headSeenAt: null, ...facts }, AT, hhmm);
+  const session = (over: Partial<NonNullable<NonNullable<PressFacts["start"]>["session"]>> = {}) => ({ id: "mcp-1", startedAt: ago(20), lastSeenAt: ago(5), state: "working", note: null, ...over });
+
+  it("has one word per state, kept here", () => {
+    expect(Object.keys(PRESS_WORD)).toEqual([...PRESS_STATES]);
+  });
+
+  it("says each state, with where its chip goes and whether a second press is handed it", () => {
+    // In line: its place and why it waits, as the Queue page says the row.
+    expect(press({ row: row() })).toEqual({ state: "in_line", words: "In line: Waiting for a free slot, number 2 in line. · Every account is out of usage.", symbol: "wt", href: "/queue?row=3", open: true });
+    // Put back in line for a start its account did not pick up.
+    expect(press({ row: row({ requeuedFrom: 7, place: 1, reason: null }), start: start({ released: true, holdsSlot: false }) })).toMatchObject({
+      state: "in_line",
+      words: "Not picked up in Admin, back in line, number 1.",
+      open: true,
+    });
+    expect(press({ row: row({ state: "starting" }) })).toMatchObject({ state: "starting", words: "Starting now", open: true });
+    // Starting in its account, under LIVE_MINUTES.
+    expect(press({ start: start({ sentAt: ago(2) }) })).toEqual({ state: "starting", words: "Starting in Admin", symbol: "run", href: "/queue?row=3", open: true });
+    // Working, with when it checked in, linking to the agent.
+    expect(press({ start: start({ session: session() }) })).toEqual({ state: "working", words: "Working, checked in 11:55", symbol: "run", href: "/agents/mcp-1", open: true });
+    // Not picked up, with the account's reason: it goes back in line.
+    expect(press({ start: start({ accountWhy: "Admin is out of usage until 18:00.", goesBack: true }) })).toMatchObject({ state: "not_picked_up", words: "Not picked up. Admin is out of usage until 18:00. It goes back in line.", open: true });
+    // An account its person has to set up keeps its start where it is: it says why, and not that it goes back.
+    expect(press({ start: start({ accountWhy: "Admin: Sign this account in again." }) })?.words).toBe("Not picked up. Admin: Sign this account in again.");
+    // Not picked up with no known reason: it does not say it goes back.
+    expect(press({ start: start() })?.words).toBe("Not picked up: sent to Admin at 11:30, and no session of it has reached the console.");
+    // Pushed: a new head after the start.
+    expect(press({ start: start({ session: session() }), headSeenAt: ago(1) })).toMatchObject({ state: "pushed", words: "Pushed at 11:59", symbol: "ok" });
+    // Ended: a fix that pushed nothing, and a build with no pull request, with the reason from its last check-in.
+    expect(press({ start: start({ holdsSlot: false, session: session({ state: "done", note: "Nothing to fix: main already merged in.\nmore" }) }) })).toEqual({
+      state: "ended",
+      words: `${PRESS_ENDED_FIX_WORD}: Nothing to fix: main already merged in.`,
+      symbol: "off",
+      href: "/agents/mcp-1",
+      open: false,
+    });
+    expect(press({ start: start({ kind: "build", holdsSlot: false, session: session({ state: "blocked", note: null }) }) })?.words).toBe(`${PRESS_WORD.ended}: it checked in blocked`);
+  });
+
+  it("gets the edges right", () => {
+    // A session tied but at its usage limit was not picked up, and a second press may start again.
+    expect(press({ start: start({ holdsSlot: false, limitUntil: new Date(AT.getTime() + 3_600_000), session: session({ state: "limit_hit" }) }) })).toMatchObject({
+      state: "not_picked_up",
+      words: "Not picked up: Admin stopped at its usage limit, out of usage until 13:00.",
+      open: false,
+    });
+    // A push before the start is not Pushed, nor one the copy read after the press but before the fix's session began.
+    expect(press({ start: start({ session: session() }), headSeenAt: ago(45) })?.state).toBe("working");
+    expect(press({ start: start({ session: session() }), headSeenAt: ago(25) })?.state).toBe("working");
+    expect(press({ start: start(), headSeenAt: ago(1) })?.state).toBe("not_picked_up");
+    // Its account at its usage limit while the session works: paused, as the Queue tile says.
+    expect(press({ start: start({ limitUntil: new Date(AT.getTime() + 3_600_000), session: session() }) })?.words).toBe("Paused by usage limit, carries on at 13:00");
+    // A start a person released, with nothing put back, shows nothing: the button is back.
+    expect(press({ start: start({ released: true, holdsSlot: false }) })).toBeNull();
+    // A plan that posted, and a build that opened its pull request, need no status.
+    expect(press({ start: start({ kind: "plan", holdsSlot: false, session: session({ state: "waiting_for_review" }) }) })).toBeNull();
+    expect(press({ start: start({ kind: "build", holdsSlot: false, pull: true, session: session({ state: "done" }) }) })).toBeNull();
+    // A build waiting for review still watches its checks: working.
+    expect(press({ start: start({ kind: "build", session: session({ state: "waiting_for_review" }) }) })?.state).toBe("working");
+    // Long over, holding no slot: nothing.
+    expect(press({ start: start({ holdsSlot: false, sentAt: ago(600), session: session({ state: "done", lastSeenAt: ago(400) }) }) })).toBeNull();
+  });
+});
+
+describe("which untaken starts go back in line (#7182)", () => {
+  const AT = new Date("2026-12-08T12:00:00Z");
+  const account = (over: Partial<AccountFacts>): AccountFacts =>
+    ({ ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: 1, limitUntil: null, ...over }) as AccountFacts;
+  const sent = new Date(AT.getTime() - 15 * 60_000);
+  it("is out of usage, or not picking up since before the start was sent, never its own silence or a setup step", () => {
+    expect(requeues(account({ limitUntil: new Date(AT.getTime() + 3_600_000) }), AT, sent)).toBe(true);
+    expect(requeues(account({ silentSince: new Date(sent.getTime() - 60_000) }), AT, sent)).toBe(true);
+    // Silent only because of this very start: a session that is just slow is not put back.
+    expect(requeues(account({ silentSince: sent }), AT, sent)).toBe(false);
+    expect(requeues(account({ signedIn: false }), AT, sent)).toBe(false);
+    expect(requeues(account({}), AT, sent)).toBe(false);
   });
 });
