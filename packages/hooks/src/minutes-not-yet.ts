@@ -1,0 +1,383 @@
+"use client";
+
+import { useState } from "react";
+import { codeOf } from "@repo/api-sdk";
+import { formatClockShort } from "@repo/formatting";
+import {
+  MEETING_DRAFT_FAILURE_COPY,
+  MEETING_NOTES_COPY,
+  MEETING_NOTES_MAX_LENGTH,
+  MINUTES_NOT_YET_COPY,
+  STANDARDS_MEETING_NOTE,
+  can,
+  isMeetingContentEmpty,
+  isMeetingDraftFailure,
+  liveRecordingLine,
+  meetingLocalDay,
+  minutesDraftSteps,
+  minutesDraftStateLabel,
+  minutesStateWho,
+  readMeetingContent,
+  type MinutesDraftStep,
+} from "@repo/validation";
+import { useMeetingsOn } from "./chapter-gates";
+import { useNotesAutosave } from "./notes-autosave";
+import { MinutesStartError, useStartMinutes } from "./start-minutes";
+import { useMinutesRequest, useRequestMinutes } from "./use-minutes-request";
+import { useMemberDisplayNames } from "./use-members";
+import {
+  useAddMeetingNoteTaker,
+  useLiveMeetingRecordings,
+  useMeeting,
+  useMeetingDraft,
+  useMeetingNoteTaking,
+  useMeetingNotes,
+  useMeetings,
+  useRequestMeetingDraft,
+} from "./use-meetings";
+import { usePermissionList, useViewerUserId } from "./use-user";
+
+/**
+ * A meeting with no posted minutes, on its event page in the new tree
+ * (cutover 3B5, #7281; boards R15Meetings "A meeting with no minutes yet",
+ * R7Phones 7). Posted minutes are `useEventMinutes`' (#7280); this answers
+ * every other state, in this order, for web
+ * (`apps/web/frapp/events/minutes-not-yet.tsx`) and the phone
+ * (`apps/mobile/frapp/events/minutes-not-yet.tsx`) alike:
+ *
+ * - `hidden`: the meetings module is off, the minutes are posted, or there
+ *   is nothing this member may do or know.
+ * - `loading`: someone who records minutes always gets a row, so it holds
+ *   its place while the reads answer.
+ * - `drafting`: the member's own minutes are being drafted: the steps.
+ * - `draft`: the member's own minutes have words in them: open the editor.
+ * - `start`: the start card, for whoever records minutes on an event with
+ *   none (`meetingId` null until the first keystroke starts them), on their
+ *   own empty draft, or for a note-taker the author added.
+ * - `others`: someone else is recording or drafting minutes this member
+ *   can't open yet: say who, offer nothing.
+ * - `ask`: a member who can't open the unposted minutes: Not posted yet and
+ *   Ask for them, which reads Asked after a press
+ *   (`spec/behavior/meetings.md` § Asking for minutes).
+ */
+export type MinutesNotYet =
+  | { status: "hidden" }
+  | { status: "loading" }
+  | {
+      status: "drafting";
+      meetingId: string;
+      /** "Started at 7:52 PM", or null when the start is unknown. */
+      startedLine: string | null;
+      steps: MinutesDraftStep[];
+    }
+  | { status: "draft"; meetingId: string }
+  | {
+      status: "start";
+      /** Null until the minutes start, on the first keystroke or press. */
+      meetingId: string | null;
+      /** A note-taker writes notes only; the author drafts and writes. */
+      role: "author" | "note_taker";
+      /** Whose minutes a note-taker's notes go into. */
+      authorName: string | null;
+    }
+  | { status: "others"; line: string }
+  | {
+      status: "ask";
+      meetingId: string;
+      requested: boolean;
+      asking: boolean;
+      /** Ask; answers whether it pinged anyone, or throws. */
+      ask: () => Promise<{ pinged: boolean }>;
+    };
+
+export function useMinutesNotYet(eventId: string): MinutesNotYet {
+  const on = useMeetingsOn();
+  const enabled = on && !!eventId;
+  const list = useMeetings({ enabled, eventId });
+  const own = list.data?.[0] ?? null;
+  const ownDraft = own && own.status === "draft" ? own : null;
+  const viewerId = useViewerUserId();
+  const names = useMemberDisplayNames();
+  const permissions = usePermissionList();
+  const canRecord = can("meetings:record", permissions);
+  const ownRead = useMeeting(ownDraft?.id ?? null);
+  const draftRead = useMeetingDraft(ownDraft?.id ?? null, {
+    enabled: !!ownDraft,
+  });
+  const noneOfMine = list.isSuccess && !own;
+  const taking = useMeetingNoteTaking({ enabled: enabled && noneOfMine, eventId });
+  const live = useLiveMeetingRecordings({ enabled: enabled && noneOfMine });
+  const request = useMinutesRequest({ enabled: enabled && noneOfMine, eventId });
+  const asking = useRequestMinutes();
+
+  if (!enabled) return { status: "hidden" };
+  if (list.isPending) return canRecord ? { status: "loading" } : { status: "hidden" };
+  // Unknown is not "nobody wrote them": offering a start on a failed read
+  // would only meet a 409.
+  if (list.isError) return { status: "hidden" };
+  if (own && own.status !== "draft") return { status: "hidden" };
+
+  if (ownDraft) {
+    const draft = draftRead.data;
+    if (draft?.status === "drafting") {
+      return {
+        status: "drafting",
+        meetingId: ownDraft.id,
+        startedLine: draft.requested_at
+          ? MINUTES_NOT_YET_COPY.startedAt(
+              formatClockShort(new Date(draft.requested_at)),
+            )
+          : null,
+        steps: minutesDraftSteps("notes"),
+      };
+    }
+    // Someone else's minutes listed to this member (an officer who may read
+    // them) say who is on them.
+    const who = minutesStateWho(ownDraft, viewerId, names.nameFor);
+    if (who) {
+      return {
+        status: "others",
+        line: minutesDraftStateLabel(
+          ownDraft.recording_by ? "recording" : "drafting",
+          who,
+        ),
+      };
+    }
+    if (!ownRead.data) return { status: "loading" };
+    const empty = isMeetingContentEmpty(readMeetingContent(ownRead.data.content));
+    return empty
+      ? { status: "start", meetingId: ownDraft.id, role: "author", authorName: null }
+      : { status: "draft", meetingId: ownDraft.id };
+  }
+
+  if (taking.isPending || live.isPending) {
+    return canRecord ? { status: "loading" } : { status: "hidden" };
+  }
+  const notes = taking.data?.[0];
+  if (notes) {
+    return {
+      status: "start",
+      meetingId: notes.meeting_id,
+      role: "note_taker",
+      authorName: notes.author_name,
+    };
+  }
+  const liveLine = liveRecordingLine(live.data, eventId, names.nameFor);
+  if (liveLine) return { status: "others", line: liveLine };
+  const askable = request.data;
+  if (askable) {
+    return {
+      status: "ask",
+      meetingId: askable.meeting_id,
+      requested: askable.requested,
+      asking: asking.isPending,
+      ask: async () => {
+        const sent = await asking.mutateAsync(askable.meeting_id);
+        return { pinged: sent.pinged };
+      },
+    };
+  }
+  if (request.isPending && !canRecord) return { status: "hidden" };
+  if (canRecord) {
+    return { status: "start", meetingId: null, role: "author", authorName: null };
+  }
+  return { status: "hidden" };
+}
+
+/** What the start card draws and does, for one event. */
+export interface MinutesStartCard {
+  /** The notes as typed, saved as typing rests. */
+  notes: string;
+  /** "Saving…", "Saved", or the failure, under the box. */
+  saveStatus: ReturnType<typeof useNotesAutosave>["status"];
+  /** Typing waits to be stored: each app guards leaving with it. */
+  unsaved: boolean;
+  /** The notes read is still out for minutes already started. */
+  loadingNotes: boolean;
+  change: (text: string) => void;
+  /** Draft the minutes is grey until there are notes. */
+  canDraft: boolean;
+  drafting: boolean;
+  draft: () => Promise<void>;
+  /** Start the minutes if they aren't, then answer their id for the editor. */
+  byHand: () => Promise<string | null>;
+  /** The others taking notes, by name. */
+  others: string[];
+  /** "Only you", "You and Tess Vaughn". */
+  noteTakersLine: string;
+  canAddNoteTaker: boolean;
+  addNoteTaker: (userId: string) => Promise<boolean>;
+  /** The member ids already taking notes, so a picker leaves them out. */
+  takerIds: string[];
+  /** Started minutes' id, once there are some. */
+  meetingId: string | null;
+  starting: boolean;
+  /** The line to show when something failed; the notes stay. */
+  problem: string | null;
+  clearProblem: () => void;
+}
+
+/**
+ * The start card's work (R15Meetings, "The same meeting, for whoever takes
+ * the minutes"): the notes box, Draft the minutes, Write them by hand, and
+ * the note-takers. The first keystroke, by-hand press or added note-taker
+ * starts the minutes (`useStartMinutes`), then carries on. A note-taker
+ * someone added writes notes only.
+ *
+ * Mounted per `meetingId`: the apps key the card by it, so the notes read
+ * for started minutes is the box's first text.
+ */
+export function useMinutesStartCard({
+  eventId,
+  eventName,
+  eventStart,
+  meetingId: givenId,
+  role,
+}: {
+  eventId: string;
+  eventName: string;
+  eventStart: string;
+  meetingId: string | null;
+  role: "author" | "note_taker";
+}): MinutesStartCard {
+  const [startedId, setStartedId] = useState<string | null>(null);
+  const meetingId = givenId ?? startedId;
+  const notesRead = useMeetingNotes(givenId);
+  const draftRead = useMeetingDraft(meetingId, { enabled: role === "author" });
+  const meetingRead = useMeeting(role === "author" ? meetingId : null);
+  const initial = notesRead.data?.mine.notes ?? draftRead.data?.notes ?? "";
+  const autosave = useNotesAutosave(meetingId, initial);
+  const [seeded, setSeeded] = useState(!givenId);
+  // The box starts empty while started minutes' notes are read, then takes
+  // them once, before anything is typed.
+  if (!seeded && givenId && (notesRead.isFetched || draftRead.isFetched)) {
+    setSeeded(true);
+    if (!autosave.unsaved) autosave.reset(initial);
+  }
+  const { start, isPending: starting } = useStartMinutes();
+  const requestDraft = useRequestMeetingDraft();
+  const addTaker = useAddMeetingNoteTaker();
+  const names = useMemberDisplayNames();
+  const [problem, setProblem] = useState<string | null>(null);
+  const [startPromise, setStartPromise] = useState<Promise<string | null> | null>(
+    null,
+  );
+
+  function ensureStarted(): Promise<string | null> {
+    if (meetingId) return Promise.resolve(meetingId);
+    if (startPromise) return startPromise;
+    const run = start({ kind: "event", event: { id: eventId, name: eventName } })
+      .then(async (started) => {
+        setStartedId(started.id);
+        // What was typed before the minutes existed goes to them now.
+        await autosave.flush(started.id);
+        return started.id;
+      })
+      .catch((error: unknown) => {
+        setStartPromise(null);
+        setProblem(
+          error instanceof MinutesStartError
+            ? error.message
+            : MINUTES_NOT_YET_COPY.startFailed,
+        );
+        return null;
+      });
+    setStartPromise(run);
+    return run;
+  }
+
+  const takers = notesRead.data?.takers ?? [];
+  const viewerId = useViewerUserId();
+  const others = takers
+    .filter((taker) => taker.user_id !== viewerId)
+    .map((taker) => names.nameFor(taker.user_id) ?? taker.display_name);
+  const draftState = draftRead.data;
+  const drafting = draftState?.status === "drafting" || requestDraft.isPending;
+  const failure =
+    draftState?.status === "failed" && isMeetingDraftFailure(draftState.failure)
+      ? (draftState.failure_message ??
+        MEETING_DRAFT_FAILURE_COPY[draftState.failure])
+      : null;
+
+  return {
+    notes: autosave.text,
+    saveStatus: autosave.status,
+    unsaved: autosave.unsaved,
+    loadingNotes: !seeded,
+    change: (text) => {
+      autosave.change(text);
+      if (!meetingId && text.trim()) void ensureStarted();
+    },
+    canDraft:
+      role === "author" &&
+      autosave.text.trim().length > 0 &&
+      draftState?.blocked !== "chapter_off" &&
+      !drafting,
+    drafting,
+    draft: async () => {
+      const text = autosave.text.trim();
+      if (!text) {
+        setProblem(MEETING_NOTES_COPY.empty);
+        return;
+      }
+      if (text.length > MEETING_NOTES_MAX_LENGTH) {
+        setProblem(MEETING_NOTES_COPY.tooLong(MEETING_NOTES_MAX_LENGTH, text.length));
+        return;
+      }
+      const id = await ensureStarted();
+      if (!id) return;
+      if (!(await autosave.flush(id))) return;
+      const fresh = (await meetingRead.refetch()).data;
+      if (!fresh) {
+        setProblem(MEETING_NOTES_COPY.startFailed);
+        return;
+      }
+      setProblem(null);
+      try {
+        await requestDraft.mutateAsync({
+          id,
+          body: {
+            notes: text,
+            expected_updated_at: fresh.updated_at,
+            meeting_date: meetingLocalDay(eventStart),
+          },
+        });
+      } catch (error) {
+        const code = codeOf(error);
+        setProblem(
+          code === "meeting.standards_refused"
+            ? STANDARDS_MEETING_NOTE
+            : code === "ai.consent.required"
+              ? MEETING_DRAFT_FAILURE_COPY.consent_required
+              : code === "ai.chapter_off"
+                ? MEETING_DRAFT_FAILURE_COPY.chapter_off
+                : MEETING_NOTES_COPY.startFailed,
+        );
+      }
+    },
+    byHand: async () => {
+      const id = await ensureStarted();
+      if (id) await autosave.flush(id);
+      return id;
+    },
+    others,
+    noteTakersLine: MINUTES_NOT_YET_COPY.noteTakersLine(others),
+    canAddNoteTaker: role === "author" && (notesRead.data?.can_add ?? !givenId),
+    addNoteTaker: async (userId) => {
+      const id = await ensureStarted();
+      if (!id) return false;
+      try {
+        await addTaker.mutateAsync({ id, userId });
+        return true;
+      } catch {
+        setProblem(MINUTES_NOT_YET_COPY.addNoteTakerFailed);
+        return false;
+      }
+    },
+    takerIds: takers.map((taker) => taker.user_id),
+    meetingId,
+    starting,
+    problem: problem ?? failure,
+    clearProblem: () => setProblem(null),
+  };
+}

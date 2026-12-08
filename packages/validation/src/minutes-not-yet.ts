@@ -1,0 +1,149 @@
+/**
+ * A meeting with no minutes yet, on its event page in the new tree (cutover
+ * 3B5, #7281; R15Meetings "A meeting with no minutes yet", R7Phones 7), and
+ * the one-page editor it opens (3B6, #7288; R15Meetings "Writing minutes by
+ * hand", "Editing a posted set"). Web and phone say the same words.
+ *
+ * The legacy screens keep `MINUTES_REQUEST_COPY`'s Request minutes and
+ * Requested: legacy is frozen, and the boards' words are the new tree's.
+ */
+export const MINUTES_NOT_YET_COPY = {
+  heading: "Minutes",
+  notPosted: "Not posted yet",
+  ask: "Ask for them",
+  asked: "Asked",
+  /** Named for a screen reader once the member asked. */
+  askedLabel: "You asked for the minutes",
+  askFailed: "Couldn't ask for the minutes",
+  /** The note-taker's start card. */
+  notesPlaceholder: "Paste or type your notes from the meeting",
+  notesLabel: "Your notes from the meeting",
+  draft: "Draft the minutes",
+  upload: "Upload a recording",
+  record: "Record",
+  byHand: "Write them by hand",
+  noteTakers: "Note-takers",
+  onlyYou: "Only you",
+  /** "Only you", "You and Tess Vaughn", "You and 2 others". */
+  noteTakersLine: (others: readonly string[]) =>
+    others.length === 0
+      ? "Only you"
+      : others.length === 1
+        ? `You and ${others[0]}`
+        : `You and ${others.length} others`,
+  addNoteTaker: "Add a note-taker",
+  addNoteTakerFailed: "Couldn't add them. Try again.",
+  startFailed: "Couldn't start the minutes",
+  /** While a draft is being written. */
+  drafting: "Drafting the minutes",
+  startedAt: (time: string) => `Started at ${time}`,
+  draftFailed: "Couldn't draft the minutes",
+  draftAgain: "Draft again",
+  /** The note-taker's own draft, written or drafted, not posted. */
+  draftRow: "Draft · Only you can see it",
+  open: "Open",
+  /** A note-taker someone else added, on their own notes. */
+  takingNotesFor: (author: string) => `Notes for ${author}'s minutes`,
+} as const;
+
+/** The one-page editor's words (3B6). */
+export const MINUTES_PAGE_EDITOR_COPY = {
+  draftBadge: "Draft · Only you can see it",
+  /** The phone's bar, under Draft. */
+  draftShort: "Draft",
+  savedAt: (time: string) => `Saved at ${time}`,
+  saving: "Saving…",
+  notSaved: "Not saved",
+  post: "Post minutes",
+  posting: "Posting…",
+  save: "Save",
+  cancel: "Cancel",
+  writtenByYou: "Written by you",
+  editedAt: (time: string) => `Edited at ${time}`,
+  inShort: "In short",
+  inShortPlaceholder: "A line every member reads first",
+  decisions: "Decisions",
+  addDecision: "Add a decision",
+  decisionPlaceholder: "What was decided",
+  removeDecision: (n: number) => `Remove decision ${n}`,
+  tasks: "Tasks",
+  addTask: "Add a task",
+  taskPlaceholder: "What needs doing",
+  removeTask: (n: number) => `Remove task ${n}`,
+  nobody: "Nobody",
+  noDate: "No date",
+  /** A decision with no count, in its vote picker (others read `minutesVoteOutcome`). */
+  noCount: "No count",
+  tabled: "Tabled",
+  announcements: "Announcements",
+  discussion: "Discussion",
+  add: "Add",
+  tabledPlaceholder: "What was put off",
+  removeTabled: (n: number) => `Remove tabled item ${n}`,
+  announcementsPlaceholder: "One announcement a line",
+  discussionPlaceholder: "What was talked about",
+  /** Minutes with no meeting: Post waits for one. */
+  noMeeting: "No meeting",
+  linkFirst: "Link a meeting first",
+  gone: "These minutes aren't here",
+  goneBody: "They were deleted, or they aren't shared with you.",
+  cantLoad: "Couldn't load the minutes",
+  postedToast: "Minutes posted",
+  savedToast: "Minutes saved",
+} as const;
+
+// ── The bullet box (both kits' `ui/bullet-box.tsx`) ─────────────────────────
+
+/** A bullet's marker as people type or paste it, taken off the line. */
+const BULLET_MARK = /^\s*(?:[-*•·]|\d+[.)])\s+/u;
+
+/**
+ * A text section as the bullet box's lines: one bullet a line, markers taken
+ * off, at least one (empty) line so there is always somewhere to type.
+ */
+export function bulletLinesOf(text: string): string[] {
+  const lines = text
+    .split(/\r?\n/u)
+    .map((line) => line.replace(BULLET_MARK, ""))
+    .filter((line, index, all) => line.trim() !== "" || index < all.length - 1);
+  const kept = lines.filter((line) => line.trim() !== "");
+  return kept.length > 0 ? kept : [""];
+}
+
+/** The lines back as the section stores them: one a line, blank ones gone. */
+export function bulletTextOf(lines: readonly string[]): string {
+  return lines
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join("\n");
+}
+
+/**
+ * Enter at `caret` in line `index`: the line splits there and the rest
+ * starts a new bullet under it. Answers the lines and where the caret goes.
+ */
+export function bulletSplit(
+  lines: readonly string[],
+  index: number,
+  caret: number,
+): { lines: string[]; focus: number; caret: number } {
+  const line = lines[index] ?? "";
+  const next = [...lines];
+  next.splice(index, 1, line.slice(0, caret), line.slice(caret));
+  return { lines: next, focus: index + 1, caret: 0 };
+}
+
+/**
+ * Backspace at the start of line `index`: it joins the line above, the
+ * caret where they meet. Null on the first line, which has nothing above.
+ */
+export function bulletJoinUp(
+  lines: readonly string[],
+  index: number,
+): { lines: string[]; focus: number; caret: number } | null {
+  if (index <= 0) return null;
+  const above = lines[index - 1] ?? "";
+  const next = [...lines];
+  next.splice(index - 1, 2, above + (lines[index] ?? ""));
+  return { lines: next, focus: index - 1, caret: above.length };
+}

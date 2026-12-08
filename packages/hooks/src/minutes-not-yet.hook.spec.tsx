@@ -1,0 +1,165 @@
+/**
+ * `useMinutesNotYet` (3B5, #7281): every state a meeting with no posted
+ * minutes shows on its event page, in the order the hook decides them.
+ */
+import { renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_MEETING_CONTENT } from "@repo/validation";
+import { useMinutesNotYet } from "./minutes-not-yet";
+
+const state = vi.hoisted(() => ({
+  on: true,
+  permissions: ["meetings:record"] as string[],
+  list: [] as unknown[] | undefined,
+  listError: null as unknown,
+  meeting: undefined as Record<string, unknown> | undefined,
+  draft: null as Record<string, unknown> | null,
+  taking: [] as unknown[] | undefined,
+  live: [] as unknown[] | undefined,
+  request: null as Record<string, unknown> | null | undefined,
+  mutate: vi.fn(),
+}));
+
+const query = (data: unknown, error: unknown = null) => ({
+  data,
+  error,
+  isError: error !== null,
+  isPending: data === undefined && error === null,
+  isSuccess: data !== undefined && error === null,
+  isFetching: false,
+  refetch: vi.fn(),
+});
+
+vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
+vi.mock("./use-user", () => ({
+  useViewerUserId: () => "me",
+  usePermissionList: () => state.permissions,
+}));
+vi.mock("./use-members", () => ({
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) => (id === "elias" ? "Elias Brandt" : null),
+  }),
+}));
+vi.mock("./use-minutes-request", () => ({
+  useMinutesRequest: (options: { enabled?: boolean }) =>
+    query(options.enabled === false ? undefined : state.request),
+  useRequestMinutes: () => ({ isPending: false, mutateAsync: state.mutate }),
+}));
+vi.mock("./use-meetings", () => ({
+  useMeetings: () => query(state.list, state.listError),
+  useMeeting: (id: string | null) => query(id ? state.meeting : undefined),
+  useMeetingDraft: (id: string | null) => query(id ? state.draft : undefined),
+  useMeetingNoteTaking: (options: { enabled?: boolean }) =>
+    query(options.enabled === false ? undefined : state.taking),
+  useLiveMeetingRecordings: (options: { enabled?: boolean }) =>
+    query(options.enabled === false ? undefined : state.live),
+  useMeetingNotes: () => query(undefined),
+  useAddMeetingNoteTaker: () => ({ mutateAsync: vi.fn() }),
+  useRequestMeetingDraft: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useSaveMeetingNotes: () => ({ mutateAsync: vi.fn() }),
+}));
+
+const status = () => renderHook(() => useMinutesNotYet("e1")).result.current;
+
+beforeEach(() => {
+  state.on = true;
+  state.permissions = ["meetings:record"];
+  state.list = [];
+  state.listError = null;
+  state.meeting = undefined;
+  state.draft = null;
+  state.taking = [];
+  state.live = [];
+  state.request = null;
+  state.mutate = vi.fn();
+});
+
+describe("useMinutesNotYet", () => {
+  it("is hidden with the meetings module off, on a failed read, and once posted", () => {
+    state.on = false;
+    expect(status()).toEqual({ status: "hidden" });
+    state.on = true;
+    state.listError = new Error("down");
+    state.list = undefined;
+    expect(status()).toEqual({ status: "hidden" });
+    state.listError = null;
+    state.list = [{ id: "m1", status: "posted", created_by: "me" }];
+    expect(status()).toEqual({ status: "hidden" });
+  });
+
+  it("holds a recorder's place while the list loads, and nobody else's", () => {
+    state.list = undefined;
+    expect(status()).toEqual({ status: "loading" });
+    state.permissions = [];
+    expect(status()).toEqual({ status: "hidden" });
+  });
+
+  it("offers a recorder the start card on an event with no minutes", () => {
+    expect(status()).toEqual({
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    });
+  });
+
+  it("keeps the start card on the member's own empty draft, and the draft row once written", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = { id: "m1", content: EMPTY_MEETING_CONTENT };
+    expect(status()).toMatchObject({ status: "start", meetingId: "m1" });
+    state.meeting = {
+      id: "m1",
+      content: { ...EMPTY_MEETING_CONTENT, tldr: "Formal moves" },
+    };
+    expect(status()).toEqual({ status: "draft", meetingId: "m1" });
+  });
+
+  it("shows the steps while the member's own draft is written", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.draft = { status: "drafting", requested_at: "2026-11-30T00:52:00Z" };
+    const answer = status();
+    expect(answer.status).toBe("drafting");
+    if (answer.status !== "drafting") return;
+    expect(answer.startedLine).toMatch(/^Started at /);
+    expect(answer.steps.map((step) => step.state)).toEqual(["done", "now", "next"]);
+  });
+
+  it("names whoever else is drafting minutes this member may read", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "elias" }];
+    expect(status()).toEqual({ status: "others", line: "Elias Brandt is drafting" });
+  });
+
+  it("gives a note-taker the author added their notes", () => {
+    state.taking = [{ meeting_id: "m9", author_name: "Elias Brandt" }];
+    expect(status()).toEqual({
+      status: "start",
+      meetingId: "m9",
+      role: "note_taker",
+      authorName: "Elias Brandt",
+    });
+  });
+
+  it("says who is recording, before offering anything", () => {
+    state.live = [{ event_id: "e1", user_id: "elias" }];
+    state.request = { meeting_id: "m1", event_id: "e1", requested: false };
+    expect(status()).toEqual({ status: "others", line: "Elias Brandt is recording" });
+  });
+
+  it("lets a member ask once, and reads Asked after", async () => {
+    state.permissions = [];
+    state.request = { meeting_id: "m1", event_id: "e1", requested: false };
+    state.mutate.mockResolvedValue({ pinged: true });
+    const answer = status();
+    expect(answer).toMatchObject({ status: "ask", requested: false });
+    if (answer.status !== "ask") return;
+    await expect(answer.ask()).resolves.toEqual({ pinged: true });
+    expect(state.mutate).toHaveBeenCalledWith("m1");
+    state.request = { meeting_id: "m1", event_id: "e1", requested: true };
+    expect(status()).toMatchObject({ status: "ask", requested: true });
+  });
+
+  it("is hidden for a member with nothing to ask for", () => {
+    state.permissions = [];
+    expect(status()).toEqual({ status: "hidden" });
+  });
+});

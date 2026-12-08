@@ -222,6 +222,7 @@ export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+export * from "./minutes-not-yet";
 // Which tab of a posted meeting's page each part of its minutes sits in (#6452).
 export * from "./minutes-tabs";
 export * from "./minutes-tell";

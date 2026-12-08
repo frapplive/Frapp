@@ -1,7 +1,7 @@
 "use client";
 
 import { NoteTakerPageSkeleton } from "@/components/meetings/meetings-skeleton";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import Link from "next/link";
 import { MINUTES_DOCUMENTS_HREF } from "@/components/documents/document-links";
 import { codeOf } from "@repo/api-sdk";
@@ -11,18 +11,15 @@ import {
   useCurrentUser,
   useMeetingNotes,
   useRemoveMeetingNoteTaker,
-  useSaveMeetingNotes,
   type MeetingNotesState,
   type MeetingRecordingState,
 } from "@repo/hooks";
 import {
   MEETING_NOTES_COPY,
-  MEETING_NOTES_MAX_LENGTH,
   MEETING_COPY,
   MEETING_NOTE_TAKERS_COPY,
   meetingWhenLabel,
   notesSaveStatusLine,
-  type NotesSaveStatus,
   minutesLines,
 } from "@repo/validation";
 import { Badge } from "@/components/ui/badge";
@@ -44,6 +41,7 @@ import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { ErrorState } from "@/components/shared/async-states";
 import { inlineNoteActionClassName } from "@/components/shared/inline-note";
 import { memberLabel } from "@repo/hooks/display-names";
+import { useNotesAutosave as useSharedNotesAutosave } from "@repo/hooks/notes-autosave";
 import { getErrorMessage } from "@/lib/utils";
 
 /**
@@ -54,95 +52,21 @@ import { getErrorMessage } from "@/lib/utils";
  * and drafts from all of them at once.
  */
 
-/** How long typing rests before it is saved. */
-const SAVE_AFTER_MS = 800;
-
 /**
- * The caller's notes on one meeting, saved as they type. `flush` saves now
- * and answers whether the save landed, for a draft that must read them.
+ * The caller's notes on one meeting, saved as they type: the shared
+ * `useNotesAutosave` (`@repo/hooks/notes-autosave`, the new tree's too),
+ * with the browser's leave warning while typing waits to be stored.
  */
 export function useNotesAutosave(meetingId: string, initial: string) {
-  const save = useSaveMeetingNotes();
-  const [text, setText] = useState(initial);
-  const [status, setStatus] = useState<NotesSaveStatus>("idle");
-  const savedText = useRef(initial);
-  /** The same as `savedText`, for render: a ref can't be read there. */
-  const [saved, setSaved] = useState(initial);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  /** What a pending save will send, so leaving the page can send it now. */
-  const pending = useRef<string | null>(null);
-  const mutate = useRef(save.mutateAsync);
-  useEffect(() => {
-    mutate.current = save.mutateAsync;
-  });
-
-  async function persist(value: string): Promise<boolean> {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-    if (value === savedText.current) return true;
-    setStatus("saving");
-    try {
-      await mutate.current({ id: meetingId, notes: value });
-      savedText.current = value;
-      setSaved(value);
-      setStatus("saved");
-      return true;
-    } catch {
-      setStatus("failed");
-      return false;
-    }
-  }
-
-  function change(value: string) {
-    setText(value);
-    if (timer.current) clearTimeout(timer.current);
-    if (value.length > MEETING_NOTES_MAX_LENGTH) return;
-    pending.current = value;
-    timer.current = setTimeout(() => void persist(value), SAVE_AFTER_MS);
-  }
-
-  /** Puts text in the box without saving it (a clear the server already did). */
-  function reset(value: string) {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-    pending.current = null;
-    savedText.current = value;
-    setSaved(value);
-    setText(value);
-    setStatus("idle");
-  }
-
-  // Leaving with typing not yet saved asks first.
-  const unsaved = text !== saved;
+  const notes = useSharedNotesAutosave(meetingId, initial);
+  const unsaved = notes.unsaved;
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [unsaved]);
-
-  // Leaving the page within the pause before a save (a link, closing the
-  // editor) sends what was typed rather than dropping it. The mutation runs
-  // on after this component is gone.
-  useEffect(
-    () => () => {
-      if (timer.current) clearTimeout(timer.current);
-      const value = pending.current;
-      if (value !== null && value !== savedText.current) {
-        void mutate.current({ id: meetingId, notes: value }).catch(() => {});
-      }
-    },
-    [meetingId],
-  );
-
-  return {
-    text,
-    change,
-    reset,
-    status,
-    flush: () => persist(text),
-  };
+  return notes;
 }
 
 /**
