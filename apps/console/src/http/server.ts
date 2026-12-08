@@ -37,9 +37,8 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { findKind, movedRoute, QUEUE_PATH, SHELL_READ, type FindData, type ShellData } from "../../web/routes.js";
-import { metricsPage } from "./metrics-pages.js";
-import { periodOf, readByAccount, readMetrics, type ByAccount, type Metrics, type Period } from "../metrics.js";
+import { findKind, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, SHELL_READ, type FindData, type MetricPeriod, type MetricsData, type ShellData } from "../../web/routes.js";
+import { accountsIn, funnelOf, readFunnel, readUsage, usageFor, type FunnelFacts } from "../metrics.js";
 
 /** How long Metrics reuses a period's numbers. */
 const METRICS_FRESH_MS = 30_000;
@@ -580,16 +579,30 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics redraws whenever an agent works (every page listens for "agents"), and its numbers are counts by the day: one read per period serves them for a while.
-  const metricsRead = new Map<Period, { at: number; metrics: Metrics; byAccount: ByAccount }>();
-  async function metricsNow(period: Period): Promise<{ metrics: Metrics; byAccount: ByAccount }> {
+  // Metrics is read again whenever an agent works or a plan moves, and its numbers are counts over days: one read per
+  // period serves every account for a while, and the filter is applied to it.
+  const metricsKept = new Map<MetricPeriod, { at: number; funnel: FunnelFacts; usage: MetricsData["usage"] }>();
+  async function metricsData(url: URL): Promise<MetricsData> {
+    const days = periodOf(url.searchParams.get("days"));
     const at = now().getTime();
-    const kept = metricsRead.get(period);
-    if (kept && at - kept.at >= 0 && at - kept.at < METRICS_FRESH_MS) return kept;
-    const [metrics, byAccount] = await Promise.all([readMetrics(db, period, now()), readByAccount(db, period, now())]);
-    const read = { at, metrics, byAccount };
-    metricsRead.set(period, read);
-    return read;
+    let kept = metricsKept.get(days);
+    if (!kept || at - kept.at < 0 || at - kept.at >= METRICS_FRESH_MS) {
+      const [funnel, usage] = await Promise.all([readFunnel(db, days, now()), readUsage(db, days, now())]);
+      kept = { at, funnel, usage };
+      metricsKept.set(days, kept);
+    }
+    const accounts = accountsIn(kept.funnel, kept.usage);
+    // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
+    const asked = (url.searchParams.get("account") ?? "").trim();
+    const account = accounts.includes(asked) ? asked : null;
+    return {
+      days,
+      periods: METRIC_PERIODS.map((period) => ({ days: period, words: `${period} days` })),
+      account,
+      accounts,
+      steps: funnelOf(kept.funnel, account),
+      usage: usageFor(kept.usage, account),
+    };
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {
@@ -704,10 +717,7 @@ export function createApp(options: AppOptions) {
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
     if (WORK_PATH.test(path)) return work(response, session, url);
-    if (path === "/metrics") {
-      const { metrics, byAccount } = await metricsNow(periodOf(url.searchParams.get("days")));
-      return send(response, 200, metricsPage(session, metrics, byAccount, now()));
-    }
+    if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path !== "/health" && path !== "/settings") throw new HttpError(404, "There is no such page.");
     return showSection(response, session, url, path);
   }

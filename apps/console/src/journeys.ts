@@ -579,6 +579,24 @@ export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | 
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
+/** A journey with who posted its plan: the account the Metrics page's filter names it under, with its builds' accounts. */
+export interface PostedJourney extends JourneyRow {
+  postedBy: string;
+}
+
+/**
+ * Every journey whose plan was posted from `from` to `to`, oldest first: the
+ * Metrics funnel (metrics.ts) counts each one once. Bounded by the plan's
+ * post time; a period holds a few hundred plans at most.
+ */
+export async function journeysPosted(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
+  const { rows } = await db.query<Row & { by_label: string }>(
+    `select ${COLUMNS}, p.by_label from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
+    [from, to],
+  );
+  return rows.map((row) => ({ ...rowOf(row), postedBy: row.by_label }));
+}
+
 /** The most `listJourneys` answers. */
 export const JOURNEYS_MOST = 200;
 
