@@ -13,6 +13,7 @@ import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./te
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import type { PullFacts } from "./work.js";
+import type { FixAnswer, PullsData } from "../web/routes.js";
 
 /**
  * "Fix conflicts" and "Fix checks" on a pull request (#7052): which pull
@@ -189,6 +190,13 @@ describe("who is on a pull request", () => {
       43: { kind: "on", job: "fix_conflicts", words: "Account A's agent is on it" },
       44: { kind: "fix", job: "fix_conflicts" },
     });
+
+    // A fix whose push cleared the conflict keeps its chip while its start is open, saying Pushed, with no button to come back (#7182).
+    const pushed = { state: "pushed" as const, words: "Pushed at 12:58", symbol: "ok" as const, href: "/agents/x", open: true };
+    const clean = await fixViews(db, [{ ...key(44), state: "open" as const, facts: facts({}) }], NOON, new Map([[44, pushed]]));
+    expect(clean.get(44)).toEqual({ kind: "pressed", job: null, press: pushed, again: false });
+    // Once it has ended, a pull request that needs nothing draws nothing.
+    expect((await fixViews(db, [{ ...key(44), state: "open" as const, facts: facts({}) }], NOON, new Map([[44, { ...pushed, open: false }]]))).has(44)).toBe(false);
   });
 
   it("keeps a fix under way past ten minutes while its own session is live on the pull request, and counts one Anthropic never answered but not one it refused", async () => {
@@ -384,11 +392,11 @@ describe("the button on the pages", () => {
       const html = await response.text();
       return { status: response.status, html, text: textOf(html) };
     };
-    return { db, browser, csrf, read, ...fake };
+    return { db, browser, csrf, read, origin: running.origin, ...fake };
   }
 
-  it("shows on a conflicting or red pull request's row, its page and its issue's strip, starts one fix per press, and then reads Fixing on all three", async () => {
-    const { db, browser, csrf, read, fired } = await app([issue(2), pullItem(40, "Fixes #2"), pullItem(41, ""), pullItem(42, "", { draft: true }), pullItem(43, "", { user: { login: "outsider" } })]);
+  it("shows on a conflicting or red pull request's row, its page and its issue's strip, starts one fix per press, and then shows the press's chip on all three", async () => {
+    const { db, browser, csrf, read, origin, fired } = await app([issue(2), pullItem(40, "Fixes #2"), pullItem(41, ""), pullItem(42, "", { draft: true }), pullItem(43, "", { user: { login: "outsider" } })]);
     await held(db, 40, "claude/40");
     await held(db, 41, "claude/41", { conflicts: false, failed: 1 });
     await held(db, 42, "claude/42", { draft: true });
@@ -397,30 +405,31 @@ describe("the button on the pages", () => {
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
 
-    const pulls = await read("/pulls");
-    expect(pulls.html).toContain('action="/pulls/40/fix"');
-    expect(pulls.html).toContain('action="/pulls/41/fix"');
-    expect(pulls.html).not.toContain('action="/pulls/42/fix"');
-    expect(pulls.html).not.toContain('action="/pulls/43/fix"');
-    expect(pulls.text).toContain("Fix conflicts");
-    expect(pulls.text).toContain("Fix checks");
-    // The form sits beside the row's link, never inside it.
-    expect(pulls.html).toMatch(/<div class="tbx"><a class="tb" href="\/pulls\/40">[^]*?<\/a><div class="ra"><form method="post" action="\/pulls\/40\/fix"/);
+    // The Pull requests page is React's (#7182): its read says which rows end with which button.
+    const fixOf = async (number: number) => {
+      const data = JSON.parse((await read("/pulls.json")).html) as PullsData;
+      return data.tabs.flatMap((tab) => tab.rows).find((row) => row.number === number)?.fix ?? null;
+    };
+    expect(await fixOf(40)).toEqual({ kind: "button", press: { label: "Fix conflicts", job: "fix_conflicts" } });
+    expect(await fixOf(41)).toEqual({ kind: "button", press: { label: "Fix checks", job: "fix_ci" } });
+    expect(await fixOf(42)).toBeNull();
+    expect(await fixOf(43)).toBeNull();
+    // A refused press from the React page is told why, in JSON, not handed the issue page.
+    const refused = await browser.post("/pulls/42/fix", { csrf }, { Origin: origin, Accept: "application/json" });
+    expect([refused.status, await refused.json()]).toEqual([409, { problem: "#42 is a draft." }]);
     expect((await read("/pulls/40")).html).toContain('action="/pulls/40/fix"');
     expect((await read("/issues/2")).html).toContain('action="/pulls/40/fix"');
 
-    const answer = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" });
-    expect(answer.status).toBe(303);
-    const location = answer.headers.get("location") ?? "/";
-    // Back on the pull request's own row (#7182).
-    expect(location).toMatch(/^\/pulls\?done=fix_started&start=\d+#pull-40$/);
+    // A press from the React page asks for JSON and is answered with the chip that takes the button's place.
+    const answer = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" }, { Origin: origin, Accept: "application/json" });
+    expect(answer.status).toBe(200);
+    const said = (await answer.json()) as FixAnswer;
+    expect(said).toMatchObject({ already: false, press: { words: "Starting in Account A", symbol: "run", open: true } });
+    expect("press" in said && said.press?.href).toMatch(/^\/queue\?row=\d+$/);
     expect(fired).toHaveLength(1);
-    const landed = await read(location);
-    expect(landed.text).toContain("Fixing conflicts on #40 in Account A");
-    // The button became the press's status (#7182): the running symbol, and a chip that opens its Queue row.
-    expect(landed.html).not.toContain('action="/pulls/40/fix"');
-    expect(landed.html).toMatch(/<a class="tb" href="\/pulls\/40"><span class="s run/);
-    expect(landed.html).toMatch(/<div class="tbx" id="pull-40">[^]*?<div class="ra"><a class="chip press" href="\/queue\?row=\d+" title="Starting in Account A">/);
+    // The next read says the same: the row's mark is the press's, and its end is the chip, not the button.
+    const row = (JSON.parse((await read("/pulls.json")).html) as PullsData).tabs.flatMap((tab) => tab.rows).find((one) => one.number === 40);
+    expect(row).toMatchObject({ symbol: "run", word: "Starting in Account A", fix: { kind: "press", chip: { words: "Starting in Account A", open: true }, again: null } });
     // The same on its own page and on its issue's strip.
     const page = await read("/pulls/40");
     expect(page.html).not.toContain('action="/pulls/40/fix"');
@@ -429,12 +438,67 @@ describe("the button on the pages", () => {
     expect(strip.html).not.toContain('action="/pulls/40/fix"');
     expect(strip.html).toMatch(/<span class="s run"[^>]*><\/span><a class="bx el" href="[^"]*" rel="noreferrer">#40 · open · [^<]*<\/a><div class="ra"><a class="chip press"[^>]*title="Starting in Account A"/);
 
-    // A second press starts nothing: it lands back on the row, which says the fix was already started.
-    const second = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" });
-    expect(second.status).toBe(303);
-    expect(second.headers.get("location")).toMatch(/^\/pulls\?done=fix_started&start=\d+&again=1#pull-40$/);
-    expect(textOf((await read(second.headers.get("location") ?? "/")).html)).toContain("Already fixing conflicts on #40 in Account A");
+    // A second press starts nothing: it is handed the same chip, `already`.
+    const second = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" }, { Origin: origin, Accept: "application/json" });
+    expect(second.status).toBe(200);
+    expect(await second.json()).toMatchObject({ already: true, press: { words: "Starting in Account A" } });
+    // A server page's form still redirects, to the page it was pressed on, which says the fix was already started.
+    const form = await browser.post("/pulls/40/fix", { csrf, back: "/pulls/40" });
+    expect(form.status).toBe(303);
+    expect(form.headers.get("location")).toMatch(/^\/pulls\/40\?done=fix_started&start=\d+&again=1$/);
+    expect(textOf((await read(form.headers.get("location") ?? "/")).html)).toContain("Already fixing conflicts on #40 in Account A");
     expect(fired).toHaveLength(1);
+  });
+
+  it("reads In line while no account is free, the same chip on a second press, then Starting, Not picked up, and back in line once the queue puts it back", async () => {
+    let at = NOON;
+    const db = await copied([pullItem(40, "")]);
+    await held(db, 40, "claude/40");
+    const fake = fakeFire();
+    running = await start({ db, now: () => at, allowlist: [OWNER, STRANGER], fire: fake.fire, startKey: () => KEY });
+    const origin = running.origin;
+    const browser = running.browser();
+    await browser.signIn(OWNER);
+    const csrf = await browser.csrf();
+    const starts = createStarts({ db, fire: fake.fire, key: () => KEY, now: () => at });
+    await connection(db, OWNER, "Account A");
+    await ready(db, starts, "Account A");
+    // The pass the console runs every minute, on the same database.
+    const queue = createQueue({ db, starts, now: () => at });
+    const limit = (until: Date) =>
+      db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo') on conflict (github_id, label) do update set until = excluded.until", [OWNER.id, at, until]);
+    const press = async () => (await (await browser.post("/pulls/40/fix", { csrf }, { Origin: origin, Accept: "application/json" })).json()) as FixAnswer;
+    const chip = async () => {
+      const data = JSON.parse(await (await browser.get("/pulls.json")).text()) as PullsData;
+      const fix = data.tabs.flatMap((tab) => tab.rows).find((row) => row.number === 40)?.fix;
+      return fix?.kind === "press" ? fix.chip : null;
+    };
+
+    // Every account is out of usage: the press waits in line, and says why.
+    await limit(new Date(NOON.getTime() + 6 * 3_600_000));
+    const first = await press();
+    expect(first).toMatchObject({ already: false, press: { symbol: "wt", open: true } });
+    expect("press" in first && first.press?.words).toMatch(/^In line: Waiting for a free slot, number 1 in line\. · Every Claude account that can be started is at its usage limit/);
+    expect((await chip())?.words).toBe("press" in first ? first.press?.words : "");
+    // A second press is handed the same row: no second row, and no agent.
+    expect(await press()).toMatchObject({ already: true, press: { words: "press" in first ? first.press?.words : "" } });
+    expect((await db.query("select 1 from console.agent_queue where issue = 40")).rows).toHaveLength(1);
+    expect(fake.fired).toHaveLength(0);
+
+    // The limit lifts and the pass starts it.
+    await db.query("delete from console.account_limits");
+    await queue.runOnce();
+    expect(fake.fired).toHaveLength(1);
+    expect(await chip()).toMatchObject({ words: "Starting in Account A", symbol: "run" });
+
+    // The account runs out of usage before any session of it reaches the console: Not picked up, and it says what comes next.
+    await limit(new Date(NOON.getTime() + 6 * 3_600_000));
+    at = new Date(NOON.getTime() + 11 * 60_000);
+    expect(await chip()).toMatchObject({ symbol: "bad", words: expect.stringMatching(/^Not picked up\. .*It goes back in line\.$/) });
+    // The pass puts it back by itself, at the top: nobody presses again.
+    await queue.runOnce();
+    expect(await chip()).toMatchObject({ symbol: "wt", words: expect.stringMatching(/^Not picked up in Account A, back in line, number 1\./) });
+    expect(fake.fired).toHaveLength(1);
   });
 
   it("answers the Roadmap's Stuck list in JSON: where the fix landed, or why not (#7181)", async () => {
@@ -446,14 +510,14 @@ describe("the button on the pages", () => {
     await ready(db, starts, "Account A");
     const asJson = async (path: string) => {
       const response = await browser.post(path, { csrf, once: `once-${path}-${fired.length}` }, { Origin: running?.origin ?? "", Accept: "application/json" });
-      return { status: response.status, body: (await response.json()) as { href?: string; problem?: string } };
+      return { status: response.status, body: (await response.json()) as { href?: string; already?: boolean; problem?: string } };
     };
     const started = await asJson("/pulls/41/fix");
-    expect(started).toEqual({ status: 200, body: { href: expect.stringMatching(/^\/queue\?row=\d+$/) } });
+    expect(started).toMatchObject({ status: 200, body: { href: expect.stringMatching(/^\/queue\?row=\d+$/), already: false } });
     expect(fired).toHaveLength(1);
     // A second press is handed the fix already under way (#7182): the same row, and nothing else started.
     const again = await asJson("/pulls/41/fix");
-    expect(again).toEqual(started);
+    expect(again).toMatchObject({ status: 200, body: { href: started.body.href, already: true } });
     const outside = await asJson("/pulls/43/fix");
     expect([outside.status, outside.body.problem]).toEqual([409, expect.stringContaining("outsider")]);
     expect(fired).toHaveLength(1);

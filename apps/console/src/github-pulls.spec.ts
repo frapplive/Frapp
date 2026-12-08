@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
+import type { PullsData, PullTab } from "../web/routes.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
 import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
@@ -727,41 +728,51 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.queue = [41];
     await github.copy.refresh();
     const page = await pages(github);
-    const { html, text } = await page("/pulls");
+    const data = JSON.parse((await page("/pulls.json")).html) as PullsData;
+    const tab = (name: PullTab) => data.tabs.find((one) => one.tab === name);
+    const row = (number: number) => data.tabs.flatMap((one) => one.rows).find((one) => one.number === number);
 
-    expect(text).toMatch(/Pull request Opened by Checks Review Changes Asked by Changed/);
-    expect(text).toMatch(/Ready to merge 1 #40 Hide deleted messages O octo-author 30 of 30 Approved \+212 −\d+ P Paul 1h ago/);
-    expect(text).toMatch(/In the merge queue 1 #41 Dependency audit O octo-author 30 of 30 None yet \+212/);
-    expect(text).toContain("Not ready 4");
-    expect(text).toMatch(/#42 Calendar week view 1 of 30 checks failed O octo-author 1 of 30 failed None yet \+1,074 −30/);
-    expect(text).toMatch(/#43 Onboarding, the welcome Conflicts with main O octo-author 30 of 30 Conflicts with main/);
-    expect(text).toMatch(/#44 Agent gateway Checks running, 21 of 30 passed O octo-author 21 of 30, running/);
-    expect(text).toMatch(/#45 Just opened Not read from GitHub yet O octo-author O octo-author/);
-    expect(text).toMatch(/Drafts 1 #46 A draft O octo-author Not started None yet/);
-    expect(text).toMatch(/Merged in the last 7 days 1 #47 Pull 47 O octo-author O octo-author 2h ago/);
-
-    // The symbol says which, and for one that is not ready, why; a failure reads differently from a wait.
-    expect(html).toContain('<a class="tb" href="/pulls/40"><span class="s ok" role="img" aria-label="Ready to merge" title="Ready to merge"></span>');
-    expect(html).toContain('<a class="tb" href="/pulls/41"><span class="s wt" role="img" aria-label="In the merge queue"');
-    expect(html).toContain('<a class="tb" href="/pulls/42"><span class="s bad" role="img" aria-label="Not ready: 1 of 30 checks failed"');
-    expect(html).toContain('<a class="tb" href="/pulls/44"><span class="s wt" role="img" aria-label="Not ready: Checks running, 21 of 30 passed"');
-    expect(html).toContain('<span class="x-rv el bad">Conflicts with main</span>');
-    expect(html).toContain('<span class="x-ck num el bad">1 of 30 failed</span>');
-    // Merging stays on GitHub.
-    expect(html).not.toMatch(/<button[^>]*>[^<]*[Mm]erge/);
-    expect(html).not.toContain("Add all");
+    expect(data.tabs.map((one) => [one.label, one.count, one.rows.map((r) => r.number)])).toEqual([
+      ["Ready to merge", 1, [40]],
+      ["Merge queue", 1, [41]],
+      ["Needs a fix", 2, [42, 43]],
+      // Only waits: checks running, not read yet; the draft last. The week's merges are no longer listed.
+      ["Open", 3, [44, 45, 46]],
+    ]);
+    expect(row(40)).toMatchObject({ title: "Hide deleted messages", href: "/pulls/40", githubHref: "https://github.com/frapplive/Frapp/pull/40", symbol: "ok", word: "Ready to merge", checks: { words: "30 of 30", tone: "" }, review: { words: "Approved", tone: "" }, askedBy: "Paul", changed: "1h ago", why: null });
+    expect(row(40)?.changes?.added).toBe("+212");
+    expect(row(41)).toMatchObject({ symbol: "wt", word: "Merge queue", review: { words: "None yet" } });
+    // The symbol says which, and for one that needs a fix, why; a failure reads differently from a wait.
+    expect(row(42)).toMatchObject({ symbol: "bad", word: "Needs a fix: 1 of 30 checks failed", why: "1 of 30 checks failed", checks: { words: "1 of 30 failed", tone: "bad" }, changes: { added: "+1,074", removed: "\u221230" } });
+    expect(row(43)).toMatchObject({ symbol: "bad", why: "Conflicts with main", review: { words: "Conflicts with main", tone: "bad" } });
+    expect(row(44)).toMatchObject({ symbol: "wt", word: "Open: Checks running, 21 of 30 passed", why: "Checks running, 21 of 30 passed", checks: { words: "21 of 30, running" } });
+    expect(row(45)).toMatchObject({ why: "Not read from GitHub yet", checks: { words: "", tone: "fa" }, changes: null });
+    expect(row(46)).toMatchObject({ symbol: "dr", word: "Draft", checks: { words: "Not started" } });
+    expect(row(47)).toBeUndefined();
+    // Merging stays on GitHub: no row ends with anything but a Fix.
+    expect(data.tabs.flatMap((one) => one.rows).every((one) => one.fix === null || one.fix.kind !== "button" || one.fix.press.label.startsWith("Fix"))).toBe(true);
+    expect(tab("ready")?.empty).toBe("None is ready to merge.");
+    // The sidebar's badge on Pull requests is the Ready to merge tab's count, from the same test (facts.ts `isReadyToMerge`).
+    expect((JSON.parse((await page("/shell.json")).html) as { pulls: number }).pulls).toBe(tab("ready")?.count);
   });
 
   it("say so when nothing is ready, and when nothing is open", async () => {
     const github = await copying([pull(40), { ...pull(11), pull_request: null }], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [] }) });
     await github.copy.refresh();
     const page = await pages(github);
-    expect((await page("/pulls")).text).toMatch(/Ready to merge 0 None is ready to merge\. Not ready 1 #40/);
+    const read = async () => JSON.parse((await page("/pulls.json")).html) as PullsData;
+    const first = await read();
+    expect(first.tabs.map((one) => [one.tab, one.count])).toEqual([
+      ["ready", 0],
+      ["merge_queue", 0],
+      ["needs_fix", 0],
+      ["open", 1],
+    ]);
+    expect(first.tabs[0]?.empty).toBe("None is ready to merge.");
     await github.db.query("delete from console.github_items where number = 40");
-    const { text } = await page("/pulls");
-    expect(text).toMatch(/Ready to merge 0 No pull request is open\./);
-    expect(text).not.toContain("Not ready");
-    expect(text).not.toContain("In the merge queue");
+    const second = await read();
+    expect(second.tabs[0]?.empty).toBe("No pull request is open.");
+    expect(second.tabs.every((one) => one.count === 0)).toBe(true);
   });
 
   it("show a pull request's checks, review, base and queue on its page, with the failed checks by name", async () => {
