@@ -109,6 +109,14 @@ const GLYPH = {
   /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */
   restart: "rotate-cw",
 
+  /** Resources (3C3): a file's kinds, and its menu's rows (R4Phones2). */
+  sheet: "grid",
+  slides: "monitor",
+  newFolder: "folder-plus",
+  drive: "triangle",
+  share: "share",
+  details: "info",
+
   done: "check-circle",
   waiting: "clock",
   excused: "minus-circle",

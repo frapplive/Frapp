@@ -4,6 +4,7 @@ import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
 import { StatusPills } from "@/frapp/shell/status-pills";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
 import { WhatsNewHost } from "@/frapp/shell/whats-new-host";
@@ -34,6 +35,17 @@ export const unstable_settings = { anchor: "(tabs)" };
  * second tab navigator over the first (`spec/ui/mobile/navigation.md`
  * § Going back), as `app/(app)/ask.tsx` does.
  */
+/**
+ * Each of Resources' places is its own screen of one route (3C3, #7295),
+ * told apart by its folder, so a step of the path pressed in a folder pops
+ * back to that screen (`dismissTo`) rather than turning the one in front
+ * into it.
+ */
+function resourcesScreenId({ params }: { params?: Record<string, unknown> }) {
+  const folder = params?.[RESOURCES_FOLDER_PARAM];
+  return typeof folder === "string" && folder ? folder : "top";
+}
+
 export default function NewFrappLayout() {
   const router = useRouter();
   const preview = useNewFrappPreview();
@@ -50,6 +62,7 @@ export default function NewFrappLayout() {
           <AppGate>
             <Stack screenOptions={NEW_FRAPP_SCREEN}>
               <Stack.Screen name="channel" options={channelScreenOptions} />
+              <Stack.Screen name="resources" getId={resourcesScreenId} />
             </Stack>
             <WhatsNewHost />
           </AppGate>

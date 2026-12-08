@@ -8,6 +8,9 @@ const state = vi.hoisted(() => ({
   searchedFor: [] as string[],
   lagging: false,
   channelName: "announcements",
+  resources: null as unknown,
+  kind: "chapter",
+  filesEnabled: [] as boolean[],
 }));
 
 vi.mock("@repo/hooks", async () => {
@@ -30,11 +33,30 @@ vi.mock("@repo/hooks", async () => {
       categoryOf: () => undefined,
     }),
     useCurrentChapter: () => ({
-      data: { name: "Northfield", enabled_modules: {}, kind: "chapter" },
+      data: { name: "Northfield", enabled_modules: {}, kind: state.kind },
     }),
     useCurrentUser: () => ({ data: { id: "u1" } }),
     useDebouncedValue: <T,>(value: T) => (state.lagging ? "" : value) as T,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useFindDocuments: (query: string, enabled: boolean) => {
+      state.filesEnabled.push(enabled);
+      const index = (state.resources as { index: never }).index;
+      return {
+        documents:
+          enabled && index
+            ? actual.searchResources(
+                index,
+                actual.prepareResourceSearch(index),
+                query,
+              )
+            : undefined,
+        loading: false,
+        failed: false,
+        error: undefined,
+        retrying: false,
+        retry: () => undefined,
+      };
+    },
     useSettingsPages: () => ({
       pages: [],
       ready: true,
@@ -52,7 +74,36 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+import { buildResourceIndex } from "@repo/hooks";
 import { FindDialog } from "./find-dialog";
+
+/** A library of one folder and one file, as Resources reads it. */
+function library(): unknown {
+  const folder = {
+    id: "f1",
+    name: "Rush",
+    who_can_see: null,
+    drive_folder_id: null,
+    pinned_at: null,
+  };
+  const file = {
+    id: "d1",
+    title: "Banquet seating chart",
+    folder: "Rush",
+    uploaded_by: "u2",
+    created_at: "2026-10-25T12:00:00Z",
+    content_type: "application/pdf",
+    storage_path: "c1/d1.pdf",
+    meeting_id: null,
+    drive_modified_at: null,
+  };
+  return {
+    index: buildResourceIndex([folder], [file]),
+    loading: false,
+  };
+}
+
+const NO_LIBRARY = { index: null, loading: false };
 
 function draw() {
   const onOpenChannel = vi.fn();
@@ -80,6 +131,31 @@ describe("the search dialog", () => {
     state.searchedFor = [];
     state.lagging = false;
     state.channelName = "announcements";
+    state.resources = NO_LIBRARY;
+    state.kind = "chapter";
+    state.filesEnabled = [];
+  });
+
+  it("never reads files for a space without Resources, such as a council's", async () => {
+    state.kind = "council";
+    state.resources = library();
+    const { user, field } = draw();
+    await user.type(field, "banquet");
+    expect(state.filesEnabled.every((enabled) => !enabled)).toBe(true);
+    expect(screen.queryByRole("button", { name: "Documents" })).toBeNull();
+    expect(screen.queryByText(/Banquet seating chart/)).toBeNull();
+  });
+
+  it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
+    state.resources = library();
+    const { user, field, onNavigate } = draw();
+    await user.type(field, "banquet");
+    const option = await screen.findByRole("option", {
+      name: /Banquet seating chart/,
+    });
+    expect(option).toHaveTextContent("PDF · Rush · October 25");
+    await user.click(option);
+    expect(onNavigate).toHaveBeenCalledWith("/documents?folder=f1");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {
@@ -160,13 +236,13 @@ describe("the search dialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("looks only through channels and settings for someone who can't see the roster", async () => {
+  it("looks only through channels, settings and files for someone who can't see the roster", async () => {
     state.permissions = [];
     const { user, field } = draw();
     await user.type(field, "banquet");
     expect(state.searchedFor.every((query) => query === "")).toBe(true);
     expect(
-      await screen.findByText("Looked in channels and settings"),
+      await screen.findByText("Looked in channels, settings and documents"),
     ).toBeInTheDocument();
   });
 });

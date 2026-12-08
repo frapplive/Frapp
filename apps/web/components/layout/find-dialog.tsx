@@ -13,6 +13,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 import {
   BookOpen,
   CalendarDays,
+  FileText,
   Hash,
   MessageSquareText,
   Search,
@@ -110,6 +111,8 @@ const GROUP_ICON: Record<FindGroup, LucideIcon> = {
   Messages: MessageSquareText,
   Events: CalendarDays,
   Backwork: BookOpen,
+  // The new look's group (3C4); this Find never lists it.
+  Documents: FileText,
 };
 
 const MODULE_FOR_GROUP: Partial<Record<FindGroup, string>> = {
@@ -281,7 +284,9 @@ function FindPanel({
    */
   const canBrowseBackwork = canAny(BACKWORK_BROWSE, permissions);
   const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>();
+    // Documents is the new look's, matched over a library this Find doesn't
+    // read (3C4, #7296).
+    const hidden = new Set<FindGroup>(["Documents"]);
     for (const group of FIND_GROUPS) {
       const key = MODULE_FOR_GROUP[group];
       if (key && !(isModuleEnabled?.(key) ?? false)) hidden.add(group);

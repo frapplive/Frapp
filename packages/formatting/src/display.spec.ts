@@ -14,6 +14,7 @@ import {
   formatEventWindow,
   formatPoints,
   formatPointsChip,
+  formatChangedDay,
   formatConversationTime,
   formatRelativeDayTime,
   formatSentLabel,
@@ -408,6 +409,32 @@ describe("a Date reads as the instant it is (#4976)", () => {
 
   it("counts a Date down to its time, not its day", () => {
     expect(formatDueLabel(at, NOW)).toBe("Due Friday at 5 PM");
+  });
+});
+
+// 3C2 (#7294): when a file in Resources last changed (R4Docs, R4Search).
+describe("formatChangedDay", () => {
+  it("says Today, Yesterday, the day this year, then the month and year", () => {
+    // NOW is Wed November 4, 2026, 9:00 AM Pacific.
+    expect(formatChangedDay("2026-11-04T08:15:00-08:00", NOW)).toBe("Today");
+    expect(formatChangedDay("2026-11-03T10:00:00-08:00", NOW)).toBe(
+      "Yesterday",
+    );
+    expect(formatChangedDay("2026-02-01T10:00:00-08:00", NOW)).toBe(
+      "February 1",
+    );
+    expect(formatChangedDay("2025-10-25T10:00:00-07:00", NOW)).toBe(
+      "October 2025",
+    );
+    expect(formatChangedDay("2013-05-20T10:00:00-07:00", NOW)).toBe(
+      "May 2013",
+    );
+  });
+
+  it("reads a time ahead of the clock as today, and nothing as nothing", () => {
+    expect(formatChangedDay("2026-11-05T10:00:00-08:00", NOW)).toBe("Today");
+    expect(formatChangedDay(null, NOW)).toBeNull();
+    expect(formatChangedDay("not a date", NOW)).toBeNull();
   });
 });
 

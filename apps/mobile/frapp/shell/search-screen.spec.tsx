@@ -24,6 +24,8 @@ const state = vi.hoisted(() => ({
   },
   /** What the search was last asked for. */
   asked: [] as string[],
+  /** Resources' library, once Find reads it. */
+  resources: { index: null, loading: false } as unknown,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -43,11 +45,37 @@ vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
+  const browse = await vi.importActual<
+    typeof import("@repo/hooks/resources-browse")
+  >("@repo/hooks/resources-browse");
+  const { RESOURCES_WORDS } = await vi.importActual<
+    typeof import("@repo/hooks/resources-view")
+  >("@repo/hooks/resources-view");
   return {
     ...jump,
     ...find,
     ...settings,
     ...pages,
+    ...browse,
+    RESOURCES_WORDS,
+    useFindDocuments: (query: string, enabled: boolean) => {
+      const index = (state.resources as { index: never }).index;
+      return {
+        documents:
+          enabled && index
+            ? browse.searchResources(
+                index,
+                browse.prepareResourceSearch(index),
+                query,
+              )
+            : undefined,
+        loading: false,
+        failed: false,
+        error: undefined,
+        retrying: false,
+        retry: () => undefined,
+      };
+    },
     // The Settings lists' rule, read from this spec's permissions (#6456).
     useSettingsPages: () => ({
       pages: [],
@@ -117,6 +145,7 @@ describe("the phone's search", () => {
       kind: "chapter",
     };
     state.permissions = ["members:view", "ai:use"];
+    state.resources = { index: null, loading: false };
     state.channels = CHANNELS;
     state.recentIds = ["ch3"];
     state.unreadIds = ["ch1"];
@@ -230,6 +259,37 @@ describe("the phone's search", () => {
     expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/x/chat"]);
   });
 
+  it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
+    const { buildResourceIndex } = await vi.importActual<
+      typeof import("@repo/hooks/resources-browse")
+    >("@repo/hooks/resources-browse");
+    state.search.data = { payload: {} };
+    state.resources = {
+      index: buildResourceIndex(
+        [{ id: "f1", name: "Rush", who_can_see: null, drive_folder_id: null }],
+        [
+          {
+            id: "d1",
+            title: "Banquet seating chart",
+            folder: "Rush",
+            uploaded_by: "u2",
+            created_at: "2026-10-25T12:00:00Z",
+            content_type: "application/pdf",
+            storage_path: "c1/d1.pdf",
+          },
+        ],
+      ),
+      loading: false,
+    };
+    await draw();
+    await type("banquet");
+    expect(screenText(tree!)).toContain("Banquet seating chart");
+    await press("Banquet seating chart");
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      ["/x/resources?folder=f1"],
+    ]);
+  });
+
   it("narrows to one kind by its chip", async () => {
     state.search.data = {
       payload: { events: [{ id: "e1", name: "Spring banquet" }] },
@@ -258,7 +318,7 @@ describe("the phone's search", () => {
     const said = screenText(tree!);
     expect(said).toContain('Nothing for "zzzz"');
     expect(said).toContain(
-      "Looked in channels, settings, messages, people and events",
+      "Looked in channels, settings, messages, people, events and documents",
     );
     await press('Ask Frapp Intelligence about "zzzz"');
     expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/ask"]]);
@@ -282,7 +342,8 @@ describe("the phone's search", () => {
     await type("zzzz");
     expect(state.asked.every((query) => query === "")).toBe(true);
     const said = screenText(tree!);
-    expect(said).toContain("Looked in channels and settings");
+    // Files are matched on the phone, over what the member may open.
+    expect(said).toContain("Looked in channels, settings and documents");
     expect(said).not.toContain("People");
     expect(said).not.toContain("Ask Frapp Intelligence");
   });

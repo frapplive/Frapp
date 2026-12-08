@@ -456,12 +456,25 @@ export function resourceAudienceLabel(
   return `${names.join(" and ")} only`;
 }
 
+/** A file's kind in a word, as its row's meta line leads with it (R4Docs). */
+export const FILE_KIND_WORD: Record<FileKind, string> = {
+  minutes: "Minutes",
+  pdf: "PDF",
+  word: "Word",
+  slides: "Slides",
+  spreadsheet: "Sheet",
+  image: "Image",
+  other: "File",
+};
+
 /** One search result: the file, what it is, where it lives, when it changed. */
 export type ResourceSearchRow<D extends ResourceDocumentSource> = {
   doc: D;
   kind: FileKind;
   /** Its folder's path, or null at the top. */
   where: string | null;
+  /** Its folder's place, to open it, or null at the top. */
+  placeKey: string | null;
   changedAt: string;
 };
 
@@ -521,12 +534,14 @@ export function searchResources<
     })
       .map((row) => {
         const changedAt = documentChangedAt(row.doc);
+        const place = resourcePlaceOf(index, row.doc);
         return {
           time: changedTime(changedAt) ?? Number.NEGATIVE_INFINITY,
           result: {
             doc: row.doc,
             kind: row.kind,
-            where: resourceWhere(index, row.doc),
+            where: place?.where ?? null,
+            placeKey: place?.key ?? null,
             changedAt,
           },
         };

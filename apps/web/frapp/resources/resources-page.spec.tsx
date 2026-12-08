@@ -1,0 +1,530 @@
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  buildResourceIndex,
+  resourceAudienceLabel,
+  type ResourceDocumentRow,
+  type ResourceFolderRow,
+  type ResourcesData,
+} from "@repo/hooks";
+import { ResourcesPage } from "./resources-page";
+
+/**
+ * Resources in the new look (3C2 to 3C5, #7294 to #7297): the top of
+ * Documents, stepping into a folder and back, a member's view, day one for
+ * an officer and a member, loading and error, a search at the top and in a
+ * place, and the one menu with Delete asking first.
+ */
+
+// Tuesday, December 8, at noon, built from local parts so the days hold in
+// any time zone.
+const NOW = new Date(2026, 11, 8, 12, 0);
+
+const state = vi.hoisted(() => ({
+  data: null as unknown,
+  params: new URLSearchParams(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  pin: vi.fn(),
+  deleteFile: vi.fn(),
+  deleteFolder: vi.fn(),
+  rename: vi.fn(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push, replace: state.replace }),
+  useSearchParams: () => state.params,
+}));
+
+const mutation = (mutate: (...args: unknown[]) => void) => ({
+  mutate,
+  mutateAsync: vi.fn(async () => ({})),
+  isPending: false,
+});
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useNow: () => NOW.getTime(),
+  useNowDate: () => NOW,
+  useResourcesData: () => state.data,
+  useDocumentDownloadUrl: () => mutation(vi.fn()),
+  useSetDocumentPin: () => mutation(state.pin),
+  useUpdateDocument: () => mutation(state.rename),
+  useUpdateDocumentFolder: () => mutation(state.rename),
+  useDeleteDocument: () => mutation(state.deleteFile),
+  useDeleteDocumentFolder: () => mutation(state.deleteFolder),
+}));
+
+let nextId = 0;
+
+function folder(
+  name: string,
+  over: Partial<ResourceFolderRow> = {},
+): ResourceFolderRow {
+  nextId += 1;
+  return {
+    id: `folder-${nextId}`,
+    chapter_id: "chapter-1",
+    name,
+    sort_order: 0,
+    created_at: "2026-11-01T00:00:00Z",
+    pinned_at: null,
+    who_can_see: null,
+    can_edit: [],
+    can_manage: [],
+    my_level: "view",
+    my_can_add: false,
+    drive_folder_id: null,
+    minutes_series_key: null,
+    ...over,
+  };
+}
+
+function doc(
+  title: string,
+  over: Partial<ResourceDocumentRow> = {},
+): ResourceDocumentRow {
+  nextId += 1;
+  return {
+    id: `doc-${nextId}`,
+    chapter_id: "chapter-1",
+    title,
+    description: null,
+    folder: null,
+    storage_path: `chapter-1/${nextId}.pdf`,
+    uploaded_by: "user-uploader",
+    created_at: "2026-11-01T00:00:00Z",
+    content_type: "application/pdf",
+    byte_size: 1024,
+    document_type: null,
+    effective_date: null,
+    pinned_at: null,
+    drive_file_id: null,
+    drive_modified_at: null,
+    drive_url: null,
+    drive_held_folder_id: null,
+    drive_link_status: null,
+    drive_synced_at: null,
+    who_can_see: null,
+    meeting_id: null,
+    ...over,
+  };
+}
+
+const OFFICERS = [{ entry: "tier:officers", kind: "tier" as const, name: "Officers" }];
+
+/** A library like R4Docs': Committees from Drive, a Frapp folder, Minutes. */
+function officerLibrary() {
+  const folders = [
+    folder("Chapter files", { drive_folder_id: "d-root", who_can_see: ["tier:officers"] }),
+    folder("Chapter files / Committees", {
+      drive_folder_id: "d-committees",
+      who_can_see: ["tier:officers"],
+      my_level: "manage",
+    }),
+    folder("Chapter files / Committees / Stewardship", {
+      drive_folder_id: "d-stewardship",
+      who_can_see: ["tier:officers"],
+      my_level: "manage",
+    }),
+    folder("House", { my_level: "manage", my_can_add: true }),
+    folder("Minutes", { minutes_series_key: "root" }),
+  ];
+  const documents = [
+    doc("F26 Stewardship Transactions", {
+      folder: "Chapter files / Committees / Stewardship",
+      uploaded_by: null,
+      drive_file_id: "drive-f26",
+      drive_url: "https://drive.google.com/file/d/f26/view",
+      drive_modified_at: new Date(2026, 11, 7, 12).toISOString(),
+      content_type: "application/vnd.ms-excel",
+    }),
+    doc("Chapter bylaws", {
+      folder: "House",
+      pinned_at: "2026-11-02T00:00:00Z",
+    }),
+    doc("Rush budget", {
+      folder: "House",
+      created_at: "2025-10-25T12:00:00Z",
+    }),
+    doc("Recording Committee Meeting", {
+      folder: "Minutes",
+      meeting_id: "meeting-1",
+      storage_path: null,
+      uploaded_by: null,
+      content_type: null,
+      created_at: new Date(2026, 10, 20, 12).toISOString(),
+    }),
+  ];
+  return { folders, documents };
+}
+
+function resources({
+  folders,
+  documents,
+  manages = true,
+  uploads = true,
+  over = {},
+}: {
+  folders: ResourceFolderRow[];
+  documents: ResourceDocumentRow[];
+  manages?: boolean;
+  uploads?: boolean;
+  over?: Partial<ResourcesData>;
+}): ResourcesData {
+  return {
+    index: buildResourceIndex(folders, documents),
+    folderRows: folders,
+    viewer: { userId: "user-me", manages, uploads },
+    audience: (list) => resourceAudienceLabel(list, OFFICERS),
+    loading: false,
+    failed: false,
+    error: null,
+    retrying: false,
+    retry: vi.fn(),
+    ...over,
+  };
+}
+
+beforeEach(() => {
+  nextId = 0;
+  state.params = new URLSearchParams();
+  state.push.mockReset();
+  state.replace.mockReset();
+  state.pin.mockReset();
+  state.deleteFile.mockReset();
+  state.rename.mockReset();
+  state.deleteFolder.mockReset();
+  state.data = resources(officerLibrary());
+});
+
+afterEach(cleanup);
+
+const section = (title: string) =>
+  screen.getByRole("heading", { name: title }).closest("section")!;
+
+describe("the top of Documents (R4Docs)", () => {
+  it("lists Pinned, Changed lately and the first level's folders", () => {
+    render(<ResourcesPage />);
+    expect(
+      within(section("Pinned")).getByRole("button", { name: "Chapter bylaws" }),
+    ).toBeInTheDocument();
+    const changed = within(section("Changed lately"));
+    expect(
+      changed.getByRole("button", { name: "F26 Stewardship Transactions" }),
+    ).toBeInTheDocument();
+    expect(changed.getByText("Sheet · Committees / Stewardship")).toBeInTheDocument();
+    expect(changed.getByText("Yesterday")).toBeInTheDocument();
+    const folders = within(section("Folders"));
+    // The Drive's wrapper is skipped; its folders are the first level.
+    expect(
+      folders.getAllByRole("listitem").map((row) => row.querySelector("button")?.textContent),
+    ).toEqual(["Committees", "House", "Minutes"]);
+    expect(folders.getByText("1 folder · 1 file · Officers only")).toBeInTheDocument();
+    expect(folders.getByText("2 files · Everyone")).toBeInTheDocument();
+  });
+
+  it("says how many documents the field searches", () => {
+    render(<ResourcesPage />);
+    expect(screen.getByPlaceholderText("Search 4 documents")).toBeInTheDocument();
+  });
+
+  it("offers Upload to whoever may add a file, and not to a member", () => {
+    render(<ResourcesPage />);
+    expect(screen.getByRole("button", { name: "Upload" })).toBeInTheDocument();
+    cleanup();
+    state.data = resources({ ...officerLibrary(), manages: false, uploads: false });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+  });
+
+  it("steps into a folder by its full name, pushed so Back steps out", async () => {
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "House" }));
+    // By name, as today's page reads it, so leaving the preview lands here.
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House");
+  });
+});
+
+describe("inside a folder (R4Folder, R4Inside)", () => {
+  it("draws the path as links, who sees it once, and its folders then files", async () => {
+    state.params = new URLSearchParams("folder=folder-2");
+    render(<ResourcesPage />);
+    const path = screen.getByRole("navigation", { name: "Documents" });
+    expect(path).toHaveTextContent("Documents/Committees");
+    expect(screen.getByText("Officers only")).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search in Committees")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Stewardship" })).toBeInTheDocument();
+    await userEvent.click(within(path).getByRole("button", { name: "Documents" }));
+    expect(state.push).toHaveBeenCalledWith("/documents");
+  });
+
+  it("opens an old link that names the folder in full", () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    expect(screen.getByRole("button", { name: "Rush budget" })).toBeInTheDocument();
+    expect(screen.getByText("October 2025")).toBeInTheDocument();
+  });
+
+  it("says so when the folder isn't there, with the way back", async () => {
+    state.params = new URLSearchParams("folder=folder-gone");
+    render(<ResourcesPage />);
+    expect(
+      screen.getByText("This folder isn't here, or you can't see it"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Back to Documents" }));
+    expect(state.push).toHaveBeenCalledWith("/documents");
+  });
+});
+
+describe("a member's view", () => {
+  it("lists only the Minutes they can see, and offers nothing to add", () => {
+    const { folders, documents } = officerLibrary();
+    state.data = resources({
+      folders: folders.filter((row) => row.name === "Minutes"),
+      documents: documents.filter((row) => row.folder === "Minutes"),
+      manages: false,
+      uploads: false,
+    });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("heading", { name: "Pinned" })).toBeNull();
+    expect(
+      within(section("Folders")).getByRole("button", { name: "Minutes" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Minutes")).toBeInTheDocument();
+  });
+});
+
+describe("day one (R4Empty, R4Phones3)", () => {
+  it("offers an officer the three ways in, and where minutes go", () => {
+    state.data = resources({ folders: [], documents: [] });
+    render(<ResourcesPage />);
+    expect(screen.getByRole("heading", { name: "No documents yet" })).toBeInTheDocument();
+    for (const name of ["Connect", "Upload", "New folder"]) {
+      expect(screen.getAllByRole("button", { name }).length).toBeGreaterThan(0);
+    }
+    expect(
+      screen.getByText("Minutes written in Frapp are filed here, in a Minutes folder."),
+    ).toBeInTheDocument();
+  });
+
+  it("offers a member nothing", () => {
+    state.data = resources({ folders: [], documents: [], manages: false, uploads: false });
+    render(<ResourcesPage />);
+    expect(
+      screen.getByText(
+        "Officers put the chapter's files here. Minutes are filed here once a meeting is written up.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New folder" })).toBeNull();
+  });
+});
+
+describe("loading and error", () => {
+  it("draws the rows' shape while the library loads", () => {
+    state.data = { ...resources(officerLibrary()), index: null, loading: true };
+    render(<ResourcesPage />);
+    expect(screen.getByRole("status", { name: "Loading Resources" })).toBeInTheDocument();
+  });
+
+  it("says it didn't load, with Try again", async () => {
+    const retry = vi.fn();
+    state.data = {
+      ...resources(officerLibrary()),
+      index: null,
+      failed: true,
+      error: undefined,
+      retry,
+    };
+    render(<ResourcesPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent("Resources didn't load");
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalled();
+  });
+});
+
+describe("search (R4Search)", () => {
+  it("lists every match, newest first, each saying where it lives", async () => {
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search 4 documents"), "budget");
+    expect(await screen.findByRole("heading", { name: "1 document" })).toBeInTheDocument();
+    expect(screen.getByText("PDF · House")).toBeInTheDocument();
+  });
+
+  it("looks only inside the place it was typed in", async () => {
+    state.params = new URLSearchParams("folder=folder-2");
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search in Committees"), "budget");
+    expect(await screen.findByText('Nothing for "budget"')).toBeInTheDocument();
+  });
+});
+
+describe("the one menu (R4Menus)", () => {
+  it("opens the same rows on right click as on the row's More", () => {
+    state.params = new URLSearchParams("folder=folder-3");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(
+      screen.getByRole("button", { name: /^F26 Stewardship Transactions/ }),
+    );
+    // A Drive copy at Can manage: no Rename, Move or Delete (Drive owns it).
+    expect(
+      screen.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual([
+      "Open",
+      "Open in Google Drive",
+      "Download",
+      "Copy link",
+      "Details",
+      "Pin for the chapter",
+      "Who can see",
+    ]);
+  });
+
+  it("asks before deleting a file", async () => {
+    state.params = new URLSearchParams("folder=folder-4");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    const dialog = screen.getByRole("dialog", { name: "Delete Rush budget?" });
+    expect(state.deleteFile).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(state.deleteFile).toHaveBeenCalledWith("doc-8", expect.anything());
+  });
+
+  it("pins a file for the chapter", async () => {
+    state.params = new URLSearchParams("folder=folder-4");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Pin for the chapter" }));
+    expect(state.pin).toHaveBeenCalledWith(
+      { target: { kind: "document", id: "doc-8" }, pinned: true },
+      expect.anything(),
+    );
+  });
+
+  it("renames a Frapp folder by its own name, keeping the path", async () => {
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Chapter house{Enter}");
+    expect(state.rename).toHaveBeenCalledWith(
+      { id: "folder-4", name: "Chapter house" },
+      expect.anything(),
+    );
+  });
+
+  it("renames a folder inside another by its own name, keeping the path", async () => {
+    const { folders, documents } = officerLibrary();
+    folders.push(folder("House / Kitchen", { my_level: "manage" }));
+    state.data = resources({ folders, documents });
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Kitchen" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Rename" }));
+    const field = screen.getByRole("textbox", { name: "Name" });
+    await userEvent.clear(field);
+    await userEvent.type(field, "Pantry{Enter}");
+    expect(state.rename).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "House / Pantry" }),
+      expect.anything(),
+    );
+  });
+
+  it("stays put after deleting a folder it isn't standing in", async () => {
+    state.deleteFolder.mockImplementation((_id, options) =>
+      (options as { onSuccess: () => void }).onSuccess(),
+    );
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(state.deleteFolder).toHaveBeenCalledWith("folder-4", expect.anything());
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("steps out of the folder it stands in when that folder is deleted", async () => {
+    state.deleteFolder.mockImplementation((_id, options) =>
+      (options as { onSuccess: () => void }).onSuccess(),
+    );
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(state.replace).toHaveBeenCalledWith("/documents");
+  });
+
+  it("opens a file in today's viewer, never as a page of its own", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Rush budget" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8&frapp_new=0");
+  });
+
+  it("hands Who can see and Move to today's page, open on the file", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Who can see" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?access=doc-8&frapp_new=0");
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
+    expect(state.push).toHaveBeenLastCalledWith(
+      "/documents?document=doc-8&frapp_new=0",
+    );
+  });
+});
+
+describe("Show all", () => {
+  const changedLibrary = () => {
+    const folders = [folder("House", { my_level: "manage" })];
+    const documents = Array.from({ length: 9 }, (_, at) =>
+      doc(`Budget ${at + 1}`, {
+        folder: "House",
+        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
+        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
+      }),
+    );
+    return { folders, documents };
+  };
+
+  it("shows three changed lately, then all of them", async () => {
+    state.data = resources(changedLibrary());
+    render(<ResourcesPage />);
+    const changed = () =>
+      within(section("Changed lately")).getAllByRole("listitem");
+    expect(changed()).toHaveLength(3);
+    await userEvent.click(screen.getByRole("button", { name: /^Show all/ }));
+    expect(changed().length).toBeGreaterThan(3);
+    await userEvent.click(screen.getByRole("button", { name: "Show fewer" }));
+    expect(changed()).toHaveLength(3);
+  });
+
+  it("shows seven results, then all of them", async () => {
+    state.data = resources(changedLibrary());
+    render(<ResourcesPage />);
+    await userEvent.type(screen.getByPlaceholderText("Search 9 documents"), "budget");
+    const list = () =>
+      screen
+        .getByRole("heading", { name: "9 documents" })
+        .closest("section")!
+        .querySelectorAll("[role=listitem]");
+    expect(list()).toHaveLength(7);
+    await userEvent.click(screen.getByRole("button", { name: "Show all 9" }));
+    expect(list()).toHaveLength(9);
+  });
+});

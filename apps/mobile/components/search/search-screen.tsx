@@ -228,7 +228,9 @@ export function SearchScreen() {
   const chapterFeatures = !useIsCouncil();
 
   const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>(["Backwork"]);
+    // Documents is the new look's (3C4, #7296), matched over a library
+    // this Search doesn't read.
+    const hidden = new Set<FindGroup>(["Backwork", "Documents"]);
     if (!isModuleEnabled(modules, "events")) hidden.add("Events");
     return hidden;
   }, [modules]);

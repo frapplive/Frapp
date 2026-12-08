@@ -112,6 +112,7 @@ describe("new Frapp preview routing", () => {
       ["/events?event=x&attend=1", "/x/events"],
       // A day in Calendar's Schedule (#7002).
       ["/events?day=2026-12-06", "/x/events"],
+      ["/documents?folder=f1", "/x/documents"],
       // A new message, which the new Messages writes itself (#6450).
       ["/messages?new=1", "/x/messages"],
       ["/messages?channel=x&new=1", "/x/messages"],
@@ -141,7 +142,7 @@ describe("new Frapp preview routing", () => {
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
       "/events?event=x&edit=1",
-      "/documents?folder=x",
+      "/documents?document=x",
       "/members?member=x",
       "/rush?prospect=x",
       "/settings?page=roles",
@@ -252,6 +253,7 @@ describe("new Frapp preview routing", () => {
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
       "/events": ["event", "excuse", "day", "attend", "task", "view", "whose"],
+      "/documents": ["folder"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");

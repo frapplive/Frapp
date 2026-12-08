@@ -14,6 +14,8 @@ import {
   useChannelJump,
   useCurrentUser,
   useDebouncedValue,
+  RESOURCES_WORDS,
+  useFindDocuments,
   useSearch,
   useSettingsPages,
   withHomeHints,
@@ -45,7 +47,8 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { PLACE_PATHS, SHELL_PATHS, TABS } from "./places";
+import { asRoute } from "@/lib/href";
+import { PLACE_PATHS, SHELL_PATHS, TABS, resourcesPath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
@@ -60,6 +63,7 @@ const KINDS: readonly {
   { group: "Messages", label: SEARCH_WORDS.messages, symbol: "chat" },
   { group: "Members", label: SEARCH_WORDS.people, symbol: "profile" },
   { group: "Events", label: SEARCH_WORDS.events, symbol: "event" },
+  { group: "Documents", label: SEARCH_WORDS.documents, symbol: "document" },
 ];
 
 function Lead({ symbol }: { symbol: SymbolName }) {
@@ -82,9 +86,10 @@ function Lead({ symbol }: { symbol: SymbolName }) {
  * advice. Someone who may use Frapp Intelligence is offered the question as
  * the last row, so a search always leads somewhere.
  *
- * Named in the PR as not built, as on web: results from files (the board's
- * Files chip), which the search endpoint doesn't return, counts on the
- * chips, and "Show all" under a kind. The board's Cancel beside the field
+ * Documents (3C4, #7296) are matched here, as on web, over the library
+ * Resources reads (`searchResources`), read once there are three letters
+ * to look for; a result opens the folder the file is in. Named in the PR as
+ * not built, as on web: counts on the chips, and "Show all" under a kind. The board's Cancel beside the field
  * is the back arrow every pushed screen draws (P7.1).
  */
 export function SearchScreen() {
@@ -119,6 +124,7 @@ export function SearchScreen() {
   const search = useSearch(running ? query : "");
 
   const hasCalendar = hasShellPlace("calendar", access);
+  const hasResources = hasShellPlace("resources", access);
   const hiddenGroups = useMemo(() => {
     const hidden = new Set<FindGroup>(["Backwork"]);
     // A council's few settings are on the web, with no search (#5933).
@@ -130,8 +136,9 @@ export function SearchScreen() {
     } else if (!hasCalendar) {
       hidden.add("Events");
     }
+    if (!hasResources) hidden.add("Documents");
     return hidden;
-  }, [searches, hasCalendar, council]);
+  }, [searches, hasCalendar, council, hasResources]);
   const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
 
   // Settings are found with no wait for the server, by the Settings lists'
@@ -152,6 +159,12 @@ export function SearchScreen() {
     [mode, letters, settingsContext, hiddenGroups],
   );
 
+  // The library is read only once there is something to look for in it.
+  const looksInFiles =
+    hasResources && mode === null && query.length >= SEARCH_MIN_QUERY_LENGTH;
+  const files = useFindDocuments(query, looksInFiles);
+  const documents = files.documents;
+
   const results = useMemo<FindResult[]>(
     () =>
       mode === null
@@ -162,6 +175,7 @@ export function SearchScreen() {
             payload: running ? search.data?.payload : undefined,
             settings,
             hiddenGroups,
+            documents,
           })
         : [],
     [
@@ -173,6 +187,7 @@ export function SearchScreen() {
       search.data,
       settings,
       hiddenGroups,
+      documents,
     ],
   );
   const lettersMatches = useMemo(
@@ -202,6 +217,9 @@ export function SearchScreen() {
     } else if (target.type === "member") {
       router.replace(PLACE_PATHS.directory);
     } else if (target.type === "event") open(PLACE_PATHS.calendar);
+    else if (target.type === "document") {
+      router.replace(asRoute(resourcesPath(target.placeKey)));
+    }
   };
 
   const mayAsk = !council && can("ai:use", permissions);
@@ -209,14 +227,19 @@ export function SearchScreen() {
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
   const waiting =
-    (settling || (running && search.isFetching)) && results.length === 0;
+    (settling ||
+      (running && search.isFetching) ||
+      files.loading) &&
+    results.length === 0;
   const failed = running && search.isError && results.length === 0;
+  const filesFailed = files.failed && results.length === 0;
   const missed =
     mode !== "lists" &&
     !waiting &&
     results.length === 0 &&
     lettersMatches.length === 0 &&
-    !failed;
+    !failed &&
+    !filesFailed;
   const recent = jump.recent.slice(0, JUMP_RECENT_LIMIT);
   const unread = jump.unread.slice(0, JUMP_UNREAD_LIMIT);
 
@@ -351,6 +374,14 @@ export function SearchScreen() {
             error={search.error}
             retrying={search.isFetching}
             onRetry={() => void search.refetch()}
+          />
+        ) : null}
+        {filesFailed ? (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantLoad}
+            error={files.error}
+            retrying={files.retrying}
+            onRetry={files.retry}
           />
         ) : null}
         {missed ? (
