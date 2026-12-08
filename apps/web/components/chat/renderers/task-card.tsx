@@ -24,6 +24,7 @@ import {
   useConfirmTask,
   useRejectTask,
   viewerIsCardAssignee,
+  taskStatusTone,
 } from "@repo/hooks";
 import type { TaskStatus } from "@repo/hooks";
 import { EYEBROW, MESSAGE_CARD } from "../chip";
@@ -32,7 +33,6 @@ import { cn } from "@/lib/utils";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { readTaskPayload } from "@repo/chat-core/cards";
 import { Badge } from "@/components/ui/badge";
-import { taskStatusKind } from "@/components/tasks/task-status";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/shared/can";
 import { can, isModuleEnabled } from "@repo/validation";
@@ -274,7 +274,7 @@ export function TaskCard({ message, viewerId, isConfirmed }: TaskCardProps) {
             </Button>
           ) : null}
           {live && statusLabel ? (
-            <Badge variant={taskStatusKind(live)}>{statusLabel}</Badge>
+            <Badge variant={taskStatusTone(live)}>{statusLabel}</Badge>
           ) : null}
         </div>
       </div>

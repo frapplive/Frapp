@@ -56,7 +56,7 @@ import {
   claimedLine,
   claimedTaskId,
   openTaskWho,
-} from "@/lib/tasks/open-tasks";
+} from "@repo/hooks/open-task-lines";
 import {
   postingProblem,
   useOpenTaskOfficer,

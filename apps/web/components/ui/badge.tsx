@@ -101,7 +101,7 @@ interface BadgeProps
  * primitive because every status mapper needs it — `billing/invoice-status.ts`,
  * `events/attendance-status.ts`, `service/service-status.ts`,
  * `study/study-status.ts` and
- * `tasks/task-status.ts` among them — and a local copy per mapper is the drift
+ * `taskStatusTone` in `@repo/hooks/task-card` among them — and a local copy per mapper is the drift
  * `ui/typography.ts` was hoisted to stop.
  */
 export type BadgeKind = NonNullable<BadgeProps["variant"]>;

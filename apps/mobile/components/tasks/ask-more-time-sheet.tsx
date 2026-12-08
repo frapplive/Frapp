@@ -33,13 +33,13 @@ import {
   useKeptSheetDraft,
   useKeptSheetOpening,
 } from "@/lib/kept-sheet-draft";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   EXTENSION_ASK_FAILED,
   extensionAsk,
   extensionDraftOf,
   type ExtensionDueDraft,
-} from "@/lib/tasks/extension";
+} from "@repo/hooks/task-more-time";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /** What Ask for more time keeps past the sheet, by task. */

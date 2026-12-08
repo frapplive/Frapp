@@ -21,11 +21,13 @@ import { cn, guardIntDraft, parseGuardedInt } from "@/lib/utils";
 import {
   EMPTY_TASK_PHOTO_DRAFT,
   TaskPhotoFields,
-  taskPhotosProblem,
   uploadFailureMessage,
-  useUploadTaskPhotos,
   type TaskPhotoDraft,
 } from "@/components/tasks/task-photo";
+import {
+  taskPhotosProblem,
+  useUploadTaskPhotos,
+} from "@repo/hooks/task-photo-upload";
 import {
   TASK_AUDIENCE_COPY,
   TASK_REPEAT_NEEDS_DUE_DATE,

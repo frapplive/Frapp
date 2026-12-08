@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { TASK_EXTENSION_COPY } from "@repo/validation";
-import type { TaskExtensionSummary } from "@repo/hooks";
-import { toTaskRow, type TaskRowModel } from "./board";
+import type { TaskExtensionSummary } from "./use-task-extensions";
+import { toTaskRow, type TaskRowModel } from "./task-page";
 import {
   EXTENSION_DUE_NOT_LATER,
   EXTENSION_REASON_MISSING,
@@ -10,10 +10,9 @@ import {
   extensionDecidedLine,
   extensionDraftOf,
   extensionLines,
-  rowCantAskForMoreTime,
   rowDueUrgentForViewer,
   declineProblem,
-} from "./extension";
+} from "./task-more-time";
 
 const NOW = new Date(2026, 10, 18, 12, 0);
 
@@ -50,58 +49,7 @@ const summary = (
     ...overrides,
   }) as TaskExtensionSummary;
 
-describe("reading a task's extension (#6096)", () => {
-  it("reads fixed_deadline, the latest request and whether the member is blocked", () => {
-    const read = row({
-      fixed_deadline: true,
-      extension: summary({ needs_officer: "over_a_day", status: "pending" }),
-      extension_requests_blocked: true,
-    });
-    expect(read.fixedDeadline).toBe(true);
-    expect(read.extension?.status).toBe("pending");
-    expect(read.extension?.needs_officer).toBe("over_a_day");
-    expect(read.extensionRequestsBlocked).toBe(true);
-  });
-
-  it("drops a request in a shape this build can't read", () => {
-    expect(
-      row({ extension: { id: "x", status: "lost" } }).extension,
-    ).toBeNull();
-    expect(
-      row({ extension: summary({ needs_officer: "new_reason" }) }).extension
-        ?.needs_officer,
-    ).toBeNull();
-  });
-});
-
-describe("rowCantAskForMoreTime", () => {
-  it("lets the assignee of an open, dated task ask", () => {
-    expect(rowCantAskForMoreTime(row(), "me")).toBeNull();
-  });
-
-  it("says why not, in the shared rule's order", () => {
-    expect(rowCantAskForMoreTime(row(), "someone-else")).toBe("not_mine");
-    expect(rowCantAskForMoreTime(row({ due_date: null }), "me")).toBe("no_due");
-    expect(rowCantAskForMoreTime(row({ fixed_deadline: true }), "me")).toBe(
-      "fixed",
-    );
-    expect(
-      rowCantAskForMoreTime(
-        row({ extension: summary({ status: "pending" }) }),
-        "me",
-      ),
-    ).toBe("waiting");
-    expect(
-      rowCantAskForMoreTime(row({ extension_requests_blocked: true }), "me"),
-    ).toBe("blocked");
-    expect(
-      rowCantAskForMoreTime(
-        row({ status: "COMPLETED", stored_status: "COMPLETED" }),
-        "me",
-      ),
-    ).toBe("done");
-  });
-
+describe("rowDueUrgentForViewer", () => {
   it("draws a fixed deadline red to its assignee only", () => {
     const fixed = row({ fixed_deadline: true });
     expect(rowDueUrgentForViewer(fixed, "me")).toBe(true);

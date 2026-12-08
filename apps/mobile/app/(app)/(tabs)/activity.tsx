@@ -126,7 +126,7 @@ import { useRefetchAll } from "@/components/pull-to-refresh";
 import { ScreenShell, type ScreenViews } from "@/components/screen-shell";
 import { EveryonesTasks } from "@/components/tasks/everyones-tasks";
 import { UpForGrabs } from "@/components/tasks/up-for-grabs";
-import { ASSIGNED_PARAM, RELEASED_PARAM } from "@/lib/tasks/open-tasks";
+import { ASSIGNED_PARAM, RELEASED_PARAM } from "@repo/hooks/open-task-lines";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { activityRowActionsAllowed } from "@/lib/activity/row-action";
 import { useActivityReread } from "@/lib/activity/use-activity-reread";

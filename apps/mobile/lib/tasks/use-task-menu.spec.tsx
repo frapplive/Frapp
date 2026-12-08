@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FrappThemeProvider } from "@/lib/theme";
 import { TaskRow } from "@/components/tasks/task-row";
 import { ItemActionsMenu } from "@/components/item-actions-menu";
-import { toTaskRow, type TaskRowModel } from "@/lib/tasks/board";
+import { toTaskRow, type TaskRowModel } from "@repo/hooks/task-page";
 import { MarkDoneHost, useTaskToggle } from "@/lib/tasks/use-task-toggle";
 import { useTaskMenu } from "@/lib/tasks/use-task-menu";
 

@@ -51,6 +51,11 @@ export const WEB_ADDRESS_PARAMS = {
     excuse: "excuse",
     /** Take / Edit attendance over the event (3A7, #7006): `attend=1`. */
     attend: "attend",
+    // The new Calendar (3A5 #7004, 3A8 #7007): a task's page, and the
+    // Tasks view. Today's app opens a task on Activity (`activity.task`).
+    task: "task",
+    view: "view",
+    whose: "whose",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
@@ -240,7 +245,14 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/calendar-day",
         params: { [P.events.day]: "day" },
       },
-      { pathname: "/events" },
+      {
+        when: [P.events.task],
+        pathname: "/activity",
+        params: { [P.events.task]: "task" },
+      },
+      // The Tasks view and whose tasks it shows have no screen of their
+      // own on today's phone: Events.
+      { pathname: "/events", implied: [P.events.view, P.events.whose] },
     ],
   },
   {

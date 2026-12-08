@@ -21,7 +21,7 @@ import {
 } from "@repo/validation";
 import { askSeriesScope } from "@/lib/series-scope";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
-import type { TaskRowModel } from "@/lib/tasks/board";
+import { type TaskRowModel } from "@repo/hooks/task-page";
 import {
   assigneeSave,
   attachmentsSave,

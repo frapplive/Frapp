@@ -445,12 +445,22 @@ describe("a message on the phone, in the new look", () => {
     expect(shown.root.findAllByProps({ testID: "task-pill" })).not.toEqual([]);
     expect(screenText(shown)).toContain("Book the bus");
     expect(screenText(shown)).not.toContain("http");
+    // A press opens the task's screen (#7007).
+    state.opened = [];
+    const [pill] = shown.root.findAllByProps({ testID: "task-pill" });
+    act(() => pill!.props.onPress());
+    expect(state.opened).toEqual([recordMentionToken("task", TASK_ID)]);
     act(() => tree?.unmount());
 
     state.task = { id: TASK_ID, state: "hidden" };
-    expect(screenText(draw(message(taskMentionToken(TASK_ID))))).toContain(
+    const hidden = draw(message(taskMentionToken(TASK_ID)));
+    expect(screenText(hidden)).toContain(
       TASK_MENTION_HIDDEN_LABEL.replace(/ /g, "\u00a0"),
     );
+    // "a task" opens nothing.
+    expect(
+      hidden.root.findAllByProps({ testID: "task-pill" })[0]!.props.onPress,
+    ).toBeUndefined();
   });
 
   it("draws a linked event and document as their names, and a neutral word to a reader who can't open them (#6843)", () => {

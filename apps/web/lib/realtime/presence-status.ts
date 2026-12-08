@@ -12,7 +12,7 @@ import type { PresenceStatus } from "@repo/hooks/presence-status";
  * rather than inline in JSX.
  *
  * This repo keeps one mapper per domain status vocabulary (`settings-status.ts`,
- * `task-status.ts`, and friends) because the shared invariant is that **no
+ * `taskStatusTone` in `@repo/hooks/task-card`, and friends) because the shared invariant is that **no
  * domain status is ever painted in the chapter accent** — #1202 found five that
  * were, and the ones that had no mapper were the ones nobody could check.
  * Presence is a vocabulary like the rest, so its colours live here where

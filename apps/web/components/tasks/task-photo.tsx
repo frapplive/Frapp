@@ -3,15 +3,11 @@
 import { useEffect, useRef, useState } from "react";
 import { Camera, Download, ImagePlus, Link2, Loader2, X } from "lucide-react";
 import {
-  MemberFacingError,
-  putSignedUpload,
-  useRequestTaskPhotoUploadUrl,
   useTaskPhotoUrl,
   withReasonChip,
   type LiveTaskPhoto,
 } from "@repo/hooks";
 import {
-  MAX_UPLOAD_LABEL,
   TASK_COMPLETION_NOTE_MAX,
   TASK_AUDIENCE_COPY,
   TASK_PHOTOS_MAX,
@@ -21,12 +17,10 @@ import {
   TASK_SEND_BACK_REASON_MAX,
   TASK_SEND_BACK_REASON_MISSING,
   acceptAttribute,
-  inspectUploadFile,
   LINK_NOT_WORKING_CAPTION,
   LINK_NOT_WORKING_LABEL,
   proofLinkDomain,
   proofLinkOpens,
-  readSignedUpload,
   taskMarkDoneCheck,
   type TaskProofKind,
 } from "@repo/validation";
@@ -45,6 +39,10 @@ import { SegmentedChoice } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { FieldError } from "@/components/shared/short-form";
+import {
+  taskPhotosProblem,
+  useUploadTaskPhotos,
+} from "@repo/hooks/task-photo-upload";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import {
   MediaViewer,
@@ -52,36 +50,6 @@ import {
   VIEWER_CONTROL_SIZE,
 } from "@/components/shared/media-viewer";
 import { cn, downloadBlob, getErrorMessage } from "@/lib/utils";
-
-/**
- * Task photos and proof on web (#4565, #4635; `spec/behavior/tasks.md`
- * § Photos): the service-hours proof flow, photos only. A photo is checked
- * here for type and size, uploaded to a signed URL the API mints under the
- * chapter's `tasks/` prefix, and its `storage_path` sent with the write that
- * attaches it. A task carries up to 6 reference photos and a completion up to
- * 6 proof photos, or a link.
- */
-
-const TASK_PHOTO_HINT = `JPEG, PNG, GIF or WebP photos, up to ${MAX_UPLOAD_LABEL} each.`;
-
-/** Why a picked file can't be a task photo, or null when it can. */
-function taskPhotoProblem(file: File): string | null {
-  const inspected = inspectUploadFile("task_photo", file);
-  if (inspected.ok) return null;
-  return inspected.reason === "size"
-    ? `That photo is over ${MAX_UPLOAD_LABEL}.`
-    : "Use a JPEG, PNG, GIF or WebP photo.";
-}
-
-/** The first problem with a set of picked photos, or null. */
-export function taskPhotosProblem(files: File[], max = TASK_PHOTOS_MAX) {
-  if (files.length > max) return `Up to ${TASK_PHOTOS_MAX} photos.`;
-  for (const file of files) {
-    const problem = taskPhotoProblem(file);
-    if (problem) return problem;
-  }
-  return null;
-}
 
 /**
  * What to say when a photo didn't upload: the API's own sentence for a
@@ -94,38 +62,6 @@ export function uploadFailureMessage(error: unknown): string {
   return getErrorMessage(error, "The photo didn't upload. Try again.", {
     serverWritesForMembers: true,
   });
-}
-
-/**
- * Upload photos and resolve their `storage_path`s, in order. Rejects with a
- * sentence to show when a file is refused or an upload fails.
- */
-export function useUploadTaskPhotos() {
-  const requestUrl = useRequestTaskPhotoUploadUrl();
-  return async (files: File[]): Promise<string[]> => {
-    const paths: string[] = [];
-    for (const file of files) {
-      const inspected = inspectUploadFile("task_photo", file);
-      if (!inspected.ok) {
-        throw new MemberFacingError(taskPhotoProblem(file) ?? TASK_PHOTO_HINT);
-      }
-      const signed = await requestUrl.mutateAsync({
-        filename: file.name,
-        content_type: inspected.contentType,
-        size_bytes: file.size,
-      });
-      const { signedUrl, storagePath } = readSignedUpload(signed);
-      await putSignedUpload({
-        signedUrl,
-        body: file,
-        contentType: inspected.contentType,
-        upsert: true,
-        describeRejection: () => `The photo didn't upload. ${TASK_PHOTO_HINT}`,
-      });
-      paths.push(storagePath);
-    }
-    return paths;
-  };
 }
 
 /** One stored photo's image, or nothing while its link loads. */

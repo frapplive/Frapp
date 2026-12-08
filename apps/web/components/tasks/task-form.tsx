@@ -44,10 +44,12 @@ import { pointsLabel } from "@/components/events/event-labels";
 import { useToast } from "@/lib/hooks/use-toast";
 import {
   TaskPhotoFields,
-  taskPhotosProblem,
   uploadFailureMessage,
-  useUploadTaskPhotos,
 } from "@/components/tasks/task-photo";
+import {
+  taskPhotosProblem,
+  useUploadTaskPhotos,
+} from "@repo/hooks/task-photo-upload";
 import { cn, guardIntDraft, parseGuardedInt } from "@/lib/utils";
 import { WhoPicker } from "@/components/tasks/who-picker";
 

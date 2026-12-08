@@ -1,0 +1,806 @@
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import { Image, Linking, StyleSheet, Text, View } from "react-native";
+import {
+  taskProofRefusal,
+  useApproveTaskExtension,
+  useConfirmTask,
+  useDeleteTask,
+  useNow,
+  useReleaseTask,
+  useRemoveFromTaskGroup,
+  useRequestTaskPhotoUploadUrl,
+  useTaskPhotoUrl,
+  type LiveTaskPhoto,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  markDoneProblem,
+  TASK_PAGE_WORDS,
+  useTaskPage,
+  useTaskStatusMoves,
+  type TaskPage as TaskPageData,
+  type TaskPageHandedIn,
+  type TaskPagePerson,
+} from "@repo/hooks/use-task-page";
+import { LINK_NOT_WORKING_CAPTION, taskMarkDoneCheck } from "@repo/validation";
+import {
+  photoRoom,
+  pickTaskPhotos,
+  TASK_PHOTO_GATE_COPY,
+  uploadTaskPhotos,
+  type PendingTaskPhoto,
+} from "@/lib/tasks/task-photos";
+import { taskDeleteTarget } from "@repo/hooks/task-page";
+import { asRoute } from "@/lib/href";
+import { CALENDAR_TASKS_PATH, taskPath } from "../shell/places";
+import { color, radius, size, space, text } from "../theme";
+import { ActionBar } from "../ui/action-bar";
+import { Button } from "../ui/button";
+import { Face } from "../ui/face";
+import { TextArea, TextField } from "../ui/field";
+import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
+import { toast } from "../ui/toast";
+import {
+  AskMoreTimeSheet,
+  ConfirmStep,
+  DeclineSheet,
+  SendBackSheet,
+} from "./task-sheets";
+
+type Ready = Extract<TaskPageData, { status: "ready" }>;
+
+type Open =
+  | { kind: "sendBack"; taskId: string; name: string }
+  | { kind: "decline"; taskId: string; requestId: string; name: string }
+  | { kind: "takeOff"; taskId: string; userId: string; name: string }
+  | { kind: "delete"; everyone: boolean }
+  | { kind: "askMore" }
+  | null;
+
+/** What the assignee has put together for Mark done. */
+interface ProofDraft {
+  link: string;
+  note: string;
+  photos: PendingTaskPhoto[];
+}
+
+const EMPTY_PROOF: ProofDraft = { link: "", note: "", photos: [] };
+
+/**
+ * A task's screen on the phone (cutover 3A8, #7007; R3Phones' last three
+ * phones, R15Calendar's "off a task"), web's `TaskPage`
+ * (`apps/web/frapp/tasks/task-page.tsx`) with its words in its order: the
+ * head, why it came back, what was handed in, the proof, the people and the
+ * history. The one choice in front of the viewer is in the floating bar, as
+ * R3Phones draws it: More time and Mark done (greyed until its proof is
+ * there), or Send back and Confirm, or Decline and Approve. Another
+ * person's row opens their part, where their choice is. Take off this task
+ * is last in a person's menu, in red. What it says, and for whom, is
+ * `useTaskPage` (`@repo/hooks/use-task-page`), which web reads too.
+ *
+ * Pushed at `/x/task?id=<id>` (`taskPath`).
+ */
+export function TaskScreen({ taskId }: { taskId: string }) {
+  const router = useRouter();
+  const page = useTaskPage(taskId);
+  const nowMs = useNow();
+  const [open, setOpen] = useState<Open>(null);
+  const [draft, setDraft] = useState<ProofDraft>(EMPTY_PROOF);
+  const release = useReleaseTask();
+  const remove = useRemoveFromTaskGroup();
+  const del = useDeleteTask();
+  const moves = useTaskStatusMoves();
+  const close = () => setOpen(null);
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(asRoute(CALENDAR_TASKS_PATH));
+  };
+  const failed = (error: unknown) =>
+    toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` });
+
+  const ready = page.status === "ready" ? page : null;
+  const more: MenuEntry[] = [];
+  if (ready) {
+    const { controls, task } = ready;
+    if (controls.start) {
+      more.push({
+        label: TASK_PAGE_WORDS.start,
+        icon: "task",
+        onSelect: () => void moves.start(task).catch(failed),
+      });
+    }
+    if (controls.release) {
+      more.push({
+        label: TASK_PAGE_WORDS.giveBack,
+        icon: "reply",
+        onSelect: () =>
+          release.mutate(task.id, {
+            onSuccess: () => {
+              toast({ line: TASK_PAGE_WORDS.givenBack });
+              leave();
+            },
+            onError: failed,
+          }),
+      });
+    }
+    if (controls.delete) {
+      if (more.length > 0) more.push("separator");
+      more.push({
+        label: TASK_PAGE_WORDS.delete,
+        icon: "delete",
+        danger: true,
+        onSelect: () => setOpen({ kind: "delete", everyone: false }),
+      });
+    }
+    // Every copy of a task given to many, last (`taskDeleteTarget`).
+    if (controls.deleteForEveryone) {
+      more.push({
+        label: TASK_PAGE_WORDS.deleteForEveryone,
+        icon: "delete",
+        danger: true,
+        onSelect: () => setOpen({ kind: "delete", everyone: true }),
+      });
+    }
+  }
+  const everyone = open?.kind === "delete" && open.everyone;
+
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={TASK_PAGE_WORDS.back}
+          thing={ready ? ready.task.title : undefined}
+          more={more}
+        />
+      }
+      bar={
+        ready ? (
+          <TaskBar
+            page={ready}
+            draft={draft}
+            onDone={() => setDraft(EMPTY_PROOF)}
+            onOpen={setOpen}
+          />
+        ) : undefined
+      }
+    >
+      <View style={styles.body}>
+        <TaskScreenBody
+          page={page}
+          draft={draft}
+          onDraft={setDraft}
+          onOpen={setOpen}
+          onPerson={(person) => router.push(asRoute(taskPath(person.taskId)))}
+        />
+      </View>
+      {ready ? (
+        <>
+          {open?.kind === "sendBack" ? (
+            <SendBackSheet
+              taskId={open.taskId}
+              name={open.name}
+              open
+              onClose={close}
+            />
+          ) : null}
+          {open?.kind === "decline" ? (
+            <DeclineSheet
+              taskId={open.taskId}
+              requestId={open.requestId}
+              name={open.name}
+              open
+              onClose={close}
+            />
+          ) : null}
+          {open?.kind === "askMore" ? (
+            <AskMoreTimeSheet
+              task={ready.task}
+              now={new Date(nowMs)}
+              open
+              onClose={close}
+            />
+          ) : null}
+          <ConfirmStep
+            open={open?.kind === "takeOff"}
+            onClose={close}
+            title={TASK_PAGE_WORDS.takeOffTitle(
+              open?.kind === "takeOff" ? open.name : "",
+            )}
+            line={TASK_PAGE_WORDS.takeOffBody}
+            commit={TASK_PAGE_WORDS.takeOff}
+            pending={remove.isPending}
+            onConfirm={() => {
+              if (open?.kind !== "takeOff") return;
+              const { taskId: copyId, userId, name } = open;
+              remove.mutate(
+                { id: copyId, assigneeIds: [userId] },
+                {
+                  onSuccess: () => {
+                    close();
+                    toast({ line: TASK_PAGE_WORDS.takenOff(name) });
+                    if (copyId === taskId) leave();
+                  },
+                  onError: failed,
+                },
+              );
+            }}
+          />
+          <ConfirmStep
+            open={open?.kind === "delete"}
+            onClose={close}
+            title={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneTitle
+                : TASK_PAGE_WORDS.deleteTitle
+            }
+            line={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryoneBody
+                : ready.task.groupId
+                  ? TASK_PAGE_WORDS.deleteOneBody
+                  : TASK_PAGE_WORDS.deleteBody
+            }
+            commit={
+              everyone
+                ? TASK_PAGE_WORDS.deleteForEveryone
+                : TASK_PAGE_WORDS.delete
+            }
+            pending={del.isPending}
+            onConfirm={() =>
+              del.mutate(
+                taskDeleteTarget(
+                  ready.task.id,
+                  everyone ? "group" : "instance",
+                ),
+                {
+                  onSuccess: () => {
+                    close();
+                    toast({ line: TASK_PAGE_WORDS.deleted });
+                    leave();
+                  },
+                  onError: failed,
+                },
+              )
+            }
+          />
+        </>
+      ) : null}
+    </Screen>
+  );
+}
+
+function TaskScreenBody({
+  page,
+  draft,
+  onDraft,
+  onOpen,
+  onPerson,
+}: {
+  page: TaskPageData;
+  draft: ProofDraft;
+  onDraft: (draft: ProofDraft) => void;
+  onOpen: (open: Open) => void;
+  onPerson: (person: TaskPagePerson) => void;
+}) {
+  switch (page.status) {
+    case "loading":
+      return (
+        <Skeleton label={TASK_PAGE_WORDS.loading}>
+          <SkeletonLine />
+          <SkeletonLine />
+          <SkeletonRow />
+          <SkeletonRow />
+        </Skeleton>
+      );
+    case "gone":
+      return <EmptyLine line={TASK_PAGE_WORDS.gone} />;
+    case "error":
+      return (
+        <View style={styles.inset}>
+          <ErrorCard
+            title={TASK_PAGE_WORDS.cantLoad}
+            error={page.error}
+            retrying={page.retrying}
+            onRetry={page.retry}
+          />
+        </View>
+      );
+    default:
+      return (
+        <>
+          <TaskHead page={page} />
+          {page.sentBack ? (
+            <View
+              accessibilityLabel={TASK_PAGE_WORDS.sentBackToYou}
+              style={styles.card}
+            >
+              <Text style={styles.cardTitle}>
+                {TASK_PAGE_WORDS.sentBackToYou}
+              </Text>
+              {page.sentBack.reason ? (
+                <Text style={styles.quote}>“{page.sentBack.reason}”</Text>
+              ) : null}
+              {page.sentBack.meta ? (
+                <Text style={styles.meta}>{page.sentBack.meta}</Text>
+              ) : null}
+            </View>
+          ) : null}
+          {page.handedIn ? (
+            <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
+          ) : null}
+          {page.controls.markDone ? (
+            <ProofFields page={page} draft={draft} onChange={onDraft} />
+          ) : null}
+          {page.people ? (
+            <People page={page} onOpen={onOpen} onPerson={onPerson} />
+          ) : null}
+          {page.history.length > 0 ? (
+            <View>
+              <SectionHeader title={TASK_PAGE_WORDS.history} />
+              <View style={[styles.inset, styles.history]}>
+                {page.history.map((line) => (
+                  <Text key={line.key} style={styles.historyLine}>
+                    {line.title} · {line.meta}
+                  </Text>
+                ))}
+              </View>
+            </View>
+          ) : null}
+        </>
+      );
+  }
+}
+
+/** "Task", the name, when it is due, and the quiet line (R3Phones). */
+function TaskHead({ page }: { page: Ready }) {
+  return (
+    <View style={[styles.inset, styles.head]}>
+      <Text style={styles.eyebrow}>{TASK_PAGE_WORDS.eyebrow}</Text>
+      <Text accessibilityRole="header" style={styles.name}>
+        {page.task.title}
+      </Text>
+      <Text style={[styles.due, page.dueUrgent && styles.urgent]}>
+        {page.due}
+      </Text>
+      {page.meta ? <Text style={styles.meta}>{page.meta}</Text> : null}
+      {page.task.description ? (
+        <Text style={styles.description}>{page.task.description}</Text>
+      ) : null}
+      {page.moreTimeLines.map((line) => (
+        <Text
+          key={line.text}
+          style={[styles.meta, line.tone === "danger" && styles.urgent]}
+        >
+          {line.text}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+function StoredPhoto({
+  taskId,
+  photo,
+}: {
+  taskId: string;
+  photo: LiveTaskPhoto;
+}) {
+  const url = useTaskPhotoUrl(taskId, photo);
+  if (!url.data) return <View style={styles.photo} />;
+  return (
+    <Image
+      source={{ uri: url.data }}
+      accessibilityIgnoresInvertColors
+      style={styles.photo}
+    />
+  );
+}
+
+/** What was handed in (R3Phones' "Jordan Ellis marked this done"). */
+function HandedIn({
+  taskId,
+  handedIn,
+}: {
+  taskId: string;
+  handedIn: TaskPageHandedIn;
+}) {
+  return (
+    <View accessibilityLabel={handedIn.line} style={styles.card}>
+      <Text style={styles.cardTitle}>{handedIn.line}</Text>
+      {handedIn.note ? (
+        <Text style={styles.quote}>“{handedIn.note}”</Text>
+      ) : null}
+      {handedIn.link?.opens ? (
+        <View style={styles.linkLine}>
+          <LinkButton
+            label={handedIn.link.text}
+            onPress={() => {
+              const opens = handedIn.link?.opens;
+              if (opens) Linking.openURL(opens).catch(() => undefined);
+            }}
+          />
+        </View>
+      ) : handedIn.link ? (
+        <Text style={styles.meta}>
+          {handedIn.link.text} · {LINK_NOT_WORKING_CAPTION}
+        </Text>
+      ) : null}
+      {handedIn.photos.length > 0 ? (
+        <View style={styles.photos}>
+          {handedIn.photos.map((photo) => (
+            <StoredPhoto key={photo.id} taskId={taskId} photo={photo} />
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The proof Mark done waits for (R3Phones' "Proof · A link is needed"):
+ * only what the task asks for, and a reply on a task sent back.
+ */
+function ProofFields({
+  page,
+  draft,
+  onChange,
+}: {
+  page: Ready;
+  draft: ProofDraft;
+  onChange: (draft: ProofDraft) => void;
+}) {
+  const [picking, setPicking] = useState(false);
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  const sentBack = page.sentBack !== null;
+  const asksLink = page.task.proofKind === "link" || sentBack;
+  const asksPhotos = page.task.proofKind === "photo" || sentBack;
+  if (!asksLink && !asksPhotos) return null;
+  const room = photoRoom(draft.photos.length);
+  const pick = async () => {
+    setPicking(true);
+    try {
+      const result = await pickTaskPhotos(room);
+      if (result.status === "picked") {
+        onChange({
+          ...draft,
+          photos: [
+            ...draft.photos,
+            ...result.images.slice(0, room).map((image) => ({ image })),
+          ],
+        });
+        setPickProblem(result.refused);
+      } else if (result.status === "refused") {
+        setPickProblem(result.reason);
+      }
+    } finally {
+      setPicking(false);
+    }
+  };
+  return (
+    <View>
+      <SectionHeader
+        title={TASK_PAGE_WORDS.proof}
+        count={
+          page.task.proofKind === "photo" || page.task.proofKind === "link"
+            ? TASK_PAGE_WORDS.needs[page.task.proofKind]
+            : undefined
+        }
+      />
+      <View style={[styles.inset, styles.proof]}>
+        {asksLink ? (
+          <TextField
+            value={draft.link}
+            placeholder={TASK_PAGE_WORDS.linkPlaceholder}
+            accessibilityLabel={TASK_PAGE_WORDS.linkLabel}
+            keyboardType="url"
+            autoCapitalize="none"
+            onChangeText={(link) => onChange({ ...draft, link })}
+          />
+        ) : null}
+        {asksPhotos ? (
+          <View style={styles.photos}>
+            {draft.photos.map((photo, index) => (
+              <Image
+                key={`${photo.image.uri}-${index}`}
+                source={{ uri: photo.image.uri }}
+                accessibilityLabel={photo.image.filename}
+                style={styles.photo}
+              />
+            ))}
+            {room > 0 ? (
+              <Button
+                label={TASK_PAGE_WORDS.addPhotos}
+                symbol="photo"
+                pending={picking}
+                onPress={() => void pick()}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {pickProblem ? (
+          <Text accessibilityLiveRegion="polite" style={styles.problem}>
+            {pickProblem}
+          </Text>
+        ) : null}
+        {sentBack ? (
+          <TextArea
+            value={draft.note}
+            placeholder={TASK_PAGE_WORDS.replyPlaceholder}
+            accessibilityLabel={TASK_PAGE_WORDS.replyLabel}
+            onChangeText={(note) => onChange({ ...draft, note })}
+          />
+        ) : null}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The floating bar's one choice (R3Phones): More time and Mark done, Mark
+ * done greyed until its proof is there; Mark not done; Send back and
+ * Confirm; or Decline and Approve. Nothing when there is nothing to choose.
+ */
+function TaskBar({
+  page,
+  draft,
+  onDone,
+  onOpen,
+}: {
+  page: Ready;
+  draft: ProofDraft;
+  onDone: () => void;
+  onOpen: (open: Open) => void;
+}) {
+  const { task, controls } = page;
+  const moves = useTaskStatusMoves();
+  const confirm = useConfirmTask();
+  const approve = useApproveTaskExtension();
+  const requestUrl = useRequestTaskPhotoUploadUrl();
+  const [sending, setSending] = useState(false);
+  const failed = (error: unknown) =>
+    toast({
+      line:
+        taskProofRefusal(error) ??
+        `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}`,
+    });
+  const sentBack = page.sentBack !== null;
+  const proofDraft = {
+    link: draft.link,
+    note: draft.note,
+    photoCount: draft.photos.length,
+  };
+
+  async function markDone() {
+    const check = taskMarkDoneCheck(
+      { proofKind: task.proofKind, sentBack },
+      proofDraft,
+    );
+    if (!check.ok || sending) return;
+    setSending(true);
+    try {
+      let photoPaths: string[] = [];
+      if (draft.photos.length > 0) {
+        const up = await uploadTaskPhotos(
+          draft.photos,
+          (body) => requestUrl.mutateAsync(body),
+          TASK_PHOTO_GATE_COPY.proof,
+        );
+        if (up.status !== "uploaded") {
+          toast({ line: up.reason });
+          return;
+        }
+        photoPaths = up.paths;
+      }
+      await moves.markDone(task, {
+        photoPaths,
+        link: check.proof.proofLink,
+        note: check.proof.completionNote,
+      });
+      onDone();
+    } catch (error) {
+      failed(error);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  const name = task.assigneeId
+    ? (page.people?.rows.find((row) => row.taskId === task.id)?.name ?? "")
+    : "";
+  if (controls.markDone && (page.mine || !page.extensionToDecide)) {
+    return (
+      <ActionBar
+        options={
+          controls.askForMoreTime ? (
+            <Button
+              variant="quiet"
+              label={TASK_PAGE_WORDS.moreTime}
+              onPress={() => onOpen({ kind: "askMore" })}
+            />
+          ) : undefined
+        }
+        main={{
+          label: TASK_PAGE_WORDS.markDone,
+          unmet: markDoneProblem(
+            { proofKind: task.proofKind, sentBack },
+            proofDraft,
+          ),
+          pending: sending,
+          onPress: () => void markDone(),
+        }}
+      />
+    );
+  }
+  if (page.mine && controls.reopen) {
+    return (
+      <ActionBar
+        main={{
+          label: TASK_PAGE_WORDS.reopen,
+          pending: moves.pending,
+          onPress: () => void moves.reopen(task).catch(failed),
+        }}
+      />
+    );
+  }
+  if (!page.mine && controls.confirm && controls.sendBack) {
+    return (
+      <ActionBar
+        options={
+          <Button
+            variant="quiet"
+            label={TASK_PAGE_WORDS.sendBack}
+            onPress={() => onOpen({ kind: "sendBack", taskId: task.id, name })}
+          />
+        }
+        main={{
+          label: TASK_PAGE_WORDS.confirm,
+          pending: confirm.isPending,
+          onPress: () => confirm.mutate(task.id, { onError: failed }),
+        }}
+      />
+    );
+  }
+  if (page.extensionToDecide) {
+    const requestId = page.extensionToDecide.id;
+    return (
+      <ActionBar
+        options={
+          <Button
+            variant="quiet"
+            label={TASK_PAGE_WORDS.decline}
+            onPress={() =>
+              onOpen({ kind: "decline", taskId: task.id, requestId, name })
+            }
+          />
+        }
+        main={{
+          label: TASK_PAGE_WORDS.approve,
+          pending: approve.isPending,
+          onPress: () =>
+            approve.mutate({ taskId: task.id, requestId }, { onError: failed }),
+        }}
+      />
+    );
+  }
+  if (page.mine && controls.askForMoreTime) {
+    return (
+      <ActionBar
+        main={{
+          label: TASK_PAGE_WORDS.moreTime,
+          onPress: () => onOpen({ kind: "askMore" }),
+        }}
+      />
+    );
+  }
+  return null;
+}
+
+/**
+ * People (R3Phones' "A task shared by four"): everyone the task went to,
+ * where each part stands. A row opens that person's part, where their
+ * choice is; Take off this task is in its menu, last and in red.
+ */
+function People({
+  page,
+  onOpen,
+  onPerson,
+}: {
+  page: Ready;
+  onOpen: (open: Open) => void;
+  onPerson: (person: TaskPagePerson) => void;
+}) {
+  const people = page.people!;
+  return (
+    <View>
+      <SectionHeader title={TASK_PAGE_WORDS.people} count={people.count} />
+      <Group>
+        {people.rows.map((person) => (
+          <Row
+            key={person.taskId}
+            size="base"
+            lead={<Face name={person.name} />}
+            title={person.name}
+            meta={person.line}
+            current={person.taskId === page.task.id && people.rows.length > 1}
+            onOpen={
+              person.taskId === page.task.id
+                ? undefined
+                : () => onPerson(person)
+            }
+            menu={
+              person.removable
+                ? [
+                    {
+                      label: TASK_PAGE_WORDS.takeOff,
+                      icon: "leave",
+                      danger: true,
+                      onSelect: () =>
+                        onOpen({
+                          kind: "takeOff",
+                          taskId: person.taskId,
+                          userId: person.userId,
+                          name: person.name,
+                        }),
+                    },
+                  ]
+                : undefined
+            }
+          />
+        ))}
+      </Group>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: space[5] },
+  inset: { paddingHorizontal: size.screenInset },
+  head: { gap: space[1] },
+  eyebrow: { ...text("label"), color: color.textMuted },
+  name: { ...text("display"), color: color.text },
+  due: { ...text("body", "semibold"), color: color.text },
+  urgent: { color: color.bad },
+  meta: { ...text("meta"), color: color.textMuted },
+  description: { ...text("body"), color: color.text, marginTop: space[2] },
+  card: {
+    marginHorizontal: size.screenInset,
+    borderRadius: radius.pane,
+    borderWidth: 1,
+    borderColor: color.line,
+    backgroundColor: color.pane,
+    padding: space[3],
+    gap: space[1],
+  },
+  cardTitle: { ...text("body", "semibold"), color: color.text },
+  quote: { ...text("label"), color: color.text },
+  linkLine: { alignItems: "flex-start" },
+  photos: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[2],
+  },
+  photo: {
+    width: size.photo,
+    height: size.photo,
+    borderRadius: radius.tile,
+    backgroundColor: color.fillActive,
+  },
+  proof: { gap: space[3] },
+  problem: { ...text("meta"), color: color.bad },
+  history: { gap: space[1] },
+  historyLine: { ...text("label"), color: color.textMuted },
+});

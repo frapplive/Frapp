@@ -117,8 +117,6 @@ export const CALENDAR_WORDS = {
   nothingThisDay: "Nothing on this day.",
   loading: "Loading the calendar",
   cantLoad: "The calendar couldn't load.",
-  /** Until Tasks is built (3A5, #7004). */
-  tasksSoon: "Tasks shows here soon. Your tasks are on their days in Schedule.",
   previousMonth: "Previous month",
   nextMonth: "Next month",
   tasksDue: (count: number) => `${count} ${count === 1 ? "task" : "tasks"} due`,
