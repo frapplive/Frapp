@@ -468,8 +468,16 @@ export const size = {
   dialogWide: 580,
   /** A toast. */
   toast: 360,
-  /** A text area before it grows. */
+  /**
+   * A text area before it grows, and the most a one-row composer grows to
+   * (about four lines) before it scrolls.
+   */
   fieldArea: 96,
+  /**
+   * The most Frapp Intelligence's start box grows to (about eight lines)
+   * before it scrolls: a long request stays readable as it is written.
+   */
+  fieldAreaTall: 188,
   /** The list beside a conversation: Messages' direct conversations (R6DMs). */
   listPane: 340,
   /**
@@ -931,7 +939,10 @@ export const scrollbar = {
   width: 10,
   /** Clear space around the thumb, so the visible bar is `width - 2 × inset`. */
   inset: 2,
-  /** The thumb while its region is under the pointer or holds the focus. */
+  /**
+   * The thumb while its region is under the pointer or holds the focus; a
+   * composer that grows with its words shows it only under the pointer.
+   */
   thumb: "rgba(255, 255, 255, 0.18)",
   /** The thumb itself under the pointer, or dragged. */
   thumbHover: "rgba(255, 255, 255, 0.32)",
