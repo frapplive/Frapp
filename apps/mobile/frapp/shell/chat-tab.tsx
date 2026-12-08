@@ -9,7 +9,7 @@ import { Header } from "../ui/header";
 import { useUi } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { BellButton } from "./bell-button";
-import { chapterPageHasRows } from "./chapter-page";
+import { chapterPageHasRows, useHasChapterSettings } from "./chapter-page";
 import { SHELL_PATHS, channelPath } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
@@ -54,9 +54,11 @@ export function ChatTab() {
       [open, reduceMotion],
     ),
   );
+  const chapterSettings = useHasChapterSettings();
   const door = chapterPageHasRows(
     places,
     Array.isArray(memberships) ? memberships.length : 0,
+    chapterSettings,
   );
   return swipe.area(
     <Screen

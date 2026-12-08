@@ -120,8 +120,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "Profile's placeholder, served at /profile. A link that opens a part of " +
     "it stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/settings":
-    "Settings' placeholder, served at /settings. A link to a settings page " +
-    "or a role stays on today's page until Stage 3F (#6456) builds this one.",
+    "Settings' window at User, served at /settings since 3F1 (#6456). A " +
+    "link to one of today's settings pages or a role (`?tab=`, `?page=`) " +
+    "stays on today's page until 3F10 maps each onto the window's pages.",
 };
 
 /**
@@ -170,7 +171,23 @@ const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
     "corners and spacing. Today's app has no page there. The flip PR adds " +
     "its row to WEB_ADDRESSES and the spec's § Addresses, or Settings' " +
     "stage (#6456) does if it gives the page another address first.",
+  "/x/settings/[page]":
+    "One of User's pages in the Settings window (3F, #6456), served at " +
+    "/settings/<page>. Today's app keeps them at /preferences. The flip PR " +
+    "adds its row to WEB_ADDRESSES and the spec's § Addresses.",
+  "/x/settings/chapter":
+    "The Settings window at Chapter (3F, #6456), as the chapter's name " +
+    "opens it, served at /settings/chapter. Today's Chapter settings are " +
+    "at /settings. The flip PR adds its row.",
+  "/x/settings/chapter/[page]":
+    "One of Chapter's pages in the Settings window (3F, #6456), served at " +
+    "/settings/chapter/<page>. Today's are tabs of /settings. The flip PR " +
+    "adds its row.",
 };
+
+/** A route's address as a redirect names it: `[page]` is `:page`. */
+const asRedirectSource = (route: string) =>
+  realPathFor(route).replace(/\[(\w+)\]/g, ":$1");
 
 const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
   (route) =>
@@ -238,9 +255,9 @@ describe("every new-tree page has an address", () => {
   });
 
   it("names the same new addresses the routing does", () => {
-    expect(Object.keys(NEW_TREE_NEW_ADDRESS).map(realPathFor).sort()).toEqual(
-      Object.keys(NEW_ADDRESS_ROUTES).sort(),
-    );
+    expect(
+      Object.keys(NEW_TREE_NEW_ADDRESS).map(asRedirectSource).sort(),
+    ).toEqual(Object.keys(NEW_ADDRESS_ROUTES).sort());
   });
 
   it.each(Object.keys(NEW_TREE_NEW_ADDRESS))(

@@ -1,7 +1,9 @@
-import { SHELL_PLACE_NAMES } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { SettingsListScreen } from "@/frapp/settings/settings-list";
 
-/** Chapter settings, until its stage of the cutover builds them. */
+/**
+ * Chapter settings (3F, #6456): the chapter's page › Chapter settings,
+ * Chapter's pages, or straight to a chair's one area.
+ */
 export default function NewFrappChapterSettings() {
-  return <PlaceholderScreen title={SHELL_PLACE_NAMES.chapterSettings} />;
+  return <SettingsListScreen area="chapter" />;
 }

@@ -94,6 +94,8 @@ export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 export * from "./service-points-preview";
 export * from "./service-totals";
+// The new Settings' nineteen pages and who has which (3F, #6456).
+export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./setup-checklist";
 export * from "./similar-tasks";
@@ -215,6 +217,7 @@ export * from "./use-search";
 export * from "./use-self-assignable-roles";
 export * from "./use-semesters";
 export * from "./use-service-entries";
+export * from "./use-settings-pages";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).
