@@ -22,7 +22,7 @@ import { stallSettings } from "./settings.js";
 import { notStartable, type AnyKind } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
-import { blockersOfNumbers, pullsFor, workOn, type Linked, type PullAt } from "./work.js";
+import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
 import { SESSION_ID, sessionKey } from "./session-key.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -412,7 +412,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
   const ids = seen.map((agent) => agent.id);
   // A session and its start are matched by the session id both links carry (`sessionKey`).
   const links = [...new Set(seen.flatMap((agent) => (agent.sessionLink ? [sessionKey(agent.sessionLink)] : [])))];
-  const [found, pulls, plans, started, settings, blockers] = await Promise.all([
+  const [found, pulls, plans, started, settings] = await Promise.all([
     workOn(db, issues),
     pullsFor(db, { issues, branches }),
     seen.length
@@ -431,7 +431,6 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
       : Promise.resolve({ rows: [] }),
     // The flag time a session is stuck after (facts.ts `stuckOf`), read once for every row.
     stallSettings(db),
-    blockersOfNumbers(db, issues),
   ]);
   const waiting = new Map<string, { id: number; card: number | null; standing: PlanStanding }>();
   const own = new Map<string, { id: number; state: PlanState }>();
@@ -459,7 +458,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     // Whether an agent can be started on its issue now: a stuck session is restarted only then, else its work is given back.
     // A restart is a new plan, refused while the issue is blocked (#7181).
     const startable =
-      on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand, blockedBy: blockers.get(on.self.number) ?? [] }) === null;
+      on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand, blockedBy: on.blockedBy }) === null;
     const summary = stateSentence(
       { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours, startable },
       now,
