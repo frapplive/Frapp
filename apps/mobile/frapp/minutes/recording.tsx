@@ -1,11 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import {
-  useMeeting,
-  useMeetingRecording,
-  useMyPermissions,
-} from "@repo/hooks";
+import { useMeeting, useMeetingRecording, useMyPermissions } from "@repo/hooks";
 import {
   RECORDING_SCREEN_WORDS,
   useRecordingScreen,
@@ -68,8 +64,7 @@ export function RecordingScreen({
   const recordingRead = useMeetingRecording(meetingId, {
     enabled: !!draft && ai.meetingNotes,
   });
-  const server =
-    (draft && ai.meetingNotes ? recordingRead.data : null) ?? null;
+  const server = (draft && ai.meetingNotes ? recordingRead.data : null) ?? null;
   const row = useRecorderRow({
     meetingId,
     eventName: meeting.data?.event_name ?? "",
@@ -84,10 +79,7 @@ export function RecordingScreen({
     ensureConsent: () => Promise.resolve(false),
     autoRecord: record,
   });
-  const screen = useRecordingScreen(
-    meetingId,
-    meeting.data?.event_id ?? null,
-  );
+  const screen = useRecordingScreen(meetingId, meeting.data?.event_id ?? null);
   const { state } = useMeetingRecorder();
   const ours =
     state.phase !== "idle" && state.subject.meetingId === meetingId
@@ -108,10 +100,11 @@ export function RecordingScreen({
     }
   }, [finished, live, router]);
 
-  const header = <Header lead="back" title={RECORDING_SCREEN_WORDS.title} />;
   if (meeting.isPending) {
     return (
-      <Screen header={header}>
+      <Screen
+        header={<Header lead="back" title={RECORDING_SCREEN_WORDS.title} />}
+      >
         <Skeleton label={RECORDING_SCREEN_WORDS.title}>
           <SkeletonLine />
           <SkeletonLine />
@@ -124,7 +117,11 @@ export function RecordingScreen({
     <ActionBar
       options={
         <Button
-          label={paused ? RECORDING_SCREEN_WORDS.resume : RECORDING_SCREEN_WORDS.pause}
+          label={
+            paused
+              ? RECORDING_SCREEN_WORDS.resume
+              : RECORDING_SCREEN_WORDS.pause
+          }
           onPress={() => void row.run(paused ? "resume" : "pause")}
         />
       }
@@ -150,7 +147,10 @@ export function RecordingScreen({
   ) : undefined;
 
   return (
-    <Screen header={header} bar={bar}>
+    <Screen
+      header={<Header lead="back" title={RECORDING_SCREEN_WORDS.title} />}
+      bar={bar}
+    >
       <View style={styles.body}>
         <View style={styles.stage}>
           {live ? (
@@ -178,7 +178,10 @@ export function RecordingScreen({
           {!live && row.view.text ? (
             <Text
               accessibilityLiveRegion="polite"
-              style={[styles.line, row.view.tone === "problem" && styles.problem]}
+              style={[
+                styles.line,
+                row.view.tone === "problem" && styles.problem,
+              ]}
             >
               {[row.view.title, row.view.text].filter(Boolean).join(". ")}
             </Text>
@@ -242,7 +245,9 @@ function NoticeSheet({ notice }: { notice: RecorderNotice }) {
       setTold(false);
     }
   }
-  const words = notice.onPhone ? MEETING_RECORDER_NOTICE.onPhone : MEETING_RECORDER_NOTICE;
+  const words = notice.onPhone
+    ? MEETING_RECORDER_NOTICE.onPhone
+    : MEETING_RECORDER_NOTICE;
   return (
     <Sheet
       open={open}
@@ -255,7 +260,9 @@ function NoticeSheet({ notice }: { notice: RecorderNotice }) {
         </Text>
         <Text style={styles.noticeText}>{MEETING_RECORDER_NOTICE.rule}</Text>
         <View style={styles.script}>
-          <Text style={styles.status}>{MEETING_RECORDER_NOTICE.scriptLabel}</Text>
+          <Text style={styles.status}>
+            {MEETING_RECORDER_NOTICE.scriptLabel}
+          </Text>
           <Text style={styles.noticeText}>{words.script}</Text>
         </View>
         <Text style={styles.status}>
@@ -342,7 +349,11 @@ const styles = StyleSheet.create({
     ...text("meta"),
     color: color.textMuted,
   },
-  notice: { gap: space[3], paddingHorizontal: size.screenInset, paddingBottom: space[4] },
+  notice: {
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+    paddingBottom: space[4],
+  },
   noticeTitle: { ...text("heading"), color: color.text },
   noticeText: { ...text("body"), color: color.text },
   script: {
