@@ -14,6 +14,7 @@ import "./styles/base.css";
 import "./styles/shell.css";
 import "./styles/kit.css";
 import "./styles/queue.css";
+import "./styles/metrics.css";
 import "./styles/health.css";
 
 const root = document.getElementById(APP_ROOT_ID);

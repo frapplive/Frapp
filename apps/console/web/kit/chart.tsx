@@ -15,6 +15,8 @@ interface ChartProps {
   /** The series in a fixed order, which fixes their colours: an account keeps its colour whatever is filtered out. */
   series: readonly string[];
   points: readonly ChartPoint[];
+  /** False where the page filters the series itself (Metrics' account filter, in the address): the chips only name the colours. */
+  filter?: boolean;
 }
 
 const WIDTH = 640;
@@ -31,7 +33,7 @@ const COLOURS = 6;
  * With more than one series, a chip for each filters it out and back in:
  * this is the account filter. With nothing to plot it is not drawn.
  */
-export function Chart({ title, kind, series, points }: ChartProps) {
+export function Chart({ title, kind, series, points, filter = true }: ChartProps) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<number | null>(null);
   if (points.length === 0 || series.length === 0) return null;
@@ -59,9 +61,9 @@ export function Chart({ title, kind, series, points }: ChartProps) {
   return (
     <figure className="chart">
       {series.length > 1 ? (
-        <div className="chips" role="group" aria-label="Show">
+        <div className="chips" role="group" aria-label={filter ? "Show" : "Accounts"}>
           {series.map((name) => (
-            <Chip key={name} on={!hidden.has(name)} onPress={() => toggle(name)}>
+            <Chip key={name} on={filter && !hidden.has(name)} {...(filter ? { onPress: () => toggle(name) } : {})}>
               <span className={`key ${colour(name)}`} aria-hidden="true" />
               {name}
             </Chip>

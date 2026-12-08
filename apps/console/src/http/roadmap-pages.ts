@@ -24,6 +24,7 @@ import { CARDS_PATH } from "./card-pages.js";
 import { barsInline, statTile } from "./charts.js";
 import { ago, count, emptyRow, escapeHtml, face, post, shell, stallsHref, status } from "./pages.js";
 import { findButton, notCopied, workHeader } from "./work-pages.js";
+import { blockedChip } from "./start-pages.js";
 
 export const ROADMAP_PATH = "/roadmap";
 
@@ -129,7 +130,8 @@ function nextAction(viewer: Viewer, next: NextStep, back: string): { words: stri
       return { words: escapeHtml(next.why), button: `<a class="btn sm" href="/pulls/${next.pull}">Fix</a>` };
     case "start":
       return {
-        words: `<a class="mono" href="/issues/${next.issue}">#${next.issue}</a> <span class="el">${escapeHtml(next.title)}</span>`,
+        // Why this one (#7181): where in the epic's order it was found, so a surprising pick shows its reason.
+        words: `<a class="mono" href="/issues/${next.issue}">#${next.issue}</a> <span class="el">${escapeHtml(next.title)}</span> <span class="fa">(${escapeHtml(next.why)})</span>`,
         button: post(
           viewer,
           `/issues/${next.issue}/start`,
@@ -138,6 +140,9 @@ function nextAction(viewer: Viewer, next: NextStep, back: string): { words: stri
           ' class="rinl" data-once',
         ),
       };
+    case "blocked":
+      // Every free step waits for another issue to close: the first, and what blocks it, in place of a Start button.
+      return { words: `<a class="mono" href="/issues/${next.issue}">#${next.issue}</a> <span class="el">${escapeHtml(next.title)}</span>`, button: blockedChip(next.blockedBy) };
     case "none":
       return { words: `<span class="fa">Nothing ready to start</span>`, button: "" };
   }

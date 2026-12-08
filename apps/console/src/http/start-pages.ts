@@ -9,7 +9,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { madeBy } from "../agent-talk.js";
-import { isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
+import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -437,9 +437,19 @@ export function setupDialog(session: Session, data: SetupData): string {
   return smallDialog("set-up", `Set up ${label}`, progress + inner);
 }
 
+/** "Blocked by #6451 and 8 more" (#7181), the first blocker linked and every one named in its title. */
+export function blockedChip(blockers: readonly number[]): string {
+  const [first] = blockers;
+  if (first === undefined) return "";
+  const all = blockers.map((number) => `#${number}`).join(", ");
+  return `<span class="chip" title="${escapeHtml(`Blocked by ${all}`)}">Blocked by <a class="mono" href="/issues/${first}">#${first}</a>${escapeHtml(blockersRest(blockers))}</span>`;
+}
+
 export interface IssueAgents {
   /** Why no agent is started on this item, or null when one can be. */
   refusal: string | null;
+  /** The open issues that block it (facts.ts `blockedBy`): said in place of the start control. */
+  blockedBy?: readonly number[];
   accounts: readonly Account[];
   starts: readonly StartRow[];
   /** The plan waiting for a yes, if there is one. */
@@ -464,7 +474,8 @@ export interface IssueAgents {
  * agent" sits in the section's header.
  */
 export function issueAgents(session: Session, number: number, data: IssueAgents, now: Date): string {
-  if (data.refusal && !data.starts.length && !data.agents.length) return "";
+  const blocked = data.blockedBy?.length ? blockedChip(data.blockedBy) : "";
+  if (data.refusal && !blocked && !data.starts.length && !data.agents.length) return "";
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
   // An account with no room this hour for a plan or build (while the Hub is on, its last starts are kept for Hub answers: starts.ts ANSWER_RESERVE),
@@ -477,7 +488,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const asks = data.live ? " (asks first)" : "";
   const verb = kind === "build" ? "Build the plan" : "Plan it";
   const control = data.refusal
-    ? ""
+    ? blocked
     : ready.length
       ? `<details class="menu"><summary class="btn gh sm">${kind === "build" ? "Build the plan" : "Start an agent"}</summary><div class="pop">` +
         post(
