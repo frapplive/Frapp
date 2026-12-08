@@ -1,0 +1,404 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  MinutesNotYet as SlotState,
+  MinutesStartCard,
+} from "@repo/hooks/minutes-not-yet";
+
+/**
+ * A meeting with no posted minutes on the phone (#7281), web's
+ * `MinutesNotYet` (`apps/web/frapp/events/minutes-not-yet.tsx`). Which state
+ * shows for whom is `useMinutesNotYet`'s and the card's work is
+ * `useMinutesStartCard`'s, each specified where it lives; these pin what the
+ * slot draws from them and what its buttons do.
+ */
+const state = vi.hoisted(() => ({
+  slot: { status: "hidden" } as SlotState,
+  card: null as unknown as MinutesStartCard,
+  recorder: null as null | { available: boolean; blocked: string | null },
+  push: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("expo-router", () => ({
+  useRouter: () => ({ back: vi.fn(), push: state.push }),
+}));
+vi.mock("@/frapp/ui/toast", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/frapp/ui/toast")>(
+      "@/frapp/ui/toast",
+    );
+  return { ...actual, toast: state.toast };
+});
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => state.slot,
+  useMinutesStartCard: () => state.card,
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useCurrentChapter: () => ({ data: undefined }),
+  useViewerUserId: () => "me",
+  useChapterRoster: () => ({
+    data: [
+      { user_id: "me", display_name: "Me Myself", title: null },
+      { user_id: "u2", display_name: "Tess Vaughn", title: "Secretary" },
+    ],
+  }),
+  useMeetingRecorderAvailability: () => ({ data: state.recorder }),
+}));
+
+import {
+  MEETING_NOTES_COPY,
+  MINUTES_NOT_YET_COPY,
+  MINUTES_REQUEST_COPY,
+} from "@repo/validation";
+import { MinutesNotYet } from "@/frapp/events/minutes-not-yet";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+function card(overrides: Partial<MinutesStartCard> = {}): MinutesStartCard {
+  return {
+    notes: "",
+    saveStatus: "idle" as MinutesStartCard["saveStatus"],
+    unsaved: false,
+    loadingNotes: false,
+    change: vi.fn(),
+    canDraft: false,
+    drafting: false,
+    draft: vi.fn(async () => undefined),
+    byHand: vi.fn(async () => "m1"),
+    others: [],
+    noteTakersLine: "Only you",
+    canAddNoteTaker: true,
+    addNoteTaker: vi.fn(async () => true),
+    takerIds: [],
+    meetingId: null,
+    starting: false,
+    problem: null,
+    clearProblem: vi.fn(),
+    ...overrides,
+  };
+}
+
+describe("a meeting with no minutes yet, on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.slot = { status: "hidden" };
+    state.card = card();
+    state.recorder = null;
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MinutesNotYet
+            eventId="e1"
+            eventName="Chapter"
+            eventStart="2026-11-29T23:48:00Z"
+          />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === label &&
+        typeof node.props.onPress === "function",
+    );
+  const press = async (label: string) => {
+    const [target] = labelled(label);
+    expect(target, label).toBeDefined();
+    await act(async () => target!.props.onPress());
+  };
+
+  it("draws nothing when hidden", async () => {
+    await draw();
+    expect(screenText(tree!)).toBe("");
+  });
+
+  it("asks for the minutes, then reads Asked and says who was reminded", async () => {
+    const ask = vi.fn(async () => ({ pinged: true }));
+    state.slot = {
+      status: "ask",
+      meetingId: "m1",
+      requested: false,
+      asking: false,
+      ask,
+    };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(MINUTES_NOT_YET_COPY.heading);
+    expect(text).toContain(MINUTES_NOT_YET_COPY.notPosted);
+    await press(MINUTES_NOT_YET_COPY.ask);
+    expect(ask).toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MINUTES_REQUEST_COPY.sentBody,
+    });
+    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.asked);
+    expect(labelled(MINUTES_NOT_YET_COPY.askedLabel).length).toBeGreaterThan(0);
+    expect(labelled(MINUTES_NOT_YET_COPY.ask)).toHaveLength(0);
+  });
+
+  it("says the reminder already went today, and says when the ask failed", async () => {
+    state.slot = {
+      status: "ask",
+      meetingId: "m1",
+      requested: false,
+      asking: false,
+      ask: vi.fn(async () => ({ pinged: false })),
+    };
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.ask);
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MINUTES_REQUEST_COPY.heldBody,
+    });
+    act(() => tree!.unmount());
+    state.slot = {
+      status: "ask",
+      meetingId: "m1",
+      requested: false,
+      asking: false,
+      ask: vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    };
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.ask);
+    expect(state.toast).toHaveBeenCalledWith({
+      line: MINUTES_NOT_YET_COPY.askFailed,
+    });
+    expect(labelled(MINUTES_NOT_YET_COPY.ask).length).toBeGreaterThan(0);
+  });
+
+  it("reads Asked for a member who already asked", async () => {
+    state.slot = {
+      status: "ask",
+      meetingId: "m1",
+      requested: true,
+      asking: false,
+      ask: vi.fn(),
+    };
+    await draw();
+    expect(labelled(MINUTES_NOT_YET_COPY.askedLabel).length).toBeGreaterThan(0);
+  });
+
+  it("says who is on someone else's minutes, and offers nothing", async () => {
+    state.slot = { status: "others", line: "Elias Brandt is recording" };
+    await draw();
+    expect(screenText(tree!)).toContain("Elias Brandt is recording");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "button" &&
+          typeof node.props.onPress === "function",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("keeps Draft the minutes grey until there are notes", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.heading);
+    const field = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "TextInput" &&
+        node.props.accessibilityLabel === MINUTES_NOT_YET_COPY.notesLabel,
+    );
+    expect(field.props.placeholder).toBe(MINUTES_NOT_YET_COPY.notesPlaceholder);
+    await press(MINUTES_NOT_YET_COPY.draft);
+    expect(state.card.draft).not.toHaveBeenCalled();
+    const draft = labelled(MINUTES_NOT_YET_COPY.draft)[0]!;
+    expect(draft.props.accessibilityHint).toBe(MEETING_NOTES_COPY.empty);
+    await act(async () => field.props.onChangeText("Kitchen crews"));
+    expect(state.card.change).toHaveBeenCalledWith("Kitchen crews");
+
+    act(() => tree!.unmount());
+    state.card = card({ notes: "Kitchen crews", canDraft: true });
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.draft);
+    expect(state.card.draft).toHaveBeenCalled();
+  });
+
+  it("writes them by hand: starts the minutes, then opens the editor", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    await draw();
+    expect(screenText(tree!)).toContain(
+      `${MINUTES_NOT_YET_COPY.noteTakers} · Only you`,
+    );
+    await press(MINUTES_NOT_YET_COPY.byHand);
+    expect(state.card.byHand).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+  });
+
+  it("offers Record only where a recording can be written out", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    await draw();
+    expect(labelled(MINUTES_NOT_YET_COPY.record)).toHaveLength(0);
+    expect(screenText(tree!)).not.toContain(MINUTES_NOT_YET_COPY.upload);
+    act(() => tree!.unmount());
+    state.recorder = { available: true, blocked: "chapter_off" };
+    await draw();
+    expect(labelled(MINUTES_NOT_YET_COPY.record)).toHaveLength(0);
+    act(() => tree!.unmount());
+    state.recorder = { available: true, blocked: null };
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.record);
+    expect(state.card.byHand).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: "/minutes-details",
+      params: { id: "m1", record: "1" },
+    });
+  });
+
+  it("adds a note-taker from the chapter's members, leaving out the viewer", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
+    await draw();
+    await press(MINUTES_NOT_YET_COPY.addNoteTaker);
+    // The stand-in list draws no rows: read what it is handed.
+    const list = tree!.root.find(
+      (node) => (node.type as unknown) === "FlatList",
+    );
+    const options = list.props.data as { value: string; label: string }[];
+    expect(options.map((option) => option.label)).toEqual(["Tess Vaughn"]);
+    const row = list.props.renderItem({ item: options[0] });
+    await act(async () => row.props.onPress());
+    expect(state.card.addNoteTaker).toHaveBeenCalledWith("u2");
+  });
+
+  it("gives a note-taker the notes box only, under whose minutes they are", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "note_taker",
+      authorName: "Elias Brandt",
+    };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(MINUTES_NOT_YET_COPY.takingNotesFor("Elias Brandt"));
+    expect(text).not.toContain(MINUTES_NOT_YET_COPY.draft);
+    expect(text).not.toContain(MINUTES_NOT_YET_COPY.byHand);
+    expect(text).not.toContain(MINUTES_NOT_YET_COPY.noteTakers);
+  });
+
+  it("says what went wrong under the box", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: null,
+      role: "author",
+      authorName: null,
+    };
+    state.card = card({ problem: MINUTES_NOT_YET_COPY.startFailed });
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.startFailed);
+  });
+
+  it("tells the screen while typed notes wait to be stored", async () => {
+    state.slot = {
+      status: "start",
+      meetingId: "m1",
+      role: "author",
+      authorName: null,
+    };
+    state.card = card({ unsaved: true, notes: "Kitchen" });
+    const told = vi.fn();
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <MinutesNotYet
+            eventId="e1"
+            eventName="Chapter"
+            eventStart="2026-11-29T23:48:00Z"
+            onUnsavedNotes={told}
+          />
+        </FrappUi>,
+      );
+    });
+    expect(told).toHaveBeenLastCalledWith(true);
+  });
+
+  it("shows the drafting steps while the minutes are drafted", async () => {
+    state.slot = {
+      status: "drafting",
+      meetingId: "m1",
+      startedLine: "Started at 7:52 PM",
+      steps: [
+        { label: "Read your notes", state: "done" },
+        { label: "Writing the minutes", state: "now" },
+        { label: "Ready for you to check", state: "next" },
+      ],
+    };
+    await draw();
+    const lines = screenText(tree!).split("\n");
+    expect(lines).toContain(MINUTES_NOT_YET_COPY.drafting);
+    expect(lines).toContain("Started at 7:52 PM");
+    expect(lines.indexOf("Read your notes")).toBeLessThan(
+      lines.indexOf("Writing the minutes"),
+    );
+    expect(lines.indexOf("Writing the minutes")).toBeLessThan(
+      lines.indexOf("Ready for you to check"),
+    );
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityLabel ===
+          `Writing the minutes, ${MINUTES_NOT_YET_COPY.stepNow}`,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("opens the member's own draft from its row", async () => {
+    state.slot = { status: "draft", meetingId: "m1" };
+    await draw();
+    expect(screenText(tree!)).toContain(MINUTES_NOT_YET_COPY.draftRow);
+    await press(MINUTES_NOT_YET_COPY.open);
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+  });
+
+  it("holds its place while it loads", async () => {
+    state.slot = { status: "loading" };
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === MINUTES_NOT_YET_COPY.loading,
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+});

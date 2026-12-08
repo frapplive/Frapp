@@ -96,6 +96,8 @@ export const SHELL_PATHS = {
   event: "/x/event",
   /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
   minutesPart: "/x/minutes-part",
+  /** One set of minutes in the one-page editor (#7288): `minutesPath`. */
+  minutes: "/x/minutes",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -193,6 +195,17 @@ export const MINUTES_PART_PARAM = "part";
  */
 export function minutesPartPath(eventId: string, part: string): string {
   return `${SHELL_PATHS.minutesPart}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
+}
+
+/** The minutes editor's name for which minutes. */
+export const MINUTES_ID_PARAM = "id";
+
+/**
+ * The path of the one-page minutes editor, `/x/minutes?id=<minutes>`
+ * (#7288): a draft written by hand, or posted minutes' Edit minutes.
+ */
+export function minutesPath(meetingId: string): string {
+  return `${SHELL_PATHS.minutes}?${MINUTES_ID_PARAM}=${encodeURIComponent(meetingId)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */
