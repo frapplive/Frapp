@@ -32,5 +32,6 @@
   "0031_provider_keys.sql": "138a6a4e67d9a1d9882a07792d9a79e6707469e7f1aac662e3d99cfcdc11951b",
   "0032_start_release.sql": "f28cfc8808edc4b2f05b188cb5db45f1937062649b0cecfc30d2f209b1ffce77",
   "0033_plan_journeys.sql": "3ded3991fadd55d018cb0ac702e29fbd694b30ad0b92d5ea894aef0d8b912ebd",
-  "0034_item_now.sql": "68104e67e452fa23ef61e767c50d07ba53d698ea44669f0af126a0528ebcdb3e"
+  "0034_item_now.sql": "68104e67e452fa23ef61e767c50d07ba53d698ea44669f0af126a0528ebcdb3e",
+  "0035_press_status.sql": "2dfabbd359a8de82db0c9922b24d1b29dba069d30960facaa751acce46499f8a"
 }

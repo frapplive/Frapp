@@ -25,7 +25,7 @@ import { atATime } from "../settings.js";
 import { canBeStarted, outOfUsage, queueRowLine, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
-import { accountNeeds, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
+import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { QUEUE_PATH, QUEUE_READ, type QueueData, type Read } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
@@ -62,18 +62,6 @@ export interface StartHost {
   isOwner(githubId: number): boolean;
   /** Shows the Roadmap view `back` names (one `isRoadmapBack` allows) with a sentence saying what was not done (#7068). */
   showRoadmap(response: ServerResponse, session: Session, status: number, back: string, problem: string): Promise<void>;
-}
-
-/**
- * Why an account would not pick up a start now, as its own flag says it (starts.ts `accountNeeds`): what a start that never
- * reached the console says on its tile (#7353). Null when the account shows no reason.
- */
-export function accountWhy(account: Account, at: Date): string | null {
-  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
-  const flag = accountNeeds(account, { at, facts: account });
-  if (!flag) return null;
-  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
-  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
 }
 
 /** A running start's tile (facts.ts `queueTileOf`), from the start's own tie to its session (#7196), never from whether the Agents page lists that session (#7353). */
@@ -405,7 +393,10 @@ export function createStartRoutes(host: StartHost) {
         const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
         try {
           const { placed } = await startFix(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "fix_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          // Back to that pull request's row, where the button is now its status (#7182). A press handed the fix already under way says "Already".
+          const landing = back === "/pulls" ? `/pulls#pull-${number}` : back;
+          const location = placed.state === "started" ? done(landing, "fix_started", { start: placed.started.id }) : done(landing, "queued", { n: number });
+          redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           const found = await readItem(db, number);
@@ -425,7 +416,9 @@ export function createStartRoutes(host: StartHost) {
         const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          const location = placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number });
+          // A press handed the investigation already under way (#7182) says "Already", and started nothing.
+          redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           const found = await readItem(db, number);

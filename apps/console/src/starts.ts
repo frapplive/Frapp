@@ -356,6 +356,19 @@ export function accountNeeds(account: Flagged, testing?: Testing): AccountFlag |
 }
 
 /**
+ * Why an account would not pick up a start now, as its own flag says it (`accountNeeds`): what a start that never
+ * reached the console says on its Queue tile (#7353), and the one test for a start the queue puts back in line (#7182).
+ * Null when the account shows no reason.
+ */
+export function accountWhy(account: Account, at: Date): string | null {
+  if (outOfUsage(account, at) && account.limitUntil) return `${account.label} is out of usage until ${clock(account.limitUntil)}.`;
+  const flag = accountNeeds(account, { at, facts: account });
+  if (!flag) return null;
+  const words = flag.words.endsWith(".") ? flag.words : `${flag.words}.`;
+  return words.startsWith(account.label) ? words : `${account.label}: ${words}`;
+}
+
+/**
  * What a step that queues says (#7035). `parked` is the owner's hold, and a pull request on a held issue also fails
  * its ci-scripts-tests check (scripts/ci/pr-hold-guard.mjs); this line is so an agent stops before it asks.
  * INCIDENT_BUILD_STEPS says the same of its incident in its own words: its pull request says "Refs #", which the check does not read.
@@ -596,7 +609,8 @@ export interface QueueAsk extends StartAsk {
  * What came of adding a start to the queue: started at once, or waiting with its place in line (1 is next). `already`
  * says the row was in line before this ask: a build asked for again on the plan whose build is queued (#7187).
  */
-export type Placed = { state: "started"; row: number; started: Started } | { state: "waiting"; row: number; /** Null while it waits after an issue that is still open (#7353): it waits on that, not on a slot. */ place: number | null; reason: string | null; already?: true };
+/** `already`: the press found its row in line, or its start still holding a slot, and was handed that (queue.ts `add`, #7182). */
+export type Placed = { state: "started"; row: number; started: Started; already?: true } | { state: "waiting"; row: number; /** Null while it waits after an issue that is still open (#7353): it waits on that, not on a slot. */ place: number | null; reason: string | null; already?: true };
 
 export interface Started {
   id: number;

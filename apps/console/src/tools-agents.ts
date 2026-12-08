@@ -22,6 +22,7 @@ import { investigatesIt, startInvestigation } from "./investigations.js";
 import { journeyAnswer, journeyOfPlan, JOURNEYS_MOST, listJourneys } from "./journeys.js";
 import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
+import { pressesOn, type PressTarget } from "./presses.js";
 import { atATime } from "./settings.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
@@ -50,6 +51,7 @@ const queueOf = (context: ToolContext): Queue => {
 const placedFields = (placed: Placed, caller: { githubId: number }) =>
   placed.state === "started"
     ? {
+        ...(placed.already ? { already: true } : {}),
         start: placed.started.id,
         account: placed.started.account,
         person: placed.started.accountLogin,
@@ -61,8 +63,18 @@ const placedFields = (placed: Placed, caller: { githubId: number }) =>
 const WAITING_NEXT = "It waits in the start queue and starts on its own when a slot frees; queue_list shows its place. Send nothing again.";
 /** The same for a row that waits after an issue still open (#7353): it has no place until that is done. */
 const AFTER_NEXT = "It waits in the start queue until the issue it waits after is closed or a pull request closing it merged, then for a free slot; it starts on its own. Send nothing again.";
-/** The same for a build that was in line before this call (#7187): the yes had been given, so nothing new was queued. */
-const ALREADY_NEXT = "This plan's build was already in the start queue, so nothing new was added and nothing about its row was changed (not its account, and not what it waits after): it starts on its own when a slot frees. Send nothing again.";
+/** The same for a press whose row was in line before this call (a build's since #7187, any press since #7182): nothing new was queued. */
+const ALREADY_NEXT = "This was already in the start queue, so nothing new was added and nothing about its row was changed (not its account, and not what it waits after): it starts on its own when a slot frees. Send nothing again.";
+/** The same for a press handed a start that still holds its slot (#7182): nothing new was started. */
+const RUNNING_NEXT = "That was already running, so nothing new was started and no second agent will be: \"status\" says where it stands, as the console's pages show it. Send nothing again.";
+
+/** What a press handed an open row or start says, in the words the page's status chip uses (presses.ts, #7182). Empty for a new start. */
+async function pressFields(context: ToolContext, placed: Placed, kind: PressTarget["kind"], issue: number): Promise<{ status?: string; status_words?: string }> {
+  if (!placed.already) return {};
+  const press = (await pressesOn(context.db, [{ kind, issue }], context.now, () => starts(context).accounts())).get(issue);
+  return press ? { status: press.state, status_words: press.words } : {};
+}
+
 const waitingNext = (placed: Placed) => (placed.state === "waiting" && placed.already ? ALREADY_NEXT : placed.state === "waiting" && placed.place === null ? AFTER_NEXT : WAITING_NEXT);
 
 /** An account's one state as a tool says it, with the time or the step that goes with it. */
@@ -161,7 +173,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". ' +
       `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over; named, the start waits in the start queue until that account can take it (queue_list shows it). When fewer agents are running than the console's "At a time" allows, it starts now; otherwise it waits in line and starts on its own (the answer then says waiting and its place). ` +
-      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stuck claim is not live.',
+      'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stuck claim is not live. A start of the same kind on the issue that is still in line or holds a slot is never doubled, whatever "again" says: the call is handed it, with "already": true and its "status" (#7182).',
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -212,10 +224,11 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         : [];
       return {
         ...placedFields(placed, context.caller),
+        ...(await pressFields(context, placed, args.kind, args.issue)),
         kind: args.kind,
         issue: args.issue,
         ...(warnings.length ? { warnings } : {}),
-        next: !started ? waitingNext(placed) : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
+        next: !started ? waitingNext(placed) : placed.already ? RUNNING_NEXT : args.kind === "plan" ? "The agent posts its plan as a comment on the issue and stops. list_accounts shows it under plans_waiting." : "The agent reads the plan with get_plan, checks in on the issue and opens a pull request.",
       };
     },
   }),
@@ -305,7 +318,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Start an agent on an open pull request that conflicts with its base or has failed checks, the same as a person pressing "Fix conflicts" or "Fix checks" on it (#7052). There is no plan and no card: it merges main and settles the conflicts, or triages and fixes the failed checks, or both (conflicts first), pushes, waits for green, and queues the pull request only when the person you act for opened it. ' +
       "Call it only when the person you act for asked for it: it pushes to the branch, and a page's press is that person's own yes. " +
-      "Refused for a draft, a merged or closed pull request, one that neither conflicts nor has failed checks (or whose only other blocker is changes asked for), one opened by someone with no Claude connection to the console (an outside pull request's code is not run), one that closes a parked issue, one another agent is live on (your own session does not count), and a second fix on it within ten minutes. The account is the one whose agent worked on its branch when it has room, else the one the console would choose.",
+      "Refused for a draft, a merged or closed pull request, one that neither conflicts nor has failed checks (or whose only other blocker is changes asked for), one opened by someone with no Claude connection to the console (an outside pull request's code is not run), one that closes a parked issue, and one another agent is live on (your own session does not count). A second fix on it while the first is in line or running is not refused: it is handed that one, with \"already\": true and its \"status\", and no second agent is started (#7182). The account is the one whose agent worked on its branch when it has room, else the one the console would choose.",
     writes: true,
     input: { pull: { type: "integer", description: "The pull request's number.", min: 1 } },
     about: "pull",
@@ -319,11 +332,12 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       });
       return {
         ...placedFields(placed, context.caller),
+        ...(await pressFields(context, placed, "chore", args.pull)),
         pull: args.pull,
         job,
         doing: FIX_LABEL[job],
         may_queue: mayQueue,
-        next: placed.state === "waiting" ? WAITING_NEXT : "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
+        next: placed.state === "waiting" ? waitingNext(placed) : placed.already ? RUNNING_NEXT : "The agent checks in on the pull request, pushes the fix and stops. Its row reads Fixing until it pushes.",
       };
     },
   }),
