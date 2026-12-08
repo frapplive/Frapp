@@ -75,5 +75,12 @@ describe("kit charts draw at their box's real width, never scaled to the card", 
     expect(dates.length).toBeLessThanOrEqual(Math.floor(1434 / 100));
   });
 
-  // That no style sheet gives them height:auto is src/chart-css.spec.ts: these specs have no file system.
+  it("keep their last width when the box measures zero, as a hidden card does", () => {
+    const resize = observeWidths(900);
+    const { container } = draw(<Funnel title="Plans" steps={STEPS} />);
+    resize(0);
+    expect(container.querySelector("svg[role=group]")?.getAttribute("width")).toBe("900");
+  });
+
+  // That no style sheet gives them height:auto is src/chart-css.spec.ts, a server spec: the web specs are type-checked without Node's types.
 });

@@ -2,7 +2,7 @@ import { useState } from "react";
 
 import { Link } from "../link.js";
 import { FUNNEL_HEIGHT } from "./chart-size.js";
-import { fit, TIP_LINE, tipWidth } from "./svg-text.js";
+import { fit, fitCount, TIP_LINE, tipWidth } from "./svg-text.js";
 import { useWidth } from "./use-width.js";
 
 /** Where some of a step's plans went instead of the next step: its words, how many, and the address that lists them. */
@@ -80,8 +80,11 @@ export function Funnel({ title, steps }: { title: string; steps: readonly Funnel
   const shownAt = chosen ?? (open >= 0 ? open : first);
   const shown = shownAt >= 0 ? steps[shownAt] : undefined;
   const pointed = at === null ? undefined : steps[at];
-  const tipLines = pointed ? [`${pointed.word} ${pointed.count}`, ...pointed.drops.map((drop) => `${drop.word} ${drop.count}`)] : [];
-  const tipW = tipWidth(tipLines, width);
+  const tipLines = pointed ? [pointed, ...pointed.drops] : [];
+  const tipW = tipWidth(
+    tipLines.map((line) => `${line.word} ${line.count}`),
+    width,
+  );
   const tipX = at === null ? 0 : Math.min(Math.max(EDGE.left + slot * (at + 0.5) - tipW / 2, 0), width - tipW);
 
   return (
@@ -143,7 +146,7 @@ export function Funnel({ title, steps }: { title: string; steps: readonly Funnel
               <rect width={tipW} height={TIP_LINE * tipLines.length + 12} rx={8} />
               {tipLines.map((line, order) => (
                 <text key={order} x={10} y={TIP_LINE * (order + 1) + 2} className={order === 0 ? "tb" : undefined}>
-                  {fit(line, tipW - 20)}
+                  {fitCount(line.word, line.count, tipW - 20)}
                 </text>
               ))}
             </g>

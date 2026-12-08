@@ -2,7 +2,7 @@ import { useId, useState } from "react";
 
 import { CHART_HEIGHT } from "./chart-size.js";
 import { Chip } from "./chip.js";
-import { fit, TIP_LINE } from "./svg-text.js";
+import { fit, fitCount, TIP_LINE, tipWidth } from "./svg-text.js";
 import { useWidth } from "./use-width.js";
 
 /** One step along the bottom: its name ("December 4"), and each series' number there. */
@@ -23,7 +23,6 @@ interface ChartProps {
 }
 
 const EDGE = { left: 8, right: 8, top: 12, bottom: 24 };
-const TIP_WIDTH = 168;
 const COLOURS = 6;
 /** The dates along the bottom, 11px: about this many pixels a letter, and about one date for every this many pixels. */
 const DATE_EM = 6;
@@ -71,7 +70,8 @@ export function Chart({ title, kind, series, points, filter = true }: ChartProps
 
   const pointed = at === null ? undefined : points[at];
   const tipHeight = TIP_LINE * (shown.length + 1) + 12;
-  const tipX = at === null ? 0 : Math.min(Math.max(x(at) - TIP_WIDTH / 2, 0), width - TIP_WIDTH);
+  const tipW = pointed ? tipWidth([pointed.label, ...shown.map((name) => `${name} ${valueOf(pointed, name)}`)], width) : 0;
+  const tipX = at === null ? 0 : Math.min(Math.max(x(at) - tipW / 2, 0), width - tipW);
   const barWidth = Math.max(1, (slot * 0.7) / Math.max(1, shown.length));
 
   return (
@@ -139,13 +139,13 @@ export function Chart({ title, kind, series, points, filter = true }: ChartProps
         {pointed && at !== null ? (
           <g className="tip" transform={`translate(${tipX} 4)`} aria-hidden="true">
             <line className="at" x1={x(at) - tipX} x2={x(at) - tipX} y1={tipHeight} y2={floor - 4} />
-            <rect width={TIP_WIDTH} height={tipHeight} rx={8} />
+            <rect width={tipW} height={tipHeight} rx={8} />
             <text x={10} y={TIP_LINE + 2} className="th">
-              {pointed.label}
+              {fit(pointed.label, tipW - 20)}
             </text>
             {shown.map((name, order) => (
               <text key={name} x={10} y={TIP_LINE * (order + 2) + 2} className={colour(name)}>
-                {name} {valueOf(pointed, name)}
+                {fitCount(name, valueOf(pointed, name), tipW - 20)}
               </text>
             ))}
           </g>

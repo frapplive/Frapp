@@ -69,6 +69,8 @@ a.btn.gh:hover{color:#f5f5f5}
 .chart .ln{stroke:var(--k);stroke-width:2}
 .chart .br{fill:var(--k);stroke:none}
 .chart .hit{fill:transparent;stroke:none}
+/* A tooltip lets the pointer through to the steps under it, or sliding along its band would never reach them. */
+.chart .tip{pointer-events:none}
 .chart .tip rect{fill:var(--float);stroke:var(--line2)}
 .chart .tip .at{stroke:var(--line2)}
 .chart .tip text{stroke:none;fill:var(--k,#f5f5f5);font-size:12px}

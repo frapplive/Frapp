@@ -50,7 +50,13 @@ describe("Funnel", () => {
     expect(bars[1]?.getAttribute("aria-label")).toBe("Approved: 7 · 70%");
     fireEvent.mouseEnter(bars[2]!);
     // The tooltip is drawn inside the svg, over the pointed bar, and the bar goes to full colour.
-    expect(container.querySelector("svg .ftip")).toBeTruthy();
+    const tip = container.querySelector("svg .ftip");
+    expect(tip?.getAttribute("aria-hidden")).toBe("true");
+    // Centred over the pointed bar's slot (the third of five across 640px), held inside the drawing.
+    const [left = NaN] = /translate\(([\d.]+)/.exec(tip?.getAttribute("transform") ?? "")?.slice(1).map(Number) ?? [];
+    const width = Number(tip?.querySelector("rect")?.getAttribute("width"));
+    expect(left + width / 2).toBeCloseTo(8 + (624 / 5) * 2.5, 0);
+    expect(left + width).toBeLessThanOrEqual(640);
     expect(container.querySelector("g.on")).toBe(container.querySelectorAll("rect.br")[2]?.parentElement);
     expect(container.querySelector(".ftip")?.textContent).toBe("Built 7Building 2Ended without a pull request: Its session finished with none 1");
     fireEvent.mouseLeave(container.querySelector(".fbox")!);
@@ -101,4 +107,5 @@ describe("Funnel", () => {
     );
     expect([...container.querySelectorAll("text.fv")].map((text) => text.textContent)).toEqual(["3", "0 · 0%", "0 · —"]);
   });
+
 });

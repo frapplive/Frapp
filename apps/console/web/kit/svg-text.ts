@@ -9,6 +9,12 @@ export function fit(words: string, room: number, em = TIP_EM): string {
   return words.length <= letters ? words : `${words.slice(0, Math.max(1, letters - 1)).trimEnd()}…`;
 }
 
+/** A tooltip line: its words, then its number, which a cut never takes ("Ended without a pull r… 12"). */
+export function fitCount(words: string, count: number | string, room: number): string {
+  const tail = ` ${count}`;
+  return `${fit(words, room - tail.length * TIP_EM)}${tail}`;
+}
+
 /** A tooltip's width: its longest line plus padding, at least 120px and never wider than the drawing. */
 export function tipWidth(lines: readonly string[], drawing: number): number {
   const longest = Math.max(0, ...lines.map((line) => line.length));

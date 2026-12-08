@@ -21,14 +21,15 @@ const rules = readdirSync(folder)
   );
 
 describe("the console's style sheets", () => {
-  it("never give a chart's svg height:auto", () => {
-    const charts = rules.filter(({ selector }) => /\bsvg\b/.test(selector) && /\.(chart|funnel|fbox)\b/.test(selector));
-    expect(charts.length).toBeGreaterThan(0);
-    for (const { file, selector, body } of charts) expect(`${file}: ${selector} {${body}}`).not.toMatch(/height\s*:\s*auto/);
+  it("never give an svg height:auto", () => {
+    // Any svg, not only today's two charts: a new kit chart styled height:auto would scale with its card the same way.
+    const svgs = rules.filter(({ selector }) => /\bsvg\b/.test(selector));
+    expect(svgs.length).toBeGreaterThan(0);
+    for (const { file, selector, body } of svgs) expect(`${file}: ${selector} {${body}}`).not.toMatch(/(^|;)\s*height\s*:\s*auto/);
   });
 
   it("give the charts the heights they are drawn at", () => {
-    const height = (selector: string) => rules.filter((rule) => rule.selector.split(",").includes(selector)).map((rule) => /height:(\d+)px/.exec(rule.body)?.[1]).filter(Boolean).at(-1);
+    const height = (selector: string) => rules.filter((rule) => rule.selector.split(",").includes(selector)).map((rule) => /(?:^|;)\s*height\s*:\s*(\d+)px/.exec(rule.body)?.[1]).filter(Boolean).at(-1);
     expect(height(".chart>svg")).toBe(String(CHART_HEIGHT));
     expect(height(".chart .fbox>svg")).toBe(String(FUNNEL_HEIGHT));
   });
