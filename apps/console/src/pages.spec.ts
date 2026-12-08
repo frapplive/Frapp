@@ -8,7 +8,7 @@ import { releaseWords } from "./http/work-pages.js";
 import { STYLES } from "./http/styles.js";
 import { MARK_DRAWN_FROM } from "./mark-raster.js";
 import { sweepSessions } from "./sessions.js";
-import { OWNER, start, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, type Running } from "./testing/harness.js";
 import { overviewText } from "./testing/lines.js";
 import type { DeploysData, HealthData } from "../web/routes.js";
 
