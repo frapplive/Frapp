@@ -105,6 +105,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // that opens its Ask to be excused; and Calendar landing on a day in
   // Schedule (3A3, #7002).
   "/events": Object.freeze(["event", "excuse", "day"]),
+  // Resources stands in a folder (3C2, #7294): `folder` names it by its
+  // place's key, or, on a link from before, by its full name.
+  "/documents": Object.freeze(["folder"]),
 });
 
 /**
@@ -127,14 +130,7 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
     "new",
     ...RETURN_ADDRESS_PARAMS["/events"],
   ]),
-  "/documents": Object.freeze([
-    "folder",
-    "document",
-    "access",
-    "type",
-    "panel",
-    "new",
-  ]),
+  "/documents": Object.freeze(["document", "access", "type", "panel", "new"]),
   "/members": Object.freeze(["tab", "member", "sort", "new"]),
   "/rush": Object.freeze(["view", "prospect", "new"]),
   "/profile": Object.freeze(["open", "new"]),

@@ -280,6 +280,27 @@ export function formatConversationTime(
 }
 
 /**
+ * When a file last changed, as a library row says it (Resources, boards
+ * R4Docs and R4Search): `"Today"`, `"Yesterday"`, the month and day within
+ * the current year (`"November 20"`), else the month and year
+ * (`"October 2025"`, `"May 2013"`), since a file from another year is told
+ * apart by its year, not its day. A time ahead of the device clock reads as
+ * today.
+ */
+export function formatChangedDay(
+  value: unknown,
+  now: Date = new Date(),
+): string | null {
+  const at = toDate(value);
+  if (!at) return null;
+  const days = dayDelta(now, at);
+  if (days >= 0) return "Today";
+  if (days === -1) return "Yesterday";
+  if (sameYear(at, now)) return monthDay(at, now);
+  return at.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+}
+
+/**
  * A list's day heading, written out: `"Today"`, `"Tomorrow"`, `"Yesterday"`,
  * the weekday within the coming week (`"Sunday"`), otherwise the month and
  * day (`"November 14"`, `"January 3, 2027"` outside the current year). The

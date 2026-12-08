@@ -96,7 +96,7 @@ export function documentCountOf(data: unknown): number | undefined {
  * deriving the list from the documents themselves would silently omit every
  * empty folder.
  */
-export function useDocumentFolders() {
+export function useDocumentFolders(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -109,6 +109,7 @@ export function useDocumentFolders() {
       return data;
     },
     staleTime: 300_000,
+    enabled: options?.enabled ?? true,
   });
 }
 

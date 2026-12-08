@@ -99,6 +99,13 @@ const LABELS: Record<ResourceMenuAction, string> = {
   delete: "Delete",
 };
 
+/**
+ * On the phone a tap already opens a file, so its menu leads with what else
+ * there is, and Download hands the file to the share sheet, which saves it
+ * or sends it on (R4Phones2).
+ */
+const PHONE_DOWNLOAD_LABEL = "Save or share";
+
 /** A folder's lists set more than who sees it (R4Menus, R4Access). */
 export const FOLDER_ACCESS_LABEL = "Who can see and edit";
 
@@ -136,6 +143,9 @@ export function fileLevel(
  * deleted from there, so their row offers Open and Copy link, and, to
  * whoever may, Move (the API refiles a minutes row like any other) and the
  * pin.
+ *
+ * `platform: "phone"` is R4Phones2's sheet: no Open, since a tap opens the
+ * file, and Download is "Save or share". Every other row is the same.
  */
 export function fileMenu(
   doc: ResourceMenuDocument,
@@ -143,10 +153,12 @@ export function fileMenu(
     folder,
     folders,
     viewer,
+    platform = "web",
   }: {
     folder: ResourceMenuFolder | null;
     folders: readonly { name: string; my_can_add?: boolean }[] | null;
     viewer: ResourceViewer;
+    platform?: "web" | "phone";
   },
 ): ResourceMenuRow[] {
   const level = fileLevel(folder, viewer);
@@ -154,11 +166,12 @@ export function fileMenu(
   // did chapter-wide: the shared rules take either as `manages`.
   const edits = level !== "view";
   const minutes = isMinutesDocument({ meeting_id: doc.meeting_id });
-  const rows: ResourceMenuRow[] = [row("open")];
+  const phone = platform === "phone";
+  const rows: ResourceMenuRow[] = phone ? [] : [row("open")];
 
   if (!minutes) {
     if (driveLink(doc)) rows.push(row("open-in-drive"));
-    rows.push(row("download"));
+    rows.push(phone ? row("download", PHONE_DOWNLOAD_LABEL) : row("download"));
   }
   rows.push(row("copy-link"));
   if (!minutes) rows.push(row("details"));

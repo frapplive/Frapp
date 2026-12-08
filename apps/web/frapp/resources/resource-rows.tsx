@@ -1,0 +1,169 @@
+"use client";
+
+import {
+  ChevronRight,
+  FileText,
+  Folder,
+  Image,
+  Presentation,
+  Sheet,
+  Triangle,
+} from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { RESOURCES_WORDS } from "@repo/hooks";
+import { fileKind, type FileKind } from "@repo/hooks/document-library";
+import { moreLabel } from "@repo/validation";
+import { Face } from "../ui/face";
+import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { Row } from "../ui/row";
+
+const KIND_ICONS: Record<FileKind, ReactNode> = {
+  minutes: <FileText aria-hidden="true" />,
+  pdf: <FileText aria-hidden="true" />,
+  word: <FileText aria-hidden="true" />,
+  slides: <Presentation aria-hidden="true" />,
+  spreadsheet: <Sheet aria-hidden="true" />,
+  image: <Image aria-hidden="true" />,
+  other: <FileText aria-hidden="true" />,
+};
+
+/** A file's lead: its kind's symbol on a tile (R4Docs). */
+export function FileLead({
+  doc,
+  kind,
+}: {
+  doc: { title: string; content_type?: string | null; storage_path?: string | null; meeting_id?: string | null };
+  kind?: FileKind;
+}) {
+  return (
+    <Face name={doc.title} shape="thing" size="medium">
+      {KIND_ICONS[kind ?? fileKind(doc)]}
+    </Face>
+  );
+}
+
+/** A folder's lead (R4Docs, R4Folder). */
+export function FolderLead({ name }: { name: string }) {
+  return (
+    <Face name={name} shape="thing" size="medium">
+      <Folder aria-hidden="true" />
+    </Face>
+  );
+}
+
+/** The quiet word at a row's trailing edge: when it changed. */
+export function RowWhen({ children }: { children: ReactNode }) {
+  return (
+    <span className="fr:text-meta fr:text-text-muted fr:tabular-nums fr:whitespace-nowrap">
+      {children}
+    </span>
+  );
+}
+
+/** A folder's way in: the arrow at its row's edge. */
+export function RowArrow() {
+  return (
+    <ChevronRight
+      aria-hidden="true"
+      className="fr:size-icon fr:shrink-0 fr:text-text-muted"
+    />
+  );
+}
+
+/**
+ * The small Drive mark after the title of a file that comes from Google
+ * Drive (R4Inside), which says where its working copy lives.
+ */
+export function DriveMark() {
+  return (
+    <Triangle
+      role="img"
+      aria-label={RESOURCES_WORDS.fromDriveMark}
+      className="fr:ml-1.5 fr:inline fr:size-icon-small fr:align-middle fr:text-text-faint"
+    />
+  );
+}
+
+/**
+ * A row in Resources with its menu: right click and the row's "..." open
+ * the same entries (R4Menus, R4Inside). The wrapper takes the right click
+ * and keeps the line between rows, which the row itself draws only when it
+ * isn't first.
+ */
+export function ResourceRow({
+  entries,
+  title,
+  titleMark,
+  lead,
+  meta,
+  when,
+  arrow = false,
+  onOpen,
+  href,
+}: {
+  entries: readonly MenuEntry[];
+  title: string;
+  /** After the title: the lock on a file not everyone can see. */
+  titleMark?: ReactNode;
+  lead: ReactNode;
+  meta?: string;
+  when?: string | null;
+  /** A folder, or a burst that opens one: the arrow at the edge. */
+  arrow?: boolean;
+  onOpen?: () => void;
+  href?: string;
+}) {
+  const label = moreLabel(title);
+  // The "..." shows on the row under the pointer or the focus, and while its
+  // menu is open (R4Inside); a touch screen, with no pointer to rest, always
+  // shows it.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const row = (
+      <div className="fr:group fr:border-t fr:border-line fr:first:border-t-0">
+        <Row
+          lead={lead}
+          title={
+            titleMark ? (
+              <>
+                {title}
+                {titleMark}
+              </>
+            ) : (
+              title
+            )
+          }
+          meta={meta}
+          onOpen={onOpen}
+          href={href}
+          trailing={
+            <>
+              {when ? <RowWhen>{when}</RowWhen> : null}
+              <span
+                className={
+                  menuOpen
+                    ? "fr:flex"
+                    : "fr:hidden fr:group-hover:flex fr:group-focus-within:flex fr:pointer-coarse:flex"
+                }
+              >
+                <MoreMenu
+                  size="small"
+                  label={label}
+                  entries={entries}
+                  onOpenChange={setMenuOpen}
+                />
+              </span>
+              {arrow ? <RowArrow /> : null}
+            </>
+          }
+        />
+      </div>
+  );
+  // A row with nothing to do but open (a burst) has no menu to right click.
+  return entries.length > 0 ? (
+    <ContextMenu entries={entries} label={label}>
+      {row}
+    </ContextMenu>
+  ) : (
+    row
+  );
+}

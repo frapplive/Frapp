@@ -102,6 +102,7 @@ describe("new Frapp preview routing", () => {
       ["/events?event=x&excuse=1", "/x/events"],
       // A day in Calendar's Schedule (#7002).
       ["/events?day=2026-12-06", "/x/events"],
+      ["/documents?folder=f1", "/x/documents"],
       // A new message, which the new Messages writes itself (#6450).
       ["/messages?new=1", "/x/messages"],
       ["/messages?channel=x&new=1", "/x/messages"],
@@ -126,7 +127,7 @@ describe("new Frapp preview routing", () => {
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
       "/events?event=x&edit=1",
-      "/documents?folder=x",
+      "/documents?document=x",
       "/members?member=x",
       "/rush?prospect=x",
       "/settings?page=roles",

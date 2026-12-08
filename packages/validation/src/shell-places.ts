@@ -172,6 +172,7 @@ export const SEARCH_WORDS = {
   messages: "Messages",
   people: "People",
   events: "Events",
+  documents: "Documents",
   recent: "Recent",
   unread: "Unread",
   failed: "Search didn't finish",

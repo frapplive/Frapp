@@ -5,6 +5,7 @@ import { Command } from "cmdk";
 import {
   CalendarDays,
   ChevronRight,
+  FileText,
   Hash,
   MessageSquare,
   Search,
@@ -29,7 +30,10 @@ import {
   useCurrentUser,
   useDebouncedValue,
   useMyPermissions,
+  useResourceSearchLibrary,
+  useResourcesData,
   useSearch,
+  searchResources,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -52,6 +56,7 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
+import { folderPath } from "../resources/resource-paths";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
@@ -61,6 +66,7 @@ const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
     { group: "Messages", label: SEARCH_WORDS.messages, icon: MessageSquare },
     { group: "Members", label: SEARCH_WORDS.people, icon: User },
     { group: "Events", label: SEARCH_WORDS.events, icon: CalendarDays },
+    { group: "Documents", label: SEARCH_WORDS.documents, icon: FileText },
   ];
 
 /**
@@ -137,8 +143,11 @@ function ResultRow({
  * advice. Someone who may use Frapp Intelligence is offered the question
  * as the last row, so a search always leads somewhere.
  *
- * Named in the PR as not built: results from files (the boards' Files
- * chip), which the search endpoint doesn't return, and counts on the chips.
+ * Documents (3C4, #7296) are matched here, over the library Resources
+ * reads (`searchResources`), not by the search endpoint, which doesn't
+ * return files: the library is read once Find has three letters to look
+ * for, and a result opens the folder the file is in. Named in the PR as not
+ * built: counts on the chips.
  */
 export function FindDialog({
   open,
@@ -204,11 +213,27 @@ export function FindDialog({
     } else if (!hasShellPlace("calendar", access)) {
       hidden.add("Events");
     }
+    if (!hasShellPlace("resources", access)) hidden.add("Documents");
     return hidden;
     // `access` is rebuilt each render from these three.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searches, permissions, chapter?.enabled_modules, chapter?.kind]);
   const kinds = KINDS.filter((kind) => !hiddenGroups.has(kind.group));
+
+  // The library is read only once there is something to look for in it.
+  const looksInFiles =
+    !hiddenGroups.has("Documents") &&
+    mode === null &&
+    query.length >= SEARCH_MIN_QUERY_LENGTH;
+  const resources = useResourcesData({ enabled: looksInFiles });
+  const library = useResourceSearchLibrary(resources.index);
+  const documents = useMemo(
+    () =>
+      looksInFiles && resources.index && library
+        ? searchResources(resources.index, library, query)
+        : undefined,
+    [looksInFiles, resources.index, library, query],
+  );
 
   const results = useMemo<FindResult[]>(
     () =>
@@ -219,9 +244,19 @@ export function FindDialog({
             channels: jump.channels,
             payload: running ? search.data?.payload : undefined,
             hiddenGroups,
+            documents,
           })
         : [],
-    [mode, letters, filter, jump.channels, running, search.data, hiddenGroups],
+    [
+      mode,
+      letters,
+      filter,
+      jump.channels,
+      running,
+      search.data,
+      hiddenGroups,
+      documents,
+    ],
   );
   const lettersMatches = useMemo(
     () =>
@@ -245,6 +280,7 @@ export function FindDialog({
     close();
     if (target.type === "member") onNavigate(PLACE_PATHS.directory);
     else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
+    else if (target.type === "document") onNavigate(folderPath(target.placeKey));
   };
 
   const mayAsk = !council && can("ai:use", permissions);
@@ -252,7 +288,10 @@ export function FindDialog({
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
   const waiting =
-    (settling || (running && search.isFetching)) && results.length === 0;
+    (settling ||
+      (running && search.isFetching) ||
+      (looksInFiles && resources.loading)) &&
+    results.length === 0;
   const missed =
     mode !== "lists" &&
     !waiting &&

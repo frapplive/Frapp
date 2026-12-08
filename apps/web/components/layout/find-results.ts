@@ -5,7 +5,7 @@ import {
   type FindResult as SharedFindResult,
   type FindTarget,
 } from "@repo/hooks/find-results";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { WEB_ADDRESS_PARAMS, documentWebHref } from "@repo/validation";
 import { chatDeepLink } from "@/lib/chat/chat-links";
 import { eventDeepLink } from "@/lib/events/event-links";
 
@@ -46,6 +46,8 @@ function findHref(target: FindTarget): string {
       return target.eventId ? eventDeepLink(target.eventId) : "/events";
     case "backwork":
       return "/backwork";
+    case "document":
+      return documentWebHref(target.documentId);
     case "setting": {
       // The settings page it lives on, scrolled to it and lit.
       const entry = settingEntryById(target.settingId);

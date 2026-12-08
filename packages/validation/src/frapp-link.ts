@@ -381,6 +381,15 @@ export function withFrappLink(
 /** `/documents?document=<id>` opens that file in the web viewer. */
 export const DOCUMENT_LINK_PATH = "/documents";
 export const DOCUMENT_LINK_PARAM = "document";
+/**
+ * A file's page on the web: `/documents?document=<id>` opens it in the
+ * viewer. The one builder: a Frapp link to a document, and Resources' Copy
+ * link.
+ */
+export function documentWebHref(documentId: string): string {
+  return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(documentId)}`;
+}
+
 /** `/events?event=<id>` opens that event's sheet on the web. */
 export const EVENT_LINK_PATH = "/events";
 export const EVENT_LINK_PARAM = "event";
@@ -405,7 +414,7 @@ export function frappLinkWebHref(link: FrappLink): string {
     case "link":
       return link.url;
     case "document":
-      return `${DOCUMENT_LINK_PATH}?${DOCUMENT_LINK_PARAM}=${encodeURIComponent(link.document_id)}`;
+      return documentWebHref(link.document_id);
     case "minutes":
       return `${MINUTES_LINK_PATH_PREFIX}${encodeURIComponent(link.meeting_id)}`;
     case "event":
