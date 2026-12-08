@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { checkIn } from "./agent-door.js";
+import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
 import { DEFAULT_AT_A_TIME, setAtATime } from "./settings.js";
 import { createStarts, giveBack, GIVE_BACK_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
+import { pressesOn } from "./presses.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
 
@@ -187,13 +189,16 @@ describe("the start queue", () => {
     expect(fired.map((one) => JSON.parse(one.text).issue)).toEqual([1, 2]);
   });
 
-  it("refuses a second press while the first waits, and a start whose own checks fail", async () => {
+  it("hands a second press the row or start of the first, and refuses a start whose own checks fail", async () => {
     const { queue, plan } = await desk();
-    for (const number of [1, 2, 3, 4, 5]) await plan(number);
-    expect(await plan(6)).toMatchObject({ state: "waiting" });
-    await expect(plan(6)).rejects.toThrow("A plan on #6 is already waiting in line.");
-    // A start made in the last ten minutes is a second press too, said now.
-    await expect(plan(1)).rejects.toThrow("A plan was asked for on #1 in the last 10 minutes.");
+    const running = [];
+    for (const number of [1, 2, 3, 4, 5]) running.push(startedId(await plan(number)));
+    const waiting = await plan(6);
+    expect(waiting).toMatchObject({ state: "waiting" });
+    // A second press while the first waits is handed that row (#7182), not refused.
+    expect(await plan(6)).toMatchObject({ state: "waiting", row: waiting.row, already: true });
+    // And one while the first is running is handed that start.
+    expect(await plan(1)).toMatchObject({ state: "started", already: true, started: { id: running[0] } });
     // A build with no plan waiting is refused at once, with no row left in line.
     const refused = await queue.add({ kind: "build", issue: 7, account: null, by: owner }).catch((error: unknown) => error);
     expect(refused).toBeInstanceOf(NotStarted);
@@ -563,9 +568,9 @@ describe("the start queue", () => {
     const { rows } = await db.query<{ id: string | number }>("select id from console.agent_connections limit 1");
     await expect(queue.add({ kind: "build", issue: 8, plan: posted, account: null, by: owner, agent: { connectionId: Number(rows[0]?.id), label: "Account A", session: "planner" } })).rejects.toThrow(/session that posted a plan/);
     await expect(queue.add({ kind: "build", issue: 8, plan: posted + 1, account: null, by: owner })).rejects.toThrow(/newer plan/);
-    // Any other second press is refused as before.
-    await plan(6);
-    await expect(plan(6)).rejects.toThrow("A plan on #6 is already waiting in line.");
+    // Any other second press is handed its row too (#7182).
+    const six = await plan(6);
+    expect(await plan(6)).toMatchObject({ row: six.row, already: true });
     // Its place is counted among the rows the runner will start: another build said yes to goes above it.
     const other = await starts.planPosted(9, "Another plan.", planner, CARD);
     expect(await queue.add({ kind: "build", issue: 9, plan: other, account: null, by: owner })).toMatchObject({ state: "waiting", place: 1 });
@@ -820,7 +825,7 @@ describe("the start queue", () => {
     });
 
     it("does not tie by account and issue a session that began before the start, one in another account, or one that began after a later start on the issue", async () => {
-      const { db, queue, fired, session, holding, tick } = await desk({ ids: "cse", labels: ["Account A", "Account B"] });
+      const { db, queue, starts, fired, session, holding, tick } = await desk({ ids: "cse", labels: ["Account A", "Account B"] });
       await setAtATime(db, { ...owner, owner: true }, 2, NOON);
       const inA = { githubId: OWNER.id, label: "Account A" };
       // A session of the account was already on #1 before any start was made on it.
@@ -832,8 +837,9 @@ describe("the start queue", () => {
       await session("elsewhere", { label: "Account B", on: 1, state: "done" });
       expect(await holding()).toEqual([[first, null]]);
       // A second start is made on #1 in the same account: a session that begins after it is the second start's, not the first's.
+      // Made past the queue, which hands a second press the first start while it holds its slot (#7182).
       tick(11);
-      const second = startedId(await queue.add({ kind: "plan", issue: 1, account: inA, by: owner }));
+      const second = (await starts.start({ kind: "plan", issue: 1, account: inA, by: owner })).id;
       expect(await queue.add({ kind: "plan", issue: 2, account: inA, by: owner })).toMatchObject({ state: "waiting" });
       tick(1);
       await session("later", { on: 1, state: "working" });
@@ -987,5 +993,127 @@ describe("the start queue", () => {
     expect(await queue.line()).toEqual([]);
     await expect(setAtATime(db, { ...owner, owner: false }, 4, NOON)).rejects.toThrow("Only the owner");
     await expect(setAtATime(db, { ...owner, owner: true }, 26, NOON)).rejects.toThrow("from 1 to 25");
+  });
+});
+
+describe("what happens after a press (#7182)", () => {
+  const limitAt = (db: Db, label: string, until: Date) =>
+    db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, $2, $3, $4, 'octo') on conflict (github_id, label) do update set until = excluded.until", [OWNER.id, label, NOON, until]);
+  const requeued = async (db: Db, start: number) =>
+    (await db.query<{ id: string | number; state: string; position: number }>("select id, state, position from console.agent_queue where requeued_from = $1", [start])).rows;
+
+  it("hands a second press the first one's row or start, and never starts a second agent", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+    const first = startedId(await plan(1));
+    // Running: a second press is handed that start, however long after (no ten-minute window).
+    expect(await plan(1)).toMatchObject({ state: "started", already: true, started: { id: first } });
+    // Waiting in line: a second press is handed that row.
+    const waiting = await plan(2);
+    expect(waiting).toMatchObject({ state: "waiting" });
+    expect(await plan(2)).toMatchObject({ state: "waiting", already: true, row: waiting.row });
+    expect(fired).toHaveLength(1);
+    expect((await db.query("select 1 from console.agent_starts where issue in (1, 2)")).rows).toHaveLength(1);
+    expect((await db.query("select 1 from console.agent_queue where issue = 2")).rows).toHaveLength(1);
+  });
+
+  it("puts a start its account did not pick up back at the top of the line by itself, once", async () => {
+    const { db, queue, plan, tick } = await desk();
+    expect(await plan(3)).toMatchObject({ state: "started" });
+    const first = startedId(await plan(1));
+    // Its account is marked at its limit, and no session of it turns up.
+    await limitAt(db, "Account A", new Date(NOON.getTime() + 6 * 3_600_000));
+    tick(5);
+    await queue.runOnce();
+    expect(await requeued(db, first)).toEqual([]);
+    tick(6);
+    await queue.runOnce();
+    const back = await requeued(db, first);
+    expect(back).toHaveLength(1);
+    expect(back[0]?.state).toBe("waiting");
+    // At the top: above every other row in line.
+    const { rows: top } = await db.query<{ id: string | number }>("select id from console.agent_queue where state in ('waiting', 'needs_yes', 'held') order by position, id limit 1");
+    expect(Number(top[0]?.id)).toBe(Number(back[0]?.id));
+    const { rows: released } = await db.query<{ released_by_login: string | null }>("select released_by_login from console.agent_starts where id = $1", [first]);
+    expect(released[0]?.released_by_login).toBe("console");
+    expect((await queue.runningStarts()).map((one) => one.start)).not.toContain(first);
+    // A second pass puts nothing back twice.
+    tick(1);
+    await queue.runOnce();
+    expect(await requeued(db, first)).toHaveLength(1);
+    const { rows: audited } = await db.query<{ detail: { start: number } }>("select detail from console.audit_log where action = 'start_requeued'");
+    // The other start in that account, also untaken, went back too; each once.
+    expect(audited.map((row) => row.detail.start).sort()).toEqual([first - 1, first]);
+  });
+
+  it("leaves a start that did not check in for no known reason as it is: a stuck tile with Release", async () => {
+    const { db, queue, plan, session, tick } = await desk();
+    const first = startedId(await plan(1));
+    tick(1);
+    // Another session of the account checks in since (on another issue), so the account picks starts up: nothing says why this one was not.
+    await session("other", { on: 5, state: "working" });
+    tick(30);
+    await queue.runOnce();
+    expect(await requeued(db, first)).toEqual([]);
+    expect((await queue.runningStarts()).map((one) => one.start)).toContain(first);
+  });
+
+  it("keeps a build's yes when it goes back in line", async () => {
+    const { db, queue, starts, tick } = await desk();
+    const posted = await starts.planPosted(1, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" });
+    const built = startedId(await queue.add({ kind: "build", issue: 1, plan: posted, account: null, by: owner }));
+    await limitAt(db, "Account A", new Date(NOON.getTime() + 6 * 3_600_000));
+    tick(11);
+    await queue.runOnce();
+    const back = await requeued(db, built);
+    expect(back).toHaveLength(1);
+    // Waiting, not needs_yes: the yes was given and is kept, and its plan waits to be built again.
+    expect(back[0]?.state).toBe("waiting");
+    const { rows: plans } = await db.query<{ state: string }>("select state from console.agent_plans where id = $1", [posted]);
+    expect(plans[0]?.state).toBe("waiting");
+    // Another pass keeps the row: its plan waits, so it is not removed as "Its plan no longer waits."
+    await queue.runOnce();
+    expect((await requeued(db, built))[0]?.state).toBe("waiting");
+  });
+  it("reads every press's status from the rows themselves, in the same few queries for one target or twenty (presses.ts)", async () => {
+    const { db, queue, starts, plan, session, tick, now } = await desk();
+    await setAtATime(db, { ...owner, owner: true }, 2, NOON);
+    let queries = 0;
+    const counted: Db = { ...db, query: (text, params) => ((queries += 1), db.query(text, params)) };
+    const read = async (issues: number[]) => {
+      queries = 0;
+      const said = await pressesOn(counted, issues.map((issue) => ({ kind: "plan" as const, issue })), now(), () => starts.accounts());
+      return said;
+    };
+    const one = startedId(await plan(1));
+    startedId(await plan(2));
+    const waiting = await plan(3);
+    // Starting, under LIVE_MINUTES; In line with its place.
+    let said = await read([1, 2, 3, 4]);
+    // The open rows and the newest starts: a fix's pull request head times would be the third, and accounts are read only for a start not picked up.
+    expect(queries).toBe(2);
+    expect(said.get(1)).toMatchObject({ state: "starting", words: "Starting in Account A", open: true });
+    expect(said.get(3)).toMatchObject({ state: "in_line", href: `/queue?row=${waiting.row}`, open: true });
+    expect(said.get(3)?.words).toMatch(/^In line: Waiting for a free slot, number 1 in line\./);
+    expect(said.has(4)).toBe(false);
+    // Its session checks in working: Working, linking to the agent.
+    tick(2);
+    await session("mcp-one", { on: 1, state: "working" });
+    said = await read([1]);
+    expect(said.get(1)).toMatchObject({ state: "working", words: `Working, checked in ${clock(now())}`, href: "/agents/mcp-one" });
+    // Twenty targets cost the same.
+    await read(Array.from({ length: 20 }, (_, at) => at + 1));
+    expect(queries).toBe(2);
+    // Account A goes out of usage; #2's start, never picked up, goes back in line, and says so.
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    tick(10);
+    await queue.runOnce();
+    said = await read([2]);
+    expect(said.get(2)).toMatchObject({ state: "in_line", open: true });
+    expect(said.get(2)?.words).toMatch(/^Not picked up in Account A, back in line, number 1\./);
+    // #1's session stops done with a note: a plan that ended shows nothing, the button is back.
+    await session("mcp-one", { on: 1, state: "done" });
+    expect((await read([1])).has(1)).toBe(false);
+    expect(one).toBeGreaterThan(0);
   });
 });

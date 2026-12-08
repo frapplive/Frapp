@@ -30,7 +30,7 @@ import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./pl
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { accountWhy, COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
-import { isLive, type FixJob } from "./facts.js";
+import { isLive, requeues, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { onAnnounce } from "./changes.js";
 import type { Live } from "./live.js";
@@ -484,11 +484,12 @@ export function createQueue({
 
   /**
    * A start its account did not pick up goes back in line by itself (#7182, Paul: he should never need to press again):
-   * one with no session tied after `LIVE_MINUTES` whose account says why (starts.ts `accountWhy`: out of usage, or not
-   * picking up starts), the same test that makes its Queue tile say Not picked up. It is released by the console, and a
+   * one with no session tied after `LIVE_MINUTES` whose account is out of usage or not picking up starts (facts.ts
+   * `requeues`), two of the reasons its Queue tile says Not picked up, both of which pass by themselves. A setup step
+   * (signed out, an older prompt) keeps the stuck tile and Release, as a silent start does. It is released by the console, and a
    * row asking the same thing goes to the top of the line, naming it in `requeued_from`; the runner then gives it to
    * another account or keeps it waiting. A build keeps its yes: its plan waits again and the row is `waiting`, not
-   * `needs_yes`. A start that silently never checked in, with no reason, keeps its stuck tile and Release: a session that
+   * `needs_yes`. A start that never checked in for no known reason keeps its stuck tile and Release too: a session that
    * is only slow would otherwise do the same work twice. True when a row went back.
    */
   async function requeueUntaken(): Promise<boolean> {
@@ -499,8 +500,8 @@ export function createQueue({
     let any = false;
     for (const one of untaken) {
       const account = accounts.find((each) => each.githubId === one.accountGithubId && each.label === one.account);
-      const why = account ? accountWhy(account, now()) : null;
-      if (!why) continue;
+      if (!account || !requeues(account, now())) continue;
+      const why = accountWhy(account, now()) ?? `${account.label} did not pick it up.`;
       const put = await db.transaction(async (tx) => {
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
         // Only while no session of it has turned up: one that tied itself meanwhile is at work.

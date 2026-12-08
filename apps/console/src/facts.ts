@@ -837,6 +837,8 @@ export interface PressFacts {
     row: number | null;
     /** Why its account would not pick it up now (starts.ts `accountWhy`); null when it shows no reason. */
     accountWhy: string | null;
+    /** Its account is out of usage or not picking up starts (`requeues`): the queue puts the start back in line by itself. */
+    goesBack: boolean;
     /** While this is ahead, its account is at its usage limit. */
     limitUntil: Date | null;
     /** Its newest session (queue.ts `SESSION_OF`), or null while none has reached the console. */
@@ -908,7 +910,7 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
   }
   if (start.released) return null;
   if (isLive(start.sentAt, now)) return { state: "starting", words: `${PRESS_WORD.starting} in ${start.account}`, symbol: "run", href: queueHref, open: true };
-  if (start.accountWhy) return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}. ${start.accountWhy} It goes back in line.`, symbol: "bad", href: queueHref, open: start.holdsSlot };
+  if (start.accountWhy) return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}. ${start.accountWhy}${start.goesBack ? " It goes back in line." : ""}`, symbol: "bad", href: queueHref, open: start.holdsSlot };
   return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}: sent to ${start.account} at ${clock(start.sentAt)}, and no session of it has reached the console.`, symbol: "bad", href: queueHref, open: start.holdsSlot };
 }
 
@@ -992,6 +994,16 @@ export function accountState(account: AccountFacts, now: Date): AccountState {
   const flag = accountFlag(account);
   return flag && flag !== "silent" ? { state: "needs_setup", step: flag } : { state: "ready" };
 }
+
+/**
+ * True when a start this account did not pick up goes back in line by itself (#7182, queue.ts `requeueUntaken`): it is out
+ * of usage or not picking up starts, both of which pass by themselves. An account its person has to set up does not: its
+ * start keeps its stuck tile and Release.
+ */
+export const requeues = (account: AccountFacts, now: Date) => {
+  const state = accountState(account, now).state;
+  return state === "out_of_usage" || state === "not_picking_up";
+};
 
 /** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */
 export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "silentSince">, now: Date) => account.ready && !outOfUsage(account, now) && !notPickingUp(account);

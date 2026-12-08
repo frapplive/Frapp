@@ -7,7 +7,7 @@
 
 import type { Db } from "./db.js";
 import { clock } from "./day.js";
-import { isLive, pressNow, type PressFacts, type PressNow } from "./facts.js";
+import { isLive, pressNow, requeues, type PressFacts, type PressNow } from "./facts.js";
 import { afterMet, PLACE } from "./plan-standing.js";
 import { RUNNING_STARTS, runningCutoffs, SESSION_OF, type QueueKind } from "./queue.js";
 import { accountWhy, type Account } from "./starts.js";
@@ -101,6 +101,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
             holdsSlot: start.holds,
             row: num(start.queue_row),
             accountWhy: account ? accountWhy(account, now) : null,
+            goesBack: account ? requeues(account, now) : false,
             limitUntil: start.limit_until === null ? null : date(start.limit_until),
             session: start.session !== null && start.last_seen_at !== null ? { id: start.session, lastSeenAt: date(start.last_seen_at), state: start.session_state, note: start.note } : null,
             pull: start.has_pull,

@@ -102,13 +102,13 @@ describe("a plan started from an issue's page or the Roadmap", () => {
       [rowIn(fromRoadmap.headers.get("location")), 3],
     ]);
 
-    // A second press on the same issue is refused on the page it was pressed on.
+    // A second press on the same issue lands on the row already in line (#7182), from the issue's page and the Roadmap alike.
     const again = await owner.form("/issues/2/start", { kind: "plan", account: "" });
-    expect(again.status).toBe(409);
-    expect(await again.text()).toContain("A plan on #2 is already waiting in line.");
+    expect(again.status).toBe(303);
+    expect(rowIn(again.headers.get("location"))).toBe(rowIn(second.location));
     const onRoadmap = await owner.form("/issues/2/start", { kind: "plan", account: "", back: "/roadmap" });
-    expect(onRoadmap.status).toBe(409);
-    expect(await onRoadmap.text()).toContain("Roadmap");
+    expect(rowIn(onRoadmap.headers.get("location"))).toBe(rowIn(second.location));
+    expect((await owner.queue()).line).toHaveLength(2);
   });
 });
 
