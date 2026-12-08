@@ -30,6 +30,23 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+// The Minutes bar is `recording.spec.tsx`'s; it doesn't show here.
+vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
+  useMinutesBar: () => null,
+}));
+vi.mock("@repo/hooks/start-minutes", () => ({
+  MinutesStartError: class extends Error {},
+  useStartMinutes: () => ({ start: vi.fn(), isPending: false }),
+}));
+// The agenda is `event-agenda.spec.tsx`'s; these events draw none.
+vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-agenda")>()),
+  useEventAgenda: () => ({ visible: false }),
+}));
 vi.mock("@repo/hooks/event-page", async () => {
   const actual = await vi.importActual<typeof import("@repo/hooks/event-page")>(
     "@repo/hooks/event-page",

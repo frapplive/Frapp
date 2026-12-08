@@ -55,6 +55,14 @@ export interface EventAgendaItem {
   text: string;
   done: boolean;
   tabled_from?: EventAgendaTabledFrom | null;
+  /**
+   * Who put the item on the agenda (#7283), a user id: the agenda's "Added
+   * by Tess Vaughn" line (R15Meetings). Only the API sets it, on an item id
+   * it hasn't stored before, and a save keeps it by the item's id, as
+   * `tabled_from` is kept. Absent on items from before it, which then show
+   * no line.
+   */
+  added_by?: string | null;
   indented?: boolean;
   tabled?: boolean;
   section?: EventAgendaSection;
@@ -140,8 +148,12 @@ export function readEventAgenda(value: unknown): EventAgendaItem[] {
       done: entry.done === true,
     };
     const from = readAgendaTabledFrom(entry.tabled_from);
+    if (from) item.tabled_from = from;
+    if (typeof entry.added_by === "string" && entry.added_by) {
+      item.added_by = entry.added_by;
+    }
     return [
-      withAgendaOutline(from ? { ...item, tabled_from: from } : item, {
+      withAgendaOutline(item, {
         indented: entry.indented === true,
         tabled: entry.tabled === true,
         section: entry.section === "new_business" ? "new_business" : "agenda",
@@ -677,6 +689,7 @@ const AGENDA_ITEM_FIELD_MAP = {
   text: true,
   done: true,
   tabled_from: true,
+  added_by: true,
   indented: true,
   tabled: true,
   section: true,

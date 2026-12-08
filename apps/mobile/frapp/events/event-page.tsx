@@ -30,9 +30,11 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { EventAgenda } from "./event-agenda";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
+import { useMinutesBarElement } from "./minutes-bar";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -50,12 +52,15 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Take attendance (3A7, #7006) is the action bar's one white button while
  * it is on, beside who is here, and Edit attendance after it, beside who
  * came (R3Phones, R7Phones), for whoever takes it; both push
- * `/x/attendance` (`attendancePath`). Posted minutes add their tabs under
- * the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯ for
- * whoever may edit them, as web's, which opens the one-page editor
- * (`minutesPath`, #7288). Minutes not posted yet take the same slot
- * (`minutes-not-yet.tsx`, #7281); notes typed in its start card and not yet
- * stored make the way back ask first. Edit comes with the new event form
+ * `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
+ * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
+ * have one bar"). Posted minutes add their tabs under the head
+ * (`event-minutes.tsx`, #7280), then the agenda (`event-agenda.tsx`,
+ * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
+ * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
+ * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
+ * start card and not yet stored make the way back ask first. Edit comes with
+ * the new event form
  * (3A9): the phone draws none until then.
  */
 export function EventScreen({
@@ -85,6 +90,9 @@ export function EventScreen({
     if (offer) setAsking(true);
   }
 
+  // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
+  const minutesBar = useMinutesBarElement(page.status === "ready" ? page : null);
+
   const attend =
     page.status === "ready" && page.attendanceAction
       ? {
@@ -100,7 +108,8 @@ export function EventScreen({
   return (
     <Screen
       bar={
-        attend ? (
+        minutesBar ??
+        (attend ? (
           <ActionBar
             summary={attend.summary}
             main={{
@@ -108,7 +117,7 @@ export function EventScreen({
               onPress: () => router.push(attendancePath(eventId)),
             }}
           />
-        ) : undefined
+        ) : undefined)
       }
       header={
         <Header
@@ -210,6 +219,8 @@ function EventScreenBody({
             onOpenPart={onOpenPart}
             onUnsavedNotes={onUnsavedNotes}
           />
+          {/* Keyed by meeting, as web's: nothing half-typed carries over. */}
+          <EventAgenda key={page.event.id} page={page} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}

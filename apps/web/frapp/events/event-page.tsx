@@ -32,6 +32,7 @@ import {
   SkeletonLine,
   SkeletonRow,
 } from "../ui/states";
+import { EventAgenda } from "./event-agenda";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
@@ -65,11 +66,11 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Take attendance (3A7, #7006) is the live card's one white button, and
  * Edit attendance the past card's, for whoever takes it; both open
  * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
- * their tabs under the head (`event-minutes.tsx`, #7280), and "Edit
- * minutes" to the ⋯ for whoever may edit them (R15: the event's Edit stays
- * the event's), which opens the one-page editor (`/events?minutes=<id>`,
- * 3B6, #7288). Edit opens today's editor (`?edit=1` stays on today's page)
- * until 3A9 builds the new form.
+ * their tabs under the head (`event-minutes.tsx`, #7280), then the agenda
+ * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
+ * edit them (R15: the event's Edit stays the event's), which opens the
+ * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens today's
+ * editor (`?edit=1` stays on today's page) until 3A9 builds the new form.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -202,6 +203,9 @@ function EventPageBody({
               start: page.event.start_time,
             }}
           />
+          {/* Keyed by meeting: a half-typed item, or a change still waiting
+              to save, must not carry over to another event. */}
+          <EventAgenda key={page.event.id} page={page} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}

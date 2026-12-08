@@ -216,6 +216,8 @@ export class AgendaSuggestionService {
       text: suggestion.text,
       done: false,
       ...(from ? { tabled_from: from } : {}),
+      // The officer who pressed Add put it on the agenda (#7283).
+      added_by: userId,
     };
     const agenda = await this.events.appendAgendaItem(
       eventId,

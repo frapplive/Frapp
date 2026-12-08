@@ -376,8 +376,8 @@ export function normalizeAgenda(
 
 /**
  * `next` with what the server keeps by item id from the stored item of the
- * same id: always `tabled_from` (#5534), which a client never sets or
- * changes; and, when the save comes from a build that doesn't send the
+ * same id: always `tabled_from` (#5534) and `added_by` (#7283), which a
+ * client never sets or changes; and, when the save comes from a build that doesn't send the
  * outline (`outlineSent` false, #6478), each item's `indented`, `tabled`
  * and `section`, so a phone build from before it never drops them. A new
  * item from such a build is a top-level item of the agenda's own part.
@@ -385,12 +385,16 @@ export function normalizeAgenda(
  * Once the meeting has started (`started`), such a build can only check
  * items off, so a New business item missing from its save was added by
  * someone else after its copy was read: it is kept rather than taken off.
+ *
+ * An item whose id isn't stored yet is new, and is stamped `added_by` with
+ * `actorId`, the member saving it (#7283), when the save names one.
  */
 export function keepAgendaServerFields(
   next: readonly EventAgendaItem[],
   stored: readonly EventAgendaItem[] | null | undefined,
   outlineSent: boolean,
   started = false,
+  actorId?: string,
 ): EventAgendaItem[] {
   const byId = new Map((stored ?? []).map((item) => [item.id, item]));
   const sentIds = new Set(next.map((item) => item.id));
@@ -413,10 +417,35 @@ export function keepAgendaServerFields(
             : { indented: false, tabled: false, section: 'agenda' },
       );
       const from = before ? readAgendaTabledFrom(before.tabled_from) : null;
-      return from ? { ...base, tabled_from: from } : base;
+      const addedBy = before ? addedByOf(before) : (actorId ?? null);
+      return {
+        ...base,
+        ...(from ? { tabled_from: from } : {}),
+        ...(addedBy ? { added_by: addedBy } : {}),
+      };
     }),
     ...unseen,
   ]);
+}
+
+/** A stored item's `added_by`, when it holds one (#7283). */
+function addedByOf(item: EventAgendaItem): string | null {
+  return typeof item.added_by === 'string' && item.added_by
+    ? item.added_by
+    : null;
+}
+
+/**
+ * A new event's agenda (#7283): every item was added by whoever creates the
+ * event, when the create names them.
+ */
+export function stampAgendaAddedBy(
+  items: readonly EventAgendaItem[],
+  actorId: string | null | undefined,
+): EventAgendaItem[] {
+  return actorId
+    ? items.map((item) => ({ ...item, added_by: actorId }))
+    : [...items];
 }
 
 function assertUniqueIds(

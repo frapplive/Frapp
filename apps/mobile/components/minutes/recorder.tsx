@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   ActivityIndicator,
-  Linking,
   StyleSheet,
   Text,
   View,
@@ -14,17 +13,9 @@ import Animated, {
   withRepeat,
   withTiming,
 } from "react-native-reanimated";
-import { useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
-import {
-  useRemoveMeetingRecording,
-  type MeetingRecordingState,
-} from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
-import {
-  MAX_MEETING_RECORDING_SECONDS,
-  MEETING_RECORDER_COPY,
-} from "@repo/validation";
+import { MEETING_RECORDER_COPY } from "@repo/validation";
 import {
   CheckGlyph,
   MicGlyph,
@@ -41,18 +32,13 @@ import {
 } from "@/components/minutes/recorder-controls";
 import { SheetPrimaryButton } from "@/components/sheet-scaffold";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import { confirmAlert } from "@/lib/minutes/meetings-on";
+import { type PipelineStep } from "@/lib/minutes/recorder/row-view";
 import {
-  canWriteOut,
-  recordingRowView,
-  type PipelineStep,
-  type RecordingRowView,
-  type RowAction,
-  type RowButton,
-} from "@/lib/minutes/recorder/row-view";
-import { meetingRecorderDevice } from "@/lib/minutes/recorder/device";
-import { recorderMeetingId } from "@/lib/minutes/recorder/machine";
-import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
+  RECORDER_LEVEL_SAMPLES,
+  useRecorderLevels,
+  type RecorderRow,
+  useRecorderRow,
+} from "@/lib/minutes/recorder/use-recorder-row";
 import { useReduceMotion } from "@/lib/use-reduce-motion";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
@@ -79,219 +65,42 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * leaving this screen, locking the phone or opening chat doesn't stop it;
  * `RecordingBar` shows it everywhere else.
  */
-export interface MeetingRecorderRow {
-  /** Whether the screen draws the recorder at all. */
-  shown: boolean;
-  view: RecordingRowView;
-  /** The one full-width button the recorder wants, or null. */
-  primary: RowButton | null;
-  actions: RowButton[];
-  run: (does: RowAction) => Promise<void>;
-  busy: boolean;
+export interface MeetingRecorderRow extends Omit<RecorderRow, "notice"> {
   /** The recording notice, mounted once by the screen. */
   sheets: ReactNode;
-  /** A recording kept on this phone to play back (#5289), else null. */
-  keptFile: { uri: string; seconds: number } | null;
 }
 
-export function useMeetingRecorderRow({
-  meetingId,
-  eventName,
-  server,
-  mayRecord,
-  ensureConsent,
-  autoRecord = false,
-}: {
-  meetingId: string;
-  eventName: string;
-  /**
-   * The server's record of this meeting's recording, or null when it has
-   * none to give (AI off on this server, the read is out or failed, or the
-   * minutes are posted). The recorder still shows for a recording this
-   * phone holds: a microphone that is open always has its Stop on this
-   * screen.
-   */
-  server: MeetingRecordingState | null;
-  /**
-   * The officer may record this meeting now: a draft they may edit, with
-   * the server's answer in. Where the server can't write a recording out,
-   * Record keeps the audio on this phone (#5289).
-   */
-  mayRecord: boolean;
-  /** Asks the AI question when the officer hasn't answered it. */
-  ensureConsent: () => Promise<boolean>;
-  /** Ask to record as soon as it can, once (the event's Record minutes). */
-  autoRecord?: boolean;
-}): MeetingRecorderRow {
-  const router = useRouter();
-  const { state, recorder } = useMeetingRecorder();
-  const remove = useRemoveMeetingRecording();
+/**
+ * The recorder's rules for this meeting (`useRecorderRow`, in
+ * `lib/minutes/recorder/use-recorder-row.ts` since #7282 so the new tree
+ * reads them too), with today's recording notice sheet, which Record opens.
+ */
+export function useMeetingRecorderRow(
+  options: Parameters<typeof useRecorderRow>[0],
+): MeetingRecorderRow {
+  const { notice, ...row } = useRecorderRow(options);
   const noticeRef = useRef<BottomSheetModal>(null);
-  const writable = canWriteOut(server);
-  // Settled when Record is tapped: the officer's answer to the AI question
-  // can still turn a recording that would have been written out into one
-  // kept on the phone.
-  const [onPhone, setOnPhone] = useState(!writable);
-  const kept =
-    state.phase === "kept" && state.subject.meetingId === meetingId
-      ? (recorder?.keptFile() ?? null)
-      : null;
-
-  const view = recordingRowView(meetingId, state, server ?? NO_RECORD, {
-    writable,
-    keptUntil: kept?.until ?? null,
-  });
-  // A build that can't record still shows what the web uploaded, and
-  // nothing new is recorded where the officer may not record.
-  const canRecord = !!recorder && mayRecord;
-  const offered = (button: RowButton | null) =>
-    button && (canRecord || button.does !== "record") ? button : null;
-  const primary = offered(view.primary);
-  const actions = view.actions.filter((action) => offered(action));
-
-  // A recording kept past its days goes before its row is drawn (#5289);
-  // the launch and the return to the foreground check too.
-  const keptPhase = state.phase === "kept";
+  // Opened only by a new press of Record: the count reads 0 while Record
+  // is briefly unavailable (a refetch that failed), and coming back to the
+  // same count must not open it again mid-meeting.
+  const asked = notice?.asked ?? 0;
+  const shownFor = useRef(0);
   useEffect(() => {
-    if (keptPhase) void recorder?.expire();
-  }, [keptPhase, recorder]);
-
-  const autoAsked = useRef(false);
-  const autoReady = autoRecord && canRecord && primary?.does === "record";
-  useEffect(() => {
-    if (!autoReady || autoAsked.current) return;
-    autoAsked.current = true;
-    void record();
-    // record() reads the latest server state through the closure.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [autoReady]);
-
-  /** The AI question, when it is owed: whether the officer said yes. */
-  async function consented(): Promise<boolean> {
-    if (server?.blocked !== "consent_required") return true;
-    try {
-      return await ensureConsent();
-    } catch {
-      return false;
+    if (asked > shownFor.current) {
+      shownFor.current = asked;
+      noticeRef.current?.present();
     }
-  }
-
-  async function record() {
-    if (!canRecord) return;
-    recorder?.clearRefusal();
-    // A No on the AI question still records, kept on this phone (#5289).
-    // Asked only when owed, so the notice opens at once otherwise.
-    const owed = writable && server?.blocked === "consent_required";
-    setOnPhone(!(writable && (!owed || (await consented()))));
-    noticeRef.current?.present();
-  }
-
-  /** Write it out (#5289), or a first upload: the AI question first. */
-  async function upload() {
-    if (
-      state.phase === "kept" &&
-      state.subject.keepOnPhone &&
-      !(await consented())
-    ) {
-      return;
-    }
-    return recorder?.upload();
-  }
-
-  async function run(does: RowAction) {
-    switch (does) {
-      case "record":
-        return record();
-      case "pause":
-        return recorder?.pause();
-      case "resume":
-        return recorder?.resume();
-      case "stop": {
-        const yes = await confirmAlert({
-          title: MEETING_RECORDER_COPY.stopTitle,
-          body:
-            state.phase === "recording" && state.subject.keepOnPhone
-              ? MEETING_RECORDER_COPY.stopBodyOnPhone
-              : MEETING_RECORDER_COPY.stopBody,
-          confirmLabel: MEETING_RECORDER_COPY.stop,
-        });
-        if (yes) await recorder?.stop();
-        return;
-      }
-      case "upload":
-        return upload();
-      case "cancel_upload":
-        return recorder?.cancelUpload();
-      case "delete": {
-        const yes = await confirmAlert({
-          title: MEETING_RECORDER_COPY.deleteTitle,
-          body: MEETING_RECORDER_COPY.deleteBody,
-          confirmLabel: MEETING_RECORDER_COPY.delete,
-          destructive: true,
-        });
-        if (yes) await recorder?.discard();
-        return;
-      }
-      case "open_settings":
-        return void Linking.openSettings().catch(() => undefined);
-      case "open_other":
-        if (state.phase !== "idle") {
-          router.push({
-            pathname: "/minutes-details",
-            params: { id: state.subject.meetingId },
-          });
-        }
-        return;
-      case "stop_transcribing": {
-        const yes = await confirmAlert({
-          title: MEETING_RECORDER_COPY.stopTranscribingTitle,
-          body: MEETING_RECORDER_COPY.stopTranscribingBody,
-          confirmLabel: MEETING_RECORDER_COPY.stopTranscribing,
-          destructive: true,
-        });
-        if (yes)
-          await remove.mutateAsync({ id: meetingId }).catch(() => undefined);
-        return;
-      }
-    }
-  }
-
-  const shown =
-    canRecord ||
-    recorderMeetingId(state) !== null ||
-    (!!server && !(!recorder && server.status === "none"));
-  const maxSeconds = server?.max_seconds ?? MAX_MEETING_RECORDING_SECONDS;
-
+  }, [asked]);
   return {
-    shown,
-    view,
-    primary,
-    actions,
-    run,
-    busy: remove.isPending,
-    keptFile:
-      kept && state.phase === "kept" && state.subject.keepOnPhone
-        ? { uri: kept.uri, seconds: state.seconds }
-        : null,
-    sheets:
-      recorder && canRecord ? (
-        <RecordingNoticeSheet
-          ref={noticeRef}
-          maxSeconds={maxSeconds}
-          onPhone={onPhone}
-          onStart={() =>
-            void recorder.start(
-              {
-                meetingId,
-                eventName,
-                maxSeconds,
-                ...(onPhone ? { keepOnPhone: true as const } : {}),
-              },
-              true,
-            )
-          }
-        />
-      ) : null,
+    ...row,
+    sheets: notice ? (
+      <RecordingNoticeSheet
+        ref={noticeRef}
+        maxSeconds={notice.maxSeconds}
+        onPhone={notice.onPhone}
+        onStart={notice.start}
+      />
+    ) : null,
   };
 }
 
@@ -506,42 +315,23 @@ export function RecorderControls({ row }: { row: MeetingRecorderRow }) {
   );
 }
 
-/** How many readings the level shows, newest at the right. */
-const LEVEL_SAMPLES = 18;
-/** How often the level is read: often enough to move with a voice. */
-const LEVEL_EVERY_MS = 120;
-
 /**
  * The room's loudness over the last two seconds, as bars that rise with a
  * voice (Voice Memos' waveform), so the officer sees the phone is hearing the
- * meeting. Read from the recorder itself (`RecorderDevice.level`); flat while
- * paused. Where the recorder gives no reading (an older build), the three
- * working bars stand in, so something still moves while it records.
+ * meeting (`useRecorderLevels`). Where the recorder gives no reading (an
+ * older build), the three working bars stand in, so something still moves
+ * while it records.
  */
 function LevelMeter({ live, color }: { live: boolean; color: string }) {
-  const read = meetingRecorderDevice()?.level ?? null;
-  const [samples, setSamples] = useState<number[]>(QUIET);
-  useEffect(() => {
-    if (!live || !read) return;
-    const timer = setInterval(() => {
-      const level = read() ?? 0;
-      setSamples((before) => [...before.slice(1), level]);
-    }, LEVEL_EVERY_MS);
-    return () => {
-      clearInterval(timer);
-      // Flat again for the next time it records.
-      setSamples(QUIET);
-    };
-  }, [live, read]);
-
-  if (live && !read) return <WorkingBars color={color} />;
+  const samples = useRecorderLevels(live);
+  if (live && !samples) return <WorkingBars color={color} />;
   return (
     <View
       style={levelStyles.meter}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
-      {(live ? samples : QUIET).map((level, index) => (
+      {(samples ?? QUIET).map((level, index) => (
         <View
           key={index}
           style={[
@@ -557,8 +347,7 @@ function LevelMeter({ live, color }: { live: boolean; color: string }) {
   );
 }
 
-const QUIET: number[] = new Array<number>(LEVEL_SAMPLES).fill(0);
-
+const QUIET: number[] = new Array<number>(RECORDER_LEVEL_SAMPLES).fill(0);
 const LEVEL_HEIGHT = 24;
 const LEVEL_FLOOR = 3;
 const levelStyles = StyleSheet.create({
@@ -605,13 +394,6 @@ function PulseDot({ color, pulsing }: { color: string; pulsing: boolean }) {
     />
   );
 }
-
-const NO_RECORD = {
-  status: "none",
-  duration_seconds: null,
-  failure_message: null,
-  transcript: null,
-} as const;
 
 const DOT_SIZE = 12;
 const dotStyles = StyleSheet.create({

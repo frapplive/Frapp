@@ -18,10 +18,18 @@ import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
+import {
+  RECORDING_MEETING_PARAM,
+  recordingPath,
+  SHELL_PATHS,
+} from "./places";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
-/** Where the minutes of a meeting open today; meetings' own stage rebuilds it. */
+/**
+ * Today's minutes screen, which draws the recorder's controls too: the pill
+ * steps aside there as well as on the new recording screen (#7282).
+ */
 const MINUTES_PATH = "/minutes-details";
 
 /**
@@ -49,9 +57,11 @@ const MINUTES_PATH = "/minutes-details";
  * reachable by a screen reader, over an open sheet, menu or dialog, as
  * today's pills are mounted after the sheet provider (#6700).
  *
- * A press on the recording opens that meeting's minutes, where the controls
- * are. That is today's screen until meetings are rebuilt (Stage 3), the
- * one current screen the new tree opens; back returns to the new one.
+ * A press on the recording opens its recording screen (#7282,
+ * `frapp/minutes/recording.tsx`), where the controls are; back returns to
+ * where it was pressed. A recording held on the phone or uploading opens
+ * today's minutes screen instead, which has its Delete, Cancel and Write it
+ * out, until meetings' later steps rebuild them.
  *
  * Restart to update comes last, once an over-the-air update has downloaded
  * (#7103): a press restarts into it, Dismiss hides it until a newer one
@@ -64,7 +74,10 @@ export function StatusPills() {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const pathname = usePathname();
-  const params = useGlobalSearchParams<{ id?: string | string[] }>();
+  const params = useGlobalSearchParams<{
+    id?: string | string[];
+    [RECORDING_MEETING_PARAM]?: string | string[];
+  }>();
   const { state } = useMeetingRecorder();
   const connection = connectionIndicator(
     useConnection().state,
@@ -78,11 +91,15 @@ export function StatusPills() {
   const showsConnection = connection !== null && !dismissed;
   const recording = recordingBarView(state);
   const meetingId = recorderMeetingId(state);
-  const openId = Array.isArray(params.id) ? params.id[0] : params.id;
+  const first = (value: string | string[] | undefined) =>
+    Array.isArray(value) ? value[0] : value;
+  // The pill steps aside where that meeting's own controls are on screen.
+  const onItsScreen =
+    (pathname === MINUTES_PATH && first(params.id) === meetingId) ||
+    (pathname === SHELL_PATHS.recording &&
+      first(params[RECORDING_MEETING_PARAM]) === meetingId);
   const showsRecording =
-    recording !== null &&
-    meetingId !== null &&
-    !(pathname === MINUTES_PATH && openId === meetingId);
+    recording !== null && meetingId !== null && !onItsScreen;
   const update = useRestartToUpdate();
   const accent = useAccent();
   if (!showsConnection && !showsRecording && !update.shown) return null;
@@ -142,7 +159,13 @@ export function StatusPills() {
           accessibilityLabel={recording.description}
           accessibilityHint={MEETING_RECORDER_COPY.barHint}
           onPress={() =>
-            router.push({ pathname: MINUTES_PATH, params: { id: meetingId } })
+            // A recording held on the phone or uploading has its Delete,
+            // Cancel and Write it out on today's minutes screen, which also
+            // asks the Frapp Intelligence question; one under way opens the
+            // new recording screen.
+            state.phase === "kept" || state.phase === "uploading"
+              ? router.push({ pathname: MINUTES_PATH, params: { id: meetingId } })
+              : router.push(recordingPath(meetingId, null))
           }
           style={({ pressed }) => [styles.pill, pressed && styles.pressed]}
         >

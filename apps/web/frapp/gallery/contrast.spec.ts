@@ -38,6 +38,7 @@ describe("every text-on-surface pair in the gallery clears 4.5:1", () => {
 
 /** The type roles share the `text-` prefix with the colours; these are sizes. */
 const TYPE_ROLES = new Set([
+  "timer",
   "display-large",
   "display",
   "display-small",

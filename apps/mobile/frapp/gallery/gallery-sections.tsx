@@ -23,6 +23,7 @@ import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
+import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
 import { type QuickAction, QuickActions, Sheet } from "../ui/sheet";
 import {
   EmptyLine,
@@ -336,6 +337,63 @@ const NO_ANSWER = Object.assign(new Error("Server error"), { status: 503 });
 const REFUSED = Object.assign(new Error("Forbidden"), { status: 403 });
 
 /** Section headers, groups and rows, tabs, and the three states of a list. */
+/** The boards' agenda (R15Meetings), for the sortable list. */
+const AGENDA_SAMPLE = [
+  { key: "a1", text: "Whether seniors keep their parking spots", meta: "Tabled from Sunday, November 29" },
+  { key: "a2", text: "A second washer for the third floor", meta: "Tabled from Sunday, November 29" },
+  { key: "a3", text: "Spring housing forms", meta: "Added by Tess Vaughn" },
+  { key: "a4", text: "Quiet hours during finals", meta: "Added by you" },
+];
+
+function GallerySortable({ say }: { say: Say }) {
+  const [rows, setRows] = useState(AGENDA_SAMPLE);
+  return (
+    <Sortable
+      label="Agenda"
+      movable
+      onMove={(from, to) =>
+        setRows((current) => {
+          const next = [...current];
+          const [row] = next.splice(from, 1);
+          if (row) next.splice(to, 0, row);
+          return next;
+        })
+      }
+      rows={rows.map((row) => ({
+        key: row.key,
+        label: row.text,
+        title: row.text,
+        meta: row.meta,
+        menu: [
+          { label: "Indent", icon: "indent", onSelect: () => say(`Indented ${row.text}`) },
+          "separator",
+          {
+            label: "Remove",
+            icon: "delete",
+            danger: true,
+            onSelect: () =>
+              setRows((current) => current.filter((entry) => entry.key !== row.key)),
+          },
+        ],
+      }))}
+    >
+      <AddLine
+        label="Add an agenda item"
+        placeholder="Add an item"
+        onAdd={(line) => {
+          const clean = line.trim();
+          if (!clean) return false;
+          setRows((current) => [
+            ...current,
+            { key: `n${current.length}-${clean}`, text: clean, meta: "Added by you" },
+          ]);
+          return true;
+        }}
+      />
+    </Sortable>
+  );
+}
+
 export function Lists({ say }: { say: Say }) {
   const [folded, setFolded] = useState(false);
   const [state, setState] = useState<Loading>("loaded");
@@ -472,6 +530,30 @@ export function Lists({ say }: { say: Say }) {
             <Row key={role} size="compact" title={role} />
           ))}
         </Group>
+      </Section>
+
+      <Section title="Sortable and Add line">
+        <Note>
+          {
+            "Put a finger on a grip to move a row; a screen reader gets Move up and Move down. The row's ... or a long press opens its menu, and Add an item is the last row"
+          }
+        </Note>
+        <GallerySortable say={say} />
+        <Note>Read only, folded at five: no grips, no menu</Note>
+        <Sortable
+          label="Agenda"
+          movable={false}
+          onMove={() => {}}
+          rows={AGENDA_SAMPLE.slice(0, 2).map((row, index) => ({
+            key: row.key,
+            label: row.text,
+            title: row.text,
+            meta: row.meta,
+            lead: <Text style={styles.count}>{`${index + 1}.`}</Text>,
+          }))}
+        >
+          <ShowAllLine label="Show all 5" onPress={() => say("Show all")} />
+        </Sortable>
       </Section>
 
       <Section title="Tabs">

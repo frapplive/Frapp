@@ -18,7 +18,9 @@ import { color, size, text } from "../theme";
  * `gif`, the letters in a frame, web's own GIF symbol, as no picture says
  * "GIF" (R6Composer); and `starred`, the star filled in its tint, as web
  * fills a kept GIF's star (Feather's lines can't be filled); and
- * `announcement`, web's Lucide megaphone, as Feather has none (#6672).
+ * `announcement`, web's Lucide megaphone, as Feather has none (#6672); and
+ * `grip`, `indent` and `outdent`, web's Lucide grip and indent marks, for
+ * a list put in order (#7283).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -109,6 +111,9 @@ const GLYPH = {
   /** Restart into a downloaded update; web's Restart to update draws Lucide's `RotateCw`. */
   restart: "rotate-cw",
 
+  /** Put off to a later meeting (web's Lucide `circle-pause`). */
+  tabled: "pause-circle",
+
   done: "check-circle",
   waiting: "clock",
   excused: "minus-circle",
@@ -124,9 +129,19 @@ const STROKE = 2;
  * its path, its line weight, and whether it is filled in its tint.
  */
 const DRAWN: Record<
-  "filter" | "gif" | "starred" | "announcement",
+  "filter" | "gif" | "starred" | "announcement" | "grip" | "indent" | "outdent",
   { d: string; stroke: number; filled: boolean }
 > = {
+  /** Web's Lucide grip: six dots, what a row is dragged by (#7283). */
+  grip: {
+    d: "M8 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+    stroke: STROKE,
+    filled: true,
+  },
+  /** Web's Lucide indent: in under the row above (#7283). */
+  indent: { d: "M3 8l4 4-4 4M21 12H11M21 6H11M21 18H11", stroke: STROKE, filled: false },
+  /** Web's Lucide outdent: back out a level. */
+  outdent: { d: "M7 8l-4 4 4 4M21 12H11M21 6H11M21 18H11", stroke: STROKE, filled: false },
   /** The boards' Filter: three lines, each shorter than the last. */
   filter: { d: "M4 7h16M7 12h10M10 17h4", stroke: STROKE, filled: false },
   /** Web's GIF symbol, the one shape both apps draw, at its own weight. */

@@ -138,6 +138,18 @@ export class EventAgendaItemDto implements EventAgendaItem {
   tabled_from?: EventAgendaTabledFromDto | null;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
+    maxLength: 64,
+    description:
+      'Who put the item on the agenda, a user id (#7283): the agenda shows "Added by {name}". Read-only: the API stamps it on an item id it has not stored before, a save keeps the stored value for the same item id, and whatever is sent is ignored.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(64)
+  added_by?: string | null;
+
+  @ApiPropertyOptional({
     description:
       'A sub-item of the top-level item above it, one level deep (#6478). The first item of the agenda or of New business is never one. Taken from a save only with `agenda_outline: true`; otherwise kept by the item id.',
   })
