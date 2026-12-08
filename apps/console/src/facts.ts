@@ -1083,3 +1083,14 @@ export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
 
 /** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */
 export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "silentSince">, now: Date) => account.ready && !outOfUsage(account, now) && !notPickingUp(account);
+
+// ── Inbox ────────────────────────────────────────────────────────────────────
+
+/**
+ * The Inbox's sections (#7180), in the order it draws them, and its foot: plans waiting for a yes, the other decisions,
+ * and the steps only the reader's hands can do. "Answered" is the one quiet link to the cards already answered.
+ */
+export const INBOX_WORD = { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
+
+/** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
+export const OPTION_LEADS_WORD = { build: "Opens its Queue row", none: "Starts nothing" } as const;

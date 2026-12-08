@@ -1,6 +1,7 @@
 /**
- * The few rules of a decision card (card-pages.ts), added to the console's
- * one stylesheet (styles.ts). A card leads with its question, larger than
+ * The few rules of a decision card as the server draws it on an agent's page
+ * (card-pages.ts `cardSection`), added to the console's one stylesheet
+ * (styles.ts). The React Inbox has its own (web/styles/inbox.css). A card leads with its question, larger than
  * anything else on it; its options are the next thing down, as wide buttons;
  * who asked and the plan's words sit smaller and lower. No colour of its
  * own: the recommended option takes the accent every chosen thing has.
@@ -26,7 +27,6 @@ button.opt.rec:hover{border-color:var(--acc)}
 .cd>details>summary{font-size:13.5px;font-weight:600;color:var(--acc)}
 .cd>details[open]>summary{margin-bottom:10px}
 .cd>details>.md{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--pane)}
-.cdn>summary{display:flex}
 .ck{color:var(--mut2)}
 .ckk{display:grid;place-items:center;width:22px;height:22px;border-radius:6px;border:1px solid var(--line2);flex:none}
 .ckk svg,.cbm svg,.ca svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
@@ -54,7 +54,6 @@ button.opt.rec:hover{border-color:var(--acc)}
 .cl>details>summary,.cxl{font-size:13.5px;font-weight:600;color:var(--acc)}
 .cl>details[open]>summary{margin-bottom:10px}
 .cl>details>.md{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--pane)}
-.cdn[open]>summary{margin-bottom:6px}
 @media (max-width:820px){
   .cd{padding:14px}
   .cq{font-size:17px;line-height:23px}

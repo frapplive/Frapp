@@ -416,7 +416,8 @@ export function createStartRoutes(host: StartHost) {
         const number = Number(investigating[1]);
         // Back to the page the press was made on: Health, or the incident's own page (and the Inbox, from a page drawn before #7076 moved incidents out).
         const asked = form.get("back") ?? "";
-        const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
+        // The React Inbox draws no notice line (#7180), so a press from a stale Inbox page lands on the incident's page instead.
+        const back = asked === "/health" || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
           const location = placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number });

@@ -85,6 +85,8 @@ export function createAgentViews(host: ViewHost) {
   }
 
   return {
+    /** An agent's page drawn again with what was not done in its notice line: a card answered on it was refused (#7187). False when there is no such agent. */
+    showAgent: (response: ServerResponse, session: Session, id: string, status: number, problem: string) => view(response, session, id, status, { problem }),
     /** True when the request was for one of these pages and has been answered. */
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;

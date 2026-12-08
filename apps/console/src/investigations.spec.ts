@@ -1,3 +1,4 @@
+import type { InboxData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { createCards } from "./cards.js";
@@ -467,9 +468,10 @@ describe("the button on the pages", () => {
     await ready(db, starts, "Account A");
 
     // Incidents are Health's since #7076, with a red dot in the sidebar; the Inbox lists none.
-    const inbox = await read("/inbox");
+    // Not in the Inbox (#7180: its rows are agents, gaps and by-hand issues), and Health's dot says it is open.
+    const inbox = await read("/inbox.json");
     expect(inbox.html).not.toContain("/investigate");
-    expect(inbox.html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
+    expect((await read("/issues")).html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
     expect((await read("/issues/20")).html).toContain('action="/issues/20/investigate"');
 
     const answer = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
@@ -493,8 +495,7 @@ describe("the button on the pages", () => {
     const id = Number(new URL(location, "http://console").searchParams.get("start"));
     await db.query("update console.agent_starts set bound_session = $2 where id = $1", [id, SESSION_I]);
     const found = await plan(db, 20, SESSION_I, NOON);
-    const after = await read("/inbox");
-    expect(after.html).toContain(`id="card-${found.card}"`);
-    expect(after.html).not.toContain('action="/issues/20/investigate"');
+    const after = JSON.parse((await read("/inbox.json")).html) as InboxData;
+    expect([...after.plans, ...after.decisions].map((card) => card.id)).toContain(found.card);
   });
 });

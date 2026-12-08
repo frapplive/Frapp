@@ -235,14 +235,15 @@ const HEALTH_KEPT_MS = 30_000;
 /** How often the database round trip is sampled for Health. */
 const ROUND_TRIP_EVERY_MS = 30_000;
 
-/** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076): its "Show all" links, kept working. */
+/** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076 and #7180): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
-  merge: "/inbox#merge",
-  agents: "/inbox#agents",
-  gaps: "/inbox#gaps",
+  // Ready pull requests live on Pull requests (#7180), and account warnings on Settings.
+  merge: "/pulls",
+  agents: "/inbox",
+  gaps: "/inbox",
   // Every stuck claim is a row on the Stuck page, with Release (#7173).
   stuck: STALLS_PATH,
-  accounts: "/inbox#accounts",
+  accounts: "/settings/accounts",
   errors: "/health",
   incidents: "/health",
   by_hand: "/issues?show=by_hand",
@@ -1198,7 +1199,10 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
-    kept: (key, areas, read) => cache.kept(key, { areas }, read),
+    json,
+    keptJson,
+    wantsJson,
+    showAgent: (response, session, id, status, problem) => door.showAgent(response, session, id, status, problem),
   });
 
   /**
