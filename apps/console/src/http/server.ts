@@ -13,8 +13,8 @@ import { createActs, isPriority, NotAllowed, NotValid, refusalWords, type Acts, 
 import { signedByGithub, type GithubApp, type Granted } from "../github-app.js";
 import { copyState, type GithubCopy } from "../github-copy.js";
 import { createGithub, type Github, type Loaded, type RepoHealth } from "../github.js";
-import { announce, AREAS, onAnnounce, parseAreas, type Area } from "../changes.js";
-import { createFactCache, KEPT_MS, type KeptBy } from "../fact-cache.js";
+import { announce, AREAS, onAnnounce, parseFacts, type Area } from "../changes.js";
+import { createFactCache, KEPT_MS, keptByFacts, type KeptBy } from "../fact-cache.js";
 import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
@@ -32,7 +32,6 @@ import { cookie, parseCookies } from "./cookies.js";
 import { copiedAmong, find, hrefOf, issueChoices, item as readItem, nameFor, pullBoard, related, type FindKind, type Item } from "../work.js";
 import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
-import { jobOf } from "../facts.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
@@ -40,7 +39,8 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { pullsData } from "./pulls-data.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { healthFrame } from "./health-pages.js";
@@ -62,7 +62,6 @@ import {
   EMPTY_FORM,
   itemPage,
   newIssuePage,
-  pullsPage,
   symbolOf,
   wordOf,
   type Comment,
@@ -165,8 +164,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** The addresses `work()` answers: Issues, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
-const WORK_PATH = /^\/(?:issues|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, one issue or pull request, and the reads of Pull requests and Find (their pages are React's: web/pages/pulls.tsx, find.tsx). */
+const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -376,14 +375,14 @@ export function createApp(options: AppOptions) {
   /** An answer in JSON: a React page's read, or its write. */
   const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
   /**
-   * A React page's read (web/routes.ts): kept until what it shows is announced as changed (`read.areas`), with an ETag
+   * A React page's read (web/routes.ts): kept until a fact it shows is announced as changed (`read.facts`), with an ETag
    * that names the one answer kept. A browser that sends it back while that answer still stands is told 304 before
    * anything is read. `private, no-cache`: the browser keeps it and asks again each time, never a shared cache.
    */
   async function keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>, kept?: KeptBy) {
     const key = `json:${person}:${read.url}`;
     // What the read says it shows, unless the server keeps it by a rule of its own (the sidebar's).
-    const by = kept ?? { areas: parseAreas(read.areas.join(",")) };
+    const by = kept ?? keptByFacts(parseFacts(read.facts));
     const headers = { "Cache-Control": "private, no-cache" };
     const held = cache.tagOf(key, by);
     if (held && request.headers["if-none-match"] === held) return send(response, 304, "", { ...headers, ETag: held }, "application/json");
@@ -788,7 +787,7 @@ export function createApp(options: AppOptions) {
   function healthJson(request: IncomingMessage, response: ServerResponse, session: Session, url: URL): Promise<void> | null {
     const path = url.pathname;
     const kept = { areas: [] as Area[], maxMs: Math.min(HEALTH_KEPT_MS, options.keptMs ?? KEPT_MS) };
-    const by = (read: Read) => ({ ...kept, areas: parseAreas(read.areas.join(",")) });
+    const by = (read: Read): KeptBy => ({ ...kept, ...keptByFacts(parseFacts(read.facts)) });
     const person = personFor(config, session);
     // The owner's lines carry the keys' presses, so the owner's answer is kept apart from everyone else's.
     if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
@@ -977,8 +976,8 @@ export function createApp(options: AppOptions) {
       // Outside the page's meter: the page counts only what it waited (below), and the read may outlive it.
       reading = detached(() => commentsOf(number, total)).finally(() => {
         commentsReading.delete(number);
-        // A pull request's page listens to "pulls", not "talk" (changes.ts).
-        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number);
+        // A pull request's page listens to "pulls", not "talk" (changes.ts). Comments are on no list: the item's own fact alone.
+        if (commentsOwed.delete(number)) announce(live, isPull ? ["pulls"] : ["talk"], number, []);
       });
       commentsReading.set(number, reading);
     }
@@ -1150,9 +1149,9 @@ export function createApp(options: AppOptions) {
 
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
   const fixesWithPresses = async (pulls: Parameters<typeof fixViews>[1], at: Date) => {
-    // Only a pull request that needs a job has a Fix button to put a status in place of.
-    const needing = pulls.filter((pull) => jobOf(pull) !== null);
-    return fixViews(db, pulls, at, needing.length ? await pressesOn(db, needing.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
+    // Every open one: a fix's chip stays after its push has cleared what needed it, saying Pushed until its start ends.
+    const open = pulls.filter((pull) => pull.state === "open");
+    return fixViews(db, pulls, at, open.length ? await pressesOn(db, open.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
   };
   /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
@@ -1359,11 +1358,13 @@ export function createApp(options: AppOptions) {
       if (!(await writing()).can) return redirect(response, issuesHref({}));
       return newIssue(response, session, 200);
     }
-    if (path === "/pulls") {
-      const board = await pullBoard(db, moment);
-      // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).
-      const fixes = await fixesWithPresses(board.open.map(fixPullOf), moment);
-      return send(response, 200, pullsPage(session, board, moment, fixes));
+    if (path === PULLS_READ.url) {
+      // The same for everyone: the Fix button is anyone's to press (#7052), so it is kept once for them all.
+      return keptJson(response.req, response, PULLS_READ, "anyone", async (): Promise<PullsData> => {
+        const board = await pullBoard(db, moment);
+        // Which open pull requests draw "Fix conflicts" or "Fix checks", which are being fixed, and what came of a press (#7182).
+        return pullsData(board, moment, await fixesWithPresses(board.open.map(fixPullOf), moment));
+      });
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);

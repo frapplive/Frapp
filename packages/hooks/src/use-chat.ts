@@ -1004,6 +1004,8 @@ export function useRequestChatUploadUrl() {
         content_type: string;
         size_bytes?: number;
         with_preview?: boolean;
+        /** A video's length in whole seconds; required for one (#3478). */
+        duration_seconds?: number;
       };
     }) => {
       const { data, error } = await client.POST(
@@ -1033,6 +1035,8 @@ export interface MessageAttachment {
    * `download_url` full screen. Null or absent: draw `download_url`.
    */
   preview_url?: string | null;
+  /** A video's length in whole seconds, as its sender declared it (#3478). */
+  duration_seconds?: number | null;
 }
 
 /**

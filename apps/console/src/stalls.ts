@@ -126,7 +126,8 @@ export async function stallCandidates(db: Db, now: Date = new Date()): Promise<S
       [numbers],
     ),
     db.query<{ issue: number; id: string | number }>("select issue, id from console.agent_plans where issue = any($1::int[]) and state = 'waiting'", [numbers]),
-    db.query<{ issue: number }>("select distinct issue from console.agent_cards where issue = any($1::int[]) and state = 'open'", [numbers]),
+    // An `ask` card whose agent carries on meanwhile waits on nobody: that agent can still stall (#6887).
+    db.query<{ issue: number }>("select distinct issue from console.agent_cards where issue = any($1::int[]) and state = 'open' and (plan_id is not null or not carry_on)", [numbers]),
     // A limit with no reset time holds nothing (facts.ts `outOfUsage`).
     db.query<{ github_id: string | number; label: string; hit_at: Date | string; until: Date | string; by_agent: boolean }>(
       "select github_id, label, hit_at, until, by_agent from console.account_limits where until is not null",

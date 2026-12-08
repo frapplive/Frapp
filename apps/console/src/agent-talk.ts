@@ -23,6 +23,7 @@ import { notStartable, type AnyKind } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
+import { answersWaiting, takeAnswers } from "./card-answers.js";
 import { SESSION_ID, sessionKey } from "./session-key.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
@@ -335,34 +336,43 @@ export const handed = (message: Message, most = TEXT_MOST) => ({
  * What rides along on a tool's answer, for the session that called: nothing
  * when nothing is unread; a count and the newest few, cut short, on an
  * ordinary call; and all of it, marked handed, on `check_in`. `read_inbox`
- * answers for itself.
+ * answers for itself. The answers people gave to this session's `ask` cards
+ * (#6887) ride the same way: handed in full on `check_in`, counted on any
+ * other call.
  */
 export async function inboxFor(db: Db, sessionId: string, tool: string, now = new Date()): Promise<Record<string, unknown> | null> {
   if (tool === "read_inbox") return null;
   if (tool === "check_in") {
-    const { messages, left } = await takeInbox(db, sessionId, now);
-    if (messages.length === 0) return null;
+    // One transaction: if either fails, neither is marked handed, so nothing is marked and then dropped with the inbox block.
+    const { messages, left, answers } = await db.transaction(async (tx) => ({ ...(await takeInbox(tx, sessionId, now)), answers: await takeAnswers(tx, sessionId, now) }));
+    if (messages.length === 0 && answers.length === 0) return null;
     return {
       console_inbox: {
-        weigh: WEIGH,
-        handed_over: messages.length,
-        ...(left > 0 ? { still_unread: left, read_with: "read_inbox" } : {}),
-        answer_with: 'send_message with "reply_to" set to a message\'s id',
-        messages: messages.map((message) => handed(message)),
+        ...(messages.length > 0
+          ? {
+              weigh: WEIGH,
+              handed_over: messages.length,
+              ...(left > 0 ? { still_unread: left, read_with: "read_inbox" } : {}),
+              answer_with: 'send_message with "reply_to" set to a message\'s id',
+              messages: messages.map((message) => handed(message)),
+            }
+          : {}),
+        ...(answers.length > 0 ? { answered_cards: answers, answered_cards_mean: ANSWERS_MEAN } : {}),
       },
     };
   }
-  const { total, messages } = await peek(db, sessionId, PEEK_MOST);
-  if (total === 0) return null;
+  const [{ total, messages }, waitingAnswers] = await Promise.all([peek(db, sessionId, PEEK_MOST), answersWaiting(db, sessionId)]);
+  if (total === 0 && waitingAnswers === 0) return null;
   return {
     console_inbox: {
-      weigh: WEIGH,
-      unread: total,
-      read_with: "read_inbox",
-      newest: messages.map((message) => handed(message, PEEK_TEXT)),
+      ...(total > 0 ? { weigh: WEIGH, unread: total, read_with: "read_inbox", newest: messages.map((message) => handed(message, PEEK_TEXT)) } : {}),
+      ...(waitingAnswers > 0 ? { answered_cards: waitingAnswers, answers_with: "check_in, or get_card with the card's number" } : {}),
     },
   };
 }
+
+/** What an answer to an `ask` card is, said beside it: the person you act for answered your own question. */
+const ANSWERS_MEAN = "A person answered a question you asked with ask: go on with the option they picked, or what they wrote. If you carried on with another, undo it.";
 
 /** The messages to and from one session, newest first, each with when the session was handed it. */
 export async function conversation(db: Db, sessionId: string, limit = 50): Promise<Message[]> {

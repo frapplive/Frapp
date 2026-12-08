@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-import { LIVE_AREAS } from "./routes.js";
+import { LIVE_FACTS } from "./routes.js";
 
 /** What of `EventSource` the hook needs, so a spec can stand in for it. */
 export interface LiveSource {
@@ -17,10 +17,11 @@ export const RETRY_MS = { first: 1_000, most: 30_000 };
 
 /**
  * Listens to the console's stream of changes (src/http/live-http.ts) and
- * marks stale only the queries tagged with an area that changed, so only
- * those refetch. Today the stream names areas; step 12 of #7174 swaps them
- * for the names of facts, and only the tag changes here. Nothing is replayed
- * after a drop, so a stream that comes back refetches everything once.
+ * marks stale only the queries that name a fact that changed (web/routes.ts
+ * `Read.facts`): a list ("issues") or one item (`issue:7`), so a comment on
+ * #7 refetches #7's own reads and no list (#7186). Never a whole page.
+ * Nothing is replayed after a drop, so a stream that comes back refetches
+ * everything once.
  *
  * A browser reconnects a stream that drops, but gives it up for good when
  * the answer is not a stream (a 503 while the console holds as many as it
@@ -35,17 +36,17 @@ export function listen(client: QueryClient, source: (url: string) => LiveSource 
   let dropped = false;
   let stopped = false;
   const connect = () => {
-    const mine = source(`/live?areas=${LIVE_AREAS.join(",")}`);
+    const mine = source(`/live?facts=${LIVE_FACTS.join(",")}`);
     stream = mine;
     mine.addEventListener("changed", (event) => {
-      let areas: unknown;
+      let facts: unknown;
       try {
-        areas = (JSON.parse(event.data) as { areas?: unknown }).areas;
+        facts = (JSON.parse(event.data) as { facts?: unknown }).facts;
       } catch {
         return;
       }
-      if (!Array.isArray(areas)) return;
-      void client.invalidateQueries({ predicate: (query) => ((query.meta?.areas as readonly string[] | undefined) ?? []).some((area) => areas.includes(area)) });
+      if (!Array.isArray(facts)) return;
+      void client.invalidateQueries({ predicate: (query) => ((query.meta?.facts as readonly string[] | undefined) ?? []).some((fact) => facts.includes(fact)) });
     });
     mine.addEventListener("error", () => {
       dropped = true;

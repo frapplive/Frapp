@@ -12,11 +12,16 @@
 /** The element the shell page holds for the app (src/http/app-shell.ts writes it, main.tsx mounts into it). */
 export const APP_ROOT_ID = "app";
 
-/** One JSON read: its cache key, its address, and the live areas (src/changes.ts) that make it stale. */
+/**
+ * One JSON read: its cache key, its address, and the facts (src/changes.ts
+ * `Fact`) whose change makes it stale: the lists it shows ("issues"), and
+ * the one issue it is about when it is (`issue:N`). A comment names only its
+ * issue, so a list read is not refetched for one (#7186).
+ */
 export interface Read {
   key: readonly string[];
   url: string;
-  areas: readonly string[];
+  facts: readonly string[];
 }
 
 /** The state symbols the server draws with (src/http/pages.ts `Symbol`), as the browser's kit names them. */
@@ -105,7 +110,7 @@ export interface QueueData {
 }
 
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
-export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
+export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, facts: ["agents", "plans", "pulls", "issues"] };
 
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
@@ -285,7 +290,7 @@ export function speedRead(search: URLSearchParams): Read {
   const source = speedSource(search.get("source"));
   const env = speedEnv(search.get("env"));
   const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams({ source, env });
-  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, areas: ["health"] };
+  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, facts: ["health"] };
 }
 
 /** What an error's row ends with: the issue that holds it, the press that files it, or why it cannot be filed from here. */
@@ -318,7 +323,7 @@ export type ErrorFiled = { href: string } | { problem: string };
 /** Errors' read: the first few, or all of them with `?errors=all`. */
 export function errorsRead(search: URLSearchParams): Read {
   const all = search.get("errors") === "all";
-  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, areas: ["errors"] };
+  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, facts: ["errors"] };
 }
 
 /** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran. */
@@ -337,12 +342,12 @@ export interface DeploysData {
   unread: string | null;
 }
 
-export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, areas: ["health"] };
+export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, facts: ["health"] };
 
 /** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
-export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
-export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, areas: ["health"] };
-export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, areas: ["agents", "plans"] };
+export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, facts: ["health", "errors", "issues", "agents"] };
+export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, facts: ["health"] };
+export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, facts: ["agents", "plans"] };
 
 /** The Inbox's address (#7180), and its page of answered cards. Each read is the same address with `.json`. */
 export const INBOX_PATH = "/inbox";
@@ -370,6 +375,8 @@ export interface InboxCard {
   reason: string;
   /** Said when a build of it never checked in and the plan waits again (#7087); null otherwise. */
   returned: string | null;
+  /** Said on an `ask` card whose agent carries on with the recommended answer until a person picks (#6887); null otherwise. */
+  carryOn: string | null;
   pull: { number: number; href: string; added: number | null; removed: number | null } | null;
   changes: readonly { what: string; now: ChangeSide; after: ChangeSide }[];
   youWillSee: readonly string[];
@@ -415,8 +422,8 @@ export interface AnsweredData {
 export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
 
 /** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
-export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, areas: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
-export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, areas: ["cards"] };
+export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, facts: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
+export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, facts: ["cards"] };
 
 /** The Metrics page's address (#7185). Its read is the same address with `.json`. */
 export const METRICS_PATH = "/metrics";
@@ -483,8 +490,79 @@ export function metricsRead(search: URLSearchParams): Read {
   const account = (search.get("account") ?? "").trim().slice(0, 100);
   const query = new URLSearchParams({ days: String(days) });
   if (account) query.set("account", account);
-  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
+  return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, facts: ["journeys", "agents"] };
 }
+
+/** The Pull requests page's address (#7182). Its read is the same address with `.json`; its tabs are `?tab=`. */
+export const PULLS_PATH = "/pulls";
+
+/** Its tabs, in order, as `?tab=` names them. Ready to merge is the default and is left out of the address. */
+export const PULL_TABS = ["ready", "merge_queue", "needs_fix", "open"] as const;
+export type PullTab = (typeof PULL_TABS)[number];
+export const pullTab = (asked: string | null): PullTab => PULL_TABS.find((tab) => tab === asked) ?? "ready";
+export const pullsHref = (tab: PullTab): string => (tab === "ready" ? PULLS_PATH : `${PULLS_PATH}?tab=${tab}`);
+
+/** What came of a press, as part 1 of #7182 says it (src/facts.ts `PressNow`): the chip that takes the button's place. */
+export interface PressChip {
+  words: string;
+  symbol: StatusSymbol;
+  /** Its Queue row or its agent's page. */
+  href: string | null;
+  /** True while its row or start is still open: the button stays hidden. */
+  open: boolean;
+}
+
+/** A Fix button: its words, and the job a press asks for. */
+export interface FixPress {
+  label: string;
+  job: string;
+}
+
+/**
+ * What a Needs a fix row ends with: the button, the chip a press left (with the button back beside it once the fix has
+ * ended, `again`), or nothing. Work someone else is doing is said in the row's Review column instead.
+ */
+export type PullFix = { kind: "button"; press: FixPress } | { kind: "press"; chip: PressChip; again: FixPress | null } | null;
+
+/** One open pull request's row. Every word is the server's. */
+export interface PullsRow {
+  number: number;
+  title: string;
+  /** Its page in the console (still a server page). */
+  href: string;
+  /** The pull request on github.com. */
+  githubHref: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Why it is not ready (or what is being done about it), for the line under the title on a phone; null when nothing is said. */
+  why: string | null;
+  checks: { words: string; tone: "" | "bad" | "fa" };
+  review: { words: string; tone: "" | "bad" | "fa" };
+  changes: { added: string; removed: string } | null;
+  askedBy: string;
+  changed: string;
+  fix: PullFix;
+}
+
+/** `GET /pulls.json`: every open pull request, in the four tabs (src/work.ts `pullGroups`). */
+export interface PullsData {
+  /** False until GitHub has been copied: the page says so and links to Health. */
+  copied: boolean;
+  /** "Copied from GitHub 3m ago", or that it never was. */
+  synced: string;
+  /** The repository's pull requests on github.com. */
+  githubHref: string;
+  tabs: readonly { tab: PullTab; label: string; count: number; empty: string; rows: readonly PullsRow[] }[];
+}
+
+/**
+ * What a Fix press tells a React page: the chip in the button's place (Pull requests), its Queue row (the Roadmap's Stuck
+ * list lands there, as a start does), or why nothing was started.
+ */
+export type FixAnswer = { press: PressChip | null; already: boolean; href: string } | { problem: string };
+
+/** The Pull requests read: a pull request changes a row; an agent or a queue row moves a press's chip. */
+export const PULLS_READ: Read = { key: ["pulls"], url: `${PULLS_PATH}.json`, facts: ["pulls", "agents", "plans"] };
 
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
@@ -543,7 +621,7 @@ export function issuesRead(search: URLSearchParams): Read {
     key: ["roadmap", "issues", text],
     url: `${ROADMAP_PATH}/issues.json${text ? `?${text}` : ""}`,
     // What a row shows: the copy's issues and pull requests, who is on one (an agent's claim), and what is stuck.
-    areas: ["issues", "pulls", "agents", "stalls"],
+    facts: ["issues", "pulls", "agents", "stalls"],
   };
 }
 
@@ -565,7 +643,7 @@ export function epicsRead(search: URLSearchParams): Read {
   if (stuck) query.set("stuck", "1");
   if (epic !== null) query.set("epic", String(epic));
   const text = query.toString();
-  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, areas: ["issues", "pulls", "agents", "plans", "stalls"] };
+  return { key: ["roadmap", all ? "all" : "", stuck ? "stuck" : "", epic === null ? "" : String(epic)], url: `${ROADMAP_PATH}.json${text ? `?${text}` : ""}`, facts: ["issues", "pulls", "agents", "plans", "stalls"] };
 }
 
 /** What an epic's Next row offers: the one thing to do next on it, with every word it says. */
@@ -755,11 +833,11 @@ export function findHref(text: string, kind: FindKind = "all"): string {
 export function findRead(search: URLSearchParams): Read {
   const text = (search.get("q") ?? "").trim();
   const kind = findKind(search.get("kind"));
-  return { key: ["find", text, kind], url: `/find.json?${new URLSearchParams({ q: text, kind })}`, areas: ["issues", "pulls"] };
+  return { key: ["find", text, kind], url: `/find.json?${new URLSearchParams({ q: text, kind })}`, facts: ["issues", "pulls"] };
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -767,7 +845,7 @@ export interface MovedRoute {
 }
 
 /** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
-export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", areas: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
+export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", facts: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
 
 export const ROUTES: readonly MovedRoute[] = [
   {
@@ -806,6 +884,7 @@ export const ROUTES: readonly MovedRoute[] = [
     path: ROADMAP_PATH,
     read: roadmapRead,
   },
+  { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
 ];
 
 const matches = (pattern: string, path: string) => {
@@ -817,5 +896,5 @@ const matches = (pattern: string, path: string) => {
 /** The moved page at a path, or null when the path is still the server's. */
 export const movedRoute = (path: string): MovedRoute | null => ROUTES.find((route) => matches(route.path, path)) ?? null;
 
-/** Every area a React page can listen to: what the browser asks the live stream for. */
-export const LIVE_AREAS: readonly string[] = [...new Set([...SHELL_READ.areas, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).areas)])];
+/** Every list a React page can listen to: what the browser asks the live stream for. Each item's change is sent without asking (src/http/live-http.ts). */
+export const LIVE_FACTS: readonly string[] = [...new Set([...SHELL_READ.facts, ...ROUTES.flatMap((route) => route.read(new URLSearchParams()).facts)])];

@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { InboxData } from "../web/routes.js";
+import type { InboxData, PullsData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -516,11 +516,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report_gap", "list_starts", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report_gap", "list_starts", "ask", "get_card", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }
@@ -678,11 +678,19 @@ describe("the tools", () => {
     expect(pulls.needs_fix).toMatchObject([
       { number: 41, merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
     ]);
-    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge.
-    expect(pulls.open).toMatchObject([{ number: 43, merging: null }]);
-    // A draft has its facts and no verdict.
-    expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
-    expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");
+    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge. A draft comes last
+    // in Open, as on the Pull requests page (#7182), marked a draft, with its facts and no verdict.
+    expect(pulls.open).toMatchObject([{ number: 43, merging: null }, { number: 42, draft: true, merging: { checks: { passed: 30 } } }]);
+    expect(pulls.open?.[0]).not.toHaveProperty("draft");
+    expect(pulls.open?.[1]?.merging).not.toHaveProperty("state");
+    expect(pulls).not.toHaveProperty("drafts");
+    // The Pull requests page groups the same board the same way: its tabs are these groups (#7182, work.ts `pullGroups`).
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = (await (await browser.get("/pulls.json")).json()) as PullsData;
+    expect(page.tabs.map((tab) => tab.rows.map((row) => row.number))).toEqual(
+      (["ready_to_merge", "merge_queue", "needs_fix", "open"] as const).map((group) => (pulls[group] ?? []).map((row) => row.number)),
+    );
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
     await db.query("update console.github_pulls set in_queue = true where number = 40");
@@ -1493,6 +1501,29 @@ describe("pages that update by themselves", () => {
     await other.live.close();
   });
 
+  it("names the facts a write changed to a React page's stream: a comment's item and its lists but not Agents, a state's every list (#7186)", async () => {
+    await console_([issue(6)]);
+    const { client } = await connected();
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const facts = await listen((running as Running).origin, browser, "/live?facts=issues,agents,nonsense");
+    const { live: areas } = await stream("issues");
+    await facts.drop();
+    await areas.drop();
+    await call(client, "add_comment", { number: 6, text: "A comment." });
+    // A comment moves its row in the issues list but nothing Agents shows: the React pages hear that list and the item.
+    expect((await facts.next("changed"))?.data).toEqual({ facts: ["issues", "issue:6"] });
+    expect((await areas.next("changed"))?.data).toEqual({ areas: ["issues"], issue: 6 });
+    await call(client, "set_priority", { number: 6, priority: "P1" });
+    // A priority changes Agents' words too: every list it names, then the item.
+    expect((await facts.next("changed"))?.data).toEqual({ facts: ["issues", "agents", "issue:6"] });
+    // A change the page lists nothing of, on no item, is not sent.
+    await call(client, "add_lesson", { what_happened: "Something happened here.", do_next: "Do this next time instead.", area: "dx" });
+    expect(await facts.next("changed", 300)).toBeNull();
+    await facts.close();
+    await areas.close();
+  });
+
   it("tells a page of a person's change made from another tab, and of a new agent session", async () => {
     await console_([issue(6)]);
     const { live } = await stream("agents");
@@ -1548,7 +1579,8 @@ describe("pages that update by themselves", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
-    expect(await (await browser.get("/pulls")).text()).toContain('data-live-areas="issues,pulls,agents,cards,gaps,stalls,talk"');
+    // Issues' list and Pull requests are React pages (#7181, #7182); an issue's own page is still the server's.
+    expect(await (await browser.get("/issues/6")).text()).toContain('<main class="pane" data-live-areas="');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });

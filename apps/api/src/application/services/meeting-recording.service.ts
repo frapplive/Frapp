@@ -47,6 +47,7 @@ import { SystemPermissions } from '#domain/constants/permissions';
 import { aiCatalogEntry } from '#domain/constants/ai-model-catalog';
 import { meetingRetentionCutoff } from '#domain/constants/meeting-retention';
 import { MeetingService } from './meeting.service';
+import { uploadTokenOf } from './chapter-upload';
 import { assertMeetingDraftable } from './meeting-draft.service';
 import { AiRunService } from './ai-run.service';
 import {
@@ -1069,13 +1070,6 @@ export class MeetingRecordingService implements AiRunHandler, OnModuleInit {
       ...base,
     };
   }
-}
-
-/** The token a signed upload link carries; the link itself is not passed on. */
-function uploadTokenOf(signedUrl: string): string {
-  const token = new URL(signedUrl).searchParams.get('token');
-  if (!token) throw new Error('Signed upload link carries no token');
-  return token;
 }
 
 /** At most `limit` characters, cut at the end of a line so no turn is halved. */

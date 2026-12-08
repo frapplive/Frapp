@@ -30,6 +30,7 @@ report whose message was hard-deleted, which can no longer be re-synced and keep
 text. A report also keeps the reported message's attachments, the stored files themselves
 rather than a copy, even after the sender deletes the message, until it resolves and releases
 them (#2481; the rules are in [`chat/README.md`](chat/README.md#report) § Report).
+A video in chat (#3478) is one more attachment and is kept, held and deleted exactly as a photo is, its first-frame image with it.
 Account deletion does not purge chat attachments, so this changes nothing about what deletion
 reaches; it bounds how long a deleted message's files outlive it: until the reports on it are
 resolved and their files released (a release that doesn't finish at resolution is retried hourly).

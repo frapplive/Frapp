@@ -1316,10 +1316,12 @@ After any rollback event:
   ) x
   WHERE m.id = x.message_id;
 
-  -- `attachment_photos` (#3879) describes the same rows, so it goes too.
+  -- `attachment_photos` (#3879) and `attachment_videos` (#3478) describe the
+  -- same rows, so they go too.
   UPDATE chat_messages
-  SET metadata = metadata - 'attachment_count' - 'attachment_photos'
-  WHERE metadata ? 'attachment_count' OR metadata ? 'attachment_photos';
+  SET metadata = metadata - 'attachment_count' - 'attachment_photos' - 'attachment_videos'
+  WHERE metadata ? 'attachment_count' OR metadata ? 'attachment_photos'
+     OR metadata ? 'attachment_videos';
   ```
   Rows written *after* the migration are also restored by this — they were never
   in the sigil format, but the pre-change composer produced exactly that format,

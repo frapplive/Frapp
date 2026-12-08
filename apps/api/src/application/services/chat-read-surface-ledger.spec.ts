@@ -1029,6 +1029,10 @@ const BUCKET_WRITERS = new Set([
   '20261113040005_task_photos.sql',
   // Creates the private `photos` bucket for album uploads (#6263); never `chat`.
   '20261129223009_photo_albums.sql',
+  // `chat` itself (#3478): its `allowed_mime_types` gains three video types
+  // and its `file_size_limit` goes to 100 MB. An `update` that does not name
+  // `public`, so the bucket stays private.
+  '20261208092804_chat_video.sql',
 ]);
 
 // ── Readers ──────────────────────────────────────────────────────────────

@@ -365,11 +365,11 @@ describe("the Queue page", () => {
   it("reads the line again when a plan or an agent changes, with no reload", async () => {
     const { asked, stream, reads } = await opened();
     reads["/queue.json"] = { ...QUEUE, line: [waiting(13, 8)] };
-    act(() => stream.send("changed", { areas: ["plans"] }));
+    act(() => stream.send("changed", { facts: ["plans"] }));
     await waitFor(() => expect(order()).toEqual([13]));
     expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2);
     // What the Queue does not show changes nothing here.
-    act(() => stream.send("changed", { areas: ["playbook"] }));
+    act(() => stream.send("changed", { facts: ["playbook"] }));
     expect(asked.filter((one) => one === "/queue.json")).toHaveLength(2);
   });
 

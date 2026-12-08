@@ -75,8 +75,9 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     make: (found) => {
       const app = createGithubApp({ secrets: found, repository: REPOSITORY });
       // What the copy stores reaches the open pages that show it (changes.ts).
-      const changed = ({ items }: { items: boolean }) => {
-        announce(live, areasForCopy(items));
+      const changed = ({ items, numbers }: { items: boolean; numbers?: readonly number[] }) => {
+        // The items a delivery read again are named too, so a read of one alone is dropped (#7186).
+        announce(live, areasForCopy(items), numbers ?? null);
         // A pull request that merged may have left its issue open, and the pull requests it included open.
         if (items) {
           void closeMerged();

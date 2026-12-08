@@ -183,12 +183,12 @@ describe("saved state", () => {
     expect(await saved.stuckSettled()).toBe(true);
     // A change heard makes the rows untrusted until the refresh it starts has landed: a reader meanwhile works it out itself.
     await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 402");
-    saved.heard({ areas: ["pulls"] });
+    saved.heard({ areas: ["pulls"], facts: ["pulls"] });
     expect(await saved.settled()).toBe(false);
     await expect.poll(() => saved.settled()).toBe(true);
     expect(await readyToMergeSaved(db)).toBe(2);
     // An agent's change is written a few seconds later, not at once; the rows are untrusted until then too.
-    saved.heard({ areas: ["agents"] });
+    saved.heard({ areas: ["agents"], facts: ["agents"] });
     expect(await saved.settled()).toBe(false);
     // A refresh that fails leaves the rows untrusted, so the sidebar counts from the board instead, and says so in the log.
     await db.exec("alter table console.item_now rename to item_now_gone");
