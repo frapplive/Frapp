@@ -529,8 +529,9 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
 in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3C3 Resources
-(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your Settings
+(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005) and 3A7 its Take / Edit
+attendance (`/x/attendance`, #7006), 3C3 Resources (`/x/resources`, #7295, a folder pushed as
+`/x/resources?folder=<key>`), and 3F1 (#6456) your Settings
 and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at `/x/settings-page?page=<id>`);
 every other page (the other places behind the chapter's page,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
@@ -596,7 +597,8 @@ Known limits until Stage 1:
   `new` on `/messages` (the pilot's step 2c: New message is written in the new Messages, and stays in
   the address while it is, so Back closes it), `event` and `excuse` on `/events` since 3A6 (#7005: an
   event's page and its Ask to be excused), and `day` on `/events` since 2026-12-08 (#7002: the new
-  Calendar lands on that day in Schedule); the hours, an edit and a new event stay on today's page.
+  Calendar lands on that day in Schedule), and `attend` on `/events` since 3A7 (#7006: Take / Edit
+  attendance over the event's page); the hours, an edit and a new event stay on today's page.
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder); a file, its
   Who can see, the Minutes filter, a panel and a new upload stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the

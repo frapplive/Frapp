@@ -71,6 +71,8 @@ function useRovingKeys<T extends string>(
   options: readonly SegmentOption<T>[],
   value: T | null,
   onChange: (value: T) => void,
+  /** Arrows only move the focus; Space or Enter picks (a clearable choice). */
+  moveOnly = false,
 ) {
   const refs = useRef(new Map<T, HTMLButtonElement>());
   const onKeyDown = (event: KeyboardEvent) => {
@@ -98,7 +100,7 @@ function useRovingKeys<T extends string>(
             : undefined;
     if (!next) return;
     event.preventDefault();
-    onChange(next.value);
+    if (!moveOnly) onChange(next.value);
     refs.current.get(next.value)?.focus();
   };
   const refFor = (key: T) => (node: HTMLButtonElement | null) => {
@@ -116,6 +118,7 @@ function Segments<T extends string>({
   label,
   size,
   stretch,
+  clearable = false,
   className,
 }: {
   role: "tablist" | "radiogroup";
@@ -126,9 +129,16 @@ function Segments<T extends string>({
   size: SegmentSize;
   /** Share the width of what holds it, instead of sizing to its words. */
   stretch: boolean;
+  /** A press on the held answer clears it, so arrows only move the focus. */
+  clearable?: boolean;
   className?: string;
 }) {
-  const { onKeyDown, refFor } = useRovingKeys(options, value, onChange);
+  const { onKeyDown, refFor } = useRovingKeys(
+    options,
+    value,
+    onChange,
+    clearable,
+  );
   // With nothing held yet, the first usable segment takes the tab stop.
   const tabStop =
     value ?? options.find((option) => !option.disabled)?.value ?? null;
@@ -238,6 +248,7 @@ export function Choice<T extends string>({
   onChange,
   label,
   size = "small",
+  clearable = false,
   className,
 }: {
   options: readonly SegmentOption<T>[];
@@ -247,6 +258,13 @@ export function Choice<T extends string>({
   /** What is being answered, for a screen reader: "Proof". */
   label: string;
   size?: SegmentSize;
+  /**
+   * A press on the held answer takes it back (attendance's Here, Late,
+   * Excused), so the arrow keys only move the focus and Space or Enter
+   * picks: an arrow that picked would write, or clear, each answer it
+   * passed. The phone's `Choice` takes the same prop.
+   */
+  clearable?: boolean;
   className?: string;
 }) {
   return (
@@ -258,6 +276,7 @@ export function Choice<T extends string>({
       label={label}
       size={size}
       stretch={false}
+      clearable={clearable}
       className={className}
     />
   );

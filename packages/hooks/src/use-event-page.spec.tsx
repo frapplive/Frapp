@@ -15,6 +15,7 @@ const state = vi.hoisted(() => ({
   roster: { data: undefined, isError: false } as Record<string, unknown>,
   excuses: undefined as unknown,
   members: { data: [] as unknown[], isError: false } as Record<string, unknown>,
+  classes: [] as unknown[],
   invitees: [] as unknown[] | null,
   permissions: [] as string[],
   now: 0,
@@ -47,6 +48,9 @@ vi.mock("./use-user", () => ({
 vi.mock("./use-members", () => ({
   useMemberDisplayNames: () => ({ nameFor: (id: string) => id }),
   useMembers: () => ({ ...query(undefined), ...state.members }),
+}));
+vi.mock("./use-pledge-classes", () => ({
+  usePledgeClasses: () => query(state.classes),
 }));
 vi.mock("./use-event-invitees", () => ({
   useEventInvitees: () => state.invitees,
@@ -106,6 +110,7 @@ beforeEach(() => {
   state.roster = { data: undefined, isError: false };
   state.excuses = [];
   state.members = { data: [], isError: false };
+  state.classes = [];
   state.invitees = [
     { user_id: "a", display_name: "Ann" },
     { user_id: "b", display_name: "Ben" },
@@ -132,6 +137,8 @@ describe("useEventPage", () => {
     expect(page.excuses).toBeNull();
     expect(page.canEdit).toBe(false);
     expect(page.live?.title).toBe("You are not marked here yet");
+    // No attendance button for anyone who doesn't take it (#7006).
+    expect(page.attendanceAction).toBeNull();
   });
 
   it("gives the organizer Who's coming before check-in opens", () => {
@@ -140,6 +147,8 @@ describe("useEventPage", () => {
     expect(state.enabled.roster).toBe(false);
     expect(page.people?.kind).toBe("invitees");
     expect(page.live).toBeNull();
+    // Nor before check-in opens.
+    expect(page.attendanceAction).toBeNull();
   });
 
   it("gives the organizer the roster and its counts once check-in opens", () => {
@@ -161,6 +170,46 @@ describe("useEventPage", () => {
     expect(page.people).toMatchObject({ kind: "roster", count: "4 required" });
     expect(page.live?.title).toBe("2 of 4 here");
     expect(page.live?.detail).toMatch(/· 1 excused$/);
+    expect(page.attendanceAction).toBe("Take attendance");
+  });
+
+  it("gives the organizer Edit attendance after it, beside who came", () => {
+    state.now = END.getTime() + 60 * 60_000;
+    state.event = event({ can_take_attendance: true });
+    state.roster = {
+      data: { rows: [rosterRow("a", "PRESENT"), rosterRow("b", "ABSENT")] },
+      isError: false,
+    };
+    const page = ready();
+    expect(page.phase).toBe("past");
+    expect(page.attendanceAction).toBe("Edit attendance");
+    expect(page.cameLine).toBe("1 of 2 came");
+  });
+
+  it("lists the organizer's People in the chapter's fraternal order (#6526)", () => {
+    state.now = DURING;
+    state.event = event({ can_take_attendance: true });
+    state.classes = [{ id: "c1" }];
+    state.members = {
+      data: [
+        { user_id: "a", pledge_class_id: "c1", order_number: 3 },
+        { user_id: "b", pledge_class_id: "c1", order_number: 1 },
+        { user_id: "c", pledge_class_id: "c1", order_number: 2 },
+      ],
+      isError: false,
+    };
+    state.roster = {
+      data: {
+        rows: [rosterRow("a", null), rosterRow("b", null), rosterRow("c", null)],
+      },
+      isError: false,
+    };
+    const page = ready();
+    expect(page.people?.rows.map((person) => person.userId)).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
   });
 
   it("reads the excuses only for whoever the server says decides them", () => {

@@ -153,7 +153,7 @@ export function useMarkAllHere() {
  * arrives without the server's own message. The server's message wins: it
  * says which organizer rule refused (no rights at all, or a points event).
  */
-const MARK_REFUSALS: Record<string, string> = {
+export const TAKE_ATTENDANCE_REFUSALS = {
   "attendance.organizer_only":
     "Only whoever made this event, or an officer who can edit events, takes its attendance.",
   "attendance.mark.not_open": "Attendance opens when check-in does.",
@@ -162,7 +162,7 @@ const MARK_REFUSALS: Record<string, string> = {
     "An officer who can edit events decides whether you are excused.",
   "attendance.mark.absent_by_officer":
     "An officer marked this member absent, so an officer who can edit events changes it.",
-};
+} as const satisfies Record<string, string>;
 
 /**
  * Words a screen shows when a Take attendance write is refused by one of the
@@ -171,6 +171,9 @@ const MARK_REFUSALS: Record<string, string> = {
  */
 export function takeAttendanceRefusal(error: unknown): string | null {
   const code = codeOf(error);
-  if (!code || !(code in MARK_REFUSALS)) return null;
-  return serverMessageOf(error) ?? MARK_REFUSALS[code]!;
+  if (!code || !(code in TAKE_ATTENDANCE_REFUSALS)) return null;
+  return (
+    serverMessageOf(error) ??
+    TAKE_ATTENDANCE_REFUSALS[code as keyof typeof TAKE_ATTENDANCE_REFUSALS]
+  );
 }
