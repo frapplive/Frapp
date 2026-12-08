@@ -25,10 +25,16 @@ import {
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import {
+  useCalendarTaskView,
+  type TaskViewScope,
+} from "@repo/hooks/calendar-task-view";
+import { CALENDAR_TASKS_VIEW } from "../tasks/task-paths";
 import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
+import { TasksView } from "./tasks-view";
 
 const VIEWS = [
   { value: "schedule", label: CALENDAR_WORDS.schedule },
@@ -63,7 +69,8 @@ function dayParam(value: string | null): string | undefined {
  * there). An event opens its new page (`?event=`, 3A6 #7005), and New
  * event today's form (3A9, #7008), drawn only for who
  * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
- * plan holds writes; Tasks is built in 3A5 (#7004).
+ * plan holds writes. Tasks (3A5, #7004) is its own view and its own reads
+ * (`TasksView`); `?view=tasks` opens on it.
  */
 export function CalendarPage() {
   const router = useRouter();
@@ -71,7 +78,14 @@ export function CalendarPage() {
   const page = shellPage(PLACE_PATHS.calendar);
   const now = new Date(useNow());
   const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
-  const [view, setView] = useState<CalendarViewKey>("schedule");
+  // `?view=tasks` (an old Activity or Tasks link, #7004) opens on Tasks.
+  const tasksAsked =
+    params.get(WEB_ADDRESS_PARAMS.events.view) === CALENDAR_TASKS_VIEW;
+  const [view, setView] = useState<CalendarViewKey>(
+    tasksAsked ? "tasks" : "schedule",
+  );
+  const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
+  const taskView = useCalendarTaskView(taskScope);
   const [month, setMonth] = useState(() => day ?? localIsoDate(now));
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const permissions = useMyPermissions();
@@ -90,7 +104,11 @@ export function CalendarPage() {
   }
 
   let body;
-  if (data.failed) {
+  if (view === "tasks") {
+    body = (
+      <TasksView view={taskView} scope={taskScope} onScope={setTaskScope} />
+    );
+  } else if (data.failed) {
     body = (
       <ErrorCard
         title={CALENDAR_WORDS.cantLoad}
@@ -115,7 +133,7 @@ export function CalendarPage() {
         onOverdue={() => setView("tasks")}
       />
     );
-  } else if (view === "month") {
+  } else {
     body = (
       <MonthView
         data={data}
@@ -127,8 +145,6 @@ export function CalendarPage() {
         onDay={() => setView("schedule")}
       />
     );
-  } else {
-    body = <EmptyLine>{CALENDAR_WORDS.tasksSoon}</EmptyLine>;
   }
 
   return (

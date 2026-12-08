@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { CircleCheck } from "lucide-react";
 import { taskMentionShown, useNowDate, useTaskMention } from "@repo/hooks";
-import { tasksTaskLink } from "@/lib/tasks/task-links";
+import { taskPagePath } from "../tasks/task-paths";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
 
@@ -57,7 +57,7 @@ export function TaskPill({ taskId }: { taskId: string }) {
   }
   return (
     <Link
-      href={tasksTaskLink(taskId)}
+      href={taskPagePath(taskId)}
       data-task-mention={taskId}
       className={cn(pillClass, FOCUS_CLASS)}
     >

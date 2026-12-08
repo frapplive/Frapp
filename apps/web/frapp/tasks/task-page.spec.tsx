@@ -1,0 +1,402 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { localIsoDate } from "@repo/formatting";
+import { TaskPage } from "./task-page";
+
+/**
+ * The task page in the new look (#7007; R3Task, R3Phones, R15Calendar):
+ * every state the boards draw, for the member it went to and the officer
+ * who gave it.
+ */
+
+// Thursday, December 3, at noon, from local parts.
+const NOW = new Date(2026, 11, 3, 12, 0);
+const day = (offset: number) =>
+  localIsoDate(new Date(2026, 11, 3 + offset, 12, 0));
+const at = (offset: number, hour: number) =>
+  new Date(2026, 11, 3 + offset, hour, 0).toISOString();
+
+const state = vi.hoisted(() => ({
+  task: undefined as unknown,
+  taskError: null as unknown,
+  tasks: [] as unknown[],
+  viewer: "me",
+  permissions: [] as string[],
+  push: vi.fn(),
+  update: vi.fn(() => Promise.resolve()),
+  confirm: vi.fn(),
+  reject: vi.fn(() => Promise.resolve()),
+  approve: vi.fn(),
+  decline: vi.fn(() => Promise.resolve()),
+  remove: vi.fn(),
+  del: vi.fn(),
+  release: vi.fn(),
+  upload: vi.fn(() => Promise.resolve(["proof/1.jpg"])),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
+  useTask: () => ({
+    data: state.task,
+    error: state.taskError,
+    isError: state.taskError !== null,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useTasks: () => ({ data: state.tasks }),
+  useUpdateTaskStatus: () => ({ mutateAsync: state.update, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useViewerUserId: () => state.viewer,
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) =>
+      ({ jordan: "Jordan Ellis", sam: "Sam Whitlock", officer: "Tess Vaughn" })[
+        id
+      ] ?? null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-meetings")>()),
+  useMeeting: (id: string | null) => ({
+    data: id ? { event_name: "Cabinet Meeting" } : undefined,
+  }),
+}));
+vi.mock("@repo/hooks/use-now", () => ({ useNow: () => NOW.getTime() }));
+vi.mock("@repo/hooks/task-photo-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/task-photo-upload")>()),
+  useUploadTaskPhotos: () => state.upload,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMemberDisplayNames: () => ({
+    nameFor: () => null,
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useTaskPhotoUrl: () => ({ data: undefined, isError: false }),
+  useConfirmTask: () => ({ mutate: state.confirm, isPending: false }),
+  useRejectTask: () => ({ mutateAsync: state.reject, isPending: false }),
+  useApproveTaskExtension: () => ({ mutate: state.approve, isPending: false }),
+  useDeclineTaskExtension: () => ({
+    mutateAsync: state.decline,
+    isPending: false,
+  }),
+  useRequestTaskExtension: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useRemoveFromTaskGroup: () => ({ mutate: state.remove, isPending: false }),
+  useDeleteTask: () => ({ mutate: state.del, isPending: false }),
+  useReleaseTask: () => ({ mutate: state.release, isPending: false }),
+}));
+
+function taskRead(extra: Record<string, unknown> = {}) {
+  return {
+    id: "t-1",
+    title: "Submit your spring housing form",
+    status: "TODO",
+    stored_status: "TODO",
+    due_date: day(3),
+    assignee_id: "me",
+    created_by: "officer",
+    created_at: at(-2, 9),
+    points_awarded: false,
+    point_reward: null,
+    proof_kind: "none",
+    ...extra,
+  };
+}
+
+beforeEach(() => {
+  state.task = taskRead();
+  state.taskError = null;
+  state.tasks = [];
+  state.viewer = "me";
+  state.permissions = [];
+  for (const mock of [
+    state.push,
+    state.update,
+    state.confirm,
+    state.reject,
+    state.approve,
+    state.decline,
+    state.remove,
+    state.del,
+    state.release,
+    state.upload,
+  ]) {
+    mock.mockClear();
+  }
+});
+
+afterEach(cleanup);
+
+function draw() {
+  return render(<TaskPage taskId="t-1" />);
+}
+
+describe("a member's task", () => {
+  it("draws its head: Task, the name, the due, and who gave it", () => {
+    state.task = taskRead({ meeting_id: "m-1", proof_kind: "link" });
+    draw();
+    expect(screen.getByText("Task")).toBeTruthy();
+    expect(
+      screen.getByRole("heading", {
+        level: 1,
+        name: "Submit your spring housing form",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText(/^Due /)).toBeTruthy();
+    expect(
+      screen.getByText(
+        "From Cabinet Meeting · Given by Tess Vaughn · A link is needed",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("keeps Mark done greyed until the link is in, then sends it with the link", async () => {
+    state.task = taskRead({ proof_kind: "link" });
+    draw();
+    const markDone = screen.getByRole("button", { name: "Mark done" });
+    expect(markDone.getAttribute("aria-describedby")).toBeTruthy();
+    await userEvent.click(markDone);
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Link" }),
+      "docs.example.com/form",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    // To do takes two moves: started, then done with its proof.
+    expect(state.update).toHaveBeenNthCalledWith(1, {
+      id: "t-1",
+      body: { status: "IN_PROGRESS" },
+    });
+    expect(state.update).toHaveBeenNthCalledWith(2, {
+      id: "t-1",
+      body: {
+        status: "COMPLETED",
+        proof_link: "https://docs.example.com/form",
+      },
+    });
+  });
+
+  it("draws no proof block on a task that asks for none", async () => {
+    state.task = taskRead({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+    });
+    draw();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Mark done" }));
+    expect(state.update).toHaveBeenCalledWith({
+      id: "t-1",
+      body: { status: "COMPLETED" },
+    });
+  });
+
+  it("puts why it came back at the top of a task sent back", () => {
+    state.task = taskRead({
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      sent_back_at: at(-1, 16),
+      sent_back_reason: "List the driving jobs too.",
+    });
+    draw();
+    const card = screen.getByRole("region", { name: "Sent back to you" });
+    expect(within(card).getByText("“List the driving jobs too.”")).toBeTruthy();
+    expect(
+      screen.getByRole("textbox", { name: "Reply to the officer" }),
+    ).toBeTruthy();
+  });
+
+  it("offers More time on a dated task of theirs, and Mark not done once handed in", () => {
+    state.task = taskRead({
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: at(0, 9),
+      completed_by: "me",
+      proof_kind: "photo",
+    });
+    draw();
+    expect(screen.getByText(/You marked it done today/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Mark not done" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Mark done" })).toBeNull();
+  });
+
+  it("offers More time while the task is open", () => {
+    draw();
+    expect(screen.getByRole("button", { name: "More time" })).toBeTruthy();
+  });
+
+  it("says a task that is gone is gone", () => {
+    state.task = undefined;
+    state.taskError = { status: 404 };
+    draw();
+    expect(screen.getByText(/This task isn't available/)).toBeTruthy();
+  });
+});
+
+describe("an officer's task given to many", () => {
+  const group = {
+    id: "g-1",
+    audience: "people",
+    target_id: null,
+    target_name: null,
+    total: 3,
+    done: 1,
+    confirmed: 0,
+  };
+  const copies = [
+    taskRead({
+      id: "t-1",
+      assignee_id: "jordan",
+      created_by: "me",
+      group_id: "g-1",
+      group,
+      status: "COMPLETED",
+      stored_status: "COMPLETED",
+      completed_at: at(0, 0),
+      completed_by: "jordan",
+      proof_kind: "photo",
+    }),
+    taskRead({
+      id: "t-2",
+      assignee_id: "sam",
+      created_by: "me",
+      group_id: "g-1",
+      group,
+      status: "IN_PROGRESS",
+      stored_status: "IN_PROGRESS",
+      extension: {
+        id: "x-1",
+        status: "pending",
+        reason: "Two exams this week",
+        to_due_date: day(6),
+        created_at: at(-1, 18),
+      },
+    }),
+    taskRead({
+      id: "t-3",
+      assignee_id: "officer",
+      created_by: "me",
+      group_id: "g-1",
+      group,
+    }),
+  ];
+
+  beforeEach(() => {
+    state.permissions = ["tasks:manage"];
+    state.task = copies[0];
+    state.tasks = copies;
+  });
+
+  it("lists the people with what waits on you, both answers side by side", () => {
+    draw();
+    expect(
+      screen.getByText("3 people · 1 done · 2 waiting on you"),
+    ).toBeTruthy();
+    const jordan = screen.getByRole("listitem", { current: true });
+    expect(within(jordan).getByText(/Marked it done today/)).toBeTruthy();
+    expect(
+      within(jordan).getByRole("button", { name: "Send back" }),
+    ).toBeTruthy();
+    expect(
+      within(jordan).getByRole("button", { name: "Confirm" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/Asked for until .*“Two exams this week”/),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Decline" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+
+  it("confirms, approves, and sends back with a reason", async () => {
+    state.confirm.mockImplementationOnce(
+      (_id: string, options: { onSettled: () => void }) => options.onSettled(),
+    );
+    state.approve.mockImplementationOnce(
+      (_body: unknown, options: { onSettled: () => void }) =>
+        options.onSettled(),
+    );
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.confirm).toHaveBeenCalledWith("t-1", expect.anything());
+    await userEvent.click(screen.getByRole("button", { name: "Approve" }));
+    expect(state.approve).toHaveBeenCalledWith(
+      { taskId: "t-2", requestId: "x-1" },
+      expect.anything(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Send back" }));
+    const dialog = screen.getByRole("dialog", { name: "Send it back" });
+    await userEvent.type(
+      within(dialog).getByRole("textbox"),
+      "The photo shows the wrong room",
+    );
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Send back" }),
+    );
+    expect(state.reject).toHaveBeenCalledWith({
+      id: "t-1",
+      body: { comment: "The photo shows the wrong room" },
+    });
+  });
+
+  it("declines more time with why", async () => {
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Decline" }));
+    const dialog = screen.getByRole("dialog", { name: "Decline more time" });
+    await userEvent.type(within(dialog).getByRole("textbox"), "It's Friday");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Decline" }),
+    );
+    expect(state.decline).toHaveBeenCalledWith({
+      taskId: "t-2",
+      requestId: "x-1",
+      reason: "It's Friday",
+    });
+  });
+
+  it("takes someone off the task from their row's menu, last and in red", async () => {
+    draw();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Sam Whitlock" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Take off this task" }),
+    );
+    const dialog = screen.getByRole("dialog", {
+      name: "Take Sam Whitlock off this task?",
+    });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Take off this task" }),
+    );
+    expect(state.remove).toHaveBeenCalledWith(
+      { id: "t-2", assigneeIds: ["sam"] },
+      expect.anything(),
+    );
+  });
+
+  it("opens another person's part from their row", async () => {
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "Sam Whitlock" }));
+    expect(state.push).toHaveBeenCalledWith("/events?task=t-2");
+  });
+
+  it("keeps a history of what happened", () => {
+    draw();
+    expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+    expect(screen.getByText(/^Assigned by you ·/)).toBeTruthy();
+    expect(screen.getByText(/^Marked done by Jordan Ellis ·/)).toBeTruthy();
+  });
+});

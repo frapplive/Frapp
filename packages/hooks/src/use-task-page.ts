@@ -316,8 +316,7 @@ export function useTaskPage(taskId: string): TaskPage {
   const read = useTask(taskId);
   const viewerId = useViewerUserId();
   const permissions = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const canManage = can("tasks:manage", permissions);
   const { nameFor } = useMemberDisplayNames();
   const task = useMemo(
@@ -405,8 +404,7 @@ export function useTaskPage(taskId: string): TaskPage {
     viewerId,
     canManage,
     mine,
-    due:
-      formatDueOn(task.dueAt ?? task.dueDay, now) ?? TASK_PAGE_WORDS.noDue,
+    due: formatDueOn(task.dueAt ?? task.dueDay, now) ?? TASK_PAGE_WORDS.noDue,
     dueUrgent:
       !task.isDone &&
       (task.isOverdue || (mine && task.fixedDeadline && !!task.dueDay)),
@@ -498,5 +496,10 @@ export function useTaskStatusMoves() {
       mutateAsync({ id: task.id, body: { status: "IN_PROGRESS" } }),
     [mutateAsync],
   );
-  return { markDone, start: toInProgress, reopen: toInProgress, pending: update.isPending };
+  return {
+    markDone,
+    start: toInProgress,
+    reopen: toInProgress,
+    pending: update.isPending,
+  };
 }

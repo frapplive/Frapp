@@ -98,9 +98,11 @@ export function TaskPage({ taskId }: { taskId: string }) {
         label: TASK_PAGE_WORDS.start,
         icon: <CirclePlay />,
         onSelect: () =>
-          void moves.start(task).catch((error: unknown) =>
-            toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
-          ),
+          void moves
+            .start(task)
+            .catch((error: unknown) =>
+              toast({ line: `${TASK_PAGE_WORDS.failed} ${errorCopy(error)}` }),
+            ),
       });
     }
     if (controls.release) {
@@ -285,7 +287,10 @@ function TaskPageBody({
             <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
           ) : null}
           {page.mine ? (
-            <MyMoves page={page} onAskMore={() => onOpen({ kind: "askMore" })} />
+            <MyMoves
+              page={page}
+              onAskMore={() => onOpen({ kind: "askMore" })}
+            />
           ) : null}
           {page.people ? (
             <People page={page} onOpen={onOpen} onPerson={onPerson} />

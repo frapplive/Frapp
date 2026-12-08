@@ -1,0 +1,455 @@
+"use client";
+
+import { useMemo } from "react";
+import { formatDueLabel } from "@repo/formatting";
+import { can, memberLabel, TASK_AUDIENCE_COPY } from "@repo/validation";
+import {
+  nextTapSequence,
+  TASK_NEEDS_CHANGES_LABEL,
+  TASK_STATUS_LABELS,
+} from "./task-card";
+import { openTaskLine, selectOpenTasks } from "./open-task-lines";
+import {
+  readTaskRows,
+  rowIsSentBack,
+  rowStatus,
+  taskScreenControls,
+  type TaskRowModel,
+} from "./task-page";
+import {
+  taskDueBucket,
+  TASK_DUE_BUCKET_LABELS,
+  type TaskDueBucket,
+} from "./task-views";
+import { personLine } from "./use-task-page";
+import { useMemberDisplayNames } from "./use-members";
+import { useNow } from "./use-now";
+import { useOpenTasks, type OpenTask } from "./use-open-tasks";
+import { useTasks } from "./use-tasks";
+import { useMyPermissions, useViewerUserId } from "./use-user";
+
+/**
+ * Calendar's Tasks view (cutover 3A5, #7004; boards R2Tasks, R2Given),
+ * worked out once for web (`apps/web/frapp/calendar/tasks-view.tsx`) and
+ * the phone (`apps/mobile/frapp/calendar/tasks-view.tsx`).
+ *
+ * The order (R2Tasks): for an officer, Waiting on you first (completions to
+ * confirm or send back, and asks for more time), then the sections, then Up
+ * for grabs last. Whose is the chip row: Mine, Given by you (an officer's),
+ * and Whole chapter. `GET /v1/tasks` gives everyone's tasks only to a
+ * `tasks:manage` holder, so under Whole chapter a member sees Up for grabs
+ * alone (Paul, 2026-12-06 on #7004: "Only Up for grabs"; no new endpoint).
+ *
+ * A row keeps at most one action (R3's rule): the tick on one's own task
+ * that needs no proof, Claim on Up for grabs. Everything else is on the
+ * task's page. A task given to many people is one row with their faces.
+ */
+
+export type TaskViewScope = "mine" | "given" | "chapter";
+
+export const TASK_VIEW_WORDS = {
+  scope: "Whose tasks",
+  mine: "Mine",
+  given: "Given by you",
+  chapter: "Whole chapter",
+  waitingOnYou: "Waiting on you",
+  openTitle: "Open",
+  handedIn: TASK_STATUS_LABELS.COMPLETED,
+  upForGrabs: TASK_AUDIENCE_COPY.upForGrabs,
+  nobodyClaimed: "Nobody has claimed these yet",
+  claim: "Claim",
+  claimed: "It's yours",
+  claimLost: "Someone claimed it first.",
+  showAll: (count: number) => `Show all ${count}`,
+  showFewer: "Show fewer",
+  tick: (title: string) => `Mark done: ${title}`,
+  open: (count: number) => `${count} open`,
+  overdue: (count: number) => `${count} overdue`,
+  people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
+  done: (count: number) => `${count} done`,
+  nothing: {
+    mine: "Nothing to do. Tasks given to you show here.",
+    given: "You haven't given out any tasks that are still open.",
+    chapter: "Nothing open in the chapter.",
+    memberChapter: "Nothing up for grabs right now.",
+  },
+  loading: "Loading tasks",
+  cantLoad: "Tasks couldn't load.",
+  failed: "Couldn't save that. Try again.",
+} as const;
+
+/** How many rows a section shows before "Show all". */
+export const TASK_VIEW_SECTION_ROWS = 8;
+
+export type TaskViewRow =
+  | {
+      kind: "task";
+      key: string;
+      taskId: string;
+      title: string;
+      meta: string;
+      overdue: boolean;
+      /** Whose face leads: the assignee, when it isn't the viewer's own. */
+      face: string | null;
+      /** The tick: the viewer's own task, done in one press. */
+      tick: TaskRowModel | null;
+    }
+  | {
+      kind: "group";
+      key: string;
+      /** A copy to open: the group's page is any copy's. */
+      taskId: string;
+      title: string;
+      meta: string;
+      overdue: boolean;
+      /** The first few people's ids, for stacked faces. */
+      faces: string[];
+    }
+  | {
+      kind: "open";
+      key: string;
+      openTaskId: string;
+      title: string;
+      meta: string;
+      canClaim: boolean;
+    };
+
+export interface TaskViewSection {
+  key: string;
+  title: string;
+  /** "4", "9 open · 3 overdue". */
+  count: string | null;
+  rows: TaskViewRow[];
+}
+
+const BUCKET_ORDER: readonly TaskDueBucket[] = [
+  "overdue",
+  "today",
+  "week",
+  "later",
+  "none",
+];
+
+function dueOf(row: TaskRowModel): string | null {
+  return row.dueAt ?? row.dueDay;
+}
+
+function byDue(a: TaskRowModel, b: TaskRowModel): number {
+  const aDue = dueOf(a) ?? "￿";
+  const bDue = dueOf(b) ?? "￿";
+  return aDue.localeCompare(bDue) || a.title.localeCompare(b.title);
+}
+
+function bucketOf(row: TaskRowModel, now: Date): TaskDueBucket {
+  return taskDueBucket(
+    {
+      due_date: row.dueDay,
+      due_at: row.dueAt,
+      status: rowStatus(row).status,
+    },
+    now,
+  );
+}
+
+/** The one press a row of one's own keeps: Mark done, when nothing is asked. */
+function tickOf(row: TaskRowModel): TaskRowModel | null {
+  if (row.isDone || row.proofKind !== "none" || rowIsSentBack(row)) return null;
+  return nextTapSequence(row.storedStatus, row.displayStatus).length > 0
+    ? row
+    : null;
+}
+
+function taskRow(
+  row: TaskRowModel,
+  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+): TaskViewRow {
+  const mine = row.assigneeId === input.viewerId;
+  const due = formatDueLabel(dueOf(row), input.now);
+  return {
+    kind: "task",
+    key: `task:${row.id}`,
+    taskId: row.id,
+    title: row.title,
+    meta: [
+      due,
+      mine || !row.assigneeId ? null : input.nameOf(row.assigneeId),
+      rowIsSentBack(row) ? TASK_NEEDS_CHANGES_LABEL : null,
+    ]
+      .filter((part): part is string => !!part)
+      .join(" · "),
+    overdue: !row.isDone && row.isOverdue,
+    face: mine ? null : row.assigneeId,
+    tick: mine ? tickOf(row) : null,
+  };
+}
+
+/**
+ * Tasks as rows, a group's copies folded into one: "Due today · 50 people
+ * · 31 done", with the first faces.
+ */
+function foldGroups(
+  rows: readonly TaskRowModel[],
+  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+): { item: TaskViewRow; lead: TaskRowModel }[] {
+  const groups = new Map<string, TaskRowModel[]>();
+  const out: { item: TaskViewRow; lead: TaskRowModel }[] = [];
+  for (const row of rows) {
+    if (!row.groupId) {
+      out.push({ item: taskRow(row, input), lead: row });
+      continue;
+    }
+    const copies = groups.get(row.groupId);
+    if (copies) copies.push(row);
+    else groups.set(row.groupId, [row]);
+  }
+  for (const [groupId, copies] of groups) {
+    if (copies.length === 1) {
+      out.push({ item: taskRow(copies[0]!, input), lead: copies[0]! });
+      continue;
+    }
+    const sorted = [...copies].sort(byDue);
+    const lead = sorted[0]!;
+    const total = lead.group?.total ?? copies.length;
+    const done = lead.group?.done ?? copies.filter((c) => c.isDone).length;
+    out.push({
+      lead,
+      item: {
+        kind: "group",
+        key: `group:${groupId}`,
+        taskId: lead.id,
+        title: lead.title,
+        meta: [
+          formatDueLabel(dueOf(lead), input.now),
+          TASK_VIEW_WORDS.people(total),
+          done > 0 ? TASK_VIEW_WORDS.done(done) : null,
+        ]
+          .filter((part): part is string => !!part)
+          .join(" · "),
+        overdue: copies.some((copy) => !copy.isDone && copy.isOverdue),
+        faces: sorted
+          .flatMap((copy) => (copy.assigneeId ? [copy.assigneeId] : []))
+          .slice(0, 5),
+      },
+    });
+  }
+  return out;
+}
+
+/** Open tasks in due sections: Overdue, Today, This week, Later, No due date. */
+function dueSections(
+  rows: readonly TaskRowModel[],
+  input: { viewerId: string | null; nameOf: (id: string) => string; now: Date },
+  keyPrefix: string,
+): TaskViewSection[] {
+  const folded = foldGroups([...rows].sort(byDue), input);
+  return BUCKET_ORDER.flatMap((bucket) => {
+    const inBucket = folded.filter(
+      ({ lead }) => bucketOf(lead, input.now) === bucket,
+    );
+    if (inBucket.length === 0) return [];
+    return [
+      {
+        key: `${keyPrefix}:${bucket}`,
+        title: TASK_DUE_BUCKET_LABELS[bucket],
+        count: String(inBucket.length),
+        rows: inBucket.map(({ item }) => item),
+      },
+    ];
+  });
+}
+
+function upForGrabsSection(
+  postings: readonly OpenTask[],
+  now: Date,
+): TaskViewSection[] {
+  if (postings.length === 0) return [];
+  return [
+    {
+      key: "up-for-grabs",
+      title: TASK_VIEW_WORDS.upForGrabs,
+      count: `${postings.length} · ${TASK_VIEW_WORDS.nobodyClaimed}`,
+      rows: postings.map((posting) => ({
+        kind: "open",
+        key: `open:${posting.id}`,
+        openTaskId: posting.id,
+        title: posting.title,
+        meta: openTaskLine(posting, now),
+        canClaim: posting.viewer_can_claim === true,
+      })),
+    },
+  ];
+}
+
+/** Everything the Tasks view lists, in order, for one scope. */
+export function calendarTaskView(input: {
+  tasks: readonly TaskRowModel[];
+  open: readonly OpenTask[];
+  scope: TaskViewScope;
+  viewerId: string | null;
+  canManage: boolean;
+  nameOf: (userId: string) => string;
+  now: Date;
+}): TaskViewSection[] {
+  const { tasks, scope, viewerId, canManage, now } = input;
+  const open = selectOpenTasks([...input.open]);
+  const lines = { viewerId, nameOf: input.nameOf, now };
+
+  // A member under Whole chapter: Up for grabs alone (Paul, #7004).
+  if (scope === "chapter" && !canManage) {
+    return upForGrabsSection(
+      open.filter((posting) => posting.viewer_can_claim === true),
+      now,
+    );
+  }
+
+  const sections: TaskViewSection[] = [];
+  if (canManage) {
+    const waiting = tasks.filter((row) => {
+      if (row.assigneeId === viewerId) return false;
+      const controls = taskScreenControls({
+        row,
+        viewerId,
+        canManage,
+        toggleRefused: false,
+      });
+      return (
+        controls.confirm || (row.extension?.status === "pending" && !row.isDone)
+      );
+    });
+    if (waiting.length > 0) {
+      sections.push({
+        key: "waiting",
+        title: TASK_VIEW_WORDS.waitingOnYou,
+        count: String(waiting.length),
+        rows: waiting.map((row) => ({
+          kind: "task",
+          key: `waiting:${row.id}`,
+          taskId: row.id,
+          title: row.title,
+          meta: personLine(row, now),
+          overdue: false,
+          face: row.assigneeId,
+          tick: null,
+        })),
+      });
+    }
+  }
+
+  if (scope === "mine") {
+    const mine = tasks.filter((row) => row.assigneeId === viewerId);
+    sections.push(
+      ...dueSections(
+        mine.filter((row) => !row.isDone),
+        lines,
+        "mine",
+      ),
+    );
+    const handedIn = mine.filter((row) => row.isDone && !row.pointsAwarded);
+    if (handedIn.length > 0) {
+      sections.push({
+        key: "handed-in",
+        title: TASK_VIEW_WORDS.handedIn,
+        count: String(handedIn.length),
+        rows: handedIn.sort(byDue).map((row) => taskRow(row, lines)),
+      });
+    }
+    sections.push(
+      ...upForGrabsSection(
+        open.filter((posting) => posting.viewer_can_claim === true),
+        now,
+      ),
+    );
+    return sections;
+  }
+
+  if (scope === "given") {
+    const given = tasks.filter(
+      (row) => row.createdBy === viewerId && !row.isDone,
+    );
+    const folded = foldGroups([...given].sort(byDue), lines);
+    if (folded.length > 0) {
+      const overdue = folded.filter(
+        ({ item }) => item.kind !== "open" && item.overdue,
+      ).length;
+      sections.push({
+        key: "given",
+        title: TASK_VIEW_WORDS.openTitle,
+        count: [
+          TASK_VIEW_WORDS.open(folded.length),
+          overdue > 0 ? TASK_VIEW_WORDS.overdue(overdue) : null,
+        ]
+          .filter((part): part is string => !!part)
+          .join(" · "),
+        rows: folded.map(({ item }) => item),
+      });
+    }
+    sections.push(
+      ...upForGrabsSection(
+        open.filter((posting) => posting.created_by === viewerId),
+        now,
+      ),
+    );
+    return sections;
+  }
+
+  sections.push(
+    ...dueSections(
+      tasks.filter((row) => !row.isDone),
+      lines,
+      "chapter",
+    ),
+  );
+  sections.push(...upForGrabsSection(open, now));
+  return sections;
+}
+
+/** The scopes the chip row offers this viewer. */
+export function taskViewScopes(
+  canManage: boolean,
+): { value: TaskViewScope; label: string }[] {
+  return [
+    { value: "mine", label: TASK_VIEW_WORDS.mine },
+    ...(canManage
+      ? [{ value: "given" as const, label: TASK_VIEW_WORDS.given }]
+      : []),
+    { value: "chapter", label: TASK_VIEW_WORDS.chapter },
+  ];
+}
+
+/** The Tasks view's reads and its sections, for one scope. */
+export function useCalendarTaskView(scope: TaskViewScope) {
+  const now = new Date(useNow());
+  const viewerId = useViewerUserId();
+  const permissions = useMyPermissions().data?.permissions as
+    readonly string[] | undefined;
+  const canManage = can("tasks:manage", permissions);
+  const tasksQuery = useTasks();
+  const openQuery = useOpenTasks();
+  const { nameFor } = useMemberDisplayNames();
+  const tasks = useMemo(() => readTaskRows(tasksQuery.data), [tasksQuery.data]);
+  const nameOf = (userId: string) =>
+    memberLabel(nameFor(userId) ?? null, userId);
+  const sections = calendarTaskView({
+    tasks,
+    open: openQuery.data ?? [],
+    scope,
+    viewerId,
+    canManage,
+    nameOf,
+    now,
+  });
+  return {
+    sections,
+    canManage,
+    scopes: taskViewScopes(canManage),
+    loading: tasksQuery.data === undefined && !tasksQuery.isError,
+    failed: tasksQuery.data === undefined && tasksQuery.isError,
+    retrying: tasksQuery.isFetching,
+    retry: () => {
+      void tasksQuery.refetch();
+      void openQuery.refetch();
+    },
+  };
+}
+
+export type CalendarTaskViewData = ReturnType<typeof useCalendarTaskView>;

@@ -785,6 +785,14 @@ export function groupCopies(
   return copies;
 }
 
+/** Every task a `GET /v1/tasks` read holds, as rows; unreadable ones left out. */
+export function readTaskRows(data: unknown): TaskRowModel[] {
+  return records(data).flatMap((raw) => {
+    const row = toTaskRow(raw);
+    return row ? [row] : [];
+  });
+}
+
 /** Where a copy stands, for ordering Who has it: what's left leads. */
 function copyRank(row: TaskRowModel): number {
   if (row.isOverdue) return 0;
