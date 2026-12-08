@@ -343,6 +343,9 @@ step "Checking no console identity is granted anything on the staging or product
 # organization level, and looks for the console's service accounts (by
 # project id) and for its GitHub pool, default Compute Engine account and
 # Google-managed agents (all named by project number).
+# A binding on one resource is outside what this reads. The one such binding
+# is console-runtime's roles/run.viewer on staging's frapp-api service, for
+# Health's staging API row (docs/ops/deployment/cloud-run.md § Identities).
 # Not covered: a grant on one resource inside those projects (a single
 # secret, bucket or service account), which these policies do not list.
 #
