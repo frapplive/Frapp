@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
-import { upClass, upShare, uptimeStrip } from "./http/charts.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
-import { chipState, dueAt, judged, probe, probePass, pruneUptime, stripDays, TARGETS, uptimeView, type Target } from "./uptime.js";
+import { upClass, upShare } from "./http/charts.js";
+import { uptimeData } from "./http/health-data.js";
+import type { HealthData, UptimeData } from "../web/routes.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import { chipState, dueAt, GRANT_ISSUE, judged, probe, probePass, pruneUptime, REFUSED, STAGING_API_SERVICE, stripDays, TARGETS, uptimeView, type Target } from "./uptime.js";
 
 const NOON = new Date("2026-12-06T17:00:00Z");
 const open: Db[] = [];
@@ -43,6 +45,16 @@ describe("what counts as up", () => {
     expect(judged("behind-wall", 200, "")).toBe(true);
     expect(judged("behind-wall", 500, "")).toBe(false);
   });
+
+  it("is Cloud Run's word that the newest revision is ready and serving, for the staging API", () => {
+    const service = (state: string, ready: string, created: string) => JSON.stringify({ terminalCondition: { state }, latestReadyRevision: ready, latestCreatedRevision: created });
+    expect(judged("serving", 200, service("CONDITION_SUCCEEDED", "frapp-api-00042", "frapp-api-00042"))).toBe(true);
+    // A deploy that never became ready leaves the old revision serving: not up.
+    expect(judged("serving", 200, service("CONDITION_SUCCEEDED", "frapp-api-00041", "frapp-api-00042"))).toBe(false);
+    expect(judged("serving", 200, service("CONDITION_FAILED", "frapp-api-00042", "frapp-api-00042"))).toBe(false);
+    expect(judged("serving", REFUSED, "")).toBe(false);
+    expect(judged("serving", 200, "<html>")).toBe(false);
+  });
 });
 
 describe("one check", () => {
@@ -62,6 +74,27 @@ describe("one check", () => {
     expect(check.status).toBeNull();
   });
 
+  it("asks Cloud Run as the console for a serving target, and nobody's token for any other", async () => {
+    const asked: { url: string; authorization: string | null }[] = [];
+    const fetchImpl = (async (url: string, init?: RequestInit) => {
+      asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+      return new Response(JSON.stringify({ terminalCondition: { state: "CONDITION_SUCCEEDED" }, latestReadyRevision: "r1", latestCreatedRevision: "r1" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const staging = TARGETS.find((one) => one.rule === "serving") as Target;
+    expect(await probe(staging, { fetchImpl, now: () => NOON, token: async () => "console-token" })).toMatchObject({ target: "api-staging", up: true, status: 200 });
+    await probe(target("answers"), { fetchImpl, now: () => NOON, token: async () => "console-token" });
+    expect(asked).toEqual([
+      { url: STAGING_API_SERVICE, authorization: "Bearer console-token" },
+      { url: "https://t.example/", authorization: null },
+    ]);
+  });
+
+  it("is down with no status when the console has no token to ask with", async () => {
+    const staging = TARGETS.find((one) => one.rule === "serving") as Target;
+    const check = await probe(staging, { fetchImpl: answer(200), now: () => NOON, token: () => Promise.reject(new Error("no metadata server")) });
+    expect(check).toMatchObject({ up: false, status: null });
+  });
+
   it("is down when no answer comes within the timeout", async () => {
     let signal: AbortSignal | undefined;
     const silent = ((_url: string, init?: RequestInit) => {
@@ -78,8 +111,9 @@ describe("one check", () => {
 
 describe("which targets are due", () => {
   it("is every one-minute target each minute, and a 15-minute one on the quarter hour", () => {
-    expect(dueAt(new Date("2026-12-06T17:00:00Z")).map((one) => one.key)).toEqual(["console", "api", "web", "web-staging"]);
-    expect(dueAt(new Date("2026-12-06T17:01:20Z")).map((one) => one.key)).toEqual(["console", "api", "web"]);
+    expect(dueAt(new Date("2026-12-06T17:00:00Z")).map((one) => one.key)).toEqual(["console", "api", "web", "landing", "web-staging", "landing-staging", "api-staging"]);
+    expect(dueAt(new Date("2026-12-06T17:01:20Z")).map((one) => one.key)).toEqual(["console", "api", "web", "landing"]);
+    expect(dueAt(new Date("2026-12-06T17:05:00Z")).map((one) => one.key)).toEqual(["console", "api", "web", "landing", "api-staging"]);
     expect(dueAt(new Date("2026-12-06T17:15:00Z")).map((one) => one.key)).toContain("web-staging");
   });
 
@@ -88,8 +122,14 @@ describe("which targets are due", () => {
     expect(dueAt(new Date("2026-12-06T17:15:00.400Z")).map((one) => one.key)).toContain("web-staging");
   });
 
-  it("never checks the staging API, which a regular check would keep billed all day", () => {
-    expect(TARGETS.map((one) => one.url)).not.toContain("https://api-staging.frapp.live/health/ready");
+  it("never sends the staging API a request, which would keep it billed all day: Cloud Run's admin API is asked instead", () => {
+    expect(TARGETS.some((one) => new URL(one.url).hostname === "api-staging.frapp.live")).toBe(false);
+    expect(TARGETS.find((one) => one.name === "api-staging.frapp.live")).toMatchObject({ url: STAGING_API_SERVICE, rule: "serving", every: 5 });
+  });
+
+  it("names every row by its domain, and keeps the keys the 30 days of rows were stored under", () => {
+    expect(TARGETS.map((one) => one.name)).toEqual(["console.frapp.live", "api.frapp.live", "app.frapp.live", "frapp.live", "app.staging.frapp.live", "staging.frapp.live", "api-staging.frapp.live"]);
+    for (const key of ["console", "api", "web", "web-staging"]) expect(TARGETS.map((one) => one.key)).toContain(key);
   });
 });
 
@@ -108,6 +148,12 @@ describe("the chip", () => {
 
   it("is red when the last three all missed", () => {
     expect(chipState([ago(0, false), ago(1, false), ago(2, false)], 1, NOON)).toBe("down");
+  });
+
+  it("needs access when Google refused the console's read of a serving target, and only then", () => {
+    const refused = { at: new Date(NOON.getTime() - 60_000), up: false, ms: 80, status: REFUSED };
+    expect(chipState([refused], 5, NOON, "serving")).toBe("access");
+    expect(chipState([refused, refused, refused], 1, NOON, "answers")).toBe("down");
   });
 
   it("is grey with no checks, or none recent for its cadence", () => {
@@ -133,8 +179,8 @@ describe("stored checks", () => {
   it("are one row per due target, bucketed by UTC day across midnight", async () => {
     const db = await database();
     const ok = (async (url: string) => new Response(url.includes("/health/ready") ? '{"status":"ok"}' : "ok", { status: 200 })) as unknown as typeof fetch;
-    expect(await passAt(db, "2026-12-05T23:59:00Z", ok)).toHaveLength(3);
-    expect(await passAt(db, "2026-12-06T00:00:00Z", ok)).toHaveLength(4);
+    expect(await passAt(db, "2026-12-05T23:59:00Z", ok)).toHaveLength(4);
+    expect(await passAt(db, "2026-12-06T00:00:00Z", ok)).toHaveLength(7);
     const down = answer(503);
     await passAt(db, "2026-12-06T00:01:00Z", down);
 
@@ -160,6 +206,18 @@ describe("stored checks", () => {
     expect((await uptimeView(db, at))[0]?.days.slice(-2).map((day) => day.checks)).toEqual([1, 2]);
     // The next day reads every closed day again, the one that just ended included.
     expect((await uptimeView(db, new Date("2026-12-07T00:30:00Z")))[0]?.days.slice(-3).map((day) => day.checks)).toEqual([1, 2, 0]);
+  });
+
+  it("leave a refused Cloud Run read out of the days, so a missing grant reads no data, not down", async () => {
+    const db = await database();
+    const at = new Date(NOON.getTime() - 60_000);
+    await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('api-staging', $1, false, 80, $2), ('api', $1, false, 80, $2)", [at, REFUSED]);
+    const view = await uptimeView(db, NOON);
+    const staging = view.find((row) => row.target.key === "api-staging");
+    expect(staging).toMatchObject({ chip: "access", share: null });
+    expect(staging?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 0, ups: 0 });
+    // Any other target's 403 is a miss like any other.
+    expect(view.find((row) => row.target.key === "api")?.days.at(-1)).toEqual({ day: "2026-12-06", checks: 1, ups: 0 });
   });
 
   it("are pruned once older than 31 days, and not a minute before", async () => {
@@ -188,22 +246,20 @@ describe("the strip", () => {
     expect(upShare(1439 / 1440)).toBe("99.9%");
   });
 
-  it("says each day's share and checks, with a target's note", () => {
-    const html = uptimeStrip(
-      [
-        { day: "2026-12-04", checks: 1440, ups: 1440 },
-        { day: "2026-12-05", checks: 0, ups: 0 },
-      ],
-      { name: "Web staging", note: "Vercel's sign-in wall answering counts as up" },
-    );
-    expect(html).toContain('aria-label="Dec 4: 100% up, 1,440 checks. Vercel&#39;s sign-in wall answering counts as up"');
-    expect(html).toContain("Dec 5: no data");
-    expect(html).toContain('aria-label="Web staging, uptime by day over 2 days"');
+  it("says each day's share and checks, with a target's note, and where a row that needs access is put right", () => {
+    const rows = [
+      { target: TARGETS.find((one) => one.key === "web-staging") as Target, chip: "up" as const, latest: null, days: [{ day: "2026-12-04", checks: 1440, ups: 1440 }, { day: "2026-12-05", checks: 0, ups: 0 }], share: 1 },
+      { target: TARGETS.find((one) => one.key === "api-staging") as Target, chip: "access" as const, latest: { target: "api-staging", at: NOON, up: false, ms: 80, status: REFUSED }, days: [], share: null },
+    ];
+    const data = uptimeData(rows, NOON, GRANT_ISSUE);
+    expect(data.rows[0]?.days.map((day) => day.said)).toEqual(["Dec 4: 100% up, 1,440 checks. Vercel's sign-in wall answering counts as up", "Dec 5: no data. Vercel's sign-in wall answering counts as up"]);
+    expect(data.rows[0]).toMatchObject({ name: "app.staging.frapp.live", cadence: "Every 15 minutes", share: "100%", fix: null });
+    expect(data.rows[1]).toMatchObject({ symbol: "hand", word: "Needs access", share: "No data", ms: null, fix: { label: "Set up", href: `https://github.com/frapplive/Frapp/issues/${GRANT_ISSUE}`, outside: true } });
   });
 });
 
 describe("Health", () => {
-  it("draws a chip and a strip per service from stored checks, and folds the console's rows into its chip", async () => {
+  it("serves each domain's state and 30 days to Overview and Uptime from stored checks", async () => {
     const db = await database();
     const at = new Date(NOON.getTime() - 60_000);
     for (const one of TARGETS) {
@@ -212,44 +268,37 @@ describe("Health", () => {
     running = await start({ db, now: () => NOON });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const html = await (await browser.get("/health")).text();
-    const text = textOf(html);
+    const uptime = (await (await browser.get("/health/uptime.json")).json()) as UptimeData;
+    expect(uptime.rows.map((row) => row.name)).toEqual(TARGETS.map((one) => one.name));
+    expect(uptime.rows.find((row) => row.key === "api")).toMatchObject({ symbol: "ok", word: "Up", share: "100%", ms: "140 ms", cadence: "Every minute" });
+    expect(uptime.rows.find((row) => row.key === "web")).toMatchObject({ symbol: "wt", share: "0.0%" });
+    const staging = uptime.rows.find((row) => row.key === "web-staging");
+    expect(staging?.days).toHaveLength(30);
+    expect(staging?.days.at(-1)?.said).toBe("Dec 6: 100% up, 1 check. Vercel's sign-in wall answering counts as up");
+    expect(staging?.days.at(-2)?.said).toContain("Dec 5: no data");
+    // Only the targets behind the wall say so.
+    expect(uptime.rows.find((row) => row.key === "api")?.note).toBeNull();
 
-    expect(html).toContain('<div class="hcs" role="group" aria-label="Status">');
-    expect(html).toMatch(/<a class="hc" href="#uptime-api"[^>]*><span class="s ok"/);
-    expect(html).toMatch(/<a class="hc" href="#uptime-web"[^>]*><span class="s wt"/);
-    // The console's rows are under its chip, not a section of their own.
-    expect(html).toMatch(/<details class="hcd" id="console-rows"( open)?><summary class="hc"[^>]*>[\s\S]*Release/);
-    expect(text).not.toContain("This console");
-    expect(text).toContain("Uptime");
-    expect(html).toContain('id="uptime-web-staging"');
-    expect(text).toContain("Every 15 min");
-    expect(html).toContain("Dec 6: 100% up, 1 check");
-    expect(html).toContain("Dec 5: no data");
-    // Web staging's cells say the sign-in wall counts as up; the others don't.
-    expect(html).toContain("Dec 6: 100% up, 1 check. Vercel&#39;s sign-in wall answering counts as up");
-    // 30 cells, each saying it in its label and its title.
-    expect(html.match(/sign-in wall answering counts as up/g)?.length).toBe(60);
+    const overview = (await (await browser.get("/health.json")).json()) as HealthData;
+    expect(overview.domains.map((domain) => [domain.name, domain.symbol, domain.href])).toContainEqual(["app.frapp.live", "wt", "/health/uptime#uptime-web"]);
+    expect(overview.domains).toHaveLength(TARGETS.length);
   });
 
-  it("opens the console's chip and makes it amber when one of its rows is, whatever its check said", async () => {
-    const db = await database();
-    await db.query("insert into console.uptime_checks (target, at, up, ms, status) values ('console', $1, true, 40, 200)", [new Date(NOON.getTime() - 60_000)]);
-    // A machine that keeps backups and has made none yet: "Last backup: None yet", an amber row.
-    running = await start({ db, now: () => NOON, backups: true });
+  it("makes the console amber when one of its lines is", async () => {
+    // A machine that keeps backups and has made none yet: "Last backup: None yet", an amber line.
+    running = await start({ now: () => NOON, backups: true });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const html = await (await browser.get("/health")).text();
-    expect(html).toMatch(/<details class="hcd" id="console-rows" open><summary class="hc" title="Console: A row needs a look[^"]*"><span class="s wt"/);
+    const overview = (await (await browser.get("/health.json")).json()) as HealthData;
+    expect(overview.console).toMatchObject({ symbol: "wt", word: "A line needs a look" });
+    expect(overview.console.lines.find((line) => line.label === "Last backup")).toMatchObject({ symbol: "wt", value: "None yet" });
   });
 
-  it("shows every service with no data before the first check", async () => {
+  it("shows every domain with no data before the first check", async () => {
     running = await start({ now: () => NOON });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const html = await (await browser.get("/health")).text();
-    for (const key of ["api", "web", "web-staging"]) expect(html).toMatch(new RegExp(`<a class="hc" href="#uptime-${key}"[^>]*><span class="s idle"`));
-    expect(html).toMatch(/<summary class="hc"[^>]*><span class="s idle"/);
-    expect(textOf(html)).toContain("No data");
+    const uptime = (await (await browser.get("/health/uptime.json")).json()) as UptimeData;
+    expect(uptime.rows.every((row) => row.symbol === "idle" && row.share === "No data")).toBe(true);
   });
 });

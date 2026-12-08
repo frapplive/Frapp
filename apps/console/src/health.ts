@@ -79,6 +79,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
         hour: `${account.startedLastHour} of ${STARTS_AN_HOUR}`,
         hourWords: "Starts this hour",
         resetsAt: state.state === "out_of_usage" ? state.until.toISOString() : null,
+        resetLead: "Comes back in",
         nextTest: state.state === "out_of_usage" ? null : next || null,
         waiting: waiting ? plural(waiting, "start waits on it in the queue", "starts wait on it in the queue") : null,
         lost: lost ? `${plural(lost, "start", "starts")} lost to it in the last ${LOST_DAYS} days: never picked up` : null,

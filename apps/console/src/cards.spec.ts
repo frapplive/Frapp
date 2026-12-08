@@ -829,28 +829,28 @@ describe("the Inbox page", () => {
     expect(textOf(others)).toContain("Waiting on others 1");
     expect(others).toContain('id="card-1"');
     expect(html.slice(0, html.indexOf('id="others"'))).not.toContain('id="card-1"');
-    // The card is not counted; the one row counted is their own account, which has no start address (#6879).
-    expect(html).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
-    expect(textOf(html)).toContain("Accounts 1 Set up starting Teammate");
+    // The card is not counted, and neither is their own account with no start address: that is on Health › Agents (#7183).
+    expect(html).toContain('<span class="el">Inbox</span></a>');
+    expect(textOf(html)).not.toContain("Set up starting");
     expect(html).toContain('<div class="opt off rec">');
     expect(html).not.toContain('name="option"');
     expect(textOf(html)).toContain(`${OWNER.login}, whose account asked, or the owner answers this.`);
     const pressed = await teammate?.post("/inbox/1/answer", { csrf: (await teammate?.csrf()) ?? "", option: "1" });
     expect(pressed?.status).toBe(403);
     expect(textOf((await pressed?.text()) ?? "")).toContain("or by the owner");
-    // The sidebar counts only what the reader can answer: their own account's row, not the owner's card.
+    // The sidebar counts only what the reader can answer: not the owner's card.
     const page = (await (await teammate?.get("/issues"))?.text()) ?? "";
     expect(textOf(page.replace(/<nav[\s\S]*?<\/nav>/, ""))).not.toContain("Inbox");
     expect(page).toContain('<a class="rw" href="/inbox"><svg');
-    expect(page).toContain('<span class="el">Inbox</span><span class="ct" title="1">1</span></a>');
+    expect(page).toContain('<span class="el">Inbox</span></a>');
   });
 
   it("answers a card in the Inbox, also from a page drawn while Home still had cards, and counts the reader's cards in the sidebar", async () => {
     const { run, browser, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
     const html = await (await browser.get("/inbox")).text();
-    // Two cards, and Account A, whose task has not reported the current prompt yet (#6986).
-    expect(html).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>3<\/span>/);
+    // Two cards. Account A, whose task has not reported the current prompt yet (#6986), is on Health › Agents, not counted here (#7183).
+    expect(html).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>2<\/span>/);
     // The Hub is the channel now (#6948): an answer sent from a page Home drew before lands in the Inbox.
     const pressed = await browser.post("/inbox/2/answer", { csrf: csrfOf(html), from: "home", option: "1" });
     expect([pressed.status, pressed.headers.get("location")]).toEqual([303, "/inbox?done=started&start=1"]);

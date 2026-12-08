@@ -1,0 +1,30 @@
+/* Health (web/pages/health.tsx): Overview's two columns, the console's lines, Uptime's strips and Agents' rows. */
+.g21{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:18px;min-width:0}
+.r .mt a{color:inherit;text-decoration:underline;text-decoration-color:var(--line2)}
+.r .mt a:hover{color:#f5f5f5}
+.r .tt a{color:inherit}
+.r .tt a:hover{color:var(--acc)}
+.r .btn{height:30px;padding:0 12px;font-size:13px}
+.ra{display:flex;gap:6px;flex:none}
+.mtr{display:block;width:100%;height:6px;margin-top:6px}
+.mtr .mtb{fill:var(--line)}
+.mtr .mtu{fill:var(--ok)}
+.upr{display:grid;grid-template-columns:16px 180px minmax(0,1fr) 72px;gap:12px}
+.upn,.upv{display:flex;flex-direction:column;min-width:0}
+.upv{text-align:right;align-items:flex-end;font-size:13.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.ups{display:flex;gap:2px;height:22px;min-width:0}
+.ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
+.u0{background:rgba(255,255,255,.12)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
+.upx{display:flex;justify-content:space-between;margin:-12px 0 0;padding:0 86px 0 222px;font-size:12px;color:var(--mut2)}
+.ar{align-items:flex-start;padding-top:12px;padding-bottom:12px}
+.ar .s{margin-top:2px}
+.ah{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}
+.ahn{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+@media (max-width:900px){.g21{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){
+.upr{grid-template-columns:16px minmax(0,1fr) auto;row-gap:6px}
+.upr .ups{grid-column:1/-1;grid-row:2}
+.upx{padding:0}
+.ar{flex-wrap:wrap}
+}

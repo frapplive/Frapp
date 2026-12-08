@@ -207,8 +207,9 @@ export interface AgentsData {
     setup: LineAction | null;
     hour: string;
     hourWords: string;
-    /** When an account out of usage comes back, as ISO 8601: the row counts down to it. */
+    /** When an account out of usage comes back, as ISO 8601: the row counts down to it, after `resetLead`. */
     resetsAt: string | null;
+    resetLead: string;
     nextTest: string | null;
     waiting: string | null;
     lost: string | null;

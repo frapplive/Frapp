@@ -3,7 +3,10 @@ import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
-import { speedDataLine } from "./http/pages.js";
+import { speedDataLine as speedDataLineData } from "./http/health-lines.js";
+import { shown } from "./testing/lines.js";
+
+const speedDataLine = (...args: Parameters<typeof speedDataLineData>) => shown(speedDataLineData(...args));
 import {
   lastWindow,
   pruneSpeed,
@@ -186,8 +189,8 @@ describe("a pass", () => {
     // Nothing changed the second time, so Health is not told again.
     expect(await speedPass(db, { sentry: null, vercel: null }, { fetchImpl, now: () => NOW })).toBe(false);
     const html = speedDataLine(reads, NOW);
-    expect(html).toContain('<span class="mono">VERCEL_READ_TOKEN</span> not stored');
-    expect(html).toContain('class="s idle"');
+    expect(html).toContain('VERCEL_READ_TOKEN not stored');
+    expect(html).toContain("[idle]");
   });
 
   it("reads both sources only from sentry.io and api.vercel.com, and stores windows, summaries and the read", async () => {
@@ -210,7 +213,7 @@ describe("a pass", () => {
     ]);
     const reads = await speedReads(db);
     expect(reads.every((read) => read.ok && read.reason === null)).toBe(true);
-    expect(speedDataLine(reads, NOW)).toContain('class="s ok"');
+    expect(speedDataLine(reads, NOW)).toContain("[ok]");
     // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h, per environment.
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
@@ -242,7 +245,7 @@ describe("a pass", () => {
     const reads = await speedReads(db);
     expect(reads.find((read) => read.source === "web")?.reason).toBe("Can't read VERCEL_READ_TOKEN: Secret Manager answered HTTP 403 for VERCEL_READ_TOKEN in frapp-console.");
     const html = speedDataLine(reads, NOW);
-    expect(html).toContain('class="s bad"');
+    expect(html).toContain("[bad]");
     expect(html).toContain("API (Sentry) not reading");
   });
 
@@ -268,7 +271,7 @@ describe("a pass", () => {
     expect(rows[0]?.n).toBe(0);
     expect(logs.join("\n")).not.toMatch(/secret-ish|s-tok|v-tok/);
     const html = speedDataLine(reads, NOW);
-    expect(html).toContain('class="s bad"');
+    expect(html).toContain("[bad]");
     expect(html).toContain("Sentry refused the token (HTTP 401).");
   });
 
@@ -301,7 +304,7 @@ describe("Health's line", () => {
       ],
       NOW,
     );
-    expect(html).toContain('class="s wt"');
+    expect(html).toContain("[wt]");
     expect(html).toContain("API (Sentry) behind, read");
   });
 });

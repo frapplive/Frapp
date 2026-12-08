@@ -425,9 +425,15 @@ export function createStartRoutes(host: StartHost) {
         const back = asked === "/health" || asked === CARDS_PATH || /^\/issues\/\d{1,9}$/.test(asked) ? asked : `/issues/${number}`;
         try {
           const placed = await startInvestigation(db, queue, number, session, now());
-          redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
+          // Health's Overview is a React page and asks for JSON (#7183): it says the outcome itself and reads its rows again.
+          if (host.wantsJson(request)) host.json(response, 200, { notice: placed.state === "started" ? `Investigation of #${number} started.` : `Investigation of #${number} is waiting in the queue.` });
+          else redirect(response, placed.state === "started" ? done(back, "investigate_started", { start: placed.started.id }) : done(back, "queued", { n: number }));
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
+          if (host.wantsJson(request)) {
+            host.json(response, error.failed ? 502 : 409, { problem: error.message });
+            return true;
+          }
           const found = await readItem(db, number);
           if (!found) return false;
           await host.showIssue(response, session, error.failed ? 502 : 409, found, { problem: error.message });

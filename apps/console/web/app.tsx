@@ -3,13 +3,14 @@ import type { ComponentType } from "react";
 import { RouterProvider, type DataRouter, type RouteObject } from "react-router";
 
 import { FindPage } from "./pages/find.js";
+import { AgentsPage, HealthPage, UptimePage } from "./pages/health.js";
 import { QueuePage } from "./pages/queue.js";
 import { queryOf } from "./query.js";
 import { ROUTES, type MovedRoute } from "./routes.js";
 import { Shell } from "./shell/shell.js";
 
 /** The page each moved route draws. A route added to the table (routes.ts) does not compile until it has one here. */
-const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, queue: QueuePage };
+const PAGES: Record<MovedRoute["id"], ComponentType> = { find: FindPage, queue: QueuePage, health: HealthPage, "health-uptime": UptimePage, "health-agents": AgentsPage };
 
 /**
  * The app's routes: the shell around every moved page. A page's loader waits

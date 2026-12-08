@@ -26,8 +26,8 @@
 import { answerOf, ANSWER_MOST, mayAnswer, type Answerer, type Card, type ChangeState, type PlanChange } from "../cards.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
 import type { Session } from "../sessions.js";
-import { GIVE_BACK_MINUTES, promptCurrent, promptWords } from "../starts.js";
-import type { FlaggedAccount, InboxKind, Waiting } from "../home.js";
+import { GIVE_BACK_MINUTES } from "../starts.js";
+import type { InboxKind, Waiting } from "../home.js";
 import { hrefOf, type PullRow } from "../work.js";
 import { clock } from "../day.js";
 import { githubUrl } from "../github.js";
@@ -38,7 +38,6 @@ import { agentRow } from "./agent-view-pages.js";
 import { READY_WORD, releaseButton } from "./work-pages.js";
 import { markdown } from "./markdown.js";
 import { agoInline, CARDS_PATH, count, emptyRow, escapeHtml, face, heading, icon, post, shell, stallsHref, STALLS_PATH, status, type Viewer } from "./pages.js";
-import { accountAnchor, copyPrompt, flagStatus } from "./prompt-pages.js";
 import { splitMeter } from "./charts.js";
 import type { Symbol } from "./pages.js";
 
@@ -291,39 +290,6 @@ function gapRow(gap: Gap, session: Session, person: Drawn["person"], now: Date):
 const gapsSection = (gaps: Waiting["gaps"], session: Session, person: Drawn["person"], now: Date) => rowsSection("gaps", "Can't reach", gaps, (gap) => gapRow(gap, session, person, now));
 
 /**
- * One account that needs its person (#6879): its one symbol and word, the
- * flag's sentence first, the account's name smaller, then the one press
- * that puts it right. An older prompt keeps its three (copy the prompt, open
- * Claude's tasks, start a test); not picking up starts adds the test, which
- * still goes. No dismiss: the row is gone once what it says is put right.
- */
-function accountRow(account: FlaggedAccount, session: Session): string {
-  const { flag } = account;
-  // It lands on Starting agents, where the start shows as a row, refused or not.
-  const test = post(
-    session,
-    "/settings/accounts/test",
-    `<input type="hidden" name="label" value="${escapeHtml(account.label)}">` +
-      `<button class="btn gh sm" type="submit" aria-label="Start a test agent in ${escapeHtml(account.label)}">Start a test agent</button>`,
-    " data-once",
-  );
-  const fix = flag.fix.outside
-    ? `<a class="btn gh sm" href="${escapeHtml(flag.fix.href)}" target="_blank" rel="noreferrer">${icon("out")}<span>${escapeHtml(flag.fix.label)}</span></a>`
-    : `<a class="btn gh sm" href="${escapeHtml(flag.fix.href)}" aria-label="${escapeHtml(`${flag.fix.label} for ${account.label}`)}">${escapeHtml(flag.fix.label)}</a>`;
-  const versions = flag.kind === "prompt" ? ` · ${promptWords(promptCurrent(account))}` : "";
-  const presses = flag.kind === "prompt" ? copyPrompt() + fix + test : flag.kind === "silent" ? fix + test : fix;
-  return (
-    `<div class="r t top ac" id="${escapeHtml(accountAnchor(account))}">${flagStatus(flag)}` +
-    `<div class="bx"><div class="tt">${escapeHtml(flag.words)}</div>` +
-    `<div class="mt">${escapeHtml(account.label)}${versions}</div></div>` +
-    `<div class="ra">${presses}</div></div>`
-  );
-}
-
-/** "Accounts": the reader's accounts that need them. Nothing when none does. */
-const accountsSection = (accounts: Waiting["accounts"], session: Session) => rowsSection("accounts", "Accounts", accounts, (account) => accountRow(account, session));
-
-/**
  * One pull request ready to merge: its title opens it in the console, and the one press, merging or queueing it, is
  * on GitHub, which the button beside it opens. The console never merges (developer-console.md).
  */
@@ -359,8 +325,7 @@ export function inboxPage(session: Session, data: InboxData, drawn: Omit<Drawn, 
   const rest =
     rowsSection("merge", "Pull requests to merge", data.waiting.merge, (pull) => mergeRow(pull, drawn.now)) +
     rowsSection("agents", "Agents waiting on you", data.waiting.agents, (agent) => agentRow(agent, drawn.now)) +
-    gapsSection(data.waiting.gaps, session, drawn.person, drawn.now) +
-    accountsSection(data.waiting.accounts, session);
+    gapsSection(data.waiting.gaps, session, drawn.person, drawn.now);
   return shell("/inbox", session, "Inbox", heading("Inbox"), `${lead}<div class="stack">${waiting}${rest}${others}${folded}</div>`);
 }
 

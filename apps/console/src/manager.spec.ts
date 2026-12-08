@@ -6,7 +6,9 @@ import { costOf, PRICES_READ, UnpricedModel, usdText } from "./manager/prices.js
 import { fail, monthOf, monthSpend, OverCap, reserve, settle } from "./manager/spend.js";
 import { loadManagerKey } from "./secrets.js";
 import { tablesBackedUp } from "./backup.js";
-import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { OWNER, start, testDatabase, type Running } from "./testing/harness.js";
+import type { HealthData } from "../web/routes.js";
+
 
 /**
  * The manager's hard $40 a month (#6877): the cap at its boundary, what a
@@ -279,7 +281,13 @@ describe("Health's manager line", () => {
   const health = async (r: Running) => {
     const browser = r.browser();
     await browser.signIn(OWNER);
-    return textOf(await (await browser.get("/health")).text());
+    return linesOf(await (await browser.get("/health.json")).text());
+  };
+  const linesOf = (body: string) => (JSON.parse(body) as HealthData).console.lines.map((line) => `${line.label} ${line.value}`).join(" · ");
+  const meterOf = async (r: Running) => {
+    const browser = r.browser();
+    await browser.signIn(OWNER);
+    return ((await (await browser.get("/health.json")).json()) as HealthData).console.lines.find((line) => line.label === "Manager")?.meter;
   };
 
   it("says off with no key stored, and why when the key could not be read", async () => {
@@ -297,16 +305,11 @@ describe("Health's manager line", () => {
     await spent(db, "12.345");
     await spent(db, "40", new Date("2026-11-02T00:00:00Z"));
     expect(await health(running)).toContain("Manager $12.34 of $40 this month · 1 call");
-    // The chart kit's meter draws the spend under the words, gold until the cap.
-    const page = async () => {
-      const browser = running?.browser();
-      await browser?.signIn(OWNER);
-      return (await browser?.get("/health"))?.text() ?? "";
-    };
-    expect(await page()).toContain('<span class="mtr" role="img" aria-label="$12.34 of the $40 monthly cap spent"><svg viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="k1" x="0" y="0" width="30.85" height="6"/>');
+    // The meter under the words: the spend against the cap, in cents.
+    expect(await meterOf(running)).toEqual({ used: 1234, of: 4000, said: "$12.34 of the $40 monthly cap spent" });
     await spent(db, "27.655");
     expect(await health(running)).toContain("Manager At the cap: $40.00 of $40 this month · 2 calls");
-    expect(await page()).toContain('<rect class="k4" x="0" y="0" width="100.00" height="6"/>');
+    expect(await meterOf(running)).toMatchObject({ used: 4000, of: 4000 });
   });
 
   it("shows whole cents exactly, where floating point would lose one", async () => {

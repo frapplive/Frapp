@@ -1,6 +1,7 @@
 /**
  * What waits on one person: the sidebar's Inbox count and the Inbox's rows
- * (#7076: cards, merges, agents, gaps and accounts only), and the
+ * (#7076: cards, merges, agents and gaps only; accounts moved to Health ›
+ * Agents in #7183), and the
  * `waiting_on` tool, which keeps every kind, all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
@@ -70,10 +71,11 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
  * The kinds the Inbox holds under its cards, and so the kinds its sidebar
  * number counts (#7076, Paul picked "Split as drawn"): each is something
  * only this person can clear, in one press from its row. By hand and triage
- * live on Issues, incidents on Health, stuck claims on the Stuck page, and
- * new errors on Health; none of them is counted in a badge.
+ * live on Issues, incidents on Health, stuck claims on the Stuck page, new
+ * errors on Health › Errors, and accounts on Health › Agents (#7183); none of
+ * them is counted in a badge.
  */
-export const INBOX_KINDS = ["merge", "agents", "gaps", "accounts"] as const satisfies readonly WaitingKind[];
+export const INBOX_KINDS = ["merge", "agents", "gaps"] as const satisfies readonly WaitingKind[];
 export type InboxKind = (typeof INBOX_KINDS)[number];
 
 /** The Inbox's number: its open cards, and every row of its kinds. The page draws exactly these rows (card-pages.ts). */

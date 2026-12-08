@@ -8,6 +8,7 @@ import { PROMPT_VERSION } from "./starts.js";
 import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
+import type { AgentsData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -318,10 +319,11 @@ describe("the old Hub landing (#6948)", () => {
       gaps: "/inbox#gaps",
       // Every stalled claim is a row on the Stuck page (#7173).
       stalled: "/inbox/stalls",
-      accounts: "/inbox#accounts",
+      // Health › Agents is the accounts' one home (#7183).
+      accounts: "/health/agents",
       // Renamed by #6879: a link written before still lands on its rows.
-      prompt: "/inbox#accounts",
-      errors: "/health",
+      prompt: "/health/agents",
+      errors: "/health/errors",
       incidents: "/health",
       by_hand: "/issues?show=by_hand",
       triage: "/issues?show=triage",
@@ -351,11 +353,11 @@ describe("the old Hub landing (#6948)", () => {
     // Incidents, by hand, triage and stalled claims live elsewhere now.
     for (const gone of ['id="incidents"', 'id="by_hand"', 'id="triage"', 'id="stuck"', "/issues/20/investigate"]) expect(inbox.html).not.toContain(gone);
     for (const absent of ["Check on a phone", "Something odd", "Staging is drifting"]) expect(inbox.text).not.toContain(absent);
-    // The blocked agent's account has no start address, so it is a third row, under Accounts (#6879).
-    expect(inbox.html).toContain('<section class="st" id="accounts">');
+    // The blocked agent's account has no start address, but accounts are on Health › Agents now, not counted here (#7183).
+    expect(inbox.html).not.toContain('id="accounts"');
     const rows = inbox.html.match(/ id="(?:merge|gap|account)-[^"]+"|<a class="r t ag" |<article class="cd/g) ?? [];
-    expect(rows).toHaveLength(3);
-    expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="3">3<\/span>/);
+    expect(rows).toHaveLength(2);
+    expect(inbox.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="2">2<\/span>/);
     // The owner's ready pull request is an Inbox row, so the Pull requests row carries no number for them.
     expect(inbox.html).toContain('<span class="el">Pull requests</span></a>');
     // An open incident is a red dot on Health, with its words and no number.
@@ -390,7 +392,7 @@ describe("the old Hub landing (#6948)", () => {
     expect(hand.html).toContain('<a href="/issues">All sections</a>');
   });
 
-  it("draws an account that needs its person in the Inbox as a row that does the job, counts it, and says it on Starting agents", async () => {
+  it("says an account that needs its person on Health › Agents, not in the Inbox, and on Starting agents (#7183)", async () => {
     const { db, page } = await signedIn([]);
     await accounts(db);
     await account(db, OWNER, "Account E", PROMPT_VERSION, false);
@@ -398,46 +400,25 @@ describe("the old Hub landing (#6948)", () => {
     await started(db, "Account F", -1, "failed", "http_401");
     await account(db, OWNER, "Account G", PROMPT_VERSION);
     await started(db, "Account G", 15, "started");
-    const needs = await page("/inbox");
-    expect(needs.html).toContain('<section class="st" id="accounts">');
-    // One row each, the flag's sentence first, then the account; the setup's order decides which flag (facts.ts `accountFlag`).
-    expect(needs.text).toContain("Accounts 5");
-    expect(needs.text).toContain("Saved prompt is out of date Account B · has not reported a version");
-    expect(needs.text).toContain("Set up starting Account C");
-    expect(needs.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude Account E");
-    for (const absent of ["Account A", "Account D"]) expect(needs.text).not.toContain(absent);
-    const rowOf = (label: string) => {
-      const at = needs.html.indexOf(`id="account-${OWNER.id}-Account-${label}"`);
-      return needs.html.slice(at, needs.html.indexOf('<div class="r t', at + 10) > 0 ? needs.html.indexOf('<div class="r t', at + 10) : needs.html.indexOf("</section>", at));
-    };
-    // An older prompt keeps its three actions: copy the prompt, open Claude's tasks, start a test that comes back here. No dismiss.
-    const prompt = rowOf("B");
-    expect(needs.html).toContain(`<div class="r t top ac" id="account-${OWNER.id}-Account-B">`);
-    expect(prompt).toContain('title="Out of date"');
-    expect(prompt).toContain('aria-label="Copy the prompt"');
-    expect(prompt).toContain('href="https://claude.ai/code/routines" target="_blank"');
-    expect(prompt).toContain('action="/settings/accounts/test"');
-    expect(prompt).not.toMatch(/Dismiss/i);
-    expect(prompt).not.toContain('name="from"');
-    // The others carry their one fix.
-    expect(rowOf("C")).toContain('href="/settings/accounts/setup?label=Account+C"');
-    expect(rowOf("C")).toContain('title="No start address"');
-    expect(rowOf("E")).toContain('href="/settings/gateway"');
-    expect(rowOf("E")).toContain('title="Signed out"');
-    expect(needs.text).toContain("Anthropic did not take the token. Make a new one in this account Account F");
-    expect(rowOf("F")).toContain('title="Start refused"');
-    expect(rowOf("F")).toContain('href="/settings/accounts/replace?label=Account+F"');
-    // Not picking up starts: its scheduled task, opened in a new tab, and a test start, which still goes.
-    expect(needs.text).toMatch(/Account G has not picked up a start since .+ Open its scheduled task\. Account G/);
-    expect(rowOf("G")).toContain('title="Not picking up starts"');
-    expect(rowOf("G")).toContain('href="https://claude.ai/code/routines" target="_blank"');
-    expect(rowOf("G")).toContain('action="/settings/accounts/test"');
-    expect(rowOf("C")).not.toContain('action="/settings/accounts/test"');
-    expect(needs.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="5">5<\/span>/);
-    // No stored token reaches the page: the rows say what to do, never what is stored.
-    const section = needs.html.slice(needs.html.indexOf('<section class="st" id="accounts">'), needs.html.indexOf("</section>", needs.html.indexOf('id="accounts"')));
-    // (Leaving out the prompt the copy button holds, and the page's own form tokens.)
-    expect(holdsSecret(section.replace(/data-copy="[^"]*"/g, "").replace(/<input type="hidden"[^>]*>/g, ""))).toBe(false);
+    // The Inbox neither lists nor counts them any more: Health › Agents is their one home.
+    const inbox = await page("/inbox");
+    expect(inbox.html).not.toContain('id="accounts"');
+    expect(inbox.html).toContain('<span class="el">Inbox</span></a>');
+    const agents = await page("/health/agents.json");
+    const rows = (JSON.parse(agents.html) as AgentsData).accounts;
+    const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
+    // One row each, its one state in the glossary's words, the flag's sentence, and the one place that puts it right.
+    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", setup: { label: "Set up", href: "https://claude.ai/code/routines", outside: true } });
+    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", setup: { href: "/settings/accounts/setup?label=Account+C", outside: false } });
+    expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", setup: { href: "/settings/gateway" } });
+    expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", setup: { href: "/settings/accounts/replace?label=Account+F" } });
+    // Not picking up starts: its own state with since when and where that fact came from; no setup to do.
+    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", setup: null });
+    expect(rowOf("G")?.word).toMatch(/^Not picking up since /);
+    expect(rowOf("G")?.source).toMatch(/^A start made on .+ was never picked up/);
+    expect(rowOf("A")).toMatchObject({ state: "ready", word: "Ready", setup: null, source: null });
+    // No stored token reaches the read: the rows say what to do, never what is stored.
+    expect(holdsSecret(agents.html)).toBe(false);
     // Starting agents shows every account, and says it with the row's one state symbol, from the same rule.
     const settings = await page("/settings/accounts");
     expect(settings.text).toContain("Saved prompt has not reported a version");

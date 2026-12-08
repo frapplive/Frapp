@@ -4,7 +4,10 @@ import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
 import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
-import { copyLines } from "./http/pages.js";
+import { copyLines as copyLinesData } from "./http/health-lines.js";
+import { shown } from "./testing/lines.js";
+
+const copyLines = (...args: Parameters<typeof copyLinesData>) => shown(copyLinesData(...args));
 import { pullAnswers, pullFixture, SHA, type PullFixture } from "./testing/fake-github.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 import { readinessOf } from "./facts.js";
@@ -566,7 +569,7 @@ describe("when GitHub refuses part of a pull request's details", () => {
     // The copy of issues is current all the same.
     expect(state.lastError).toBeNull();
     expect(copyLines(state, later(2))).toContain(
-      `title="Failing"></span><span class="lb">Pull request details</span><span class="mu sm va">Failing: Checks were not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/commits/${SHA("b")}/check-runs. Last read 2m ago</span>`,
+      `Failing|Pull request details|Failing: Checks were not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/commits/${SHA("b")}/check-runs. Last read 2m ago`,
     );
 
     // Granted since: the next whole read has them, and Health says so.
@@ -577,7 +580,7 @@ describe("when GitHub refuses part of a pull request's details", () => {
     await github.copy.refresh();
     expect(await github.facts(41)).toMatchObject({ checks: { total: 1, passed: 1 } });
     expect(copyLines(await copyState(github.db), later(6))).toContain(
-      'title="Current"></span><span class="lb">Pull request details</span><span class="mu sm va">Checks, reviews and the merge queue, read 1m ago</span>',
+      'Current|Pull request details|Checks, reviews and the merge queue, read 1m ago',
     );
   });
 
@@ -602,13 +605,13 @@ describe("when GitHub refuses part of a pull request's details", () => {
     expect(state).toMatchObject({ items: 1, lastError: null });
     expect(state.pullsError).toBe("Pull request #40 was not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40.");
     expect(copyLines(state, NOON)).toContain("Failing: Pull request #40 was not read: GitHub answered HTTP 403 for GET /repos/frapplive/Frapp/pulls/40.");
-    expect(copyLines(state, NOON)).toContain('title="Current"></span><span class="lb">GitHub copy</span>');
+    expect(copyLines(state, NOON)).toContain('Current|GitHub copy|');
     expect(github.logs.some((line) => line.includes('"event":"github_pull_not_read"'))).toBe(true);
     expect(copyLines({ ...state, pullsError: null, pullsReadAt: null }, NOON)).toContain(
-      'title="Not read yet"></span><span class="lb">Pull request details</span><span class="mu sm va">Not read yet</span>',
+      'Not read yet|Pull request details|Not read yet',
     );
     // Read, then no pass for longer than three would take: behind, not current.
-    expect(copyLines({ ...state, pullsError: null, pullsReadAt: NOON }, later(25))).toContain('title="Behind"></span><span class="lb">Pull request details</span>');
+    expect(copyLines({ ...state, pullsError: null, pullsReadAt: NOON }, later(25))).toContain('Behind|Pull request details|');
   });
 
   it("reads the others and the queue when one pull request fails, and asks about the failed one again", async () => {

@@ -63,9 +63,6 @@ export const CHART_STYLES = `
 .mtr{display:block;width:100%;height:6px;border-radius:3px;background:var(--line);overflow:hidden}
 .mtr svg{display:block;width:100%;height:6px;stroke:none}
 .mtr .pa{fill:var(--ok)}.mtr .pd{fill:var(--bad)}
-.ups{display:flex;gap:2px;height:22px;min-width:0}
-.ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
-.u0{background:var(--s0)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
 .mfn{margin:0;display:flex;flex-direction:column;gap:6px;min-width:0}
 .mfn .fr{display:flex;align-items:flex-end;gap:4px;min-width:0}
 .mfn .fs{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -352,23 +349,6 @@ export function upClass(checks: number, ups: number): "u0" | "u1" | "u2" | "u3" 
   if (!checks) return "u0";
   const share = ups / checks;
   return share >= 0.999 ? "u1" : share >= 0.99 ? "u2" : "u3";
-}
-
-/**
- * Uptime over days (#7071): one cell a day, oldest first, coloured by the
- * share of checks that were up. Each cell says its day, share and checks in
- * its title and to a screen reader; `note` is added to each, for a target
- * whose rule needs saying ("the sign-in wall counts as up").
- */
-export function uptimeStrip(days: readonly { day: string; checks: number; ups: number }[], { name, note = "" }: { name: string; note?: string }): string {
-  const cells = days
-    .map((one) => {
-      const said = one.checks ? `${dayWord(one.day)}: ${upShare(one.ups / one.checks)} up, ${count(one.checks)} ${one.checks === 1 ? "check" : "checks"}` : `${dayWord(one.day)}: no data`;
-      const words = escapeHtml(note ? `${said}. ${note}` : said);
-      return `<span class="uc ${upClass(one.checks, one.ups)}" role="img" aria-label="${words}" title="${words}"></span>`;
-    })
-    .join("");
-  return `<div class="ups" role="group" aria-label="${escapeHtml(`${name}, uptime by day over ${days.length} days`)}">${cells}</div>`;
 }
 
 /** "−40%": how much the next step kept against the one before it; "—" when the one before had none. */
