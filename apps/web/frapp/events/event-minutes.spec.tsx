@@ -29,6 +29,7 @@ const state = vi.hoisted(() => ({
   close: vi.fn(),
   routerPush: vi.fn(),
   assign: vi.fn(),
+  pushHref: vi.fn(),
 }));
 
 // Opening today's pages (a task, the minutes editor) replaces the document;
@@ -46,6 +47,11 @@ vi.mock("@/lib/address/address", () => ({
   replaceAddress: state.replace,
   pushAddress: state.push,
   closeAddress: state.close,
+  pushAddressHref: state.pushHref,
+}));
+// The slot's states while nothing is posted are `minutes-not-yet.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
 }));
 vi.mock("@repo/hooks/event-minutes", () => ({
   useEventMinutes: () => state.minutes,
@@ -181,6 +187,7 @@ beforeEach(() => {
     state.close,
     state.routerPush,
     state.assign,
+    state.pushHref,
   ]) {
     fn.mockReset();
   }
@@ -279,7 +286,7 @@ describe("a meeting's minutes on its event page", () => {
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: /Edit minutes/ }));
-    expect(state.assign).toHaveBeenCalledWith("/meetings/m1");
+    expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
   });
 
   it("says so when the minutes can't be read, and keeps the event", () => {

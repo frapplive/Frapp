@@ -1,0 +1,331 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  EMPTY_MEETING_CONTENT,
+  MEETING_COPY,
+  MINUTES_EDITOR_COPY,
+  MINUTES_PAGE_EDITOR_COPY,
+  type MeetingContent,
+} from "@repo/validation";
+import { EventsPlace } from "../events/events-place";
+
+/**
+ * The one-page minutes editor (3B6, #7288) at `/events?minutes=<id>`, over
+ * the real `useMinutesEditor` with the API's reads and writes stood in:
+ * a draft saves itself once typing rests and says when, Post saves and
+ * posts and goes to the meeting, a refused save keeps the typing and offers
+ * their version, and posted minutes keep Cancel and Save. The hook's own
+ * rules are `minutes-editor.hook.spec.tsx` in `@repo/hooks`.
+ */
+
+const state = vi.hoisted(() => ({
+  meeting: undefined as Record<string, unknown> | undefined,
+  error: null as unknown,
+  refetch: vi.fn(),
+  update: vi.fn(),
+  post: vi.fn(),
+  closeTo: vi.fn(),
+  routerPush: vi.fn(),
+  toast: vi.fn(),
+  params: new URLSearchParams("minutes=m1"),
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.routerPush }),
+  useSearchParams: () => state.params,
+}));
+vi.mock("@/lib/address/address", () => ({
+  closeToAddress: state.closeTo,
+  closeAddress: vi.fn(),
+  pushAddress: vi.fn(),
+  replaceAddress: vi.fn(),
+  pushAddressHref: vi.fn(),
+}));
+vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("../calendar/calendar-page", () => ({
+  CalendarPage: () => <p>Calendar page</p>,
+}));
+vi.mock("@repo/hooks/use-meetings", () => ({
+  useMeeting: () => ({
+    data: state.meeting,
+    error: state.error,
+    isError: state.error !== null,
+    isFetching: false,
+    refetch: state.refetch,
+  }),
+  useUpdateMeeting: () => ({ mutateAsync: state.update }),
+  usePostMeeting: () => ({ mutateAsync: state.post }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useViewerUserId: () => "u1",
+  useMemberDisplayNames: () => ({
+    byId: { u1: "Elias Brandt", u2: "Devin Okafor" },
+    nameFor: (id: string) => (id === "u2" ? "Devin Okafor" : "Elias Brandt"),
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+
+function minutes(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "m1",
+    event_id: "e1",
+    event_name: "Chapter",
+    event_start_time: "2026-11-29T23:48:00.000Z",
+    event_end_time: "2026-11-30T00:48:00.000Z",
+    status: "draft",
+    can_edit: true,
+    meeting_type: "chapter",
+    other_label: null,
+    created_by: "u1",
+    posted_by: null,
+    posted_at: null,
+    updated_at: "2026-11-29T22:00:00.000Z",
+    content: {
+      ...EMPTY_MEETING_CONTENT,
+      tldr: "Formal moves to Saturday, February 20.",
+      decisions: [
+        {
+          text: "Three people on each kitchen crew",
+          vote: { for: 31, against: 5, abstain: 0 },
+        },
+      ],
+    } satisfies MeetingContent,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  state.meeting = minutes();
+  state.error = null;
+  state.params = new URLSearchParams("minutes=m1");
+  state.refetch = vi.fn();
+  state.update = vi.fn(async ({ body }: { body: { content: unknown } }) =>
+    minutes({ updated_at: "2026-11-29T22:05:00.000Z", content: body.content }),
+  );
+  state.post = vi.fn(async () =>
+    minutes({ status: "posted", updated_at: "2026-11-29T22:06:00.000Z" }),
+  );
+  state.closeTo.mockReset();
+  state.routerPush.mockReset();
+  state.toast.mockReset();
+});
+afterEach(cleanup);
+
+const decisionField = () =>
+  screen.getByRole("textbox", { name: MINUTES_EDITOR_COPY.decision.label(1) });
+
+describe("writing minutes by hand", () => {
+  it("draws the draft top to bottom in the order members read it", () => {
+    render(<EventsPlace />);
+    expect(screen.getByText("Chapter meeting")).toBeTruthy();
+    expect(screen.getByText("Draft · Only you can see it")).toBeTruthy();
+    expect(screen.getByText("Written by you")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "In short" })).toBeTruthy();
+    expect(
+      (screen.getAllByRole("textbox", { name: "In short" })[0] as HTMLTextAreaElement)
+        .value,
+    ).toBe("Formal moves to Saturday, February 20.");
+    expect((decisionField() as HTMLInputElement).value).toBe(
+      "Three people on each kitchen crew",
+    );
+    expect(screen.getByText("Passed 31 to 5")).toBeTruthy();
+    // Empty sections are a row with Add until they are wanted.
+    expect(screen.getByRole("button", { name: "Add to Tabled" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add to Announcements" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Add to Discussion" })).toBeTruthy();
+  });
+
+  it("saves itself once typing rests, and says when", async () => {
+    render(<EventsPlace />);
+    await userEvent.type(decisionField(), "!");
+    expect(state.update).not.toHaveBeenCalled();
+    await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1), {
+      timeout: 3000,
+    });
+    const body = state.update.mock.calls[0]?.[0].body;
+    expect(body.expected_updated_at).toBe("2026-11-29T22:00:00.000Z");
+    expect(body.content.decisions[0].text).toBe(
+      "Three people on each kitchen crew!",
+    );
+    await waitFor(() => expect(screen.getByText(/^Saved at /)).toBeTruthy());
+  });
+
+  it("adds a task with who and when, and removes a decision", async () => {
+    render(<EventsPlace />);
+    await userEvent.click(screen.getByRole("button", { name: "Add a task" }));
+    const task = screen.getByRole("textbox", {
+      name: MINUTES_EDITOR_COPY.actionItem.label(1),
+    });
+    expect(document.activeElement).toBe(task);
+    await userEvent.type(task, "Order chairs");
+    await userEvent.click(screen.getByRole("button", { name: "Who, Nobody" }));
+    await userEvent.click(screen.getByRole("option", { name: "Devin Okafor" }));
+    expect(screen.getByRole("button", { name: "Who, Devin Okafor" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Due, No date" })).toBeTruthy();
+
+    await userEvent.click(
+      screen.getByRole("button", { name: MINUTES_PAGE_EDITOR_COPY.removeDecision(1) }),
+    );
+    expect(
+      screen.queryByRole("textbox", { name: MINUTES_EDITOR_COPY.decision.label(1) }),
+    ).toBeNull();
+  });
+
+  it("posts, says so, and goes to the meeting", async () => {
+    render(<EventsPlace />);
+    await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
+    await waitFor(() => expect(state.post).toHaveBeenCalled());
+    expect(state.post).toHaveBeenCalledWith({
+      id: "m1",
+      expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
+    });
+    expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
+    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+
+  it("holds Post for minutes with no meeting, and goes back to Calendar", async () => {
+    state.meeting = minutes({ event_id: null });
+    render(<EventsPlace />);
+    const post = screen.getByRole("button", { name: "Post minutes" });
+    expect(post.getAttribute("aria-disabled")).toBe("true");
+    await userEvent.click(post);
+    expect(state.post).not.toHaveBeenCalled();
+    expect(screen.getAllByText(MINUTES_PAGE_EDITOR_COPY.linkFirst).length).toBeGreaterThan(0);
+    await userEvent.click(screen.getByRole("button", { name: /^Back to Calendar/ }));
+    expect(state.closeTo).toHaveBeenCalledWith("/events");
+  });
+
+  it("keeps every word when someone else saved first, until Load their version", async () => {
+    state.update = vi.fn(async () => {
+      throw { code: "meeting.stale", status: 409 };
+    });
+    state.refetch = vi.fn(async () => ({
+      data: minutes({
+        updated_at: "2026-11-29T22:10:00.000Z",
+        content: {
+          ...EMPTY_MEETING_CONTENT,
+          decisions: [{ text: "Their decision", vote: null }],
+        },
+      }),
+    }));
+    render(<EventsPlace />);
+    await userEvent.type(decisionField(), " mine");
+    const banner = await screen.findByRole("alert", {}, { timeout: 3000 });
+    expect(banner.textContent).toContain(MEETING_COPY.stale);
+    expect((decisionField() as HTMLInputElement).value).toBe(
+      "Three people on each kitchen crew mine",
+    );
+    expect(screen.getByText("Not saved")).toBeTruthy();
+    // A draft refused as stale is the one draft whose words a leave would
+    // lose: Back asks first.
+    await userEvent.click(screen.getByRole("button", { name: /^Back to Chapter/ }));
+    expect(state.closeTo).not.toHaveBeenCalled();
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole(
+        "button",
+        { name: "Keep editing" },
+      ),
+    );
+    await userEvent.click(
+      within(banner).getByRole("button", { name: MEETING_COPY.loadTheirs }),
+    );
+    await waitFor(() =>
+      expect((decisionField() as HTMLInputElement).value).toBe("Their decision"),
+    );
+    expect(screen.queryByText(MEETING_COPY.stale)).toBeNull();
+  });
+
+  it("says a failed save in a toast, and keeps the words", async () => {
+    state.update = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    render(<EventsPlace />);
+    await userEvent.type(decisionField(), "?");
+    await waitFor(
+      () =>
+        expect(state.toast).toHaveBeenCalledWith({
+          line: MINUTES_EDITOR_COPY.saveFailedTitle,
+        }),
+      { timeout: 3000 },
+    );
+    expect((decisionField() as HTMLInputElement).value).toBe(
+      "Three people on each kitchen crew?",
+    );
+  });
+});
+
+describe("editing a posted set", () => {
+  beforeEach(() => {
+    state.meeting = minutes({
+      status: "posted",
+      posted_by: "u1",
+      posted_at: "2026-11-30T03:05:00.000Z",
+    });
+  });
+
+  it("keeps Cancel and Save, and never saves by itself", async () => {
+    render(<EventsPlace />);
+    expect(screen.queryByText("Draft · Only you can see it")).toBeNull();
+    expect(screen.getByText(/^Minutes posted by you at /)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancel" })).toBeTruthy();
+    await userEvent.type(decisionField(), "!");
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(state.update).toHaveBeenCalledTimes(1));
+    expect(state.toast).toHaveBeenCalledWith({ line: "Minutes saved" });
+    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+
+  it("asks before Cancel throws an edit away", async () => {
+    render(<EventsPlace />);
+    await userEvent.type(decisionField(), "!");
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(state.closeTo).not.toHaveBeenCalled();
+    const ask = screen.getByRole("dialog", { name: "Discard your changes?" });
+    await userEvent.click(within(ask).getByRole("button", { name: "Keep editing" }));
+    expect((decisionField() as HTMLInputElement).value).toBe(
+      "Three people on each kitchen crew!",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Back to Chapter/ }));
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Discard your changes?" })).getByRole(
+        "button",
+        { name: "Discard" },
+      ),
+    );
+    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+
+  it("leaves at once with nothing changed", async () => {
+    render(<EventsPlace />);
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");
+  });
+});
+
+describe("minutes that can't be shown", () => {
+  it("offers no form for minutes the member may read but not change", () => {
+    state.meeting = minutes({ status: "posted", can_edit: false });
+    render(<EventsPlace />);
+    expect(screen.getByText("You can't edit these minutes")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
+  });
+
+  it("says they aren't here", () => {
+    state.meeting = undefined;
+    state.error = { status: 404 };
+    render(<EventsPlace />);
+    expect(screen.getByText(MINUTES_PAGE_EDITOR_COPY.gone)).toBeTruthy();
+  });
+
+  it("offers a retry when they couldn't load", () => {
+    state.meeting = undefined;
+    state.error = { status: 500 };
+    render(<EventsPlace />);
+    expect(screen.getByText(MINUTES_PAGE_EDITOR_COPY.cantLoad)).toBeTruthy();
+  });
+});

@@ -7,6 +7,7 @@ import {
   TOAST_UNDO_WORD,
 } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
+import { BulletBox } from "../ui/bullet-box";
 import { Button, IconButton, NewButton } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { DateField, TimeField } from "../ui/date-field";
@@ -260,7 +261,8 @@ export function Controls({
           <Face name={null} shape="thing" size="medium" />
         </Line>
         <Note>
-          A notification: its kind as a badge on a face, a notice as a round tile
+          A notification: its kind as a badge on a face, a notice as a round
+          tile
         </Note>
         <Line>
           <Face name="Maya Kim" tint={tintOf(3)} size="medium" badge="@" />
@@ -615,6 +617,9 @@ export function Forms({ say }: { say: Say }) {
   const [name, setName] = useState("Maya Kim");
   const [major, setMajor] = useState("Computer Science");
   const [bio, setBio] = useState("");
+  const [bullets, setBullets] = useState(
+    "Formal moves to Saturday, February 20.\nKitchen crews go from two people to three in the spring.",
+  );
   const [query, setQuery] = useState("");
   const [left, setLeft] = useState(false);
   const [sort, setSort] = useState<string | null>("class");
@@ -688,6 +693,18 @@ export function Forms({ say }: { say: Say }) {
           />
         </Line>
         <Note>Change the major, then Cancel: it asks first</Note>
+      </Section>
+
+      <Section title="Bullet box">
+        <BulletBox
+          value={bullets}
+          onChange={setBullets}
+          label="In short"
+          placeholder="A line every member reads first"
+        />
+        <Note>
+          Return starts a bullet; Backspace at the start of a line joins it up
+        </Note>
       </Section>
 
       <Section title="Search">

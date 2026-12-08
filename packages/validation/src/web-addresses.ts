@@ -1,5 +1,9 @@
 import { DOCUMENTS_TYPE_PARAM } from "./document-links";
-import { DOCUMENT_LINK_PARAM, EVENT_LINK_PARAM } from "./frapp-link";
+import {
+  DOCUMENT_LINK_PARAM,
+  EVENT_LINK_PARAM,
+  MINUTES_EDITOR_PARAM,
+} from "./frapp-link";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
@@ -53,6 +57,9 @@ export const WEB_ADDRESS_PARAMS = {
     // on its own page (`&part=transcript`), #7280 and #7287.
     tab: "tab",
     part: "part",
+    // Minutes open in the one-page editor in Calendar's place
+    // (`?minutes=<id>`), #7288.
+    minutes: MINUTES_EDITOR_PARAM,
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {

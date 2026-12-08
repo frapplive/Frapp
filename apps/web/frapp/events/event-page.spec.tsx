@@ -30,6 +30,10 @@ vi.mock("@/lib/address/address", () => ({
   replaceAddress: state.replace,
   pushAddress: state.push,
   closeAddress: state.push,
+  pushAddressHref: state.push,
+}));
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
 }));
 // Minutes are `event-minutes.spec.tsx`'s; these events have none.
 vi.mock("@repo/hooks/event-minutes", () => ({

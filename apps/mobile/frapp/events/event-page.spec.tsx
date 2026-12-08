@@ -39,6 +39,11 @@ vi.mock("@repo/hooks/event-page", async () => {
 vi.mock("@repo/hooks/event-minutes", () => ({
   useEventMinutes: () => state.minutes,
 }));
+// The slot for minutes not posted yet is `minutes-not-yet.spec.tsx`'s.
+vi.mock("@repo/hooks/minutes-not-yet", () => ({
+  useMinutesNotYet: () => ({ status: "hidden" }),
+  useMinutesStartCard: () => null,
+}));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -363,7 +368,9 @@ describe("an event's screen on the phone", () => {
       pathname: "/task-details",
       params: { id: "t1" },
     });
-    expect(labelled("Submit your spring housing form, Due Thursday, December 3")).toEqual([]);
+    expect(
+      labelled("Submit your spring housing form, Due Thursday, December 3"),
+    ).toEqual([]);
   });
 
   it("opens Notes: the first decision open, three shown, then Show all", async () => {
@@ -415,10 +422,7 @@ describe("an event's screen on the phone", () => {
       more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
     await press(MINUTES_PAGE_COPY.editMinutes);
-    expect(state.push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m1" },
-    });
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
   });
 
   it("says the minutes couldn't load, in place of the tabs", async () => {

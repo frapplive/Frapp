@@ -1,0 +1,222 @@
+/**
+ * `useMinutesEditor` (3B6, #7288): a draft saves itself once typing rests,
+ * a save someone else's beat keeps the typing and says so, Load their
+ * version takes theirs, Post saves first, and posted minutes wait for Save.
+ */
+import { act, renderHook } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { EMPTY_MEETING_CONTENT, MINUTES_AUTOSAVE_MS } from "@repo/validation";
+import { useMinutesEditor, type MinutesEditorRead } from "./minutes-editor";
+
+type Meeting = Record<string, unknown> & { updated_at: string };
+
+const state = vi.hoisted(() => ({
+  meeting: undefined as Record<string, unknown> | undefined,
+  error: null as unknown,
+  refetch: vi.fn(),
+  update: vi.fn(),
+  post: vi.fn(),
+}));
+
+vi.mock("./use-meetings", () => ({
+  useMeeting: () => ({
+    data: state.meeting,
+    error: state.error,
+    isError: state.error !== null,
+    isFetching: false,
+    refetch: state.refetch,
+  }),
+  useUpdateMeeting: () => ({ mutateAsync: state.update }),
+  usePostMeeting: () => ({ mutateAsync: state.post }),
+}));
+
+function minutes(overrides: Partial<Meeting> = {}): Meeting {
+  return {
+    id: "m1",
+    event_id: "e1",
+    event_name: "Chapter",
+    status: "draft",
+    can_edit: true,
+    meeting_type: "chapter",
+    other_label: null,
+    updated_at: "2026-11-29T22:00:00.000Z",
+    content: { ...EMPTY_MEETING_CONTENT },
+    ...overrides,
+  };
+}
+
+function ready(result: { current: MinutesEditorRead }) {
+  const current = result.current;
+  if (current.status !== "ready") throw new Error(`not ready: ${current.status}`);
+  return current;
+}
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  state.meeting = minutes();
+  state.error = null;
+  state.refetch = vi.fn();
+  state.update = vi.fn(async ({ body }: { body: { content: unknown } }) =>
+    minutes({ updated_at: "2026-11-29T22:05:00.000Z", content: body.content }),
+  );
+  state.post = vi.fn(async () =>
+    minutes({ status: "posted", updated_at: "2026-11-29T22:06:00.000Z" }),
+  );
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("useMinutesEditor", () => {
+  it("is loading, then gone on a 404, then an error to retry", () => {
+    state.meeting = undefined;
+    expect(renderHook(() => useMinutesEditor("m1")).result.current.status).toBe(
+      "loading",
+    );
+    state.error = { status: 404 };
+    expect(renderHook(() => useMinutesEditor("m1")).result.current.status).toBe(
+      "gone",
+    );
+    state.error = { status: 500 };
+    expect(renderHook(() => useMinutesEditor("m1")).result.current.status).toBe(
+      "error",
+    );
+  });
+
+  it("saves a draft once typing rests, naming the version it read", async () => {
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    expect(ready(result).dirty).toBe(true);
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS - 1);
+    });
+    expect(state.update).not.toHaveBeenCalled();
+    await act(async () => {
+      vi.advanceTimersByTime(1);
+    });
+    expect(state.update).toHaveBeenCalledTimes(1);
+    const sent = state.update.mock.calls[0]?.[0];
+    expect(sent.id).toBe("m1");
+    expect(sent.body.expected_updated_at).toBe("2026-11-29T22:00:00.000Z");
+    expect(sent.body.content.tldr).toBe("Formal moves");
+    expect(ready(result).dirty).toBe(false);
+    expect(ready(result).savedAt).toBeInstanceOf(Date);
+  });
+
+  it("keeps the typing and says stale when someone else saved first", async () => {
+    state.update = vi.fn(async () => {
+      throw { code: "meeting.stale", status: 409 };
+    });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Mine" }));
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS);
+    });
+    expect(ready(result).stale).toBe(true);
+    expect(ready(result).draft.content.tldr).toBe("Mine");
+    expect(ready(result).failure).toBeNull();
+    // A stale draft stops saving itself: more typing waits for Load their version.
+    act(() => ready(result).edit({ tldr: "Mine, more" }));
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS * 2);
+    });
+    expect(state.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("adopts their version on Load their version", async () => {
+    state.update = vi.fn(async () => {
+      throw { code: "meeting.stale" };
+    });
+    const theirs = minutes({
+      updated_at: "2026-11-29T22:10:00.000Z",
+      content: { ...EMPTY_MEETING_CONTENT, tldr: "Theirs" },
+    });
+    state.refetch = vi.fn(async () => ({ data: theirs }));
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Mine" }));
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS);
+    });
+    await act(async () => {
+      await ready(result).loadTheirs();
+    });
+    expect(ready(result).stale).toBe(false);
+    expect(ready(result).dirty).toBe(false);
+    expect(ready(result).draft.content.tldr).toBe("Theirs");
+  });
+
+  it("saves what is typed before it posts, on the version the save made", async () => {
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    let posted = false;
+    await act(async () => {
+      posted = await ready(result).post();
+    });
+    expect(posted).toBe(true);
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.post).toHaveBeenCalledWith({
+      id: "m1",
+      expectedUpdatedAt: "2026-11-29T22:05:00.000Z",
+    });
+    expect(state.update.mock.invocationCallOrder[0]).toBeLessThan(
+      state.post.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("posts with nothing to save on the version it read", async () => {
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    await act(async () => {
+      await ready(result).post();
+    });
+    expect(state.update).not.toHaveBeenCalled();
+    expect(state.post).toHaveBeenCalledWith({
+      id: "m1",
+      expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
+    });
+  });
+
+  it("reports a failed post and keeps every word", async () => {
+    state.post = vi.fn(async () => {
+      throw { status: 500 };
+    });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    act(() => ready(result).edit({ tldr: "Formal moves" }));
+    await act(async () => {
+      await ready(result).post();
+    });
+    expect(ready(result).failure?.kind).toBe("post");
+    expect(ready(result).draft.content.tldr).toBe("Formal moves");
+    // Typing again is the next try: autosave picks up after a failed post.
+    act(() => ready(result).edit({ tldr: "Formal moves, again" }));
+    expect(ready(result).failure).toBeNull();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(MINUTES_AUTOSAVE_MS);
+    });
+    expect(state.update).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers no form for minutes the member may read but not change", () => {
+    state.meeting = minutes({ status: "posted", can_edit: false });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    expect(result.current.status).toBe("readOnly");
+  });
+
+  it("never saves posted minutes by itself: they wait for Save, and Cancel puts them back", async () => {
+    state.meeting = minutes({ status: "posted" });
+    const { result } = renderHook(() => useMinutesEditor("m1"));
+    expect(ready(result).isDraft).toBe(false);
+    act(() => ready(result).edit({ tldr: "Changed" }));
+    await act(async () => {
+      vi.advanceTimersByTime(MINUTES_AUTOSAVE_MS * 3);
+    });
+    expect(state.update).not.toHaveBeenCalled();
+    act(() => ready(result).revert());
+    expect(ready(result).dirty).toBe(false);
+    act(() => ready(result).edit({ tldr: "Changed again" }));
+    await act(async () => {
+      await ready(result).save();
+    });
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(ready(result).dirty).toBe(false);
+  });
+});

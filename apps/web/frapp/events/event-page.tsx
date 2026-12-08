@@ -34,6 +34,7 @@ import {
 } from "../ui/states";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
+import { openMinutesEditor } from "./minutes-not-yet";
 import { EventPeople } from "./event-people";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
@@ -49,14 +50,6 @@ function openEditor(eventId: string) {
   );
 }
 
-/**
- * Today's minutes page (`/meetings/<id>`) until 3B6 (#7288) builds the new
- * editor. A full load: it is the other app's page.
- */
-function openMinutesEditor(meetingId: string) {
-  window.location.assign(`/meetings/${encodeURIComponent(meetingId)}`);
-}
-
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
 /**
@@ -69,7 +62,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  *
  * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
  * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
- * for whoever may edit them (R15: the event's Edit stays the event's). Edit
+ * for whoever may edit them (R15: the event's Edit stays the event's), which
+ * opens the one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit
  * opens today's editor (`?edit=1` stays on today's page) until 3A9 builds
  * the new form.
  */
@@ -181,7 +175,14 @@ function EventPageBody({
             posted={minutes.status === "posted" ? minutes.postedLine : null}
           />
           {page.live ? <LiveCard live={page.live} /> : null}
-          <EventMinutes minutes={minutes} />
+          <EventMinutes
+            minutes={minutes}
+            event={{
+              id: page.event.id,
+              name: page.event.name,
+              start: page.event.start_time,
+            }}
+          />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
