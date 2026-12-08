@@ -19,6 +19,14 @@ const pins = vi.hoisted(() => ({
   isError: false,
   refetch: vi.fn(),
 }));
+const viewer = vi.hoisted(() => ({
+  id: "me" as string | null,
+  blocks: {
+    status: "ready" as string,
+    ids: new Set<string>(),
+    unblocked: new Set<string>(),
+  },
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   usePinnedMessages: () => ({
@@ -32,6 +40,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  useViewerUserId: () => viewer.id,
+  useBlockedUserIds: () => viewer.blocks,
 }));
 vi.mock("@repo/hooks/mention-chips", () => ({
   useMentionChips: () => () => false,
@@ -69,6 +79,12 @@ beforeEach(() => {
   pins.data = [];
   pins.isError = false;
   pins.refetch = vi.fn();
+  viewer.id = "me";
+  viewer.blocks = {
+    status: "ready",
+    ids: new Set(),
+    unblocked: new Set(),
+  };
 });
 afterEach(cleanup);
 
@@ -83,6 +99,53 @@ describe("the pinned pane", () => {
       within(first).getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
     ).toBeInTheDocument();
     expect(screen.getByText("2")).toBeInTheDocument();
+  });
+
+  it("names who pinned it, you included, and draws today's line when no one is known (#7220)", () => {
+    pins.data = [
+      pin("a", { pinned_by: "u3" }),
+      pin("b", { pinned_by: "me" }),
+      pin("c", { pinned_by: null }),
+    ];
+    pane();
+    const [byThem, byYou, byNobody] = screen.getAllByRole("article");
+    expect(
+      within(byThem!).getByText(
+        SIDE_PANE_WORDS.pinnedByOn("Person u3", "November 23"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(byYou!).getByText(
+        SIDE_PANE_WORDS.pinnedByOn("you", "November 23"),
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(byNobody!).getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
+    ).toBeInTheDocument();
+  });
+
+  it("never names a pinner the viewer blocked, nor one the block list can't vouch for yet", () => {
+    pins.data = [pin("a", { pinned_by: "u3" })];
+    viewer.blocks = {
+      status: "ready",
+      ids: new Set(["u3"]),
+      unblocked: new Set(),
+    };
+    pane();
+    expect(
+      screen.getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Person u3/)).toBeNull();
+    cleanup();
+    viewer.blocks = {
+      status: "loading",
+      ids: new Set(),
+      unblocked: new Set(),
+    };
+    pane();
+    expect(
+      screen.getByText(SIDE_PANE_WORDS.pinnedOn("November 23")),
+    ).toBeInTheDocument();
   });
 
   it("goes to a pin's message from its menu", async () => {

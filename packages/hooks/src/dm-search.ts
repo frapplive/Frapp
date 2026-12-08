@@ -50,6 +50,24 @@ export interface DmSearchConversation {
 export interface DmSearchMember {
   user_id: string;
   display_name: string;
+  /**
+   * The member's title, their highest-ranked role's name (`GET
+   * /v1/members/roster` since #7168), or `null` for the Everyone role or no
+   * role. A roster kept on the device from before the field existed has no
+   * key at all: read it through {@link memberTitle}.
+   */
+  title?: string | null;
+}
+
+/**
+ * The line under a person's name in New message (R15Messages, "A new
+ * message": "Events Chair" under a name; #7220): their title, or `null` to
+ * draw the name alone, for a member with no title, a blank one, or a roster
+ * kept from before the field existed.
+ */
+export function memberTitle(member: DmSearchMember): string | null {
+  const title = member.title?.trim();
+  return title ? title : null;
 }
 
 export interface DmSearchInput<C extends DmSearchConversation> {
