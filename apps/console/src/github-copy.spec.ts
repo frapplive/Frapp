@@ -576,9 +576,11 @@ describe("what the list of issues leaves out (#7181)", () => {
   it("stores an epic's sub-issue order across pages, and what its links say block an issue, from this repository only", async () => {
     const db = await database();
     const steps = Array.from({ length: PAGE + 5 }, (_, index) => 1000 + PAGE + 5 - index);
-    await storeItems(db, [issue(10, "2026-12-01T00:00:00Z"), issue(20, "2026-12-01T00:00:00Z"), ...steps.map((number) => issue(number, "2026-12-01T00:00:00Z"))], NOON);
+    const under10 = { parent_issue_url: `${REPO}/issues/10` };
+    await storeItems(db, [issue(10, "2026-12-01T00:00:00Z"), issue(20, "2026-12-01T00:00:00Z"), issue(1000, "2026-12-01T00:00:00Z"), ...steps.map((number) => issue(number, "2026-12-01T00:00:00Z", under10))], NOON);
     const { app, asked } = answering(
-      new Map([[10, steps]]),
+      // #1000 is listed too, but the copy holds it under no parent: GitHub named another repository's #1000.
+      new Map([[10, [...steps.slice(0, 3), 1000, ...steps.slice(3)]]]),
       new Map([[20, [{ number: 6451, repository_url: REPO }, { number: 7, repository_url: "https://api.github.com/repos/frapplive/other" }]]]),
     );
     await readOrder(db, app, [
@@ -589,9 +591,10 @@ describe("what the list of issues leaves out (#7181)", () => {
       issue(40, "2026-12-01T00:00:00Z", { pull_request: {}, sub_issues_summary: { total: 3 } }),
     ]);
     expect(asked).toEqual(["/issues/10/sub_issues?per_page=100&page=1", "/issues/10/sub_issues?per_page=100&page=2", "/issues/20/dependencies/blocked_by?per_page=100&page=1"]);
-    const { rows } = await db.query<{ number: number; sub_position: number | null }>("select number, sub_position from console.github_items where number >= 1000 order by sub_position");
+    const { rows } = await db.query<{ number: number; sub_position: number | null }>("select number, sub_position from console.github_items where number > 1000 order by sub_position");
     expect(rows.map((row) => row.number)).toEqual(steps);
-    expect(rows.at(-1)?.sub_position).toBe(PAGE + 5);
+    expect(rows.at(-1)?.sub_position).toBe(PAGE + 6);
+    expect((await db.query<{ sub_position: number | null }>("select sub_position from console.github_items where number = 1000")).rows[0]?.sub_position).toBeNull();
     const links = async (number: number) => (await db.query<{ blocked_by: number[] }>("select blocked_by from console.github_items where number = $1", [number])).rows[0]?.blocked_by;
     expect(await links(20)).toEqual([6451]);
     // A link removed: the summary says none, and the stored ones are cleared with no request.
@@ -599,6 +602,41 @@ describe("what the list of issues leaves out (#7181)", () => {
     await readOrder(db, app, [issue(20, "2026-12-02T00:00:00Z", { issue_dependencies_summary: { total_blocked_by: 0 } })]);
     expect(asked).toEqual([]);
     expect(await links(20)).toEqual([]);
+  });
+
+  it("reads them with every copy and delivery, and one issue's failed read costs the others nothing", async () => {
+    const db = await database();
+    const github = fakeGithub([
+      issue(10, minute(1), { sub_issues_summary: { total: 2 }, issue_dependencies_summary: { total_blocked_by: 0 } }),
+      issue(11, minute(1), { parent_issue_url: `${REPO}/issues/10`, issue_dependencies_summary: { total_blocked_by: 1 } }),
+      issue(12, minute(1), { parent_issue_url: `${REPO}/issues/10`, issue_dependencies_summary: { total_blocked_by: 1 } }),
+    ]);
+    const answers = new Map<string, unknown>([
+      ["/issues/10/sub_issues?per_page=100&page=1", [{ number: 12 }, { number: 11 }]],
+      ["/issues/12/dependencies/blocked_by?per_page=100&page=1", [{ number: 11 }]],
+    ]);
+    const read = github.app.get.bind(github.app);
+    const app = {
+      ...github.app,
+      get<T>(path: string) {
+        if (!/\/(sub_issues|dependencies)/.test(path)) return read<T>(path);
+        // #11's links cannot be read: #12's still are.
+        const body = answers.get(path);
+        return body === undefined ? Promise.reject(new GithubRefused(500, path)) : Promise.resolve({ status: 200, body: body as T, remaining: 4000, resetAt: null });
+      },
+    };
+    const logs: string[] = [];
+    const copy = createGithubCopy({ db, app, now: () => NOON, log: (line) => logs.push(line) });
+    await copy.refresh();
+    const row = async (number: number) => (await db.query<{ sub_position: number | null; blocked_by: number[] }>("select sub_position, blocked_by from console.github_items where number = $1", [number])).rows[0];
+    expect(await row(12)).toEqual({ sub_position: 1, blocked_by: [11] });
+    expect(await row(11)).toEqual({ sub_position: 2, blocked_by: [] });
+    expect(logs.some((line) => line.includes("github_copy_order_failed") && line.includes('"number":11'))).toBe(true);
+    // A link removed on GitHub: its delivery re-reads both issues, and #12's summary now says none.
+    github.set(issue(12, minute(2), { parent_issue_url: `${REPO}/issues/10`, issue_dependencies_summary: { total_blocked_by: 0 } }));
+    const { settled } = await copy.deliver({ id: "dep-1", event: "issue_dependencies", payload: { action: "blocked_by_removed", blocked_issue: { number: 12 }, blocking_issue: { number: 11 } } });
+    await settled;
+    expect((await row(12))?.blocked_by).toEqual([]);
   });
 
   it("keeps a re-read issue's order and links, which the list's row does not carry", async () => {

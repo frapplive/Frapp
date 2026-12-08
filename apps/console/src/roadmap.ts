@@ -314,6 +314,8 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
       for (const child of childrenOf.get(parent) ?? []) {
         if (seen.has(child.number)) continue;
         seen.add(child.number);
+        // A stage something still open blocks holds every step under it: none is offered before its blockers close.
+        if (childrenOf.has(child.number) && blocked.has(child.number)) continue;
         const one = free.get(child.number);
         if (one) {
           const blockers = blocked.get(one.number);

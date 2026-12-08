@@ -223,28 +223,48 @@ export async function storeItems(
 /**
  * What the list of issues leaves out (#7181): the order of an epic's
  * sub-issues, and what an issue's "blocked by" links name. Read only for an
- * issue whose summary says it has some, so an issue with none costs no
+ * open issue whose summary says it has some, so an issue with none costs no
  * request; one whose summary says none has its links cleared. An issue the
- * answer has no summary for is left as it was.
+ * answer has no summary for is left as it was. A read that fails is one
+ * issue's: the rest are still read, and `failed` is told. A spent allowance
+ * stops them all.
  */
-export async function readOrder(db: Db, app: Pick<GithubApp, "get">, issues: readonly GithubIssue[]): Promise<void> {
+export async function readOrder(
+  db: Db,
+  app: Pick<GithubApp, "get">,
+  issues: readonly GithubIssue[],
+  failed: (number: number, error: unknown) => void = () => {},
+): Promise<void> {
+  const links: { number: number; blocked_by: number[] }[] = [];
   for (const issue of issues) {
-    if (issue.pull_request != null || !Number.isInteger(issue.number)) continue;
-    const blockers = issue.issue_dependencies_summary?.total_blocked_by;
-    if (typeof blockers === "number") {
-      const named = blockers > 0 ? await allPages(app, `/issues/${issue.number}/dependencies/blocked_by`) : [];
-      // Another repository's issue has a number of its own there, which here would name something else.
-      const here = named.filter((one) => !issue.repository_url || !one.repository_url || one.repository_url === issue.repository_url).map((one) => one.number);
-      await db.query("update console.github_items set blocked_by = $2::jsonb where number = $1", [issue.number, JSON.stringify([...new Set(here)])]);
+    if (issue.pull_request != null || !Number.isInteger(issue.number) || issue.state !== "open") continue;
+    // Another repository's issue has a number of its own there, which here would name something else.
+    const here = (one: { repository_url?: string | null }) => !issue.repository_url || !one.repository_url || one.repository_url === issue.repository_url;
+    try {
+      const blockers = issue.issue_dependencies_summary?.total_blocked_by;
+      if (typeof blockers === "number") {
+        const named = blockers > 0 ? await allPages(app, `/issues/${issue.number}/dependencies/blocked_by`) : [];
+        links.push({ number: issue.number, blocked_by: [...new Set(named.filter(here).map((one) => one.number))] });
+      }
+      if ((issue.sub_issues_summary?.total ?? 0) > 0) {
+        const children = (await allPages(app, `/issues/${issue.number}/sub_issues`)).filter(here);
+        // Only rows that are this epic's children: a stale parent in the copy is put right by the child's own next read.
+        await db.query(
+          "update console.github_items i set sub_position = x.place from jsonb_to_recordset($1::jsonb) as x(number integer, place integer) where i.number = x.number and i.parent_number = $2",
+          [JSON.stringify(children.map((child, index) => ({ number: child.number, place: index + 1 }))), issue.number],
+        );
+      }
+    } catch (error) {
+      if (error instanceof GithubRefused && error.retryAt) throw error;
+      failed(issue.number, error);
     }
-    if ((issue.sub_issues_summary?.total ?? 0) > 0) {
-      const children = await allPages(app, `/issues/${issue.number}/sub_issues`);
-      const places = children.map((child, index) => ({ number: child.number, place: index + 1 }));
-      await db.query(
-        "update console.github_items i set sub_position = x.place from jsonb_to_recordset($1::jsonb) as x(number integer, place integer) where i.number = x.number",
-        [JSON.stringify(places)],
-      );
-    }
+  }
+  if (links.length) {
+    // One write for the whole page, and none for a row whose links are already those.
+    await db.query(
+      "update console.github_items i set blocked_by = x.blocked_by from jsonb_to_recordset($1::jsonb) as x(number integer, blocked_by jsonb) where i.number = x.number and i.blocked_by <> x.blocked_by",
+      [JSON.stringify(links)],
+    );
   }
 }
 
@@ -436,16 +456,10 @@ export function createGithubCopy({
 
   /**
    * The sub-issue order and "blocked by" links of what was just stored (`readOrder`). A spent allowance stops the read
-   * that called it, as any read; anything else is logged, and the item's next read tries again.
+   * that called it, as any read; one issue's failure is logged, and its next read, or the daily whole copy, tries again.
    */
-  const order = async (issues: readonly GithubIssue[]) => {
-    try {
-      await readOrder(db, app, issues);
-    } catch (error) {
-      if (error instanceof GithubRefused && error.retryAt) throw error;
-      log(JSON.stringify({ event: "github_copy_order_failed", reason: error instanceof Error ? error.message : String(error) }));
-    }
-  };
+  const order = (issues: readonly GithubIssue[]) =>
+    readOrder(db, app, issues, (number, error) => log(JSON.stringify({ event: "github_copy_order_failed", number, reason: error instanceof Error ? error.message : String(error) })));
 
   /** Puts a failure in the journal and on Health. Returns Health's wording of it. */
   const failed = async (what: string, error: unknown) => {

@@ -635,7 +635,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
         ]),
     row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
-  const blockers = row.is_pull ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
+  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
@@ -672,7 +672,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
 type Blockable = Parameters<typeof blockersNamed>[0];
 
 /**
- * The open blockers of each of these issues (facts.ts `blockedBy`), in one
+ * The open blockers of each of these issues (facts.ts `blockedBy`'s rule, applied to the copy's open issues), in one
  * query however many there are. An issue nothing blocks has no entry.
  */
 export async function openBlockers(db: Db, issues: readonly Blockable[]): Promise<Map<number, number[]>> {
@@ -693,7 +693,7 @@ export async function openBlockers(db: Db, issues: readonly Blockable[]): Promis
 export async function blockersOfNumbers(db: Db, numbers: readonly number[]): Promise<Map<number, number[]>> {
   if (numbers.length === 0) return new Map();
   const { rows } = await db.query<{ number: number; title: string; body: string | null; blocked_by: number[] }>(
-    "select number, title, body, blocked_by from console.github_items where number = any($1::int[]) and not is_pull",
+    "select number, title, body, blocked_by from console.github_items where number = any($1::int[]) and not is_pull and state = 'open'",
     [[...new Set(numbers)]],
   );
   return openBlockers(

@@ -253,7 +253,10 @@ export function createStartRoutes(host: StartHost) {
       const [accounts, made, plan, inLine] = keep && host.keptForIssue ? await host.keptForIssue(`issue-starts:${found.number}`, found.number, read) : await read();
       const owner = host.isOwner(session.githubId);
       const queued = inLine.map((row) => ({ row, cancel: owner || row.byGithubId === session.githubId }));
-      const refusal = notStartable(found);
+      // Blocked (#7181) stops a new plan, not the build of one already posted, which waits in line.
+      const refusal = notStartable(found, plan ? "build" : "plan");
+      // Said as "Blocked by" only when that is all that stops it: a closed or parked issue says nothing of its blockers.
+      const blockedBy = refusal !== null && notStartable({ ...found, blockedBy: [] }) === null ? found.blockedBy : [];
       const at = now();
       // Starts that reached a session since gone from the issue are neither on their way nor "did not check in".
       const { answered, planAt } = await answeredStarts(db, starts, found.number, agents, made, at);
@@ -270,7 +273,7 @@ export function createStartRoutes(host: StartHost) {
           : await Promise.all([readKnown(db), plan ? starts.plan(plan.id) : null])
               .then(([known, text]) => warningLines(ready.flatMap((account) => startWarnings(known, account, startWords(found, text?.body ?? null)))))
               .catch(() => []);
-      const html = issueAgents(session, found.number, { refusal, blockedBy: found.blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
+      const html = issueAgents(session, found.number, { refusal, blockedBy, accounts, starts: made, plan, agents, warnings, answered, queued, live: live.length ? liveWords(live, at) : null }, at);
       const line = nowLine(
         {
           number: found.number,

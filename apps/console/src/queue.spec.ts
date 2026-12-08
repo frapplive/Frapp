@@ -491,7 +491,9 @@ describe("the start queue", () => {
     // Later rows are not held up behind it.
     expect(await plan(4)).toMatchObject({ state: "started" });
     const [row] = await queue.forIssue(1);
-    expect(row).toMatchObject({ state: "waiting", blockedBy: [2, 3] });
+    // It waits on its blockers, not on a slot: no place, and the owner's Start now cannot wave them through.
+    expect(row).toMatchObject({ state: "waiting", blockedBy: [2, 3], place: null });
+    expect(await queue.startNow(row?.id ?? 0, { owner: true, githubId: OWNER.id, login: OWNER.login }, true)).toEqual({ refused: "not_started", reason: "#1 is blocked by #2 and #3, still open. It can start once they close." });
     expect(queueRowWords(row as NonNullable<typeof row>)).toBe("Waits for #2 and #3");
     await db.query("update console.github_items set state = 'closed' where number = 2");
     await queue.runOnce();

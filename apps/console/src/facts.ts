@@ -105,7 +105,8 @@ export function blockersNamed(issue: BlockFacts): number[] {
   for (const line of (issue.body ?? "").split("\n")) {
     // A list mark, a quote or bold around the words may come first: "- **Blocked by:** #1, #2".
     if (!/^[\s>*_\-+]*blocked by\b/i.test(line)) continue;
-    for (const match of line.matchAll(/#(\d+)\b/g)) found.push(Number(match[1]));
+    // "owner/repo#12" is another repository's issue, whose number here would name something else.
+    for (const match of line.matchAll(/(?<![\w./-])#(\d+)\b/g)) found.push(Number(match[1]));
   }
   const after = /^\s*(?:\[[^\]]*\]\s*)?after\s+#(\d+)\b/i.exec(issue.title);
   if (after) found.push(Number(after[1]));
@@ -122,14 +123,14 @@ export function blockedBy(issue: BlockFacts, isOpen: (number: number) => boolean
   return blockersNamed(issue).filter(isOpen);
 }
 
-/** "#6451", "#6451 and #6452", or "#6451 and 8 more": the open blockers, as a row says them. */
-export function blockersWords(blockers: readonly number[]): string {
-  const [first, second] = blockers;
-  if (first === undefined) return "";
-  if (blockers.length === 1) return `#${first}`;
-  if (blockers.length === 2) return `#${first} and #${second}`;
-  return `#${first} and ${blockers.length - 1} more`;
+/** What follows the first blocker when a row says them: "", " and #6452", or " and 8 more". */
+export function blockersRest(blockers: readonly number[]): string {
+  if (blockers.length <= 1) return "";
+  return blockers.length === 2 ? ` and #${blockers[1]}` : ` and ${blockers.length - 1} more`;
 }
+
+/** "#6451", "#6451 and #6452", or "#6451 and 8 more": the open blockers, as a row says them. */
+export const blockersWords = (blockers: readonly number[]) => (blockers.length ? `#${blockers[0]}${blockersRest(blockers)}` : "");
 
 /** Why a start of a blocked issue is refused (#7181). */
 export const blockedRefusal = (issue: number, blockers: readonly number[]) => `#${issue} is blocked by ${blockersWords(blockers)}, still open. It can start once ${blockers.length === 1 ? "it closes" : "they close"}.`;

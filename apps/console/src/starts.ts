@@ -563,8 +563,9 @@ export function notStartable(
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
   if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
-  // A plan or a build of an issue something still open blocks (#7181); a Queue row on it waits instead of asking (queue.ts).
-  if ((kind === "plan" || kind === "build") && item.blockedBy?.length) return blockedRefusal(item.number, item.blockedBy);
+  // A new plan of an issue something still open blocks (#7181). A build is the yes to a plan already posted: it joins the
+  // line and waits there until the blockers close (queue.ts), wherever the yes is given.
+  if (kind === "plan" && item.blockedBy?.length) return blockedRefusal(item.number, item.blockedBy);
   return null;
 }
 

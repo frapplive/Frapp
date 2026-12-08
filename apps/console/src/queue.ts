@@ -22,7 +22,7 @@
 import { SESSION_ID } from "./session-key.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
-import type { FixJob } from "./facts.js";
+import { blockedRefusal, type FixJob } from "./facts.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
@@ -625,7 +625,11 @@ export function createQueue({
     const rows = records.map(toRow);
     const issues = rows.flatMap((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? [row.issue] : []));
     const blockers = await blockersOfNumbers(db, issues);
-    return rows.map((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? { ...row, blockedBy: blockers.get(row.issue) ?? [] } : row));
+    return rows.map((row) => {
+      const still = row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? (blockers.get(row.issue) ?? []) : [];
+      // It waits on its blockers, not on a slot, so it says no place (as a row whose `after` has not happened).
+      return still.length ? { ...row, blockedBy: still, place: null } : row;
+    });
   }
 
   /**
@@ -841,6 +845,8 @@ export function createQueue({
       const before = await one(id);
       if (before?.state !== "waiting") return { refused: "not_waiting" };
       if (before.after !== null && !before.afterMet && !again) return { refused: "after_unmet", row: before };
+      // Unlike an `after`, a blocker is not the owner's to wave through (#7181): the row starts by itself once it closes.
+      if (before.blockedBy.length && before.issue !== null) return { refused: "not_started", reason: blockedRefusal(before.issue, before.blockedBy) };
       const moved = await db.transaction(async (tx) => {
         // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);

@@ -849,7 +849,10 @@ describe("what blocks an issue (#7181)", () => {
     expect(queueRowWords({ state: "needs_yes", place: null, after: null, afterMet: true, afterPull: null, blockedBy: [6451] })).toBe("Needs your yes · then waits for #6451");
     const item = { number: 6460, isPull: false, state: "backlog", labels: [], byHand: false, blockedBy: [6451] };
     expect(notStartable(item, "plan")).toBe("#6460 is blocked by #6451, still open. It can start once it closes.");
-    expect(notStartable(item, "build")).toMatch(/is blocked by #6451/);
+    // A build is the yes to a plan already posted: it joins the line and waits there (queue.ts), so it is not refused.
+    expect(notStartable(item, "build")).toBeNull();
+    // Another repository's issue is not this one's.
+    expect(blockersNamed(facts({ body: "Blocked by expo/expo#7050 and frapplive/infra#6990, and #6451" }))).toEqual([6451]);
     // A fix or an investigation is not held by what blocks the issue.
     expect(notStartable({ ...item, labels: ["incident"] }, "investigate")).toBeNull();
   });

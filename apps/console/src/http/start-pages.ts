@@ -9,7 +9,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { madeBy } from "../agent-talk.js";
-import { blockersWords, isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
+import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -456,8 +456,7 @@ export function blockedChip(blockers: readonly number[]): string {
   const [first] = blockers;
   if (first === undefined) return "";
   const all = blockers.map((number) => `#${number}`).join(", ");
-  const rest = blockersWords(blockers).slice(`#${first}`.length);
-  return `<span class="chip" title="${escapeHtml(`Blocked by ${all}`)}">Blocked by <a class="mono" href="/issues/${first}">#${first}</a>${escapeHtml(rest)}</span>`;
+  return `<span class="chip" title="${escapeHtml(`Blocked by ${all}`)}">Blocked by <a class="mono" href="/issues/${first}">#${first}</a>${escapeHtml(blockersRest(blockers))}</span>`;
 }
 
 export interface IssueAgents {

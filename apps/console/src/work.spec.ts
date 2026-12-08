@@ -486,17 +486,20 @@ describe("the roadmap", () => {
     ]);
     // GitHub's sub-issue order (github-copy.ts `readOrder`): the stages as #6440 lists them, and Stage 2's steps.
     const place = (pairs: [number, number][]) => Promise.all(pairs.map(([number, at]) => db.query("update console.github_items set sub_position = $2 where number = $1", [number, at])));
-    await place([[201, 1], [202, 2], [203, 3], [220, 1], [221, 2], [222, 3]]);
+    // Stage 2's steps listed out of number order: #222 first, then #221; #220 (claimed) is placed last.
+    await place([[201, 1], [202, 2], [203, 3], [222, 1], [221, 2], [220, 3]]);
     const next = async (epic: number) => {
       const map = await roadmap(db, NOON, { all: true });
       return [...map.active, ...map.quiet].find((one) => one.number === epic)?.next;
     };
-    // Sub-issue order beats priority and number: the unprioritised #221 comes before the P1 #222 and the P1 flip.
-    expect(await next(200)).toEqual({ kind: "start", issue: 221, title: "First free step of Stage 2", why: "first free step under Stage 2 (#202)" });
-    // With Stage 2 under way, its next step is #222; the flip still waits for #220 and #221.
-    await db.query("update console.github_items set labels = '[{\"name\":\"in-progress\",\"color\":\"\"}]'::jsonb where number = 221");
-    expect(await next(200)).toMatchObject({ kind: "start", issue: 222 });
+    // Sub-issue order beats priority and number: #222 is listed first, ahead of the flip's lower number and its stage.
+    expect(await next(200)).toMatchObject({ kind: "start", issue: 222, why: "first free step under Stage 2 (#202)" });
     await db.query("update console.github_items set labels = '[{\"name\":\"in-progress\",\"color\":\"\"}]'::jsonb where number = 222");
+    // A step whose place is not read yet comes after every placed one, whatever its priority or number.
+    await db.query("update console.github_items set sub_position = null, labels = '[{\"name\":\"P0\",\"color\":\"\"}]'::jsonb where number = 220");
+    expect(await next(200)).toEqual({ kind: "start", issue: 221, title: "First free step of Stage 2", why: "first free step under Stage 2 (#202)" });
+    await db.query("update console.github_items set labels = '[{\"name\":\"claimed:account-a\",\"color\":\"\"}]'::jsonb where number = 220");
+    await db.query("update console.github_items set labels = '[{\"name\":\"in-progress\",\"color\":\"\"}]'::jsonb where number = 221");
     // Every free step is blocked: the first is said, with what blocks it, in place of a start.
     expect(await next(200)).toEqual({ kind: "blocked", issue: 204, title: "The flip", blockedBy: [220, 221, 222] });
     // A closed blocker unblocks; one still open keeps it blocked.
@@ -521,6 +524,13 @@ describe("the roadmap", () => {
       // A number the copy does not hold blocks nothing.
       issue(330, { title: "[Epic] Unknown" }),
       issue(331, { parent: 330, body: "Blocked by #98765" }),
+      // A stage that is blocked holds every step under it, though the steps name no blocker of their own.
+      issue(340, { title: "[Epic] Stages" }),
+      issue(341, { parent: 340, title: "Stage A" }),
+      issue(342, { parent: 341, labelled: ["in-progress"] }),
+      issue(343, { parent: 340, title: "After #341: Stage B" }),
+      issue(345, { parent: 343, labelled: ["P1"] }),
+      issue(344, { parent: 340 }),
     ]);
     await db.query("update console.github_items set blocked_by = '[302]'::jsonb where number = 301");
     const map = await roadmap(db, NOON, { all: true });
@@ -529,6 +539,7 @@ describe("the roadmap", () => {
     expect(next[310]).toMatchObject({ kind: "start", issue: 312 });
     expect(next[320]).toEqual({ kind: "blocked", issue: 321, title: "Issue 321", blockedBy: [399] });
     expect(next[330]).toMatchObject({ kind: "start", issue: 331 });
+    expect(next[340]).toMatchObject({ kind: "start", issue: 344 });
     expect((await item(db, 301))?.blockedBy).toEqual([302]);
     expect((await item(db, 311))?.blockedBy).toEqual([312]);
     await db.query("update console.github_items set state = 'closed', state_reason = 'completed', closed_at = $1 where number in (302, 312)", [NOON]);
