@@ -8,10 +8,10 @@ const PATH = "/settings/[page]";
 
 type Props = { params: Promise<{ page: string }> };
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const page = settingsPageBySlug("personal", (await params).page);
-  return { title: page?.title ?? shellPage(PATH).title };
-}
+// The window's name: the naming walk reads static titles only
+// (`scripts/ci/__tests__/frapp-naming.test.mjs`), and the open page's name is
+// the window's own heading.
+export const metadata: Metadata = { title: shellPage(PATH).title };
 
 /** One of User's pages in the Settings window (3F, #6456): `/settings/<page>`. */
 export default async function NewFrappUserSettingsPage({ params }: Props) {
