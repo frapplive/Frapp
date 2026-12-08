@@ -237,6 +237,54 @@ describe("the phone's Calendar", () => {
     expect(screenText(tree!)).toContain("January");
   });
 
+  it("lists under Month's dots only what Required shows", async () => {
+    state.data = calendar({ required: true });
+    await draw();
+    await press("Month");
+    const tomorrow = pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.includes(
+        "Power Point Night",
+      ),
+    );
+    // Power Point Night isn't required, so its day has no dot to name it.
+    expect(tomorrow).toBeUndefined();
+    const required = pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.includes(
+        "House cleanup",
+      ),
+    );
+    await act(async () => required!.props.onPress());
+    const text = screenText(tree!);
+    expect(text).toContain("House cleanup");
+    expect(text).not.toContain("Submit your spring housing form");
+  });
+
+  it("names a day's birthday aloud on Month", async () => {
+    state.data = calendar(
+      {},
+      {
+        birthdays: [
+          {
+            kind: "birthdays",
+            key: "b1",
+            title: "Jordan Ellis",
+            userId: "u1",
+            day: day(5),
+          },
+        ],
+      },
+    );
+    await draw();
+    await press("Month");
+    expect(
+      pressables().some((node) =>
+        (node.props.accessibilityLabel as string | undefined)?.endsWith(
+          ": Jordan Ellis's birthday",
+        ),
+      ),
+    ).toBe(true);
+  });
+
   it("says the calendar couldn't load", async () => {
     state.data = calendar({}, { failed: true });
     await draw();

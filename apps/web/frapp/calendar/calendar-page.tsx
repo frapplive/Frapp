@@ -6,10 +6,17 @@ import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   useCalendarData,
+  useMyPermissions,
   useNow,
   type CalendarViewKey,
 } from "@repo/hooks";
-import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  EVENT_CREATE_PERMISSIONS,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+  canAll,
+} from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
@@ -35,7 +42,10 @@ function dayPath(day: string): string {
 
 /** A day named in the address: `?day=2026-12-14`, or nothing. */
 function dayParam(value: string | null): string | undefined {
-  return value && parseBareDateLocalNoon(value) ? value : undefined;
+  // Round-tripped, so a day the calendar has no such date for (February 31)
+  // is no day at all, as today's page reads it, not March 3 drawn twice.
+  const at = value ? parseBareDateLocalNoon(value) : null;
+  return at && localIsoDate(at) === value ? value : undefined;
 }
 
 /**
@@ -47,8 +57,9 @@ function dayParam(value: string | null): string | undefined {
  *
  * `?day=` lands on that day in Schedule (the Month's day numbers link
  * there). An event opens today's event page until the new one is built
- * (3A6, #7005), and New event today's form (3A9, #7008); Tasks is built in
- * 3A5 (#7004).
+ * (3A6, #7005), and New event today's form (3A9, #7008), drawn only for who
+ * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
+ * plan holds writes; Tasks is built in 3A5 (#7004).
  */
 export function CalendarPage() {
   const router = useRouter();
@@ -58,7 +69,13 @@ export function CalendarPage() {
   const day = dayParam(params.get(WEB_ADDRESS_PARAMS.events.day));
   const [view, setView] = useState<CalendarViewKey>("schedule");
   const [month, setMonth] = useState(() => day ?? localIsoDate(now));
-  const data = useCalendarData(now);
+  const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
+  const permissions = useMyPermissions();
+  const canCreate = canAll(
+    EVENT_CREATE_PERMISSIONS,
+    permissions.data?.permissions,
+  );
+  const hold = usePaidWriteHold();
 
   // A day's number on Month opens it in Schedule: the address changes, and
   // the view follows it below.
@@ -95,7 +112,17 @@ export function CalendarPage() {
       />
     );
   } else if (view === "month") {
-    body = <MonthView data={data} now={now} month={month} dayHref={dayPath} />;
+    body = (
+      <MonthView
+        data={data}
+        now={now}
+        month={month}
+        dayHref={dayPath}
+        // The same day again changes no address, so the view follows the
+        // press as well as the address.
+        onDay={() => setView("schedule")}
+      />
+    );
   } else {
     body = <EmptyLine>{CALENDAR_WORDS.tasksSoon}</EmptyLine>;
   }
@@ -113,10 +140,13 @@ export function CalendarPage() {
           />
         }
         action={
-          <NewButton
-            thing={CALENDAR_WORDS.event}
-            onClick={() => router.push(NEW_EVENT_PATH)}
-          />
+          canCreate ? (
+            <NewButton
+              thing={CALENDAR_WORDS.event}
+              unmet={hold.hold}
+              onClick={() => router.push(NEW_EVENT_PATH)}
+            />
+          ) : undefined
         }
         onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
       />

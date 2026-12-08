@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { localIsoDate } from "@repo/formatting";
+import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   calendarFilterCount,
@@ -111,7 +111,7 @@ export function CalendarScreen() {
   const today = localIsoDate(now);
   const [month, setMonth] = useState(today);
   const [selected, setSelected] = useState(today);
-  const data = useCalendarData(now);
+  const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const schedule = useCalendarSchedule(data, now);
 
   let body;

@@ -238,13 +238,13 @@ The chapter's colour marks a chip that is on.
 
 `DaySection` and `TimeRow`, Calendar's Schedule first (R2Schedule, R2Phones, #7002): things filed by day.
 - On web a day's name and date sit in a column before its rows (`dayColumn`), today's name in the chapter's colour; on the phone they share one line over the rows.
-- A `TimeRow` is a `Row` with the time in a column (`timeColumn`) and the event type's colour as a `rail` down its edge; a task leads with its circle instead.
+- On web a `TimeRow` is a `Row` whose lead is the time in a column (`timeColumn`), with the event type's colour as a `rail` down its edge; a task leads with its circle instead. The phone draws the same row with its press reaching the trailing edge, as `Row`'s does.
 - What each day lists, and in what order, is `@repo/hooks/calendar-view`, read by both apps.
 
 ### MonthGrid
 
 A month in seven columns (R2Month, #7003): each day its number, a chip per event with its type's colour on its edge, and one quiet line for what didn't fit and the tasks due (`monthCellSummary`).
-Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per thing on a day (`monthDot`), and the chosen day's rows under the grid.
+Today's number sits on the chapter's colour. The phone draws `MonthDots` instead (R2Phones): a dot per event in its type's colour and one plain dot for the day's tasks and birthdays, three at most (`monthDot`), and the chosen day's rows under the grid (`calendarDay`, the rule the dots are drawn from).
 
 ### MessageCard
 

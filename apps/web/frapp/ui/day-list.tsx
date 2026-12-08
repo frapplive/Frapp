@@ -1,10 +1,9 @@
 "use client";
 
-import Link from "next/link";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 import { EVENT_COLOR_CLASSES, type EventColor } from "./chip";
-import { Group } from "./row";
+import { Group, Row } from "./row";
 
 /**
  * A list of days (R2Schedule, R15Required): each day's name and date in a
@@ -91,13 +90,9 @@ export function DayGroup({ children }: { children: ReactNode }) {
 }
 
 /**
- * One row of a day: the time in a column, the thing's name over one meta
- * line, and a trailing thing (a Required chip, how it went). An event wears
- * its type's colour as a rail down the row's edge; a task leads with its
- * circle instead (`lead`).
- *
- * The whole row opens its thing, as `Row` does, and a trailing control
- * stays its own.
+ * One row of a day: a `Row` whose lead is the time in a column, with the
+ * event type's colour as a rail down the row's edge; a task leads with its
+ * circle instead (`lead`). It opens its thing as any `Row` does.
  */
 export function TimeRow({
   time,
@@ -108,7 +103,6 @@ export function TimeRow({
   trailing,
   href,
   onOpen,
-  label,
 }: {
   /** "7:00 PM", "All day". Left out for a task, which leads with `lead`. */
   time?: string;
@@ -120,70 +114,34 @@ export function TimeRow({
   trailing?: ReactNode;
   href?: string;
   onOpen?: () => void;
-  /** What a screen reader hears for the row's name, when the title isn't it. */
-  label?: string;
 }) {
-  const targetClass =
-    "fr:block fr:w-full fr:cursor-pointer fr:truncate fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:text-body fr:font-semibold fr:text-text fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus";
-  const opens = Boolean(href ?? onOpen);
   return (
-    <div
-      role="listitem"
-      className={cn(
-        "fr:relative fr:flex fr:min-h-row fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:py-2 fr:transition-colors fr:first:border-t-0",
-        opens && "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
-      )}
-    >
-      {time !== undefined ? (
-        <>
-          <i
-            aria-hidden="true"
-            className={cn(
-              "fr:absolute fr:top-2 fr:bottom-2 fr:left-0 fr:block fr:w-rail fr:rounded-full",
-              color ? EVENT_COLOR_CLASSES[color] : "fr:bg-line-strong",
-            )}
-          />
-          <span className="fr:w-time-column fr:shrink-0 fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
-            {time}
-          </span>
-        </>
-      ) : null}
-      {lead ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center">
-          {lead}
-        </div>
-      ) : null}
-      <div className="fr:min-w-0 fr:flex-1">
-        {href ? (
-          <Link href={href} className={targetClass} aria-label={label}>
-            {title}
-          </Link>
-        ) : onOpen ? (
-          <button
-            type="button"
-            onClick={onOpen}
-            className={targetClass}
-            aria-label={label}
-          >
-            {title}
-          </button>
+    <Row
+      lead={
+        time !== undefined ? (
+          <>
+            {/* Absolute against the row, whose box is the positioned one. */}
+            <i
+              aria-hidden="true"
+              className={cn(
+                "fr:absolute fr:top-2 fr:bottom-2 fr:left-0 fr:block fr:w-rail fr:rounded-full",
+                color ? EVENT_COLOR_CLASSES[color] : "fr:bg-line-strong",
+              )}
+            />
+            <span className="fr:w-time-column fr:text-label fr:font-semibold fr:text-text fr:tabular-nums">
+              {time}
+            </span>
+          </>
         ) : (
-          <div className="fr:truncate fr:text-body fr:font-semibold fr:text-text">
-            {title}
-          </div>
-        )}
-        {meta ? (
-          <div className="fr:truncate fr:text-meta fr:text-text-muted">
-            {meta}
-          </div>
-        ) : null}
-      </div>
-      {trailing ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
-          {trailing}
-        </div>
-      ) : null}
-    </div>
+          lead
+        )
+      }
+      title={title}
+      meta={meta}
+      trailing={trailing}
+      href={href}
+      onOpen={onOpen}
+    />
   );
 }
 

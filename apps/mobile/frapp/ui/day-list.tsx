@@ -118,7 +118,25 @@ export function TimeRow({
           {words}
         </View>
       )}
-      {trailing ? <View style={styles.trailing}>{trailing}</View> : null}
+      {trailing ? (
+        onOpen ? (
+          // The row's press reaches to its edge, as `Row`'s does; a control
+          // inside takes its own. Not one accessible element, so that
+          // control stays reachable.
+          <Pressable
+            accessible={false}
+            onPress={onOpen}
+            style={({ pressed }) => [
+              styles.trailing,
+              pressed && styles.pressed,
+            ]}
+          >
+            {trailing}
+          </Pressable>
+        ) : (
+          <View style={styles.trailing}>{trailing}</View>
+        )
+      ) : null}
     </View>
   );
 }
@@ -176,7 +194,12 @@ const styles = StyleSheet.create({
   words: { flex: 1, minWidth: 0 },
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   meta: { ...text("meta"), color: color.textMuted },
-  trailing: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  trailing: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "stretch",
+    gap: space[2],
+  },
   circle: {
     width: size.icon,
     height: size.icon,

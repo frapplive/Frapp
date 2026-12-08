@@ -12,7 +12,7 @@ import { eventWebHref } from "@repo/validation";
 import type { EventColor } from "../ui/chip";
 import { MonthGrid, type MonthGridCell } from "../ui/month-grid";
 
-/** Sunday first, as the grid is (`monthGrid` in `@repo/formatting`). */
+/** Sunday first, as `calendarMonth`'s weeks are (`monthGrid` in `@repo/formatting`). */
 function weekdayNames(): string[] {
   return Array.from({ length: 7 }, (_, index) =>
     new Date(2026, 10, 1 + index).toLocaleDateString(undefined, {
@@ -22,9 +22,9 @@ function weekdayNames(): string[] {
 }
 
 /**
- * What one day's cell draws, by the rule the phone's month cell keeps
- * (`monthCellSummary`): two events by title, a third when nothing else
- * needs the line under them, and under them "+N" and the tasks due.
+ * What one day's cell draws, by `monthCellSummary` (shared with today's
+ * phone month): two events by title, a third when nothing else needs the
+ * line under them, and under them "+N" and the tasks due.
  */
 export function monthCell(
   day: MonthDay,
@@ -94,17 +94,21 @@ export function MonthView({
   now,
   month,
   dayHref,
+  onDay,
 }: {
   data: CalendarData;
   now: Date;
   /** Any day in the month shown. */
   month: string;
   dayHref: (day: string) => string;
+  /** A day's number was pressed. */
+  onDay: (day: string) => void;
 }) {
   const grid = useCalendarMonth(data, now, month);
   return (
     <MonthGrid
       label={grid.title}
+      onDay={onDay}
       weekdays={weekdayNames()}
       weeks={grid.weeks.map((week) =>
         week.map((day) =>

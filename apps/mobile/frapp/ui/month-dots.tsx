@@ -13,7 +13,8 @@ import { useAccent } from "./provider";
 /**
  * A month of dots (R2Phones, "Month"), web's `ui/month-grid.tsx` on the
  * phone, where a cell has no room for titles: a dot marks a day with
- * something on it, in the colour of its first events' types, and the chosen
+ * something on it (one per event in its type's colour, one plain dot for
+ * the day's tasks and birthdays, three at most), and the chosen
  * day is listed below the grid by its screen (Partiful, Apple Calendar).
  * Today's number wears the chapter's colour; the chosen day sits on the
  * held grey.
@@ -25,7 +26,7 @@ export type MonthDotsDay = {
   number: string;
   inMonth: boolean;
   today: boolean;
-  /** Up to three, one per thing on it. */
+  /** Up to three: its events', then one for its tasks and birthdays. */
   dots: readonly MonthDot[];
   /** What the day says aloud. */
   label: string;

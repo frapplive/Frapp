@@ -30,16 +30,27 @@ const state = vi.hoisted(() => ({
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
+  permissions: ["members:view", "events:create"] as string[],
+  hold: null as string | null,
+  scrolled: [] as (string | null)[],
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push }),
   useSearchParams: () => state.params,
 }));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("../ui/scroll-within", () => ({
+  scrollWithin: (node: Element | null) =>
+    state.scrolled.push(node ? node.id : null),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -145,6 +156,9 @@ beforeEach(() => {
   state.params = new URLSearchParams();
   state.data = calendar();
   state.push.mockReset();
+  state.permissions = ["members:view", "events:create"];
+  state.hold = null;
+  state.scrolled = [];
   Element.prototype.scrollTo = vi.fn();
 });
 
@@ -224,6 +238,21 @@ describe("Schedule", () => {
     ).toBeTruthy();
   });
 
+  it("lands on the day a link names", () => {
+    state.params = new URLSearchParams({ day: day(3) });
+    draw();
+    expect(state.scrolled).toEqual([`calendar-day-${day(3)}`]);
+  });
+
+  it("reads a date the calendar doesn't have as no day", () => {
+    state.params = new URLSearchParams({ day: "2026-02-31" });
+    draw();
+    expect(state.scrolled).toEqual([]);
+    expect(
+      screen.getAllByRole("region")[0]!.getAttribute("aria-label"),
+    ).toMatch(/^Today/);
+  });
+
   it("lists a past day a link names", () => {
     state.params = new URLSearchParams({ day: day(-2) });
     draw();
@@ -286,6 +315,20 @@ describe("Month", () => {
         .getByRole("link", { name: /Submit|1 task due/ })
         .getAttribute("href"),
     ).toBe(`/events?day=${day(0)}`);
+    // Pressing a day goes back to Schedule, even the day already named.
+    state.params = new URLSearchParams({ day: day(0) });
+    view!.rerender(<CalendarPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
+    await userEvent.click(
+      screen
+        .getAllByRole("gridcell")
+        .find((cell) => cell.getAttribute("aria-current") === "date")!
+        .querySelector("a")!,
+    );
+    expect(
+      screen.getByRole("tab", { name: "Schedule", selected: true }),
+    ).toBeTruthy();
+    await userEvent.click(screen.getByRole("tab", { name: "Month" }));
     await userEvent.click(screen.getByRole("button", { name: "Next month" }));
     expect(screen.getByRole("grid", { name: /January/ })).toBeTruthy();
   });
@@ -298,9 +341,15 @@ describe("states", () => {
     expect(screen.getByText("The calendar couldn't load.")).toBeTruthy();
   });
 
-  it("draws New event, which opens today's form", async () => {
+  it("draws New event for who may make one, which opens today's form", async () => {
     draw();
     await userEvent.click(screen.getByRole("button", { name: "New event" }));
     expect(state.push).toHaveBeenCalledWith("/events?new=1");
+  });
+
+  it("draws no New event for a member who can't make one", () => {
+    state.permissions = ["members:view"];
+    draw();
+    expect(screen.queryByRole("button", { name: "New event" })).toBeNull();
   });
 });

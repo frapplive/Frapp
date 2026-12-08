@@ -4,7 +4,6 @@ import { ChevronRight } from "lucide-react";
 import { useEffect } from "react";
 import {
   CALENDAR_WORDS,
-  calendarTaskAccessibleLabel,
   useCalendarSchedule,
   useMemberDisplayNames,
   type CalendarData,
@@ -93,7 +92,6 @@ export function ScheduleView({
           lead={<TaskCircle overdue={row.task.state === "overdue"} />}
           title={row.task.title}
           meta={row.meta}
-          label={calendarTaskAccessibleLabel(row.task)}
           href={taskId ? tasksTaskLink(taskId) : undefined}
         />
       );

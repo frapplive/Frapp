@@ -40,12 +40,15 @@ export function MonthGrid({
   weekdays,
   weeks,
   label,
+  onDay,
 }: {
   /** "Sunday" … "Saturday", in the grid's order. */
   weekdays: readonly string[];
   weeks: readonly (readonly MonthGridCell[])[];
   /** "December". */
   label: string;
+  /** A day's number was pressed, beside its address. */
+  onDay?: (day: string) => void;
 }) {
   return (
     <div
@@ -74,7 +77,7 @@ export function MonthGrid({
           className="fr:grid fr:grid-cols-7 fr:border-t fr:border-line fr:first-of-type:border-t-0"
         >
           {week.map((cell) => (
-            <Cell key={cell.day} cell={cell} />
+            <Cell key={cell.day} cell={cell} onDay={onDay} />
           ))}
         </div>
       ))}
@@ -82,7 +85,13 @@ export function MonthGrid({
   );
 }
 
-function Cell({ cell }: { cell: MonthGridCell }) {
+function Cell({
+  cell,
+  onDay,
+}: {
+  cell: MonthGridCell;
+  onDay?: (day: string) => void;
+}) {
   const number = (
     <span
       className={cn(
@@ -106,6 +115,7 @@ function Cell({ cell }: { cell: MonthGridCell }) {
       {cell.href ? (
         <Link
           href={cell.href}
+          onClick={() => onDay?.(cell.day)}
           aria-label={cell.label}
           className={cn("fr:self-start fr:rounded-full", FOCUS_CLASS)}
         >

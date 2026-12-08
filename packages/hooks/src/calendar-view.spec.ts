@@ -5,6 +5,8 @@ import type { CalendarTask } from "./calendar-tasks";
 import {
   CALENDAR_WORDS,
   DEFAULT_CALENDAR_PICKS,
+  SCHEDULE_DAYS_AHEAD,
+  calendarDay,
   calendarFilterCount,
   calendarMonth,
   calendarSchedule,
@@ -236,6 +238,24 @@ describe("calendarSchedule", () => {
     expect(schedule.days[1]!.rows[0]).toMatchObject({ required: true });
   });
 
+  it("lands on a day a link names past the twelve weeks", () => {
+    const far = SCHEDULE_DAYS_AHEAD + 30;
+    const schedule = calendarSchedule(
+      input({ events: events([eventRow("mine", far, 9)]), from: day(far) }),
+    );
+    const landed = schedule.days.find((d) => d.day === day(far));
+    expect(landed?.rows).toHaveLength(1);
+  });
+
+  it("keeps an overdue task on a past day a link names, and in the row under Today", () => {
+    const schedule = calendarSchedule(
+      input({ tasks: [task("late", -2, { state: "overdue" })], from: day(-2) }),
+    );
+    expect(schedule.overdue?.count).toBe(1);
+    expect(schedule.days[0]!.rows.map((row) => row.key)).toEqual(["late"]);
+    expect(schedule.days[1]!.rows).toEqual([]);
+  });
+
   it("lands on a past day a link names", () => {
     const schedule = calendarSchedule(
       input({ events: events([eventRow("mine", -2, 9)]), from: day(-2) }),
@@ -350,9 +370,73 @@ describe("calendarMonth", () => {
     expect(month.weeks.flat().find((d) => d.today)?.day).toBe(day(0));
   });
 
+  it("shows on Month only what the picks show: Mine, Required, the types", () => {
+    const list = events([
+      eventRow("mine", 2, 9),
+      eventRow("other", 2, 10),
+      eventRow("req", 2, 11),
+    ]);
+    const cell = (picks: Partial<CalendarPicks>) =>
+      calendarMonth({
+        ...input({ events: list, tasks: [task("t", 2)], picks }),
+        month: day(0),
+      })
+        .weeks.flat()
+        .find((d) => d.day === day(2))!;
+    expect(cell({}).events.map((e) => e.event.id)).toEqual(["mine", "req"]);
+    expect(cell({ scope: "chapter" }).events).toHaveLength(3);
+    const required = cell({ required: true });
+    expect(required.events.map((e) => e.event.id)).toEqual(["req"]);
+    expect(required.tasks).toEqual([]);
+    expect(cell({ hiddenTypes: new Set(["type-a"]) }).events).toEqual([]);
+  });
+
   it("moves a month at a time", () => {
     expect(shiftMonth("2026-12-14", 1)).toBe("2027-01-01");
     expect(shiftMonth("2026-01-31", -1)).toBe("2025-12-01");
+  });
+});
+
+describe("calendarDay", () => {
+  it("lists a past day's open task on its day, as Month counts it there", () => {
+    const late = task("late", -2, { state: "overdue" });
+    const one = calendarDay(input({ tasks: [late] }), day(-2));
+    expect(one.rows.map((row) => row.key)).toEqual(["late"]);
+    const month = calendarMonth({ ...input({ tasks: [late] }), month: day(0) });
+    expect(
+      month.weeks.flat().find((d) => d.day === day(-2))!.tasks,
+    ).toHaveLength(1);
+  });
+
+  it("follows Required as the dots do", () => {
+    const list = events([eventRow("mine", 1, 9), eventRow("req", 1, 10)]);
+    const one = calendarDay(
+      input({
+        events: list,
+        tasks: [task("t", 1)],
+        birthdays: [
+          {
+            kind: "birthdays",
+            key: "b",
+            title: "Jordan",
+            userId: "u",
+            day: day(1),
+          },
+        ],
+        picks: { required: true },
+      }),
+      day(1),
+    );
+    expect(one.rows.map((row) => row.key)).toEqual([`event:req:${day(1)}`]);
+  });
+
+  it("lists a day far past the Schedule's weeks", () => {
+    const far = 200;
+    const one = calendarDay(
+      input({ events: events([eventRow("mine", far, 9)]) }),
+      day(far),
+    );
+    expect(one.rows).toHaveLength(1);
   });
 });
 

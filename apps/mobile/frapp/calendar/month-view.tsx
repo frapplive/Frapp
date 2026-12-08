@@ -2,13 +2,17 @@ import { useMemo } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   CALENDAR_WORDS,
-  calendarSchedule,
+  calendarDay,
   shiftMonth,
   useCalendarMonth,
   type CalendarData,
   type MonthDay,
 } from "@repo/hooks";
-import { formatWeekdayDay, parseBareDateLocalNoon } from "@repo/formatting";
+import {
+  formatWeekdayDay,
+  localIsoDate,
+  parseBareDateLocalNoon,
+} from "@repo/formatting";
 import { color, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { MonthDots, type MonthDot, type MonthDotsDay } from "../ui/month-dots";
@@ -23,7 +27,10 @@ function weekdayLetters(): string[] {
   );
 }
 
-/** Up to three dots: the day's events by type colour, then one for tasks or a birthday. */
+/**
+ * Up to three dots: one per event in its type's colour, then one plain dot
+ * for the day's tasks and birthdays together.
+ */
 const MOST_DOTS = 3;
 
 function dotsOf(day: MonthDay): MonthDot[] {
@@ -58,60 +65,52 @@ export function MonthView({
     week.map((day) => {
       const date =
         formatWeekdayDay(parseBareDateLocalNoon(day.day), now) ?? day.day;
-      const things =
-        day.events.length + day.tasks.length + day.birthdays.length;
+      const said = [
+        ...day.events.map(({ event }) => event.name),
+        ...day.birthdays.map((birthday) => CALENDAR_WORDS.birthday(birthday)),
+        day.tasks.length > 0 ? CALENDAR_WORDS.tasksDue(day.tasks.length) : null,
+      ].filter(Boolean);
       return {
         day: day.day,
         number: day.number,
         inMonth: day.inMonth,
         today: day.today,
         dots: dotsOf(day),
-        label:
-          things > 0
-            ? `${date}: ${[
-                ...day.events.map(({ event }) => event.name),
-                day.tasks.length > 0
-                  ? CALENDAR_WORDS.tasksDue(day.tasks.length)
-                  : null,
-              ]
-                .filter(Boolean)
-                .join(", ")}`
-            : date,
+        label: said.length > 0 ? `${date}: ${said.join(", ")}` : date,
       };
     }),
   );
-  // The chosen day's rows: Schedule's rule, from that day, for that day.
-  const chosen = useMemo(() => {
-    const schedule = calendarSchedule({
-      events: data.events,
-      tasks: data.tasks,
-      birthdays: data.birthdays,
-      types: data.types,
-      picks: { ...data.picks, required: false },
-      invited: data.attendance.invited,
-      required: data.attendance.required,
-      from: selected,
-      now,
-    });
-    return (
-      schedule.days.find((entry) => entry.day === selected) ?? {
-        day: selected,
-        heading:
-          formatWeekdayDay(parseBareDateLocalNoon(selected), now) ?? selected,
-        date: "",
-        rows: [],
-      }
-    );
+  // The chosen day's rows, by the rule the dots are drawn from, so the two
+  // never disagree (Required, a past day's open task, a day months ahead).
+  const today = localIsoDate(now);
+  const chosen = useMemo(
+    () =>
+      calendarDay(
+        {
+          events: data.events,
+          tasks: data.tasks,
+          birthdays: data.birthdays,
+          types: data.types,
+          picks: data.picks,
+          invited: data.attendance.invited,
+          required: data.attendance.required,
+          now,
+        },
+        selected,
+      ),
+    // `now` moves every render; the day is what changes the rows.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    data.events,
-    data.tasks,
-    data.birthdays,
-    data.types,
-    data.picks,
-    data.attendance,
-    selected,
-  ]);
+    [
+      data.events,
+      data.tasks,
+      data.birthdays,
+      data.types,
+      data.picks,
+      data.attendance,
+      selected,
+      today,
+    ],
+  );
 
   return (
     <View style={styles.month}>

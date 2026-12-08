@@ -1,9 +1,12 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import {
   addIsoDays,
+  addIsoMonths,
+  eventRunsIntoToday,
   eventsByDay,
+  formatContinuingRowTime,
   formatDay,
   formatDayHeading,
   formatEventRowTime,
@@ -11,6 +14,7 @@ import {
   formatTimeOfDay,
   formatWeekdayDay,
   localIsoDate,
+  monthGrid,
   parseBareDateLocalNoon,
   parseInstant,
 } from "@repo/formatting";
@@ -38,7 +42,9 @@ import {
 import { useAttendanceOfViewer } from "./use-event-excuses";
 import { useEventTypes } from "./use-event-types";
 import { useEvents } from "./use-events";
+import { useActiveChapterId } from "./use-frapp-client";
 import { useTasks } from "./use-tasks";
+import { useViewerUserId } from "./use-user";
 
 /**
  * The new Calendar's Schedule and Month (#7002, #7003; boards R2Schedule,
@@ -230,8 +236,17 @@ export function calendarFilterCount(picks: CalendarPicks): number {
   );
 }
 
-let picks: CalendarPicks = DEFAULT_CALENDAR_PICKS;
+/**
+ * Each viewer's picks in each chapter, so a chapter switch or another
+ * account signing in on the same tab never carries one chapter's hidden
+ * types (or one person's scope) into another.
+ */
+const picksByKey = new Map<string, CalendarPicks>();
 const pickListeners = new Set<() => void>();
+
+function picksKey(viewer: string | null, chapterId: string | null): string {
+  return `${viewer ?? ""}:${chapterId ?? ""}`;
+}
 
 /**
  * The Calendar's picks, held in memory so they stay while a member leaves
@@ -242,25 +257,27 @@ export function useCalendarPicks(): [
   CalendarPicks,
   (change: Partial<CalendarPicks>) => void,
 ] {
+  const key = picksKey(useViewerUserId(), useActiveChapterId());
+  const read = () => picksByKey.get(key) ?? DEFAULT_CALENDAR_PICKS;
   const current = useSyncExternalStore(
     (listener) => {
       pickListeners.add(listener);
       return () => pickListeners.delete(listener);
     },
-    () => picks,
-    () => picks,
+    read,
+    read,
   );
-  return [current, setCalendarPicks];
-}
-
-export function setCalendarPicks(change: Partial<CalendarPicks>): void {
-  picks = { ...picks, ...change };
-  for (const listener of pickListeners) listener();
-}
-
-/** For tests: back to how a fresh app opens. */
-export function resetCalendarPicks(): void {
-  setCalendarPicks(DEFAULT_CALENDAR_PICKS);
+  const set = useCallback(
+    (change: Partial<CalendarPicks>) => {
+      picksByKey.set(key, {
+        ...(picksByKey.get(key) ?? DEFAULT_CALENDAR_PICKS),
+        ...change,
+      });
+      for (const listener of pickListeners) listener();
+    },
+    [key],
+  );
+  return [current, set];
 }
 
 /** A required event's mark, as its row's status symbol says it. */
@@ -444,7 +461,14 @@ function eventRow(
     key: `event:${event.id}:${day}`,
     event,
     time: eventTime(event, input.now),
-    meta: eventMeta(event, input.now),
+    // Carried onto today from yesterday (`eventsByDay`'s `now`): its row says
+    // so, as today's agenda does ("Started yesterday · until 1:00 AM").
+    meta:
+      day === localIsoDate(input.now) && eventRunsIntoToday(event, input.now)
+        ? [formatContinuingRowTime(event, input.now), event.location]
+            .filter(Boolean)
+            .join(" · ")
+        : eventMeta(event, input.now),
     color: event.event_type_id
       ? (colors.get(event.event_type_id) ?? null)
       : null,
@@ -453,90 +477,136 @@ function eventRow(
   };
 }
 
+/** The filters every view applies, by day: events, birthdays, open tasks. */
+interface DayParts {
+  events: Map<string, CalendarEvent[]>;
+  birthdays: Map<string, CalendarBirthday[]>;
+  tasks: Map<string, CalendarTask[]>;
+}
+
+function fileBy<T>(items: readonly T[], dayOf: (item: T) => string) {
+  const map = new Map<string, T[]>();
+  for (const item of items) {
+    const list = map.get(dayOf(item));
+    if (list) list.push(item);
+    else map.set(dayOf(item), [item]);
+  }
+  return map;
+}
+
 /**
- * What Schedule lists, day by day. Within a day: the all-day events, the
- * day's birthdays, its tasks, then its timed events by start (R2Phones:
- * "Tasks sit on the day they are due, above that day's events").
+ * What the viewer's picks show, filed by day: the one rule Schedule, Month
+ * and a single day all read, so the dots, the cells and the lists agree.
+ * Required keeps only the events required of the viewer, and no tasks or
+ * birthdays.
+ */
+function dayParts(
+  input: Omit<CalendarScheduleInput, "from" | "requiredEvents">,
+): DayParts {
+  const { picks, now } = input;
+  const events = eventsInScope(input.events, picks.scope, input.invited).filter(
+    (event) =>
+      typeShown(event, picks.hiddenTypes) &&
+      (!picks.required || input.required(event.attendance)),
+  );
+  const tasks =
+    picks.showTasks && !picks.required
+      ? tasksInScope(input.tasks, picks.scope).filter(stillOpen)
+      : [];
+  const birthdays =
+    picks.showBirthdays && !picks.required ? input.birthdays : [];
+  return {
+    events: eventsByDay(events, now),
+    birthdays: fileBy(birthdays, (birthday) => birthday.day),
+    tasks: fileBy(tasks, (task) => task.day),
+  };
+}
+
+/**
+ * One day's rows, in the order every list gives a day: its all-day events,
+ * its birthdays, its tasks (due at a time first, by the time), then its
+ * timed events by start (R2Phones: "Tasks sit on the day they are due,
+ * above that day's events").
+ */
+function rowsOfDay(
+  day: string,
+  parts: DayParts,
+  colors: Map<string, EventTypeColorKey | null>,
+  input: Pick<CalendarScheduleInput, "required" | "now">,
+): ScheduleRow[] {
+  const events = parts.events.get(day) ?? [];
+  const tasks = [...(parts.tasks.get(day) ?? [])].sort(
+    (a, b) =>
+      (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
+      a.title.localeCompare(b.title),
+  );
+  return [
+    ...events
+      .filter((event) => eventIsDated(event))
+      .map((event) => eventRow(event, colors, input, null, day)),
+    ...(parts.birthdays.get(day) ?? []).map((birthday): ScheduleRow => ({
+      kind: "birthday",
+      key: birthday.key,
+      birthday,
+    })),
+    ...tasks.map((task): ScheduleRow => ({
+      kind: "task",
+      key: task.key,
+      task,
+      meta: taskMeta(task, input.now),
+    })),
+    ...events
+      .filter((event) => !eventIsDated(event))
+      .map((event) => eventRow(event, colors, input, null, day)),
+  ];
+}
+
+/** Overdue is by the date: due before today, or earlier today and marked overdue. */
+function isOverdue(task: CalendarTask, today: string): boolean {
+  return task.day < today || (task.state === "overdue" && task.day === today);
+}
+
+/**
+ * What Schedule lists, day by day, from today (or a past day an address
+ * names) through {@link SCHEDULE_DAYS_AHEAD}, or through a later day an
+ * address names. Overdue tasks are one row under Today; on a past day that
+ * is listed they also stay on their day, as Month counts them there.
  */
 export function calendarSchedule(
   input: CalendarScheduleInput,
 ): CalendarSchedule {
   const { picks, now } = input;
   const today = localIsoDate(now);
-  const first = input.from && input.from < today ? input.from : today;
-  const last = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
   const colors = typeColors(input.types);
-
   if (picks.required) {
     return requiredSchedule(input, colors, today);
   }
-
-  const events = eventsInScope(input.events, picks.scope, input.invited).filter(
-    (event) => typeShown(event, picks.hiddenTypes),
-  );
-  const byDay = eventsByDay(events, now);
-  const tasks = picks.showTasks
-    ? tasksInScope(input.tasks, picks.scope).filter(stillOpen)
-    : [];
-  // Overdue is by the date: due before today, or due earlier today and
-  // marked overdue (a time that has passed). A task the server calls overdue
-  // with a day still ahead sits on that day.
-  const overdueTasks = tasks.filter(
-    (task) =>
-      task.day < today || (task.state === "overdue" && task.day === today),
-  );
-  const dueTasks = tasks.filter((task) => !overdueTasks.includes(task));
-
-  const days = new Map<string, ScheduleRow[]>();
-  const add = (day: string, row: ScheduleRow) => {
-    if (day < first || day > last) return;
-    const list = days.get(day);
-    if (list) list.push(row);
-    else days.set(day, [row]);
-  };
-
-  for (const [day, list] of byDay) {
-    for (const event of list) {
-      if (eventIsDated(event))
-        add(day, eventRow(event, colors, input, null, day));
-    }
-  }
-  if (picks.showBirthdays) {
-    for (const birthday of input.birthdays) {
-      add(birthday.day, { kind: "birthday", key: birthday.key, birthday });
-    }
-  }
-  const sortedTasks = [...dueTasks].sort(
-    (a, b) =>
-      (a.dueMinute ?? 24 * 60) - (b.dueMinute ?? 24 * 60) ||
-      a.title.localeCompare(b.title),
-  );
-  for (const task of sortedTasks) {
-    add(task.day, {
-      kind: "task",
-      key: task.key,
-      task,
-      meta: taskMeta(task, now),
-    });
-  }
-  for (const [day, list] of byDay) {
-    for (const event of list) {
-      if (!eventIsDated(event))
-        add(day, eventRow(event, colors, input, null, day));
+  const first = input.from && input.from < today ? input.from : today;
+  const ahead = addIsoDays(today, SCHEDULE_DAYS_AHEAD);
+  const last = input.from && input.from > ahead ? input.from : ahead;
+  const parts = dayParts(input);
+  const overdueTasks = [...parts.tasks.values()]
+    .flat()
+    .filter((task) => isOverdue(task, today));
+  // An overdue task leaves today and the days ahead (it is the row under
+  // Today), but keeps its own past day.
+  for (const [day, list] of parts.tasks) {
+    if (day >= today) {
+      parts.tasks.set(
+        day,
+        list.filter((task) => !isOverdue(task, today)),
+      );
     }
   }
 
-  if (!days.has(today)) days.set(today, []);
+  const listed = new Set<string>([today]);
   // A day an address names is listed, so the link lands somewhere.
-  if (
-    input.from &&
-    input.from >= first &&
-    input.from <= last &&
-    !days.has(input.from)
-  ) {
-    days.set(input.from, []);
+  if (input.from) listed.add(input.from);
+  for (const map of [parts.events, parts.birthdays, parts.tasks]) {
+    for (const [day, list] of map) {
+      if (list.length > 0 && day >= first && day <= last) listed.add(day);
+    }
   }
-  const ordered = [...days.keys()].sort();
 
   let overdue: ScheduleOverdue | null = null;
   if (overdueTasks.length > 0) {
@@ -554,12 +624,28 @@ export function calendarSchedule(
 
   return {
     overdue,
-    days: ordered.map((day) => ({
+    days: [...listed].sort().map((day) => ({
       day,
       ...dayHeading(day, now),
-      rows: days.get(day) ?? [],
+      rows: rowsOfDay(day, parts, colors, input),
     })),
     earlier: [],
+  };
+}
+
+/**
+ * One day's rows by the viewer's picks, overdue tasks on their own day: the
+ * day the phone's Month lists under its dots (R2Phones), by the same rule
+ * the dots are drawn from.
+ */
+export function calendarDay(
+  input: Omit<CalendarScheduleInput, "from" | "requiredEvents">,
+  day: string,
+): ScheduleDay {
+  return {
+    day,
+    ...dayHeading(day, input.now),
+    rows: rowsOfDay(day, dayParts(input), typeColors(input.types), input),
   };
 }
 
@@ -632,62 +718,34 @@ export function calendarMonth(
     month: string;
   },
 ): { title: string; weeks: MonthDay[][] } {
-  const { picks, now } = input;
+  const { now } = input;
   const anchor = parseBareDateLocalNoon(input.month) ?? now;
-  const firstOfMonth = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
   const today = localIsoDate(now);
   const colors = typeColors(input.types);
-  const events = eventsInScope(input.events, picks.scope, input.invited).filter(
-    (event) =>
-      typeShown(event, picks.hiddenTypes) &&
-      (!picks.required || input.required(event.attendance)),
-  );
-  const byDay = eventsByDay(events);
-  const taskDays = new Map<string, CalendarTask[]>();
-  if (picks.showTasks && !picks.required) {
-    for (const task of tasksInScope(input.tasks, picks.scope).filter(
-      stillOpen,
-    )) {
-      const list = taskDays.get(task.day);
-      if (list) list.push(task);
-      else taskDays.set(task.day, [task]);
-    }
-  }
-  const birthdays = new Map<string, CalendarBirthday[]>();
-  if (picks.showBirthdays && !picks.required) {
-    for (const birthday of input.birthdays) {
-      const list = birthdays.get(birthday.day);
-      if (list) list.push(birthday);
-      else birthdays.set(birthday.day, [birthday]);
-    }
-  }
+  const parts = dayParts(input);
+  const days = monthGrid(anchor).map((at): MonthDay => {
+    const day = localIsoDate(at);
+    return {
+      day,
+      number: String(at.getDate()),
+      inMonth: at.getMonth() === anchor.getMonth(),
+      today: day === today,
+      events: (parts.events.get(day) ?? []).map((event) => ({
+        event,
+        color: event.event_type_id
+          ? (colors.get(event.event_type_id) ?? null)
+          : null,
+      })),
+      birthdays: parts.birthdays.get(day) ?? [],
+      tasks: parts.tasks.get(day) ?? [],
+    };
+  });
   const weeks: MonthDay[][] = [];
-  for (let week = 0; week < 6; week += 1) {
-    const days: MonthDay[] = [];
-    for (let weekday = 0; weekday < 7; weekday += 1) {
-      const at = new Date(
-        firstOfMonth.getFullYear(),
-        firstOfMonth.getMonth(),
-        1 - firstOfMonth.getDay() + week * 7 + weekday,
-      );
-      const day = localIsoDate(at);
-      days.push({
-        day,
-        number: String(at.getDate()),
-        inMonth: at.getMonth() === firstOfMonth.getMonth(),
-        today: day === today,
-        events: (byDay.get(day) ?? []).map((event) => ({
-          event,
-          color: event.event_type_id
-            ? (colors.get(event.event_type_id) ?? null)
-            : null,
-        })),
-        birthdays: birthdays.get(day) ?? [],
-        tasks: taskDays.get(day) ?? [],
-      });
-    }
-    if (week > 0 && !days.some((day) => day.inMonth)) break;
-    weeks.push(days);
+  for (let start = 0; start < days.length; start += 7) {
+    const week = days.slice(start, start + 7);
+    // `monthGrid` draws six weeks; a week with none of the month is left off.
+    if (start > 0 && !week.some((day) => day.inMonth)) break;
+    weeks.push(week);
   }
   return { title: monthTitle(input.month, now), weeks };
 }
@@ -703,21 +761,24 @@ export function monthTitle(month: string, now: Date): string {
 
 /** The first of the month `months` from `month`'s, as `YYYY-MM-DD`. */
 export function shiftMonth(month: string, months: number): string {
-  const at = parseBareDateLocalNoon(month) ?? new Date();
-  return localIsoDate(new Date(at.getFullYear(), at.getMonth() + months, 1));
+  return `${addIsoMonths(month, months).slice(0, 8)}01`;
 }
 
 /**
  * Everything both Calendars read, with the viewer's picks: the reads, the
  * rows they make, and whether they have arrived.
  */
-export function useCalendarData(now: Date) {
+export function useCalendarData(
+  now: Date,
+  /** The month shown, so its birthdays are drawn however far it is paged. */
+  anchor: Date = now,
+) {
   const [current, setPicks] = useCalendarPicks();
   const eventsQuery = useEvents();
   const typesQuery = useEventTypes();
   const tasksQuery = useTasks();
   const { items: tasks } = useCalendarTasks();
-  const birthdays = useCalendarBirthdays(now);
+  const birthdays = useCalendarBirthdays(anchor);
   const attendance = useAttendanceOfViewer();
   const requiredQuery = useRequiredEvents({ enabled: current.required });
   const events = useMemo(
