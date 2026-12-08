@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { RushContact, RushPipelineCandidate } from "./use-rush-pipeline";
 import {
   rushAddProspectProblem,
+  rushCardLine,
+  rushCardMark,
   rushContactLine,
   rushFollowUpFor,
   rushFollowUpLine,
@@ -207,5 +209,72 @@ describe("plain-word refusals", () => {
       "Jordan Reyes is already on the list. Add something to tell them apart, like a last initial.",
     );
     expect(rushAddProspectProblem({ status: 500 }, "Jordan")).toBeNull();
+  });
+});
+
+describe("a board card's symbol and line (R14Board, #7360)", () => {
+  const CARD = {
+    ...OPEN,
+    bid_expires_at: null,
+    bid_acceptance_recorded_at: null,
+    created_by_name: "Finn Gallagher",
+    origin: "manual" as const,
+  };
+
+  it("shows the most pressing of due, gone quiet and waiting to confirm", () => {
+    const waiting = {
+      ...CARD,
+      bid_state: "extended" as const,
+      bid_acceptance_recorded_at: "2026-11-23T18:00:00.000Z",
+      last_contact_on: TODAY,
+    };
+    expect(rushCardMark(waiting, 7, TODAY)).toEqual({
+      kind: "waiting",
+      word: "Waiting to confirm",
+    });
+    expect(
+      rushCardMark({ ...waiting, follow_up_on: TODAY }, 7, TODAY)?.kind,
+    ).toBe("due");
+    // Added November 1, nobody has reached them in 7 days.
+    const quiet = { ...CARD, created_at: "2026-11-01T18:00:00.000Z" };
+    expect(rushCardMark(quiet, 7, TODAY)).toEqual({
+      kind: "stale",
+      word: "Needs follow-up",
+    });
+    expect(rushCardMark({ ...quiet, follow_up_on: "2026-11-23" }, 7, TODAY)?.kind).toBe("due");
+    expect(rushCardMark(CARD, 7, TODAY)).toBeNull();
+    // A follow-up not yet due is no symbol.
+    expect(rushCardMark({ ...CARD, follow_up_on: "2026-11-27" }, 7, TODAY)).toBeNull();
+  });
+
+  it("says an open bid's last day, else the last contact, else who added them", () => {
+    expect(rushCardLine(CARD, TODAY)).toBe("Added by Finn Gallagher");
+    expect(rushCardLine({ ...CARD, origin: "pnm" }, TODAY)).toBe(
+      "From the interest form",
+    );
+    expect(
+      rushCardLine({ ...CARD, last_contact_on: "2026-11-23" }, TODAY),
+    ).toBe("Contacted yesterday");
+    // Noon on the day, so the day holds in any time zone CI runs in.
+    expect(
+      rushCardLine(
+        {
+          ...CARD,
+          bid_state: "extended",
+          bid_expires_at: "2026-11-27T12:00:00",
+        },
+        TODAY,
+      ),
+    ).toBe("Open until Friday");
+    expect(
+      rushCardLine(
+        {
+          ...CARD,
+          bid_state: "extended",
+          bid_acceptance_recorded_at: "2026-11-23T18:00:00.000Z",
+        },
+        TODAY,
+      ),
+    ).toBe("Waiting to confirm");
   });
 });

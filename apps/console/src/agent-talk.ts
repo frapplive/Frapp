@@ -23,6 +23,7 @@ import { notStartable, type AnyKind } from "./starts.js";
 import { stateSentence, type PlanState, type StateSentence } from "./facts.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { pullsFor, workOn, type Linked, type PullAt } from "./work.js";
+import { SESSION_ID, sessionKey } from "./session-key.js";
 
 export const NOTE_KINDS = ["progress", "question", "finding", "handoff"] as const;
 export type NoteKind = (typeof NOTE_KINDS)[number];
@@ -455,7 +456,9 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     const madeIt = agent.sessionLink ? made.get(sessionKey(agent.sessionLink)) : undefined;
     const kind = madeIt?.kind ?? (ownPlan ? "plan" : null);
     // Whether an agent can be started on its issue now: a stuck session is restarted only then, else its work is given back.
-    const startable = on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand }) === null;
+    // A restart is a new plan, refused while the issue is blocked (#7181).
+    const startable =
+      on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand, blockedBy: on.blockedBy }) === null;
     const summary = stateSentence(
       { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours, startable },
       now,
@@ -608,17 +611,6 @@ export function pullOf(pulls: readonly PullAt[], on: { branch: string | null; is
     ),
   );
 }
-
-/** The Claude session id a link carries, as a pattern TypeScript and Postgres both read: `sessionKey` here, and `substring(… from '…')` in SQL. */
-export const SESSION_ID = "session_[A-Za-z0-9]+";
-
-/**
- * What ties a session's own link to the start that made it: the
- * `session_…` id both carry. A session reports its link at check-in and
- * Anthropic answers a start with one, and the two can differ around the id
- * (a host, a path). A link with no such id is compared whole.
- */
-export const sessionKey = (link: string) => new RegExp(SESSION_ID).exec(link)?.[0] ?? link;
 
 /**
  * Whether a start made this session: by the link Anthropic answered with,

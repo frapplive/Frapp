@@ -221,6 +221,7 @@ describe("migrations", () => {
         "console.hub_messages",
         "console.hub_reads",
         "console.included_sweeps",
+        "console.item_now",
         "console.lesson_verdicts",
         "console.lessons",
         "console.manager_calls",

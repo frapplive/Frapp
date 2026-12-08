@@ -19,10 +19,10 @@
  * makes one short session.
  */
 
-import { SESSION_ID } from "./agent-talk.js";
+import { SESSION_ID } from "./session-key.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
-import type { FixJob } from "./facts.js";
+import { blockedRefusal, type FixJob } from "./facts.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
 import { markAnswer } from "./hub.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
@@ -32,9 +32,11 @@ import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
 import { markLimit } from "./usage.js";
+import { onAnnounce } from "./changes.js";
+import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
-import { item as readItem } from "./work.js";
+import { blockersOfNumbers, item as readItem } from "./work.js";
 
 
 export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
@@ -76,6 +78,8 @@ export interface QueueRow {
   place: number | null;
   /** The open card of the plan a build waits on a yes for; null for any other row, or once the card is answered. */
   card: number | null;
+  /** For a plan or a build, the open issues that block its issue (facts.ts `blockedBy`): it waits until they close (#7181). */
+  blockedBy: number[];
   createdAt: Date;
 }
 
@@ -107,7 +111,21 @@ export interface Queue {
    * start as it is read here. The write is refused, too, when a session of it called after that read: it is at work again.
    */
   release(start: number, who: { githubId: number; login: string; owner: boolean }, stuck: (holding: RunningStart) => boolean | Promise<boolean>): Promise<Released | NotReleased>;
+  /**
+   * The owner's "Start now" (#7353): a waiting row drops its `after` (the owner's word overrides the wait), goes to the top
+   * of the line, and the line runs. A row whose `after` has not happened is refused unless `again` says the owner was shown
+   * that and pressed Start anyway, so a stale or script-less press cannot skip the question.
+   */
+  startNow(id: number, who: { githubId: number; login: string; owner: boolean }, again: boolean): Promise<StartedNow>;
 }
+
+/** What came of "Start now": its start, first in line with why it still waits, or why nothing was done. */
+export type StartedNow =
+  | { started: number; issue: number | null }
+  | { top: true; issue: number | null; reason: string | null }
+  | { refused: "not_allowed" | "not_waiting" }
+  | { refused: "after_unmet"; row: QueueRow }
+  | { refused: "not_started"; reason: string };
 
 /** What a release kept: the branch its session was on and that branch's pull request, when there are any. */
 export interface Released {
@@ -118,6 +136,17 @@ export interface Released {
 
 /** Why a release freed nothing: the start holds no slot, the person may not, or it is not stuck. */
 export type NotReleased = { refused: "not_holding" | "not_allowed" | "not_stuck" };
+
+/**
+ * The runner (#7018): a pass every minute, and one whenever an agent or a pull request changes (a check-in done, a merge),
+ * so a slot that frees is filled and a row whose `after` was met starts with no press (#7353).
+ */
+export function runQueueOn(queue: Pick<Queue, "nudge">, live: Live, everyMs = 60_000): void {
+  setInterval(() => queue.nudge(), everyMs).unref();
+  onAnnounce(live, (change) => {
+    if (change.areas.includes("agents") || change.areas.includes("pulls")) queue.nudge();
+  });
+}
 
 /** "Plan", "Fix", "Investigation": a kind's word (starts.ts `kindWord`) as a row or a tile leads with it. */
 export const kindTitle = (kind: AnyKind) => {
@@ -143,7 +172,7 @@ const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
  * - `get_start`: the session that called get_start for it (starts.ts `steps`
  *   records it for every kind).
  * - `link`: the checked-in link names the start's Claude session, as text, or
- *   by the `session_…` id both carry (agent-talk.ts `sessionKey`).
+ *   by the `session_…` id both carry (session-key.ts `sessionKey`).
  * - `account_and_issue`: a session of the start's account, checked in on the
  *   start's issue, that began after the start was made and before the next
  *   start Anthropic took on that issue in that account. It is the tie for a
@@ -295,8 +324,12 @@ const toRow = (row: QueueRecord): QueueRow => ({
   startId: num(row.start_id),
   place: num(row.place),
   card: num(row.card),
+  blockedBy: [],
   createdAt: new Date(row.created_at),
 });
+
+/** A plan or a build waits while its issue is blocked (#7181); a fix, an investigation or an answer does not. */
+const WAITS_ON_BLOCKERS = new Set<QueueKind>(["plan", "build"]);
 
 /** The start a row asks starts.ts for. */
 const askOf = (row: QueueRecord): StartAsk => ({
@@ -486,10 +519,12 @@ export function createQueue({
       [now(), NO_BUILD_REASON],
     );
     if (closed.length || unasked.length) changed();
-    const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind }>(
-      `select q.id, q.kind, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
+    const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind; issue: number | null }>(
+      `select q.id, q.kind, q.issue, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
     );
     if (!line.length) return;
+    // A plan or a build whose issue something still open blocks waits where it is (#7181): this pass starts it once they close.
+    const blocked = await blockersOfNumbers(db, line.flatMap((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? [row.issue] : [])));
     const cap = await atATime(db);
     let running = await runningCount();
     let moved = false;
@@ -498,6 +533,7 @@ export function createQueue({
     // others finding all full says the same of it. Rows naming an account are each tried.
     const full = { steps: false, any: false };
     for (const next of line) {
+      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) continue;
       const steps = STEPS_ONLY(next.kind);
       if (!next.named && (full.any || (steps && full.steps))) continue;
       if (running >= cap) break;
@@ -581,7 +617,19 @@ export function createQueue({
 
   async function one(id: number): Promise<QueueRow | null> {
     const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.id = $1`, [id]);
-    return rows[0] ? toRow(rows[0]) : null;
+    return (await withBlockers(rows))[0] ?? null;
+  }
+
+  /** The rows, each plan or build with its issue's open blockers (facts.ts `blockedBy`), read in one go. */
+  async function withBlockers(records: readonly QueueRecord[]): Promise<QueueRow[]> {
+    const rows = records.map(toRow);
+    const issues = rows.flatMap((row) => (row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? [row.issue] : []));
+    const blockers = await blockersOfNumbers(db, issues);
+    return rows.map((row) => {
+      const still = row.issue !== null && WAITS_ON_BLOCKERS.has(row.kind) ? (blockers.get(row.issue) ?? []) : [];
+      // It waits on its blockers, not on a slot, so it says no place (as a row whose `after` has not happened).
+      return still.length ? { ...row, blockedBy: still, place: null } : row;
+    });
   }
 
   /**
@@ -722,11 +770,11 @@ export function createQueue({
     },
     async line() {
       const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`);
-      return rows.map(toRow);
+      return withBlockers(rows);
     },
     async forIssue(issue) {
       const { rows } = await db.query<QueueRecord>(`select * from (${SELECT}) r where r.issue = $1 and r.state in ('needs_yes', 'waiting', 'held', 'starting') order by r.position, r.id`, [issue]);
-      return rows.map(toRow);
+      return withBlockers(rows);
     },
     runningStarts,
     running: runningCount,
@@ -791,6 +839,34 @@ export function createQueue({
       await audit(db, "queue_cancelled", who, { row: id, kind: rows[0].kind, issue: rows[0].issue });
       changed();
       return true;
+    },
+    async startNow(id, who, again) {
+      if (!who.owner) return { refused: "not_allowed" };
+      const before = await one(id);
+      if (before?.state !== "waiting") return { refused: "not_waiting" };
+      if (before.after !== null && !before.afterMet && !again) return { refused: "after_unmet", row: before };
+      // Unlike an `after`, a blocker is not the owner's to wave through (#7181): the row starts by itself once it closes.
+      if (before.blockedBy.length && before.issue !== null) return { refused: "not_started", reason: blockedRefusal(before.issue, before.blockedBy) };
+      const moved = await db.transaction(async (tx) => {
+        // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
+        await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
+        const position = await edge(tx, true);
+        const { rows } = await tx.query("update console.agent_queue set after_issue = null, reason = null, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id", [id, position, now()]);
+        return rows.length > 0;
+      });
+      if (!moved) return { refused: "not_waiting" };
+      // The `after` it dropped is kept here, since the row no longer carries it.
+      await audit(db, "queue_started_now", who, { row: id, kind: before.kind, issue: before.issue, after: before.after });
+      changed();
+      // The move is saved whatever the pass does: a pass that fails is logged, as a nudged one is, and the row waits first in line.
+      await runOnce().catch((error: unknown) => logged("queue_start_failed", id, error));
+      const after = await one(id);
+      if (after?.state === "started" && after.startId !== null) return { started: after.startId, issue: before.issue };
+      // Refused when it reached the top (its issue closed meanwhile, say): it has left the line, and says why.
+      if (after && after.state !== "waiting" && after.state !== "starting") return { refused: "not_started", reason: after.reason ?? "It was not started." };
+      // Until the console holds the key a stored token opens with, the pass starts nothing, whatever slots are free.
+      if (!starts.canStore()) return { top: true, issue: before.issue, reason: "The console cannot start agents until it is connected to GitHub again." };
+      return { top: true, issue: before.issue, reason: after?.reason ?? null };
     },
     async release(start, who, stuck) {
       const holding = (await runningStarts()).find((one) => one.start === start);

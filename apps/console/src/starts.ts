@@ -23,12 +23,13 @@
 import type { Actor } from "./audit.js";
 import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
-import { accountFlag, notPickingUp, outOfUsage, PROMPT_VERSION, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
+import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
+import { sessionIdIn } from "./session-key.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -547,7 +548,10 @@ export const INCIDENT_BUILD_STEPS = [
  * An incident stays with its owner (#7059): only an investigation is started on one, and a build only on the plan an
  * investigation posted, which `claim` checks (left out of `kind`, it is read as a plan).
  */
-export function notStartable(item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean }, kind: AnyKind = "plan"): string | null {
+export function notStartable(
+  item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean; /** Its open blockers (facts.ts `blockedBy`), when they were read. */ blockedBy?: readonly number[] },
+  kind: AnyKind = "plan",
+): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
   if (item.labels.includes("incident")) {
@@ -559,6 +563,9 @@ export function notStartable(item: { number: number; isPull: boolean; state: str
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
   if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
+  // A new plan of an issue something still open blocks (#7181). A build is the yes to a plan already posted: it joins the
+  // line and waits there until the blockers close (queue.ts), wherever the yes is given.
+  if (kind === "plan" && item.blockedBy?.length) return blockedRefusal(item.number, item.blockedBy);
   return null;
 }
 
@@ -1206,9 +1213,10 @@ export function createStarts({
           may_queue: boolean | null;
           by_session: string | null;
           session_id: string | null;
+          session_url: string | null;
           given_back_at: Stamp | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, given_back_at from console.agent_starts where id = $1 for update",
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at from console.agent_starts where id = $1 for update",
           [id],
         );
         const row = rows[0];
@@ -1226,16 +1234,29 @@ export function createStarts({
         if (row.kind === "investigate") {
           // Unbound, its finding could never be posted (post_plan on an incident takes only the bound session), so it is refused now, not at the end.
           if (!session) throw new NotValid("This call carries no session, so it cannot take an investigation. Start the connection again.");
+          // Sessions are told apart by the `session_…` id their checked-in links carry, as the queue's tie does (queue.ts
+          // OTHER_SESSION): a console session id changes when its MCP connection starts over, a Claude session's id does not.
+          const { rows: links } = await tx.query<{ id: string; link: string | null }>(
+            "select id, session_link as link from console.agent_sessions where id = any($1::text[])",
+            [[session, row.by_session, row.bound_session].filter((one): one is string => one !== null)],
+          );
+          const keyOf = (one: string | null) => sessionIdIn(links.find((found) => found.id === one)?.link ?? null);
+          const mine = keyOf(session);
           if (!row.bound_session) {
-            // Only the session Anthropic started for it binds it: not the session that asked for it, and not one whose
-            // checked-in link names another Claude session. A session with no link yet is taken at its word, as an answer's is.
-            const { rows: own } = await tx.query<{ link: string | null }>("select session_link as link from console.agent_sessions where id = $1", [session]);
-            const link = own[0]?.link ?? null;
-            if (session === row.by_session) throw new NotValid(`Start ${id} was asked for by this session; the session it started takes it.`);
-            if (row.session_id && link && !link.includes(row.session_id)) throw new NotValid(`Start ${id} belongs to another Claude session.`);
+            // Only the session Anthropic started for it binds it: not the session that asked for it (nor that Claude session
+            // after a reconnect), and not one whose checked-in link names another Claude session than the start's. Anthropic
+            // usually answers a start with a `cse_…` id and page, which name no `session_…` id and so can never match an agent's
+            // `…/code/session_…` link (#7355): then the first session that is not the asker binds it. A session with no link
+            // yet is taken at its word, as an answer's is.
+            const its = sessionIdIn(row.session_url ?? row.session_id);
+            const asker = keyOf(row.by_session);
+            if (session === row.by_session || (mine && asker && mine === asker)) throw new NotValid(`Start ${id} was asked for by this session; the session it started takes it.`);
+            if (mine && its && mine !== its) throw new NotValid(`Start ${id} belongs to another Claude session.`);
           }
-          if (row.bound_session && row.bound_session !== session) throw new NotValid(`Start ${id} was already taken by another session.`);
-          if (!row.bound_session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
+          // The Claude session it was bound to takes it back after a reconnect, so its finding can still be posted.
+          const same = row.bound_session !== null && mine !== null && keyOf(row.bound_session) === mine;
+          if (row.bound_session && row.bound_session !== session && !same) throw new NotValid(`Start ${id} was already taken by another session.`);
+          if (row.bound_session !== session) await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // A plan, a build and a fix record the session that took them too (#7196): it is how the start queue knows which session a
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its

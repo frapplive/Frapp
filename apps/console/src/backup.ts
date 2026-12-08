@@ -97,6 +97,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "speed_windows",
   "speed_summaries",
   "speed_reads",
+  // Saved state (item-now.ts): worked out again in full when the console boots.
+  "item_now",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

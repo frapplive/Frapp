@@ -1,7 +1,10 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import type { QueueData } from "../web/routes.js";
+import { announce } from "./changes.js";
 import { storeItems } from "./github-copy.js";
+import { createLive } from "./live.js";
+import { runQueueOn } from "./queue.js";
 import { newOnce } from "./once.js";
 import { setAtATime, setStallHours } from "./settings.js";
 import { PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
@@ -25,7 +28,7 @@ afterEach(async () => {
 });
 
 /** A console with issues 1 to 5, one account that can be started, and one slot, so the second start waits. */
-async function desk() {
+async function desk({ runQueue = false, live }: { runQueue?: boolean; live?: ReturnType<typeof createLive> } = {}) {
   const db = await testDatabase();
   await storeItems(db, [1, 2, 3, 4, 5].map((number) => issue(number)), NOON);
   await db.query("update console.github_sync set last_read_at = $1", [NOON]);
@@ -39,7 +42,7 @@ async function desk() {
     made += 1;
     return Promise.resolve({ ok: true, sessionId: `session_0${made}`, sessionUrl: `https://claude.ai/code/session_0${made}` });
   };
-  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY });
+  running = await start({ db, now: () => NOON, allowlist: [OWNER, STRANGER], fire, startKey: () => KEY, runQueue, ...(live ? { live } : {}) });
   await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 1, NOON);
   const signedIn = async (account: typeof OWNER) => {
     const browser = (running as Running).browser();
@@ -146,6 +149,9 @@ describe("the Queue's read", () => {
           symbol: "wt",
           mayMove: true,
           mayRemove: true,
+          mayStartNow: true,
+          confirm: null,
+          mayBuild: false,
           href: "/issues/2",
         },
       ],
@@ -194,10 +200,10 @@ describe("the Queue's read", () => {
     const other = await signedIn(STRANGER);
     const seen = await other.queue();
     expect(seen.owner).toBe(false);
-    expect(seen.line.map((row) => [row.issue, row.mayMove, row.mayRemove])).toEqual([
-      [2, false, false],
-      [3, false, false],
-      [4, false, true],
+    expect(seen.line.map((row) => [row.issue, row.mayMove, row.mayRemove, row.mayStartNow])).toEqual([
+      [2, false, false, false],
+      [3, false, false, false],
+      [4, false, true, false],
     ]);
     expect(await other.write(`/queue/${mine}/move`, { to: "end" })).toEqual({ status: 403, body: { problem: "Only the owner reorders the line." } });
     expect(await other.write(`/queue/${mine}/cancel`)).toEqual({ status: 409, body: { problem: "That start is no longer waiting in line." } });
@@ -338,5 +344,159 @@ describe("Remove", () => {
     const bare = await owner.form(`/queue/${fourth}/cancel`);
     expect(bare.headers.get("location")).toBe("/queue?done=queue_cancelled");
     expect((await owner.queue()).line).toEqual([]);
+  });
+});
+
+describe("Start now (#7353)", () => {
+  it("is the owner's, asks first on a row after an open issue, starts with a free slot, and else puts the row first and says so", async () => {
+    const { db, owner, signedIn, plan } = await desk();
+    const first = await plan(1);
+    const second = rowIn((await plan(2)).location);
+    // #3 waits after #5, which an open pull request closes.
+    await storeItems(db, [issue(6, { title: "Pull 6", pull_request: { merged_at: null }, body: "Fixes #5" } as never)], NOON);
+    const { rows } = await db.query<{ id: string | number }>("insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, after_issue) values ('plan', 3, $1, $2, 60, 'waiting', 5) returning id", [OWNER.id, OWNER.login]);
+    const third = Number(rows[0]?.id);
+
+    const line = (await owner.queue()).line;
+    expect(line.map((row) => [row.id, row.mayStartNow, row.confirm])).toEqual([
+      [second, true, null],
+      [third, true, "#3 waits for #5 (PR #6), which hasn't merged. Start anyway?"],
+    ]);
+    const other = await signedIn(STRANGER);
+    expect(await other.write(`/queue/${second}/start-now`)).toEqual({ status: 403, body: { problem: "Only the owner starts a row now." } });
+    // Without the owner's Start anyway, the server asks again: a stale page cannot skip the question.
+    expect(await owner.write(`/queue/${third}/start-now`)).toEqual({ status: 409, body: { problem: "#3 waits for #5 (PR #6), which hasn't merged. Start anyway?", confirm: true } });
+    // The one slot is taken: it goes first and says it starts when one frees.
+    expect(await owner.write(`/queue/${third}/start-now`, { again: "1" })).toEqual({ status: 200, body: { ok: true, notice: "No free slot, so #3 is now first in line and starts when one frees." } });
+    expect((await owner.queue()).line.map((row) => [row.issue, row.words, row.confirm])).toEqual([
+      [3, "Waiting for a free slot, number 1 in line.", null],
+      [2, "Waiting for a free slot, number 2 in line.", null],
+    ]);
+
+    // With a free slot it starts at once, and its tile is drawn.
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 2, NOON);
+    expect(await owner.write(`/queue/${second}/start-now`)).toEqual({ status: 200, body: { ok: true, notice: "Started #2." } });
+    const seen = await owner.queue();
+    expect(seen.running.map((tile) => [tile.row, tile.issue])).toEqual([
+      [rowIn(first.location), 1],
+      [second, 2],
+    ]);
+    expect(seen.line.map((row) => row.issue)).toEqual([3]);
+    expect(await owner.write(`/queue/${second}/start-now`)).toEqual({ status: 409, body: { problem: "That start is no longer waiting in line." } });
+  });
+});
+
+describe("Build it (#7353)", () => {
+  it("answers the plan's card as the Inbox does, for whoever may answer it, and says what came of it", async () => {
+    const { db, owner, signedIn, plan } = await desk();
+    await plan(1);
+    const { rows } = await db.query<{ id: string | number }>("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (3, 'The plan.', $1, $2, 'Account A', 'planner') returning id", [OWNER.id, OWNER.login]);
+    const planId = Number(rows[0]?.id);
+    const { rows: queued } = await db.query<{ id: string | number }>(
+      "insert into console.agent_queue (kind, issue, plan_id, by_github_id, by_login, position, state, reason) values ('build', 3, $1, $2, $3, 50, 'needs_yes', 'Needs your yes.') returning id",
+      [planId, OWNER.id, OWNER.login],
+    );
+    const row = Number(queued[0]?.id);
+    // No open card yet: nothing to answer, so no Build it.
+    expect((await owner.queue()).line.find((one) => one.id === row)).toMatchObject({ mayBuild: false, mayStartNow: false });
+    expect((await owner.write(`/queue/${row}/build`)).status).toBe(409);
+
+    const options = [
+      { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false },
+      { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
+    ];
+    const { rows: carded } = await db.query<{ id: string | number }>(
+      "insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason) values (3, $1, $2, 'Account A', $3, 'Build it?', $4::jsonb, '') returning id",
+      [OWNER.id, OWNER.login, planId, JSON.stringify(options)],
+    );
+    const card = Number(carded[0]?.id);
+    expect((await owner.queue()).line.find((one) => one.id === row)).toMatchObject({ mayBuild: true, href: `/inbox#card-${card}` });
+    // Someone who may not answer the card sees no Build it, and is refused.
+    const other = await signedIn(STRANGER);
+    expect((await other.queue()).line.find((one) => one.id === row)?.mayBuild).toBe(false);
+    expect((await other.write(`/queue/${row}/build`)).status).toBe(409);
+
+    // The one slot is taken, so the yes queues the build: the card is answered with its building option, as the Inbox would.
+    expect(await owner.write(`/queue/${row}/build`)).toEqual({ status: 200, body: { ok: true, notice: "Build queued, place 1." } });
+    const { rows: answered } = await db.query<{ state: string; answer_option: number; answered_by_login: string }>("select state, answer_option, answered_by_login from console.agent_cards where id = $1", [card]);
+    expect(answered[0]).toEqual({ state: "answered", answer_option: 1, answered_by_login: OWNER.login });
+    expect((await owner.queue()).line.find((one) => one.issue === 3)).toMatchObject({ words: "Waiting for a free slot, number 1 in line.", mayBuild: false });
+    const { rows: audited } = await db.query("select 1 from console.audit_log where action = 'card_answered'");
+    expect(audited).toHaveLength(1);
+    // A second press finds no yes left to give.
+    expect((await owner.write(`/queue/${row}/build`)).status).toBe(409);
+  });
+});
+
+describe("a row starts by itself once its after is met (#7353)", () => {
+  it("is started by the runner when the issue it waits on closes and a merge is announced, with no press", async () => {
+    const live = createLive();
+    const { db, owner, plan } = await desk({ runQueue: true, live });
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 2, NOON);
+    await plan(1);
+    // A free slot, and a row that waits only on #5.
+    await db.query("insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, after_issue) values ('plan', 4, $1, $2, 60, 'waiting', 5)", [OWNER.id, OWNER.login]);
+    expect((await owner.queue()).line.map((row) => [row.issue, row.words])).toEqual([[4, "Waiting on #5 to close"]]);
+    // Nothing starts it while #5 is open, however often the runner looks.
+    announce(live, ["pulls"]);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect((await owner.queue()).running.map((tile) => tile.issue)).toEqual([1]);
+
+    // #5 closes (its pull request merged) and the console announces it, as the GitHub copy does on a merge.
+    await db.query("update console.github_items set state = 'closed' where number = 5");
+    announce(live, ["pulls"]);
+    await expect.poll(async () => (await owner.queue()).running.map((tile) => tile.issue), { timeout: 5_000 }).toEqual([1, 4]);
+    expect((await owner.queue()).line).toEqual([]);
+  });
+});
+
+describe("the runner's wiring (#7353)", () => {
+  it("runs a pass every minute, and on every agents or pulls change, and on nothing else", () => {
+    vi.useFakeTimers();
+    try {
+      const live = createLive();
+      let passes = 0;
+      runQueueOn({ nudge: () => void (passes += 1) }, live);
+      vi.advanceTimersByTime(59_000);
+      expect(passes).toBe(0);
+      vi.advanceTimersByTime(1_000);
+      expect(passes).toBe(1);
+      announce(live, ["pulls"]);
+      announce(live, ["agents"]);
+      announce(live, ["playbook"]);
+      expect(passes).toBe(3);
+      vi.advanceTimersByTime(120_000);
+      expect(passes).toBe(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("Build it with a free slot (#7353)", () => {
+  it("starts the build at once and says so", async () => {
+    const { db, owner, plan } = await desk();
+    await setAtATime(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, 2, NOON);
+    await plan(1);
+    const { rows } = await db.query<{ id: string | number }>("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (3, 'The plan.', $1, $2, 'Account A', 'planner') returning id", [OWNER.id, OWNER.login]);
+    const planId = Number(rows[0]?.id);
+    const { rows: queued } = await db.query<{ id: string | number }>(
+      "insert into console.agent_queue (kind, issue, plan_id, by_github_id, by_login, position, state, reason) values ('build', 3, $1, $2, $3, 50, 'needs_yes', 'Needs your yes.') returning id",
+      [planId, OWNER.id, OWNER.login],
+    );
+    await db.query("insert into console.agent_cards (issue, by_github_id, by_login, by_label, plan_id, question, options, reason) values (3, $1, $2, 'Account A', $3, 'Build it?', $4::jsonb, '')", [
+      OWNER.id,
+      OWNER.login,
+      planId,
+      JSON.stringify([
+        { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
+        { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false },
+      ]),
+    ]);
+    expect(await owner.write(`/queue/${Number(queued[0]?.id)}/build`)).toEqual({ status: 200, body: { ok: true, notice: "Build started on #3." } });
+    expect((await owner.queue()).running.map((tile) => [tile.kind, tile.issue])).toEqual([
+      ["Plan", 1],
+      ["Build", 3],
+    ]);
   });
 });

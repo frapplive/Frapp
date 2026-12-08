@@ -836,7 +836,7 @@ vi.mock("@repo/hooks", async () => ({
   // stamping effects depend on them.
   useMarkChannelRead: () => stampState.mutation,
   useDeleteChannel: () => ({ mutateAsync: mockDeleteChannel }),
-  useChatCatchUpAvailable: () => catchUpState.available,
+  useAiSurfaces: () => ({ catchUp: catchUpState.available }),
   useChatCatchUp: () => ({
     current: null,
     run: catchUpState.run,

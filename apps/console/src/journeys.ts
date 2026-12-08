@@ -24,7 +24,7 @@
  *   the plan's window. The title's "(#N)" is not read: it is too loose.
  */
 
-import { onAnnounce, type Area } from "./changes.js";
+import { announce, onAnnounce, type Area } from "./changes.js";
 import type { Db } from "./db.js";
 import { JOURNEY_ENDS, JOURNEY_STAGES, journeyWord, pastFlagTime, pullStateOf, type JourneyEnd, type JourneyStage, type PullState } from "./facts.js";
 import { partOf } from "./github-copy.js";
@@ -579,6 +579,25 @@ export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | 
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
+/** A journey with who posted its plan: the account the Metrics page's filter names it under, with its builds' accounts. */
+export interface PostedJourney extends JourneyRow {
+  postedBy: string;
+}
+
+/**
+ * Every journey whose plan was posted from `from` to `to`, oldest first: the
+ * Metrics funnel (metrics.ts) counts each one once. Bounded by the plan's
+ * post time, which has no index of its own (only with its issue, and for
+ * waiting plans), so this reads the plans table through: a few hundred rows.
+ */
+export async function journeysPosted(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
+  const { rows } = await db.query<Row & { by_label: string }>(
+    `select ${COLUMNS}, p.by_label from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
+    [from, to],
+  );
+  return rows.map((row) => ({ ...rowOf(row), postedBy: row.by_label }));
+}
+
 /** The most `listJourneys` answers. */
 export const JOURNEYS_MOST = 200;
 
@@ -626,7 +645,8 @@ const TOUCHES: readonly Area[] = ["plans", "cards", "agents", "pulls"];
  * journeys a few seconds later, several changes at once together; a plan or
  * card change that names no issue reworks every journey that can still
  * change. `sweep` does that too, for the five-minute pass that catches what
- * no change carried.
+ * no change carried. Whenever a pass writes a journey it announces
+ * "journeys", which it does not itself listen to.
  */
 export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: Live; log: (line: string) => void; waitMs?: number }) {
   const issues = new Set<number>();
@@ -641,7 +661,9 @@ export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: 
     everyOpen = false;
     try {
       const list = open ? [...new Set([...asked, ...(await issuesToRefresh(db))])] : asked;
-      if (list.length) await refreshJourneys(db, { issues: list });
+      // A journey written is announced on its own: a plan, card or pull request change reaches it seconds later, and what
+      // reads journeys (the Metrics funnel) would otherwise have read them before they moved. Nothing here hears it back.
+      if (list.length && (await refreshJourneys(db, { issues: list })) > 0) announce(live, ["journeys"]);
     } catch (error) {
       log(JSON.stringify({ event: "journeys_failed", reason: error instanceof Error ? error.message : String(error) }));
     }

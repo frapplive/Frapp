@@ -11,13 +11,16 @@ import {
   TASK_SUBTASKS_MAX,
   TASK_TITLE_MAX_LENGTH,
   WEEKDAY_CODES,
+  addEventDays,
   attendanceFromEvent,
   attendanceInvitesNobody,
+  attendanceOnCalendarOnly,
   attendanceToWire,
   describeAttendance,
   EVENT_ATTENDANCE_LABELS,
   EVENT_ATTENDANCE_STATUSES,
   eventAttendanceFor,
+  eventDatesProblem,
   eventSetsRolesApart,
   formatRepeatRule,
   formatTaskRepeatRule,
@@ -177,7 +180,7 @@ function withoutRequired(draft: EventAttendanceDraft): EventAttendanceDraft {
   for (const [key, status] of Object.entries(draft.people ?? {})) {
     people[key] = soften(status);
   }
-  return { everyone: soften(draft.everyone), roles, people };
+  return { ...draft, everyone: soften(draft.everyone), roles, people };
 }
 
 interface ActDraftInvite {
@@ -826,6 +829,53 @@ export function proposedTaskRepeatRule(
   return nextTaskRepeatDate(rule, dueDate, dueDate) ? rule : null;
 }
 
+/**
+ * When a proposed event is (#6099). A timed one: its start in the member's
+ * zone, and its end, or an hour after the start when none was said, marked
+ * guessed so the card says so (an end before the start, "9 to 1", is the
+ * next day). A dated one: its days, and as instants the member's midnights
+ * around them, as `POST /v1/events` stores them.
+ */
+function proposedWhen(
+  plan: ActPlan,
+  timing: 'timed' | 'all_day' | 'time_tbd',
+  lastDay: string | null,
+  context: ActToolContext,
+):
+  | {
+      start: Date;
+      end: Date;
+      startDate: string | null;
+      endDate: string | null;
+      endGuessed: boolean;
+    }
+  | { missing: 'date' | 'time' } {
+  const date = plan.date as string;
+  if (timing === 'timed') {
+    const start = plan.start_time
+      ? zonedTimeToUtc(date, plan.start_time, context.timeZone)
+      : null;
+    if (!start) return { missing: 'time' };
+    let end = plan.end_time
+      ? zonedTimeToUtc(date, plan.end_time, context.timeZone)
+      : null;
+    const endGuessed = !end;
+    if (!end) end = new Date(start.getTime() + HOUR_MS);
+    else if (end <= start) end = new Date(end.getTime() + DAY_MS);
+    return { start, end, startDate: null, endDate: null, endGuessed };
+  }
+  const endDate =
+    timing === 'all_day' && lastDay && lastDay !== date ? lastDay : date;
+  if (eventDatesProblem(timing, date, endDate)) return { missing: 'date' };
+  const start = zonedTimeToUtc(date, '00:00', context.timeZone);
+  const dayAfter = addEventDays(endDate, 1);
+  const end = dayAfter
+    ? zonedTimeToUtc(dayAfter, '00:00', context.timeZone)
+    : null;
+  if (!start || !end) return { missing: 'date' };
+  return { start, end, startDate: date, endDate, endGuessed: false };
+}
+
 /** Put one event, or a series, on the calendar. Mirrors `POST /v1/events`. */
 @Injectable()
 export class CreateEventActTool implements ActTool {
@@ -852,16 +902,14 @@ export class CreateEventActTool implements ActTool {
     if (!plan.date || !parseLocalDate(plan.date)) {
       return { status: 'unclear', missing: 'date' };
     }
-    const start = plan.start_time
-      ? zonedTimeToUtc(plan.date, plan.start_time, context.timeZone)
-      : null;
-    if (!start) return { status: 'unclear', missing: 'time' };
-    let end = plan.end_time
-      ? zonedTimeToUtc(plan.date, plan.end_time, context.timeZone)
-      : null;
-    // No end said: an hour. An end before the start ("9 to 1") is the next day.
-    if (!end) end = new Date(start.getTime() + HOUR_MS);
-    else if (end <= start) end = new Date(end.getTime() + DAY_MS);
+    // How it happens (#6099): a typed request's plan has no shape, and is
+    // timed as before.
+    const shape = plan.event_shape ?? null;
+    const timing = shape?.timing ?? 'timed';
+    const calendarOnly = shape?.calendar_only === true;
+    const when = proposedWhen(plan, timing, shape?.end_date ?? null, context);
+    if ('missing' in when) return { status: 'unclear', missing: when.missing };
+    const { start, end } = when;
 
     const said =
       plan.amount !== null &&
@@ -910,11 +958,13 @@ export class CreateEventActTool implements ActTool {
       setsRequirements && ((said === null && !type) || copiesInvite)
         ? await this.earlierNamed(name, context)
         : null;
-    const points = setsRequirements
-      ? (said ?? type?.point_value ?? earlier?.point_value ?? null)
-      : 0;
+    // An event on the calendar only is worth nothing (`calendarOnlyShape`).
+    const points =
+      setsRequirements && !calendarOnly
+        ? (said ?? type?.point_value ?? earlier?.point_value ?? null)
+        : 0;
     const pointsFrom =
-      !setsRequirements || said !== null
+      !setsRequirements || calendarOnly || said !== null
         ? null
         : type
           ? { kind: 'type' as const, name: type.name }
@@ -927,9 +977,8 @@ export class CreateEventActTool implements ActTool {
     if (invite) {
       attendance = invite.draft;
     } else if (copiesInvite && earlier && eventSetsRolesApart(earlier)) {
-      // Who it invites, not whether it's on the calendar only: this card
-      // can't make a calendar-only event yet (#6099), so its line must not
-      // say one (#6098).
+      // Who it invites. Whether it is on the calendar only is this card's
+      // own (#6099): the loop says so, never last year's event.
       attendance = { ...attendanceFromEvent(earlier), calendarOnly: false };
       attendanceFrom = { kind: 'event', name: earlier.name };
     } else {
@@ -942,6 +991,7 @@ export class CreateEventActTool implements ActTool {
         roles: {},
       };
     }
+    if (calendarOnly) attendance = attendanceOnCalendarOnly(attendance);
     if (!setsRequirements) attendance = withoutRequired(attendance);
     if (attendanceInvitesNobody(attendanceToWire(attendance))) {
       return { status: 'unclear', missing: 'invitees' };
@@ -992,7 +1042,7 @@ export class CreateEventActTool implements ActTool {
       if (!byRole || attendanceInvitesNobody(attendanceToWire(byRole))) {
         return { status: 'unclear', missing: 'invitees' };
       }
-      attendance = byRole;
+      attendance = calendarOnly ? attendanceOnCalendarOnly(byRole) : byRole;
     }
     return {
       status: 'draft',
@@ -1002,6 +1052,13 @@ export class CreateEventActTool implements ActTool {
         location: clean(plan.location, EVENT_LOCATION_MAX_LENGTH),
         start_time: start.toISOString(),
         end_time: end.toISOString(),
+        timing,
+        start_date: when.startDate,
+        end_date: when.endDate,
+        is_tentative: shape?.tentative === true,
+        calendar_only: calendarOnly,
+        end_guessed: when.endGuessed,
+        time_zone: context.timeZone,
         point_value: points,
         points_from: pointsFrom,
         event_type_id: type?.id ?? null,

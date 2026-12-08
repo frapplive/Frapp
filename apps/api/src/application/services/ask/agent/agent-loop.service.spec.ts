@@ -914,6 +914,64 @@ describe('AgentLoopService: cards', () => {
     });
   });
 
+  it('makes ten cards after its reads, which bound only reads (#6099)', async () => {
+    const task = proposer((args) => Promise.resolve(made(args.title)));
+    const titles = Array.from({ length: 10 }, (_, i) => `t${i}`);
+    const { loop } = build([
+      round({
+        toolCalls: [
+          call('search_messages', { query: 'IFC' }, 'r1'),
+          call('search_messages', { query: 'rush' }, 'r2'),
+        ],
+      }),
+      round({
+        toolCalls: titles.map((title) =>
+          call('create_task', { title }, `c-${title}`),
+        ),
+      }),
+      round({ text: 'Done.' }),
+    ]);
+
+    const { outcome } = await run(
+      loop,
+      input({ tools: [tool('search_messages'), task], maxCards: 10 }),
+    );
+
+    expect(outcome?.cards.map((one) => one.status)).toEqual(
+      titles.map(() => 'proposed'),
+    );
+    expect(outcome?.stop).not.toBe('call_limit');
+  });
+
+  it('stops propose calls two past the cards a turn may come with', async () => {
+    const task = proposer(() =>
+      Promise.resolve({
+        chapterId: CHAPTER,
+        card: {
+          status: 'unclear' as const,
+          action: 'create_task',
+          missing: 'title' as const,
+        },
+        note: 'No card was made.',
+      }),
+    );
+    const { loop } = build([
+      round({
+        toolCalls: ['a', 'b', 'c', 'd'].map((title) =>
+          call('create_task', { title }, title),
+        ),
+      }),
+      round({ text: 'Done.' }),
+    ]);
+
+    const { outcome } = await run(loop, input({ tools: [task], maxCards: 1 }));
+
+    expect(task.propose).toHaveBeenCalledTimes(3);
+    expect(outcome?.rounds[0].calls[3]).toMatchObject({
+      outcome: 'over_limit',
+    });
+  });
+
   it('does not count a propose call that made no card against the limit', async () => {
     const task = proposer((args) =>
       Promise.resolve(

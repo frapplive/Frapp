@@ -32,6 +32,7 @@ import { waitingOnTool } from "./tools-home.js";
 import { HUB_TOOLS } from "./tools-hub.js";
 import { talkTools } from "./tools-talk.js";
 import {
+  blockersOfNumbers,
   find,
   hrefOf,
   issueBoard,
@@ -246,7 +247,7 @@ const TRACKER: Tool[] = [
     name: "list_board",
     title: "Read the board",
     description:
-      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it. An issue whose agent has had no activity past the flag time is stuck: it has `stuck_since`, `stuck_last_by` and its `fix` (restart or give_back); one the console gave back to the board has `released_at`: take it up from its branch or pull request.",
+      "The open issues by where they stand: in review, in progress, the backlog (most urgent first), triage, parked. Each section says how many it holds in all and lists its first rows. Name one state to read it at length. Narrow by priority, area, epic, who asked, or who is on it. An issue still blocked by open issues (a 'blocked by' link, a 'Blocked by #N' line, an 'After #N' title) has `blocked_by` and is not started until they close. An issue whose agent has had no activity past the flag time is stuck: it has `stuck_since`, `stuck_last_by` and its `fix` (restart or give_back); one the console gave back to the board has `released_at`: take it up from its branch or pull request.",
     writes: false,
     input: {
       state: { type: "string", description: "Show this one section alone, up to 200 rows.", enum: SECTIONS, optional: true },
@@ -265,7 +266,8 @@ const TRACKER: Tool[] = [
         ...(args.asked_by ? { askedBy: args.asked_by } : {}),
         ...(args.on_it ? { onIt: args.on_it } : {}),
       });
-      const stalls = await stallsOf(context.db, board.sections.flatMap((section) => section.rows.map((row) => row.number)));
+      const numbers = board.sections.flatMap((section) => section.rows.map((row) => row.number));
+      const [stalls, blockers] = await Promise.all([stallsOf(context.db, numbers), blockersOfNumbers(context.db, numbers)]);
       // The fix needs the whole Stuck list, so it is read only when a row here is stuck.
       const fixes = [...stalls.values()].some((stall) => !stall.releasedAt) ? await stuckFixes(context.db, context.now) : new Map<number, StuckFix>();
       return {
@@ -274,7 +276,12 @@ const TRACKER: Tool[] = [
           state: section.state,
           name: STATE_WORD[section.state],
           total: section.total,
-          issues: section.rows.map((row) => ({ ...rowOf(row), ...stuckFields(stalls.get(row.number), fixes.get(row.number)) })),
+          issues: section.rows.map((row) => ({
+            ...rowOf(row),
+            ...stuckFields(stalls.get(row.number), fixes.get(row.number)),
+            // The open issues that block it (facts.ts `blockedBy`, #7181): it is not started until they close.
+            ...(blockers.has(row.number) ? { blocked_by: blockers.get(row.number) } : {}),
+          })),
         })),
       };
     },

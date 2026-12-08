@@ -48,8 +48,11 @@ export interface AccountUsage {
   label: string;
   today: UsageWindow;
   lastSevenDays: UsageWindow;
-  /** One entry for each of the seven days, oldest first: the day as the tracker writes it, and its tool calls. */
-  days: { day: string; calls: number; hours: number }[];
+  /**
+   * One entry for each day of the window, oldest first: the day as the tracker writes it, its tool calls, its hours
+   * at work, and the starts it made that began (a failure Anthropic turned away is not one).
+   */
+  days: { day: string; calls: number; hours: number; starts: number }[];
   limit: AccountLimit | null;
 }
 
@@ -78,13 +81,16 @@ export const atLimit = (limit: Pick<AccountLimit, "until"> | null, now: Date) =>
 
 /**
  * The usage of every account that has an open connection, made a start or
- * made a call in the last seven days, keyed by `usageKey`. Three reads, one
+ * made a call in the window (the last seven days unless `days` says more), keyed by `usageKey`. Three reads, one
  * per table, whatever the number of accounts.
+ *
+ * `days` widens the window, for the Metrics page's 14 and 30 days: `days`
+ * then has an entry for each, and `lastSevenDays` sums the whole window.
  */
-export async function accountUsage(db: Db, now: Date): Promise<Map<string, AccountUsage>> {
-  const bounds = dayStarts(now);
+export async function accountUsage(db: Db, now: Date, days: number = USAGE_DAYS): Promise<Map<string, AccountUsage>> {
+  const bounds = dayStartsFor(now, days);
   const since = bounds[0] as Date;
-  const todayIndex = USAGE_DAYS - 1;
+  const todayIndex = days - 1;
 
   const [calls, starts, limits] = await Promise.all([
     // One row per account, session and day: the day's tool calls and its first and last call of any kind.
@@ -116,7 +122,7 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
         label,
         today: emptyWindow(),
         lastSevenDays: emptyWindow(),
-        days: bounds.map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0 })),
+        days: bounds.map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0, starts: 0 })),
         limit: null,
       };
       usage.set(key, found);
@@ -168,7 +174,9 @@ export async function accountUsage(db: Db, now: Date): Promise<Map<string, Accou
     const account = entry(row.account_github_id, row.account_label);
     // A build given back for never checking in (#7087) did start: it counts as its kind here, though not against the hour.
     const failed = row.outcome === "failed" && row.reason !== "no_answer" && row.reason !== NEVER_PICKED_UP;
-    const today = dayOf(new Date(row.created_at)) === todayIndex;
+    const day = dayOf(new Date(row.created_at));
+    const today = day === todayIndex;
+    if (!failed) (account.days[day] as AccountUsage["days"][number]).starts += 1;
     for (const window of today ? [account.today, account.lastSevenDays] : [account.lastSevenDays]) {
       if (failed) window.starts.failed += 1;
       else window.starts[row.kind] += 1;
@@ -201,7 +209,7 @@ export function noUsage(account: { githubId: number; label: string }, now: Date)
     label: account.label,
     today: emptyWindow(),
     lastSevenDays: emptyWindow(),
-    days: dayStarts(now).map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0 })),
+    days: dayStarts(now).map((bound) => ({ day: dayIn(bound), calls: 0, hours: 0, starts: 0 })),
     limit: null,
   };
 }

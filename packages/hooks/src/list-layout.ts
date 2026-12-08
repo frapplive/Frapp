@@ -1,11 +1,11 @@
 import { useCallback, useSyncExternalStore } from "react";
-import { useViewerUserId } from "@repo/hooks";
+import { useViewerUserId } from "./use-user";
 
 /**
- * List or Grid, for a screen that offers both (#4175): the last one this
+ * List or Grid, for a web screen that offers both (#4175): the last one this
  * person picked on this browser, per screen. Kept in localStorage under the
  * user's id, not on the server, so a laptop and a phone each keep their own,
- * as the Events colour key keeps its kinds (`lib/events/events-view.ts`).
+ * as the Events colour key keeps its kinds (`apps/web/lib/events/events-view.ts`).
  *
  * Per screen, not one switch for the whole app: a member who wants
  * Recruitment as a board may still want Tasks as rows, and Finder and Google

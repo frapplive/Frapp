@@ -4,6 +4,7 @@ import {
   TaskPhoto,
   TaskGroup,
   TaskGroupCopyState,
+  TaskReadDetails,
   TaskSeries,
   TaskStatus,
   TaskSubtask,
@@ -206,6 +207,16 @@ export interface ITaskRepository {
     chapterId: string,
     groupIds: string[],
   ): Promise<TaskGroupCopyState[]>;
+  /**
+   * The subtasks, photos, series, groups and their copies, claimed-from
+   * open tasks, newest requests for more time and follower names of these
+   * tasks, in one request (`task_read_details`, #5746). Ids outside the
+   * chapter read nothing.
+   */
+  readTaskDetails(
+    chapterId: string,
+    taskIds: string[],
+  ): Promise<TaskReadDetails>;
   /**
    * Every task list Activity draws for this member, in one request
    * (`activity_task_reads`, #6061). `canManage` is the caller's

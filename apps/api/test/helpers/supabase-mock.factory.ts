@@ -84,6 +84,39 @@ export function createTableAwareSupabaseMock(options: {
 }) {
   const tables = options.tables;
 
+  const taskReadDetails = (args: Record<string, unknown>) => {
+    const chapter = args.p_chapter_id;
+    const ids = new Set((args.p_task_ids as string[] | undefined) ?? []);
+    const inChapter = (table: string) =>
+      (tables[table] ?? []).filter((row) => row.chapter_id === chapter);
+    const read = inChapter('tasks').filter((row) => ids.has(row.id as string));
+    const groupIds = new Set(read.map((row) => row.group_id).filter(Boolean));
+    const seriesIds = new Set(read.map((row) => row.series_id).filter(Boolean));
+    const forRead = (table: string) =>
+      inChapter(table).filter((row) => ids.has(row.task_id as string));
+    const newest = new Map<string, Row>();
+    for (const row of forRead('task_extension_requests')) {
+      const seen = newest.get(row.task_id as string);
+      if (!seen || String(row.created_at) > String(seen.created_at)) {
+        newest.set(row.task_id as string, row);
+      }
+    }
+    return {
+      subtasks: forRead('task_subtasks'),
+      photos: forRead('task_photos'),
+      series: inChapter('task_series').filter((row) => seriesIds.has(row.id)),
+      groups: inChapter('task_groups').filter((row) => groupIds.has(row.id)),
+      copy_states: inChapter('tasks').filter((row) =>
+        groupIds.has(row.group_id),
+      ),
+      claimed_from: inChapter('open_tasks')
+        .filter((row) => ids.has(row.claimed_task_id as string))
+        .map((row) => ({ id: row.id, claimed_task_id: row.claimed_task_id })),
+      extensions: [...newest.values()],
+      names: [],
+    };
+  };
+
   const build = (table: string) => {
     let rows: Row[] = [...(tables[table] ?? [])];
     let mode: 'select' | 'insert' | 'update' | 'delete' = 'select';
@@ -211,7 +244,15 @@ export function createTableAwareSupabaseMock(options: {
       }),
     },
     from: jest.fn().mockImplementation((table: string) => build(table)),
-    rpc: jest.fn().mockResolvedValue({ data: null, error: null }),
+    // `task_read_details` (#5746) answers from the seeded tables, inside the
+    // chapter it is given, like the per-table reads it replaced; every other
+    // function answers nothing.
+    rpc: jest.fn((fn: string, args: Record<string, unknown> = {}) =>
+      Promise.resolve({
+        data: fn === 'task_read_details' ? taskReadDetails(args) : null,
+        error: null,
+      }),
+    ),
     // The chat push/bridge workers subscribe on bootstrap. They catch and log
     // their own failures, so the app boots either way — this just keeps the
     // suite's output free of two stack traces per `app.init()`.

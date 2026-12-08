@@ -23,11 +23,13 @@ export type LivePointsPeriod = keyof typeof POINTS_PERIOD_LABELS;
  * chapter's archived semesters follow (`pointsPeriodOptions`). Any other
  * value is an archive's id.
  */
-export const POINTS_PERIODS: readonly { value: LivePointsPeriod; label: string }[] =
-  (["all", "semester", "month"] as const).map((value) => ({
-    value,
-    label: POINTS_PERIOD_LABELS[value],
-  }));
+export const POINTS_PERIODS: readonly {
+  value: LivePointsPeriod;
+  label: string;
+}[] = (["all", "semester", "month"] as const).map((value) => ({
+  value,
+  label: POINTS_PERIOD_LABELS[value],
+}));
 
 export function isLivePointsPeriod(value: string): value is LivePointsPeriod {
   return POINTS_PERIODS.some((period) => period.value === value);
