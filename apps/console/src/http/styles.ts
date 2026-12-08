@@ -153,15 +153,6 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so{width:100%;border:0;background:none;text-align:left;font-weight:400}
 .so:hover{background:var(--held)}
 .so svg{color:var(--mut)}
-.pl{--cols:16px 52px minmax(0,1fr) 120px 128px 132px 112px 120px 76px}
-.why{display:none}
-/* A Pull requests row with a "Fix conflicts" or "Fix checks" button (#7052): the row's link spans the grid and the button sits at the end of the
-   title's column on a wide screen, under the title on a phone. A button can't sit inside the link. */
-.tbx{display:grid;grid-template-columns:var(--cols);column-gap:14px;align-items:center;padding:0 14px;border-top:1px solid var(--line)}
-.grp .tbx:first-child{border-top:0}
-.tbx>.tb{grid-column:1/-1;grid-row:1;margin:0 -14px;border-top:0}
-.tbx>.ra{grid-column:3;grid-row:1;justify-self:end;position:relative}
-.tbx .ttl{padding-right:176px}
 .bad{color:var(--bad)}.add{color:var(--ok)}.del{color:var(--bad)}
 .ttl{display:flex;align-items:center;gap:8px;min-width:0}
 .who{display:flex;align-items:center;gap:6px;min-width:0}
@@ -176,7 +167,6 @@ a.chip.on,button.chip.on{background:var(--acc-bg)}
 a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
 .chip.press{gap:6px;min-width:0;max-width:320px;padding-left:6px}
 .chip.press .el{min-width:0}
-.tbx .chip.press{max-width:168px}
 a.chip.on{gap:6px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
 .btn.gh{background:transparent;color:#f5f5f5;border-color:rgba(255,255,255,.26)}
@@ -369,13 +359,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .lv.on .dot{background:var(--ok)}
 .ctr{justify-content:center;padding-top:6px}
 
-@media (max-width:1500px){
-  .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 112px 120px 76px}
-  .pl .x-on{display:none}
-}
 @media (max-width:1180px){
-  .pl{--cols:16px 52px minmax(0,1fr) 128px 132px 76px}
-  .pl .x-on,.pl .x-ch,.pl .x-ask{display:none}
   .g21{grid-template-columns:minmax(0,1fr)}
   .lg{--cols:176px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
   .lg .x-ms{display:none}
@@ -415,16 +399,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .stp li:has(.on){flex:3}
   .stp a:not(.on) .el{display:none}
   .col{padding:2px 12px 16px}
-  .pl{--cols:16px 52px minmax(0,1fr)}
-  .pl .x-ck,.pl .x-rv,.pl .x-when{display:none}
-  .pl .tb:not(.th){padding-top:6px;padding-bottom:6px}
-  .pl .ttl{flex-direction:column;align-items:flex-start;gap:0}
-  .pl .ttl>*{max-width:100%}
-  .pl .why{display:block}
-  .tbx>.ra{grid-row:2;justify-self:start;padding-bottom:10px}
-  .tbx .ttl{padding-right:0}
-  .tbx .chip.press{max-width:100%}
-  .pl .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}

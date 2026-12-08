@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { listen, RETRY_MS } from "./live.js";
 import { createClient, queryOf } from "./query.js";
-import { errorsRead, findRead, LIVE_FACTS, movedRoute, ROUTES, SHELL_READ, speedHref, speedRead } from "./routes.js";
+import { errorsRead, findRead, LIVE_FACTS, movedRoute, PULLS_READ, ROUTES, SHELL_READ, speedHref, speedRead } from "./routes.js";
 import { answer, liveStream } from "./testing/render.js";
 
 const FIND = findRead(new URLSearchParams("q=sign-in"));
@@ -113,8 +113,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs and the Roadmap, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's six tabs, the Roadmap and Pull requests, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/health/speed", "/health/errors", "/health/deploys", "/roadmap", "/pulls"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -126,6 +126,11 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/health/errors")?.id).toBe("health-errors");
     expect(movedRoute("/health/deploys")?.id).toBe("health-deploys");
     expect(movedRoute("/roadmap")?.id).toBe("roadmap");
+    expect(movedRoute("/pulls")?.id).toBe("pulls");
+    // A press's chip moves when an agent or the line does, not only when a pull request changes (#7182).
+    expect(PULLS_READ.facts).toEqual(expect.arrayContaining(["pulls", "agents", "plans"]));
+    // A pull request's own page and the Fix press stay the server's (#7182).
+    for (const path of ["/pulls.json", "/pulls/12", "/pulls/12/fix"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // The old Stuck page's address (a redirect to the Roadmap's list), the reads and the writes, and Health's key dialogs stay the server's.
     for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap.json", "/roadmap/12/park", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed.json", "/health/errors.json", "/health/deploys.json", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });

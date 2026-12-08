@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { InboxData } from "../web/routes.js";
+import type { InboxData, PullsData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -678,11 +678,19 @@ describe("the tools", () => {
     expect(pulls.needs_fix).toMatchObject([
       { number: 41, merging: { state: "needs_fix", why_not: ["2 of 30 checks failed"], checks: { failed: 2, failed_names: ["web-tests", "api-tests"] } } },
     ]);
-    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge.
-    expect(pulls.open).toMatchObject([{ number: 43, merging: null }]);
-    // A draft has its facts and no verdict.
-    expect(pulls.drafts).toMatchObject([{ number: 42, merging: { checks: { passed: 30 } } }]);
-    expect(pulls.drafts?.[0]?.merging).not.toHaveProperty("state");
+    // One never read from GitHub only waits: it is open, with nothing known of its way to a merge. A draft comes last
+    // in Open, as on the Pull requests page (#7182), marked a draft, with its facts and no verdict.
+    expect(pulls.open).toMatchObject([{ number: 43, merging: null }, { number: 42, draft: true, merging: { checks: { passed: 30 } } }]);
+    expect(pulls.open?.[0]).not.toHaveProperty("draft");
+    expect(pulls.open?.[1]?.merging).not.toHaveProperty("state");
+    expect(pulls).not.toHaveProperty("drafts");
+    // The Pull requests page groups the same board the same way: its tabs are these groups (#7182, work.ts `pullGroups`).
+    const browser = (running as Running).browser();
+    await browser.signIn(OWNER);
+    const page = (await (await browser.get("/pulls.json")).json()) as PullsData;
+    expect(page.tabs.map((tab) => tab.rows.map((row) => row.number))).toEqual(
+      (["ready_to_merge", "merge_queue", "needs_fix", "open"] as const).map((group) => (pulls[group] ?? []).map((row) => row.number)),
+    );
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
     await db.query("update console.github_pulls set in_queue = true where number = 40");
@@ -1571,7 +1579,8 @@ describe("pages that update by themselves", () => {
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
     expect(await (await browser.get("/agents")).text()).toContain('<main class="pane" data-live-areas="agents,gaps,plans,talk,issues,pulls,cards,stalls">');
-    expect(await (await browser.get("/pulls")).text()).toContain('data-live-areas="issues,pulls,agents,cards,gaps,stalls,talk"');
+    // Issues' list and Pull requests are React pages (#7181, #7182); an issue's own page is still the server's.
+    expect(await (await browser.get("/issues/6")).text()).toContain('<main class="pane" data-live-areas="');
     // Under a dialog, a form is being filled in. (A form's answer is in playbook.spec.ts.)
     expect(await (await browser.get("/issues/new")).text()).not.toContain("data-live-areas");
   });
