@@ -16,6 +16,10 @@ import {
   ACCOUNT_STATES,
   ACCOUNT_WORD,
   accountFlag,
+  blockedBy,
+  blockersNamed,
+  blockersWords,
+  type BlockFacts,
   accountState,
   canBeStarted,
   DEFAULT_FLAG_HOURS as QUIET_HOURS,
@@ -52,7 +56,7 @@ import {
   type StateFacts,
 } from "./facts.js";
 import { storeItems } from "./github-copy.js";
-import { WORK_NOT_OVER } from "./starts.js";
+import { notStartable, WORK_NOT_OVER } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
@@ -803,7 +807,7 @@ describe("one module owns the state words (#7175)", () => {
   });
 
   it("no file but facts.ts exports a state rule", () => {
-    const rules = ["stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf", "queueTileOf", "queueRowWords"];
+    const rules = ["blockedBy", "blockersNamed", "stateOf", "pullStateOf", "readinessOf", "conflictsOf", "pullNow", "stateSentence", "stallVerdict", "releaseAtOf", "stuckOf", "jobOf", "accountFlag", "accountState", "planStateOf", "queueTileOf", "queueRowWords"];
     const exported = new RegExp(`export\\s+(?:async\\s+)?(?:function|const)\\s+(${rules.join("|")})\\b|export\\s*\\{[^}]*\\b(${rules.join("|")})\\b[^}]*\\}`, "g");
     const elsewhere = sources().flatMap(({ file, code }) => (file === "facts.ts" ? [] : [...code.matchAll(exported)].map((match) => `${file}: ${match[1] ?? match[2]}`)));
     expect(elsewhere).toEqual([]);
@@ -811,6 +815,42 @@ describe("one module owns the state words (#7175)", () => {
     for (const rule of rules) expect(own).toMatch(new RegExp(`export (?:function|const) ${rule}\\b`));
     // Pure: nothing it imports runs, so any file may import it.
     expect(own).not.toMatch(/^import (?!type )/m);
+  });
+});
+
+describe("what blocks an issue (#7181)", () => {
+  const facts = (over: Partial<BlockFacts> = {}): BlockFacts => ({ number: 6460, title: "Cutover 5.1: The flip", body: null, links: [], ...over });
+
+  it("reads the dependency links, every number on a Blocked by line, and an After #N title, in that order", () => {
+    const body = "Asked by: Paul\n\nBlocked by #6451, #6452 and #6453\n- **Blocked by:** #6454\n> blocked by #6455\nNot blocked by anything: #1\nThis is blocked by #2 mid-sentence.";
+    expect(blockersNamed(facts({ links: [7000], body, title: "After #6459: the flip" }))).toEqual([7000, 6451, 6452, 6453, 6454, 6455, 6459]);
+    // Its own number, and a number named twice, count once or not at all.
+    expect(blockersNamed(facts({ links: [6451], body: "Blocked by #6451, #6460" }))).toEqual([6451]);
+    expect(blockersNamed(facts({ title: "[Console] After #12 lands" }))).toEqual([12]);
+    expect(blockersNamed(facts({ title: "Clean up after #12" }))).toEqual([]);
+  });
+
+  it("is blocked only by the ones still open", () => {
+    const open = new Set([6452]);
+    expect(blockedBy(facts({ body: "Blocked by #6451, #6452" }), (number) => open.has(number))).toEqual([6452]);
+    expect(blockedBy(facts({ body: "Blocked by #6451" }), (number) => open.has(number))).toEqual([]);
+  });
+
+  it("says the blockers as a row does, and a start of a blocked issue is refused in those words", () => {
+    expect(blockersWords([])).toBe("");
+    expect(blockersWords([6451])).toBe("#6451");
+    expect(blockersWords([6451, 6452])).toBe("#6451 and #6452");
+    expect(blockersWords([6451, 6452, 6453, 6454, 6455, 6456, 6457, 6458, 6459])).toBe("#6451 and 8 more");
+    expect(queueRowWords({ state: "waiting", place: 1, after: null, afterMet: true, afterPull: null, blockedBy: [6451, 6452, 6453] })).toBe("Waits for #6451 and 2 more");
+    expect(queueRowWords({ state: "needs_yes", place: null, after: null, afterMet: true, afterPull: null, blockedBy: [6451] })).toBe("Needs your yes · then waits for #6451");
+    const item = { number: 6460, isPull: false, state: "backlog", labels: [], byHand: false, blockedBy: [6451] };
+    expect(notStartable(item, "plan")).toBe("#6460 is blocked by #6451, still open. It can start once it closes.");
+    // A build is the yes to a plan already posted: it joins the line and waits there (queue.ts), so it is not refused.
+    expect(notStartable(item, "build")).toBeNull();
+    // Another repository's issue is not this one's.
+    expect(blockersNamed(facts({ body: "Blocked by expo/expo#7050 and frapplive/infra#6990, and #6451" }))).toEqual([6451]);
+    // A fix or an investigation is not held by what blocks the issue.
+    expect(notStartable({ ...item, labels: ["incident"] }, "investigate")).toBeNull();
   });
 });
 

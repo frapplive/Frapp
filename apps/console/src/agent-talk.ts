@@ -456,7 +456,9 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
     const madeIt = agent.sessionLink ? made.get(sessionKey(agent.sessionLink)) : undefined;
     const kind = madeIt?.kind ?? (ownPlan ? "plan" : null);
     // Whether an agent can be started on its issue now: a stuck session is restarted only then, else its work is given back.
-    const startable = on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand }) === null;
+    // A restart is a new plan, refused while the issue is blocked (#7181).
+    const startable =
+      on !== undefined && notStartable({ number: on.self.number, isPull: on.self.isPull, state: on.self.state, labels: on.labels, byHand: on.byHand, blockedBy: on.blockedBy }) === null;
     const summary = stateSentence(
       { state: agent.state, note: agent.note, lastSeenAt: agent.lastSeenAt, issueState: on?.self.state ?? null, pull: pullAt, planWaiting, ownPlan, kind, flagHours: settings.flagHours, startable },
       now,

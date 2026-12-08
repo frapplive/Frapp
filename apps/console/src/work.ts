@@ -10,7 +10,7 @@
  */
 
 import type { Db } from "./db.js";
-import { pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
+import { blockedBy, blockersNamed, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
 import { once } from "./timing.js";
 
 // The states and their rules are facts.ts's; the shapes are passed on here, where the rows that carry them are read.
@@ -570,6 +570,8 @@ export interface Item {
   facts: PullFacts | null;
   /** For an open pull request that is not a draft. */
   ready: Readiness | null;
+  /** For an issue, the open issues that still block it (facts.ts `blockedBy`); empty for a pull request. */
+  blockedBy: number[];
 }
 
 interface LinkedRecord {
@@ -610,9 +612,10 @@ export async function item(db: Db, number: number): Promise<Item | null> {
       created_at: Date | string;
       updated_at: Date | string;
       closed_at: Date | string | null;
+      blocked_by: number[];
     }
   >(
-    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, ` +
+    `select ${LINKED_COLUMNS.split(", ").map((column) => `i.${column}`).join(", ")}, i.body, i.author_login, i.asked_by, i.assignees, i.comments, i.closes, i.parent_number, i.blocked_by, ` +
       `i.created_at, i.updated_at, i.closed_at, ${FACT_COLUMNS} from console.github_items i left join console.github_pulls p on p.number = i.number where i.number = $1`,
     [number],
   );
@@ -632,6 +635,7 @@ export async function item(db: Db, number: number): Promise<Item | null> {
         ]),
     row.is_pull ? Promise.resolve([] as PullAt[]) : pullsFor(db, { issues: [number] }),
   ]);
+  const blockers = row.is_pull || row.state !== "open" ? new Map<number, number[]>() : await openBlockers(db, [{ number, title: row.title, body: row.body, links: row.blocked_by }]);
   const labels = names(row.labels);
   const authorName = nameOf(row.author_login, await ownNames(db));
   const asked = row.is_pull ? ((await pullAskers(db, [row])).get(row.number) ?? authorName) : (row.asked_by ?? authorName);
@@ -660,7 +664,42 @@ export async function item(db: Db, number: number): Promise<Item | null> {
     pulls,
     facts,
     ready: row.is_pull && pullStateOf(row) === "open" ? readinessOf(facts) : null,
+    blockedBy: blockers.get(number) ?? [],
   };
+}
+
+/** What `openBlockers` reads of an issue: facts.ts `BlockFacts`. */
+type Blockable = Parameters<typeof blockersNamed>[0];
+
+/**
+ * The open blockers of each of these issues (facts.ts `blockedBy`'s rule, applied to the copy's open issues), in one
+ * query however many there are. An issue nothing blocks has no entry.
+ */
+export async function openBlockers(db: Db, issues: readonly Blockable[]): Promise<Map<number, number[]>> {
+  const named = new Map(issues.map((issue) => [issue.number, blockersNamed(issue)]));
+  const all = [...new Set([...named.values()].flat())];
+  const found = new Map<number, number[]>();
+  if (all.length === 0) return found;
+  const { rows } = await db.query<{ number: number }>("select number from console.github_items where number = any($1::int[]) and state = 'open'", [all]);
+  const open = new Set(rows.map((row) => row.number));
+  for (const issue of issues) {
+    const still = blockedBy(issue, (number) => open.has(number));
+    if (still.length) found.set(issue.number, still);
+  }
+  return found;
+}
+
+/** The open blockers of these issues, read from the copy (their titles, bodies and dependency links) in two queries. */
+export async function blockersOfNumbers(db: Db, numbers: readonly number[]): Promise<Map<number, number[]>> {
+  if (numbers.length === 0) return new Map();
+  const { rows } = await db.query<{ number: number; title: string; body: string | null; blocked_by: number[] }>(
+    "select number, title, body, blocked_by from console.github_items where number = any($1::int[]) and not is_pull and state = 'open'",
+    [[...new Set(numbers)]],
+  );
+  return openBlockers(
+    db,
+    rows.map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+  );
 }
 
 /** What an agent's row needs of the item it works on: the item, the epic above it (itself, when it is one), and its pull request. */
@@ -671,20 +710,22 @@ export interface WorkOn {
   byHand: boolean;
   epic: Linked | null;
   pull: Linked | null;
+  /** The open issues that block it (facts.ts `blockedBy`), for an open issue. */
+  blockedBy: number[];
 }
 
 /** Several items at once, in three queries however many there are, told by the same rules as `item`. */
 export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<number, WorkOn>> {
   const found = new Map<number, WorkOn>();
   if (numbers.length === 0) return found;
-  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean }>(
-    `select ${LINKED_COLUMNS}, parent_number, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
+  const { rows } = await db.query<LinkedRecord & { parent_number: number | null; is_epic: boolean; body: string | null; blocked_by: number[] }>(
+    `select ${LINKED_COLUMNS}, parent_number, body, blocked_by, exists (select 1 from console.github_items c where c.parent_number = i.number and not c.is_pull) as is_epic ` +
       "from console.github_items i where number = any($1::int[])",
     [[...numbers]],
   );
   const parents = [...new Set(rows.flatMap((row) => (row.parent_number === null ? [] : [row.parent_number])))];
   const issues = rows.filter((row) => !row.is_pull).map((row) => row.number);
-  const [above, pulls] = await Promise.all([
+  const [above, pulls, blockers] = await Promise.all([
     parents.length ? db.query<LinkedRecord>(`select ${LINKED_COLUMNS} from console.github_items where number = any($1::int[])`, [parents]) : Promise.resolve({ rows: [] as LinkedRecord[] }),
     issues.length
       ? db.query<LinkedRecord & { closes: number[] }>(
@@ -693,6 +734,10 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
           [issues],
         )
       : Promise.resolve({ rows: [] as (LinkedRecord & { closes: number[] })[] }),
+    openBlockers(
+      db,
+      rows.filter((row) => !row.is_pull && row.state === "open").map((row) => ({ number: row.number, title: row.title, body: row.body, links: row.blocked_by })),
+    ),
   ]);
   const epics = new Map(above.rows.map((row) => [row.number, toLinked(row)]));
   for (const row of rows) {
@@ -705,6 +750,7 @@ export async function workOn(db: Db, numbers: readonly number[]): Promise<Map<nu
       byHand: !row.is_pull && byHand(row.title, row.labels),
       epic: (row.parent_number === null ? undefined : epics.get(row.parent_number)) ?? (row.is_epic ? self : null),
       pull: row.is_pull ? self : (closing.find((pull) => pull.state === "open" || pull.state === "draft") ?? closing[0] ?? null),
+      blockedBy: blockers.get(row.number) ?? [],
     });
   }
   return found;
