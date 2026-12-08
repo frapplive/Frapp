@@ -48,7 +48,6 @@ export * from "./gone-record";
 export * from "./google-drive-line";
 export * from "./held-row-saves";
 export * from "./hide-conversation";
-export * from "./name-conversation";
 export * from "./invite-card";
 export * from "./invite-role-choices";
 export * from "./join-errors";
@@ -60,6 +59,7 @@ export * from "./member-avatar-color";
 export * from "./member-avatar-paint";
 export * from "./member-phone-reach";
 export * from "./member-threads";
+export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./new-frapp-preview";
 export * from "./new-messages";
