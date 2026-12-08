@@ -48,6 +48,12 @@ The API runs on Google Cloud Run ([#5228](https://github.com/frapplive/Frapp/iss
   - the job runs in that project's GitHub environment (`staging` or `production`).
 
   That keeps staging's deploy out of production. The script refuses to wire a project to the other environment: staging needs "nonprod" or "staging" in the project's name or id, and production needs "prod" without either. [`gcp-bootstrap.test.mjs`](../../../scripts/ci/__tests__/gcp-bootstrap.test.mjs) pins these rules.
+- **The developer console's `console-runtime@frapp-console.iam.gserviceaccount.com`** may hold one grant here, in staging only: `roles/run.viewer` on the `frapp-api` service itself, never on the project. Health › Uptime uses it to ask Cloud Run whether staging's latest revision is ready and serving, which never sends the sleeping service a request ([developer console guide § Health](../../guides/developer-console.md), [#7183](https://github.com/frapplive/Frapp/issues/7183)). `console-bootstrap.sh` refuses any console identity with a role at project, folder or organization level here; a binding on one service is outside what that check reads, and this is the one such binding allowed. It is made by hand and is not made yet: [#7380](https://github.com/frapplive/Frapp/issues/7380) holds it for the owner, and Health's row reads Needs access until it is:
+
+  ```
+  gcloud run services add-iam-policy-binding frapp-api --project=cs-project-6vw9f5xp --region=us-east4 \
+    --member=serviceAccount:console-runtime@frapp-console.iam.gserviceaccount.com --role=roles/run.viewer
+  ```
 - **`infisical-<org id prefix>`** is created only with `--infisical-org-id`. It is the account Infisical Cloud's sync acts as.
   - Infisical signs in as its own `infisical-us@infisical-us.iam.gserviceaccount.com` and impersonates this account.
   - Infisical requires the account's name to end with the first two parts of the Infisical organization id. That is how it keeps one customer from impersonating another customer's account.

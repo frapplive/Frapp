@@ -866,6 +866,128 @@ export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afte
 /** A row's whole line of words: what it waits on, and why the runner kept it waiting. */
 export const queueRowLine = (row: RowFacts) => `${queueRowWords(row)}${row.state === "waiting" && row.reason ? ` · ${row.reason}` : ""}`;
 
+// ── Press ────────────────────────────────────────────────────────────────────
+
+/**
+ * What came of a press (#7182, Paul 2026-12-07: "I can't ACTUALLY tell what's happening"): a Fix conflicts or Fix
+ * checks on a pull request, and a Build, Plan or Investigate on an issue. Once pressed, the button becomes this status
+ * and stays until the work ends, and a second press is handed the same status (queue.ts `add`), never a second agent.
+ */
+export const PRESS_STATES = ["in_line", "starting", "working", "not_picked_up", "pushed", "ended"] as const;
+export type PressState = (typeof PRESS_STATES)[number];
+
+/** A press status's lead word. A fix that ends with nothing pushed says `PRESS_ENDED_FIX_WORD` instead of "Ended without a pull request". */
+export const PRESS_WORD: Record<PressState, string> = {
+  in_line: "In line",
+  starting: "Starting",
+  working: "Working",
+  not_picked_up: "Not picked up",
+  pushed: "Pushed",
+  ended: "Ended without a pull request",
+};
+/** A fix works on a pull request that is already open, so one that pushed nothing ends without a push. */
+export const PRESS_ENDED_FIX_WORD = "Ended without a push";
+
+/** What `pressNow` reads, as presses.ts loads it for many targets at once. */
+export interface PressFacts {
+  /** The row of the line still open for it (`RowFacts`' first four states), or null. */
+  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason"> & { id: number; requeuedFrom: number | null }) | null;
+  /** The newest start made for it, or null. */
+  start: {
+    id: number;
+    /** queue.ts `QueueKind`: "chore" is a fix. */
+    kind: string;
+    account: string;
+    sentAt: Date;
+    /** A person, or the queue putting it back in line, released it (queue.ts `release`). */
+    released: boolean;
+    /** It holds a slot now (queue.ts `runningStarts`). */
+    holdsSlot: boolean;
+    /** queue.ts' row it was started from, for the link; null for one made before the queue. */
+    row: number | null;
+    /** Why its account would not pick it up now (starts.ts `accountWhy`); null when it shows no reason. */
+    accountWhy: string | null;
+    /** Its account is out of usage or not picking up starts (`requeues`): the queue puts the start back in line by itself. */
+    goesBack: boolean;
+    /** While this is ahead, its account is at its usage limit. */
+    limitUntil: Date | null;
+    /** Its newest session (queue.ts `SESSION_OF`), or null while none has reached the console. */
+    session: { id: string; startedAt: Date; lastSeenAt: Date; state: string | null; note: string | null } | null;
+    /** For a build: a pull request came of it (its session's branch, or one that closes its issue opened after it). */
+    pull: boolean;
+  } | null;
+  /** For a fix: when the console's copy first held its pull request's current head (github-pulls.ts); null when unknown. */
+  headSeenAt: Date | null;
+}
+
+export interface PressNow {
+  state: PressState;
+  /** The one line the status chip says, built from the Queue page's own words where it can. */
+  words: string;
+  symbol: Symbol;
+  /** Where opening the chip goes: the Queue row, or the agent's page. */
+  href: string | null;
+  /** True while a row or a start for it is still open: a second press is handed this, and the button stays hidden. */
+  open: boolean;
+}
+
+/** Sessions that have stopped, as queue.ts `STOPPED` reads them: a build waiting for review still watches its checks. */
+const pressStopped = (kind: string, state: string | null) => state === "done" || state === "blocked" || (kind !== "build" && state === "waiting_for_review");
+
+/**
+ * The one rule for a press's status (#7182), in this order. A row still in line is In line (its place and why it waits,
+ * as the Queue page says it), or "back in line" when the queue put it back for a start that was not picked up. Else the
+ * newest start: a fix whose pull request has a head the copy first saw after the start was Pushed; a session that hit its
+ * usage limit was Not picked up; one that stopped Ended without a pull request (a fix: without a push), unless a build's
+ * pull request or a plan came of it, which needs no status; one still at it is Working. With no session: Starting for
+ * `LIVE_MINUTES`, then Not picked up, saying it goes back in line only when its account says why (queue.ts puts exactly
+ * those back). A released start nobody put back, and one with no activity for the flag time that holds no slot, is
+ * nothing to show: the button is back. `clock` writes a time as the pages do.
+ */
+export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => string): PressNow | null {
+  const row = facts.row;
+  const start = facts.start;
+  if (row) {
+    const href = `/queue?row=${row.id}`;
+    // The runner is starting it this moment, and has not chosen its account yet.
+    if (row.state === "starting") return { state: "starting", words: queueRowWords(row), symbol: "run", href, open: true };
+    if (row.requeuedFrom !== null && start && start.id === row.requeuedFrom) {
+      const place = row.place !== null ? `, number ${row.place}` : "";
+      return { state: "in_line", words: `${PRESS_WORD.not_picked_up} in ${start.account}, back in line${place}.${row.reason ? ` ${row.reason}` : ""}`, symbol: "wt", href, open: true };
+    }
+    return { state: "in_line", words: `${PRESS_WORD.in_line}: ${queueRowLine(row)}`, symbol: "wt", href, open: true };
+  }
+  if (!start) return null;
+  const session = start.session;
+  const last = session?.lastSeenAt ?? start.sentAt;
+  if (!start.holdsSlot && pastFlagTime(last, now)) return null;
+  const queueHref = start.row !== null ? `/queue?row=${start.row}` : "/queue";
+  if (session) {
+    const href = `/agents/${session.id}`;
+    // A head the copy first saw after the fix's own session began: a push from before the press, read late, is not its push.
+    if (start.kind === "chore" && facts.headSeenAt && facts.headSeenAt.getTime() > session.startedAt.getTime())
+      return { state: "pushed", words: `${PRESS_WORD.pushed} at ${clock(facts.headSeenAt)}`, symbol: "ok", href, open: start.holdsSlot };
+    if (session.state === "limit_hit") {
+      const until = start.limitUntil && start.limitUntil.getTime() > now.getTime() ? `, out of usage until ${clock(start.limitUntil)}` : "";
+      return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}: ${start.account} stopped at its usage limit${until}.`, symbol: "bad", href, open: false };
+    }
+    if (pressStopped(start.kind, session.state)) {
+      if (start.kind !== "chore" && (start.kind !== "build" || start.pull)) return null;
+      const lead = start.kind === "chore" ? PRESS_ENDED_FIX_WORD : PRESS_WORD.ended;
+      const why = session.note ? firstLine(session.note) : session.state === "blocked" ? "it checked in blocked" : "it gave no reason";
+      return { state: "ended", words: `${lead}: ${why}`, symbol: "off", href, open: false };
+    }
+    // Its account at its usage limit, the session carries on once it lifts: what the Queue tile says (`queueTileOf`).
+    if (start.limitUntil && start.limitUntil.getTime() > now.getTime())
+      return { state: "working", words: `${QUEUE_TILE_WORD.paused}, carries on at ${clock(start.limitUntil)}`, symbol: "wt", href, open: start.holdsSlot };
+    return { state: "working", words: `${PRESS_WORD.working}, checked in ${clock(session.lastSeenAt)}`, symbol: "run", href, open: start.holdsSlot };
+  }
+  if (start.released) return null;
+  if (isLive(start.sentAt, now)) return { state: "starting", words: `${PRESS_WORD.starting} in ${start.account}`, symbol: "run", href: queueHref, open: true };
+  if (start.accountWhy) return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}. ${start.accountWhy}${start.goesBack ? " It goes back in line." : ""}`, symbol: "bad", href: queueHref, open: start.holdsSlot };
+  return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}: sent to ${start.account} at ${clock(start.sentAt)}, and no session of it has reached the console.`, symbol: "bad", href: queueHref, open: start.holdsSlot };
+}
+
 // ── Account ──────────────────────────────────────────────────────────────────
 
 /**
@@ -946,6 +1068,18 @@ export function accountState(account: AccountFacts, now: Date): AccountState {
   const flag = accountFlag(account);
   return flag && flag !== "silent" ? { state: "needs_setup", step: flag } : { state: "ready" };
 }
+
+/**
+ * True when a start this account did not pick up goes back in line by itself (#7182, queue.ts `requeueUntaken`): it is out
+ * of usage or not picking up starts, both of which pass by themselves. An account its person has to set up does not: its
+ * start keeps its stuck tile and Release.
+ */
+export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
+  const state = accountState(account, now).state;
+  // Not picking up is worked out from untaken starts (starts.ts `SILENT_SINCE`), this one included: it counts only when the
+  // account was already silent before this start was sent, else a session that is only slow would be put back and run twice.
+  return state === "out_of_usage" || (state === "not_picking_up" && account.silentSince !== null && account.silentSince.getTime() < sentAt.getTime());
+};
 
 /** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */
 export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "silentSince">, now: Date) => account.ready && !outOfUsage(account, now) && !notPickingUp(account);

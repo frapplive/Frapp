@@ -2,21 +2,11 @@ import { areasForPage } from "../changes.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayIn, ZONE } from "../day.js";
 import { START_WORD, type Symbol } from "../facts.js";
-import { BACKUP_LATE_HOURS } from "../backup.js";
-import type { Granted } from "../github-app.js";
-import { FULL_COPY_HOURS, type CopyState } from "../github-copy.js";
-import { githubUrl, type Deploy, type Incident, type Loaded, type RepoHealth } from "../github.js";
 import { PAGE_HEAD } from "./app-shell.js";
-import { meter } from "./charts.js";
 import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
 import type { Session } from "../sessions.js";
-import { MONTHLY_CAP_USD, type MonthSpend } from "../manager/spend.js";
 import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
-import type { Timings } from "../timing.js";
-import type { SpeedRead } from "../speed.js";
-import type { UptimeRow } from "../uptime.js";
-import { statusChips, uptimeSection } from "./uptime-pages.js";
 import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
@@ -413,206 +403,8 @@ export const section = (title: string, rows: string, { count, link }: { count?: 
 
 export const emptyRow = (text: string) => `<div class="r"><span class="mu">${escapeHtml(text)}</span></div>`;
 
-/** When the page's GitHub data was read, and whether the newest read failed. */
-function synced(loaded: Loaded<unknown>): string {
-  const when = loaded.syncedAt ? `Last synced ${writtenDate(loaded.syncedAt)}` : "Last synced: never";
-  return `<p class="note">${escapeHtml(loaded.problem ? `${when}. GitHub could not be read just now: ${loaded.problem}.` : when)}</p>`;
-}
 
-// ── Health ───────────────────────────────────────────────────────────────────
-
-interface HealthView {
-  release: string;
-  databaseReachable: boolean;
-  databaseVerified: boolean;
-  startedAt: Date;
-  sessions: number;
-  /** When the newest backup was made; `off` where this machine keeps none. */
-  lastBackup: Date | null | "off";
-  /** Where the console's copy of GitHub stands; null until its App is connected. */
-  copy: CopyState | null;
-  /** Why the copy could not be started although its App's values are stored; null when that is not the case. */
-  copyBlocked: string | null;
-  /** The open incidents the copy holds, which have a page in the console; any other opens on GitHub. */
-  incidentsCopied: ReadonlySet<number>;
-  /** What each copied incident's row draws for "Investigate" (#7059, investigations.ts); left out, no row draws one. */
-  investigations?: ReadonlyMap<number, NonNullable<InvestigateView>>;
-  /** What GitHub granted the console's App; null when it is not connected or GitHub has not said. */
-  granted: Granted | null;
-  /** The manager (#6877): off with why, or this month's spend; null where the page did not read it. */
-  manager: ManagerHealth | null;
-  /** Sentry's lines under the Console chip, and the "New errors" group, already drawn (error-pages.ts). */
-  sentry?: string;
-  errors?: string;
-  /** Where requests' time went since this process started (timing.ts); only Health reads it. */
-  speed?: Speed;
-  /** A line for each Claude account not picking up starts (#7087), already drawn (start-pages.ts `silentLines`). */
-  silent?: string;
-  /** Each service's uptime (#7071, uptime.ts), for the chips and the Uptime card; left out, the console's chip alone is drawn, grey. */
-  uptime?: readonly UptimeRow[];
-  /** How each speed source's last read went (#7111, speed.ts `speedReads`); left out, no "Speed data" line. */
-  speedReads?: readonly SpeedRead[];
-}
-
-type Speed = ReturnType<Timings["read"]>;
-
-const ms = (value: number) => `${value < 10 ? value.toFixed(1) : Math.round(value)} ms`;
-
-/**
- * "Speed": one database round trip first and large, since every wave of
- * queries a page makes pays it; then the slowest pages, each with its median,
- * worst and queries per load, and how many loads were an open tab fetching
- * itself again. Round trips in a row, database wall time, what was left and
- * the event loop's delay ride along as data (#7074) for #7071's bars to draw.
- */
-function speedSection(speed: Speed): string {
-  // On the first row whatever it is, so the loop's delay is there before a round trip is sampled too.
-  const loop = speed.loop ? ` data-loop-p99-ms="${speed.loop.p99Ms}" data-loop-max-ms="${speed.loop.maxMs}"` : "";
-  const trip = (
-    speed.roundTrip
-      ? `<div class="r d"><span class="lb">One database round trip</span><span class="va"><span class="big num">${ms(speed.roundTrip.median)}</span> <span class="mu sm num">now ${ms(speed.roundTrip.latest)} · ${speed.roundTrip.samples} samples</span></span></div>`
-      : emptyRow("No round trip sampled yet.")
-  ).replace(/^<div class="r( d)?"/, (opening) => opening + loop);
-  const pages = speed.slowest.length
-    ? speed.slowest
-        .map(
-          (row) =>
-            `<div class="r d" data-waves="${row.waves}" data-db-wall-ms="${row.dbWallMs}" data-other-ms="${row.otherMs}"><span class="lb mono el">${escapeHtml(row.path)}</span><span class="mu sm va num">${ms(row.medianMs)} median · ${ms(row.worstMs)} worst · ${row.queries} queries · ${row.loads} loads</span></div>`,
-        )
-        .join("")
-    : emptyRow("No pages timed yet.");
-  const live = speed.liveShare === null ? "" : `<div class="r d"><span class="lb">Refetches</span><span class="mu sm va num">${Math.round(speed.liveShare * 100)}% of the last ${speed.requests} loads</span></div>`;
-  return section("Speed", trip + pages + live);
-}
-
-type ManagerHealth = { on: false; blocked: string | null } | ({ on: true; blocked: string | null } & MonthSpend);
-
-const shortSha = (sha: string) => (/^[0-9a-f]{40}$/.test(sha) ? sha.slice(0, 7) : sha);
-
-function deployRow(name: string, deploy: Deploy | null, now: Date): string {
-  return deploy
-    ? `<div class="r t">${status("ok", "Live")}<div class="bx"><div class="tt">${name}</div><div class="mt el"><span class="mono">${escapeHtml(shortSha(deploy.sha))}</span> · ${escapeHtml(ago(deploy.at, now))}</div></div></div>`
-    : `<div class="r t">${status("idle", "No deploy found")}<div class="bx"><div class="tt">${name}</div><div class="mt">No deploy found</div></div></div>`;
-}
-
-const line = (symbol: string, label: string, value: string) =>
-  // The label keeps its width and the value takes the rest, so a long reason wraps beside its label and never over it.
-  `<div class="r d">${symbol}<span class="lb">${label}</span><span class="mu sm va">${value}</span></div>`;
-
-/** The newest backup, late when it is older than a day and a half. */
-function backupLine(lastBackup: HealthView["lastBackup"], now: Date): string {
-  if (lastBackup === "off") return line(status("idle", "Off"), "Last backup", "Off on this machine");
-  if (!lastBackup) return line(status("wt", "None yet"), "Last backup", "None yet");
-  const late = now.getTime() - lastBackup.getTime() > BACKUP_LATE_HOURS * 3_600_000;
-  return line(late ? status("bad", "Late") : status("ok", "Made"), "Last backup", escapeHtml(writtenDate(lastBackup)));
-}
-
-/** The manager's spend against its cap, or why it is off. A refused read while a key is held is said beside the spend. */
-function managerLine(manager: ManagerHealth): string {
-  if (!manager.on) {
-    return manager.blocked
-      ? line(status("bad", "Can't read key"), "Manager", `Off: ${escapeHtml(manager.blocked)}`)
-      : line(status("idle", "Off"), "Manager", "Off (no key stored)");
-  }
-  // Whole cents rounded down by Postgres from the exact sum: $39.999 reads $39.99, never a $40.00 that is not yet the cap.
-  const dollars = `${Math.floor(manager.spentCents / 100)}.${String(manager.spentCents % 100).padStart(2, "0")}`;
-  const spent = `$${dollars} of $${MONTHLY_CAP_USD} this month · <span class="num">${manager.calls}</span> ${manager.calls === 1 ? "call" : "calls"}`;
-  const refused = manager.blocked ? `. Can't re-read the key, still using the one read before: ${escapeHtml(manager.blocked)}` : "";
-  // The spend against the cap, drawn by the chart kit under the words.
-  const used = meter({ used: manager.spentCents, of: MONTHLY_CAP_USD * 100, said: `$${dollars} of the $${MONTHLY_CAP_USD} monthly cap spent` });
-  if (manager.spentUsd >= MONTHLY_CAP_USD) return line(status("wt", "At the cap"), "Manager", `At the cap: ${spent}${refused}${used}`);
-  return manager.blocked ? line(status("wt", "Can't re-read key"), "Manager", spent + refused + used) : line(status("ok", "On"), "Manager", spent + used);
-}
-
-const SPEED_SOURCE = { api: "API (Sentry)", web: "Web (Vercel)" } as const;
-/** A pass every five minutes; three missed in a row is behind. */
-const SPEED_BEHIND_MS = 15 * 60_000 + 60_000;
-
-/**
- * "Speed data" (#7111): per source, its last good read, or why it is not reading: a key not stored (by name) or the
- * provider's refusal. Red when a source is failing, amber when one is behind, grey while a key is not stored (as the
- * manager's missing key is, so it never opens the console's chip by itself), green when both read.
- */
-export function speedDataLine(reads: readonly SpeedRead[], now: Date): string {
-  if (!reads.length) return line(status("idle", "Not read yet"), "Speed data", "Not read yet");
-  const RANK = { ok: 0, idle: 1, wt: 2, bad: 3 } as const;
-  let worst: keyof typeof RANK = "ok";
-  const worse = (kind: keyof typeof RANK) => {
-    if (RANK[kind] > RANK[worst]) worst = kind;
-  };
-  const parts = (["api", "web"] as const).map((source) => {
-    const mine = reads.filter((read) => read.source === source);
-    const unstored = (read: SpeedRead) => /^[A-Z_]+ not stored$/.test(read.reason ?? "");
-    const missing = mine.find((read) => !read.ok && unstored(read));
-    const failing = mine.find((read) => !read.ok && !unstored(read));
-    if (failing) {
-      worse("bad");
-      return `${SPEED_SOURCE[source]} failing in ${failing.env}: ${escapeHtml(failing.reason ?? "")}`;
-    }
-    if (missing) {
-      worse("idle");
-      return `${SPEED_SOURCE[source]} not reading: <span class="mono">${escapeHtml((missing.reason ?? "").replace(/ not stored$/, ""))}</span> not stored`;
-    }
-    if (!mine.length) {
-      worse("idle");
-      return `${SPEED_SOURCE[source]} not read yet`;
-    }
-    const oldest = mine.reduce((a, b) => (a.at < b.at ? a : b));
-    const behind = now.getTime() - oldest.at.getTime() > SPEED_BEHIND_MS;
-    if (behind) worse("wt");
-    return `${SPEED_SOURCE[source]} ${behind ? "behind, " : ""}read ${escapeHtml(agoInline(oldest.at, now))}`;
-  });
-  const WORD = { ok: "Current", idle: "Not reading", wt: "Behind", bad: "Failing" } as const;
-  return line(status(worst, WORD[worst]), "Speed data", parts.join(" · "));
-}
-
-/** The console's copy of GitHub: whether it exists, how current it is, and when GitHub last called. */
-export function copyLines(copy: CopyState | null, now: Date, blocked: string | null = null): string {
-  if (!copy) {
-    return blocked
-      ? line(status("bad", "Can't connect"), "GitHub copy", `Can't connect: ${escapeHtml(blocked)}`)
-      : line(status("idle", "Not connected"), "GitHub copy", "Not connected");
-  }
-  const count = `<span class="num">${copy.items.toLocaleString("en-US")}</span> issues and pull requests`;
-  const read = copy.lastReadAt ? `, read ${escapeHtml(agoInline(copy.lastReadAt, now))}` : "";
-  // An error no good read has cleared: something is not being kept, and the reason is the console's own wording.
-  // (A catch-up read leaves a failed whole copy's error in place, with its own moment.)
-  const failing = copy.lastError !== null && copy.lastErrorAt !== null && (!copy.lastReadAt || copy.lastErrorAt >= copy.lastReadAt);
-  // Twice the daily interval with no whole copy.
-  const overdue = copy.fullCopyAt !== null && now.getTime() - copy.fullCopyAt.getTime() > 2 * FULL_COPY_HOURS * 3_600_000;
-  const state = failing
-    ? line(status("bad", "Failing"), "GitHub copy", `Failing: ${escapeHtml(copy.lastError ?? "")} Holding ${count}${read}`)
-    : !copy.fullCopyAt
-      ? line(status("run", "Copying"), "GitHub copy", `First copy under way, ${count} so far`)
-      : overdue
-        ? line(status("bad", "Behind"), "GitHub copy", `Behind: ${count}${read}`)
-        : line(status("ok", "Current"), "GitHub copy", `${count}${read}`);
-  const delivery = copy.lastDeliveryAt
-    ? line(status("ok", "Received"), "Last GitHub delivery", escapeHtml(writtenDate(copy.lastDeliveryAt)))
-    : line(status("wt", "None yet"), "Last GitHub delivery", "None yet");
-  // Checks, reviews and the merge queue are read by themselves (src/github-pulls.ts), so they fail by themselves.
-  const pullsRead = copy.pullsReadAt ? `read ${escapeHtml(agoInline(copy.pullsReadAt, now))}` : "not read yet";
-  const pulls =
-    copy.pullsError !== null
-      ? line(status("bad", "Failing"), "Pull request details", `Failing: ${escapeHtml(copy.pullsError)} Last ${pullsRead}`)
-      : copy.pullsReadAt && now.getTime() - copy.pullsReadAt.getTime() > PULLS_BEHIND_MINUTES * 60_000
-        ? line(status("wt", "Behind"), "Pull request details", `Behind: last ${pullsRead}`)
-        : copy.pullsReadAt
-        ? line(status("ok", "Current"), "Pull request details", `Checks, reviews and the merge queue, ${pullsRead}`)
-        : line(status("idle", "Not read yet"), "Pull request details", "Not read yet");
-  return state + pulls + delivery;
-}
-
-/** A pass reads them every five minutes; three missed in a row is behind. */
-const PULLS_BEHIND_MINUTES = 20;
-
-/** What the console's App may do on GitHub, by GitHub's own account: this is what decides whether an issue can be filed from the console. */
-function grantedLine(granted: Granted | null): string {
-  if (!granted) return line(status("wt", "Not known"), "GitHub App", "GitHub has not said what it may do");
-  return granted.issues === "write"
-    ? line(status("ok", "Allowed"), "GitHub App", "Reads the repository, writes issues")
-    : line(status("wt", "Read only"), "GitHub App", "Reads the repository. Not allowed to write issues");
-}
+// ── Incidents ─────────────────────────────────────────────────────────────────
 
 /**
  * "Investigate" on an incident (#7059, investigations.ts `investigateView`): the row's one state symbol and its
@@ -635,76 +427,6 @@ export function investigateParts(view: NonNullable<InvestigateView>, session: Pi
 
 /** Where a finding's card is: its card on the Inbox, or the Inbox when the card is gone. */
 export const findingHref = (view: { card: number | null }) => (view.card !== null ? `/inbox#card-${view.card}` : "/inbox");
-
-function incidentRow(incident: Incident, now: Date, copied: boolean, session: Pick<Session, "csrfToken"> | null, view: NonNullable<InvestigateView> | null): string {
-  const href = copied ? `href="/issues/${incident.number}"` : `href="${githubUrl(incident.number)}" rel="noreferrer"`;
-  const title = escapeHtml(incident.title);
-  const meta = `<div class="mt el">Changed ${escapeHtml(agoInline(incident.changedAt, now))} · <span class="mono">#${incident.number}</span></div>`;
-  if (!view || !session || !copied) return `<a class="r t" ${href}>${status("bad", "Open incident")}<div class="bx"><div class="tt el">${title}</div>${meta}</div></a>`;
-  // A row with an action can't be one link: the title is the link, and the press drops under the words on a phone (styles.ts `.ac`, `.ra`).
-  const parts = investigateParts(view, session, incident.number, "/health", view.kind === "finding" ? findingHref(view) : "/inbox");
-  return `<div class="r t ac">${parts.symbol}<div class="bx"><div class="tt el"><a ${href}>${title}</a></div>${meta}</div><div class="ra">${parts.action}</div></div>`;
-}
-
-/** How the checks on main are drawn on Health. */
-const CHECK_SYMBOL = { passing: status("ok", "Passing"), failing: status("bad", "Failing"), running: status("run", "Running") } as const;
-
-function healthBody(health: HealthView, loaded: Loaded<RepoHealth>, now: Date, session: Pick<Session, "csrfToken"> | null = null): string {
-  const repo = loaded.data;
-  const consoleRows =
-    line(status("ok", "Running"), "Release", `<span class="mono">${escapeHtml(shortSha(health.release))}</span>`) +
-    line(
-      health.databaseReachable ? status("ok", "Reachable") : status("bad", "Unreachable"),
-      "Database",
-      health.databaseReachable ? "Reachable" : "Unreachable",
-    ) +
-    line(
-      health.databaseVerified ? status("ok", "Verified") : status("wt", "Not verified"),
-      "Database connection",
-      health.databaseVerified ? "Encrypted, server verified" : "Encrypted, server not verified",
-    ) +
-    line(status("ok", "Running"), "Running since", escapeHtml(writtenDate(health.startedAt))) +
-    backupLine(health.lastBackup, now) +
-    copyLines(health.copy, now, health.copyBlocked) +
-    (health.copy ? grantedLine(health.granted) : "") +
-    (health.manager ? managerLine(health.manager) : "") +
-    (health.sentry ?? "") +
-    (health.speedReads ? speedDataLine(health.speedReads, now) : "") +
-    (health.silent ?? "") +
-    line(status("idle", "Count"), "Signed-in sessions", `<span class="num">${health.sessions}</span>`);
-
-  const incidents = repo
-    ? repo.incidents.length
-      ? repo.incidents.map((incident) => incidentRow(incident, now, health.incidentsCopied.has(incident.number), session, health.investigations?.get(incident.number) ?? null)).join("")
-      : `<div class="r">${status("ok", "None open")}<span class="mu">No open incidents.</span></div>`
-    : emptyRow("Not loaded.");
-
-  const waiting =
-    repo && repo.waiting !== null && repo.waiting > 0
-      ? `<div class="r t"><div class="bx"><div class="tt">${repo.waiting} ${repo.waiting === 1 ? "commit" : "commits"} waiting</div><div class="mt el">On main, not in production</div></div></div>`
-      : "";
-  const deploys = repo ? deployRow("Staging", repo.staging, now) + deployRow("Production", repo.production, now) + waiting : emptyRow("Not loaded.");
-
-  const builds = repo?.checks
-    ? line(CHECK_SYMBOL[repo.checks.state], "Checks on main", `<span class="mono">${escapeHtml(shortSha(repo.checks.sha))}</span> · ${escapeHtml(ago(repo.checks.at, now))}`)
-    : emptyRow(repo ? "No run found." : "Not loaded.");
-
-  // The console's rows fold into its chip at the top (#7071); an amber or red one opens it (`status` writes every symbol).
-  const top = statusChips(health.uptime ?? [], consoleRows, { trouble: /class="s (?:bad|wt)"/.test(consoleRows) });
-  return (
-    top +
-    `<div class="g21"><div class="stack">` +
-    (health.uptime ? uptimeSection(health.uptime) : "") +
-    section("Incidents", incidents, repo ? { count: repo.incidents.length } : {}) +
-    (health.errors ?? "") +
-    `</div><div class="stack">` +
-    section("Deploys", deploys) +
-    section("Builds", builds) +
-    (health.speed ? speedSection(health.speed) : "") +
-    `</div></div>` +
-    synced(loaded)
-  );
-}
 
 // ── Settings ─────────────────────────────────────
 
@@ -775,23 +497,17 @@ function settingsBody(session: Session, config: ConsoleConfig, connections: numb
   );
 }
 
-export interface PageData {
-  now: Date;
-  health: HealthView;
-  repo?: Loaded<RepoHealth>;
-  /** How many Claude accounts an agent can be started in, for Settings. */
-  startable?: number;
-  /** How many Claude accounts are connected, for Settings. */
-  connections?: number;
-  /** The stuck rule's two times, for Settings, whether the reader may change them, and why a change was refused. */
-  stalls?: { settings: StallSettings; owner: boolean; atATime: number };
+export interface SettingsData {
+  /** How many Claude accounts an agent can be started in. */
+  startable: number;
+  /** How many Claude accounts are connected. */
+  connections: number;
+  /** The stuck rule's two times, whether the reader may change them, and how many agents run at once. */
+  stalls: { settings: StallSettings; owner: boolean; atATime: number };
 }
 
-const NEVER: Loaded<never> = { data: null, syncedAt: null, problem: null };
-
-/** Health and Settings, which are one page each. Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
-export function sectionPage(path: "/health" | "/settings", session: Viewer, config: ConsoleConfig, data: PageData, over = ""): string {
-  if (path === "/health") return shell(path, session, "Health", heading("Health"), healthBody(data.health, data.repo ?? NEVER, data.now, session), over);
-  const stalls = data.stalls ? stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner) : "";
-  return shell(path, session, "Settings", heading("Settings"), settingsBody(session, config, data.connections ?? 0, data.startable ?? 0, stalls));
+/** Settings. Health's tabs are in `health-pages.ts` and web/pages/health.tsx; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in `agent-view-pages.ts`; the playbook in `playbook-pages.ts`. */
+export function settingsPage(session: Viewer, config: ConsoleConfig, data: SettingsData): string {
+  const stalls = stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner);
+  return shell("/settings", session, "Settings", heading("Settings"), settingsBody(session, config, data.connections, data.startable, stalls));
 }

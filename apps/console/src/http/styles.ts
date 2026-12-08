@@ -1,6 +1,5 @@
 import { CARD_STYLES } from "./card-styles.js";
 import { CHART_STYLES } from "./charts.js";
-import { UPTIME_STYLES } from "./uptime-pages.js";
 import { USAGE_STYLES } from "./usage-pages.js";
 import { PLAYBOOK_STYLES } from "./playbook-styles.js";
 import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
@@ -176,6 +175,9 @@ a.chip,button.chip{background:none;cursor:pointer}
 a.chip:hover,button.chip:hover{color:#f5f5f5;border-color:rgba(255,255,255,.4)}
 a.chip.on,button.chip.on{background:var(--acc-bg)}
 a.chip.on:hover,button.chip.on:hover{color:#f3dc92;border-color:var(--acc)}
+.chip.press{gap:6px;min-width:0;max-width:320px;padding-left:6px}
+.chip.press .el{min-width:0}
+.tbx .chip.press{max-width:168px}
 a.chip.on{gap:6px}
 .iv .chip{gap:6px}.iv .n{font-weight:400;opacity:.75}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;height:36px;padding:0 16px;border-radius:999px;border:1px solid transparent;background:#f5f5f5;color:#0b0a0d;font-size:14px;font-weight:700;white-space:nowrap;flex:none}
@@ -425,6 +427,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .pl .why{display:block}
   .tbx>.ra{grid-row:2;justify-self:start;padding-bottom:10px}
   .tbx .ttl{padding-right:0}
+  .tbx .chip.press{max-width:100%}
   .pl .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
   .sd .acts{padding:0;flex:1 1 100%;order:1}
   .sd .acts .fx{display:block}
@@ -458,4 +461,4 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 }
 `;
 
-export const STYLES = BASE + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + UPTIME_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + PLAYBOOK_STYLES + CARD_STYLES + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";

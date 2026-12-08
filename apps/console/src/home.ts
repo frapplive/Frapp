@@ -70,9 +70,10 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
  * The kinds the Inbox holds under its cards (#7180): the steps only this
  * person's hands can do. An agent waiting on them, a gap only they can
  * grant, and a `[human]` issue that is theirs. Pull requests ready to merge
- * live on Pull requests (Paul, 12-07), account warnings on Settings, triage
- * on Issues, incidents and new errors on Health, and stuck claims on the
- * Roadmap's Stuck list; none of them is counted here.
+ * live on Pull requests (Paul, 12-07), accounts on Health › Agents (#7183)
+ * and Starting agents, triage on Issues, incidents on Health and new errors
+ * on Health › Errors, and stuck claims on the Roadmap's Stuck list; none of them is
+ * counted here.
  */
 export const INBOX_KINDS = ["agents", "gaps", "by_hand"] as const satisfies readonly WaitingKind[];
 export type InboxKind = (typeof INBOX_KINDS)[number];

@@ -230,13 +230,9 @@ describe("a press", () => {
     expect((await db.query("select 1 from console.agent_plans")).rows).toHaveLength(0);
     expect((await db.query("select 1 from console.agent_cards")).rows).toHaveLength(0);
 
-    // A second press, from the page or the tool, starts nothing.
-    const again = await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    expect(again).toBeInstanceOf(NotStarted);
-    expect((again as NotStarted).message).toBe("Account B's agent is already fixing conflicts and checks on #40.");
+    // A second press, from the page or the tool, starts nothing: it is handed the fix under way (#7182).
+    const again = await startFix(db, createQueue({ db, starts, now: () => NOON }), 40, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    expect(again.placed).toMatchObject({ state: "started", already: true, started: { id: started.id } });
     expect(fired).toHaveLength(1);
   });
 
@@ -416,26 +412,28 @@ describe("the button on the pages", () => {
     const answer = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" });
     expect(answer.status).toBe(303);
     const location = answer.headers.get("location") ?? "/";
-    expect(location).toMatch(/^\/pulls\?done=fix_started&start=\d+$/);
+    // Back on the pull request's own row (#7182).
+    expect(location).toMatch(/^\/pulls\?done=fix_started&start=\d+#pull-40$/);
     expect(fired).toHaveLength(1);
     const landed = await read(location);
     expect(landed.text).toContain("Fixing conflicts on #40 in Account A");
-    // Until the agent pushes, the row says Fixing with the running symbol, and the button is gone.
+    // The button became the press's status (#7182): the running symbol, and a chip that opens its Queue row.
     expect(landed.html).not.toContain('action="/pulls/40/fix"');
-    expect(landed.text).toContain("Fixing conflicts");
     expect(landed.html).toMatch(/<a class="tb" href="\/pulls\/40"><span class="s run/);
+    expect(landed.html).toMatch(/<div class="tbx" id="pull-40">[^]*?<div class="ra"><a class="chip press" href="\/queue\?row=\d+" title="Starting in Account A">/);
     // The same on its own page and on its issue's strip.
     const page = await read("/pulls/40");
     expect(page.html).not.toContain('action="/pulls/40/fix"');
-    expect(page.html).toMatch(/<span class="s run"[^>]*><\/span><div class="bx"><div class="tt">Into main<\/div><div class="mt">Conflicts with main\. Fixing conflicts<\/div>/);
+    expect(page.html).toMatch(/<span class="s run"[^>]*><\/span><div class="bx"><div class="tt">Into main<\/div><div class="mt">Conflicts with main<\/div><\/div><div class="ra"><a class="chip press"[^>]*title="Starting in Account A"/);
     const strip = await read("/issues/2");
     expect(strip.html).not.toContain('action="/pulls/40/fix"');
-    expect(strip.html).toMatch(/<span class="s run"[^>]*><\/span><span class="fx">#40 · open · [^<]*· fixing conflicts<\/span>/);
+    expect(strip.html).toMatch(/<span class="s run"[^>]*><\/span><a class="bx el" href="[^"]*" rel="noreferrer">#40 · open · [^<]*<\/a><div class="ra"><a class="chip press"[^>]*title="Starting in Account A"/);
 
-    // A second press starts nothing and says why.
+    // A second press starts nothing: it lands back on the row, which says the fix was already started.
     const second = await browser.post("/pulls/40/fix", { csrf, back: "/pulls" });
-    expect(second.status).toBe(409);
-    expect(textOf(await second.text())).toContain("Account A's agent is already fixing conflicts on #40.");
+    expect(second.status).toBe(303);
+    expect(second.headers.get("location")).toMatch(/^\/pulls\?done=fix_started&start=\d+&again=1#pull-40$/);
+    expect(textOf((await read(second.headers.get("location") ?? "/")).html)).toContain("Already fixing conflicts on #40 in Account A");
     expect(fired).toHaveLength(1);
   });
 
@@ -453,8 +451,9 @@ describe("the button on the pages", () => {
     const started = await asJson("/pulls/41/fix");
     expect(started).toEqual({ status: 200, body: { href: expect.stringMatching(/^\/queue\?row=\d+$/) } });
     expect(fired).toHaveLength(1);
+    // A second press is handed the fix already under way (#7182): the same row, and nothing else started.
     const again = await asJson("/pulls/41/fix");
-    expect(again).toEqual({ status: 409, body: { problem: expect.stringContaining("already fixing checks on #41") } });
+    expect(again).toEqual(started);
     const outside = await asJson("/pulls/43/fix");
     expect([outside.status, outside.body.problem]).toEqual([409, expect.stringContaining("outsider")]);
     expect(fired).toHaveLength(1);

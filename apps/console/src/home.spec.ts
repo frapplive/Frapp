@@ -7,7 +7,8 @@ import { PROMPT_VERSION } from "./starts.js";
 import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
-import type { InboxData } from "../web/routes.js";
+import { holdsSecret } from "./secret-shapes.js";
+import type { AgentsData, InboxData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -319,10 +320,11 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
       gaps: "/inbox",
       // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
       stalled: "/roadmap?show=stuck",
-      accounts: "/settings/accounts",
+      // Health › Agents is the accounts' one home (#7183).
+      accounts: "/health/agents",
       // Renamed by #6879: a link written before still lands on its rows.
-      prompt: "/settings/accounts",
-      errors: "/health",
+      prompt: "/health/agents",
+      errors: "/health/errors",
       incidents: "/health",
       by_hand: "/issues?show=by_hand",
       triage: "/issues?show=triage",
@@ -387,14 +389,32 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     expect(hand.html).toContain('<a href="/issues">All sections</a>');
   });
 
-  it("says an account that needs its person on Starting agents, not in the Inbox (#7180)", async () => {
+  it("says an account that needs its person on Health › Agents and Starting agents, not in the Inbox (#7180, #7183)", async () => {
     const { db, page, inbox } = await signedIn([]);
     await accounts(db);
     await account(db, OWNER, "Account E", PROMPT_VERSION, false);
     await account(db, OWNER, "Account F", PROMPT_VERSION);
     await started(db, "Account F", -1, "failed", "http_401");
+    await account(db, OWNER, "Account G", PROMPT_VERSION);
+    await started(db, "Account G", 15, "started");
     expect((await inbox()).hands).toEqual([]);
     expect((await page("/issues")).html).toContain('<span class="el">Inbox</span></a>');
+    const agents = await page("/health/agents.json");
+    const rows = (JSON.parse(agents.html) as AgentsData).accounts;
+    const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
+    // One row each, its one state in the glossary's words, the flag's sentence, and the one place that puts it right.
+    // An older saved prompt is put right on Starting agents, which holds the prompt to copy, Claude's tasks and the test start.
+    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", setup: { label: "Set up", href: "/settings/accounts", outside: false } });
+    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", setup: { href: "/settings/accounts/setup?label=Account+C", outside: false } });
+    expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", setup: { href: "/settings/gateway" } });
+    expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", setup: { href: "/settings/accounts/replace?label=Account+F" } });
+    // Not picking up starts: its own state with since when and where that fact came from; no setup to do.
+    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", setup: { label: "Starting agents", href: "/settings/accounts" } });
+    expect(rowOf("G")?.word).toMatch(/^Not picking up since /);
+    expect(rowOf("G")?.source).toMatch(/^A start made on .+ was never picked up/);
+    expect(rowOf("A")).toMatchObject({ state: "ready", word: "Ready", setup: null, source: null });
+    // No stored token reaches the read: the rows say what to do, never what is stored.
+    expect(holdsSecret(agents.html)).toBe(false);
     // Starting agents shows every account, and says it with the row's one state symbol, from the same rule.
     const settings = await page("/settings/accounts");
     expect(settings.text).toContain("Saved prompt has not reported a version");

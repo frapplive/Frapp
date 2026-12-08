@@ -11,7 +11,7 @@
  */
 
 import type { Db } from "./db.js";
-import { DEFAULT_FLAG_HOURS, fixingPhrase, isFixJob, isLive, jobOf, LIVE_MINUTES, type FixJob, type FixPull } from "./facts.js";
+import { DEFAULT_FLAG_HOURS, fixingPhrase, isFixJob, isLive, jobOf, LIVE_MINUTES, type FixJob, type FixPull, type PressNow } from "./facts.js";
 import { NotStarted, type Placed, type QueueAsk } from "./starts.js";
 import { item, type PullFacts, type PullState } from "./work.js";
 
@@ -23,8 +23,17 @@ export interface PullLive {
   on: string | null;
 }
 
-/** What a row draws for a pull request: the button, the work under way, who is on it, or nothing. */
-export type FixView = { kind: "fix"; job: FixJob } | { kind: "fixing"; job: FixJob; account: string } | { kind: "on"; job: FixJob; words: string } | null;
+/**
+ * What a row draws for a pull request: the button, the work under way, who is on it, or nothing. `pressed` is a page's
+ * status after a Fix press (#7182, presses.ts): while it is `open` it takes the button's place, and once the fix has
+ * ended the button is back beside it (`again`).
+ */
+export type FixView =
+  | { kind: "fix"; job: FixJob }
+  | { kind: "fixing"; job: FixJob; account: string }
+  | { kind: "on"; job: FixJob; words: string }
+  | { kind: "pressed"; job: FixJob; press: PressNow; again: boolean }
+  | null;
 
 /**
  * Why a pull request gets no button however it stands: it closes a parked
@@ -135,7 +144,7 @@ export async function fixTarget(db: Db, number: number): Promise<(FixPull & Pull
  * Why no fix is started on this pull request, as a sentence, or the job it
  * needs. The same rule as the button (`fixView`), read fresh at the press.
  */
-export async function fixRefusal(db: Db, target: (FixPull & PullKey) | null, number: number, now: Date, except: string | null = null): Promise<{ job: FixJob } | { refusal: string }> {
+export async function fixRefusal(db: Db, target: (FixPull & PullKey) | null, number: number, now: Date, except: string | null = null): Promise<{ job: FixJob } | { refusal: string; fixing?: FixJob }> {
   if (!target) return { refusal: `#${number} is not a pull request the console holds.` };
   if (target.state === "merged" || target.state === "closed") return { refusal: `#${number} is ${target.state === "merged" ? "merged" : "closed"}.` };
   if (target.state === "draft") return { refusal: `#${number} is a draft.` };
@@ -145,7 +154,7 @@ export async function fixRefusal(db: Db, target: (FixPull & PullKey) | null, num
   const hold = held.get(number) ?? null;
   if (hold === "outside") return { refusal: `#${number} was opened by ${target.author || "someone"}, who has no Claude connection here. An agent does not run an outside pull request's code.` };
   const view = fixView(target, hold, live.get(number));
-  if (view?.kind === "fixing") return { refusal: `${view.account}'s agent is already ${fixingPhrase(view.job)} on #${number}.` };
+  if (view?.kind === "fixing") return { refusal: `${view.account}'s agent is already ${fixingPhrase(view.job)} on #${number}.`, fixing: view.job };
   if (view?.kind === "on") return { refusal: `${view.words}: #${number} is left to it.` };
   if (!view) return { refusal: `#${number} closes a parked issue, which stays with its owner.` };
   return { job: view.job };
@@ -193,22 +202,35 @@ export async function startFix(
 ) {
   const target = await fixTarget(db, number);
   const checked = await fixRefusal(db, target, number, now, agent?.session ?? null);
-  if ("refusal" in checked || !target) throw new NotStarted("refusal" in checked ? checked.refusal : `#${number} is not a pull request.`);
+  // A fix already under way is not refused (#7182): the queue hands the press that fix's row or start, `already`, so a
+  // second press shows the same status and starts no second agent. With neither open in the line (a fix whose pull request
+  // is in the merge queue, one Anthropic never answered), it is refused with the same reason, as before.
+  const job = "refusal" in checked ? checked.fixing : checked.job;
+  if (!job || !target) throw new NotStarted("refusal" in checked ? checked.refusal : `#${number} is not a pull request.`);
   const may = mayQueue(target, by.login);
   const prefer = await builderOf(db, target);
-  const placed = await queue.add({ kind: "chore", issue: number, job: checked.job, mayQueue: may, account: null, prefer, by, ...(agent ? { agent } : {}) });
-  return { placed, job: checked.job, mayQueue: may };
+  const onlyIfOpen = "refusal" in checked ? checked.refusal : undefined;
+  const placed = await queue.add({ kind: "chore", issue: number, job, mayQueue: may, account: null, prefer, by, ...(onlyIfOpen ? { onlyIfOpen } : {}), ...(agent ? { agent } : {}) });
+  return { placed, job, mayQueue: may };
 }
 
-/** What each of these pull requests' rows draws (`fixView`), in the reads of `fixFacts`. Only the ones that draw something are in the map. */
-export async function fixViews(db: Db, pulls: readonly (FixPull & PullKey)[], now: Date): Promise<Map<number, NonNullable<FixView>>> {
+/**
+ * What each of these pull requests' rows draws (`fixView`), in the reads of `fixFacts`. Only the ones that draw something
+ * are in the map. With `presses` (presses.ts `pressesOn`, read by a page), a pull request whose Fix was pressed shows what
+ * came of it in the button's place (#7182).
+ */
+export async function fixViews(db: Db, pulls: readonly (FixPull & PullKey)[], now: Date, presses?: ReadonlyMap<number, PressNow>): Promise<Map<number, NonNullable<FixView>>> {
   const needing = pulls.filter((pull) => jobOf(pull) !== null);
   const views = new Map<number, NonNullable<FixView>>();
   if (!needing.length) return views;
   const { held, live } = await fixFacts(db, needing, now);
   for (const pull of needing) {
     const view = fixView(pull, held.get(pull.number) ?? null, live.get(pull.number));
-    if (view) views.set(pull.number, view);
+    const press = presses?.get(pull.number);
+    const job = jobOf(pull);
+    // A press still open takes the button's place whatever else is true; one that has ended is said beside the button, which is back.
+    if (press && job && held.get(pull.number) !== "outside" && (press.open || view?.kind === "fix")) views.set(pull.number, { kind: "pressed", job, press, again: !press.open && view?.kind === "fix" });
+    else if (view) views.set(pull.number, view);
   }
   return views;
 }

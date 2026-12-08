@@ -10,6 +10,7 @@ import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./t
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
 import { find, issueBoard, item, pullBoard } from "./work.js";
+import type { HealthData } from "../web/routes.js";
 import type { RoadmapData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
@@ -927,13 +928,11 @@ describe("an open incident on Health", () => {
       { number: 13, title: "Push is failing", labels: ["incident"] },
       { number: 14, title: "Sign-in is failing", labels: ["incident"] },
     ];
-    const { html } = await page("/health");
-    // The copied one is a row with "Investigate" (#7059): its title is the link, the press beside it, never inside it.
-    expect(html).toMatch(/<div class="r t ac"><span class="s bad"[^>]*><\/span><div class="bx"><div class="tt el"><a href="\/issues\/13">Push is failing<\/a><\/div>[^]*?<div class="ra"><form method="post" action="\/issues\/13\/investigate"/);
-    expect(html).toContain('<input type="hidden" name="back" value="/health">');
+    const data = JSON.parse((await page("/health.json")).html) as HealthData;
+    // The copied one opens in the console with "Investigate" (#7059), which the page draws beside its title.
+    expect(data.incidents?.find((one) => one.number === 13)).toMatchObject({ href: "/issues/13", outside: false, symbol: "bad", investigate: { kind: "press" } });
     // One the copy does not hold yet opens on GitHub, with no press: an investigation reads the copy.
-    expect(html).toContain('<a class="r t" href="https://github.com/frapplive/Frapp/issues/14" rel="noreferrer">');
-    expect(html).not.toContain('action="/issues/14/investigate"');
+    expect(data.incidents?.find((one) => one.number === 14)).toMatchObject({ href: "https://github.com/frapplive/Frapp/issues/14", outside: true, investigate: null });
   });
 });
 
