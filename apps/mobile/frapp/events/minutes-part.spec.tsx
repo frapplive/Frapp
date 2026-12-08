@@ -40,6 +40,8 @@ vi.mock("@repo/hooks", async () => {
 
 import { MINUTES_PAGE_COPY, transcriptTurns } from "@repo/validation";
 import { MinutesPartScreen } from "@/frapp/events/minutes-part";
+import { Chip } from "@/frapp/ui/chip";
+import { Face } from "@/frapp/ui/face";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -141,9 +143,28 @@ describe("a part of the minutes on the phone", () => {
     expect(text).toContain("Chapter · Sunday, November 29 · 3 voices");
     expect(text).toContain("Speaker 4");
     expect(text).toContain("Three or four a semester.");
+    // A named member leads with a face; a voice nobody named, or one not
+    // on the roster, is a plain chip.
+    expect(tree!.root.findAllByType(Face).map((face) => face.props.name)).toEqual([
+      "Elias Brandt",
+    ]);
+    expect(tree!.root.findAllByType(Chip).map((chip) => chip.props.label)).toEqual([
+      "Speaker 4",
+      "Tess Vaughn",
+    ]);
     await act(async () => find().props.onChangeText("kitchen"));
     text = screenText(tree!);
     expect(text).toContain("kitchen");
+    // The words found are marked, and only those.
+    const marked = tree!.root
+      .findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.props.children === "kitchen" &&
+          Array.isArray(node.props.style),
+      )
+      .map((node) => node.props.children);
+    expect(marked).toEqual(["kitchen"]);
     expect(text).not.toContain("Three or four a semester.");
     await act(async () => find().props.onChangeText("parking"));
     expect(screenText(tree!)).toContain(

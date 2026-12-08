@@ -110,6 +110,13 @@ function posted(overrides: Partial<Posted>): Posted {
           status: "todo",
           taskId: null,
         },
+        {
+          index: 1,
+          title: "Bring two folding tables",
+          meta: "Overdue",
+          status: "overdue",
+          taskId: "t1",
+        },
       ],
       inShort: {
         heading: "In short",
@@ -138,6 +145,7 @@ function posted(overrides: Partial<Posted>): Posted {
         },
         { title: "Third decision", vote: "", text: null },
         { title: "Fourth decision", vote: "", text: null },
+        { title: "Fifth decision", vote: "", text: null },
       ],
       tabled: [
         { text: "A second washer", from: "Tabled from Sunday, November 22" },
@@ -349,6 +357,13 @@ describe("an event's screen on the phone", () => {
     await press("Saturday, December 12, Gift Exchange · On the calendar");
     expect(state.push).toHaveBeenCalledWith("/x/event?id=e9");
     expect(text).not.toContain("Decisions");
+    // A Yours row opens the task it became, and one with no task doesn't.
+    await press("Bring two folding tables, Overdue");
+    expect(state.push).toHaveBeenCalledWith({
+      pathname: "/task-details",
+      params: { id: "t1" },
+    });
+    expect(labelled("Submit your spring housing form, Due Thursday, December 3")).toEqual([]);
   });
 
   it("opens Notes: the first decision open, three shown, then Show all", async () => {
@@ -365,12 +380,12 @@ describe("an event's screen on the phone", () => {
     expect(text).toContain("Decisions");
     expect(text).toContain("Every member takes three or four nights.");
     expect(text).toContain("Passed 31 to 5");
-    expect(text).not.toContain("Fourth decision");
+    expect(text).not.toContain("Fifth decision");
     expect(text).toContain("Tabled");
     expect(text).toContain("Tabled from Sunday, November 22");
-    await press(MINUTES_PAGE_COPY.showAll(4));
+    await press(MINUTES_PAGE_COPY.showAll(5));
     text = screenText(tree!);
-    expect(text).toContain("Fourth decision");
+    expect(text).toContain("Fifth decision");
     // A decision opens in place.
     expect(text).not.toContain("The full text of the second.");
     await press("Formal moves, Passed, nobody against");

@@ -6,6 +6,7 @@ import {
   isMinutesPart,
   isNumberedSpeaker,
   minutesPartOf,
+  minutesDecisionsCut,
   minutesTabAddressValue,
   minutesTabFromAddress,
   minutesVoteOutcome,
@@ -168,5 +169,26 @@ describe("the head's line", () => {
     expect(
       MINUTES_PAGE_COPY.postedBy(null, MINUTES_PAGE_COPY.postedOn("Monday")),
     ).toBe("Minutes posted on Monday");
+  });
+});
+
+describe("minutesDecisionsCut", () => {
+  it("cuts at three, but never to hide a single decision", () => {
+    expect(minutesDecisionsCut(3)).toBe(false);
+    expect(minutesDecisionsCut(4)).toBe(false);
+    expect(minutesDecisionsCut(5)).toBe(true);
+  });
+});
+
+describe("the find, turn after turn", () => {
+  it("marks every kept turn, whatever a speaker match left behind", () => {
+    const found = transcriptFind(
+      transcriptTurns("Two: two people\nSpeaker 1: two nights"),
+      "two",
+    );
+    expect(found.map((turn) => turn.pieces[0])).toEqual([
+      { text: "two", found: true },
+      { text: "two", found: true },
+    ]);
   });
 });

@@ -1,6 +1,8 @@
 import { MEETING_TEXT_SECTIONS, type MeetingSectionKey, type MeetingVote } from "./meetings";
-import { MINUTES_TABS, type MinutesTab } from "./minutes-tabs";
+import { MINUTES_TAB_COPY, MINUTES_TABS, type MinutesTab } from "./minutes-tabs";
 import type { TranscriptTurn } from "./meeting-recording";
+import { MINUTES_READ_COPY, minutesPreviewCuts } from "./minutes-read";
+import { escapeRegExp } from "./regexp";
 import type { StatusSymbolName } from "./component-words";
 
 /**
@@ -29,21 +31,21 @@ export const MINUTES_PAGE_COPY = {
   comingUp: "Coming up",
   /** A Coming up date that has its event in the calendar (R7Meeting). */
   onTheCalendar: "On the calendar",
-  due: (day: string) => `Due ${day}`,
-  overdue: "Overdue",
+  due: MINUTES_READ_COPY.due,
+  overdue: MINUTES_READ_COPY.overdue,
   /** The status words on a Yours row's symbol. */
   done: "Done",
   notDone: "Not done yet",
-  showAll: (count: number) => `Show all ${count}`,
-  showFewer: "Show fewer",
+  showAll: MINUTES_READ_COPY.showAll,
+  showFewer: MINUTES_READ_COPY.showFewer,
   /** The page's ⋯, for whoever may edit the minutes (R15: never a button once posted). */
-  editMinutes: "Edit minutes",
+  editMinutes: MINUTES_READ_COPY.menu.editMinutes,
   loading: "Loading the minutes",
   cantLoad: "Couldn't load the minutes",
   /** A part's address that names nothing these minutes hold. */
   partGone: "This part of the minutes isn't here.",
   transcript: {
-    title: "Transcript",
+    title: MINUTES_TAB_COPY.transcript,
     find: "Search the transcript",
     voices: (count: number) => (count === 1 ? "1 voice" : `${count} voices`),
     noMatch: (query: string) => `No lines say “${query.trim()}”`,
@@ -68,6 +70,15 @@ export const MINUTES_YOURS_STATUS = {
 
 /** How many decisions show before "Show all" (R7Notes: three, the first open). */
 export const MINUTES_DECISIONS_SHOWN = 3;
+
+/**
+ * Whether Notes cuts its decisions at {@link MINUTES_DECISIONS_SHOWN} behind
+ * "Show all": the minutes' own preview rule, so four decisions show whole
+ * rather than "Show all 4" hiding one.
+ */
+export function minutesDecisionsCut(count: number): boolean {
+  return minutesPreviewCuts(count, MINUTES_DECISIONS_SHOWN);
+}
 
 /**
  * A decision's vote as the new look words it (R7Notes, R15Meetings): "Passed
@@ -157,14 +168,18 @@ export interface TranscriptFoundTurn {
 function findPattern(query: string): RegExp | null {
   const words = query.trim().split(/\s+/).filter(Boolean);
   if (words.length === 0) return null;
-  const escaped = words.map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return new RegExp(escaped.join("\\s+"), "giu");
+  return new RegExp(words.map(escapeRegExp).join("\\s+"), "giu");
 }
 
 /** `text` cut into pieces, the stretches that match marked. */
 export function transcriptPieces(text: string, query: string): TranscriptPiece[] {
-  const pattern = findPattern(query);
+  return piecesOf(text, findPattern(query));
+}
+
+function piecesOf(text: string, pattern: RegExp | null): TranscriptPiece[] {
   if (!pattern) return [{ text, found: false }];
+  // `matchAll` starts from the pattern's `lastIndex`, which a `test` left.
+  pattern.lastIndex = 0;
   const pieces: TranscriptPiece[] = [];
   let at = 0;
   for (const match of text.matchAll(pattern)) {
@@ -199,7 +214,7 @@ export function transcriptFind(
   return kept.map(({ turn, index }) => ({
     index,
     speaker: turn.speaker,
-    pieces: transcriptPieces(turn.text, query),
+    pieces: piecesOf(turn.text, pattern),
   }));
 }
 

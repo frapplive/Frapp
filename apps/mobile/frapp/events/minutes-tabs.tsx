@@ -10,6 +10,7 @@ import type {
 } from "@repo/hooks/event-minutes";
 import {
   MINUTES_DECISIONS_SHOWN,
+  minutesDecisionsCut,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
@@ -239,7 +240,7 @@ function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
     () => new Set([0]),
   );
   const [all, setAll] = useState(false);
-  const cuts = decisions.length > MINUTES_DECISIONS_SHOWN;
+  const cuts = minutesDecisionsCut(decisions.length);
   const shown =
     all || !cuts ? decisions : decisions.slice(0, MINUTES_DECISIONS_SHOWN);
   const toggle = (index: number) =>

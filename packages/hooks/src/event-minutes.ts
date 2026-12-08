@@ -22,7 +22,6 @@ import {
   minutesYours,
   normalizeMeetingSections,
   parseMinutesNotes,
-  recordingLengthInWords,
   transcriptTurns,
   transcriptVoiceCount,
   type MeetingContent,
@@ -32,12 +31,12 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
 } from "@repo/validation";
+import { useMeetingsOn } from "./chapter-gates";
 import { useComingUpTracking } from "./coming-up-tracking";
 import { useMemberDisplayNames } from "./use-members";
 import {
   useMeeting,
   useMeetingActionItemTasks,
-  useMeetingRecording,
   useMeetings,
   type MeetingMinutes,
 } from "./use-meetings";
@@ -133,17 +132,24 @@ function sectionLines(text: string): string[] {
   );
 }
 
-/** The part a Notes row opens counts its own way: lines, topics, a length. */
+/**
+ * What a Notes row counts: Announcements a line each, Discussion its topics.
+ * Notes with no topic headings count none, never "1 topic". The transcript
+ * has no length to show: the recording that knew it is deleted when the
+ * minutes post, and `MeetingDto` has no duration (#6449).
+ */
 function partCount(
   key: MinutesPart,
   count: number | null,
-  transcriptSeconds: number | null,
+  content: MeetingContent,
 ): string | null {
-  if (key === "transcript") {
-    return transcriptSeconds ? recordingLengthInWords(transcriptSeconds) : null;
+  if (key === "discussion_log") {
+    const topics = minutesTopics(content.discussion_log).filter(
+      (topic) => topic.title,
+    ).length;
+    return topics > 0 ? MINUTES_TAB_COPY.topics(topics) : null;
   }
-  if (count === null) return null;
-  return key === "discussion_log" ? MINUTES_TAB_COPY.topics(count) : String(count);
+  return key === "transcript" || count === null ? null : String(count);
 }
 
 /** "at 10:05 PM" on the meeting's own day; "on Monday, November 30" after it. */
@@ -161,22 +167,36 @@ const NO_DATES: MeetingContent["dates"] = [];
  * until the list says there are posted ones, so an event with no minutes
  * never flashes a skeleton for them.
  */
-export function useEventMinutes(eventId: string): EventMinutes {
+export function useEventMinutes(
+  eventId: string,
+  options?: {
+    /**
+     * Read what only Summary draws: the reader's tasks and the events on
+     * the calendar for Coming up. A part's own page leaves it off.
+     */
+    summary?: boolean;
+  },
+): EventMinutes {
+  const withSummary = options?.summary ?? true;
   const nowMs = useNow();
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
-  const list = useMeetings({ eventId });
-  const postedRow = (list.data ?? []).find((row) => row.status === "posted");
+  // Nothing at all while the chapter has meetings switched off
+  // (`useMeetingsOn`): the API still answers reads then.
+  const on = useMeetingsOn();
+  const list = useMeetings({ eventId, enabled: on });
+  const postedRow = on
+    ? (list.data ?? []).find((row) => row.status === "posted")
+    : undefined;
   const read = useMeeting(postedRow?.id ?? null);
   const meeting = read.data;
   const posted = meeting?.status === "posted" ? meeting : null;
   const marks = useMeetingActionItemTasks(posted?.id ?? null, {
-    enabled: !!posted && posted.content.action_items.length > 0,
+    enabled:
+      withSummary && !!posted && posted.content.action_items.length > 0,
   });
-  const recording = useMeetingRecording(posted?.id ?? null, {
-    enabled: !!posted?.can_edit && !!posted.transcript,
-  });
-  const dates = posted?.content.dates ?? NO_DATES;
+  const dates =
+    withSummary && posted ? posted.content.dates : NO_DATES;
   const { tracking } = useComingUpTracking(dates);
 
   const answer = useMemo((): PostedMinutes | null => {
@@ -228,11 +248,10 @@ export function useEventMinutes(eventId: string): EventMinutes {
       content,
       !!posted.transcript?.trim(),
     );
-    const seconds = recording.data?.duration_seconds ?? null;
     const parts = layout.rows.flatMap((row): MinutesPartRow[] => {
       const part = minutesPartOf(row.key);
       return part
-        ? [{ part, label: row.label, count: partCount(part, row.count, seconds) }]
+        ? [{ part, label: row.label, count: partCount(part, row.count, content) }]
         : [];
     });
     const postedBy = posted.posted_by ? nameFor(posted.posted_by) : null;
@@ -267,8 +286,10 @@ export function useEventMinutes(eventId: string): EventMinutes {
         parts,
       },
     };
-  }, [posted, marks.data, viewerId, tracking, recording.data, nameFor, nowMs]);
+  }, [posted, marks.data, viewerId, tracking, nameFor, nowMs]);
 
+  // Off, or the chapter not read yet: the page goes on with no minutes.
+  if (!on) return { status: "none" };
   if (list.isError && !list.data) {
     return {
       status: "error",
@@ -340,7 +361,7 @@ export function useMinutesPart(
   eventId: string,
   part: MinutesPart,
 ): MinutesPartPage {
-  const minutes = useEventMinutes(eventId);
+  const minutes = useEventMinutes(eventId, { summary: false });
   const { byId, avatarFor } = useMemberDisplayNames();
   const now = new Date(useNow());
   const transcript =
@@ -352,10 +373,15 @@ export function useMinutesPart(
       if (name) byName.set(name.trim().toLowerCase(), userId);
     }
     const found = new Map<string, TranscriptSpeaker>();
+    // Keyed by the speaker as the turn carries it, which the pages look up
+    // by; matched to the roster by the name alone.
     for (const turn of turns) {
-      const speaker = turn.speaker?.trim();
-      if (!speaker || isNumberedSpeaker(speaker) || found.has(speaker)) continue;
-      const userId = byName.get(speaker.toLowerCase());
+      const speaker = turn.speaker;
+      const name = speaker?.trim();
+      if (!speaker || !name || isNumberedSpeaker(name) || found.has(speaker)) {
+        continue;
+      }
+      const userId = byName.get(name.toLowerCase());
       if (userId) found.set(speaker, { userId, avatarUrl: avatarFor(userId) });
     }
     return found;

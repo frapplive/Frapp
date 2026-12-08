@@ -15,7 +15,8 @@ const state = vi.hoisted(() => ({
   meetingError: null as unknown,
   marks: [] as unknown[],
   tracking: [] as unknown[],
-  recording: undefined as unknown,
+  on: true,
+  enabled: [] as boolean[],
 }));
 
 const query = (data: unknown, error: unknown = null) => ({
@@ -35,15 +36,20 @@ vi.mock("./use-members", () => ({
     avatarFor: () => null,
   }),
 }));
+vi.mock("./chapter-gates", () => ({ useMeetingsOn: () => state.on }));
 vi.mock("./coming-up-tracking", () => ({
   useComingUpTracking: () => ({ tracking: state.tracking }),
 }));
 vi.mock("./use-meetings", () => ({
-  useMeetings: () => query(state.list, state.listError),
+  useMeetings: (options: { enabled?: boolean }) => {
+    state.enabled.push(options.enabled !== false);
+    return options.enabled === false
+      ? query(undefined)
+      : query(state.list, state.listError);
+  },
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
   useMeetingActionItemTasks: () => query(state.marks),
-  useMeetingRecording: () => query(state.recording),
 }));
 
 function meeting(fields: Record<string, unknown> = {}) {
@@ -95,7 +101,8 @@ beforeEach(() => {
   state.meetingError = null;
   state.marks = [];
   state.tracking = [{ event: { id: "e2" }, tasks: [] }, { event: null, tasks: [] }];
-  state.recording = undefined;
+  state.on = true;
+  state.enabled = [];
 });
 
 describe("useEventMinutes", () => {
@@ -172,16 +179,39 @@ describe("useEventMinutes", () => {
     ]);
   });
 
-  it("adds the transcript row, with its length when the recording says it", () => {
+  it("adds the transcript row, with no length: posting deleted the recording", () => {
     state.meeting = meeting({ transcript: "Speaker 1: Hello.", can_edit: true });
-    state.recording = { duration_seconds: 58 * 60 };
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
     expect(answer.canEdit).toBe(true);
     expect(answer.notes.parts.at(-1)).toEqual({
       part: "transcript",
       label: "Transcript",
-      count: "58 minutes",
+      count: null,
+    });
+  });
+
+  it("is none, reading nothing, while the chapter has meetings off", () => {
+    state.on = false;
+    expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
+      status: "none",
+    });
+    expect(state.enabled).not.toContain(true);
+  });
+
+  it("counts no topics for notes with no topic headings", () => {
+    state.meeting = meeting({
+      content: {
+        ...meeting().content,
+        discussion_log: "- Three on a crew\n- Formal moved",
+      },
+    });
+    const answer = renderHook(() => useEventMinutes("e1")).result.current;
+    if (answer.status !== "posted") throw new Error(answer.status);
+    expect(answer.notes.parts.find((row) => row.part === "discussion_log")).toEqual({
+      part: "discussion_log",
+      label: "Discussion",
+      count: null,
     });
   });
 
@@ -226,6 +256,17 @@ describe("useMinutesPart", () => {
     }
     expect(page.subtitle).toBe("Chapter · Sunday, November 29 · 2 voices");
     expect([...page.body.speakers.keys()]).toEqual(["Elias Brandt"]);
+  });
+
+  it("finds a member by name whatever space the transcript left after it", () => {
+    state.meeting = meeting({ transcript: "Elias Brandt : We passed it." });
+    const page = renderHook(() => useMinutesPart("e1", "transcript")).result
+      .current;
+    if (page.status !== "ready" || page.body.kind !== "transcript") {
+      throw new Error("not the transcript");
+    }
+    const speaker = page.body.turns[0]?.speaker ?? "";
+    expect(page.body.speakers.get(speaker)?.userId).toBe("poster");
   });
 
   it("is gone for a part these minutes don't hold", () => {

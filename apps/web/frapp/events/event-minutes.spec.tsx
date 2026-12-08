@@ -28,7 +28,15 @@ const state = vi.hoisted(() => ({
   push: vi.fn(),
   close: vi.fn(),
   routerPush: vi.fn(),
+  assign: vi.fn(),
 }));
+
+// Opening today's pages (a task, the minutes editor) replaces the document;
+// jsdom's real `location.assign` throws "not implemented".
+Object.defineProperty(window, "location", {
+  value: { ...window.location, assign: state.assign },
+  writable: true,
+});
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.routerPush }),
@@ -108,6 +116,13 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
           status: "todo",
           taskId: null,
         },
+        {
+          index: 1,
+          title: "Bring two folding tables",
+          meta: "Overdue",
+          status: "overdue",
+          taskId: "t1",
+        },
       ],
       inShort: {
         heading: "In short",
@@ -137,6 +152,7 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
         decision("Formal moves to Saturday, February 20", "Moved for the venue."),
         decision("$600 for twelve new study room chairs", "From the house fund."),
         decision("A second fridge", "For the third floor."),
+        decision("A brotherhood retreat", "In March."),
       ],
       tabled: [
         {
@@ -159,7 +175,13 @@ beforeEach(() => {
   state.minutes = { status: "none" };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
-  for (const fn of [state.replace, state.push, state.close, state.routerPush]) {
+  for (const fn of [
+    state.replace,
+    state.push,
+    state.close,
+    state.routerPush,
+    state.assign,
+  ]) {
     fn.mockReset();
   }
 });
@@ -196,7 +218,20 @@ describe("a meeting's minutes on its event page", () => {
       screen.getByRole("link", { name: "Friday, December 4" }).getAttribute("href"),
     ).toContain("e2");
     expect(screen.getByText("Power Point Night · On the calendar")).toBeTruthy();
+    // A Yours row opens the task it became; one with no task isn't a button.
+    expect(
+      screen.queryByRole("button", { name: "Submit your spring housing form" }),
+    ).toBeNull();
     expect(screen.queryByRole("link", { name: "Wednesday, December 9" })).toBeNull();
+  });
+
+  it("opens the task a Yours row became", async () => {
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Bring two folding tables" }),
+    );
+    expect(state.assign).toHaveBeenCalledWith("/activity?task=t1");
   });
 
   it("keeps the tab in the address, the first tab out of it", async () => {
@@ -219,13 +254,13 @@ describe("a meeting's minutes on its event page", () => {
     expect(
       screen.getByText("Every member takes three or four nights a semester."),
     ).toBeTruthy();
-    expect(screen.queryByText("A second fridge")).toBeNull();
+    expect(screen.queryByText("A brotherhood retreat")).toBeNull();
     const second = screen.getByRole("button", { name: /Formal moves/ });
     expect(second.getAttribute("aria-expanded")).toBe("false");
     await userEvent.click(second);
     expect(screen.getByText("Moved for the venue.")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Show all 4" }));
-    expect(screen.getByText("A second fridge")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(screen.getByText("A brotherhood retreat")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show fewer" })).toBeTruthy();
 
     expect(screen.getByText("Whether seniors keep their parking spots")).toBeTruthy();
@@ -243,7 +278,8 @@ describe("a meeting's minutes on its event page", () => {
     state.minutes = posted({ canEdit: true });
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
-    expect(screen.getByRole("menuitem", { name: /Edit minutes/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole("menuitem", { name: /Edit minutes/ }));
+    expect(state.assign).toHaveBeenCalledWith("/meetings/m1");
   });
 
   it("says so when the minutes can't be read, and keeps the event", () => {

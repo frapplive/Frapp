@@ -230,7 +230,7 @@ describe("new Frapp preview routing", () => {
     expect(LEARNED_ADDRESS_PARAMS).toEqual({
       "/messages": ["channel", "thread", "message", "new"],
       "/chat": ["channel", "thread", "message"],
-      "/events": ["event", "excuse", "day"],
+      "/events": ["event", "excuse", "day", "tab", "part"],
     });
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");

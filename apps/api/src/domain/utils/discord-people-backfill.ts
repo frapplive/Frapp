@@ -28,6 +28,7 @@
  */
 import type { DiscordGuildMemberProfile } from '../adapters/discord.interface';
 import type { DiscordRoleMapping } from '../entities/discord-import.entity';
+import { escapeRegExp } from '@repo/validation';
 import { inertName, mentionText } from './discord-mentions';
 
 /** One author of the import, as their own rows recorded them. */
@@ -115,10 +116,6 @@ export function planPeopleRemap(args: {
 
 /** Characters that continue a name; a mention must not end inside one. */
 const NAME_CHAR = '[\\p{L}\\p{M}\\p{N}]';
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
 
 /**
  * A rewrite of `content` replacing each old mention with its new text, in one

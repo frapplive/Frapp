@@ -300,6 +300,7 @@ export * from "./record-mention";
 // describe a series with. One source so the generated series and what the
 // Repeat controls promise cannot describe different meetings (#4488, #3662).
 export * from "./recurrence";
+export * from "./regexp";
 // What's new's cards: the area each change's glyph names, and the glance
 // the dialog and sheet show after an update (#5571).
 export * from "./release-note-areas";
