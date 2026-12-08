@@ -230,7 +230,6 @@ describe("migrations", () => {
         "console.sentry_sync",
         "console.sessions",
         "console.settings",
-        "console.sidebar_now",
         "console.speed_reads",
         "console.speed_summaries",
         "console.speed_windows",

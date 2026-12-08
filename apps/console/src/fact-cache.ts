@@ -37,6 +37,8 @@ export interface FactCache {
   heard(change: Change): void;
   /** The answer kept under `key` while none of `by`'s versions has moved and its ceiling has not passed; else `read()`, kept. A read on its way is shared; a failed one is not kept. */
   kept<T>(key: string, by: KeptBy, read: () => Promise<T>): Promise<T>;
+  /** As `kept`, with the tag of the answer given while it still stands, else null: never another read's tag. */
+  keptTagged<T>(key: string, by: KeptBy, read: () => Promise<T>): Promise<{ value: T; tag: string | null }>;
   /** The last answer kept under `key` however old, and when it was read; undefined when none has landed. */
   peek<T>(key: string): { value: T; at: number } | undefined;
   /** Forgets `key`, so its next read asks again. */
@@ -74,7 +76,9 @@ export function createFactCache({ now = () => Date.now(), keptMs = KEPT_MS, most
     return found && ceiling > 0 && found.stamp === stampOf(by) && at - found.at >= 0 && at - found.at < ceiling ? found : undefined;
   };
 
-  return {
+  const tagFor = (key: string, entry: Entry) => `"${createHash("sha256").update(`${boot}|${key}|${entry.id}`).digest("base64url").slice(0, 22)}"`;
+
+  const self: FactCache = {
     heard(change) {
       for (const area of change.areas) areaVersion.set(area, (areaVersion.get(area) ?? 0) + 1);
       if (change.issue) issueVersion.set(change.issue, (issueVersion.get(change.issue) ?? 0) + 1);
@@ -119,8 +123,17 @@ export function createFactCache({ now = () => Date.now(), keptMs = KEPT_MS, most
     },
     tagOf(key, by) {
       const good = current(key, by, now());
-      return good ? `"${createHash("sha256").update(`${boot}|${key}|${good.id}`).digest("base64url").slice(0, 22)}"` : null;
+      return good ? tagFor(key, good) : null;
+    },
+    async keptTagged<T>(key: string, by: KeptBy, read: () => Promise<T>) {
+      const answer = self.kept(key, by, read);
+      // The entry that holds this answer, taken before it lands: a later read may replace it meanwhile.
+      const entry = entries.get(key);
+      const value = await answer;
+      const good = current(key, by, now());
+      return { value, tag: good && good === entry && good.answer === answer ? tagFor(key, good) : null };
     },
     size: () => entries.size,
   };
+  return self;
 }

@@ -13,7 +13,6 @@ import { stuckNow, sweepStalls } from "./stalls.js";
 import { createStarts } from "./starts.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, STRANGER, testDatabase } from "./testing/harness.js";
-import { metered, meteredDb } from "./timing.js";
 
 /**
  * Saved state (#7177): what is written when a thing changes is what facts.ts
@@ -26,7 +25,7 @@ const QUIET = new Date("2026-12-01T00:00:00Z");
 const after = (hours: number, minutes = 0) => new Date(QUIET.getTime() + hours * HOUR + minutes * 60_000);
 
 const open: Db[] = [];
-const states: SavedState<never>[] = [];
+const states: SavedState[] = [];
 afterEach(async () => {
   for (const state of states.splice(0)) state.stop();
   await Promise.all(open.splice(0).map((db) => db.close()));
@@ -120,6 +119,7 @@ describe("saved state", () => {
     expect(row(402)).toMatchObject({ state: "needs_fix", symbol: "bad", stuck_fix: "fix_checks" });
     expect(row(501)).toMatchObject({ state: "done", symbol: "ok" });
 
+    // Nobody is live on a red pull request here, so no row waits on the clock and the saved list is used.
     expect(await stuckSaved(db)).toEqual((await stuckNow(db, now)).map((one) => (one.kind === "pull" ? { kind: "pull", number: one.number, closes: one.closes } : { kind: "claim", number: one.number })).sort((a, b) => a.number - b.number));
     const trusted = () => Promise.resolve(true);
     expect(await roadmap(db, now, { all: true, saved: trusted })).toEqual(await roadmap(db, now, { all: true }));
@@ -145,14 +145,16 @@ describe("saved state", () => {
     const { rows } = await db.query<{ stuck_fix: string | null; stale_at: Date | null }>("select stuck_fix, stale_at from console.item_now where number = 402");
     expect(rows[0]?.stuck_fix).toBeNull();
     expect(rows[0]?.stale_at).toEqual(after(4, 11));
+    // While someone is on a red pull request, it can turn stuck with the clock alone: the saved list is not used, and the
+    // Roadmap works it out, as the Stuck page does.
+    expect(await stuckSaved(db)).toBeNull();
+    const trusted = () => Promise.resolve(true);
+    expect(await roadmap(db, after(4, 12), { all: true, saved: trusted })).toEqual(await roadmap(db, after(4, 12), { all: true }));
     // The clock alone turns it stuck again once the agent has been gone the live time: the tick's refresh finds its stale_at passed.
-    // #400 (the red pull request of the stuck claim on #300, so the claim's fix and not stuck itself) is written again too, its stale_at
-    // having passed, but nothing a reader sees changed, so its version stays.
-    expect(await refreshItems(db, after(4, 12))).toEqual([400, 402]);
+    expect(await refreshItems(db, after(4, 12))).toEqual([402]);
     expect((await db.query<{ stuck_fix: string | null }>("select stuck_fix from console.item_now where number = 402")).rows[0]?.stuck_fix).toBe("fix_checks");
-    const later = await versions(db);
-    expect(later.get(402)).toBe((now.get(402) ?? 0) + 1);
-    expect(later.get(400)).toBe(now.get(400));
+    expect((await versions(db)).get(402)).toBe((now.get(402) ?? 0) + 1);
+    expect(await stuckSaved(db)).not.toBeNull();
   });
 
   it("moves the ready-to-merge count when a pull request's checks turn green, and drops a row closed more than a day ago", async () => {
@@ -172,11 +174,13 @@ describe("saved state", () => {
     const logs: string[] = [];
     const now = after(4);
     const cards = cardsOn(db, now);
-    const saved = createSavedState({ db, now: () => now, log: (line) => logs.push(line), people: () => [], sidebarOf: (person, at) => readSidebar({ db, cards }, person, at) });
-    states.push(saved as SavedState<never>);
+    const saved = createSavedState({ db, now: () => now, log: (line) => logs.push(line) });
+    states.push(saved);
     expect(await saved.settled()).toBe(false);
     await saved.refresh();
     expect(await saved.settled()).toBe(true);
+    // #400 has nobody on it and #402 is stuck: no row waits on the clock, so the saved Stuck list can be read.
+    expect(await saved.stuckSettled()).toBe(true);
     // A change heard makes the rows untrusted until the refresh it starts has landed: a reader meanwhile works it out itself.
     await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 402");
     saved.heard({ areas: ["pulls"] });
@@ -195,33 +199,15 @@ describe("saved state", () => {
     expect(sidebar.pulls).toBe(2);
   });
 
-  it("reads a person's sidebar in one query once it was saved after the newest change, and works it out again after one", async () => {
+  it("works the Roadmap's Stuck list out on read while the saved rows cannot be trusted, though they say otherwise", async () => {
     const db = await seeded();
     const now = after(4);
-    const cards = cardsOn(db, now);
-    const counted = meteredDb(db);
-    const saved = createSavedState({ db: counted, now: () => now, log: () => {}, people: () => [], sidebarOf: (person, at) => readSidebar({ db: counted, cards }, person, at) });
-    states.push(saved as SavedState<never>);
-    const person = personOf(STRANGER);
-    const queries = async () => {
-      let body: unknown;
-      const meter = await metered(async (meter) => {
-        body = await saved.sidebar(person);
-        return meter;
-      });
-      return { queries: meter.queries, body };
-    };
-    const first = await queries();
-    // Saved behind the read: wait for the row.
-    await expect.poll(async () => (await db.query("select 1 from console.sidebar_now")).rows.length).toBe(1);
-    const cold = await queries();
-    expect(cold.queries).toBe(1);
-    expect(cold.body).toEqual(first.body);
-    saved.heard({ areas: ["agents"] });
-    expect((await queries()).queries).toBeGreaterThan(1);
-    // The playbook and Health change nothing it shows.
-    await expect.poll(async () => (await queries()).queries).toBe(1);
-    saved.heard({ areas: ["playbook", "health"] });
-    expect((await queries()).queries).toBe(1);
+    await refreshItems(db, now);
+    // #402 goes green with no refresh: its saved row still says stuck.
+    await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 402");
+    const live = await roadmap(db, now, { all: true });
+    expect(await roadmap(db, now, { all: true, saved: () => Promise.resolve(false) })).toEqual(live);
+    // Trusting the stale rows would count #402 still: the fallback is what keeps it right.
+    expect((await roadmap(db, now, { all: true, saved: () => Promise.resolve(true) })).tiles.stuck).toBe(live.tiles.stuck + 1);
   });
 });

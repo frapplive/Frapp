@@ -34,7 +34,7 @@ import { roadmap } from "../roadmap.js";
 import { isRoadmapBack, parseRoadmapView, ROADMAP_PATH, roadmapHref, roadmapPage, type RoadmapView } from "./roadmap-pages.js";
 import { fixPullOf, fixTarget, fixViews } from "../fixes.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Sidebar, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, sectionPage, signInPage, STALL_SETTINGS_PATH, STALLS_PATH, TAB_ICON, type PageData, type Viewer } from "./pages.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
@@ -224,8 +224,11 @@ const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook
 const SIDEBAR_KEPT_MS = 5_000;
 /** What the Roadmap shows changes with: the tree and pull requests, stuck claims, agents on its issues, and plans waiting for a yes. */
 const ROADMAP_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "agents", "plans"];
-/** What an item's page shows changes with, beyond a change that names it: the copy's issues and pull requests, a stall, a start or a queue row. */
-const ITEM_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "plans"];
+/**
+ * What an item's page shows changes with: the copy's issues and pull requests, a stall, a start or a queue row, and any agent's
+ * or note's change, since an agent leaving it, a note on an epic's child or a start being picked up name another issue or none.
+ */
+const ITEM_DROPS: readonly Area[] = ["issues", "pulls", "stalls", "plans", "agents", "talk"];
 /** Health's reads are kept at most this long: an uptime check or a speed sample may change them without a word. */
 const HEALTH_KEPT_MS = 30_000;
 /** How often the database round trip is sampled for Health. */
@@ -376,10 +379,9 @@ export function createApp(options: AppOptions) {
     const headers = { "Cache-Control": "private, no-cache" };
     const held = cache.tagOf(key, by);
     if (held && request.headers["if-none-match"] === held) return send(response, 304, "", { ...headers, ETag: held }, "application/json");
-    const text = await cache.kept(key, by, async () => JSON.stringify(await body()));
-    // A change announced while it was read leaves no tag: the next look reads again.
-    const tag = cache.tagOf(key, by);
-    return send(response, 200, text, { ...headers, ...(tag ? { ETag: tag } : {}) }, "application/json");
+    // The tag of the answer this request read, and only while that answer still stands: a change announced while it was read leaves none.
+    const { value, tag } = await cache.keptTagged(key, by, async () => JSON.stringify(await body()));
+    return send(response, 200, value, { ...headers, ...(tag ? { ETag: tag } : {}) }, "application/json");
   }
   /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
   const wantsJson = (request: IncomingMessage) => (request.headers.accept ?? "").includes("application/json");
@@ -733,7 +735,8 @@ export function createApp(options: AppOptions) {
       await requireCsrf(request, session);
       await endSession(db, id);
       await audit(db, "sign_out", session);
-      return redirect(response, "/", [clear(SESSION_COOKIE)]);
+      // The JSON reads may be kept by the browser to revalidate (`keptJson`, `private, no-cache`): signing out clears them.
+      return send(response, 303, "", { Location: "/", "Set-Cookie": [clear(SESSION_COOKIE)], "Clear-Site-Data": '"cache"' });
     }
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
@@ -1005,17 +1008,17 @@ export function createApp(options: AppOptions) {
 
   const starts = createStarts({ db, fire: options.fire ?? createFire({ fetchImpl }), key: options.startKey ?? (() => null), now });
   /**
-   * The sidebar, kept per person and dropped the moment anything it shows is
-   * announced as changed. Every page and every live refetch draws it, so tabs
-   * that fetch themselves again at once after one change share one read. Past
-   * memory it is the saved row (item-now.ts), one query, when that is from
-   * after the newest change.
+   * The sidebar, kept per person a few seconds and dropped the moment anything
+   * it shows is announced as changed. Every page and every live refetch draws
+   * it, so tabs that fetch themselves again at once after one change share one
+   * read. Its ready-to-merge count is one count of the saved rows (item-now.ts)
+   * when they can be trusted.
    */
   const sidebarKey = (person: Person) => `sidebar:${person.githubId}:${person.owner}`;
   const SIDEBAR_KEPT_BY: KeptBy = { areas: SIDEBAR_DROPS, maxMs: Math.min(SIDEBAR_KEPT_MS, options.keptMs ?? KEPT_MS) };
   const sidebar = (session: Session) => {
     const person = personFor(config, session);
-    return cache.kept(sidebarKey(person), SIDEBAR_KEPT_BY, () => (saved ? saved.sidebar(person) : readSidebar({ db, cards }, person, now())));
+    return cache.kept(sidebarKey(person), SIDEBAR_KEPT_BY, () => readSidebar({ db, cards, ...(saved ? { saved: saved.settled } : {}) }, person, now()));
   };
 
   /** `GET /shell.json`: what the React sidebar shows (web/shell/sidebar.tsx), from the same kept read as the server pages' sidebar. */
@@ -1056,17 +1059,8 @@ export function createApp(options: AppOptions) {
       WAKE_TICK_MS,
     ).unref();
   }
-  // Saved state (item-now.ts): each thing's state and each person's sidebar, written when they change. Worked out in full once at boot.
-  const saved: SavedState<Sidebar> | null =
-    options.savedState === false
-      ? null
-      : createSavedState<Sidebar>({
-          db,
-          now,
-          log,
-          people: () => config.allowlist.map((account) => personFor(config, { githubId: account.id, login: account.login })),
-          sidebarOf: (person, at) => readSidebar({ db, cards, saved: () => saved?.settled() ?? Promise.resolve(false) }, person, at),
-        });
+  // Saved state (item-now.ts): each issue's and pull request's state, written when it changes. Worked out in full once at boot.
+  const saved: SavedState | null = options.savedState === false ? null : createSavedState({ db, now, log });
   if (saved) {
     onAnnounce(live, (change) => saved.heard(change));
     void saved.refresh();
@@ -1276,7 +1270,7 @@ export function createApp(options: AppOptions) {
   /** The Roadmap in one of its views, with what was not done in the frame's notice line when something was refused. */
   async function showRoadmap(response: ServerResponse, session: Session, status: number, view: RoadmapView, problem?: string) {
     const moment = now();
-    const both = () => Promise.all([roadmap(db, moment, { all: view.all, ...(saved ? { saved: saved.settled } : {}) }), copyRead(db)]);
+    const both = () => Promise.all([roadmap(db, moment, { all: view.all, ...(saved ? { saved: saved.stuckSettled } : {}) }), copyRead(db)]);
     // Kept while nothing it shows changes (a copy pass announces "pulls" at least). A page that answers a form reads fresh: its
     // write is announced only once it is answered.
     const [map, read] = status === 200 && !problem ? await cache.kept(`roadmap:${view.all}`, { areas: ROADMAP_DROPS }, both) : await both();

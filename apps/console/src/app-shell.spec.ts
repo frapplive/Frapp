@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { APP_ROOT_ID, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
+import { APP_ROOT_ID, findRead, LIVE_AREAS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
 import { announce, AREAS } from "./changes.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
@@ -127,7 +127,8 @@ describe("a React page's read (#7177)", () => {
   it("gives an ETag the browser sends back, and answers 304 with nothing read past the session while what it shows stands", async () => {
     const live = createLive();
     const { browser } = await signedIn({ keptMs: 60_000, live });
-    for (const path of [SHELL_READ.url, QUEUE_READ.url]) {
+    const find = findRead(new URLSearchParams({ q: "issue" })).url;
+    for (const path of [SHELL_READ.url, QUEUE_READ.url, find]) {
       const first = await browser.get(path);
       expect(first.status, path).toBe(200);
       expect(first.headers.get("cache-control"), path).toBe("private, no-cache");
@@ -141,7 +142,7 @@ describe("a React page's read (#7177)", () => {
       expect(queriesOf(again), path).toBeLessThanOrEqual(1);
       expect(queriesOf(again), path).toBeLessThan(queriesOf(first));
       // A change it shows makes the browser's copy stale: the next answer is read again, under a new tag.
-      announce(live, ["agents"]);
+      announce(live, ["agents", "issues"]);
       const changed = await browser.get(path, { "If-None-Match": tag });
       expect(changed.status, path).toBe(200);
       expect(changed.headers.get("etag"), path).not.toBe(tag);
@@ -179,6 +180,8 @@ describe("a write from a React page", () => {
     expect((await browser.post("/auth/logout", { csrf: "not-the-token", once })).status).toBe(403);
     const out = await browser.post("/auth/logout", { csrf, once });
     expect([out.status, out.headers.get("location")]).toEqual([303, "/"]);
+    // What the browser kept of the JSON reads to revalidate goes with the session.
+    expect(out.headers.get("clear-site-data")).toBe('"cache"');
     expect((await running.db.query("select 1 from console.sessions")).rows).toEqual([]);
     expect((await browser.get("/find")).headers.get("location")).toBe("/");
   });

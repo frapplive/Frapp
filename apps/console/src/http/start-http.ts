@@ -44,9 +44,9 @@ export interface StartHost {
   send(response: ServerResponse, status: number, body: string): void;
   /** Answers a React page's read or write as JSON. */
   json(response: ServerResponse, status: number, body: unknown): void;
-  /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). Left out, `json`. */
   /** A read of one issue's page kept until the issue or what its page shows changes (server.ts `ITEM_DROPS`). Left out, every read is fresh. */
   keptForIssue?<T>(key: string, issue: number, read: () => Promise<T>): Promise<T>;
+  /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). Left out, `json`. */
   keptJson?(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
   /** True for a React page's write, which asks for JSON (web/api.ts `postForm`); a server page's form does not. */
   wantsJson(request: IncomingMessage): boolean;

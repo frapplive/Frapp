@@ -1,8 +1,8 @@
 /**
  * Saved state (#7177): each issue's and pull request's state, worked out
- * when something about it changes and kept in `console.item_now`, and each
- * person's sidebar, kept in `console.sidebar_now`. A page or a tool then
- * reads a row instead of working the state out again from tens of queries.
+ * when something about it changes and kept in `console.item_now`. A page or
+ * a tool then reads a row instead of working the state out again from tens
+ * of queries.
  *
  * Nothing here decides a state. Every value is what facts.ts says (`stateOf`,
  * `pullNow`, `openPullState`) and what stalls.ts's Stuck list says
@@ -20,8 +20,8 @@
 
 import type { Area, Change } from "./changes.js";
 import type { Db } from "./db.js";
-import { jobOf, LIVE_MINUTES, openPullState, PULL_SYMBOL, pullNow, pullStateOf, STATE_SYMBOL, stateOf, type Label, type PullNow, type StuckFix, type Symbol, type WorkState } from "./facts.js";
-import type { Person } from "./home.js";
+import { LIVE_MINUTES, openPullState, PULL_SYMBOL, pullNow, pullStateOf, STATE_SYMBOL, stateOf, type Label, type PullNow, type StuckFix, type Symbol, type WorkState } from "./facts.js";
+import { fixPullOf, fixViews } from "./fixes.js";
 import { stuckFixes } from "./stalls.js";
 import { detached } from "./timing.js";
 import { FACT_COLUMNS, factsOf, type FactRecord } from "./work.js";
@@ -37,7 +37,7 @@ export interface ItemNow {
   symbol: Symbol;
   stuckFix: StuckFix | null;
   reasons: string[];
-  /** The earliest moment the clock alone could change it; null when only an event can. */
+  /** Set when the clock alone could change it (someone is on a red pull request, and may go quiet): the tick writes it again by then. Null when only an event can. */
   staleAt: Date | null;
 }
 
@@ -51,18 +51,23 @@ interface ItemRecord extends FactRecord {
   draft: boolean;
   closes: number[];
   merged_at: Date | string | null;
+  author_login: string | null;
 }
 
 /** Every row as facts.ts and the Stuck list say it now: open issues and pull requests, and closed ones changed in the last day. */
 export async function itemsNow(db: Db, now: Date): Promise<ItemNow[]> {
   const [{ rows }, fixes] = await Promise.all([
     db.query<ItemRecord>(
-      `select i.number, i.is_pull, i.title, i.state, i.state_reason, i.labels, i.draft, i.closes, i.merged_at, ${FACT_COLUMNS} ` +
+      `select i.number, i.is_pull, i.title, i.state, i.state_reason, i.labels, i.draft, i.closes, i.merged_at, i.author_login, ${FACT_COLUMNS} ` +
         "from console.github_items i left join console.github_pulls p on p.number = i.number where i.state = 'open' or i.updated_at > $1",
       [new Date(now.getTime() - CLOSED_KEPT_MS)],
     ),
     stuckFixes(db, now),
   ]);
+  // Who is on each red pull request now (fixes.ts `fixViews`): one someone is live on, or a fix is on its way to, turns
+  // stuck by the clock alone once they go quiet, so its row says so.
+  const pulls = rows.flatMap((row) => (row.is_pull ? [fixPullOf({ number: row.number, state: pullStateOf(row), facts: factsOf(row), closes: row.closes, author: row.author_login ?? "" })] : []));
+  const views = await fixViews(db, pulls, now);
   return rows.map((row): ItemNow => {
     const stuckFix = fixes.get(row.number) ?? null;
     if (!row.is_pull) {
@@ -76,8 +81,9 @@ export async function itemsNow(db: Db, now: Date): Promise<ItemNow[]> {
     const symbol = open
       ? openPullState({ number: row.number, title: row.title, state, closes: row.closes, mergedAt: null, headRef: row.head_ref, facts }).symbol
       : PULL_SYMBOL[state];
-    // One that needs a fix but is not stuck has someone on it now; it turns stuck once they have been gone the live time, with no event.
-    const staleAt = jobOf({ number: row.number, state, facts }) && !stuckFix ? new Date(now.getTime() + LIVE_MINUTES * 60_000) : null;
+    // Someone is on it now: it turns stuck once they have been gone the live time, with no event. The tick looks again by then.
+    const view = views.get(row.number);
+    const staleAt = view && view.kind !== "fix" && !stuckFix ? new Date(now.getTime() + LIVE_MINUTES * 60_000) : null;
     return { number: row.number, isPull: true, state: stands.state, symbol, stuckFix, reasons: stands.reasons, staleAt };
   });
 }
@@ -153,11 +159,17 @@ export async function readyToMergeSaved(db: Db): Promise<number> {
 /** One stuck thing as the Roadmap counts it: a claim, or a pull request with the issues it closes. */
 export type StuckSaved = { kind: "claim"; number: number } | { kind: "pull"; number: number; closes: readonly number[] };
 
-/** Everything stuck now, from the saved rows: what stalls.ts `stuckNow` lists, without its words. */
-export async function stuckSaved(db: Db): Promise<StuckSaved[]> {
-  const { rows } = await db.query<{ number: number; is_pull: boolean; closes: number[] | null }>(
-    "select n.number, n.is_pull, i.closes from console.item_now n left join console.github_items i on i.number = n.number where n.stuck_fix is not null order by n.number",
+/**
+ * Everything stuck now, from the saved rows: what stalls.ts `stuckNow` lists, without its words. Null while any row could
+ * have turned stuck with the clock alone since it was written (its `stale_at` is set): who is on a red pull request is
+ * a live fact, so the reader works the list out itself then.
+ */
+export async function stuckSaved(db: Db): Promise<StuckSaved[] | null> {
+  const { rows } = await db.query<{ number: number; is_pull: boolean; closes: number[] | null; clock: boolean }>(
+    "select n.number, n.is_pull, i.closes, n.stale_at is not null as clock from console.item_now n left join console.github_items i on i.number = n.number " +
+      "where n.stuck_fix is not null or n.stale_at is not null order by n.number",
   );
+  if (rows.some((row) => row.clock)) return null;
   return rows.map((row) => (row.is_pull ? { kind: "pull", number: row.number, closes: row.closes ?? [] } : { kind: "claim", number: row.number }));
 }
 
@@ -168,20 +180,11 @@ const AT_ONCE: readonly Area[] = ["issues", "pulls", "stalls"];
 /** A change to these can move a row too (an agent turning up on a broken pull request), but comes with every tool call, so it is written at most this often. */
 const NOW_AND_THEN: readonly Area[] = ["agents", "plans"];
 const NOW_AND_THEN_MS = 5_000;
-/** Sidebars are written again after a change at most this often; a page read in between works its own out, and saves it. */
-const SIDEBARS_EVERY_MS = 2_000;
-/** A saved sidebar older than this is worked out again on read: its words move with the clock ("no call for 14 minutes"). */
-const SIDEBAR_FRESH_MS = 60_000;
 /** The tick: rows whose `stale_at` passed are written again, and every row at least every few ticks. */
 const TICK_MS = 60_000;
 const FULL_EVERY_TICKS = 5;
 
-/** What the sidebar is, as the saved state keeps it: JSON, with its one date. */
-export interface Revivable {
-  agents: readonly { until?: Date | string | null }[];
-}
-
-export interface SavedState<S extends Revivable> {
+export interface SavedState {
   /** Called from `onAnnounce` for every change. */
   heard(change: Change): void;
   /** Writes every row now. */
@@ -191,32 +194,20 @@ export interface SavedState<S extends Revivable> {
    * fail. A reader never waits for one on its way: working it out on read is no slower than waiting, so it does that instead.
    */
   settled(): Promise<boolean>;
-  /** `person`'s sidebar: the saved one when it is from after the newest change and not old, else worked out and saved. */
-  sidebar(person: Person): Promise<S>;
+  /** As `settled`, and no row waits on the clock (`stale_at` set): when the saved Stuck list can be read (`stuckSaved`). */
+  stuckSettled(): Promise<boolean>;
   /** Stops the tick and any write waiting to start. */
   stop(): void;
 }
 
-export function createSavedState<S extends Revivable>({
-  db,
-  now,
-  log,
-  people,
-  sidebarOf,
-}: {
-  db: Db;
-  now: () => Date;
-  log: (line: string) => void;
-  /** Everyone on the allowlist: whose sidebars are kept. */
-  people: () => readonly Person[];
-  /** Works one person's sidebar out (http/sidebar.ts `readSidebar`). */
-  sidebarOf: (person: Person, now: Date) => Promise<S>;
-}): SavedState<S> {
+export function createSavedState({ db, now, log }: { db: Db; now: () => Date; log: (line: string) => void }): SavedState {
   // Behind every write, outside the meter of the request that made the change: a page counts what it waited on, not this.
   const behind = <T>(work: () => Promise<T>) => detached(work);
   const failed = (what: string) => (error: unknown) => log(JSON.stringify({ event: "saved_state_failed", what, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
 
   let trusted = false;
+  // Whether the last refresh that landed left a row waiting on the clock.
+  let clock = true;
   // Changes heard that could move a row, and how many of them the last refresh that landed had seen.
   let owed = 0;
   let landed = -1;
@@ -230,6 +221,8 @@ export function createSavedState<S extends Revivable>({
     const through = owed;
     try {
       await refreshItems(db, now());
+      const { rows } = await db.query<{ waits: boolean }>("select exists (select 1 from console.item_now where stale_at is not null) as waits");
+      clock = rows[0]?.waits !== false;
       trusted = true;
       landed = through;
     } catch (error) {
@@ -268,52 +261,6 @@ export function createSavedState<S extends Revivable>({
     later.unref();
   };
 
-  // The sidebars: which change this process has heard, and whose saved row is from before it.
-  const boot = `${process.pid}.${Date.now().toString(36)}`;
-  let heardCount = 0;
-  const version = () => `${boot}:${heardCount}`;
-  let sidebarsLater: NodeJS.Timeout | undefined;
-  const keyOf = (person: Person) => `${person.githubId}:${person.owner}`;
-  /** What this process saved for each person, so a row it knows is behind is not read only to be thrown away. A restart knows none. */
-  const savedRows = new Map<string, { version: string; at: number; lapses: number | null }>();
-  /** The moment an agent's running symbol lapses (pages.ts `SidebarAgent.until`): the page draws itself again then, to show it. */
-  const lapsesAt = (body: S) => {
-    const times = body.agents.flatMap((agent) => (agent.until ? [new Date(agent.until).getTime()] : []));
-    return times.length ? Math.min(...times) : null;
-  };
-  const save = (person: Person, body: S, at: string) => {
-    const computed = now();
-    return behind(() =>
-      db.query(
-        "insert into console.sidebar_now (person_key, body, version, computed_at) values ($1, $2::jsonb, $3, $4) " +
-          "on conflict (person_key) do update set body = excluded.body, version = excluded.version, computed_at = excluded.computed_at",
-        [keyOf(person), JSON.stringify(body), at, computed],
-      ),
-    )
-      .then(() => void savedRows.set(keyOf(person), { version: at, at: computed.getTime(), lapses: lapsesAt(body) }))
-      .catch(failed("sidebar"));
-  };
-  const workOut = async (person: Person) => {
-    const at = version();
-    const body = await sidebarOf(person, now());
-    // Saved only when no change came while it was worked out; else the next read works it out again.
-    if (at === version()) void save(person, body, at);
-    return body;
-  };
-  const sidebarsSoon = () => {
-    if (sidebarsLater) return;
-    sidebarsLater = setTimeout(() => {
-      sidebarsLater = undefined;
-      void behind(async () => {
-        for (const person of people()) {
-          if (savedRows.get(keyOf(person))?.version === version()) continue;
-          await workOut(person);
-        }
-      }).catch(failed("sidebars"));
-    }, SIDEBARS_EVERY_MS);
-    sidebarsLater.unref();
-  };
-
   let ticks = 0;
   const tick = setInterval(() => {
     ticks += 1;
@@ -333,30 +280,13 @@ export function createSavedState<S extends Revivable>({
         owed += 1;
         runLater();
       }
-      // The sidebar's counts come from nearly everything (http/server.ts): all but the playbook and Health.
-      if (change.areas.some((area) => area !== "playbook" && area !== "health")) {
-        heardCount += 1;
-        sidebarsSoon();
-      }
     },
     refresh: runSoon,
     settled: () => Promise.resolve(trusted && landed === owed),
-    async sidebar(person) {
-      const at = version();
-      const moment = now().getTime();
-      const known = savedRows.get(keyOf(person));
-      // Read only a row this process saved after the newest change, not old, and not past a lapse; else worked out, with no query wasted.
-      if (known && known.version === at && moment - known.at < SIDEBAR_FRESH_MS && (known.lapses === null || known.lapses > moment)) {
-        const { rows } = await db.query<{ body: S; version: string }>("select body, version from console.sidebar_now where person_key = $1", [keyOf(person)]);
-        const row = rows[0];
-        if (row && row.version === at) return { ...row.body, agents: row.body.agents.map((agent) => (agent.until ? { ...agent, until: new Date(agent.until) } : agent)) };
-      }
-      return workOut(person);
-    },
+    stuckSettled: () => Promise.resolve(trusted && landed === owed && !clock),
     stop() {
       clearInterval(tick);
       clearTimeout(later);
-      clearTimeout(sidebarsLater);
     },
   };
 }

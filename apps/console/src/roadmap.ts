@@ -186,7 +186,7 @@ const pullOf = (record: PullRecord): Pull => {
 };
 
 /** What the Roadmap shows, read in one go. `all` lifts the caps on cards and quiet rows. */
-export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?: boolean; saved?: () => Promise<boolean> } = {}): Promise<Roadmap> {
+export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?: boolean; /** True when the saved Stuck list can be read (item-now.ts `stuckSettled`). */ saved?: () => Promise<boolean> } = {}): Promise<Roadmap> {
   const since = new Date(now.getTime() - ACTIVE_DAYS * DAY_MS);
   // Sessions and pull requests older than the sparkline are not read: what moved before then is in the closing dates.
   const reach = new Date(now.getTime() - SPARK_DAYS * DAY_MS);
@@ -216,9 +216,12 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     db.query<{ issue: number }>("select distinct issue from console.agent_starts where issue is not null and kind in ('plan', 'build') and outcome <> 'failed' and created_at > $1", [
       new Date(now.getTime() - LIVE_MINUTES * 60_000),
     ]),
-    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was
-    // worked out when it changed (item-now.ts), it is one read; until the saved rows can be trusted, it is worked out here.
-    saved ? saved().then((trusted): Promise<readonly StuckSaved[]> => (trusted ? stuckSaved(db) : stuckNow(db, now))) : stuckNow(db, now),
+    // The Stuck page reads the same list (timing.ts), so the tile, the chips and its rows cannot differ. Saved as it was worked
+    // out when it changed (item-now.ts), it is one read, used only when the saved rows can be trusted and none could have
+    // turned stuck with the clock alone since; otherwise it is worked out here, as the Stuck page does.
+    saved
+      ? saved().then(async (trusted): Promise<readonly StuckSaved[]> => (trusted ? ((await stuckSaved(db)) ?? stuckNow(db, now)) : stuckNow(db, now)))
+      : stuckNow(db, now),
   ]);
 
   const byNumber = new Map(rows.map((row) => [row.number, row]));

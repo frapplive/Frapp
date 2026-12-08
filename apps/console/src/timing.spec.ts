@@ -24,6 +24,7 @@ import {
   start,
   STRANGER,
   testDatabase,
+  textOf,
   type Running,
 } from "./testing/harness.js";
 import {
@@ -437,7 +438,7 @@ describe("what #7177 changed", () => {
   it("answers a second load from what is kept, and reads again once something it shows is announced", async () => {
     const live = createLive();
     const { browser, running } = await console_(OWNER, undefined, { keptMs: 60_000, savedState: true, live });
-    // The saved state's first refresh, worked out in full at boot, lands before anything is measured.
+    // A first load: the saved state's refresh at boot runs behind it, and its rows are read only once it has landed.
     await browser.get("/inbox");
     const counts: Record<string, { cold: number; warm: number }> = {};
     for (const path of Object.keys(WARM_MOST) as (keyof typeof WARM_MOST)[]) {
@@ -454,6 +455,39 @@ describe("what #7177 changed", () => {
     // eslint-disable-next-line turbo/no-undeclared-env-vars
     const table = process.env["QUERY_TABLE"];
     if (table) writeFileSync(`${table}.warm`, JSON.stringify(counts, null, 2) + "\n");
+    expect(running.logs.filter((line) => line.includes("saved_state_failed"))).toEqual([]);
+  });
+
+  it("drops an item page's kept reads when a change names it, and keeps them for one that names another", async () => {
+    const live = createLive();
+    const { browser } = await console_(OWNER, undefined, { keptMs: 60_000, live });
+    const queries = async () => timingOf(await browser.get("/issues/1")).queries;
+    await queries();
+    const warm = await queries();
+    // Health is an area neither the page nor its sidebar drops on: only the issue it names counts.
+    announce(live, ["health"], 2);
+    expect(await queries()).toBe(warm);
+    announce(live, ["health"], 1);
+    expect(await queries()).toBeGreaterThan(warm);
+  });
+
+  it("writes the saved state when a change is announced, so the Roadmap's Stuck tile follows a pull request going green", async () => {
+    const live = createLive();
+    const { browser, db, running } = await console_(OWNER, undefined, { savedState: true, live });
+    // A red pull request of the team's, with nobody on it: stuck.
+    await storeItems(db, [issue(40, { title: "Red", body: "Fixes #2", pull_request: {}, user: { login: OWNER.login } })], NOON);
+    await db.query(
+      "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable, mergeable_state, auto_merge, checks_total, checks_passed, checks_failed, checks_running, failed_checks, review, in_queue, item_updated_at, read_at) " +
+        "values (40, $1, 'claude/red', 'main', 1, 1, 1, true, 'unstable', false, 30, 29, 1, 0, '[\"lint\"]'::jsonb, 'none', false, $2, $2)",
+      ["a".repeat(40), NOON],
+    );
+    const stuck = async () => Number(/(\d+) Stuck/.exec(textOf(await (await browser.get("/roadmap")).text()))?.[1] ?? 0);
+    announce(live, ["pulls"]);
+    await expect.poll(stuck).toBe(1);
+    await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 40");
+    announce(live, ["pulls"]);
+    // Through the server's own wiring (onAnnounce): without it the saved rows would go on saying stuck.
+    await expect.poll(stuck).toBe(0);
     expect(running.logs.filter((line) => line.includes("saved_state_failed"))).toEqual([]);
   });
 });
