@@ -862,12 +862,13 @@ describe("the route GitHub posts to", () => {
     const github = fakeGithub([issue(5, minute(9))]);
     const live = createLive();
     // As main.ts wires it.
-    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items }) => announce(live, areasForCopy(items)) });
+    const copy = createGithubCopy({ db, app: github.app, now: () => NOON, log: () => {}, changed: ({ items, numbers }) => announce(live, areasForCopy(items), numbers ?? null) });
     running = await start({ db, copy: () => ({ webhookSecret: SECRET, copy, app: github.app }), live });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const issues = await listen(running.origin, browser, "/live?areas=issues");
     const pulls = await listen(running.origin, browser, "/live?areas=pulls");
+    const facts = await listen(running.origin, browser, "/live?facts=issues");
     const body = JSON.stringify({ action: "opened", issue: { number: 5 } });
     const sent = performance.now();
     expect((await post(running.origin, body, { "X-Hub-Signature-256": sign(body), "X-GitHub-Event": "issues", "X-GitHub-Delivery": "live-1" })).status).toBe(202);
@@ -876,6 +877,9 @@ describe("the route GitHub posts to", () => {
     expect((heard?.at ?? Infinity) - sent).toBeLessThan(2_000);
     // Stored before it was told: the row is there the moment the page hears.
     expect(await numbers(db)).toEqual([5]);
+    // A React page hears the item the delivery read again as well as its list, so a read of #5 alone is dropped too (#7186).
+    expect((await facts.next("changed"))?.data).toEqual({ facts: ["issues", "issue:5"] });
+    await facts.close();
     await pulls.drop();
     // A place in the merge queue changing reaches a page of pull requests.
     const queued = JSON.stringify({ action: "checks_requested", merge_group: { head_ref: "refs/heads/gh-readonly-queue/main/pr-5-abc" } });

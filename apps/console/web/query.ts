@@ -20,10 +20,10 @@ export const createClient = () =>
     },
   });
 
-/** A read as a query: its key, its fetch, and the live areas that make it stale (live.ts). */
+/** A read as a query: its key, its fetch, and the facts whose change makes it stale (live.ts). */
 export const queryOf = <T>(read: Read) =>
   queryOptions({
     queryKey: read.key,
     queryFn: ({ signal }) => getJson<T>(read.url, signal),
-    meta: { areas: read.areas },
+    meta: { facts: read.facts },
   });
