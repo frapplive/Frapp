@@ -1,0 +1,146 @@
+"use client";
+
+import { Sparkle } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { errorCopy, useFrappAiChoice } from "@repo/hooks";
+import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
+import { FRAPP_AI_COPY, joinNames } from "@repo/validation";
+import { PRIVACY_URL } from "../legal-links";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { Dialog } from "../ui/dialog";
+import { FOCUS_CLASS } from "../ui/focus";
+
+/**
+ * Meet Frapp Intelligence in the new app (R15Ask, "The first time"): the one
+ * place a member turns it on (`spec/behavior/ai.md` § Consent). Its words
+ * are the app's legal copy (`FRAPP_AI_COPY`), never the board's: what it
+ * does in three lines, one line naming the companies and saying Continue
+ * confirms you're 18 or older and turns it on, and the privacy policy.
+ * Continue is the main button; Not now is quiet. Closing it is not an
+ * answer: the next question asks again.
+ */
+function MeetDialog({
+  open,
+  onAnswered,
+  onDismiss,
+}: {
+  open: boolean;
+  /** The server has the answer: true for Continue. */
+  onAnswered: (on: boolean) => void;
+  /** Closed without answering: Escape or a click outside. */
+  onDismiss: () => void;
+}) {
+  const choice = useFrappAiChoice();
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<"on" | "off" | null>(null);
+  // Each opening starts clean: a save that failed last time isn't news now.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setError(null);
+  }
+
+  async function submit(on: boolean) {
+    if (pending !== null) return;
+    setError(null);
+    setPending(on ? "on" : "off");
+    try {
+      if (on) await choice.turnOn();
+      else await choice.notNow();
+      onAnswered(on);
+    } catch (failure) {
+      setError(errorCopy(failure, FRAPP_AI_COPY.saveFailed));
+    } finally {
+      setPending(null);
+    }
+  }
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && pending === null) onDismiss();
+      }}
+      title={FRAPP_AI_COPY.title}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            pending={pending === "off"}
+            onClick={() => void submit(false)}
+          >
+            {FRAPP_AI_COPY.notNow}
+          </Button>
+          <Button
+            variant="main"
+            pending={pending === "on"}
+            onClick={() => void submit(true)}
+          >
+            {FRAPP_AI_COPY.continue}
+          </Button>
+        </>
+      }
+    >
+      <div className="fr:flex fr:flex-col fr:gap-3.5">
+        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2.5 fr:p-0">
+          {FRAPP_AI_COPY.points.map((point) => (
+            <li
+              key={point.key}
+              className="fr:flex fr:items-start fr:gap-2.5 fr:text-label fr:text-text"
+            >
+              <Sparkle
+                aria-hidden="true"
+                className="fr:mt-0.5 fr:size-icon-small fr:shrink-0 fr:text-accent-text"
+              />
+              {point.text}
+            </li>
+          ))}
+        </ul>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {FRAPP_AI_COPY.disclosure(joinNames(choice.providers))}{" "}
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              "fr:rounded-chip fr:font-semibold fr:text-text fr:underline fr:underline-offset-2",
+              FOCUS_CLASS,
+            )}
+          >
+            {FRAPP_AI_COPY.privacyLink}
+          </a>
+        </p>
+        {error ? (
+          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+            {error}
+          </p>
+        ) : null}
+      </div>
+    </Dialog>
+  );
+}
+
+/**
+ * For Ask's field: `await ensureConsent()` before a question is sent, and
+ * render `consentDialog` once (`useAiConsentPrompt` holds the promise).
+ * The question is already in the thread, so the dialog opens over the
+ * words it is about (R15Ask). The server checks again on every question.
+ */
+export function useMeetGate(): {
+  ensureConsent: () => Promise<boolean>;
+  consentDialog: ReactNode;
+} {
+  const choice = useFrappAiChoice();
+  const { ensureConsent, asking, answer } = useAiConsentPrompt(
+    choice.readConsent,
+  );
+  const consentDialog = choice.consent ? (
+    <MeetDialog
+      open={asking}
+      onAnswered={answer}
+      onDismiss={() => answer(false)}
+    />
+  ) : null;
+  return { ensureConsent, consentDialog };
+}

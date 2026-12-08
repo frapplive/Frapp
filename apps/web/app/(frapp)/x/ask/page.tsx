@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/frapp/shell/placeholder-page";
+import { AskPage } from "@/frapp/ask/ask-page";
 import { shellPage } from "@/frapp/shell/pages";
 
 const PATH = "/ask";
@@ -7,9 +7,10 @@ const PATH = "/ask";
 export const metadata: Metadata = { title: shellPage(PATH).title };
 
 /**
- * Frapp Intelligence in the new Frapp, a placeholder until its stage builds it
- * (Stage 3, #6455). Served at `/ask` to an account previewing the new app.
+ * New, and Frapp Intelligence, in the new Frapp (3E4, #7365), served at
+ * `/ask` to an account previewing the new app. The conversation itself is
+ * held above every page by the shell's `AskHost`.
  */
 export default function NewFrappAskPage() {
-  return <PlaceholderPage path={PATH} />;
+  return <AskPage />;
 }

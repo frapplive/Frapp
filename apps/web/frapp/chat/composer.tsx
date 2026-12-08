@@ -57,6 +57,7 @@ import { filesFromClipboard } from "@/lib/chat/clipboard-files";
 import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
+import { growField } from "../ui/grow-field";
 import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { Menu, type MenuEntry } from "../ui/menu";
@@ -344,10 +345,7 @@ export function Composer({
 
   // Grows with its lines, up to its cap, then scrolls.
   useEffect(() => {
-    const node = field.current;
-    if (!node) return;
-    node.style.height = "auto";
-    node.style.height = `${node.scrollHeight}px`;
+    growField(field.current);
   }, [text]);
 
   const write = (next: string) => {

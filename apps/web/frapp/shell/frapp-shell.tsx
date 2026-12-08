@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { useChapterAccent } from "@repo/hooks";
 import { chapterAccentVars } from "@repo/chapter-theme/accent-vars";
+import { AskHost } from "../ask/ask-host";
 import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
@@ -35,7 +36,8 @@ import { WhatsNewHost } from "./whats-new-host";
  * for it. Nothing in the shell ever slides over a page.
  *
  * `ShellLive` keeps it live on every page: the counts, the bell, presence
- * and chat's outbox (#6450).
+ * and chat's outbox (#6450). `AskHost` holds Frapp Intelligence's one
+ * conversation above every page, so it outlives a visit to `/ask` (#7365).
  */
 export function FrappShell({ children }: { children: ReactNode }) {
   const accent = useChapterAccent();
@@ -45,7 +47,9 @@ export function FrappShell({ children }: { children: ReactNode }) {
     >
       <OpenChannelProvider>
         <ShellLive>
-          <ShellBody>{children}</ShellBody>
+          <AskHost>
+            <ShellBody>{children}</ShellBody>
+          </AskHost>
         </ShellLive>
       </OpenChannelProvider>
     </Window>

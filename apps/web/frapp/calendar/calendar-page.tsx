@@ -12,12 +12,16 @@ import {
 } from "@repo/hooks";
 import {
   EVENT_CREATE_PERMISSIONS,
-  ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   canAll,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import {
+  CHAT_PATH,
+  newIntentPath,
+  PLACE_PATHS,
+  shellPage,
+} from "../shell/pages";
 import { NewButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
@@ -33,7 +37,7 @@ const VIEWS = [
 ] as const satisfies readonly { value: CalendarViewKey; label: string }[];
 
 /** Today's form for a new event, until the new one is built (3A9, #7008). */
-const NEW_EVENT_PATH = `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1`;
+const NEW_EVENT_PATH = newIntentPath(PLACE_PATHS.calendar);
 
 /** `/events?day=2026-12-14`: that day in Schedule. */
 function dayPath(day: string): string {

@@ -319,6 +319,7 @@ const LAYOUT_SIZES = new Set([
   "notificationsTall",
   "search",
   "searchList",
+  "askColumn",
   "menu",
   "popover",
   "hoverWord",

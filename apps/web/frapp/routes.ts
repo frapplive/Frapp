@@ -9,8 +9,9 @@
 export const HOME_PATH = "/messages";
 
 /**
- * The pages a council's space serves (#5933): chat and Messages, New (which
- * in a council opens the council's home), the Directory, Settings, your own
+ * The pages a council's space serves (#5933): chat and Messages, New (in
+ * today's app a council's opens its home; the new tree's draws New without
+ * Frapp Intelligence until a council's home is built), the Directory, Settings, your own
  * profile and What's new. Every other page reads a chapter route the API
  * refuses a council. The current app's list is `COUNCIL_ROUTES`
  * (`components/layout/council-route-gate.tsx`), at its own addresses; a
