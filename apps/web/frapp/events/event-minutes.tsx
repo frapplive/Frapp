@@ -1,0 +1,57 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
+import {
+  MINUTES_PAGE_COPY,
+  WEB_ADDRESS_PARAMS,
+  minutesTabAddressValue,
+  minutesTabFromAddress,
+} from "@repo/validation";
+import { pushAddress, replaceAddress } from "@/lib/address/address";
+import { ErrorCard } from "../ui/states";
+import { MinutesTabs } from "./minutes-tabs";
+
+const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
+const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
+
+/**
+ * The minutes' place on an event's page: one slot under the live card and
+ * above the excuses, so each step of 3B adds its state here and the page
+ * itself changes by a line (#7280, agreed with #7281).
+ *
+ * Posted minutes draw their tabs (3B2); the tab is held in the address
+ * (`&tab=notes`, replaced as it moves) so Back and a shared link keep it,
+ * and a Notes row pushes its part (`&part=announcements`), which
+ * `events-place.tsx` opens on its own page (3B4). Every other state of the
+ * minutes (none yet, a draft, being written) draws nothing here until 3B5
+ * (#7281) gives it its row.
+ */
+export function EventMinutes({ minutes }: { minutes: EventMinutesData }) {
+  const params = useSearchParams();
+  if (minutes.status === "error") {
+    return (
+      <ErrorCard
+        title={MINUTES_PAGE_COPY.cantLoad}
+        error={minutes.error}
+        retrying={minutes.retrying}
+        onRetry={minutes.retry}
+      />
+    );
+  }
+  if (minutes.status !== "posted") return null;
+  const tab = minutesTabFromAddress(params.get(TAB_PARAM), minutes.tabs);
+  if (!tab) return null;
+  return (
+    <MinutesTabs
+      minutes={minutes}
+      tab={tab}
+      onTab={(next) =>
+        replaceAddress({
+          [TAB_PARAM]: minutesTabAddressValue(next, minutes.tabs),
+        })
+      }
+      onOpenPart={(part) => pushAddress({ [PART_PARAM]: part })}
+    />
+  );
+}

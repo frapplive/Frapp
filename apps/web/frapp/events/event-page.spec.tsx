@@ -28,6 +28,12 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/address/address", () => ({
   replaceAddress: state.replace,
+  pushAddress: state.push,
+  closeAddress: state.push,
+}));
+// Minutes are `event-minutes.spec.tsx`'s; these events have none.
+vi.mock("@repo/hooks/event-minutes", () => ({
+  useEventMinutes: () => ({ status: "none" }),
 }));
 vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/event-page")>()),

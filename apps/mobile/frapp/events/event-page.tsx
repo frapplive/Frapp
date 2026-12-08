@@ -1,11 +1,22 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
+import {
+  useEventMinutes,
+  type EventMinutes as EventMinutesData,
+} from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
   type EventPage as EventPageData,
 } from "@repo/hooks/event-page";
-import { EVENT_PAGE_COPY, eventTypeColorKeyOrNull } from "@repo/validation";
+import {
+  EVENT_PAGE_COPY,
+  MINUTES_PAGE_COPY,
+  eventTypeColorKeyOrNull,
+  type MinutesPart,
+} from "@repo/validation";
+import { minutesPartPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
@@ -18,6 +29,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
@@ -33,8 +45,10 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Pushed at `/x/event?id=<id>` (`eventPath`). `askOnOpen` (a link's
  * `excuse=1`) opens Ask to be excused once, when it can be asked.
  *
- * Take attendance comes with 3A7 (#7006); the minutes tabs are 3B's. Edit
- * comes with the new event form (3A9): the phone draws none until then.
+ * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
+ * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
+ * for whoever may edit them, as web's. Edit comes with the new event form
+ * (3A9): the phone draws none until then.
  */
 export function EventScreen({
   eventId,
@@ -43,7 +57,9 @@ export function EventScreen({
   eventId: string;
   askOnOpen?: boolean;
 }) {
+  const router = useRouter();
   const page = useEventPage(eventId);
+  const minutes = useEventMinutes(eventId);
   const [asking, setAsking] = useState(false);
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
@@ -66,11 +82,35 @@ export function EventScreen({
           lead="back"
           backTo={EVENT_PAGE_WORDS.back}
           thing={page.status === "ready" ? page.event.name : undefined}
+          more={
+            page.status === "ready" &&
+            minutes.status === "posted" &&
+            minutes.canEdit
+              ? [
+                  {
+                    label: MINUTES_PAGE_COPY.editMinutes,
+                    icon: "edit",
+                    // Today's minutes screen until 3B6 (#7288) builds the
+                    // new editor.
+                    onSelect: () =>
+                      router.push({
+                        pathname: "/minutes-details",
+                        params: { id: minutes.meeting.id },
+                      }),
+                  },
+                ]
+              : undefined
+          }
         />
       }
     >
       <View style={styles.body}>
-        <EventScreenBody page={page} onAsk={() => setAsking(true)} />
+        <EventScreenBody
+          page={page}
+          minutes={minutes}
+          onAsk={() => setAsking(true)}
+          onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
+        />
       </View>
       {page.status === "ready" ? (
         <AskExcuseSheet
@@ -87,10 +127,14 @@ export function EventScreen({
 
 function EventScreenBody({
   page,
+  minutes,
   onAsk,
+  onOpenPart,
 }: {
   page: EventPageData;
+  minutes: EventMinutesData;
   onAsk: () => void;
+  onOpenPart: (part: MinutesPart) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -118,8 +162,12 @@ function EventScreenBody({
     default:
       return (
         <>
-          <EventHead page={page} />
+          <EventHead
+            page={page}
+            posted={minutes.status === "posted" ? minutes.postedLine : null}
+          />
           {page.live ? <LiveCard live={page.live} /> : null}
+          <EventMinutes minutes={minutes} onOpenPart={onOpenPart} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
@@ -134,9 +182,13 @@ function EventScreenBody({
   }
 }
 
-/** The type and Required, the name, when, and the quiet line (R3Phones). */
-function EventHead({ page }: { page: Ready }) {
+/**
+ * The type and Required, the name, when, and the quiet line (R3Phones), led
+ * by who posted the minutes once they are (R7Phones 2).
+ */
+function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
+  const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <View style={[styles.inset, styles.head]}>
       {page.type || page.required ? (
@@ -154,7 +206,7 @@ function EventHead({ page }: { page: Ready }) {
         {page.event.name}
       </Text>
       {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
-      {page.meta ? <Text style={styles.meta}>{page.meta}</Text> : null}
+      {meta ? <Text style={styles.meta}>{meta}</Text> : null}
     </View>
   );
 }

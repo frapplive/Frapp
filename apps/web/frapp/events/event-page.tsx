@@ -2,6 +2,11 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { Pencil } from "lucide-react";
+import {
+  useEventMinutes,
+  type EventMinutes as EventMinutesData,
+} from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
   useEventPage,
@@ -10,6 +15,7 @@ import {
 import {
   EVENT_PAGE_COPY,
   eventWebHref,
+  MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { replaceAddress } from "@/lib/address/address";
@@ -27,6 +33,7 @@ import {
   SkeletonRow,
 } from "../ui/states";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
+import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
@@ -42,6 +49,14 @@ function openEditor(eventId: string) {
   );
 }
 
+/**
+ * Today's minutes page (`/meetings/<id>`) until 3B6 (#7288) builds the new
+ * editor. A full load: it is the other app's page.
+ */
+function openMinutesEditor(meetingId: string) {
+  window.location.assign(`/meetings/${encodeURIComponent(meetingId)}`);
+}
+
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
 /**
@@ -52,14 +67,17 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * its people. What it says, and for whom, is `useEventPage`
  * (`@repo/hooks/event-page`), which the phone's screen reads too.
  *
- * Take attendance comes with 3A7 (#7006); the minutes tabs on a past
- * meeting are 3B's (#7280, #7286). Edit opens today's editor (`?edit=1`
- * stays on today's page) until 3A9 builds the new form.
+ * Take attendance comes with 3A7 (#7006). Posted minutes add their tabs
+ * under the head (`event-minutes.tsx`, #7280), and "Edit minutes" to the ⋯
+ * for whoever may edit them (R15: the event's Edit stays the event's). Edit
+ * opens today's editor (`?edit=1` stays on today's page) until 3A9 builds
+ * the new form.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const page = useEventPage(eventId);
+  const minutes = useEventMinutes(eventId);
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [asking, setAsking] = useState(false);
@@ -97,10 +115,27 @@ export function EventPage({ eventId }: { eventId: string }) {
             </Button>
           ) : undefined
         }
+        more={
+          page.status === "ready" &&
+          minutes.status === "posted" &&
+          minutes.canEdit
+            ? [
+                {
+                  label: MINUTES_PAGE_COPY.editMinutes,
+                  icon: <Pencil />,
+                  onSelect: () => openMinutesEditor(minutes.meeting.id),
+                },
+              ]
+            : undefined
+        }
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
       <PaneBody>
-        <EventPageBody page={page} onAsk={() => setAsking(true)} />
+        <EventPageBody
+          page={page}
+          minutes={minutes}
+          onAsk={() => setAsking(true)}
+        />
       </PaneBody>
       {page.status === "ready" ? (
         <AskExcuseDialog
@@ -117,9 +152,11 @@ export function EventPage({ eventId }: { eventId: string }) {
 
 function EventPageBody({
   page,
+  minutes,
   onAsk,
 }: {
   page: EventPageData;
+  minutes: EventMinutesData;
   onAsk: () => void;
 }) {
   switch (page.status) {
@@ -139,8 +176,12 @@ function EventPageBody({
     default:
       return (
         <>
-          <EventHead page={page} />
+          <EventHead
+            page={page}
+            posted={minutes.status === "posted" ? minutes.postedLine : null}
+          />
           {page.live ? <LiveCard live={page.live} /> : null}
+          <EventMinutes minutes={minutes} />
           {page.excuses && page.excuses.rows.length > 0 ? (
             <EventExcuses eventId={page.event.id} excuses={page.excuses} />
           ) : null}
@@ -156,11 +197,13 @@ function EventPageBody({
 }
 
 /**
- * The type and Required, the name, when, and the quiet line (R3Event). The
- * name is the header's `h1` too, read aloud there, so here it is drawn only.
+ * The type and Required, the name, when, and the quiet line (R3Event), led
+ * by who posted the minutes once they are (R7Meeting). The name is the
+ * header's `h1` too, read aloud there, so here it is drawn only.
  */
-function EventHead({ page }: { page: Ready }) {
+function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
   const color = eventColorOf(page.type?.color ?? null);
+  const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       {page.type || page.required ? (
@@ -182,8 +225,8 @@ function EventHead({ page }: { page: Ready }) {
           {page.when}
         </p>
       ) : null}
-      {page.meta ? (
-        <p className="fr:m-0 fr:text-label fr:text-text-muted">{page.meta}</p>
+      {meta ? (
+        <p className="fr:m-0 fr:text-label fr:text-text-muted">{meta}</p>
       ) : null}
     </div>
   );

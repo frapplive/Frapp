@@ -49,6 +49,10 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     hours: "hours",
     excuse: "excuse",
+    // A posted meeting's tab (`&tab=notes`) and a part of its minutes open
+    // on its own page (`&part=transcript`), #7280 and #7287.
+    tab: "tab",
+    part: "part",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {

@@ -94,6 +94,8 @@ export const SHELL_PATHS = {
   channelPinned: "/x/channel-pinned",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/x/event",
+  /** A part of an event's minutes, pushed over it (#7287): `minutesPartPath`. */
+  minutesPart: "/x/minutes-part",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -179,6 +181,18 @@ export function eventPath(
 ): string {
   const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
   return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
+}
+
+/** The minutes part screen's name for which part, beside the event's `id`. */
+export const MINUTES_PART_PARAM = "part";
+
+/**
+ * The path of one part of an event's posted minutes,
+ * `/x/minutes-part?id=<event>&part=<part>` (#7287): Announcements,
+ * Discussion, the transcript, pushed from its Notes row.
+ */
+export function minutesPartPath(eventId: string, part: string): string {
+  return `${SHELL_PATHS.minutesPart}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}&${MINUTES_PART_PARAM}=${encodeURIComponent(part)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */
