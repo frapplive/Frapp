@@ -31,24 +31,13 @@ import {
   type Section,
   type WorkState,
 } from "../work.js";
-import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_WORD, START_WORD, STATE_WORD, type FixJob } from "../facts.js";
+import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
 import type { FixView } from "../fixes.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
-const STATE_SYMBOL: Record<WorkState, Symbol> = {
-  in_review: "wt",
-  // Held, not necessarily being worked on this minute: a still mark, never the spinner (#6950).
-  in_progress: "hand",
-  backlog: "idle",
-  triage: "dr",
-  parked: "off",
-  done: "ok",
-  dropped: "off",
-};
-const PULL_SYMBOL: Record<PullState, Symbol> = { open: "wt", draft: "dr", merged: "mg", closed: "off" };
 
 export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
   linked.isPull ? PULL_SYMBOL[linked.state as PullState] : STATE_SYMBOL[linked.state as WorkState];
