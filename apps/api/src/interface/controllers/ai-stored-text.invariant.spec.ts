@@ -489,7 +489,8 @@ function build(model: ILanguageModel, captured: Captured) {
   return new AskController(
     ask,
     // The request lane is never reached: these asks do not send `actions`.
-    new AskConversationService(ask, {} as never),
+    // Nor is History: these asks do not send `save_history`.
+    new AskConversationService(ask, {} as never, {} as never),
     diagnostics,
     // The opening suggestions call no model and store nothing.
     {} as never,

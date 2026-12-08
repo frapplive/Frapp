@@ -9,15 +9,14 @@
  * `GET /v1/members` takes no filter params.
  */
 import type { ChapterRole } from "@repo/hooks/chapter-roles";
-import { matchesRoleFilter } from "@repo/hooks/member-assignments";
 import {
-  matchesPhoneReachFilter,
-  type PhoneReach,
-  type PhoneReachFilter,
-} from "@repo/validation";
-import { num, str } from "../more/narrow";
+  filterDirectoryMembers,
+  type DirectoryStatus,
+} from "@repo/hooks/directory-list";
+import { type PhoneReach, type PhoneReachFilter } from "@repo/validation";
+import { num } from "../more/narrow";
 
-export type ActivesStatus = "active" | "pending";
+export type ActivesStatus = DirectoryStatus;
 
 export interface ActivesFilter {
   /** A role id, or `NO_BASE_ROLE_FILTER` for members holding no base role. */
@@ -114,7 +113,11 @@ export function effectiveActivesFilter(
   };
 }
 
-/** The actives that pass every set filter. */
+/**
+ * The actives that pass every set filter, by the Directory's one rule
+ * (`filterDirectoryMembers` in `@repo/hooks/directory-list`, #6454), which
+ * web's Directory applies too.
+ */
 export function filterActives(
   actives: readonly Record<string, unknown>[],
   filter: ActivesFilter,
@@ -125,40 +128,17 @@ export function filterActives(
   /** The chapter's roles, for the No base role pick (#5802). */
   chapterRoles: readonly Pick<ChapterRole, "id" | "system_key">[] = [],
 ): Record<string, unknown>[] {
-  return actives.filter((row) => {
-    if (filter.groupId !== null) {
-      const userId = str(row, "user_id");
-      if (!userId || !groupMemberIds?.has(userId)) return false;
-    }
-    if (filter.phoneReach !== null) {
-      const userId = str(row, "user_id");
-      const reach = userId ? reachByUserId?.get(userId) : undefined;
-      if (!matchesPhoneReachFilter(reach, filter.phoneReach)) return false;
-    }
-    if (filter.roleId !== null) {
-      const roleIds = Array.isArray(row.role_ids)
-        ? row.role_ids.filter((id): id is string => typeof id === "string")
-        : [];
-      if (!matchesRoleFilter(chapterRoles, roleIds, filter.roleId)) {
-        return false;
-      }
-    }
-    if (
-      filter.graduationYear !== null &&
-      num(row, "graduation_year") !== filter.graduationYear
-    ) {
-      return false;
-    }
-    if (
-      filter.pledgeClassId !== null &&
-      str(row, "pledge_class_id") !== filter.pledgeClassId
-    ) {
-      return false;
-    }
-    if (filter.status !== null) {
-      const onboarded = row.has_completed_onboarding === true;
-      if (filter.status === "active" ? !onboarded : onboarded) return false;
-    }
-    return true;
-  });
+  return filterDirectoryMembers(
+    actives,
+    {
+      roleId: filter.roleId,
+      graduationYear: filter.graduationYear,
+      pledgeClassId: filter.pledgeClassId,
+      status: filter.status,
+      phoneReach: filter.phoneReach,
+      majorMemberIds:
+        filter.groupId !== null ? (groupMemberIds ?? new Set()) : null,
+    },
+    { chapterRoles, reachOf: (userId) => reachByUserId?.get(userId) },
+  );
 }

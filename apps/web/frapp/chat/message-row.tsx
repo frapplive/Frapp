@@ -55,6 +55,13 @@ export type { RowKit } from "./row-kit";
 
 const ROW_CLASS =
   "fr:group fr:relative fr:-mx-2.5 fr:flex fr:gap-3.5 fr:rounded-control fr:px-2.5";
+/**
+ * The first row of a run: its space above and its padding, and its face's
+ * drop. The conversation's loading skeleton draws its shapes with them, so
+ * the rows land where the shapes were (`conversation-skeleton.tsx`).
+ */
+export const RUN_START_ROW_CLASS = "fr:mt-2 fr:gap-3.5 fr:py-1.5";
+export const RUN_START_FACE_CLASS = "fr:mt-0.5";
 /** A row that pings the viewer (R6Chat): the chapter's colour, and a bar. */
 const MENTION_ROW_CLASS =
   "fr:border-l-2 fr:border-accent-primary fr:bg-accent-subtle-bg";
@@ -150,7 +157,7 @@ function SentMessage({
       data-message-id={message.id}
       className={cn(
         ROW_CLASS,
-        startsRun ? "fr:mt-2 fr:py-1.5" : "fr:py-0.5",
+        startsRun ? RUN_START_ROW_CLASS : "fr:py-0.5",
         mentionsViewer
           ? MENTION_ROW_CLASS
           : lit
@@ -166,7 +173,7 @@ function SentMessage({
           src={author.src}
           tint={author.tint}
           size="large"
-          className="fr:mt-0.5"
+          className={RUN_START_FACE_CLASS}
         />
       ) : (
         <span className="fr:w-face-large fr:shrink-0" />

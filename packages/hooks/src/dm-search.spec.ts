@@ -6,6 +6,7 @@ import {
   NEW_MESSAGE_MAX_PEOPLE,
   newGroupFailedBody,
   newMessageButton,
+  memberTitle,
   messageableMembers,
   normalizeDmSearchText,
   searchDirectMessages,
@@ -346,5 +347,30 @@ describe("searchNewMessage (#6450)", () => {
   it("matches no conversation by its members until the viewer is known", () => {
     const result = find("", ["paul"], null);
     expect(result.exact).toBeNull();
+  });
+});
+
+describe("memberTitle (#7220)", () => {
+  it("is the roster's title, and null for none, a blank one or a roster from before the field", () => {
+    expect(
+      memberTitle({ user_id: "a", display_name: "A", title: "Events Chair" }),
+    ).toBe("Events Chair");
+    expect(
+      memberTitle({ user_id: "a", display_name: "A", title: null }),
+    ).toBeNull();
+    expect(
+      memberTitle({ user_id: "a", display_name: "A", title: "  " }),
+    ).toBeNull();
+    expect(memberTitle({ user_id: "a", display_name: "A" })).toBeNull();
+  });
+
+  it("is carried through who may be messaged", () => {
+    const [member] = messageableMembers({
+      roster: [{ user_id: "a", display_name: "A", title: "Treasurer" }],
+      viewerId: "me",
+      blockedIds: new Set(),
+      blockListReady: true,
+    });
+    expect(memberTitle(member!)).toBe("Treasurer");
   });
 });

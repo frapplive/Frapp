@@ -8,7 +8,6 @@ import {
   groupsOfKind,
   useGroups,
   useLeaderboard,
-  matchesRoleFilter,
   NO_BASE_ROLE_FILTER,
   NO_BASE_ROLE_LABEL,
   useMemberDisplayNames,
@@ -17,7 +16,6 @@ import {
   useMembers,
   useMyPermissions,
   usePledgeClasses,
-  fraternalOrderComparator,
   usesFraternalOrder,
   useRoleTiers,
   useRoles,
@@ -50,6 +48,17 @@ import { useIsNarrow } from "@/lib/use-is-narrow";
 import { FilterChip } from "@/components/shared/filter-chip";
 import { type FilterRow } from "@repo/hooks/filter-rows";
 import { directoryFilterRows } from "@repo/hooks/directory-filter-rows";
+import {
+  DIRECTORY_BASE_SORT_OPTIONS,
+  DIRECTORY_DEFAULT_SORT,
+  DIRECTORY_ORDER_SORT,
+  DIRECTORY_POINTS_SORT_OPTIONS,
+  DIRECTORY_SERVICE_SORT_OPTIONS,
+  directorySortComparator,
+  filterDirectoryMembers,
+  parseDirectorySort,
+  type DirectorySortValue,
+} from "@repo/hooks/directory-list";
 import { ActiveFilterChips, FilterMenu } from "@/components/shared/filter-menu";
 import { Badge } from "@/components/ui/badge";
 import { STANDINGS_SORT_PARAM } from "@/lib/standing/standing-doors";
@@ -105,7 +114,6 @@ import {
   isBaseRole,
   tierPositionsOf,
   directoryNoSearchMatches,
-  matchesPhoneReachFilter,
   permissionsNotGivable,
   PHONE_REACH_FILTER_OPTIONS,
   PHONE_REACH_LABEL,
@@ -137,78 +145,30 @@ import {
 
 const PAGE_SIZE = 25;
 
-type SortKey = "name" | "role" | "points" | "service" | "order";
-type SortDir = "asc" | "desc";
+/*
+  Sorting is one control rather than four sortable column headers: every
+  reachable (key, direction) pair is an option on the sort chip that sits with
+  the filters, because the board's flat list rows (`4a`) have no header row to
+  hang a sortable column on. "Newest first" and "Oldest first" are gone
+  (#3939); the fraternal-order sort takes their place for a chapter that keeps
+  pledge classes or order numbers, under the chapter's own word. Standings are
+  sorts (#5950), each offered only while its module is on.
 
-/**
- * Sorting, as one control rather than four sortable column headers.
- *
- * The table this list replaces carried a `SortableHead` button in each of four
- * `<th>`s, which is the densest place to put sorting *in a table* and has no
- * home at all in a flat list — the board's list rows (`4a`) have no header row
- * to hang one on, and `1f` pin 2 gives a route one toolbar row holding "filter
- * menu, view toggle, primary action". So every reachable (key, direction)
- * pair becomes an option on one sort chip that sits with the filters, and no
- * direction state has to be inferred from a second click on the same header.
- *
- * Each pair is listed rather than the keys plus a direction toggle: the
- * toggle would be one more control in the row, and "Role Z to A" is cheaper
- * to read than an arrow glyph whose meaning depends on which column is active.
- * The fraternal-order sort is the exception, with one direction on purpose
- * (`ORDER_SORT`).
- *
- * "Newest first" and "Oldest first" are gone (#3939). They sorted on when a
- * membership row was created, which is when someone joined the chapter in
- * Frapp and not when they joined the chapter. The fraternal-order sort takes
- * their place for a chapter that keeps pledge classes or order numbers; it is
- * added in the component, because its label is the chapter's own word.
- *
- * **Standings are sorts** (#5950). "Most points", "Fewest points" and "Most
- * service hours" rank the chapter over a period, this semester unless another
- * is picked in the same menu, and each row then leads with its place. They
- * are the leaderboards the Points and Service hours pages drew, on the list
- * of members that was already here: standing is a fact about a person, read
- * on the person. Each is offered only while its module is on.
- */
-const BASE_SORT_OPTIONS = [
-  { value: "name:asc", label: "Name A to Z" },
-  { value: "name:desc", label: "Name Z to A" },
-  { value: "role:asc", label: "Role A to Z" },
-  { value: "role:desc", label: "Role Z to A" },
-] as const;
-const POINTS_SORT_OPTIONS = [
-  { value: "points:desc", label: "Most points" },
-  { value: "points:asc", label: "Fewest points" },
-] as const;
-const SERVICE_SORT_OPTIONS = [
-  { value: "service:desc", label: "Most service hours" },
-] as const;
-
-/**
- * The fraternal-order sort: oldest class first, then order number, then name
- * (`spec/behavior/members.md` § Pledge class and order number). One direction
- * only, because the order is a ranking the chapter keeps, not a column.
- */
-const ORDER_SORT = "order:asc";
-
-type SortValue =
-  | (typeof BASE_SORT_OPTIONS)[number]["value"]
-  | (typeof POINTS_SORT_OPTIONS)[number]["value"]
-  | (typeof SERVICE_SORT_OPTIONS)[number]["value"]
-  | typeof ORDER_SORT;
+  The options and the comparator are the Directory's one rule
+  (`@repo/hooks/directory-list`, #6454), shared with the new tree.
+*/
+const BASE_SORT_OPTIONS = DIRECTORY_BASE_SORT_OPTIONS;
+const POINTS_SORT_OPTIONS = DIRECTORY_POINTS_SORT_OPTIONS;
+const SERVICE_SORT_OPTIONS = DIRECTORY_SERVICE_SORT_OPTIONS;
+const ORDER_SORT = DIRECTORY_ORDER_SORT;
+const DEFAULT_SORT = DIRECTORY_DEFAULT_SORT;
+type SortValue = DirectorySortValue;
 
 /** `/members?sort=points` (or `service`) opens on that standing. */
 const SORT_FROM_PARAM: Readonly<Record<string, SortValue>> = {
   points: "points:desc",
   service: "service:desc",
 };
-
-const DEFAULT_SORT: SortValue = "name:asc";
-
-function parseSort(value: SortValue): { key: SortKey; dir: SortDir } {
-  const [key, dir] = value.split(":");
-  return { key: key as SortKey, dir: dir as SortDir };
-}
 
 function memberId(member: MemberProfile): string {
   return String(member.id ?? member.user_id ?? "");
@@ -632,7 +592,7 @@ export function MembersDirectory() {
   const effectiveSort: SortValue = sortOptions.some((o) => o.value === sort)
     ? sort
     : DEFAULT_SORT;
-  const { key: sortKey, dir: sortDir } = parseSort(effectiveSort);
+  const { key: sortKey } = parseDirectorySort(effectiveSort);
   // Under a standings sort the rows carry a place and the period's total.
   const standingsMetric: StandingsMetric | null =
     sortKey === "points" || sortKey === "service" ? sortKey : null;
@@ -736,117 +696,63 @@ export function MembersDirectory() {
     return top.name;
   };
 
-  const filteredMembers = useMemo(() => {
-    return members.filter((member) => {
-      if (!matchesRoleFilter(allRoles, member.role_ids, effectiveRoleFilter)) {
-        return false;
-      }
-      if (
-        majorMemberIds !== null &&
-        !(
-          typeof member.user_id === "string" &&
-          majorMemberIds.has(member.user_id)
-        )
-      ) {
-        return false;
-      }
-      if (
-        effectiveCohortFilter !== null &&
-        String(member.graduation_year ?? "") !== effectiveCohortFilter
-      ) {
-        return false;
-      }
-      if (
-        effectiveClassFilter !== null &&
-        member.pledge_class_id !== effectiveClassFilter
-      ) {
-        return false;
-      }
-      if (statusFilter === "active" && !member.has_completed_onboarding)
-        return false;
-      if (statusFilter === "pending" && member.has_completed_onboarding)
-        return false;
-      if (
-        !matchesPhoneReachFilter(
-          phoneReachOfMember(member),
-          effectivePhoneReachFilter,
-        )
-      )
-        return false;
-      return true;
-    });
-    // `phoneReachOfMember` reads `phoneReach`, which is listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    members,
-    allRoles,
-    effectiveRoleFilter,
-    majorMemberIds,
-    effectiveCohortFilter,
-    effectiveClassFilter,
-    statusFilter,
-    effectivePhoneReachFilter,
-    phoneReach,
-  ]);
+  const filteredMembers = useMemo(
+    () =>
+      filterDirectoryMembers(
+        members,
+        {
+          roleId: effectiveRoleFilter,
+          graduationYear:
+            effectiveCohortFilter !== null
+              ? Number(effectiveCohortFilter)
+              : null,
+          pledgeClassId: effectiveClassFilter,
+          status: statusFilter,
+          phoneReach: effectivePhoneReachFilter,
+          majorMemberIds,
+        },
+        {
+          chapterRoles: allRoles,
+          reachOf: (userId) => phoneReach?.byUserId.get(userId),
+        },
+      ),
+    [
+      members,
+      allRoles,
+      effectiveRoleFilter,
+      majorMemberIds,
+      effectiveCohortFilter,
+      effectiveClassFilter,
+      statusFilter,
+      effectivePhoneReachFilter,
+      phoneReach,
+    ],
+  );
 
-  const sortedMembers = useMemo(() => {
-    const factor = sortDir === "asc" ? 1 : -1;
-    const byFraternalOrder = fraternalOrderComparator(pledgeClasses);
-    return [...filteredMembers].sort((a, b) => {
-      switch (sortKey) {
-        case "points":
-        case "service": {
-          // A member at 0 or less has no place (`rankOf`) and lists after
-          // the ranked ones in both directions, as roleless members do under
-          // Role, so Fewest points opens on the lowest place, not on rows
-          // without one. Ties fall back to the name.
-          const totalA = standingTotalOf(a);
-          const totalB = standingTotalOf(b);
-          const placedA = totalA > 0;
-          if (placedA !== totalB > 0) return placedA ? -1 : 1;
-          return (
-            (totalA - totalB) * factor ||
-            displayNameOf(a).localeCompare(displayNameOf(b))
-          );
-        }
-        case "order":
-          return byFraternalOrder(a, b);
-        case "role": {
-          /*
-            Members with no role sort last in BOTH directions, which takes a
-            branch ahead of the `* factor` rather than a sentinel inside it.
-            A sentinel is still compared and then flipped, so it only mirrors
-            the empty string it replaces: "\uffff" lands roleless members last
-            ascending and *first* descending, so "Role Z to A" would stack every
-            member holding no office above every named one, on page 1 of a
-            25-row pager. The direction toggle orders the named roles; a reader
-            flipping it does not expect the roleless block to move at all.
-          */
-          const roleA = primaryRoleName(a);
-          const roleB = primaryRoleName(b);
-          if (!roleA && !roleB) return 0;
-          if (!roleA) return 1;
-          if (!roleB) return -1;
-          return roleA.localeCompare(roleB) * factor;
-        }
-        case "name":
-        default:
-          return displayNameOf(a).localeCompare(displayNameOf(b)) * factor;
-      }
-    });
+  // The comparator reads `standingTotalOf` and `primaryRoleName`, whose
+  // inputs are listed.
+  const sortedMembers = useMemo(
+    () =>
+      [...filteredMembers].sort(
+        directorySortComparator<MemberProfile>(effectiveSort, {
+          nameOf: displayNameOf,
+          roleNameOf: primaryRoleName,
+          totalOf: standingTotalOf,
+          classes: pledgeClasses,
+        }),
+      ),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    filteredMembers,
-    sortKey,
-    sortDir,
-    standings.totalOf,
-    pointsByUserId,
-    roleNameById,
-    allRoles,
-    tierPositions,
-    rankReady,
-    pledgeClasses,
-  ]);
+    [
+      filteredMembers,
+      effectiveSort,
+      standings.totalOf,
+      roleNameById,
+      allRoles,
+      tierPositions,
+      rankReady,
+      pledgeClasses,
+    ],
+  );
 
   const pageCount = Math.max(1, Math.ceil(sortedMembers.length / PAGE_SIZE));
   const currentPage = Math.min(page, pageCount);

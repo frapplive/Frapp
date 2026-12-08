@@ -455,6 +455,32 @@ export const CONVERSATION_MENU_WORDS = {
   leaveFailed: "Couldn't leave the conversation. Try again.",
   /** Opening a hidden conversation again brings it back to the list. */
   reopenFailed: "Couldn't open the conversation. Try again.",
+  /**
+   * A group's first row (R15Messages, "A group conversation"; #7220), as
+   * iMessage's and WhatsApp's group info open with the group's name. Any
+   * member may; the dialog says everyone sees it.
+   */
+  name: "Name the conversation",
+  nameTitle: "Name the conversation",
+  nameLine: "Everyone in the conversation sees the name.",
+  nameField: "Name",
+  namePlaceholder: "Add a name",
+  /** Saving after a refusal or with nothing changed stays the same word. */
+  nameSave: "Save",
+  /** Clears it: the conversation goes back to being named for its people. */
+  nameRemove: "Remove name",
+  /** Why Save is greyed: nothing new typed yet. */
+  nameNeeded: "Type a new name first.",
+  /** Over 100 characters, under the field. */
+  nameTooLong: "Use 100 characters or fewer.",
+  /** A name the server keeps for itself (`group-dm-` and digits). */
+  nameReserved: "That name can't be used. Try another.",
+  /** Everyone else left, so the conversation is frozen. */
+  nameArchived:
+    "Everyone else has left, so this conversation can't be renamed.",
+  /** The viewer left it on another device since opening it. */
+  nameLeft: "You're no longer in this conversation, so you can't rename it.",
+  nameFailed: "Couldn't rename the conversation. Try again.",
 } as const;
 
 /**
@@ -532,6 +558,8 @@ export const SIDE_PANE_WORDS = {
   pinOf: (name: string) => `${name}'s pinned message`,
   /** Under a pin: "Pinned November 22". */
   pinnedOn: (day: string) => `Pinned ${day}`,
+  /** Under a pin whose pinner is known (#7220): "Pinned by Jordan · November 22". */
+  pinnedByOn: (name: string, day: string) => `Pinned by ${name} · ${day}`,
   pinsHidden: (count: number) =>
     count === 1
       ? "1 pinned message from a member you blocked is hidden."

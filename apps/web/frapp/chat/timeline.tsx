@@ -56,6 +56,7 @@ export function Timeline({
   mark,
   onMarkRead,
   hasOlder,
+  olderMayHoldCursor,
   isLoadingOlder,
   olderError,
   loadOlder,
@@ -73,7 +74,15 @@ export function Timeline({
   /** What the unread count said as the conversation opened. */
   mark: NewMessagesMark | null;
   onMarkRead: () => void;
+  /** Older history may exist: scrolling up pages it. */
   hasOlder: boolean;
+  /**
+   * Older history may hold the read cursor, for the "New" line alone: false
+   * once the loaded window reaches back past it (`loadedReachesCursor`),
+   * while scrolling up still pages on. The phone's timeline takes the same
+   * pair.
+   */
+  olderMayHoldCursor: boolean;
   isLoadingOlder: boolean;
   olderError: boolean;
   loadOlder: () => void;
@@ -121,7 +130,7 @@ export function Timeline({
     channelKey: channelId,
     mark,
     rows: newRows,
-    hasOlder,
+    hasOlder: olderMayHoldCursor,
     isLoadingOlder,
     olderError,
     scrollToRow,
@@ -233,6 +242,29 @@ export function Timeline({
     report();
   }, [firstKey, lastKey, rows.length, report]);
 
+  // Rows that don't fill the list can't be scrolled, so scrolling up never
+  // asks for older history: a conversation holding one new message drew
+  // that message alone (#7421). Older pages are read until the list
+  // fills or the history runs out, as a list scrolled to its top reads them.
+  // The check runs when the rows or the history's state change, and when the
+  // list's size does (below), not on every render: the caller's `loadOlder`
+  // may be a new function each time.
+  const fillIfShort = useRef(() => {});
+  useEffect(() => {
+    fillIfShort.current = () => {
+      const node = scroller.current;
+      // A hidden pane (a conversation under its thread in a narrow window)
+      // lays nothing out. Its 0 of 0 is not a short list: reading on there
+      // would page the whole history in behind the thread.
+      if (!node || node.clientHeight === 0) return;
+      if (!hasOlder || isLoadingOlder || olderError) return;
+      if (node.scrollHeight <= node.clientHeight) loadOlder();
+    };
+  });
+  useEffect(() => {
+    fillIfShort.current();
+  }, [rows.length, hasOlder, isLoadingOlder, olderError]);
+
   // A jump's landing: once for each jump, and after the two effects above,
   // so a timeline drawn afresh opens on the message and not at its newest.
   // A new message or an older page doesn't run it again, so the reader is
@@ -256,6 +288,8 @@ export function Timeline({
       if (atBottom.current) node.scrollTop = node.scrollHeight;
       before.current.height = node.scrollHeight;
       before.current.top = node.scrollTop;
+      // A pane shown again, or a taller window, may leave the rows short.
+      fillIfShort.current();
     });
     observer.observe(list);
     observer.observe(node);

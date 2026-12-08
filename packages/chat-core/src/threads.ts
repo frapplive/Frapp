@@ -45,6 +45,7 @@ import {
   mergeServerRows,
   removeMessage,
   upsertOptimistic,
+  writeConversationCache,
 } from "./cache";
 import {
   classifyChatError,
@@ -311,11 +312,16 @@ export function applyThreadRealtimeRow(
   // predate the row, and the read merges over what this leaves (the timeline's
   // `patchCache` keeps such rows the same way). An UPDATE of a row the cache
   // doesn't hold has nothing on screen to change.
-  if (event === "UPDATE" && !queryClient.getQueryData(key)) return;
-  queryClient.setQueryData<ChannelCache>(key, (cache) =>
-    event === "UPDATE"
-      ? mergeHeldServerRow(cache ?? emptyCache(), row)
-      : mergeServerRow(cache ?? emptyCache(), row),
+  // A cache the INSERT makes holds that one reply, so the thread's own read
+  // runs over it (`writeConversationCache`).
+  if (event === "UPDATE") {
+    queryClient.setQueryData<ChannelCache>(key, (cache) =>
+      cache ? mergeHeldServerRow(cache, row) : cache,
+    );
+    return;
+  }
+  writeConversationCache(queryClient, key, (cache) =>
+    mergeServerRow(cache, row),
   );
 }
 
@@ -357,8 +363,8 @@ export async function sendThreadReply(
     }),
     thread_root_id: args.rootId,
   };
-  queryClient.setQueryData<ChannelCache>(key, (prev) =>
-    upsertOptimistic(prev ?? emptyCache(), optimistic),
+  writeConversationCache(queryClient, key, (prev) =>
+    upsertOptimistic(prev, optimistic),
   );
   try {
     const { data, error } = await api.POST("/v1/channels/{id}/messages", {
@@ -377,8 +383,8 @@ export async function sendThreadReply(
     if (error || !data) throw apiError(error, "Couldn't send reply");
     const message = (data as { message?: RawChatMessage }).message;
     if (!message) throw new Error("thread reply returned no message");
-    queryClient.setQueryData<ChannelCache>(key, (prev) =>
-      mergeServerRow(prev ?? emptyCache(), message),
+    writeConversationCache(queryClient, key, (prev) =>
+      mergeServerRow(prev, message),
     );
     return { error: null };
   } catch (err) {
@@ -388,8 +394,8 @@ export async function sendThreadReply(
       classified.status === 429 && !classified.busy
         ? RATE_LIMITED_COPY
         : classified.message;
-    queryClient.setQueryData<ChannelCache>(key, (prev) =>
-      markFailed(prev ?? emptyCache(), clientId, reason),
+    writeConversationCache(queryClient, key, (prev) =>
+      markFailed(prev, clientId, reason),
     );
     return { error: reason };
   }

@@ -57,6 +57,16 @@ vi.mock("@repo/hooks", async () => {
         retry: () => undefined,
       };
     },
+    useSettingsPages: () => ({
+      pages: [],
+      ready: true,
+      context: {
+        platform: "web",
+        permissions: state.permissions,
+        aiAvailable: true,
+        isModuleEnabled: () => true,
+      },
+    }),
     useSearch: (query: string) => {
       state.searchedFor.push(query);
       return { data: undefined, isFetching: false, isError: false };
@@ -196,6 +206,25 @@ describe("the search dialog", () => {
     expect(screen.getByText(/^Looked in /)).toBeInTheDocument();
   });
 
+  it("finds a setting, named by where it lives in Settings (#6456)", async () => {
+    const { user, field, onNavigate } = draw();
+    await user.type(field, "quiet hours");
+    const option = await screen.findByRole("option", { name: /Quiet hours/ });
+    expect(option).toHaveTextContent("Notifications");
+    await user.click(option);
+    // Today's page, lit at it, until Notifications is built in the window.
+    expect(onNavigate).toHaveBeenCalledWith(
+      "/preferences?section=notifications&setting=quiet-hours",
+    );
+  });
+
+  it("finds no chapter setting a member can't change", async () => {
+    const { user, field } = draw();
+    await user.type(field, "roles");
+    await screen.findByText(/^Looked in /);
+    expect(screen.queryByRole("option", { name: /Roles/ })).toBeNull();
+  });
+
   it("hands the words to Frapp Intelligence for someone who may ask", async () => {
     state.permissions = ["members:view", "ai:use"];
     const { user, field } = draw();
@@ -207,13 +236,13 @@ describe("the search dialog", () => {
     ).toBeInTheDocument();
   });
 
-  it("looks only through channels and files for someone who can't see the roster", async () => {
+  it("looks only through channels, settings and files for someone who can't see the roster", async () => {
     state.permissions = [];
     const { user, field } = draw();
     await user.type(field, "banquet");
     expect(state.searchedFor.every((query) => query === "")).toBe(true);
     expect(
-      await screen.findByText("Looked in channels and documents"),
+      await screen.findByText("Looked in channels, settings and documents"),
     ).toBeInTheDocument();
   });
 });

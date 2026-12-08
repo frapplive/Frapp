@@ -7616,7 +7616,7 @@ export interface paths {
         put?: never;
         /**
          * Ask a question; the answer is streamed
-         * @description The response is Server-Sent Events. Each `data:` line is one JSON event of the Ask stream format, version 1, defined in `@repo/validation` (`AskStreamEventSchema`): `start`, `status`, `step` (how each read ended, from a server that answers through the tool loop), `text` deltas, then one `done` carrying the checked answer with its citations and sources, or `error`. Text deltas are a preview; the answer is what `done` carries. A request sent with `actions` can end with one `proposal` instead of `done`, carrying the answer `POST /v1/ai/act` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.
+         * @description The response is Server-Sent Events. Each `data:` line is one JSON event of the Ask stream format, version 1, defined in `@repo/validation` (`AskStreamEventSchema`): `start`, `status`, `step` (how each read ended, from a server that answers through the tool loop), `text` deltas, then one `done` carrying the checked answer with its citations and sources, or `error`. A request that saves to History (`save_history` or `conversation_id`) gets a `conversation` event naming the chat just before `done` or `proposal`. Text deltas are a preview; the answer is what `done` carries. A request sent with `actions` can end with one `proposal` instead of `done`, carrying the answer `POST /v1/ai/act` gives. Refusals that need the client to act arrive before the stream, as ordinary errors.
          */
         post: operations["AskController_ask_v1"];
         delete?: never;
@@ -7687,6 +7687,52 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/ask/conversations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller’s kept chats with Frapp
+         * @description Newest opened first, in this chapter. A chat is kept 90 days after it was last opened, or less when the member deletes it, turns AI off, leaves the chapter or deletes their account. Empty when the server holds no key to open them.
+         */
+        get: operations["AskHistoryController_list_v1"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete all of the caller’s kept chats in this chapter
+         * @description Succeeds whether or not there were any.
+         */
+        delete: operations["AskHistoryDeleteController_removeAll_v1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/ai/ask/conversations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One kept chat, with its turns
+         * @description Opening a chat restarts its 90 days. Turns come in the order they were asked.
+         */
+        get: operations["AskHistoryController_read_v1"];
+        put?: never;
+        post?: never;
+        /** Delete one kept chat */
+        delete: operations["AskHistoryDeleteController_remove_v1"];
+        options?: never;
+        head?: never;
+        /** Rename a kept chat */
+        patch: operations["AskHistoryController_rename_v1"];
         trace?: never;
     };
     "/v1/ai/act": {
@@ -17145,7 +17191,7 @@ export interface components {
             question: string;
             /** @description True when the client showed the "answers are being saved" line before sending. An exchange is kept by the beta diagnostics window only when this is true. */
             saved_notice_shown?: boolean;
-            /** @description The conversation before this question, oldest first, so a follow-up is understood. The server keeps nothing between questions; the client holds the conversation and sends it. */
+            /** @description The conversation before this question, oldest first, so a follow-up is understood. The client holds the conversation and sends it; the server does not read a saved chat (`conversation_id`) back as history. */
             history?: components["schemas"]["AskHistoryTurnDto"][];
             /** @description True when the client can show a proposal card. Then, for a caller who also holds `ai:act` and `members:view`, words that ask for something to be done end the stream with a `proposal` event in place of `done`. Nothing is changed by it: the card is confirmed with `POST /v1/ai/suggestions/{id}/accept`. */
             actions?: boolean;
@@ -17158,6 +17204,13 @@ export interface components {
              * @enum {string}
              */
             door?: "ask" | "chat_private";
+            /** @description Save this turn to the caller’s History (#7363): a new chat, named from this question, unless `conversation_id` names one. The stream then carries a `conversation` event with the chat’s id and name just before `done` or `proposal`. Only Ask’s own door saves: a question from `chat_private` is never saved. Left out, nothing is saved, which is every build from before History. */
+            save_history?: boolean;
+            /**
+             * Format: uuid
+             * @description The caller’s chat to add this turn to, from an earlier `conversation` event or `GET /v1/ai/ask/conversations`. Implies `save_history`. A chat that is no longer there (deleted, or past its 90 days) is not an error: the turn starts a new one, and the `conversation` event names it.
+             */
+            conversation_id?: string;
             /** @description What the member had open when they asked, so "this channel" or "this event" means something. Each id is looked up as the caller, and one they cannot open is dropped. Accepted from any client; read only by a server that answers through the tool loop, and not yet by that one. */
             from?: components["schemas"]["AskFromDto"] | null;
             /**
@@ -17179,6 +17232,75 @@ export interface components {
              * @example When is the chapter meeting Friday?
              */
             text: string;
+        };
+        AskConversationSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The chat’s name: cut from its first question, or what the member renamed it to. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When a turn was last added or the chat was renamed.
+             */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description When the member last opened it or asked in it. The chat is deleted 90 days after this.
+             */
+            last_opened_at: string;
+        };
+        AskConversationListDto: {
+            /** @description The caller’s chats in this chapter, newest opened first. Only the caller’s own: no route lists another member’s. */
+            conversations: components["schemas"]["AskConversationSummaryDto"][];
+        };
+        AskConversationCardDto: {
+            /** @description What the card was: `proposed`, `needs_event` or `unclear`, open on the wire. */
+            status: string;
+            /** @description The suggestion the card was, when one was made (`proposed`). Read it back by listing the caller’s waiting requests; one that is gone is no longer waiting. */
+            suggestion_id: string | null;
+        };
+        AskConversationTurnDto: {
+            position: number;
+            /** @description What the member asked, as they asked it. */
+            question: string;
+            /** @description The answer as it was shown, in the shape the stream’s `done` carries (`AskAnswerSchema` in `@repo/validation`), without its report receipt, contact cards, card notes or ask id, which are live only. Null on a turn that ended in a card. */
+            answer: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The card the turn ended in, in place of an answer. */
+            card: components["schemas"]["AskConversationCardDto"] | null;
+            /** @description The answer was taken out because it used channel messages whose author no longer shares them with AI. Its text is empty; a client shows `ASK_HISTORY_COPY.removedAnswer` in its place. */
+            removed: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        AskConversationDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The chat’s name: cut from its first question, or what the member renamed it to. */
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When a turn was last added or the chat was renamed.
+             */
+            updated_at: string;
+            /**
+             * Format: date-time
+             * @description When the member last opened it or asked in it. The chat is deleted 90 days after this.
+             */
+            last_opened_at: string;
+            turns: components["schemas"]["AskConversationTurnDto"][];
+        };
+        RenameAskConversationDto: {
+            title: string;
+        };
+        AskConversationsDeletedDto: {
+            /** @description How many chats were deleted. */
+            deleted: number;
         };
         ActStatusDto: {
             /** @description The actions the caller could be offered now: `give_points`, `create_task`, `create_event`. Open: a client ignores one it does not know. */
@@ -35460,6 +35582,182 @@ export interface operations {
                 content?: never;
             };
             /** @description No window is open and none is offered to this chapter (`ai.ask.diagnostics.not_offered`). Answers the same whether or not AI is on. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskHistoryController_list_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskConversationListDto"];
+                };
+            };
+            /** @description AI is off (`ai.not_available`). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskHistoryDeleteController_removeAll_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskConversationsDeletedDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskHistoryController_read_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskConversationDto"];
+                };
+            };
+            /** @description AI is off on this server (`ai.not_available`), or the caller has no chat with this id in this chapter (`ai.ask.conversation.not_found`): one that is someone else’s, one deleted, and one past its 90 days answer the same. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskHistoryDeleteController_remove_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The caller has no chat with this id in this chapter (`ai.ask.conversation.not_found`). Answers the same whether or not AI is on. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    AskHistoryController_rename_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameAskConversationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskConversationSummaryDto"];
+                };
+            };
+            /** @description AI is off on this server (`ai.not_available`), or the caller has no chat with this id in this chapter (`ai.ask.conversation.not_found`): one that is someone else’s, one deleted, and one past its 90 days answer the same. */
             404: {
                 headers: {
                     [name: string]: unknown;

@@ -9,6 +9,7 @@ import {
   Hash,
   MessageSquare,
   Search,
+  SlidersHorizontal,
   Sparkle,
   User,
   type LucideIcon,
@@ -24,6 +25,9 @@ import {
   parseRecentChannels,
   rankChannelMatches,
   recentChannelsStorageKey,
+  searchSettings,
+  settingEntryById,
+  settingWebPath,
   useActiveChapterId,
   useChannelJump,
   useCurrentChapter,
@@ -33,6 +37,8 @@ import {
   RESOURCES_WORDS,
   useFindDocuments,
   useSearch,
+  useSettingsPages,
+  withHomeHints,
   type FindFilter,
   type FindGroup,
   type FindResult,
@@ -62,6 +68,11 @@ import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 const KINDS: readonly { group: FindGroup; label: string; icon: LucideIcon }[] =
   [
     { group: "Channels", label: SEARCH_WORDS.channels, icon: Hash },
+    {
+      group: "Settings",
+      label: SEARCH_WORDS.settings,
+      icon: SlidersHorizontal,
+    },
     { group: "Messages", label: SEARCH_WORDS.messages, icon: MessageSquare },
     { group: "Members", label: SEARCH_WORDS.people, icon: User },
     { group: "Events", label: SEARCH_WORDS.events, icon: CalendarDays },
@@ -204,7 +215,9 @@ export function FindDialog({
   const search = useSearch(running ? query : "");
 
   const hiddenGroups = useMemo(() => {
-    const hidden = new Set<FindGroup>(["Settings", "Backwork"]);
+    const hidden = new Set<FindGroup>(["Backwork"]);
+    // A council's few settings are on one page with no search (#5933).
+    if (council) hidden.add("Settings");
     if (!searches) {
       hidden.add("Members");
       hidden.add("Messages");
@@ -226,6 +239,16 @@ export function FindDialog({
     query.length >= SEARCH_MIN_QUERY_LENGTH;
   const files = useFindDocuments(query, looksInFiles);
   const documents = files.documents;
+  // Settings are found here with no wait for the server, by the window's
+  // own index and rule (3F, #6456), named by where they live in it.
+  const settingsContext = useSettingsPages("web").context;
+  const settings = useMemo(
+    () =>
+      mode === null && !hiddenGroups.has("Settings")
+        ? withHomeHints(searchSettings(letters, settingsContext))
+        : [],
+    [mode, letters, settingsContext, hiddenGroups],
+  );
 
   const results = useMemo<FindResult[]>(
     () =>
@@ -235,6 +258,7 @@ export function FindDialog({
             filter,
             channels: jump.channels,
             payload: running ? search.data?.payload : undefined,
+            settings,
             hiddenGroups,
             documents,
           })
@@ -246,6 +270,7 @@ export function FindDialog({
       jump.channels,
       running,
       search.data,
+      settings,
       hiddenGroups,
       documents,
     ],
@@ -270,7 +295,12 @@ export function FindDialog({
       return;
     }
     close();
-    if (target.type === "member") onNavigate(PLACE_PATHS.directory);
+    if (target.type === "setting") {
+      // Today's page, lit at the setting, until its page is built (#6456).
+      const entry = settingEntryById(target.settingId);
+      const path = entry ? settingWebPath(entry) : null;
+      if (path) onNavigate(path);
+    } else if (target.type === "member") onNavigate(PLACE_PATHS.directory);
     else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
     else if (target.type === "document") onNavigate(folderPath(target.placeKey));
   };

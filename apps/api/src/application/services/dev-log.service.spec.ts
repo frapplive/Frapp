@@ -118,11 +118,11 @@ describe('formatDevLogPost', () => {
       [
         'Shawn started: Activity page: sign-up links (#12)',
         'Area: chat, web',
-        '<https://github.com/pdcarlson/Frapp/issues/12>',
+        '<https://github.com/frapplive/Frapp/issues/12>',
         '',
         'Also in progress in that area:',
         '• Chat threads (#9) · Winston · chat',
-        '  <https://github.com/pdcarlson/Frapp/issues/9>',
+        '  <https://github.com/frapplive/Frapp/issues/9>',
       ].join('\n'),
     );
   });
@@ -137,7 +137,7 @@ describe('formatDevLogPost', () => {
         actor: 'Paul',
       }),
     ).toBe(
-      'Paul started: T (#12)\n<https://github.com/pdcarlson/Frapp/issues/12>',
+      'Paul started: T (#12)\n<https://github.com/frapplive/Frapp/issues/12>',
     );
   });
 
@@ -150,7 +150,7 @@ describe('formatDevLogPost', () => {
         actor: 'Evan',
       }),
     ).toBe(
-      'Merged: Fix the badge (#40) by Evan\n<https://github.com/pdcarlson/Frapp/pull/40>',
+      'Merged: Fix the badge (#40) by Evan\n<https://github.com/frapplive/Frapp/pull/40>',
     );
   });
 
@@ -183,7 +183,7 @@ describe('formatDevLogPost', () => {
         '',
         'In progress now (1):',
         '• Chat threads (#9) · Winston · chat',
-        '  <https://github.com/pdcarlson/Frapp/issues/9>',
+        '  <https://github.com/frapplive/Frapp/issues/9>',
       ].join('\n'),
     );
   });
@@ -382,7 +382,7 @@ describe('plainText', () => {
       expect(text).not.toMatch(/\[|\]/);
       // The only links are the ones the API built, to this repository.
       for (const [, url] of text.matchAll(/(https?:\/\/[^\s>]+)/g)) {
-        expect(url.startsWith('https://github.com/pdcarlson/Frapp/')).toBe(
+        expect(url.startsWith('https://github.com/frapplive/Frapp/')).toBe(
           true,
         );
       }
@@ -487,7 +487,7 @@ describe('DevLogService', () => {
         channel_id: CHANNEL_ID,
         sender_id: SYSTEM_SENDER_ID,
         content:
-          'Merged: Fix the badge (#40) by Evan\n<https://github.com/pdcarlson/Frapp/pull/40>',
+          'Merged: Fix the badge (#40) by Evan\n<https://github.com/frapplive/Frapp/pull/40>',
         kind: 'text',
         client_message_id: 'devlog:pr_merged:40',
       });

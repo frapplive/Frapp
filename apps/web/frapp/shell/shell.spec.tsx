@@ -124,12 +124,16 @@ describe("the window's form", () => {
 describe("the shell's pages", () => {
   it("serves every page it names, and names every page it serves", () => {
     // The gallery is the one new route that is not a page of the app.
-    // A page under another (`/settings/appearance`) is served by the route
-    // above it, so it has no entry of its own in the routing's list.
-    const under = Object.keys(NEW_ADDRESS_ROUTES);
+    // A page at an address today's app has no page at (Appearance, the
+    // Settings window's pages) is reached by the rewrite of the route above
+    // it, so it has no entry of its own in the routing's list; it is named
+    // in NEW_ADDRESS_ROUTES instead, `[page]` written `:page`.
+    const own = Object.keys(NEW_ADDRESS_ROUTES);
+    const under = (path: string) =>
+      own.includes(path.replace(/\[(\w+)\]/g, ":$1"));
     expect(
       SHELL_PAGES.map((page) => page.path)
-        .filter((path) => !under.includes(path))
+        .filter((path) => !under(path))
         .sort(),
     ).toEqual(NEW_FRAPP_ROUTES.filter((route) => route !== "/gallery").sort());
   });
@@ -198,8 +202,15 @@ describe("a council's space", () => {
     };
     const drawn = SHELL_PLACES.filter((place) => hasShellPlace(place, access));
     expect(drawn.length).toBeGreaterThan(0);
+    // The gate lets a council through to a route and everything under it.
     for (const place of drawn) {
-      expect(COUNCIL_ROUTES).toContain(PLACE_PATHS[place]);
+      const path = PLACE_PATHS[place];
+      expect(
+        COUNCIL_ROUTES.some(
+          (route) => path === route || path.startsWith(`${route}/`),
+        ),
+        path,
+      ).toBe(true);
     }
   });
 

@@ -2,13 +2,16 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { ArrowRight, Pin, PinOff } from "lucide-react";
+import { pinnedByName } from "@repo/chat-core/pins";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
 import { formatDay, formatTimestampFull } from "@repo/formatting";
 import {
   resolveAuthorAvatar,
   resolveAuthorLabel,
+  useBlockedUserIds,
   useMemberDisplayNames,
   usePinnedMessages,
+  useViewerUserId,
 } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
@@ -36,8 +39,11 @@ import { Words } from "./message-row";
  * today's web list shows. A pin from a member the viewer blocked is left
  * out and counted, never drawn (`sender_blocked`, the timeline's rule).
  *
- * The pins route says when a message was pinned, not who pinned it, so the
- * line under a pin reads "Pinned November 22" where the board draws a name.
+ * The line under a pin names who pinned it, "Pinned by Jordan · November
+ * 22", as Slack and Discord name a pinner (#7220, `pinned_by` since #7193).
+ * It reads "Pinned November 22" when no one can be named: a pin from before
+ * the server kept the pinner, or a pinner the viewer blocked
+ * (`pinnedByName`).
  */
 export function PinnedPane({
   channelId,
@@ -151,8 +157,11 @@ function PinnedMessage({
   onUnpin: (messageId: string) => void;
 }) {
   const { nameFor, avatarFor, avatarTintFor } = useMemberDisplayNames();
+  const viewerId = useViewerUserId();
+  const blockList = useBlockedUserIds();
   const chips = useMentionChips(message);
   const author = resolveAuthorLabel(message, nameFor, null);
+  const pinner = pinnedByName(message, viewerId, blockList, nameFor);
   const sender = {
     name: author,
     src: resolveAuthorAvatar(message, avatarFor, undefined) ?? null,
@@ -209,7 +218,13 @@ function PinnedMessage({
       {pinnedDay ? (
         <p className="fr:m-0 fr:flex fr:items-center fr:gap-1.5 fr:pt-2 fr:text-small fr:text-text-faint">
           <Pin aria-hidden="true" className="fr:size-icon-small" />
-          {SIDE_PANE_WORDS.pinnedOn(pinnedDay)}
+          <EmojiText
+            text={
+              pinner
+                ? SIDE_PANE_WORDS.pinnedByOn(pinner, pinnedDay)
+                : SIDE_PANE_WORDS.pinnedOn(pinnedDay)
+            }
+          />
         </p>
       ) : null}
     </article>

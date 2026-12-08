@@ -29,7 +29,18 @@ import { ShapeStyle } from "../shape";
  * and the connection state sits innermost so everything under it can read
  * it.
  */
-export function FrappRoot({ children }: { children: ReactNode }) {
+export function FrappRoot({
+  account = true,
+  children,
+}: {
+  /**
+   * False on the public pages (#7422), opened with no account: nothing here
+   * reads the member's own settings, whose 401 would otherwise go to the
+   * rejected-session check.
+   */
+  account?: boolean;
+  children: ReactNode;
+}) {
   return (
     <QueryProvider>
       <FrappProvider>
@@ -38,7 +49,7 @@ export function FrappRoot({ children }: { children: ReactNode }) {
             <NetworkProvider>
               <FacePaint>{children}</FacePaint>
               {/* The member's corners-and-spacing set (#6720). */}
-              <ShapeStyle />
+              <ShapeStyle account={account} />
             </NetworkProvider>
           </AnalyticsProvider>
         </ObservabilityIdentityProvider>

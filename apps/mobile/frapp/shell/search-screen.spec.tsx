@@ -39,6 +39,12 @@ vi.mock("@repo/hooks", async () => {
   const find = await vi.importActual<typeof import("@repo/hooks/find-results")>(
     "@repo/hooks/find-results",
   );
+  const settings = await vi.importActual<
+    typeof import("@repo/hooks/settings-search")
+  >("@repo/hooks/settings-search");
+  const pages = await vi.importActual<
+    typeof import("@repo/hooks/settings-pages")
+  >("@repo/hooks/settings-pages");
   const browse = await vi.importActual<
     typeof import("@repo/hooks/resources-browse")
   >("@repo/hooks/resources-browse");
@@ -48,6 +54,8 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...jump,
     ...find,
+    ...settings,
+    ...pages,
     ...browse,
     RESOURCES_WORDS,
     useFindDocuments: (query: string, enabled: boolean) => {
@@ -68,6 +76,17 @@ vi.mock("@repo/hooks", async () => {
         retry: () => undefined,
       };
     },
+    // The Settings lists' rule, read from this spec's permissions (#6456).
+    useSettingsPages: () => ({
+      pages: [],
+      ready: true,
+      context: {
+        permissions: state.permissions,
+        platform: "phone",
+        aiAvailable: true,
+        isModuleEnabled: () => true,
+      },
+    }),
     SEARCH_MIN_QUERY_LENGTH: 3,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: state.chapter }),
@@ -299,7 +318,7 @@ describe("the phone's search", () => {
     const said = screenText(tree!);
     expect(said).toContain('Nothing for "zzzz"');
     expect(said).toContain(
-      "Looked in channels, messages, people, events and documents",
+      "Looked in channels, settings, messages, people, events and documents",
     );
     await press('Ask Frapp Intelligence about "zzzz"');
     expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/ask"]]);
@@ -317,16 +336,31 @@ describe("the phone's search", () => {
     expect(state.search.refetch).toHaveBeenCalledTimes(1);
   });
 
-  it("finds only channels for someone who can't read the roster, and offers no question to someone who can't ask", async () => {
+  it("finds only channels and settings for someone who can't read the roster, and offers no question to someone who can't ask", async () => {
     state.permissions = [];
     await draw();
     await type("zzzz");
     expect(state.asked.every((query) => query === "")).toBe(true);
     const said = screenText(tree!);
     // Files are matched on the phone, over what the member may open.
-    expect(said).toContain("Looked in channels and documents");
+    expect(said).toContain("Looked in channels, settings and documents");
     expect(said).not.toContain("People");
     expect(said).not.toContain("Ask Frapp Intelligence");
+  });
+
+  it("finds a setting, named by where it lives in Settings (#6456)", async () => {
+    await draw();
+    await type("quiet hours");
+    const said = screenText(tree!);
+    expect(said).toContain("Quiet hours");
+    expect(said).toContain("Notifications");
+  });
+
+  it("finds no setting for a council, whose few are on the web", async () => {
+    state.chapter = { ...state.chapter, kind: "council" };
+    await draw();
+    await type("quiet hours");
+    expect(names()).not.toContain(SEARCH_WORDS.settings);
   });
 
   it("never sends a council's words to the chapter's search, and offers it no question", async () => {

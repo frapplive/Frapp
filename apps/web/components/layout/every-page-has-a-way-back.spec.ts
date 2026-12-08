@@ -82,6 +82,16 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "has no close to draw and lights no sidebar row. The flip PR decides " +
     "whether it stays as an internal page or goes, and removes this line " +
     "either way.",
+  // Recruitment's public pages (3G9, #7422): a prospect's, with no account,
+  // so they sit outside the shell (`app/(frapp)/(public)/x/layout.tsx`) and
+  // have no sidebar to light or app to close back to. `PUBLIC_ROUTES` in
+  // `frapp/preview.js` serves them.
+  "/x/f/[slug]":
+    "A chapter's interest form, opened from a QR code with no account.",
+  "/x/withdraw":
+    "The withdraw link's page, opened from an email with no account.",
+  "/x/recruitment/confirm":
+    "The bid confirmation, opened from an email with no account.",
 };
 
 const NEW_TREE_DIR = path.resolve(__dirname, "../../app/(frapp)");
