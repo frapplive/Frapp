@@ -28,6 +28,8 @@ const GLYPH = {
   search: "search",
   notifications: "bell",
   open: "chevron-right",
+  /** Picks a row up to move it: Arrange channels (#7423, proposed). */
+  handle: "menu",
   expand: "chevron-down",
   check: "check",
   /**

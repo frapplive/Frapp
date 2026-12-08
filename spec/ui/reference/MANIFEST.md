@@ -14,6 +14,7 @@ Paul's concept canvases for the new Frapp, frozen in the repo on 2026-12-01 for 
 | **picked** | Paul picked it or called its screen good. Build it. |
 | **context** | Read it, don't build it: a study, a map, an index, a parked look, or an onboarding flow mock whose look was replaced by the house of rooms (its flow and picks still bind). |
 | **planned** | Drawn ahead of a feature that is not built yet. Build it with that feature. |
+| **proposed** | Composed by an agent from the new components for a screen no board draws, waiting on Paul's one look ([Stage 3H's sheet](#stage-3hs-sheet-screens-no-board-draws-proposed)). Never build it until his yes makes it **picked**. |
 | not exported | On the canvas but not here: not picked, set aside, or a capture of real members. Never build it. Listed at the end. |
 
 ## Files
@@ -3359,6 +3360,36 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 > 4. Motion is described here, not played. The flow boards above play it.
 > 5. No real member has walked any of it yet. Before building, Evan could walk a brother through the joining path on a phone and time it.
 > 6. The founder's path ends on a share sheet. If nobody taps the link that night, the house stays nearly empty the next day, which is why Bring them in stays the first line of the officer checklist.
+
+## Stage 3H's sheet: screens no board draws (proposed)
+
+Added 2026-12-08 ([#7423](https://github.com/frapplive/Frapp/issues/7423), step 0 of [#6458](https://github.com/frapplive/Frapp/issues/6458)). Not from Paul's canvas: each screen is composed from the new tree's real components with made-up content, served behind the preview switch at `/gallery?sheet=<screen>` on web (`apps/web/frapp/gallery/sheet/`) and `/x/gallery?sheet=<screen>` on the phone (`apps/mobile/frapp/gallery/sheet/`), and captured there: web at 1280 inside the real shell with the local demo chapter in the sidebar, the phone at 390 through Expo's web build. There is no HTML: open the PNG, or the live page. Grey tiles stand in for photos. The phone captures are react-native-web, so they lack the iPhone's system font and its Liquid Glass.
+
+Each row names two comparable apps. They were named from knowledge; Mobbin was not reachable from the session that drew the sheet, so none was checked there.
+
+Paul's yes flips a row to **picked**; a row he sends back is redrawn here. Each screen's build step is listed in #6458's plan.
+
+| Board | Screen family | Status | Platform | What it shows | Comparable apps |
+| --- | --- | --- | --- | --- | --- |
+| [P3HPhotos](app/P3HPhotos.png) | Photos | **proposed** | Web | Albums as a grid of covers under More, search and New album | Google Photos' Albums, GroupMe's Gallery |
+| [P3HAlbum](app/P3HAlbum.png) | Photos | **proposed** | Web | One album: every photo, Add photos, Rename, Change cover and Delete album in "..." | Google Photos' album, Apple Photos' shared album |
+| [P3HPhoneChapter](app/P3HPhoneChapter.png) | Photos | **proposed** | Phone | Photos as a row on the chapter's page | Discord's server menu, GroupMe's group page |
+| [P3HPhonePhotos](app/P3HPhonePhotos.png) | Photos | **proposed** | Phone | Albums two to a line, New album as the plus | Google Photos' Albums, GroupMe's Gallery |
+| [P3HPhoneAlbum](app/P3HPhoneAlbum.png) | Photos | **proposed** | Phone | Photos three to a line, Add photos in the floating bar | Google Photos' album, Apple Photos' shared album |
+| [P3HCouncil](app/P3HCouncil.png) | Council | **proposed** | Web | A council's Chapters: Requests with Accept, Members, Invited; Invite a chapter | Slack's workspace members, Discord's server members |
+| [P3HStartCouncil](app/P3HStartCouncil.png) | Council | **proposed** | Web | Start a council in one short form, Start greyed until the Terms are ticked | Slack's create a workspace, Discord's create a server |
+| [P3HWhatsNew](app/P3HWhatsNew.png) | What's new | **proposed** | Web | Every change under its day with its area, as the dialog draws them, and a search | Linear's changelog, Notion's What's new |
+| [P3HPhoneWhatsNew](app/P3HPhoneWhatsNew.png) | What's new | **proposed** | Phone | The same, on a pushed screen from Profile | Linear's changelog, Notion's What's new |
+| [P3HError](app/P3HError.png) | System pages | **proposed** | Web | The error card in the pane (built today by `FrappError`) | Linear's error page, Notion's error page |
+| [P3HNotFound](app/P3HNotFound.png) | System pages | **proposed** | Web | One line and Go to Messages, the shell kept | Linear's not found, Notion's not found |
+| [P3HLoading](app/P3HLoading.png) | System pages | **proposed** | Web | The header at once, the body as the still shape of its rows | Linear, Slack |
+| [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | System pages | **proposed** | Phone | The same three on the phone | Linear's and Slack's iOS apps |
+| [P3HPhoneArrange](app/P3HPhoneArrange.png) | Arrange channels | **proposed** | Phone | Channels under their categories, each with a handle to drag; saves as it moves | Slack's and Discord's phone sidebars, iOS's own list reorder |
+| [P3HBackworkUpload](app/P3HBackworkUpload.png) | Backwork upload | **proposed** | Web | The files with a state each, the one in hand described beside them; Publish greyed until all are | Google Drive's and Dropbox's upload panels |
+| [P3HDiscord](app/P3HDiscord.png) | Discord import | **proposed** | Web | The first step: how it comes over, and what does | Slack's importer, Notion's import |
+| [P3HDiscordChannels](app/P3HDiscordChannels.png) | Discord import | **proposed** | Web | The channels step: merged or new, who reads it, one needing attention holds Continue | Slack's importer, Notion's import |
+| [P3HPhoneNotifications](app/P3HPhoneNotifications.png) | Notification settings | **proposed** | Phone | Push, quiet hours, then the chapter's: chat level and one switch per kind | Slack's and Discord's iOS notification settings |
+| [P3HShellNotices](app/P3HShellNotices.png) | Shell notices | **proposed** | Web | Get the desktop app and Role preview as glass bars; Get the app as a row in a phone's browser | Slack's and Notion's app prompts; Discord's "View server as role" |
 
 ## Not exported, not picked
 
