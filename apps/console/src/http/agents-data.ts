@@ -13,7 +13,8 @@
 
 import type { Call } from "../call-log.js";
 import type { Card } from "../cards.js";
-import { rowsOf, TEXT_MOST, type AgentRow, type Message, type Note, type NoteKind, type WorkingAgent } from "../agent-talk.js";
+import type { Person } from "../home.js";
+import { rowsOf, TEXT_MOST, workTitle, type AgentRow, type Message, type Note, type NoteKind, type WorkingAgent } from "../agent-talk.js";
 import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { AnyKind } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
@@ -24,16 +25,34 @@ import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";
 import { symbolOf, wordOf } from "./work-pages.js";
 
-export const NOTE_WORD: Record<NoteKind, string> = { progress: "Progress", question: "Question", finding: "Finding", handoff: "Handoff" };
-const KIND_WORD: Record<AnyKind, string> = { plan: "Plan session", build: "Build session", test: "Test session", answer: "Answer session", chore: "Fix session", investigate: "Investigate session" };
-const GROUP_TITLE: Record<SessionState, string> = { waiting_on_you: START_WORD.waiting_on_you, working: START_WORD.working, stuck: START_WORD.stuck, finished: `${START_WORD.finished} today` };
-const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = { waiting_on_you: "Nothing waits on a person.", working: "No agent is working.", stuck: "None." };
+export const NOTE_WORD: Record<NoteKind, string> = {
+  progress: "Progress",
+  question: "Question",
+  finding: "Finding",
+  handoff: "Handoff",
+};
+const KIND_WORD: Record<AnyKind, string> = {
+  plan: "Plan session",
+  build: "Build session",
+  test: "Test session",
+  answer: "Answer session",
+  chore: "Fix session",
+  investigate: "Investigate session",
+};
+const GROUP_TITLE: Record<SessionState, string> = {
+  waiting_on_you: START_WORD.waiting_on_you,
+  working: START_WORD.working,
+  stuck: START_WORD.stuck,
+  finished: `${START_WORD.finished} today`,
+};
+const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = {
+  waiting_on_you: "Nothing waits on a person.",
+  working: "No agent is working.",
+  stuck: "None.",
+};
 
 /** Where an agent's calls are read in the log. */
 export const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?session=${agent.id}#calls`;
-
-/** What it is working on, in words: its issue's title, or what it names when the copy holds none. */
-export const workTitle = (agent: WorkingAgent) => agent.work?.title ?? agent.title ?? (agent.workingOn === null ? "No issue named" : `Issue ${agent.workingOn}`);
 
 /** Where a row opens: a plan waiting for a yes opens its card in the Inbox, which is where it is answered; anything else the agent's page. */
 export const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${INBOX_PATH}#card-${agent.planWaiting.card}` : agentHref(agent.id));
@@ -69,7 +88,14 @@ const group = (key: string, title: string, rows: readonly AgentsRow[], more: Par
  */
 export function agentsAtWorkData(agents: readonly WorkingAgent[], now: Date, view: AgentsView): AgentsAtWorkData {
   const rows = rowsOf(agents);
-  if (view === "epic") return { view, groups: byEpic(rows.filter((row) => !row.summary.finished), now) };
+  if (view === "epic")
+    return {
+      view,
+      groups: byEpic(
+        rows.filter((row) => !row.summary.finished),
+        now,
+      ),
+    };
   const groups = SESSION_STATES.flatMap((state) => {
     const of = rows.filter((row) => row.summary.now === state).map((row) => agentsRow(row, now));
     if (state === "finished") return of.length ? [group(state, GROUP_TITLE.finished, of, { folded: true })] : [];
@@ -87,7 +113,12 @@ function byEpic(rows: readonly AgentRow[], now: Date): AgentsGroup[] {
     const key = agent.epic ? `e${agent.epic.number}` : agent.workingOn === null ? "none" : "loose";
     const found = groups.get(key);
     if (found) found.rows.push(agentsRow(agent, now));
-    else groups.set(key, { epic: agent.epic, named: agent.workingOn !== null, rows: [agentsRow(agent, now)] });
+    else
+      groups.set(key, {
+        epic: agent.epic,
+        named: agent.workingOn !== null,
+        rows: [agentsRow(agent, now)],
+      });
   }
   const order = (key: string) => (key === "none" ? 2 : key === "loose" ? 1 : 0);
   const drawn = [...groups.entries()]
@@ -98,7 +129,10 @@ function byEpic(rows: readonly AgentRow[], now: Date): AgentsGroup[] {
   return drawn.length ? drawn : [group("none", "Agents", [], { empty: "No agent is at work." })];
 }
 
-const issueLink = (number: number) => ({ number, href: hrefOf({ isPull: false, number }) });
+const issueLink = (number: number) => ({
+  number,
+  href: hrefOf({ isPull: false, number }),
+});
 
 const noteTalk = (note: Note, agent: WorkingAgent, now: Date): AgentTalk => ({
   key: `note-${note.id}`,
@@ -133,13 +167,26 @@ function messageTalk(message: Message, agent: WorkingAgent, now: Date): AgentTal
     by: message.fromLabel ?? message.fromLogin,
     chip: to,
     issue: null,
-    heard: mine ? null : message.readAt ? { symbol: "ok", word: `Handed over ${agoInline(message.readAt, now)}` } : { symbol: "wt", word: "Waits for its next call" },
+    heard: mine
+      ? null
+      : message.readAt
+        ? {
+            symbol: "ok",
+            word: `Handed over ${agoInline(message.readAt, now)}`,
+          }
+        : { symbol: "wt", word: "Waits for its next call" },
     when: ago(message.at, now),
     html: markdown(message.text),
   };
 }
 
-const linkedRow = (linked: Linked) => ({ number: linked.number, title: linked.title, href: hrefOf(linked), symbol: symbolOf(linked), word: wordOf(linked) });
+const linkedRow = (linked: Linked) => ({
+  number: linked.number,
+  title: linked.title,
+  href: hrefOf(linked),
+  symbol: symbolOf(linked),
+  word: wordOf(linked),
+});
 
 export interface AgentPageReads {
   agent: WorkingAgent;
@@ -150,11 +197,13 @@ export interface AgentPageReads {
   earlier: readonly WorkingAgent[];
   /** Its plan's card, while that waits for a yes (#7187). */
   card: Card | null;
+  /** Who reads the page: whether they may answer its card (cards.ts `mayAnswer`). */
+  reader: Pick<Person, "githubId" | "owner">;
   now: Date;
 }
 
 /** One agent's page: its plan's card, one thread of notes and messages, its calls, its state, its work and its details. */
-export function agentData({ agent, notes, messages, calls, earlier, card, now }: AgentPageReads): AgentData {
+export function agentData({ agent, notes, messages, calls, earlier, card, reader, now }: AgentPageReads): AgentData {
   // One thread, oldest first, so the newest sits above the box a person writes in.
   const thread = [...notes.map((note) => noteTalk(note, agent, now)), ...messages.map((message) => messageTalk(message, agent, now))].sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   const work = [
@@ -162,7 +211,11 @@ export function agentData({ agent, notes, messages, calls, earlier, card, now }:
     ...(agent.epic && agent.epic.number !== agent.work?.number ? [linkedRow(agent.epic)] : []),
     ...(agent.pull && agent.pull.number !== agent.work?.number ? [linkedRow(agent.pull)] : []),
   ];
-  const detail = (label: string, value: string, mono = false) => ({ label, value, mono });
+  const detail = (label: string, value: string, mono = false) => ({
+    label,
+    value,
+    mono,
+  });
   return {
     id: agent.id,
     title: workTitle(agent),
@@ -170,7 +223,7 @@ export function agentData({ agent, notes, messages, calls, earlier, card, now }:
     account: agent.label,
     sessionLink: agent.sessionLink,
     callsHref: callsHref(agent),
-    card: card?.state === "open" ? inboxCard(card) : null,
+    card: card?.state === "open" ? inboxCard(card, reader) : null,
     thread,
     textMost: TEXT_MOST,
     calls: {
@@ -178,10 +231,21 @@ export function agentData({ agent, notes, messages, calls, earlier, card, now }:
       link: calls.total > calls.rows.length ? "All of them" : "In the log",
       rows: calls.rows.map((call) => {
         const about = call.target ?? call.workingOn;
-        return { id: call.id, symbol: OUTCOME_SYMBOL[call.outcome], word: OUTCOME_WORD[call.outcome], tool: call.tool ?? call.method, about: about === null ? null : issueLink(about), when: ago(call.at, now) };
+        return {
+          id: call.id,
+          symbol: OUTCOME_SYMBOL[call.outcome],
+          word: OUTCOME_WORD[call.outcome],
+          tool: call.tool ?? call.method,
+          about: about === null ? null : issueLink(about),
+          when: ago(call.at, now),
+        };
       }),
     },
-    state: { symbol: agent.summary.symbol, words: agent.summary.words, lastCall: `Last call ${agoInline(agent.lastSeenAt, now)}` },
+    state: {
+      symbol: agent.summary.symbol,
+      words: agent.summary.words,
+      lastCall: `Last call ${agoInline(agent.lastSeenAt, now)}`,
+    },
     work,
     workEmpty: agent.work ? null : agent.workingOn === null ? "No issue named." : `The copy of GitHub has no #${agent.workingOn}.`,
     earlier: earlier.map((one) => ({

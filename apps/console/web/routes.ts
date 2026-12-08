@@ -377,6 +377,8 @@ export interface InboxCard {
   options: readonly { value: number; label: string; effect: string; recommended: boolean; builds: boolean; leads: string }[];
   /** The plan's words as the console's own safe HTML (src/http/markdown.ts); null for a card with no plan. */
   planHtml: string | null;
+  /** Who answers it, said when the reader may not (cards.ts `mayAnswer`); null when they may. The Inbox lists only cards its reader may answer. */
+  answeredBy: string | null;
 }
 
 /** One step only the reader's hands can do: an agent waiting on them, a gap only they can grant, or a `[human]` issue of theirs. */

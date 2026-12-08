@@ -31,5 +31,8 @@ const noteEntry = (note: Note, now: Date, withIssue: boolean) =>
 /** The notes on an issue, for that issue's page. Nothing when there are none. */
 export const notesSection = (notes: readonly Note[], now: Date, withIssue: boolean) =>
   notes.length
-    ? `<section class="st" id="notes"><div class="sec">Notes from agents <span class="n">${notes.length}</span></div><div class="grp">${[...notes].reverse().map((note) => noteEntry(note, now, withIssue)).join("")}</div></section>`
+    ? `<section class="st" id="notes"><div class="sec">Notes from agents <span class="n">${notes.length}</span></div><div class="grp">${[...notes]
+        .reverse()
+        .map((note) => noteEntry(note, now, withIssue))
+        .join("")}</div></section>`
     : "";

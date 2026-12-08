@@ -33,7 +33,7 @@ export interface CardHost {
   now(): Date;
   send(response: ServerResponse, status: number, body: string): void;
   redirect(response: ServerResponse, location: string): void;
-  requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
+  requireCsrf(request: IncomingMessage, session: Session, limit?: number): Promise<URLSearchParams>;
   /** What the console does to GitHub, or null while it is not connected. */
   acts(): Acts | null;
   /** The name the tracker knows a person by, for what is signed on GitHub. */
@@ -47,6 +47,9 @@ export interface CardHost {
   /** A JSON read kept until what it shows changes, answered 304 when the browser already holds it (server.ts `keptJson`). Left out, `json`. */
   keptJson?(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
 }
+
+/** Room for the longest own answer a card takes (cards.ts `ANSWER_MOST`), percent-encoded, and the form's token. */
+const ANSWER_FORM_BYTES = 32 * 1024;
 
 /** More cards than could wait on one person at once; the sidebar counts these. */
 export const CARDS_MOST = 500;
@@ -162,7 +165,8 @@ export function createCardRoutes(host: CardHost) {
       }
       const answering = /^\/(?:inbox|needs-you)\/(\d{1,12})\/answer$/.exec(path);
       if (!answering || !posting) return false;
-      const form = await host.requireCsrf(request, session);
+      // A person's own answer is up to 2,000 characters, which percent-encoded can be nine bytes each: room for that.
+      const form = await host.requireCsrf(request, session, ANSWER_FORM_BYTES);
       const id = Number(answering[1]);
       const option = form.get("option");
       const person = personFor(config, session);

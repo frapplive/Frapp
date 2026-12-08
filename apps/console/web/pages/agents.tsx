@@ -25,6 +25,9 @@ import {
   type MessageAnswer,
 } from "../routes.js";
 
+/** How often an open Agents page reads itself again with nothing announced: an agent that stops calling goes from Working to quiet by the clock alone (facts.ts `LIVE_MINUTES`), as the sidebar's read does. */
+const QUIET_CHECK_MS = 60_000;
+
 /** The MCP gateway: the connections and the call log, still a server page. */
 const GATEWAY_PATH = "/settings/gateway";
 
@@ -42,7 +45,13 @@ function AgentRowView({ row }: { row: AgentsRow }) {
 
 /** One group: its title, its count and its link, then its rows, or the words for none. A folded group opens in place. */
 function Group({ group }: { group: AgentsGroup }) {
-  const rows = group.rows.length ? group.rows.map((row) => <AgentRowView key={row.id} row={row} />) : <div className="r"><span className="mt">{group.empty}</span></div>;
+  const rows = group.rows.length ? (
+    group.rows.map((row) => <AgentRowView key={row.id} row={row} />)
+  ) : (
+    <div className="r">
+      <span className="mt">{group.empty}</span>
+    </div>
+  );
   if (group.folded) {
     return (
       <details className="st agf" aria-label={group.title}>
@@ -78,7 +87,10 @@ function Group({ group }: { group: AgentsGroup }) {
 export function AgentsAtWorkPage() {
   const [search] = useSearchParams();
   const view = agentsView(search.get("view"));
-  const { data, isError } = useQuery(queryOf<AgentsAtWorkData>(agentsRead(search)));
+  const { data, isError } = useQuery({
+    ...queryOf<AgentsAtWorkData>(agentsRead(search)),
+    refetchInterval: QUIET_CHECK_MS,
+  });
   useEffect(() => {
     document.title = "Agents · Frapp Console";
   }, []);
@@ -102,7 +114,9 @@ export function AgentsAtWorkPage() {
             The console did not answer. Open the page again.
           </p>
         ) : null}
-        {data?.groups.map((group) => <Group key={group.key} group={group} />)}
+        {data?.groups.map((group) => (
+          <Group key={group.key} group={group} />
+        ))}
       </div>
     </>
   );
@@ -121,7 +135,9 @@ function MessageBox({ data }: { data: AgentData }) {
     let answer: MessageAnswer;
     try {
       const response = await postForm(`${AGENTS_AT_WORK_PATH}/${data.id}/message`, { text });
-      answer = ((await response.json().catch(() => null)) as MessageAnswer | null) ?? { problem: `The console answered ${response.status}.` };
+      answer = ((await response.json().catch(() => null)) as MessageAnswer | null) ?? {
+        problem: `The console answered ${response.status}.`,
+      };
     } catch {
       answer = { problem: "The console did not answer." };
     }
@@ -129,7 +145,12 @@ function MessageBox({ data }: { data: AgentData }) {
     if ("again" in answer) answer = { notice: "Message already sent" };
     setSaid(answer);
     if ("notice" in answer) setText("");
-    await Promise.all([client.invalidateQueries({ queryKey: agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${data.id}`).key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
+    await Promise.all([
+      client.invalidateQueries({
+        queryKey: agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${data.id}`).key,
+      }),
+      client.invalidateQueries({ queryKey: SHELL_READ.key }),
+    ]);
     setSending(false);
   };
   const submit = (event: FormEvent) => {
@@ -187,13 +208,25 @@ function useBack() {
  * it is a menu item that says so.
  */
 export function AgentPage() {
-  const client = useQueryClient();
   const { id = "" } = useParams();
+  // Keyed by its agent: moving to another agent's page starts with an empty box, no card draft and no line from the last
+  // one, so nothing typed for one agent can be sent to another.
+  return <AgentView key={id} id={id} />;
+}
+
+function AgentView({ id }: { id: string }) {
+  const client = useQueryClient();
   const read = agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${id}`);
-  const { data, error } = useQuery(queryOf<AgentData>(read));
+  const { data, error } = useQuery({
+    ...queryOf<AgentData>(read),
+    refetchInterval: QUIET_CHECK_MS,
+  });
   const back = useBack();
   const reread = () => Promise.all([client.invalidateQueries({ queryKey: read.key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
-  const { pressing, refused, problem, notice, answer } = useCardAnswer({ reread, stillShown: (card) => client.getQueryData<AgentData>(read.key)?.card?.id === card });
+  const { pressing, refused, problem, notice, answer } = useCardAnswer({
+    reread,
+    stillShown: (card) => client.getQueryData<AgentData>(read.key)?.card?.id === card,
+  });
   const missing = error instanceof ReadFailed && error.status === 404;
   useEffect(() => {
     document.title = `${data ? `${data.account} · ${data.title}` : missing ? "No such agent" : "Agent"} · Frapp Console`;
@@ -209,8 +242,18 @@ export function AgentPage() {
         <Menu
           label="More for this agent"
           items={[
-            { label: "Its calls in the log", onPress: () => leave.to(data.callsHref) },
-            ...(data.sessionLink ? [{ label: `Open in Claude, as ${data.account} (new tab)`, onPress: () => window.open(data.sessionLink ?? "", "_blank", "noopener,noreferrer") }] : []),
+            {
+              label: "Its calls in the log",
+              onPress: () => leave.to(data.callsHref),
+            },
+            ...(data.sessionLink
+              ? [
+                  {
+                    label: `Open in Claude, as ${data.account} (new tab)`,
+                    onPress: () => window.open(data.sessionLink ?? "", "_blank", "noopener,noreferrer"),
+                  },
+                ]
+              : []),
           ]}
         />
       ) : null}
@@ -246,10 +289,19 @@ export function AgentPage() {
         ) : null}
         <div className="g21">
           <div className="stack">
-            {data.card ? <CardView card={data.card} pressing={pressing} refused={refused?.card === data.card.id ? refused.words : null} onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)} /> : null}
+            {data.card ? (
+              <CardView
+                key={data.card.id}
+                card={data.card}
+                pressing={pressing}
+                refused={refused?.card === data.card.id ? refused.words : null}
+                onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)}
+              />
+            ) : null}
             <section className="st" id="talk" aria-label="Notes and messages">
               <h2 className="sec">
-                Notes and messages{data.thread.length ? <span className="n">{data.thread.length}</span> : null}
+                Notes and messages
+                {data.thread.length ? <span className="n">{data.thread.length}</span> : null}
               </h2>
               <div className="grp">
                 {data.thread.map((entry) => (
@@ -327,7 +379,8 @@ export function AgentPage() {
             {data.earlier.length ? (
               <section className="st" aria-label="Before it on this work">
                 <h2 className="sec">
-                  Before it on this work<span className="n">{data.earlier.length}</span>
+                  Before it on this work
+                  <span className="n">{data.earlier.length}</span>
                 </h2>
                 <div className="grp">
                   {data.earlier.map((one) => (

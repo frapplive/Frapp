@@ -13,7 +13,7 @@ import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
 import { NotValid } from "../github-act.js";
-import { personFor } from "../home.js";
+import { personFor, type Person } from "../home.js";
 import type { Session } from "../sessions.js";
 import { underEpic, type Item } from "../work.js";
 import { agentRead, agentsRead, agentsView, type MessageAnswer, type Read } from "../../web/routes.js";
@@ -61,7 +61,7 @@ export function createAgentViews(host: ViewHost) {
   const { db, now } = host;
 
   /** One agent's page. Throws `Missing` when the console knows no such session. */
-  async function readAgent(id: string) {
+  async function readAgent(id: string, reader: Pick<Person, "githubId" | "owner">) {
     const agent = await agentById(db, id, now());
     if (!agent) throw new Missing();
     const [written, messages, called, earlier] = await Promise.all([
@@ -71,9 +71,18 @@ export function createAgentViews(host: ViewHost) {
       sameWork(db, agent, now()),
     ]);
     // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered there. Who
-    // may answer is the Inbox's rule (cards.ts `mayAnswer`), so the read is kept per person.
+    // may answer is the Inbox's rule (cards.ts `mayAnswer`): anyone else is told who answers it, so the read is kept per person.
     const card = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
-    return agentData({ agent, notes: written, messages, calls: called, earlier, card, now: now() });
+    return agentData({
+      agent,
+      notes: written,
+      messages,
+      calls: called,
+      earlier,
+      card,
+      reader,
+      now: now(),
+    });
   }
 
   return {
@@ -91,7 +100,7 @@ export function createAgentViews(host: ViewHost) {
         const id = reading[1] as string;
         const person = personFor(host.config, session);
         try {
-          await host.keptJson(request, response, agentRead(url.searchParams, `/agents/${id}`), `${person.githubId}:${person.owner}`, () => readAgent(id));
+          await host.keptJson(request, response, agentRead(url.searchParams, `/agents/${id}`), `${person.githubId}:${person.owner}`, () => readAgent(id, person));
         } catch (error) {
           if (!(error instanceof Missing)) throw error;
           host.json(response, 404, { problem: "No such agent." });
@@ -103,19 +112,37 @@ export function createAgentViews(host: ViewHost) {
       const form = await host.requireCsrf(request, session, MAX_MESSAGE_FORM_BYTES);
       const agent = await agentById(db, writing[1] as string, now());
       if (!agent) {
-        host.json(response, 404, { problem: "No such agent." } satisfies MessageAnswer);
+        host.json(response, 404, {
+          problem: "No such agent.",
+        } satisfies MessageAnswer);
         return true;
       }
       try {
         // The same act the send_message tool makes, from a person: the agent is handed it with its next call.
-        await sendMessage(db, { login: session.login, connectionId: null, label: null, sessionId: null }, { session: agent.id }, { text: form.get("text") ?? "", about: agent.workingOn }, now());
+        await sendMessage(
+          db,
+          {
+            login: session.login,
+            connectionId: null,
+            label: null,
+            sessionId: null,
+          },
+          { session: agent.id },
+          { text: form.get("text") ?? "", about: agent.workingOn },
+          now(),
+        );
       } catch (error) {
         if (!(error instanceof NotValid)) throw error;
-        host.json(response, 422, { problem: error.message } satisfies MessageAnswer);
+        host.json(response, 422, {
+          problem: error.message,
+        } satisfies MessageAnswer);
         return true;
       }
       // Who wrote to which agent, about which issue: never what was written.
-      await audit(db, "agent_message_sent", session, { to: agent.label, ...(agent.workingOn === null ? {} : { issue: agent.workingOn }) });
+      await audit(db, "agent_message_sent", session, {
+        to: agent.label,
+        ...(agent.workingOn === null ? {} : { issue: agent.workingOn }),
+      });
       // 201 with where it went keeps the form's one-time value (once.ts `outcomeOf`): the same press received again sends
       // nothing, and is told `{again}` (server.ts).
       host.json(response, 201, { notice: NOTICES.message_sent.done } satisfies MessageAnswer, { Location: `/agents/${agent.id}#talk` });

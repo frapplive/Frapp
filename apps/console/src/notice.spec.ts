@@ -63,13 +63,13 @@ describe("the notice codes", () => {
       "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome) values ($1, $2, 'Burner Account', 'build', 6948, $1, $2, 'started')",
       [OWNER.id, OWNER.login],
     );
-    // What a card's yes says when its build starts at once.
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=1"))).toEqual({
+    // A line that names the start it made (`{start}`), as an investigation's does.
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=1"))).toEqual({
       kind: "ok",
-      words: "Started a build agent on #6948 in Burner Account",
+      words: "A build agent on #6948 in Burner Account",
       link: { href: "/issues/6948", text: "#6948" },
     });
-    expect(await noticeOf(db, new URLSearchParams("done=started&start=99"))).toEqual({ kind: "ok", words: "Started an agent" });
+    expect(await noticeOf(db, new URLSearchParams("done=investigate_started&start=99"))).toEqual({ kind: "ok", words: "An agent" });
   });
 
   it("draw one line with its symbol, its words escaped and the thing as a link, and a close mark", () => {

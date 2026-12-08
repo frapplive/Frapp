@@ -31,6 +31,10 @@
 .opt.rec{border-color:var(--acc-bd);background:var(--acc-bg)}
 .opt.rec:hover{border-color:var(--acc)}
 .opt:disabled{opacity:.45;cursor:default}
+/* Answers shown to someone who may not give them: listed, never pressable. */
+ul.cop{margin:0;padding:0;list-style:none}
+.opt.off{cursor:default;opacity:.6}
+.opt.off:hover{border-color:var(--line2);background:rgba(255,255,255,.04)}
 .opt .ol{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px;font-weight:600}
 .opt .mt{max-width:100%}
 /* A press on its way: the answer it sent, as a status, never as a button. */

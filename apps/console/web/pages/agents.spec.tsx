@@ -7,7 +7,24 @@ import { answer, drawApp, liveStream } from "../testing/render.js";
 
 const ID = "a".repeat(43);
 const EARLIER = "b".repeat(43);
-const SHELL: ShellData = { login: "octo-owner", inbox: 1, queue: 0, pulls: 0, incident: false, agents: [{ id: ID, label: "Frapp Devs Admin", on: "#7402", words: "Working", symbol: "run", needsPerson: false }], moreAgents: 2 };
+const SHELL: ShellData = {
+  login: "octo-owner",
+  inbox: 1,
+  queue: 0,
+  pulls: 0,
+  incident: false,
+  agents: [
+    {
+      id: ID,
+      label: "Frapp Devs Admin",
+      on: "#7402",
+      words: "Working",
+      symbol: "run",
+      needsPerson: false,
+    },
+  ],
+  moreAgents: 2,
+};
 
 const row = (id: string, title: string, over: Partial<AgentsAtWorkData["groups"][number]["rows"][number]> = {}) => ({
   id,
@@ -24,23 +41,83 @@ const row = (id: string, title: string, over: Partial<AgentsAtWorkData["groups"]
 const GROUPS: AgentsAtWorkData = {
   view: "groups",
   groups: [
-    { key: "waiting_on_you", title: "Waiting on you", rows: [row("c".repeat(43), "Plan the agents page", { href: "/inbox#card-12", symbol: "wt", words: "Plan 195 waits for a yes" })], empty: "Nothing waits on a person.", folded: false, link: null },
-    { key: "working", title: "Working", rows: [row(ID, "Agents in React")], empty: "No agent is working.", folded: false, link: null },
-    { key: "finished", title: "Finished today", rows: [row("d".repeat(43), "Merged work", { symbol: "mg", words: "#40 merged" })], empty: null, folded: true, link: null },
+    {
+      key: "waiting_on_you",
+      title: "Waiting on you",
+      rows: [
+        row("c".repeat(43), "Plan the agents page", {
+          href: "/inbox#card-12",
+          symbol: "wt",
+          words: "Plan 195 waits for a yes",
+        }),
+      ],
+      empty: "Nothing waits on a person.",
+      folded: false,
+      link: null,
+    },
+    {
+      key: "working",
+      title: "Working",
+      rows: [row(ID, "Agents in React")],
+      empty: "No agent is working.",
+      folded: false,
+      link: null,
+    },
+    {
+      key: "finished",
+      title: "Finished today",
+      rows: [
+        row("d".repeat(43), "Merged work", {
+          symbol: "mg",
+          words: "#40 merged",
+        }),
+      ],
+      empty: null,
+      folded: true,
+      link: null,
+    },
   ],
 };
 const EPICS: AgentsAtWorkData = {
   view: "epic",
   groups: [
-    { key: "e7174", title: "Console rebuild", rows: [row(ID, "Agents in React")], empty: null, folded: false, link: { label: "Open the epic", href: "/issues/7174" } },
-    { key: "none", title: "No issue named", rows: [row("e".repeat(43), "No issue named", { named: false, number: null })], empty: null, folded: false, link: null },
+    {
+      key: "e7174",
+      title: "Console rebuild",
+      rows: [row(ID, "Agents in React")],
+      empty: null,
+      folded: false,
+      link: { label: "Open the epic", href: "/issues/7174" },
+    },
+    {
+      key: "none",
+      title: "No issue named",
+      rows: [row("e".repeat(43), "No issue named", { named: false, number: null })],
+      empty: null,
+      folded: false,
+      link: null,
+    },
   ],
 };
 const EMPTY: AgentsAtWorkData = {
   view: "groups",
   groups: [
-    { key: "waiting_on_you", title: "Waiting on you", rows: [], empty: "Nothing waits on a person.", folded: false, link: null },
-    { key: "working", title: "Working", rows: [], empty: "No agent is working.", folded: false, link: null },
+    {
+      key: "waiting_on_you",
+      title: "Waiting on you",
+      rows: [],
+      empty: "Nothing waits on a person.",
+      folded: false,
+      link: null,
+    },
+    {
+      key: "working",
+      title: "Working",
+      rows: [],
+      empty: "No agent is working.",
+      folded: false,
+      link: null,
+    },
   ],
 };
 
@@ -60,10 +137,25 @@ const CARD: InboxCard = {
   youWillSee: [],
   size: [],
   options: [
-    { value: 1, label: "Build it as written", effect: "Starts the build.", recommended: true, builds: true, leads: "Opens its Queue row" },
-    { value: 2, label: "Hold", effect: "Starts nothing.", recommended: false, builds: false, leads: "Starts nothing" },
+    {
+      value: 1,
+      label: "Build it as written",
+      effect: "Starts the build.",
+      recommended: true,
+      builds: true,
+      leads: "Opens its Queue row",
+    },
+    {
+      value: 2,
+      label: "Hold",
+      effect: "Starts nothing.",
+      recommended: false,
+      builds: false,
+      leads: "Starts nothing",
+    },
   ],
   planHtml: "<p>The plan.</p>",
+  answeredBy: null,
 };
 
 const AGENT: AgentData = {
@@ -75,18 +167,69 @@ const AGENT: AgentData = {
   callsHref: `/settings/gateway?session=${ID}#calls`,
   card: CARD,
   thread: [
-    { key: "note-1", at: "2026-12-08T14:00:00.000Z", by: "Frapp Devs Admin", chip: "Progress", issue: null, heard: null, when: "10 min ago", html: "<p>Halfway <strong>there</strong>.</p>" },
-    { key: "message-2", at: "2026-12-08T14:05:00.000Z", by: "octo-owner", chip: "To this agent", issue: null, heard: { symbol: "wt", word: "Waits for its next call" }, when: "5 min ago", html: "<p>Hold on.</p>" },
+    {
+      key: "note-1",
+      at: "2026-12-08T14:00:00.000Z",
+      by: "Frapp Devs Admin",
+      chip: "Progress",
+      issue: null,
+      heard: null,
+      when: "10 min ago",
+      html: "<p>Halfway <strong>there</strong>.</p>",
+    },
+    {
+      key: "message-2",
+      at: "2026-12-08T14:05:00.000Z",
+      by: "octo-owner",
+      chip: "To this agent",
+      issue: null,
+      heard: { symbol: "wt", word: "Waits for its next call" },
+      when: "5 min ago",
+      html: "<p>Hold on.</p>",
+    },
   ],
   textMost: 4000,
-  calls: { total: 40, link: "All of them", rows: [{ id: 1, symbol: "ok", word: "Done", tool: "check_in", about: { number: 7402, href: "/issues/7402" }, when: "just now" }] },
+  calls: {
+    total: 40,
+    link: "All of them",
+    rows: [
+      {
+        id: 1,
+        symbol: "ok",
+        word: "Done",
+        tool: "check_in",
+        about: { number: 7402, href: "/issues/7402" },
+        when: "just now",
+      },
+    ],
+  },
   state: { symbol: "run", words: "Working", lastCall: "Last call just now" },
   work: [
-    { number: 7402, title: "Agents in React", href: "/issues/7402", symbol: "hand", word: "In progress" },
-    { number: 7174, title: "Console rebuild", href: "/issues/7174", symbol: "idle", word: "Backlog" },
+    {
+      number: 7402,
+      title: "Agents in React",
+      href: "/issues/7402",
+      symbol: "hand",
+      word: "In progress",
+    },
+    {
+      number: 7174,
+      title: "Console rebuild",
+      href: "/issues/7174",
+      symbol: "idle",
+      word: "Backlog",
+    },
   ],
   workEmpty: null,
-  earlier: [{ id: EARLIER, href: `/agents/${EARLIER}`, symbol: "ok", words: "Plan session · Plan 195 built", when: "1 h ago" }],
+  earlier: [
+    {
+      id: EARLIER,
+      href: `/agents/${EARLIER}`,
+      symbol: "ok",
+      words: "Plan session · Plan 195 built",
+      when: "1 h ago",
+    },
+  ],
   details: [
     { label: "Connection", value: "Frapp Devs Admin", mono: false },
     { label: "Branch", value: "claude/clever-davinci-rxlb3r", mono: true },
@@ -97,7 +240,13 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-async function agents(data: Record<string, unknown> = { "/agents.json": GROUPS, "/agents.json?view=epic": EPICS }, at = "/agents") {
+async function agents(
+  data: Record<string, unknown> = {
+    "/agents.json": GROUPS,
+    "/agents.json?view=epic": EPICS,
+  },
+  at = "/agents",
+) {
   const asked = answer({ "/shell.json": SHELL, ...data });
   liveStream();
   const drawn = drawApp(at);
@@ -145,7 +294,10 @@ describe("the Agents page (#7402)", () => {
   });
 
   it("is reached from the sidebar's Running agents, its rows and N more", async () => {
-    const { router } = await agents({ "/agents.json": GROUPS, [`/agents/${ID}.json`]: AGENT });
+    const { router } = await agents({
+      "/agents.json": GROUPS,
+      [`/agents/${ID}.json`]: AGENT,
+    });
     expect((await screen.findByRole("link", { name: "Running agents" })).getAttribute("aria-current")).toBe("page");
     expect(screen.getByRole("link", { name: "2 more" }).getAttribute("href")).toBe("/agents");
     await act(() => router.navigate(`/agents/${ID}`));
@@ -154,7 +306,11 @@ describe("the Agents page (#7402)", () => {
 });
 
 async function agentPage(data: AgentData | null = AGENT, write?: (path: string, form: URLSearchParams) => { status: number; body: unknown } | undefined, at = `/agents/${ID}`) {
-  const reads: Record<string, unknown> = { "/shell.json": SHELL, "/agents.json": GROUPS, ...(data ? { [`/agents/${ID}.json`]: data } : {}) };
+  const reads: Record<string, unknown> = {
+    "/shell.json": SHELL,
+    "/agents.json": GROUPS,
+    ...(data ? { [`/agents/${ID}.json`]: data } : {}),
+  };
   const asked = answer(reads, 200, write);
   liveStream();
   const drawn = drawApp(at);
@@ -167,15 +323,27 @@ describe("an agent's page (#7402)", () => {
   it("draws its plan's card, its thread, its calls, its state, its work, the session before it and its details", async () => {
     await agentPage();
     await screen.findByRole("heading", { level: 1, name: "Agents in React" });
-    expect(screen.getByRole("article", { name: "Agents and the agent page are React pages" })).toBeTruthy();
+    expect(
+      screen.getByRole("article", {
+        name: "Agents and the agent page are React pages",
+      }),
+    ).toBeTruthy();
     const talk = screen.getByRole("region", { name: "Notes and messages" });
     expect(within(talk).getByText("there").tagName).toBe("STRONG");
     expect(within(talk).getByRole("img", { name: "Waits for its next call" })).toBeTruthy();
     const calls = screen.getByRole("region", { name: "Calls" });
     expect(within(calls).getByRole("link", { name: "All of them" }).getAttribute("href")).toBe(`/settings/gateway?session=${ID}#calls`);
     expect(within(calls).getByRole("link", { name: "#7402" }).getAttribute("href")).toBe("/issues/7402");
-    expect(within(screen.getByRole("region", { name: "Working on" })).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/issues/7402", "/issues/7174"]);
-    expect(within(screen.getByRole("region", { name: "Before it on this work" })).getByRole("link").getAttribute("href")).toBe(`/agents/${EARLIER}`);
+    expect(
+      within(screen.getByRole("region", { name: "Working on" }))
+        .getAllByRole("link")
+        .map((link) => link.getAttribute("href")),
+    ).toEqual(["/issues/7402", "/issues/7174"]);
+    expect(
+      within(screen.getByRole("region", { name: "Before it on this work" }))
+        .getByRole("link")
+        .getAttribute("href"),
+    ).toBe(`/agents/${EARLIER}`);
     expect(within(screen.getByRole("region", { name: "Details" })).getByText("claude/clever-davinci-rxlb3r")).toBeTruthy();
     // Its sidebar row is the one marked.
     await screen.findByRole("link", { name: "Running agents" });
@@ -191,7 +359,11 @@ describe("an agent's page (#7402)", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Its calls in the log" }));
     expect(went).toHaveBeenCalledWith(`/settings/gateway?session=${ID}#calls`);
     fireEvent.click(screen.getByRole("button", { name: "More for this agent" }));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Open in Claude, as Frapp Devs Admin (new tab)" }));
+    fireEvent.click(
+      screen.getByRole("menuitem", {
+        name: "Open in Claude, as Frapp Devs Admin (new tab)",
+      }),
+    );
     expect(opened).toHaveBeenCalledWith("https://claude.ai/code/session_abc", "_blank", "noopener,noreferrer");
   });
 
@@ -215,8 +387,19 @@ describe("an agent's page (#7402)", () => {
 
   it("sends a message once on Send or Ctrl+Enter, says it was sent, and keeps what was typed when it is refused", async () => {
     let refuse = true;
-    const { asked } = await agentPage(AGENT, (path) => (path.endsWith("/message") ? (refuse ? { status: 422, body: { problem: "That looks like it holds a token or a key." } } : { status: 201, body: { notice: "Message sent" } }) : undefined));
-    const box = await screen.findByRole("textbox", { name: "Message Frapp Devs Admin" });
+    const { asked } = await agentPage(AGENT, (path) =>
+      path.endsWith("/message")
+        ? refuse
+          ? {
+              status: 422,
+              body: { problem: "That looks like it holds a token or a key." },
+            }
+          : { status: 201, body: { notice: "Message sent" } }
+        : undefined,
+    );
+    const box = await screen.findByRole("textbox", {
+      name: "Message Frapp Devs Admin",
+    });
     fireEvent.change(box, { target: { value: "use ghp_secret" } });
     const talk = screen.getByRole("region", { name: "Notes and messages" });
     fireEvent.click(within(talk).getByRole("button", { name: "Send" }));
@@ -234,9 +417,96 @@ describe("an agent's page (#7402)", () => {
     const { asked } = await agentPage(AGENT, (path) => (path === "/inbox/12/answer" ? { status: 409, body: { problem: "The plan was replaced." } } : undefined));
     await screen.findByRole("heading", { level: 1, name: "Agents in React" });
     fireEvent.click(screen.getByRole("button", { name: /Hold.*Starts nothing/ }));
-    const card = screen.getByRole("article", { name: "Agents and the agent page are React pages" });
+    const card = screen.getByRole("article", {
+      name: "Agents and the agent page are React pages",
+    });
     await waitFor(() => expect(within(card).getByRole("alert").textContent).toBe("Not done. The plan was replaced."));
     expect(posts(asked)).toEqual(["POST /inbox/12/answer option=2"]);
+  });
+
+  it("sends a message once, however often Ctrl+Enter is pressed while it is on its way", async () => {
+    const { asked } = await agentPage(AGENT, (path) => (path.endsWith("/message") ? { status: 201, body: { notice: "Message sent" } } : undefined));
+    const box = await screen.findByRole("textbox", {
+      name: "Message Frapp Devs Admin",
+    });
+    fireEvent.change(box, { target: { value: "Once." } });
+    fireEvent.keyDown(box, { key: "Enter", ctrlKey: true });
+    fireEvent.keyDown(box, { key: "Enter", metaKey: true });
+    expect(await screen.findByText("Message sent")).toBeTruthy();
+    expect(posts(asked)).toEqual([`POST /agents/${ID}/message text=Once.`]);
+  });
+
+  it("starts empty on another agent's page, so nothing typed for one is sent to another", async () => {
+    const { router } = await agentPage(AGENT, undefined, `/agents/${ID}`);
+    const reads = {
+      "/shell.json": SHELL,
+      [`/agents/${ID}.json`]: AGENT,
+      [`/agents/${EARLIER}.json`]: {
+        ...AGENT,
+        id: EARLIER,
+        title: "The plan before it",
+        card: null,
+      },
+    };
+    answer(reads);
+    const box = await screen.findByRole("textbox", {
+      name: "Message Frapp Devs Admin",
+    });
+    fireEvent.change(box, { target: { value: "Stop, wrong branch." } });
+    await act(() => router.navigate(`/agents/${EARLIER}`));
+    await screen.findByRole("heading", {
+      level: 1,
+      name: "The plan before it",
+    });
+    expect(
+      (
+        screen.getByRole("textbox", {
+          name: "Message Frapp Devs Admin",
+        }) as HTMLTextAreaElement
+      ).value,
+    ).toBe("");
+  });
+
+  it("says at the top a refusal for a card that left the page meanwhile", async () => {
+    const reads: Record<string, unknown> = {
+      "/shell.json": SHELL,
+      [`/agents/${ID}.json`]: AGENT,
+    };
+    answer(reads, 200, (path) => {
+      if (path !== "/inbox/12/answer") return undefined;
+      // A newer plan replaced it: the next read has no card.
+      reads[`/agents/${ID}.json`] = { ...AGENT, card: null };
+      return {
+        status: 409,
+        body: { problem: "A newer plan was posted on #7402." },
+      };
+    });
+    liveStream();
+    drawApp(`/agents/${ID}`);
+    fireEvent.click(await screen.findByRole("button", { name: /Hold.*Starts nothing/ }));
+    expect(await screen.findByText("Not done. A newer plan was posted on #7402.")).toBeTruthy();
+    expect(
+      screen.queryByRole("article", {
+        name: "Agents and the agent page are React pages",
+      }),
+    ).toBeNull();
+  });
+
+  it("lists a card's answers without a button for someone who may not answer it, and says who does", async () => {
+    await agentPage({
+      ...AGENT,
+      card: {
+        ...CARD,
+        answeredBy: "winston, whose account asked, or the owner answers this.",
+      },
+    });
+    const card = await screen.findByRole("article", {
+      name: "Agents and the agent page are React pages",
+    });
+    expect(within(card).queryAllByRole("button")).toEqual([]);
+    expect(within(card).queryByText("Answer in your own words")).toBeNull();
+    expect(within(card).getByText("Build it as written")).toBeTruthy();
+    expect(within(card).getByText("winston, whose account asked, or the owner answers this.")).toBeTruthy();
   });
 
   it("says when the console knows no such agent", async () => {

@@ -21,7 +21,13 @@ export type Pressing = { card: number; answer: number | "text" } | null;
 export type Refused = { card: number; words: string } | null;
 
 /** When a card was asked, as the reader's own clock says it. */
-const askedAt = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+const askedAt = (iso: string) =>
+  new Date(iso).toLocaleString(undefined, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 
 /** One side of a plan's change: the state it names as a symbol, then its short label. */
 function Side({ side }: { side: InboxCard["changes"][number]["now"] }) {
@@ -129,32 +135,47 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
           ))}
         </div>
       ) : null}
-      <div className="cop" role="group" aria-label="Answers">
-        {card.options.map((option) =>
-          mine === option.value ? (
-            <div key={option.value} className={`opt sent${option.recommended ? " rec" : ""}`} role="status">
-              <StatusMark symbol="run" word={option.builds ? "Starting" : "Sending"} />
-              <span className="ol">{option.builds ? "Starting…" : "Sending…"}</span>
-            </div>
-          ) : (
-            <button
-              key={option.value}
-              type="button"
-              className={`opt${option.recommended ? " rec" : ""}`}
-              disabled={sending}
-              onClick={() => onAnswer(card, option.value, { option: String(option.value) })}
-              title={option.recommended ? card.reason : undefined}
-            >
-              <span className="ol">
-                {option.label}
-                {option.recommended ? <Chip on>Recommended</Chip> : null}
-              </span>
-              <span className="mt">{option.effect}</span>
-              <span className="mt">{option.leads}</span>
-            </button>
-          ),
-        )}
-      </div>
+      {card.answeredBy ? (
+        // Someone else answers it: its answers are shown, never as something to press, and who answers is said.
+        <>
+          <ul className="cop" aria-label="Answers">
+            {card.options.map((option) => (
+              <li key={option.value} className={`opt off${option.recommended ? " rec" : ""}`}>
+                <span className="ol">{option.label}</span>
+                <span className="mt">{option.effect}</span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt">{card.answeredBy}</p>
+        </>
+      ) : (
+        <div className="cop" role="group" aria-label="Answers">
+          {card.options.map((option) =>
+            mine === option.value ? (
+              <div key={option.value} className={`opt sent${option.recommended ? " rec" : ""}`} role="status">
+                <StatusMark symbol="run" word={option.builds ? "Starting" : "Sending"} />
+                <span className="ol">{option.builds ? "Starting…" : "Sending…"}</span>
+              </div>
+            ) : (
+              <button
+                key={option.value}
+                type="button"
+                className={`opt${option.recommended ? " rec" : ""}`}
+                disabled={sending}
+                onClick={() => onAnswer(card, option.value, { option: String(option.value) })}
+                title={option.recommended ? card.reason : undefined}
+              >
+                <span className="ol">
+                  {option.label}
+                  {option.recommended ? <Chip on>Recommended</Chip> : null}
+                </span>
+                <span className="mt">{option.effect}</span>
+                <span className="mt">{option.leads}</span>
+              </button>
+            ),
+          )}
+        </div>
+      )}
       <div className="cl">
         {card.planHtml ? (
           <details>
@@ -163,21 +184,23 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
             <div className="md" dangerouslySetInnerHTML={{ __html: card.planHtml }} />
           </details>
         ) : null}
-        <details>
-          <summary>Answer in your own words</summary>
-          <form className="cel" onSubmit={send}>
-            <textarea className="ta" rows={2} required maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} aria-label={`Your own answer to: ${card.headline}`} />
-            {mine === "text" ? (
-              <span className="chip" role="status">
-                Sending…
-              </span>
-            ) : (
-              <Button type="submit" quiet disabled={sending}>
-                Send
-              </Button>
-            )}
-          </form>
-        </details>
+        {card.answeredBy ? null : (
+          <details>
+            <summary>Answer in your own words</summary>
+            <form className="cel" onSubmit={send}>
+              <textarea className="ta" rows={2} required maxLength={2000} value={text} onChange={(event) => setText(event.target.value)} aria-label={`Your own answer to: ${card.headline}`} />
+              {mine === "text" ? (
+                <span className="chip" role="status">
+                  Sending…
+                </span>
+              ) : (
+                <Button type="submit" quiet disabled={sending}>
+                  Send
+                </Button>
+              )}
+            </form>
+          </details>
+        )}
       </div>
     </article>
   );
@@ -220,7 +243,11 @@ export function useCardAnswer({ reread, stillShown }: { reread: () => Promise<un
       return;
     }
     if (said && "notice" in said) setNotice(said.notice);
-    else setRefused({ card: card.id, words: said && "problem" in said ? said.problem : `The console answered ${status}.` });
+    else
+      setRefused({
+        card: card.id,
+        words: said && "problem" in said ? said.problem : `The console answered ${status}.`,
+      });
     await reread();
     const words = said && "problem" in said ? said.problem : null;
     if (words && !stillShown(card.id)) setProblem(`Not done. ${words}`);
