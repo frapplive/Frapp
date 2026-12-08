@@ -1,4 +1,3 @@
-
 /**
  * A message's link (#3723): `https://app.frapp.live/chat?channel=…&message=…`.
  *

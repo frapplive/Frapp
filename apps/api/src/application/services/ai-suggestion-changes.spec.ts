@@ -214,6 +214,11 @@ describe('AiSuggestionChangeLogService with an event card made in its form', () 
     optional_role_ids: [EXEC, CHAIRS],
     excluded_role_ids: null,
     others_invited: false,
+    timing: 'timed',
+    start_date: null,
+    end_date: null,
+    is_tentative: false,
+    calendar_only: false,
   } as unknown as Event;
 
   function build(row: Partial<AiSuggestion> = {}) {

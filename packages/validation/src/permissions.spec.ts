@@ -25,9 +25,9 @@ describe("can", () => {
 
   test("wildcard short-circuits to true", () => {
     expect(can("anything:you:want", [WILDCARD_PERMISSION])).toBe(true);
-    expect(can("anything:you:want", ["members:view", WILDCARD_PERMISSION])).toBe(
-      true,
-    );
+    expect(
+      can("anything:you:want", ["members:view", WILDCARD_PERMISSION]),
+    ).toBe(true);
   });
 
   test("returns true for exact permission match", () => {
@@ -51,18 +51,21 @@ describe("canAll", () => {
   });
 
   test("wildcard satisfies any set of requirements", () => {
-    expect(canAll(["members:invite", "roles:manage"], [WILDCARD_PERMISSION])).toBe(
-      true,
-    );
+    expect(
+      canAll(["members:invite", "roles:manage"], [WILDCARD_PERMISSION]),
+    ).toBe(true);
   });
 
   test("requires every listed permission", () => {
     expect(
-      canAll(["members:view", "events:create"], ["members:view", "events:create"]),
+      canAll(
+        ["members:view", "events:create"],
+        ["members:view", "events:create"],
+      ),
     ).toBe(true);
-    expect(
-      canAll(["members:view", "events:create"], ["members:view"]),
-    ).toBe(false);
+    expect(canAll(["members:view", "events:create"], ["members:view"])).toBe(
+      false,
+    );
   });
 });
 
@@ -82,12 +85,12 @@ describe("canAny", () => {
   });
 
   test("grants access when at least one permission matches", () => {
-    expect(
-      canAny(["members:invite", "roles:manage"], ["members:invite"]),
-    ).toBe(true);
-    expect(
-      canAny(["members:invite", "roles:manage"], ["events:create"]),
-    ).toBe(false);
+    expect(canAny(["members:invite", "roles:manage"], ["members:invite"])).toBe(
+      true,
+    );
+    expect(canAny(["members:invite", "roles:manage"], ["events:create"])).toBe(
+      false,
+    );
   });
 });
 
@@ -96,10 +99,17 @@ describe("CHAT_REPORT_QUEUE_PERMISSIONS", () => {
   // against the route decorators themselves.
   test("admits a holder of both halves, or the wildcard, and nobody holding one", () => {
     expect(
-      canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["members:view", "channels:manage"]),
+      canAll(CHAT_REPORT_QUEUE_PERMISSIONS, [
+        "members:view",
+        "channels:manage",
+      ]),
     ).toBe(true);
-    expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, [WILDCARD_PERMISSION])).toBe(true);
-    expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["channels:manage"])).toBe(false);
+    expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, [WILDCARD_PERMISSION])).toBe(
+      true,
+    );
+    expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["channels:manage"])).toBe(
+      false,
+    );
     expect(canAll(CHAT_REPORT_QUEUE_PERMISSIONS, ["members:view"])).toBe(false);
   });
 });

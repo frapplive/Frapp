@@ -142,11 +142,19 @@ export class AskRequestDto {
 
   @ApiPropertyOptional({
     description:
-      'True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or up to five cards. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer.',
+      'True when the client draws the cards an answer comes with (`answer.proposals` on `done`). Read only with `actions`, by a server that answers through the tool loop: a turn can then be an answer with cards under it, or cards alone: up to five, or up to `ASK_PROPOSALS_MAX` (ten) with `card_shapes`. Without it a turn comes with at most one card, sent as a `proposal` event in place of the answer.',
   })
   @IsOptional()
   @IsStrictBoolean()
   answer_cards?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'True when the client, with `answer_cards`, draws up to ten cards and the event shapes of #6099 on an event card (`timing`, `start_date`, `end_date`, `is_tentative`, `calendar_only`, `end_guessed`). Without it a turn comes with at most five cards, which is all a build from before it parses, and every event card is timed.',
+  })
+  @IsOptional()
+  @IsStrictBoolean()
+  card_shapes?: boolean;
 
   @ApiPropertyOptional({
     enum: ASK_DOORS,

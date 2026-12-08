@@ -31,7 +31,11 @@ describe("resolveChapterMark (#2876)", () => {
 
   it("uses the short name before Greek letters", () => {
     expect(
-      resolveChapterMark({ logoUrl: null, branding: everything, name: "Tau Nu" }),
+      resolveChapterMark({
+        logoUrl: null,
+        branding: everything,
+        name: "Tau Nu",
+      }),
     ).toEqual({ logoUrl: null, text: "FIJI", source: "short_name" });
   });
 
@@ -103,7 +107,10 @@ describe("greekLettersShown", () => {
 describe("displayedGreekLetters", () => {
   it("hides stored letters when the chapter opted out, without needing them cleared", () => {
     expect(
-      displayedGreekLetters({ greek_letters: "ΦΓΔ", show_greek_letters: false }),
+      displayedGreekLetters({
+        greek_letters: "ΦΓΔ",
+        show_greek_letters: false,
+      }),
     ).toBeNull();
     expect(displayedGreekLetters({ greek_letters: "ΦΓΔ" })).toBe("ΦΓΔ");
   });
@@ -136,8 +143,8 @@ describe("ChapterBrandingSchema short_name", () => {
   });
 
   it("keeps show_greek_letters on read", () => {
-    expect(
-      ChapterBrandingSchema.parse({ show_greek_letters: false }),
-    ).toEqual({ show_greek_letters: false });
+    expect(ChapterBrandingSchema.parse({ show_greek_letters: false })).toEqual({
+      show_greek_letters: false,
+    });
   });
 });

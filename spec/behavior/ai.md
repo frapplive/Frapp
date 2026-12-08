@@ -900,11 +900,21 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
     _(Changed in #5117 by pdcarlson, 2026-11-15: until then a proposal was always one event, and "every Sunday at 6:48 PM" came back as one hour-long event with the repeat silently dropped.)_
     _(Changed in #5853 by pdcarlson, 2026-11-22: until then every card invited the whole chapter, and who was invited by role was set only through Edit; Paul's FSL Leaders Reception card invited everyone.)_
     _(Changed in #6359, asked by pdcarlson, 2026-12-02: until then Ask could invite only roles and tiers, so a meeting with named people invited each person's roles, and everyone holding them came too, a new member made required among them; the card showed only the role names.)_
+    **How it happens is what the member or source says, never a time Frapp made up** (#6099, Paul 2026-11-25).
+    An event with no time given is **all day**, on one day or running several ("Greek week, April 5 to 9"); one on a day whose time is still to be set ("time TBA") is **time TBD**; one the source hedges ("possibility of Meet the Greeks") is **tentative**, with nothing added to its name; and one that is information only (a deadline, the first day of classes, something another group holds) is **On the calendar only**: nobody is required or optional, it is worth no points and takes no check-in, and a role can still be left out.
+    These are the event shapes of [events.md § Dates, tentative and on the calendar only](events.md#dates-tentative-and-on-the-calendar-only), and Confirm creates the event in that shape through the event route, its days in the asking member's time zone.
+    A timed event whose end nobody gave is still saved with an end, since a timed event has one ([events.md](events.md)): the card shows an hour after the start and says "end not given, an hour shown" beside it, so the hour never reads as one the source gave, and the member changes it on Edit. An event with no end at all is not built yet (#7373).
+    A repeating series has a time, so a dated event can't repeat: Ask is told so and makes a card for each day instead.
+    An app build from before these shapes draws only an event's times, so a client says it draws them (`card_shapes` on the request, sent by web and phone builds since #6099); for any other client Ask makes only timed event cards and tells the member that updating the app lets it add the rest.
+    The card's date tile and line say All day or Time TBD in place of times, name the last day of an all-day run, and say Tentative after them; its people row says On the calendar only. Edit opens the event form on the same shape on web and the phone.
+    _(Changed in #6099 by pdcarlson, 2026-12-07: until then every event card was timed, an hour long when no end was given and with nothing saying so, and "(unconfirmed)" could end up in the name; Paul's IFC email came back that way.)_
 - **Through the tool loop, a card can rest on what Frapp read** (changed in #4899 by pdcarlson, 2026-11-13, approved by Paul the same day; off with the loop, `ASK_AGENT=on`).
   The model that reads the chapter is also offered the three actions, for a member who holds `ai:act` in a client that draws cards, so "make a task for each action item in last night's minutes" reads the minutes and comes back with a card for each.
   The separate reading of the request is not run then.
   A card is still only a card: nothing changes until Confirm, which checks the permission again, and Frapp never says a change was made.
-  At most five cards come with one turn.
+  At most ten cards come with one turn, to a client that sends `card_shapes`; any other gets at most five, which is all a build from before #6099 can read.
+  Cards do not use up the turn's reads: a turn reads up to its limit and proposes up to two calls past its cards (one sent back for a missing detail and made again), so a message listing ten dates is one read and ten cards.
+  _(Changed in #6099 by pdcarlson, 2026-12-07, Paul's number from 2026-11-25: five was the building session's call, and a message listing six dates lost one.)_
   A client that draws cards on an answer says so (`answer_cards`) and gets the answer with its cards under it (`proposals`), or the cards alone with no text when nothing Frapp wrote has a source; any other client gets one card in place of the answer, as before.
   When a detail is missing, nothing else was proposed and no answer stands, the member is asked on the card ("Who is it for?"); beside an answer, Frapp says what it needs in the answer.
   A question tapped from the opening suggestions is not among the earlier turns Frapp reads when it may propose.
@@ -924,7 +934,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   Think harder is not offered on an answer that came with cards: asking again would make them a second time while the first still wait.
   A card under an answer carries the same notes a typed request's single card does: a name that matched no one, or that could be two members, is named on that card above the control that adds members, as are a role read as its holders and the officer left off their own points (`answer.proposal_notes`, #6645; until then a card under an answer showed no notes, so a dropped name went unsaid).
   Only the answer as it arrives carries them: a card read back from the list of waiting requests shows none.
-- **One request, one action** (through the tool loop, one card for each thing asked, up to five; see the bullet above).
+- **One request, one action** (through the tool loop, one card for each thing asked, up to ten; see the bullet above).
   A request that asks for two things gets a card for one.
   A later request is read with the member's own earlier messages in the conversation, so "make it 10" can finish what "give Ana 5 points" started; an earlier message the new one does not continue is never acted on again.
   Changed in #4699 by pdcarlson, 2026-11-13: until then nothing was remembered between requests.
@@ -980,6 +990,8 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
 > the hourly points limit is kept and a larger change is refused whole;
 > an event card is confirmed or cancelled, not edited;
 > and the two model calls use the same model as Ask's planner, which the bake-off has not graded for this task.
+>
+> **Corrected 2026-12-07 (#6099):** "an event card is confirmed or cancelled, not edited" is no longer true. Every card has had Edit since #5117 and #5148 (2026-11-15 and 2026-11-16): an event card's Edit opens the event form on it, and its points can be typed on the card.
 
 ## Hints on your own message
 
