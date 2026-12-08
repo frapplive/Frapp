@@ -30,6 +30,7 @@ import {
   PRESS_STATES,
   PRESS_WORD,
   pressNow,
+  requeues,
   type PressFacts,
   planApproved,
   planStateOf,
@@ -943,7 +944,7 @@ describe("what came of a press (#7182)", () => {
     ...over,
   });
   const press = (facts: Partial<PressFacts>) => pressNow({ row: null, start: null, headSeenAt: null, ...facts }, AT, hhmm);
-  const session = (over: Partial<NonNullable<NonNullable<PressFacts["start"]>["session"]>> = {}) => ({ id: "mcp-1", lastSeenAt: ago(5), state: "working", note: null, ...over });
+  const session = (over: Partial<NonNullable<NonNullable<PressFacts["start"]>["session"]>> = {}) => ({ id: "mcp-1", startedAt: ago(20), lastSeenAt: ago(5), state: "working", note: null, ...over });
 
   it("has one word per state, kept here", () => {
     expect(Object.keys(PRESS_WORD)).toEqual([...PRESS_STATES]);
@@ -989,8 +990,12 @@ describe("what came of a press (#7182)", () => {
       words: "Not picked up: Admin stopped at its usage limit, out of usage until 13:00.",
       open: false,
     });
-    // A push before the start is not Pushed.
+    // A push before the start is not Pushed, nor one the copy read after the press but before the fix's session began.
     expect(press({ start: start({ session: session() }), headSeenAt: ago(45) })?.state).toBe("working");
+    expect(press({ start: start({ session: session() }), headSeenAt: ago(25) })?.state).toBe("working");
+    expect(press({ start: start(), headSeenAt: ago(1) })?.state).toBe("not_picked_up");
+    // Its account at its usage limit while the session works: paused, as the Queue tile says.
+    expect(press({ start: start({ limitUntil: new Date(AT.getTime() + 3_600_000), session: session() }) })?.words).toBe("Paused by usage limit, carries on at 13:00");
     // A start a person released, with nothing put back, shows nothing: the button is back.
     expect(press({ start: start({ released: true, holdsSlot: false }) })).toBeNull();
     // A plan that posted, and a build that opened its pull request, need no status.
@@ -1000,5 +1005,20 @@ describe("what came of a press (#7182)", () => {
     expect(press({ start: start({ kind: "build", session: session({ state: "waiting_for_review" }) }) })?.state).toBe("working");
     // Long over, holding no slot: nothing.
     expect(press({ start: start({ holdsSlot: false, sentAt: ago(600), session: session({ state: "done", lastSeenAt: ago(400) }) }) })).toBeNull();
+  });
+});
+
+describe("which untaken starts go back in line (#7182)", () => {
+  const AT = new Date("2026-12-08T12:00:00Z");
+  const account = (over: Partial<AccountFacts>): AccountFacts =>
+    ({ ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: 1, limitUntil: null, ...over }) as AccountFacts;
+  const sent = new Date(AT.getTime() - 15 * 60_000);
+  it("is out of usage, or not picking up since before the start was sent, never its own silence or a setup step", () => {
+    expect(requeues(account({ limitUntil: new Date(AT.getTime() + 3_600_000) }), AT, sent)).toBe(true);
+    expect(requeues(account({ silentSince: new Date(sent.getTime() - 60_000) }), AT, sent)).toBe(true);
+    // Silent only because of this very start: a session that is just slow is not put back.
+    expect(requeues(account({ silentSince: sent }), AT, sent)).toBe(false);
+    expect(requeues(account({ signedIn: false }), AT, sent)).toBe(false);
+    expect(requeues(account({}), AT, sent)).toBe(false);
   });
 });

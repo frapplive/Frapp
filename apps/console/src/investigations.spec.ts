@@ -218,12 +218,9 @@ describe("a press", () => {
     expect((await db.query("select 1 from console.agent_plans")).rows).toHaveLength(0);
     expect((await db.query("select 1 from console.agent_cards")).rows).toHaveLength(0);
 
-    const again = await startInvestigation(db, createQueue({ db, starts, now: () => NOON }), 20, { githubId: OWNER.id, login: OWNER.login }, NOON).then(
-      () => null,
-      (error: unknown) => error,
-    );
-    expect(again).toBeInstanceOf(NotStarted);
-    expect((again as NotStarted).message).toBe("Account A's agent is already investigating #20.");
+    // A second press is handed the investigation under way (#7182): no second agent.
+    const again = await startInvestigation(db, createQueue({ db, starts, now: () => NOON }), 20, { githubId: OWNER.id, login: OWNER.login }, NOON);
+    expect(again).toMatchObject({ state: "started", already: true });
     expect(fired).toHaveLength(1);
   });
 
@@ -303,7 +300,8 @@ describe("the tools, and the exception for an incident", () => {
     const answer = await run("investigate", "c".repeat(43), { issue: 20 });
     expect(answer).toMatchObject({ kind: "investigate", issue: 20, account: "Account A" });
     expect(fired).toHaveLength(1);
-    expect(await refused("investigate", "c".repeat(43), { issue: 20 })).toBe("Account A's agent is already investigating #20.");
+    expect(await run("investigate", "c".repeat(43), { issue: 20 })).toMatchObject({ already: true, status: "starting" });
+    expect(fired).toHaveLength(1);
     expect(await refused("investigate", "c".repeat(43), { issue: 2 })).toMatch(/^#2 is not an incident/);
 
     // Before its session reads get_start, nobody may post a plan on the incident.
@@ -485,10 +483,10 @@ describe("the button on the pages", () => {
     expect(landed.text).toContain("Account A's agent is investigating it");
     expect((await read("/issues/21")).html).toContain('action="/issues/21/investigate"');
 
-    // A second press starts nothing and says why.
+    // A second press starts nothing: it lands back on the incident, which says it was already started (#7182).
     const second = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
-    expect(second.status).toBe(409);
-    expect(textOf(await second.text())).toContain("Account A's agent is already investigating #20.");
+    expect(second.status).toBe(303);
+    expect(second.headers.get("location")).toMatch(/again=1/);
     expect(fake.fired).toHaveLength(1);
 
     // Its session takes the start and posts its finding: the finding is a card in the Inbox, which counts it.

@@ -601,6 +601,11 @@ export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
 /** A start asked of the start queue: a start, with what it waits for. */
 export interface QueueAsk extends StartAsk {
   kind: QueueKind;
+  /**
+   * Set when the asker found the work already under way (a fix or an investigation its own check calls live): the press is
+   * handed that row or start, and with none open in the line it is refused with these words (#7182).
+   */
+  onlyIfOpen?: string;
   /** Waits until this issue is closed, or a pull request that closes it merged. */
   after?: number | null;
 }
@@ -1223,8 +1228,10 @@ export function createStarts({
           session_id: string | null;
           session_url: string | null;
           given_back_at: Stamp | null;
+          requeued: boolean;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at from console.agent_starts where id = $1 for update",
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, " +
+            "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
         const row = rows[0];
@@ -1232,6 +1239,8 @@ export function createStarts({
         if (!row || Number(row.account_github_id) !== caller.githubId || row.account_label !== caller.label) throw new NotValid(`No start ${id} was made in this account.`);
         // A session that wakes after its build was given back would build a plan that waits again, or was built since (#7087).
         if (row.given_back_at) throw new NotValid(`Start ${id} was given back at ${date(row.given_back_at).toISOString()} because it never checked in; its plan waits again. Stop.`);
+        // One the queue put back in line because its account did not pick it up (#7182): another start does this work now.
+        if (row.requeued) throw new NotValid(`Start ${id} was put back in line because its account did not pick it up, and another start does this work now. Stop.`);
         await tx.query("update console.agent_starts set taken_at = $2 where id = $1 and taken_at is null", [id, now()]);
         if (row.kind === "answer") {
           if (!session) throw new NotValid("This call carries no session, so it cannot take an answer. Start the connection again.");

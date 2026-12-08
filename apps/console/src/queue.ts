@@ -500,7 +500,7 @@ export function createQueue({
     let any = false;
     for (const one of untaken) {
       const account = accounts.find((each) => each.githubId === one.accountGithubId && each.label === one.account);
-      if (!account || !requeues(account, now())) continue;
+      if (!account || !requeues(account, now(), one.startedAt)) continue;
       const why = accountWhy(account, now()) ?? `${account.label} did not pick it up.`;
       const put = await db.transaction(async (tx) => {
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
@@ -754,11 +754,15 @@ export function createQueue({
         // Any other press on a target that already has its row in line, or a start that still holds a slot, is handed that
         // row or start (#7182): pressing again never starts a second agent, however long after the first.
         if (inLine[0]) return { id: Number(inLine[0].id), already: true };
+        // A build said yes to a plan that waits is a new yes, not a second press: an earlier build on the issue holding its
+        // slot (watching its pull request, say) does not swallow it.
         const { rows: holding } = await tx.query<{ queue_row: string | number | null }>(
           `select r.queue_row from (${RUNNING_STARTS}) r where r.kind = $3 and r.issue = $4 and r.queue_row is not null order by r.id desc limit 1`,
           [...runningCutoffs(now()), ask.kind, ask.issue],
         );
-        if (holding[0]?.queue_row != null) return { id: Number(holding[0].queue_row), already: true };
+        if (plan === null && holding[0]?.queue_row != null) return { id: Number(holding[0].queue_row), already: true };
+        // Asked only to be handed the work under way (fixes.ts, investigations.ts): with none open here, it is refused as before.
+        if (ask.onlyIfOpen) throw new NotStarted(ask.onlyIfOpen);
       }
       if (ask.kind === "build" && ask.issue !== null) {
         if (plan === null) throw new NotStarted(`No plan is waiting on #${ask.issue}. Start with a plan.`);
@@ -814,7 +818,7 @@ export function createQueue({
         await runOnce();
         const outcome = outcomes.get(id);
         if (outcome instanceof NotStarted && !outcome.noRoom) throw outcome;
-        if (outcome && !(outcome instanceof NotStarted)) return { state: "started", row: id, started: outcome };
+        if (outcome && !(outcome instanceof NotStarted)) return { state: "started", row: id, started: outcome, ...(already ? { already: true as const } : {}) };
         const row = await one(id);
         // Another pass may have started or refused it before this one read it.
         if (row?.state === "started" && row.startId !== null) return { state: "started", row: id, started: await startedOf(row.startId), ...(already ? { already: true as const } : {}) };

@@ -347,7 +347,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Investigate an incident",
     description:
       'Start an agent on an open incident, the same as a person pressing "Investigate" on it (#7059). There is no plan and no card first: it reads the incident, its alert history and linked runs, finds the root cause with evidence, and posts it as a plan whose card offers the kinds of fix, recommended first. It changes nothing itself, never closes the incident, and a code fix is built only on a person\'s pick. ' +
-      "Call it only when the person you act for asked for it. Refused for an issue that is not an open incident, one already being investigated or whose finding from the last 24 hours waits for an answer, one another agent is live on (your own session does not count), and a second investigation within ten minutes.",
+      "Call it only when the person you act for asked for it. Refused for an issue that is not an open incident, one already being investigated or whose finding from the last 24 hours waits for an answer, and one another agent is live on (your own session does not count). A second investigation while the first is in line or running is not refused: it is handed that one, with \"already\": true and its \"status\", and no second agent is started (#7182).",
     writes: true,
     input: { issue: { type: "integer", description: "The incident's number.", min: 1 } },
     about: "issue",
@@ -361,9 +361,10 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       });
       return {
         ...placedFields(placed, context.caller),
+        ...(await pressFields(context, placed, "investigate", args.issue)),
         kind: "investigate",
         issue: args.issue,
-        next: placed.state === "waiting" ? WAITING_NEXT : "The agent checks in on the incident and posts its finding as a plan with a card. Its row reads Investigating until then, and Finding ready after.",
+        next: placed.state === "waiting" ? waitingNext(placed) : placed.already ? RUNNING_NEXT : "The agent checks in on the incident and posts its finding as a plan with a card. Its row reads Investigating until then, and Finding ready after.",
       };
     },
   }),

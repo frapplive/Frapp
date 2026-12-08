@@ -264,7 +264,8 @@ interface Answered {
   done: boolean;
   card: Card;
   /** The build the answer started, when it started one. */
-  started: { id: number; account: string } | null;
+  /** `already`: the yes found that build running and was handed it (#7182), so nothing new was started. */
+  started: { id: number; account: string; already?: true } | null;
   /**
    * The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees.
    * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
@@ -459,7 +460,7 @@ export function createCards({ db, queue, now = () => new Date() }: { db: Db; que
             ...(by.agent ? { agent: by.agent } : {}),
           });
           // A yes with no free slot waits in the start queue (#7018): the card stays answered, and the build starts when a slot frees.
-          if (placed.state === "started") started = { id: placed.started.id, account: placed.started.account };
+          if (placed.state === "started") started = { id: placed.started.id, account: placed.started.account, ...(placed.already ? { already: true as const } : {}) };
           else queued = { row: placed.row, place: placed.place, ...(placed.already ? { already: true as const } : {}) };
         } catch (error) {
           // No build was started by this press, so its answer is taken back, and whoever pressed is told why. The card

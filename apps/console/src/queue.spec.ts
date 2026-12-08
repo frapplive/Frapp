@@ -1116,4 +1116,26 @@ describe("what happens after a press (#7182)", () => {
     expect((await read([1])).has(1)).toBe(false);
     expect(one).toBeGreaterThan(0);
   });
+  it("does not hand a yes to a newer plan the build of an older one that still holds its slot", async () => {
+    const { db, queue, starts, session, tick } = await desk();
+    await setAtATime(db, { ...owner, owner: true }, 3, NOON);
+    const first = await starts.planPosted(1, "The plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner" });
+    const built = startedId(await queue.add({ kind: "build", issue: 1, plan: first, account: null, by: owner }));
+    tick(1);
+    await session("builder", { on: 1, state: "waiting_for_review" });
+    tick(15);
+    const newer = await starts.planPosted(1, "A newer plan.", { githubId: OWNER.id, login: OWNER.login, label: "Account A", session: "planner-2" });
+    const yes = await queue.add({ kind: "build", issue: 1, plan: newer, account: null, by: owner });
+    expect(yes).not.toMatchObject({ already: true });
+    expect(yes.state === "started" ? yes.started.id : null).not.toBe(built);
+  });
+
+  it("refuses get_start to a start it put back in line, so a late session does not do the work twice", async () => {
+    const { db, queue, plan, starts, tick } = await desk();
+    const first = startedId(await plan(1));
+    await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 6 * 3_600_000)]);
+    tick(11);
+    await queue.runOnce();
+    await expect(starts.steps(first, { githubId: OWNER.id, label: "Account A" }, "late-session", PROMPT_VERSION)).rejects.toThrow(/put back in line/);
+  });
 });

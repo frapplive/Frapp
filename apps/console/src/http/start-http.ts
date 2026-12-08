@@ -488,7 +488,7 @@ export function createStartRoutes(host: StartHost) {
         }
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
-        else if (answered.started) host.json(response, 200, { ok: true, notice: `Build started on #${number}.` });
+        else if (answered.started) host.json(response, 200, { ok: true, notice: answered.started.already ? `The build on #${number} was already running.` : `Build started on #${number}.` });
         else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });

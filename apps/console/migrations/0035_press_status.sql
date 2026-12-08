@@ -4,8 +4,10 @@
 -- starts) is released by the console and goes back in line by itself, so the
 -- person who pressed never has to press again. The row it goes back as names
 -- the start it replaces, which is how its status says "back in line" and how
--- a second pass knows not to put it back twice.
-alter table console.agent_queue add column requeued_from bigint references console.agent_starts (id);
+-- a second pass knows not to put it back twice. Not a foreign key, as
+-- start_id is not (0029): a restore fills tables in name order, and starts
+-- older than the log's keep are deleted while the line keeps its rows.
+alter table console.agent_queue add column requeued_from bigint;
 create index agent_queue_requeued_from_idx on console.agent_queue (requeued_from) where requeued_from is not null;
 
 -- When the console's copy first held a pull request's current head commit:

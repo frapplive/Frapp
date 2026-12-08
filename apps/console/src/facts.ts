@@ -842,7 +842,7 @@ export interface PressFacts {
     /** While this is ahead, its account is at its usage limit. */
     limitUntil: Date | null;
     /** Its newest session (queue.ts `SESSION_OF`), or null while none has reached the console. */
-    session: { id: string; lastSeenAt: Date; state: string | null; note: string | null } | null;
+    session: { id: string; startedAt: Date; lastSeenAt: Date; state: string | null; note: string | null } | null;
     /** For a build: a pull request came of it (its session's branch, or one that closes its issue opened after it). */
     pull: boolean;
   } | null;
@@ -892,10 +892,11 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
   const last = session?.lastSeenAt ?? start.sentAt;
   if (!start.holdsSlot && pastFlagTime(last, now)) return null;
   const queueHref = start.row !== null ? `/queue?row=${start.row}` : "/queue";
-  if (start.kind === "chore" && facts.headSeenAt && facts.headSeenAt.getTime() > start.sentAt.getTime())
-    return { state: "pushed", words: `${PRESS_WORD.pushed} at ${clock(facts.headSeenAt)}`, symbol: "ok", href: session ? `/agents/${session.id}` : queueHref, open: start.holdsSlot };
   if (session) {
     const href = `/agents/${session.id}`;
+    // A head the copy first saw after the fix's own session began: a push from before the press, read late, is not its push.
+    if (start.kind === "chore" && facts.headSeenAt && facts.headSeenAt.getTime() > session.startedAt.getTime())
+      return { state: "pushed", words: `${PRESS_WORD.pushed} at ${clock(facts.headSeenAt)}`, symbol: "ok", href, open: start.holdsSlot };
     if (session.state === "limit_hit") {
       const until = start.limitUntil && start.limitUntil.getTime() > now.getTime() ? `, out of usage until ${clock(start.limitUntil)}` : "";
       return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}: ${start.account} stopped at its usage limit${until}.`, symbol: "bad", href, open: false };
@@ -906,6 +907,9 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
       const why = session.note ? firstLine(session.note) : session.state === "blocked" ? "it checked in blocked" : "it gave no reason";
       return { state: "ended", words: `${lead}: ${why}`, symbol: "off", href, open: false };
     }
+    // Its account at its usage limit, the session carries on once it lifts: what the Queue tile says (`queueTileOf`).
+    if (start.limitUntil && start.limitUntil.getTime() > now.getTime())
+      return { state: "working", words: `${QUEUE_TILE_WORD.paused}, carries on at ${clock(start.limitUntil)}`, symbol: "wt", href, open: start.holdsSlot };
     return { state: "working", words: `${PRESS_WORD.working}, checked in ${clock(session.lastSeenAt)}`, symbol: "run", href, open: start.holdsSlot };
   }
   if (start.released) return null;
@@ -1000,9 +1004,11 @@ export function accountState(account: AccountFacts, now: Date): AccountState {
  * of usage or not picking up starts, both of which pass by themselves. An account its person has to set up does not: its
  * start keeps its stuck tile and Release.
  */
-export const requeues = (account: AccountFacts, now: Date) => {
+export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
   const state = accountState(account, now).state;
-  return state === "out_of_usage" || state === "not_picking_up";
+  // Not picking up is worked out from untaken starts (starts.ts `SILENT_SINCE`), this one included: it counts only when the
+  // account was already silent before this start was sent, else a session that is only slow would be put back and run twice.
+  return state === "out_of_usage" || (state === "not_picking_up" && account.silentSince !== null && account.silentSince.getTime() < sentAt.getTime());
 };
 
 /** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */

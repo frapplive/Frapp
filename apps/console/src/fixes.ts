@@ -203,13 +203,14 @@ export async function startFix(
   const target = await fixTarget(db, number);
   const checked = await fixRefusal(db, target, number, now, agent?.session ?? null);
   // A fix already under way is not refused (#7182): the queue hands the press that fix's row or start, `already`, so a
-  // second press shows the same status and starts no second agent. Should neither be open any more, the row it makes is
-  // refused when it reaches the top, with the same reason.
+  // second press shows the same status and starts no second agent. With neither open in the line (a fix whose pull request
+  // is in the merge queue, one Anthropic never answered), it is refused with the same reason, as before.
   const job = "refusal" in checked ? checked.fixing : checked.job;
   if (!job || !target) throw new NotStarted("refusal" in checked ? checked.refusal : `#${number} is not a pull request.`);
   const may = mayQueue(target, by.login);
   const prefer = await builderOf(db, target);
-  const placed = await queue.add({ kind: "chore", issue: number, job, mayQueue: may, account: null, prefer, by, ...(agent ? { agent } : {}) });
+  const onlyIfOpen = "refusal" in checked ? checked.refusal : undefined;
+  const placed = await queue.add({ kind: "chore", issue: number, job, mayQueue: may, account: null, prefer, by, ...(onlyIfOpen ? { onlyIfOpen } : {}), ...(agent ? { agent } : {}) });
   return { placed, job, mayQueue: may };
 }
 

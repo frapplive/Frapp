@@ -1098,13 +1098,13 @@ export function createApp(options: AppOptions) {
     return send(response, status, newIssuePage(session, board, now(), write, choices, asker, form, problem));
   };
 
-  /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   /** The Fix buttons of these pull requests, with what came of a press in the button's place (#7182, presses.ts). */
   const fixesWithPresses = async (pulls: Parameters<typeof fixViews>[1], at: Date) => {
     // Only a pull request that needs a job has a Fix button to put a status in place of.
     const needing = pulls.filter((pull) => jobOf(pull) !== null);
     return fixViews(db, pulls, at, needing.length ? await pressesOn(db, needing.map((pull: PullKey) => ({ kind: "chore" as const, issue: pull.number })), at, () => starts.accounts()) : undefined);
   };
+  /** An item's page. A `problem` is what was not done, said in the frame's notice line (notice.ts). */
   const showItem = async (response: ServerResponse, viewer: Session, status: number, found: Item, { problem, ...said }: { problem?: string; draft?: string; confirm?: Confirm } = {}) => {
     const session: Viewer = refusedFor(viewer, problem);
     const reading = response.req.method === "GET";

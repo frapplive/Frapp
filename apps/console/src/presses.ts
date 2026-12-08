@@ -57,6 +57,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
       queue_row: string | number | null;
       limit_until: Stamp | null;
       session: string | null;
+      session_started_at: Stamp | null;
       last_seen_at: Stamp | null;
       session_state: string | null;
       note: string | null;
@@ -66,7 +67,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
       `with running as (${RUNNING_STARTS}) ` +
         "select distinct on (s.kind, s.issue) s.id, s.kind, s.issue, s.account_label, s.account_github_id, s.created_at, s.released_at, " +
         "exists (select 1 from running r where r.id = s.id) as holds, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, l.until as limit_until, " +
-        "g.id as session, g.last_seen_at, g.state as session_state, g.note, " +
+        "g.id as session, g.started_at as session_started_at, g.last_seen_at, g.state as session_state, g.note, " +
         "(s.kind = 'build' and (exists (select 1 from console.github_pulls d where g.branch is not null and d.head_ref = g.branch) " +
         "or exists (select 1 from console.github_items p where p.is_pull and p.closes @> to_jsonb(array[s.issue]) and p.created_at >= s.created_at))) as has_pull " +
         "from console.agent_starts s left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label " +
@@ -101,9 +102,9 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
             holdsSlot: start.holds,
             row: num(start.queue_row),
             accountWhy: account ? accountWhy(account, now) : null,
-            goesBack: account ? requeues(account, now) : false,
+            goesBack: account ? requeues(account, now, date(start.created_at)) : false,
             limitUntil: start.limit_until === null ? null : date(start.limit_until),
-            session: start.session !== null && start.last_seen_at !== null ? { id: start.session, lastSeenAt: date(start.last_seen_at), state: start.session_state, note: start.note } : null,
+            session: start.session !== null && start.last_seen_at !== null ? { id: start.session, startedAt: date(start.session_started_at ?? start.last_seen_at), lastSeenAt: date(start.last_seen_at), state: start.session_state, note: start.note } : null,
             pull: start.has_pull,
           }
         : null,
