@@ -7,32 +7,51 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
  * with and without location, and a code that rotated out while they signed in.
  */
 
-const { checkInMutate, ownRowRefetch, sessionUser, searchParams, device } =
-  vi.hoisted(() => ({
-    checkInMutate: vi.fn(),
-    ownRowRefetch: vi.fn(),
-    sessionUser: vi.fn(),
-    searchParams: { current: new URLSearchParams() },
-    device: {
-      phone: null as "ios" | "android" | null,
-      // The store app, as on app.frapp.live (`nativeAppForOrigin`).
-      app: {
-        id: "live.frapp.mobile",
-        scheme: "frapp",
-        name: "Frapp",
-        installUrls: {
-          ios: "https://apps.apple.com/app/id6812025642",
-          android:
-            "https://play.google.com/store/apps/details?id=live.frapp.mobile",
-        } as Record<"ios" | "android", string | null>,
-      },
+const {
+  checkInMutate,
+  ownRowRefetch,
+  sessionUser,
+  searchParams,
+  device,
+  preview,
+} = vi.hoisted(() => ({
+  /** The account's preview switch (#7412): off unless a spec says. */
+  preview: {
+    current: {
+      isPending: false,
+      isError: false,
+      data: { allowed: false, on: false },
+    } as {
+      isPending: boolean;
+      isError: boolean;
+      data?: { allowed: boolean; on: boolean };
     },
-  }));
+  },
+  checkInMutate: vi.fn(),
+  ownRowRefetch: vi.fn(),
+  sessionUser: vi.fn(),
+  searchParams: { current: new URLSearchParams() },
+  device: {
+    phone: null as "ios" | "android" | null,
+    // The store app, as on app.frapp.live (`nativeAppForOrigin`).
+    app: {
+      id: "live.frapp.mobile",
+      scheme: "frapp",
+      name: "Frapp",
+      installUrls: {
+        ios: "https://apps.apple.com/app/id6812025642",
+        android:
+          "https://play.google.com/store/apps/details?id=live.frapp.mobile",
+      } as Record<"ios" | "android", string | null>,
+    },
+  },
+}));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCheckIn: () => ({ mutateAsync: checkInMutate, isPending: false }),
   useMyAttendance: () => ({ refetch: ownRowRefetch }),
+  useNewFrappPreview: () => preview.current,
 }));
 vi.mock("next/navigation", () => ({
   useSearchParams: () => searchParams.current,
@@ -54,6 +73,7 @@ vi.mock("@/components/auth/signed-in-as", () => ({
 
 import CheckInPage from "./page";
 import { PRODUCTION_NATIVE_APP, STAGING_NATIVE_APP } from "@repo/validation";
+import { NEW_FRAPP_COOKIE } from "@/frapp/preview.js";
 
 type Geo = Pick<Geolocation, "getCurrentPosition">;
 
@@ -98,6 +118,11 @@ beforeEach(() => {
   searchParams.current = new URLSearchParams(LINK);
   device.phone = null;
   device.app = PRODUCTION_NATIVE_APP;
+  preview.current = {
+    isPending: false,
+    isError: false,
+    data: { allowed: false, on: false },
+  };
 });
 
 afterEach(() => {
@@ -331,5 +356,71 @@ describe("web check-in link page", () => {
     await waitFor(() =>
       expect(screen.getByText("You're checked in")).toBeTruthy(),
     );
+  });
+});
+
+// The new Frapp takes no codes (#7005, #7412): the account's switch, not the
+// `frapp_new` cookie, decides whether the link lands on the event's page.
+describe("web check-in link with the new Frapp's preview", () => {
+  const replace = vi.fn();
+
+  beforeEach(() => {
+    replace.mockClear();
+    vi.stubGlobal("location", { ...window.location, replace });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    document.cookie = `${NEW_FRAPP_COOKIE}=; path=/; max-age=0`;
+  });
+
+  it("opens the event's page, the code dropped, once the switch answers on", async () => {
+    preview.current = {
+      isPending: false,
+      isError: false,
+      data: { allowed: true, on: true },
+    };
+    render(<CheckInPage />);
+
+    await waitFor(() =>
+      expect(replace).toHaveBeenCalledWith("/events?event=ev-1"),
+    );
+    expect(document.cookie).toContain(`${NEW_FRAPP_COOKIE}=1`);
+    expect(screen.queryByRole("button", { name: "Check in here" })).toBeNull();
+    expect(checkInMutate).not.toHaveBeenCalled();
+  });
+
+  it("offers nothing to tap while the switch is unread", async () => {
+    preview.current = { isPending: true, isError: false };
+    render(<CheckInPage />);
+
+    expect(await screen.findByText("Opening the event…")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Check in here" })).toBeNull();
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("checks in here with a stale cookie and the switch off", async () => {
+    document.cookie = `${NEW_FRAPP_COOKIE}=1; path=/`;
+    setGeolocation(grantedAt(40.1, -75.2, 12));
+    render(<CheckInPage />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Check in here" }),
+    );
+
+    expect(await screen.findByText("You're checked in")).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
+    expect(checkInMutate).toHaveBeenCalledWith(
+      expect.objectContaining({ eventId: "ev-1", token: "tok-abc" }),
+    );
+  });
+
+  it("keeps today's page when the switch's read fails", async () => {
+    preview.current = { isPending: false, isError: true };
+    render(<CheckInPage />);
+
+    expect(
+      await screen.findByRole("button", { name: "Check in here" }),
+    ).toBeTruthy();
+    expect(replace).not.toHaveBeenCalled();
   });
 });

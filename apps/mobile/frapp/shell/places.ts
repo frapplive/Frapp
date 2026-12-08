@@ -94,6 +94,8 @@ export const SHELL_PATHS = {
   channelPinned: "/x/channel-pinned",
   /** One event, pushed over Calendar or a chat card (#7005): `eventPath`. */
   event: "/x/event",
+  /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
+  attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
   channelCreate: "/x/channel-create",
   /** A new message, pushed from Messages' pencil or the plus's tile (#6989). */
@@ -181,6 +183,15 @@ export function eventPath(
 ): string {
   const path = `${SHELL_PATHS.event}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
   return options?.excuse ? `${path}&${EVENT_EXCUSE_PARAM}=1` : path;
+}
+
+/**
+ * The path of one event's Take / Edit attendance, `/x/attendance?id=<id>`
+ * (#7006), pushed over the event's screen: R3Phones' full-height roll call
+ * with Done.
+ */
+export function attendancePath(eventId: string): string {
+  return `${SHELL_PATHS.attendance}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
 }
 
 /** The path of a search inside one conversation (#6993). */

@@ -4,11 +4,18 @@ import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { statusOf } from "@repo/api-sdk";
-import { selectOwnAttendance, useCheckIn, useMyAttendance } from "@repo/hooks";
+import {
+  newFrappHandoff,
+  selectOwnAttendance,
+  useCheckIn,
+  useMyAttendance,
+  useNewFrappPreview,
+} from "@repo/hooks";
 import {
   CHECK_IN_CODE_CHANGED_COPY,
   CHECK_IN_LINK_PATH,
   checkInTargetFrom,
+  eventWebHref,
   openCheckInInAppUrl,
   statusLabel,
   type CheckInLinkTarget,
@@ -22,6 +29,7 @@ import { getLiveSessionUser } from "@/lib/auth/rejected-session";
 import { useAppInstall } from "@/lib/app-install";
 import { usePhonePlatform } from "@/lib/use-phone-platform";
 import { cn } from "@/lib/utils";
+import { writeNewFrappCookie } from "@/frapp/preview.js";
 import {
   checkInFailure,
   locationHelpCopy,
@@ -52,6 +60,13 @@ import {
  * are. The token rotates every couple of minutes, so a member who signs in
  * first may come back to a stale one; the server's 403 then reads as "point
  * your camera at the screen again", not as a failure.
+ *
+ * The new Frapp takes no codes (Paul, 2026-12-06, #7005). Once signed in, an
+ * account whose preview switch answers on (`GET /v1/users/me/new-frapp`)
+ * goes to the event's page, `/events?event=<id>`, the code dropped (#7412).
+ * The account decides, never the `frapp_new` cookie: one left from a switch
+ * turned off elsewhere still checks in here. A read that fails keeps this
+ * page, and nothing offers Check in here until the switch has answered.
  */
 function CheckInPageContent() {
   const searchParams = useSearchParams();
@@ -232,6 +247,59 @@ function CheckInForTarget({
     );
   }
 
+  return (
+    <SignedInCheckIn
+      target={target}
+      here={here}
+      email={session.email}
+      phone={phone}
+      outcome={outcome}
+      onCheckIn={() => void checkInHere()}
+    />
+  );
+}
+
+/** The signed-in page: the new Frapp's event page, or Check in here. */
+function SignedInCheckIn({
+  target,
+  here,
+  email,
+  phone,
+  outcome,
+  onCheckIn,
+}: {
+  target: CheckInLinkTarget;
+  here: string;
+  email: string | null;
+  phone: NativePlatform | null;
+  outcome: Outcome;
+  onCheckIn: () => void;
+}) {
+  // The rule the phone's hand-off reads too (`newFrappHandoff`): a read
+  // paused offline, or failed, keeps this page.
+  const state = newFrappHandoff(useNewFrappPreview());
+  const handOff = state === "handoff";
+  const unread = state === "hold";
+
+  useEffect(() => {
+    if (!handOff) return;
+    // The cookie follows the account, so the address is served by the new
+    // page (`next.config.js`), and a full load lets its rewrite run.
+    writeNewFrappCookie(true);
+    window.location.replace(eventWebHref(target.eventId));
+  }, [handOff, target.eventId]);
+
+  if (handOff || unread) {
+    return (
+      <AuthScreen title="Check in">
+        <div role="status" aria-busy="true" aria-live="polite">
+          <span className="sr-only">Opening the event…</span>
+          <SkeletonText lines={2} />
+        </div>
+      </AuthScreen>
+    );
+  }
+
   const pending = outcome.kind === "pending";
   const failure = outcome.kind === "failed" ? outcome.failure : null;
   const expired = failure?.kind === "expired";
@@ -239,16 +307,14 @@ function CheckInForTarget({
   return (
     <AuthScreen
       title="Check in"
-      toggle={
-        <SignedInAs email={session.email} disabled={pending} returnTo={here} />
-      }
+      toggle={<SignedInAs email={email} disabled={pending} returnTo={here} />}
     >
       {expired ? null : (
         <Button
           type="button"
           className="w-full"
           disabled={pending}
-          onClick={() => void checkInHere()}
+          onClick={onCheckIn}
         >
           {pending ? "Checking in…" : failure ? "Try again" : "Check in here"}
         </Button>

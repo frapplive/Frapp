@@ -110,6 +110,18 @@ const { eventAttendanceFor } = await vi.hoisted(
 
 const checkIn = vi.fn();
 
+/**
+ * The account's preview switch (#7412): off, and how the route arrived
+ * (`from=link` for a link or a push from outside the app).
+ */
+const handoff = vi.hoisted(() => ({
+  preview: { isPending: false, data: { allowed: false, on: false } } as {
+    isPending: boolean;
+    data?: { allowed: boolean; on: boolean };
+  },
+  from: undefined as string | undefined,
+}));
+
 const roster = vi.hoisted(() => ({
   value: [] as { user_id: string; status: string; check_in_time?: string }[],
 }));
@@ -141,6 +153,7 @@ const frappLinkNames = vi.hoisted(() => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useNewFrappPreview: () => handoff.preview,
   // The member list Who's coming names people from (#6304).
   useMembers: () => ({ data: [], isLoading: false, isError: false }),
   // Frapp links: names read live, and what the attach picker offers.
@@ -276,7 +289,10 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 vi.mocked(expoRouter.useLocalSearchParams).mockImplementation(
-  (): Record<string, string> => (routeId === undefined ? {} : { id: routeId }),
+  (): Record<string, string> => ({
+    ...(routeId === undefined ? {} : { id: routeId }),
+    ...(handoff.from ? { from: handoff.from } : {}),
+  }),
 );
 
 import EventDetailsScreen from "@/app/(app)/event-details";
@@ -2027,5 +2043,54 @@ describe("Event details agenda and attachments (#4934)", () => {
     const tree = render();
     await act(async () => attachmentRow(tree, "Bylaws,").props.onPress());
     expect(screenText(tree)).toContain("That file is gone from Chapter Files");
+  });
+});
+
+describe("Event details from a link, with the new Frapp's preview (#7412)", () => {
+  afterEach(() => {
+    handoff.preview = {
+      isPending: false,
+      data: { allowed: false, on: false },
+    };
+    handoff.from = undefined;
+  });
+
+  const replace = () => vi.mocked(vi.mocked(expoRouter.useRouter)().replace);
+
+  it("hands a link or push to the new event page once the switch answers on", () => {
+    handoff.from = "link";
+    handoff.preview = { isPending: true };
+    replace().mockClear();
+    const tree = render();
+    // Unread: the loading frame, nothing of the event's own screen.
+    expect(replace()).not.toHaveBeenCalled();
+    expect(screenText(tree)).not.toContain(String(EVENT.name));
+
+    handoff.preview = { isPending: false, data: { allowed: true, on: true } };
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <EventDetailsScreen />
+        </FrappThemeProvider>,
+      ),
+    );
+    expect(replace()).toHaveBeenCalledWith(`/x/event?id=${EVENT.id}`);
+  });
+
+  it("keeps today's screen for today's own pushes, with the switch on", () => {
+    handoff.preview = { isPending: false, data: { allowed: true, on: true } };
+    replace().mockClear();
+    const tree = render();
+    expect(replace()).not.toHaveBeenCalled();
+    expect(screenText(tree)).toContain(String(EVENT.name));
+  });
+
+  it("falls back to today's screen when the switch's read failed", () => {
+    handoff.from = "link";
+    handoff.preview = { isPending: false };
+    replace().mockClear();
+    const tree = render();
+    expect(replace()).not.toHaveBeenCalled();
+    expect(screenText(tree)).toContain(String(EVENT.name));
   });
 });

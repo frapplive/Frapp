@@ -49,6 +49,8 @@ export const WEB_ADDRESS_PARAMS = {
     edit: "edit",
     hours: "hours",
     excuse: "excuse",
+    /** Take / Edit attendance over the event (3A7, #7006): `attend=1`. */
+    attend: "attend",
   },
   // Tasks folded into Activity with #5948 (`/tasks` only redirects here).
   activity: {
