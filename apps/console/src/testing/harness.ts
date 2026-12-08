@@ -115,7 +115,8 @@ interface FakeIssue {
 
 interface FakeRepository {
   issues: FakeIssue[];
-  deployments: Record<string, { sha: string; created_at: string }[]>;
+  /** Newest first, by environment. An id is made up from the place when left out; `status` is its newest status. */
+  deployments: Record<string, { id?: number; sha: string; created_at: string; status?: { state: string; log_url?: string | null; target_url?: string | null } }[]>;
   aheadBy: number;
   runs: { head_sha: string; status: string; conclusion: string | null; updated_at: string }[];
   /** Answers every repository request with this status instead, as when the hourly limit is used up. */
@@ -133,7 +134,13 @@ function repositoryAnswer(repository: FakeRepository, url: URL): unknown {
       .filter((issue) => (issue.labels ?? []).includes(query.get("labels") ?? ""))
       .map((issue) => ({ number: issue.number, title: issue.title, updated_at: issue.updatedAt ?? "2026-12-04T11:00:00Z" }));
   }
-  if (path === `${REPO}/deployments`) return (repository.deployments[query.get("environment") ?? ""] ?? []).slice(0, 1);
+  const deployments = Object.entries(repository.deployments).flatMap(([env, list]) => list.map((one, index) => ({ env, ...one, id: one.id ?? (env === "staging" ? 1000 : 2000) + index })));
+  if (path === `${REPO}/deployments`) return deployments.filter((one) => one.env === (query.get("environment") ?? "")).slice(0, Number(query.get("per_page") ?? 30)).map(({ id, sha, created_at }) => ({ id, sha, created_at }));
+  const statuses = /^\/repos\/frapplive\/Frapp\/deployments\/(\d+)\/statuses$/.exec(path);
+  if (statuses) {
+    const one = deployments.find((deploy) => deploy.id === Number(statuses[1]));
+    return one?.status ? [one.status] : [];
+  }
   if (path.startsWith(`${REPO}/compare/`)) return { ahead_by: repository.aheadBy };
   if (path === `${REPO}/actions/workflows/ci.yml/runs`) return { workflow_runs: repository.runs.slice(0, 1) };
   return null;

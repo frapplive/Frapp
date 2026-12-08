@@ -20,6 +20,8 @@ interface ChartProps {
   points: readonly ChartPoint[];
   /** False where the page filters the series itself (Metrics' account filter, in the address): the chips only name the colours. */
   filter?: boolean;
+  /** A dashed line across the plot at this value, with its words at its right end. */
+  goal?: { value: number; label: string };
 }
 
 const EDGE = { left: 8, right: 8, top: 12, bottom: 24 };
@@ -41,10 +43,11 @@ function dated(count: number, room: number): number[] {
  * no style written into a page). The lines and bars are clipped to the plot,
  * with the steps' dates under it. Pointing at,
  * or tabbing to, a step shows its numbers in a tooltip inside the drawing.
+ * A goal, when given, is a dashed line across the plot.
  * With more than one series, a chip for each filters it out and back in:
  * this is the account filter. With nothing to plot it is not drawn.
  */
-export function Chart({ title, kind, series, points, filter = true }: ChartProps) {
+export function Chart({ title, kind, series, points, filter = true, goal }: ChartProps) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<number | null>(null);
   const [box, width] = useWidth<SVGSVGElement>();
@@ -54,7 +57,7 @@ export function Chart({ title, kind, series, points, filter = true }: ChartProps
   const shown = series.filter((name) => !hidden.has(name));
   const colour = (name: string) => `k${(series.indexOf(name) % COLOURS) + 1}`;
   const valueOf = (point: ChartPoint, name: string) => point.values[name] ?? 0;
-  const most = Math.max(1, ...points.flatMap((point) => shown.map((name) => valueOf(point, name))));
+  const most = Math.max(1, goal ? goal.value * 1.25 : 0, ...points.flatMap((point) => shown.map((name) => valueOf(point, name))));
   const height = CHART_HEIGHT;
   const room = width - EDGE.left - EDGE.right;
   const slot = room / points.length;
@@ -102,6 +105,14 @@ export function Chart({ title, kind, series, points, filter = true }: ChartProps
             </text>
           );
         })}
+        {goal ? (
+          <>
+            <line className="goal" x1={EDGE.left} x2={width - EDGE.right} y1={y(goal.value)} y2={y(goal.value)} />
+            <text className="gl" x={width - EDGE.right} y={y(goal.value) - 4} textAnchor="end">
+              {goal.label}
+            </text>
+          </>
+        ) : null}
         <g clipPath={`url(#${clip})`}>
         {kind === "line"
           ? shown.map((name) => (

@@ -206,6 +206,8 @@ export interface Timed {
   otherMs: number;
   /** Fetched again by an open page because something changed, not opened by a click (script.ts). */
   live: boolean;
+  /** When it was answered, in milliseconds since the epoch; set by `record` when left out. */
+  at?: number;
 }
 
 /** One row of Health's table: a page pattern and how its loads went. */
@@ -233,8 +235,13 @@ export interface Timings {
     roundTrip: { median: number; latest: number; samples: number } | null;
     /** The event loop's delay over the last full window, or null before the first window has ended. */
     loop: LoopDelay | null;
+    /** The median load per `SERIES_MS` window, oldest first: what Speed's line draws. Windows with no load are left out. */
+    series: { at: number; medianMs: number; loads: number }[];
   };
 }
+
+/** Speed's line: one point per five minutes, the same windows as the app's speed data (speed.ts `WINDOW_MS`). */
+export const SERIES_MS = 300_000;
 
 /** The middle of some values; the mean of the two middle ones for an even count. Callers pass at least one. */
 export const median = (values: readonly number[]) => {
@@ -285,12 +292,13 @@ export function createTimings({
   samplesMost = 60,
   rows = 8,
   loop = eventLoop,
-}: { most?: number; samplesMost?: number; rows?: number; loop?: () => LoopDelay | null } = {}): Timings {
+  clock = () => Date.now(),
+}: { most?: number; samplesMost?: number; rows?: number; loop?: () => LoopDelay | null; clock?: () => number } = {}): Timings {
   const kept: Timed[] = [];
   const samples: number[] = [];
   return {
     record(timed) {
-      kept.push(timed);
+      kept.push({ ...timed, at: timed.at ?? clock() });
       if (kept.length > most) kept.shift();
     },
     roundTrip(ms) {
@@ -319,7 +327,20 @@ export function createTimings({
         liveShare: kept.length ? kept.filter((one) => one.live).length / kept.length : null,
         roundTrip: samples.length ? { median: round(median(samples)), latest: round(samples[samples.length - 1] as number), samples: samples.length } : null,
         loop: loop(),
+        series: seriesOf(kept),
       };
     },
   };
+}
+
+/** The median load per window, oldest first. */
+function seriesOf(kept: readonly Timed[]): { at: number; medianMs: number; loads: number }[] {
+  const byWindow = new Map<number, number[]>();
+  for (const one of kept) {
+    const at = Math.floor((one.at ?? 0) / SERIES_MS) * SERIES_MS;
+    byWindow.set(at, [...(byWindow.get(at) ?? []), one.ms]);
+  }
+  return [...byWindow]
+    .sort(([a], [b]) => a - b)
+    .map(([at, loads]) => ({ at, medianMs: round(median(loads)), loads: loads.length }));
 }

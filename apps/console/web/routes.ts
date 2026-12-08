@@ -107,7 +107,7 @@ export interface QueueData {
 /** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
 export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, areas: ["agents", "plans", "pulls", "issues"] };
 
-/** Health's address (#7183). Its tabs are addresses under it; Overview, Uptime and Agents are React pages, the rest are still the server's. */
+/** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
 /** Health's tabs, in order, with where each lives. One list, so the server's tab pages and the React ones draw the same row. */
@@ -223,6 +223,119 @@ export interface AgentsData {
     lost: string | null;
   }[];
 }
+
+/** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
+export const SPEED_SOURCES = ["console", "api", "web"] as const;
+export type SpeedSource = (typeof SPEED_SOURCES)[number];
+export const SPEED_ENVS = ["staging", "production"] as const;
+export type SpeedEnv = (typeof SPEED_ENVS)[number];
+export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "console";
+export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
+
+/** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
+export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
+  const query = new URLSearchParams();
+  if (source !== "console") query.set("source", source);
+  if (source !== "console" && env !== "staging") query.set("env", env);
+  const search = query.toString();
+  return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
+}
+
+/** A switch's one choice: its words, where it leads, and whether it is the one shown. */
+export interface SwitchChoice {
+  label: string;
+  href: string;
+  on: boolean;
+}
+
+/** One bar on Speed: a page or a route, its median, and what pointing at it says. */
+export interface SpeedBar {
+  key: string;
+  label: string;
+  ms: number;
+  /** "412 ms": the median as the bar's end says it. */
+  said: string;
+  /** Over a second: drawn in the bad colour. */
+  bad: boolean;
+  /** What the tooltip says under the label ("worst 1,204 ms · 12 reads a load · 40 loads"). */
+  tip: string;
+}
+
+/** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
+export interface SpeedData {
+  sources: readonly SwitchChoice[];
+  /** Staging and Production, for the app's sources; null for the console's own pages. */
+  envs: readonly SwitchChoice[] | null;
+  /** Small numbers above the bars: the database round trip and the event loop's delay, for the console's own pages. */
+  stats: readonly { label: string; value: string }[];
+  goalMs: number;
+  /** "Goal 300 ms". */
+  goal: string;
+  bars: readonly SpeedBar[];
+  /** The median over time, one point a window, oldest first, with what it covers ("Since the console last started"). */
+  line: { title: string; points: readonly { label: string; ms: number }[] };
+  /** Why there are no bars, when there are none. */
+  empty: string | null;
+}
+
+/** Speed's read for an address: its source, and its environment for the app's. Speed is announced with Health's own changes. */
+export function speedRead(search: URLSearchParams): Read {
+  const source = speedSource(search.get("source"));
+  const env = speedEnv(search.get("env"));
+  const query = source === "console" ? new URLSearchParams({ source }) : new URLSearchParams({ source, env });
+  return { key: ["health", "speed", source, source === "console" ? "" : env], url: `${SPEED_PATH}.json?${query}`, areas: ["health"] };
+}
+
+/** What an error's row ends with: the issue that holds it, the press that files it, or why it cannot be filed from here. */
+export type ErrorAction = { kind: "issue"; label: string; href: string } | { kind: "file"; label: string } | { kind: "words"; words: string; why: string };
+
+/** `GET /health/errors.json`: Sentry's new errors, newest first. Every word is the server's. */
+export interface ErrorsData {
+  /** Said instead of the rows: Sentry not connected, or no new errors. Null when there are rows. */
+  note: string | null;
+  total: number;
+  rows: readonly {
+    id: string;
+    symbol: StatusSymbol;
+    word: string;
+    title: string;
+    /** The error in Sentry: another site. */
+    href: string;
+    facts: string;
+    action: ErrorAction;
+  }[];
+  /** "Show all 12", while some are not shown; null otherwise. */
+  more: { label: string; href: string } | null;
+  /** Said under all of them when even "all" is not every one ("The newest 100"). */
+  tail: string | null;
+}
+
+/** What "File and plan it" tells the page: where the filed issue is, or why it was not filed. */
+export type ErrorFiled = { href: string } | { problem: string };
+
+/** Errors' read: the first few, or all of them with `?errors=all`. */
+export function errorsRead(search: URLSearchParams): Read {
+  const all = search.get("errors") === "all";
+  return { key: ["health", "errors", all ? "all" : "first"], url: `${ERRORS_PATH}.json${all ? "?errors=all" : ""}`, areas: ["errors"] };
+}
+
+/** `GET /health/deploys.json`: Staging and Production, each with its newest deploys and where each one ran. */
+export interface DeploysData {
+  envs: readonly {
+    key: string;
+    name: string;
+    deploys: readonly { id: string; symbol: StatusSymbol; word: string; sha: string; when: string; href: string; label: string }[];
+    /** Said when no deploy was found. */
+    none: string | null;
+  }[];
+  /** "12 commits waiting on main, not in production", or null for none or not counted. */
+  waiting: string | null;
+  synced: string;
+  /** Said while GitHub has never been read. */
+  unread: string | null;
+}
+
+export const DEPLOYS_READ: Read = { key: ["health", "deploys"], url: `${DEPLOYS_PATH}.json`, areas: ["health"] };
 
 /** Health's reads. Overview hears the console's own state, Sentry, the copy's incidents and the accounts; Uptime hears its checks. */
 export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, areas: ["health", "errors", "issues", "agents"] };
@@ -392,7 +505,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -431,6 +544,9 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
+  { id: "health-speed", path: SPEED_PATH, read: speedRead },
+  { id: "health-errors", path: ERRORS_PATH, read: errorsRead },
+  { id: "health-deploys", path: DEPLOYS_PATH, read: () => DEPLOYS_READ },
 ];
 
 const matches = (pattern: string, path: string) => {
