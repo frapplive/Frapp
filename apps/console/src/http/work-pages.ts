@@ -1,7 +1,7 @@
 /**
- * The Work pages, as drawn on the concept canvas (Work, Roadmap, Pulls and
- * Pull boards): the Issues, Roadmap and Pull requests places, the page for one
- * issue or pull request, and what Find found. Everything is read from the
+ * The Work pages, as drawn on the concept canvas (Work, Pulls and Pull
+ * boards): Pull requests, New issue, and the page for one issue or pull
+ * request. Issues' list is the Roadmap's All issues tab (#7181). Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
@@ -41,9 +41,8 @@ export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPu
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
 
-type Tab = "issues" | "pulls";
-/** Issues and Pull requests are each a place of their own in the sidebar (#6861); the Roadmap is a React page (#7181). */
-const TAB_TITLE: Record<Tab, string> = { issues: "Issues", pulls: "Pull requests" };
+/** Pull requests' name. Issues' list is the Roadmap's All issues tab (#7181), a React page. */
+const TAB_TITLE = "Pull requests";
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -60,17 +59,17 @@ export interface Writing {
 export const problemRow = (problem: string) =>
   problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
 
-/** The pane's top row on Issues, Roadmap and Pull requests: the name, and the round buttons each has. */
-export function workHeader(current: Tab, buttons: string, readAt: Date | null, now: Date): string {
+/** Pull requests' top row: the name, and its round buttons. */
+export function workHeader(buttons: string, readAt: Date | null, now: Date): string {
   const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
   const more = menu(
-    `More for ${TAB_TITLE[current]}`,
+    `More for ${TAB_TITLE}`,
     icon("more", "dots"),
     `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
       `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/${current === "pulls" ? "pulls" : "issues"}" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
+      `<a class="mi" href="https://github.com/${REPOSITORY}/pulls" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
   );
-  return heading(TAB_TITLE[current], `<span class="fx"></span>${buttons}${more}`);
+  return heading(TAB_TITLE, `<span class="fx"></span>${buttons}${more}`);
 }
 
 export const findButton = (kind: "issues" | "pulls", label: string) =>
@@ -268,7 +267,7 @@ function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes):
 }
 
 export function pullsPage(session: Session, board: PullBoard, now: Date, fixes: Fixes = new Map()): string {
-  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
+  return shell("/pulls", session, "Pull requests", workHeader(findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────

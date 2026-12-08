@@ -382,8 +382,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     const { page, json } = await signedIn(TRACKER);
     const board = await json<IssuesData>("/roadmap/issues.json");
     expect(board.views.map((view) => [view.word, view.count, view.on, view.href])).toEqual([
-      ["By hand", 3, false, "/roadmap?tab=issues&show=by_hand"],
-      ["Triage", 4, false, "/roadmap?tab=issues&show=triage"],
+      ["By hand", "3", false, "/roadmap?tab=issues&show=by_hand"],
+      ["Triage", "4", false, "/roadmap?tab=issues&show=triage"],
     ]);
     // No sidebar row of its own: the list is a tab of the Roadmap.
     expect((await page("/settings")).html).not.toMatch(/<span class="el">Issues<\/span><\/a>/);
@@ -446,7 +446,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     const { json } = await signedIn([...many, issue(30, { labelled: ["triage"] })]);
     const hand = await json<IssuesData>("/roadmap/issues.json?show=by_hand");
     expect(hand.byHand?.rows).toHaveLength(WAITING_FIRST + 2);
-    expect(hand.byHand?.total).toBe(WAITING_FIRST + 2);
+    expect(hand.byHand?.total).toBe(String(WAITING_FIRST + 2));
   });
 
   it("holds nothing for a reader with nothing of theirs, and draws no badge", async () => {

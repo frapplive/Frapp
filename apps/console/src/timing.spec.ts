@@ -158,8 +158,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/inbox.json": 29,
   // One more each for the sidebar's Inbox count, which reads the reader's stored start addresses
   // for an out-of-date saved prompt (#6986): one small query on that table alone.
-  // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it).
-  "/roadmap/issues.json": 32,
+  // All issues' read (#7181): the board, the stuck claims and what GitHub grants, with no sidebar (the shell's own read has it). Measured 7.
+  "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
   "/pulls": 26,

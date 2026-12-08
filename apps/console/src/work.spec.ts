@@ -719,11 +719,11 @@ describe("the Work pages", () => {
     const { page } = await signedIn(board);
     const data = await allIssues(page);
     expect(data.sections.map((section) => [section.word, section.total])).toEqual([
-      ["In review", 1],
-      ["In progress", 1],
-      ["Backlog", 2],
-      ["Triage", 1],
-      ["Parked", 0],
+      ["In review", "1"],
+      ["In progress", "1"],
+      ["Backlog", "2"],
+      ["Triage", "1"],
+      ["Parked", "0"],
     ]);
     expect(rowsOf(data, "in_review")?.rows[0]).toEqual({
       number: 11,
@@ -766,8 +766,8 @@ describe("the Work pages", () => {
   it("narrow from the filter menu, and each filter in force takes itself off", async () => {
     const { page } = await signedIn(board);
     const data = await allIssues(page, "?priority=P2&epic=10");
-    expect(rowsOf(data, "in_review")?.total).toBe(1);
-    expect([rowsOf(data, "backlog")?.total, rowsOf(data, "backlog")?.empty]).toEqual([0, "Nothing is waiting in the backlog."]);
+    expect(rowsOf(data, "in_review")?.total).toBe("1");
+    expect([rowsOf(data, "backlog")?.total, rowsOf(data, "backlog")?.empty]).toEqual(["0", "Nothing is waiting in the backlog."]);
     expect(data.chips).toEqual([
       { label: "High", href: "/roadmap?tab=issues&epic=10" },
       { label: "The console", href: "/roadmap?tab=issues&priority=P2" },
@@ -779,10 +779,23 @@ describe("the Work pages", () => {
     expect(priority?.find((choice) => choice.label === "Urgent")).toEqual({ label: "Urgent", on: false, href: "/roadmap?tab=issues&priority=P1&epic=10" });
   });
 
+  it("hold Parked back to its count, a heading with nothing under it, until it is opened alone", async () => {
+    const { page } = await signedIn([issue(100, { labelled: ["parked"] }), issue(101, { labelled: ["parked"] })]);
+    expect(rowsOf(await allIssues(page), "parked")).toMatchObject({ total: "2", rows: [], headOnly: true, more: { words: "Show all 2", href: "/roadmap?tab=issues&show=parked" } });
+    expect(rowsOf(await allIssues(page, "?show=parked"), "parked")).toMatchObject({ total: "2", headOnly: false, more: null });
+  });
+
+  it("draw an issue's page under the Roadmap, whose All issues tab its Back goes to (#7181)", async () => {
+    const { page } = await signedIn(board);
+    const { html } = await page("/issues/11");
+    expect([...html.matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1])).toEqual(["/roadmap"]);
+    expect(html).toContain('<a class="ib bk" href="/roadmap?tab=issues" aria-label="Back to issues"');
+  });
+
   it("offer the whole of a section that was cut", async () => {
     const { page } = await signedIn(Array.from({ length: 30 }, (_, index) => issue(100 + index)));
     const cut = rowsOf(await allIssues(page), "backlog");
-    expect([cut?.total, cut?.more]).toEqual([30, { words: "Show all 30", href: "/roadmap?tab=issues&show=backlog" }]);
+    expect([cut?.total, cut?.more]).toEqual(["30", { words: "Show all 30", href: "/roadmap?tab=issues&show=backlog" }]);
     const whole = await allIssues(page, "?show=backlog");
     // No Triage section: only its view link, with its number (#7076).
     expect(whole.sections.map((section) => section.key)).toEqual(["backlog"]);

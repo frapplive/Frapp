@@ -12,6 +12,7 @@
 import type { Db } from "./db.js";
 import { blockedBy, blockersNamed, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
 import { once } from "./timing.js";
+import { issueQuery } from "../web/routes.js";
 
 // The states and their rules are facts.ts's; the shapes are passed on here, where the rows that carry them are read.
 export { STATE_LABEL };
@@ -209,19 +210,18 @@ export interface IssueFilter {
 }
 
 /**
- * The filter an address asks for (web/routes.ts `issueQuery` reads its keys). Anything it does not recognise is
- * dropped, not guessed at: a priority that is not one, a section that is not one.
+ * The filter an address asks for, read through web/routes.ts `issueQuery`, the one parser of its keys. What a value
+ * means is judged here: a priority that is not one, or a section that is not one, is dropped, not guessed at.
  */
-export function parseFilter(query: URLSearchParams): IssueFilter {
-  const text = (key: string) => (query.get(key) ?? "").trim().slice(0, 60);
-  const epic = /^\d{1,9}$/.test(text("epic")) ? Number(text("epic")) : undefined;
-  const show = text("show");
+export function parseFilter(search: URLSearchParams): IssueFilter {
+  const query = issueQuery(search);
+  const show = query.show ?? "";
   return {
-    ...(isPriority(text("priority")) ? { priority: text("priority") } : {}),
-    ...(text("area") ? { area: text("area") } : {}),
-    ...(epic !== undefined ? { epic } : {}),
-    ...(text("asked") ? { askedBy: text("asked") } : {}),
-    ...(text("on") ? { onIt: text("on") } : {}),
+    ...(query.priority && isPriority(query.priority) ? { priority: query.priority } : {}),
+    ...(query.area ? { area: query.area } : {}),
+    ...(query.epic ? { epic: Number(query.epic) } : {}),
+    ...(query.asked ? { askedBy: query.asked } : {}),
+    ...(query.on ? { onIt: query.on } : {}),
     ...((SECTIONS as readonly string[]).includes(show) ? { show: show as Section } : show === "by_hand" ? { show: "by_hand" as const } : {}),
   };
 }

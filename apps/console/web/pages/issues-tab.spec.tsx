@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import type { IssueRowData, IssuesData, RoadmapData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
@@ -38,9 +38,14 @@ const DATA: IssuesData = {
   notCopied: "Nothing has been copied from GitHub yet. Health says why.",
   copiedAt: "Copied from GitHub 2 minutes ago",
   file: { href: "/issues/new", can: true, why: "" },
+  words: { newIssue: "New issue", search: "Search issues", filter: "Filter", filterGroup: "Filter issues", clear: "Clear filters", allSections: "All sections", remove: "Remove the filter", more: "More for All issues" },
+  github: [
+    { label: "New issue on GitHub", href: "https://github.com/frapplive/Frapp/issues/new/choose" },
+    { label: "Open the tracker on GitHub", href: "https://github.com/frapplive/Frapp/issues" },
+  ],
   views: [
-    { key: "by_hand", word: "By hand", count: 3, on: false, href: href("show=by_hand") },
-    { key: "triage", word: "Triage", count: 4, on: false, href: href("show=triage") },
+    { key: "by_hand", word: "By hand", count: "3", on: false, href: href("show=by_hand") },
+    { key: "triage", word: "Triage", count: "4", on: false, href: href("show=triage") },
   ],
   menu: [
     {
@@ -58,19 +63,19 @@ const DATA: IssuesData = {
   columns: { issue: "Issue", epic: "Epic", on: "On it", pull: "Pull request", asked: "Asked by", changed: "Changed" },
   byHand: null,
   sections: [
-    { key: "in_review", word: "In review", total: 1, rows: [row(11, { word: "In review", symbol: "mg", pull: { words: "#90", none: false } })], empty: "Nothing is in review.", more: null, headOnly: false },
-    { key: "in_progress", word: "In progress", total: 0, rows: [], empty: "Nothing is in progress.", more: null, headOnly: false },
+    { key: "in_review", word: "In review", total: "1", rows: [row(11, { word: "In review", symbol: "mg", pull: { words: "#90", none: false } })], empty: "Nothing is in review.", more: null, headOnly: false },
+    { key: "in_progress", word: "In progress", total: "0", rows: [], empty: "Nothing is in progress.", more: null, headOnly: false },
     {
       key: "backlog",
       word: "Backlog",
-      total: 40,
+      total: "1,234",
       rows: [row(21, { chips: [{ words: "Stuck", bad: false }, { words: "Urgent", bad: false }] }), row(22, { epic: { words: "Console rebuild", none: false } })],
       empty: "Nothing is waiting in the backlog.",
       more: { words: "Show all 40", href: href("show=backlog") },
       headOnly: false,
     },
-    { key: "triage", word: "Triage", total: 0, rows: [], empty: "Nothing is waiting for triage.", more: null, headOnly: false },
-    { key: "parked", word: "Parked", total: 2, rows: [], empty: "Nothing is parked.", more: null, headOnly: true },
+    { key: "triage", word: "Triage", total: "0", rows: [], empty: "Nothing is waiting for triage.", more: null, headOnly: false },
+    { key: "parked", word: "Parked", total: "2", rows: [], empty: "Nothing is parked.", more: null, headOnly: true },
   ],
 };
 
@@ -78,13 +83,13 @@ const DATA: IssuesData = {
 const FILTERED: IssuesData = {
   ...DATA,
   views: [
-    { key: "by_hand", word: "By hand", count: 1, on: true, href: href("priority=P1") },
-    { key: "triage", word: "Triage", count: 0, on: false, href: href("priority=P1&show=triage") },
+    { key: "by_hand", word: "By hand", count: "1", on: true, href: href("priority=P1") },
+    { key: "triage", word: "Triage", count: "0", on: false, href: href("priority=P1&show=triage") },
   ],
   chips: [{ label: "Urgent", href: href("show=by_hand") }],
   clear: href("show=by_hand"),
   allSections: href("priority=P1"),
-  byHand: { key: "by_hand", word: "By hand", total: 1, rows: [row(30, { chips: [{ words: "By hand", bad: false }] })], empty: "Nothing waits to be done by hand.", more: null, headOnly: false },
+  byHand: { key: "by_hand", word: "By hand", total: "1", rows: [row(30, { chips: [{ words: "By hand", bad: false }] })], empty: "Nothing waits to be done by hand.", more: null, headOnly: false },
   sections: [],
 };
 
@@ -124,7 +129,7 @@ describe("All issues, the Roadmap's fourth tab (#7181)", () => {
 
   it("draws the sections with their counts, Show all, a held-back section as its heading, and every row a link to its issue", async () => {
     await opened();
-    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["In review 1", "In progress 0", "Backlog 40Show all 40", "Triage 0", "Parked 2"]);
+    expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent)).toEqual(["In review 1", "In progress 0", "Backlog 1,234Show all 40", "Triage 0", "Parked 2"]);
     const backlog = screen.getByRole("region", { name: "Backlog" });
     expect(within(backlog).getByRole("link", { name: "Show all 40" }).getAttribute("href")).toBe("/roadmap?tab=issues&show=backlog");
     const stuck = within(backlog).getByRole("link", { name: /Issue 21/ });
@@ -186,6 +191,23 @@ describe("All issues, the Roadmap's fourth tab (#7181)", () => {
     const greyed = screen.getByText("New issue");
     expect(greyed.getAttribute("aria-disabled")).toBe("true");
     expect(greyed.getAttribute("title")).toBe("The console is not connected to GitHub");
+  });
+
+  it("offers GitHub's own new issue and tracker from its menu, for when the console cannot file", async () => {
+    await opened();
+    const opening: string[] = [];
+    vi.stubGlobal("open", (url: string) => void opening.push(url));
+    fireEvent.click(screen.getByRole("button", { name: "More for All issues" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "New issue on GitHub" }));
+    expect(opening).toEqual(["https://github.com/frapplive/Frapp/issues/new/choose"]);
+  });
+
+  it("says the tabs could not be read when the epics' read fails, and still draws the list", async () => {
+    answer({ "/shell.json": SHELL, "/roadmap/issues.json": DATA });
+    liveStream();
+    drawApp("/roadmap?tab=issues");
+    expect((await screen.findByRole("alert")).textContent).toBe("The console did not answer. Open the page again.");
+    expect(await screen.findByRole("region", { name: "Backlog" })).toBeTruthy();
   });
 
   it("says so when nothing has been copied yet", async () => {

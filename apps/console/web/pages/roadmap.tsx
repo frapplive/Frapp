@@ -413,7 +413,8 @@ export function RoadmapPage() {
       </PageHeader>
       <div className="col">
         {onIssues ? <IssuesTab filterOpen={filter.open} filterId={filter.id} /> : null}
-        {isError && !onIssues ? (
+        {/* On All issues this read gives only the tabs, so a failure is said there too: the tabs are missing. */}
+        {isError ? (
           <p className="note" role="alert">
             The console did not answer. Open the page again.
           </p>

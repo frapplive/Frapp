@@ -427,7 +427,8 @@ export function issuesRead(search: URLSearchParams): Read {
   return {
     key: ["roadmap", "issues", text],
     url: `${ROADMAP_PATH}/issues.json${text ? `?${text}` : ""}`,
-    areas: ["issues", "pulls", "plans", "talk", "agents", "stalls"],
+    // What a row shows: the copy's issues and pull requests, who is on one (an agent's claim), and what is stuck.
+    areas: ["issues", "pulls", "agents", "stalls"],
   };
 }
 
@@ -580,7 +581,8 @@ export interface IssueRowData {
 export interface IssueSectionData {
   key: string;
   word: string;
-  total: number;
+  /** Its count, as the page says it ("1,234"). */
+  total: string;
   rows: readonly IssueRowData[];
   /** Said in place of rows when it has none. */
   empty: string;
@@ -598,8 +600,12 @@ export interface IssuesData {
   copiedAt: string;
   /** New issue: its address, or why it is greyed. */
   file: { href: string; can: boolean; why: string };
-  /** By hand and Triage, each with its number; pressing the one in force goes back to every section. */
-  views: readonly { key: string; word: string; count: number; on: boolean; href: string }[];
+  /** The words of the top row's buttons and of the filters' links. */
+  words: { newIssue: string; search: string; filter: string; filterGroup: string; clear: string; allSections: string; remove: string; more: string };
+  /** Where the tracker is on GitHub: filing there when the console cannot, and the whole list. */
+  github: readonly { label: string; href: string }[];
+  /** By hand and Triage, each with its number ("1,234"); pressing the one in force goes back to every section. */
+  views: readonly { key: string; word: string; count: string; on: boolean; href: string }[];
   /** The filter menu's groups, each choice an address that adds it or, when it is in force, takes it off. */
   menu: readonly { title: string; choices: readonly { label: string; on: boolean; href: string }[] }[];
   /** The filters in force, each a chip whose address takes it off. */

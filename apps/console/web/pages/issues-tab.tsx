@@ -4,6 +4,7 @@ import { useSearchParams } from "react-router";
 
 import { Chip } from "../kit/chip.js";
 import { Icon } from "../kit/icon.js";
+import { Menu } from "../kit/menu.js";
 import { Row } from "../kit/row.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
@@ -59,7 +60,7 @@ function IssueSection({ section }: { section: IssueSectionData }) {
 /** The filter menu: every choice a chip whose address adds it, or takes it off when it is in force. */
 function FilterPanel({ data, id }: { data: IssuesData; id: string }) {
   return (
-    <div className="ivf" id={id} role="group" aria-label="Filter issues">
+    <div className="ivf" id={id} role="group" aria-label={data.words.filterGroup}>
       {data.menu.map((group) => (
         <div className="fg" key={group.title}>
           <div className="lb">{group.title}</div>
@@ -85,21 +86,26 @@ export function IssuesButtons({ filtering, onFilter, panel }: { filtering: boole
     <span className="ivb">
       {data.file.can ? (
         <Link to={data.file.href} className="btn gh">
-          New issue
+          {data.words.newIssue}
         </Link>
       ) : (
         <span className="btn gh off" aria-disabled="true" title={data.file.why}>
-          New issue
+          {data.words.newIssue}
         </span>
       )}
-      <Link to={findHref("", "issues")} className="ib" aria-label="Search issues" title="Search issues">
+      <Link to={findHref("", "issues")} className="ib" aria-label={data.words.search} title={data.words.search}>
         <Icon name="find" />
       </Link>
       {data.copied ? (
         <button type="button" className={`btn gh${filtering ? " on" : ""}`} aria-expanded={filtering} aria-controls={panel} onClick={onFilter}>
-          Filter
+          {data.words.filter}
         </button>
       ) : null}
+      {/* Filing on GitHub, for when the console cannot, and the whole tracker there: the old list's "..." menu. */}
+      <Menu
+        label={data.words.more}
+        items={data.github.map((one) => ({ label: one.label, onPress: () => void window.open(one.href, "_blank", "noopener,noreferrer") }))}
+      />
     </span>
   );
 }
@@ -149,14 +155,14 @@ export function IssuesTab({ filterOpen, filterId }: { filterOpen: boolean; filte
       {data.chips.length || data.allSections ? (
         <div className="ivc">
           {data.chips.map((chip) => (
-            <Link key={chip.href} to={chip.href} className="chip on" aria-label={`Remove the filter ${chip.label}`}>
+            <Link key={chip.href} to={chip.href} className="chip on" aria-label={`${data.words.remove} ${chip.label}`}>
               {chip.label}
               <span aria-hidden="true">×</span>
             </Link>
           ))}
           <span className="fx" />
-          {data.clear ? <Link to={data.clear}>Clear filters</Link> : null}
-          {data.allSections ? <Link to={data.allSections}>All sections</Link> : null}
+          {data.clear ? <Link to={data.clear}>{data.words.clear}</Link> : null}
+          {data.allSections ? <Link to={data.allSections}>{data.words.allSections}</Link> : null}
         </div>
       ) : null}
       <div className="ivl">

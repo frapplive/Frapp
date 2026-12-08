@@ -5,6 +5,7 @@
  */
 
 import { START_WORD, STATE_SYMBOL, STATE_WORD } from "../facts.js";
+import { REPOSITORY } from "../github.js";
 import { ROWS_ALONE, type IssueBoard, type IssueFilter, type IssueRow, type Section } from "../work.js";
 import { issuesHref, type IssueFilterKey, type IssueQuery, type IssueRowData, type IssuesData, type IssueSectionData } from "../../web/routes.js";
 import { ago, agoInline, count } from "./pages.js";
@@ -105,7 +106,7 @@ export function issuesData(board: IssueBoard, filter: IssueFilter, now: Date, fi
 
   const view = (key: "by_hand" | "triage", word: string) => {
     const on = filter.show === key;
-    return { key, word, count: board.views[key], on, href: href({ show: on ? null : key }) };
+    return { key, word, count: count(board.views[key]), on, href: href({ show: on ? null : key }) };
   };
 
   const hand = board.byHand;
@@ -114,7 +115,7 @@ export function issuesData(board: IssueBoard, filter: IssueFilter, now: Date, fi
     return {
       key: state,
       word: STATE_WORD[state],
-      total,
+      total: count(total),
       rows: rows.map(row),
       empty: EMPTY[state],
       more: cut && !filter.show ? { words: `Show all ${count(total)}`, href: href({ show: state }) } : cut ? { words: `The first ${count(ROWS_ALONE)}`, href: null } : null,
@@ -128,6 +129,11 @@ export function issuesData(board: IssueBoard, filter: IssueFilter, now: Date, fi
     notCopied: "Nothing has been copied from GitHub yet. Health says why.",
     copiedAt: board.readAt ? `Copied from GitHub ${agoInline(board.readAt, now)}` : "Not copied from GitHub yet",
     file: { href: NEW_ISSUE_PATH, can: filing.can, why: filing.why },
+    words: { newIssue: "New issue", search: "Search issues", filter: "Filter", filterGroup: "Filter issues", clear: "Clear filters", allSections: "All sections", remove: "Remove the filter", more: "More for All issues" },
+    github: [
+      { label: "New issue on GitHub", href: `https://github.com/${REPOSITORY}/issues/new/choose` },
+      { label: "Open the tracker on GitHub", href: `https://github.com/${REPOSITORY}/issues` },
+    ],
     views: [view("by_hand", "By hand"), view("triage", "Triage")],
     menu,
     chips,
@@ -138,7 +144,7 @@ export function issuesData(board: IssueBoard, filter: IssueFilter, now: Date, fi
       ? {
           key: "by_hand",
           word: "By hand",
-          total: hand.total,
+          total: count(hand.total),
           rows: hand.rows.map(row),
           empty: "Nothing waits to be done by hand.",
           more: hand.total > hand.rows.length ? { words: `The first ${count(ROWS_ALONE)}`, href: null } : null,
