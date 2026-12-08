@@ -113,16 +113,6 @@ describe("the sidebar", () => {
     expect(STYLES).toContain(".me .menu.up .pop{top:calc(100% + 6px);bottom:auto}");
   });
 
-  it("marks the place a page belongs to", async () => {
-    const { browser } = await signedIn();
-    // The Inbox (#7180) and the Roadmap (#7181) are React pages, whose sidebar the browser draws (web/shell/sidebar.tsx).
-    // An issue's page and New issue sit under the Roadmap (work.spec.ts and acts.spec.ts say so).
-    for (const path of ["/pulls"]) {
-      const html = await (await browser.get(path)).text();
-      expect([...sidebarOf(html).matchAll(/<a class="rw on" href="([^"]+)" aria-current="page">/g)].map((match) => match[1]), path).toEqual([path]);
-    }
-  });
-
   it("marks a menu page in the menu, and no place", async () => {
     const { browser } = await signedIn();
     for (const path of ["/settings", "/settings/gateway", "/playbook"]) {

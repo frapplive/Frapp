@@ -27,10 +27,12 @@ import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type AnyKind, type StartKind, type Starts } from "../starts.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
-import { QUEUE_PATH, QUEUE_READ, type QueueData, type Read } from "../../web/routes.js";
+import { QUEUE_PATH, QUEUE_READ, type FixAnswer, type QueueData, type Read } from "../../web/routes.js";
 import { openGaps, reachOf, readKnown, startWarnings, startWords, warningLines } from "../gaps.js";
 import { accountUsage, clearLimit, markLimit } from "../usage.js";
 import { startFix } from "../fixes.js";
+import { pressesOn } from "../presses.js";
+import { chipOf } from "./pulls-data.js";
 import { incidentFacts, investigateView, startInvestigation } from "../investigations.js";
 import { LIMIT_CLEAR_PATH, LIMIT_HOURS, LIMIT_PATH } from "./usage-pages.js";
 import { CARDS_PATH } from "./card-pages.js";
@@ -393,19 +395,28 @@ export function createStartRoutes(host: StartHost) {
         const back = /^\/(?:pulls|issues)(?:\/\d{1,9})?$/.test(asked) ? asked : `/pulls/${number}`;
         try {
           const { placed } = await startFix(db, queue, number, session, now());
-          // The Roadmap's Stuck list (#7181) asks for JSON: the press lands on its row of the Queue, as a start does.
+          // The React Pull requests page asks for JSON (#7182): it draws the chip that takes the button's place from this
+          // answer, the same status its next read gives. A second press is handed the same chip (`already`), never a second agent.
           if (host.wantsJson(request)) {
-            host.json(response, 200, { href: `${QUEUE_PATH}?row=${placed.row}` });
+            // The fix is placed: a failed read of its status leaves the chip to the page's next read, never a "not started".
+            const said = await pressesOn(db, [{ kind: "chore", issue: number }], now(), () => starts.accounts())
+              .then((presses) => presses.get(number))
+              .catch(() => undefined);
+            // `href` is its Queue row, where the Roadmap's Stuck list (#7181) lands a press, as a start does.
+            const answer: FixAnswer = { press: said ? chipOf(said) : null, already: placed.already === true, href: `${QUEUE_PATH}?row=${placed.row}` };
+            host.json(response, 200, answer);
             return true;
           }
-          // Back to that pull request's row, where the button is now its status (#7182). A press handed the fix already under way says "Already".
-          const landing = back === "/pulls" ? `/pulls#pull-${number}` : back;
+          // Back to the page it was pressed on, where the button is now its status (#7182). A press handed the fix already under way
+          // says "Already". The Pull requests page is React's and draws no notice line, so a form from a page drawn before it moved
+          // lands on the pull request's own page, which does.
+          const landing = back === "/pulls" ? `/pulls/${number}` : back;
           const location = placed.state === "started" ? done(landing, "fix_started", { start: placed.started.id }) : done(landing, "queued", { n: number });
           redirect(response, placed.already ? doneAgain(location) : location);
         } catch (error) {
           if (!(error instanceof NotStarted)) throw error;
           if (host.wantsJson(request)) {
-            host.json(response, error.failed ? 502 : 409, { problem: error.message });
+            host.json(response, error.failed ? 502 : 409, { problem: error.message } satisfies FixAnswer);
             return true;
           }
           const found = await readItem(db, number);

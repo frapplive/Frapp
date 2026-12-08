@@ -484,6 +484,77 @@ export function metricsRead(search: URLSearchParams): Read {
   return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, areas: ["journeys", "agents"] };
 }
 
+/** The Pull requests page's address (#7182). Its read is the same address with `.json`; its tabs are `?tab=`. */
+export const PULLS_PATH = "/pulls";
+
+/** Its tabs, in order, as `?tab=` names them. Ready to merge is the default and is left out of the address. */
+export const PULL_TABS = ["ready", "merge_queue", "needs_fix", "open"] as const;
+export type PullTab = (typeof PULL_TABS)[number];
+export const pullTab = (asked: string | null): PullTab => PULL_TABS.find((tab) => tab === asked) ?? "ready";
+export const pullsHref = (tab: PullTab): string => (tab === "ready" ? PULLS_PATH : `${PULLS_PATH}?tab=${tab}`);
+
+/** What came of a press, as part 1 of #7182 says it (src/facts.ts `PressNow`): the chip that takes the button's place. */
+export interface PressChip {
+  words: string;
+  symbol: StatusSymbol;
+  /** Its Queue row or its agent's page. */
+  href: string | null;
+  /** True while its row or start is still open: the button stays hidden. */
+  open: boolean;
+}
+
+/** A Fix button: its words, and the job a press asks for. */
+export interface FixPress {
+  label: string;
+  job: string;
+}
+
+/**
+ * What a Needs a fix row ends with: the button, the chip a press left (with the button back beside it once the fix has
+ * ended, `again`), or nothing. Work someone else is doing is said in the row's Review column instead.
+ */
+export type PullFix = { kind: "button"; press: FixPress } | { kind: "press"; chip: PressChip; again: FixPress | null } | null;
+
+/** One open pull request's row. Every word is the server's. */
+export interface PullsRow {
+  number: number;
+  title: string;
+  /** Its page in the console (still a server page). */
+  href: string;
+  /** The pull request on github.com. */
+  githubHref: string;
+  symbol: StatusSymbol;
+  word: string;
+  /** Why it is not ready (or what is being done about it), for the line under the title on a phone; null when nothing is said. */
+  why: string | null;
+  checks: { words: string; tone: "" | "bad" | "fa" };
+  review: { words: string; tone: "" | "bad" | "fa" };
+  changes: { added: string; removed: string } | null;
+  askedBy: string;
+  changed: string;
+  fix: PullFix;
+}
+
+/** `GET /pulls.json`: every open pull request, in the four tabs (src/work.ts `pullGroups`). */
+export interface PullsData {
+  /** False until GitHub has been copied: the page says so and links to Health. */
+  copied: boolean;
+  /** "Copied from GitHub 3m ago", or that it never was. */
+  synced: string;
+  /** The repository's pull requests on github.com. */
+  githubHref: string;
+  tabs: readonly { tab: PullTab; label: string; count: number; empty: string; rows: readonly PullsRow[] }[];
+}
+
+/**
+ * What a Fix press tells a React page: the chip in the button's place (Pull requests), its Queue row (the Roadmap's Stuck
+ * list lands there, as a start does), or why nothing was started.
+ */
+export type FixAnswer = { press: PressChip | null; already: boolean; href: string } | { problem: string };
+
+/** The Pull requests read: a pull request changes a row; an agent or a queue row moves a press's chip. */
+export const PULLS_READ: Read = { key: ["pulls"], url: `${PULLS_PATH}.json`, areas: ["pulls", "agents", "plans"] };
+
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
 
@@ -757,7 +828,7 @@ export function findRead(search: URLSearchParams): Read {
 }
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query. */
@@ -804,6 +875,7 @@ export const ROUTES: readonly MovedRoute[] = [
     path: ROADMAP_PATH,
     read: roadmapRead,
   },
+  { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
 ];
 
 const matches = (pattern: string, path: string) => {

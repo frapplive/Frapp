@@ -1,33 +1,31 @@
 /**
  * The Work pages, as drawn on the concept canvas (Work, Pulls and Pull
- * boards): Pull requests, New issue, and the page for one issue or pull
- * request. Issues' list is the Roadmap's All issues tab (#7181). Everything is read from the
+ * boards): New issue, and the page for one issue or pull request. Issues'
+ * list is the Roadmap's All issues tab (#7181), and Pull requests is a React
+ * page (#7182). Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
 import { KINDS, PRIORITIES, TEXT_MAX, TITLE_MAX } from "../github-act.js";
-import { githubUrl, REPOSITORY } from "../github.js";
+import { githubUrl } from "../github.js";
 import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
 import {
-  MERGED_DAYS,
   hrefOf,
   SECTIONS,
   STATE_LABELS,
   type IssueChoices,
   type Item,
   type Linked,
-  type PullBoard,
   type PullAt,
   type PullFacts,
-  type PullRow,
   type PullState,
   type Readiness,
   type WorkState,
 } from "../work.js";
-import { checksWords as checksSaid, conflictsOf, FIX_LABEL, FIXING_WORD, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
+import { checksWords as checksSaid, conflictsOf, FIX_LABEL, fixingPhrase, openPullState, PULL_SYMBOL, PULL_WORD, START_WORD, STATE_SYMBOL, STATE_WORD, type FixJob } from "../facts.js";
 import { releaseWords, type NowLine } from "../issue-now.js";
-import type { FixView } from "../fixes.js";
+import { fixSymbol, fixWords, type FixView } from "../fixes.js";
 import { NEW_ISSUE_PATH, PRIORITY_WORD } from "./issues-data.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
@@ -40,9 +38,6 @@ export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
 export const wordOf = (linked: Pick<Linked, "isPull" | "state">) => (linked.isPull ? PULL_WORD[linked.state as PullState] : STATE_WORD[linked.state as WorkState]);
 const stateSymbol = (linked: Pick<Linked, "isPull" | "state">) => status(symbolOf(linked), wordOf(linked));
 
-
-/** Pull requests' name. Issues' list is the Roadmap's All issues tab (#7181), a React page. */
-const TAB_TITLE = "Pull requests";
 
 /**
  * Whether the signed-in person can change GitHub from the console, and why
@@ -58,29 +53,6 @@ export interface Writing {
 /** What went wrong with the last thing asked, said once at the top of what it was asked on. */
 export const problemRow = (problem: string) =>
   problem ? `<div class="grp"><div class="r" role="alert">${status("bad", "Not done")}<span class="fx">${escapeHtml(problem)}</span></div></div>` : "";
-
-/** Pull requests' top row: the name, and its round buttons. */
-export function workHeader(buttons: string, readAt: Date | null, now: Date): string {
-  const read = readAt ? `Copied from GitHub ${agoInline(readAt, now)}` : "Not copied from GitHub yet";
-  const more = menu(
-    `More for ${TAB_TITLE}`,
-    icon("more", "dots"),
-    `<a class="mi" href="/health"><span class="fx">${escapeHtml(read)}</span><span class="fa sm">Health</span></a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/issues/new/choose" rel="noreferrer">${icon("out")}New issue on GitHub</a>` +
-      `<a class="mi" href="https://github.com/${REPOSITORY}/pulls" rel="noreferrer">${icon("out")}Open the tracker on GitHub</a>`,
-  );
-  return heading(TAB_TITLE, `<span class="fx"></span>${buttons}${more}`);
-}
-
-export const findButton = (kind: "issues" | "pulls", label: string) =>
-  `<a class="ib" href="/find?kind=${kind}" data-find="${kind}" aria-label="${label}" title="${label}">${icon("find")}</a>`;
-
-/** Nothing copied yet: the one thing the page can say, and where to see why. */
-export const notCopied = () =>
-  section(
-    "Issues and pull requests",
-    `<div class="r">${status("idle", "Not copied yet")}<span class="fx">Nothing has been copied from GitHub yet</span><a class="btn gh sm" href="/health">Open Health</a></div>`,
-  );
 
 /** Labels left off an issue's Labels row: the state labels (the symbol says the state), `parked` and `human`. A `claimed:` label is said by "On it". */
 const HIDDEN_LABELS: ReadonlySet<string> = new Set([...STATE_LABELS, "parked", "human"]);
@@ -154,26 +126,8 @@ const closedWords = (done: number, dropped: number) =>
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 
-/** A pull request's way to a merge as a status symbol: what it is, and the first reason when it is not ready. */
+/** A pull request's way to a merge, as its own page's merge section names it. */
 export const READY_WORD: Record<Readiness["state"], string> = { ready: "Ready to merge", queued: "In the merge queue", not_ready: "Not ready" };
-const readySymbol = (ready: Readiness) =>
-  ready.state === "ready"
-    ? status("ok", READY_WORD.ready)
-    : ready.state === "queued"
-      ? status("wt", READY_WORD.queued)
-      : status(ready.stopped ? "bad" : "wt", `Not ready: ${ready.reasons[0] ?? ""}`);
-
-/** The check runs on its newest commit, in a few words, for the list; its page says the same in a row of its own. */
-function checksWords(facts: PullFacts | null): { words: string; tone: "" | "bad" | "fa" } {
-  const checks = facts?.checks;
-  if (!checks) return { words: facts ? "Not read" : "", tone: "fa" };
-  if (checks.failed > 0) return { words: `${count(checks.failed)} of ${count(checks.total)} failed`, tone: "bad" };
-  if (checks.running > 0) return { words: `${count(checks.passed)} of ${count(checks.total)}, running`, tone: "" };
-  if (checks.total === 0) return { words: "Not started", tone: "fa" };
-  return { words: `${count(checks.passed)} of ${count(checks.total)}`, tone: "" };
-}
-
-const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
 /** Lines added and removed, the way a diff writes them. */
 const changes = (facts: PullFacts) => `<span class="add">+${count(facts.additions)}</span> <span class="del">\u2212${count(facts.deletions)}</span>`;
@@ -185,12 +139,6 @@ export type Fixes = ReadonlyMap<number, NonNullable<FixView>>;
 const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
-/** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press's status says itself, on its chip. */
-const fixWords = (fix: NonNullable<FixView>) => (fix.kind === "fixing" ? FIXING_WORD[fix.job] : fix.kind === "on" ? fix.words : "");
-
-/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
-const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
-
 /**
  * A press's status in the button's place (#7182): one chip that opens its Queue row or its agent, with the button back
  * beside it once the fix has ended. A second press is handed the same status (queue.ts `add`), never a second agent.
@@ -200,75 +148,9 @@ function pressControl(session: Session, number: number, fix: Extract<NonNullable
   const chip = fix.press.href
     ? `<a class="chip press" href="${escapeHtml(fix.press.href)}" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></a>`
     : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
-  return fix.again ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
+  return fix.again && fix.job ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
 }
 
-function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: NonNullable<FixView> | null = null): string {
-  const facts = pull.facts;
-  const open = pull.state === "open" || pull.state === "draft";
-  const checks = open ? checksWords(facts) : { words: "", tone: "" };
-  // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
-  // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
-  const conflicts = open && facts !== null && conflictsOf(facts);
-  const busy = fix && fix.kind !== "fix" && fix.kind !== "pressed" ? fixWords(fix) : null;
-  // A fix under way, or another agent on it (#7052), takes the place of the conflict or the failed checks: one symbol, and the words of
-  // what is happening. Changes asked for still leads, since it waits on a person whatever the agent does.
-  const review = !open
-    ? { words: "", tone: "" }
-    : facts?.review === "changes_requested"
-      ? { words: REVIEW_WORD.changes_requested, tone: " bad" }
-      : busy
-        ? { words: escapeHtml(busy), tone: "" }
-        : conflicts
-        ? { words: `Conflicts with ${escapeHtml(facts?.baseRef ?? "main")}`, tone: " bad" }
-        : facts?.review === "approved"
-          ? { words: REVIEW_WORD.approved, tone: "" }
-          : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: " fa" };
-  // A narrow screen drops the columns, so the reason goes under the title there.
-  const notReady = pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
-  const reasons = busy ? [busy, ...notReady.filter((reason) => reason === REVIEW_WORD.changes_requested)] : notReady;
-  const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
-  const busySymbol = fixSymbol(fix);
-  const symbol = busySymbol ? status(busySymbol, fix?.kind === "pressed" ? fix.press.words : (busy ?? "")) : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
-  const row =
-    `<a class="tb" href="/pulls/${pull.number}">${symbol}` +
-    `<span class="mono mu">#${pull.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span>${why}</span>` +
-    person(pull.author, " x-on") +
-    `<span class="x-ck num el${checks.tone ? ` ${checks.tone}` : ""}">${escapeHtml(checks.words)}</span>` +
-    `<span class="x-rv el${review.tone}">${review.words}</span>` +
-    `<span class="x-ch mono">${facts ? changes(facts) : ""}</span>` +
-    person(pull.askedBy, " x-ask") +
-    `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`;
-  // The button can't sit inside the row's link, so a row with one is the link and the button side by side (styles.ts `.tbx`).
-  if (!session) return row;
-  if (fix?.kind === "fix") return `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>`;
-  if (fix?.kind === "pressed") return `<div class="tbx" id="pull-${pull.number}">${row}<div class="ra">${pressControl(session, pull.number, fix, "/pulls")}</div></div>`;
-  return row;
-}
-
-function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes): string {
-  if (!board.copied) return notCopied();
-  const group = (title: string, pulls: PullRow[], total: number, empty: string) =>
-    `<section class="st"><div class="sec">${title} <span class="n">${count(total)}</span>${total > pulls.length ? `<span class="fa sm tail">The newest ${pulls.length}</span>` : ""}</div>` +
-    `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now, session, fixes.get(pull.number) ?? null)).join("") : emptyRow(empty)}</div></section>`;
-  const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state);
-  const [ready, queued, notReady] = [of("ready"), of("queued"), of("not_ready")];
-  return (
-    `<div class="pl stack">` +
-    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Pull request</span><span class="x-on">Opened by</span><span class="x-ck">Checks</span><span class="x-rv">Review</span><span class="x-ch">Changes</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    group(READY_WORD.ready, ready, ready.length, board.open.length ? "None is ready to merge." : "No pull request is open.") +
-    (queued.length ? group(READY_WORD.queued, queued, queued.length, "") : "") +
-    (notReady.length ? group(READY_WORD.not_ready, notReady, notReady.length, "") : "") +
-    (board.drafts.length ? group("Drafts", board.drafts, board.drafts.length, "") : "") +
-    group(`Merged in the last ${MERGED_DAYS} days`, board.merged, board.mergedTotal, "Nothing was merged this week.") +
-    `</div>`
-  );
-}
-
-export function pullsPage(session: Session, board: PullBoard, now: Date, fixes: Fixes = new Map()): string {
-  return shell("/pulls", session, "Pull requests", workHeader(findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
-}
 
 // ── One issue or pull request ────────────────────────────────────────────────
 
@@ -370,7 +252,7 @@ function mergeSection(item: Item, now: Date, acts: ItemActs): string {
   const fix = acts.fixes?.get(item.number) ?? null;
   const fixOn: "base" | "checks" | null = fix ? (fix.job === "fix_ci" ? "checks" : "base") : null;
   const control = fix?.kind === "fix" ? fixForm(acts.session, item.number, fix.job, hrefOf(item)) : fix?.kind === "pressed" ? pressControl(acts.session, item.number, fix, hrefOf(item)) : "";
-  const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+  const busy = fixWords(fix) ?? "";
   const busyKind = fixSymbol(fix);
   const busySymbol = busyKind ? status(busyKind, fix?.kind === "pressed" ? fix.press.words : busy) : null;
   const failed = checks && checks.failed > 0 ? `: ${escapeHtml(checks.failedNames.join(", "))}${checks.failed > checks.failedNames.length ? " and more" : ""}` : "";
@@ -443,7 +325,7 @@ function pullStrip(item: Item, now: Date, acts: ItemActs): string {
       );
     }
     const fix = acts.fixes?.get(pull.number) ?? null;
-    const busy = fix && fix.kind !== "fix" ? fixWords(fix) : "";
+    const busy = fixWords(fix) ?? "";
     const symbol: Symbol = pull.state === "merged" ? "mg" : pull.state === "closed" ? "off" : (fixSymbol(fix) ?? openPullState(pull).symbol);
     const words = pullFactsWords(pull, now) + (fix?.kind === "fixing" ? ` · ${fixingPhrase(fix.job)}` : busy ? ` · ${busy}` : "");
     if (fix?.kind === "pressed")
