@@ -2,11 +2,12 @@ import type { ReactNode } from "react";
 import { useLocation } from "react-router";
 
 import { Link } from "../link.js";
+import { Count } from "./count.js";
 
 interface PageHeaderProps {
   title: string;
-  /** A page's views. Each is an address, so Back steps through the tabs a person opened. */
-  tabs?: readonly { label: string; to: string }[];
+  /** A page's views. Each is an address, so Back steps through the tabs a person opened. A tab with a count shows it as a badge, and none at zero. */
+  tabs?: readonly { label: string; to: string; count?: number }[];
   /** What the page adds at the end of its top row. */
   children?: ReactNode;
 }
@@ -22,6 +23,7 @@ export function PageHeader({ title, tabs = [], children }: PageHeaderProps) {
           {tabs.map((tab) => (
             <Link key={tab.to} to={tab.to} current={tab.to === pathname + search}>
               {tab.label}
+              <Count value={tab.count} />
             </Link>
           ))}
         </nav>

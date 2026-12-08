@@ -21,7 +21,7 @@ import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
 import { markLimit, resetTime } from "./usage.js";
 import { stallOf, stallsOf, stuckFixes, type Stall } from "./stalls.js";
-import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullNow, type PullState, type StuckFix } from "./facts.js";
+import { conflictsOf, jobOf, pullNow, STATE_WORD, type PullState, type StuckFix } from "./facts.js";
 import { mustWrite, ReadOnly, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { handedAtStart, PLAYBOOK } from "./tools-playbook.js";
 import { agentTools } from "./tools-agents.js";
@@ -39,6 +39,7 @@ import {
   item as readItem,
   MERGED_DAYS,
   pullBoard,
+  pullGroups,
   SECTIONS,
   type IssueRow,
   type Item,
@@ -290,7 +291,7 @@ const TRACKER: Tool[] = [
     name: "list_pulls",
     title: "Read the pull requests",
     description:
-      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), open (it only waits: checks still running or not started, a stack below it) and drafts. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
+      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), and open (it only waits: checks still running or not started, a stack below it; drafts come last here, each with `draft: true`), as the Pull requests page's tabs group them. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
     writes: false,
     input: {},
     async run(context) {
@@ -307,15 +308,15 @@ const TRACKER: Tool[] = [
         merging: mergingOf(pull, fixes.get(pull.number)),
         url: githubUrl(pull.number, true),
         console_url: consoleUrl(context.publicUrl, { number: pull.number, isPull: true }),
+        ...(pull.state === "draft" ? { draft: true } : {}),
       });
-      const of = (state: PullNow) => board.open.filter((pull) => pullNow(pull).state === state).map(row);
+      const groups = pullGroups(board);
       return {
         copied_from_github: board.readAt?.toISOString() ?? null,
-        ready_to_merge: of("ready_to_merge"),
-        merge_queue: of("merge_queue"),
-        needs_fix: of("needs_fix"),
-        open: of("open"),
-        drafts: board.drafts.map(row),
+        ready_to_merge: groups.ready_to_merge.map(row),
+        merge_queue: groups.merge_queue.map(row),
+        needs_fix: groups.needs_fix.map(row),
+        open: groups.open.map(row),
         [`merged_in_the_last_${MERGED_DAYS}_days`]: board.mergedTotal,
       };
     },

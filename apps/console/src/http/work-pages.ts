@@ -11,7 +11,6 @@ import type { Session } from "../sessions.js";
 import type { Stall } from "../stalls.js";
 import {
   isPriority,
-  MERGED_DAYS,
   ROWS_ALONE,
   hrefOf,
   SECTIONS,
@@ -22,10 +21,8 @@ import {
   type IssueRow,
   type Item,
   type Linked,
-  type PullBoard,
   type PullAt,
   type PullFacts,
-  type PullRow,
   type PullState,
   type Readiness,
   type Section,
@@ -341,26 +338,8 @@ const closedWords = (done: number, dropped: number) =>
 
 // ── Pull requests ────────────────────────────────────────────────────────────
 
-/** A pull request's way to a merge as a status symbol: what it is, and the first reason when it is not ready. */
+/** A pull request's way to a merge, as its own page's merge section names it. */
 export const READY_WORD: Record<Readiness["state"], string> = { ready: "Ready to merge", queued: "In the merge queue", not_ready: "Not ready" };
-const readySymbol = (ready: Readiness) =>
-  ready.state === "ready"
-    ? status("ok", READY_WORD.ready)
-    : ready.state === "queued"
-      ? status("wt", READY_WORD.queued)
-      : status(ready.stopped ? "bad" : "wt", `Not ready: ${ready.reasons[0] ?? ""}`);
-
-/** The check runs on its newest commit, in a few words, for the list; its page says the same in a row of its own. */
-function checksWords(facts: PullFacts | null): { words: string; tone: "" | "bad" | "fa" } {
-  const checks = facts?.checks;
-  if (!checks) return { words: facts ? "Not read" : "", tone: "fa" };
-  if (checks.failed > 0) return { words: `${count(checks.failed)} of ${count(checks.total)} failed`, tone: "bad" };
-  if (checks.running > 0) return { words: `${count(checks.passed)} of ${count(checks.total)}, running`, tone: "" };
-  if (checks.total === 0) return { words: "Not started", tone: "fa" };
-  return { words: `${count(checks.passed)} of ${count(checks.total)}`, tone: "" };
-}
-
-const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
 
 /** Lines added and removed, the way a diff writes them. */
 const changes = (facts: PullFacts) => `<span class="add">+${count(facts.additions)}</span> <span class="del">\u2212${count(facts.deletions)}</span>`;
@@ -388,73 +367,6 @@ function pressControl(session: Session, number: number, fix: Extract<NonNullable
     ? `<a class="chip press" href="${escapeHtml(fix.press.href)}" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></a>`
     : `<span class="chip press" title="${words}">${status(fix.press.symbol, fix.press.words)}<span class="el">${words}</span></span>`;
   return fix.again ? `${chip}${fixForm(session, number, fix.job, back)}` : chip;
-}
-
-function pullRow(pull: PullRow, now: Date, session: Session | null = null, fix: NonNullable<FixView> | null = null): string {
-  const facts = pull.facts;
-  const open = pull.state === "open" || pull.state === "draft";
-  const checks = open ? checksWords(facts) : { words: "", tone: "" };
-  // The Review column is the board's: what stands between it and a merge on the review side, a conflict included,
-  // so the title keeps its width. Auto-merge is on its page only: agents here turn it on for nearly every pull request.
-  const conflicts = open && facts !== null && conflictsOf(facts);
-  const busy = fix && fix.kind !== "fix" && fix.kind !== "pressed" ? fixWords(fix) : null;
-  // A fix under way, or another agent on it (#7052), takes the place of the conflict or the failed checks: one symbol, and the words of
-  // what is happening. Changes asked for still leads, since it waits on a person whatever the agent does.
-  const review = !open
-    ? { words: "", tone: "" }
-    : facts?.review === "changes_requested"
-      ? { words: REVIEW_WORD.changes_requested, tone: " bad" }
-      : busy
-        ? { words: escapeHtml(busy), tone: "" }
-        : conflicts
-        ? { words: `Conflicts with ${escapeHtml(facts?.baseRef ?? "main")}`, tone: " bad" }
-        : facts?.review === "approved"
-          ? { words: REVIEW_WORD.approved, tone: "" }
-          : { words: facts ? (facts.review ? REVIEW_WORD.none : "Not read") : "", tone: " fa" };
-  // A narrow screen drops the columns, so the reason goes under the title there.
-  const notReady = pull.ready?.state === "not_ready" ? pull.ready.reasons : [];
-  const reasons = busy ? [busy, ...notReady.filter((reason) => reason === REVIEW_WORD.changes_requested)] : notReady;
-  const why = reasons[0] ? `<span class="why fa sm el">${escapeHtml(reasons.join(". "))}</span>` : "";
-  const busySymbol = fixSymbol(fix);
-  const symbol = busySymbol ? status(busySymbol, fix?.kind === "pressed" ? fix.press.words : (busy ?? "")) : pull.ready ? readySymbol(pull.ready) : status(PULL_SYMBOL[pull.state], PULL_WORD[pull.state]);
-  const row =
-    `<a class="tb" href="/pulls/${pull.number}">${symbol}` +
-    `<span class="mono mu">#${pull.number}</span>` +
-    `<span class="ttl"><span class="tt el">${escapeHtml(pull.title)}</span>${why}</span>` +
-    person(pull.author, " x-on") +
-    `<span class="x-ck num el${checks.tone ? ` ${checks.tone}` : ""}">${escapeHtml(checks.words)}</span>` +
-    `<span class="x-rv el${review.tone}">${review.words}</span>` +
-    `<span class="x-ch mono">${facts ? changes(facts) : ""}</span>` +
-    person(pull.askedBy, " x-ask") +
-    `<span class="fa x-when">${escapeHtml(ago(pull.mergedAt ?? pull.changedAt, now))}</span></a>`;
-  // The button can't sit inside the row's link, so a row with one is the link and the button side by side (styles.ts `.tbx`).
-  if (!session) return row;
-  if (fix?.kind === "fix") return `<div class="tbx">${row}<div class="ra">${fixForm(session, pull.number, fix.job, "/pulls")}</div></div>`;
-  if (fix?.kind === "pressed") return `<div class="tbx" id="pull-${pull.number}">${row}<div class="ra">${pressControl(session, pull.number, fix, "/pulls")}</div></div>`;
-  return row;
-}
-
-function pullsBody(board: PullBoard, now: Date, session: Session, fixes: Fixes): string {
-  if (!board.copied) return notCopied();
-  const group = (title: string, pulls: PullRow[], total: number, empty: string) =>
-    `<section class="st"><div class="sec">${title} <span class="n">${count(total)}</span>${total > pulls.length ? `<span class="fa sm tail">The newest ${pulls.length}</span>` : ""}</div>` +
-    `<div class="grp">${pulls.length ? pulls.map((pull) => pullRow(pull, now, session, fixes.get(pull.number) ?? null)).join("") : emptyRow(empty)}</div></section>`;
-  const of = (state: Readiness["state"]) => board.open.filter((pull) => pull.ready?.state === state);
-  const [ready, queued, notReady] = [of("ready"), of("queued"), of("not_ready")];
-  return (
-    `<div class="pl stack">` +
-    `<div class="tb th" aria-hidden="true"><span></span><span></span><span>Pull request</span><span class="x-on">Opened by</span><span class="x-ck">Checks</span><span class="x-rv">Review</span><span class="x-ch">Changes</span><span class="x-ask">Asked by</span><span class="x-when">Changed</span></div>` +
-    group(READY_WORD.ready, ready, ready.length, board.open.length ? "None is ready to merge." : "No pull request is open.") +
-    (queued.length ? group(READY_WORD.queued, queued, queued.length, "") : "") +
-    (notReady.length ? group(READY_WORD.not_ready, notReady, notReady.length, "") : "") +
-    (board.drafts.length ? group("Drafts", board.drafts, board.drafts.length, "") : "") +
-    group(`Merged in the last ${MERGED_DAYS} days`, board.merged, board.mergedTotal, "Nothing was merged this week.") +
-    `</div>`
-  );
-}
-
-export function pullsPage(session: Session, board: PullBoard, now: Date, fixes: Fixes = new Map()): string {
-  return shell("/pulls", session, "Pull requests", workHeader("pulls", findButton("pulls", "Search pull requests"), board.readAt, now), pullsBody(board, now, session, fixes));
 }
 
 // ── One issue or pull request ────────────────────────────────────────────────

@@ -41,7 +41,8 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_PATH, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type MetricsData, type Read, type ShellData } from "../../web/routes.js";
+import { pullsData } from "./pulls-data.js";
+import { AGENTS_PATH, AGENTS_READ, findKind, findRead, HEALTH_PATH, HEALTH_READ, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, SHELL_READ, UPTIME_READ, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { overviewOf, uptimeData } from "./health-data.js";
 import { DEPLOYS_PATH, deploysSection, healthPage, SPEED_PATH, speedSection } from "./health-pages.js";
@@ -58,7 +59,6 @@ import {
   itemPage,
   newIssuePage,
   parseFilter,
-  pullsPage,
   symbolOf,
   wordOf,
   type Comment,
@@ -162,8 +162,8 @@ const SECURITY_HEADERS: Record<string, string> = {
 /** Park on a quiet epic's Roadmap row (#7068). */
 const PARK_PATH = /^\/roadmap\/(\d{1,9})\/park$/;
 
-/** The addresses `work()` answers: Issues, Roadmap, Pull requests, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
-const WORK_PATH = /^\/(?:issues|roadmap|pulls|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, Roadmap, one issue or pull request, and the reads of Pull requests and Find (their pages are React's: web/pages/pulls.tsx, find.tsx). */
+const WORK_PATH = /^\/(?:issues|roadmap|pulls\.json|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -1359,11 +1359,13 @@ export function createApp(options: AppOptions) {
       return newIssue(response, session, 200);
     }
     if (path === ROADMAP_PATH) return showRoadmap(response, session, 200, parseRoadmapView(url.searchParams));
-    if (path === "/pulls") {
-      const board = await pullBoard(db, moment);
-      // Which open pull requests draw "Fix conflicts" or "Fix checks", and which are being fixed (#7052).
-      const fixes = await fixesWithPresses(board.open.map(fixPullOf), moment);
-      return send(response, 200, pullsPage(session, board, moment, fixes));
+    if (path === PULLS_READ.url) {
+      // The same for everyone: the Fix button is anyone's to press (#7052), so it is kept once for them all.
+      return keptJson(response.req, response, PULLS_READ, "anyone", async (): Promise<PullsData> => {
+        const board = await pullBoard(db, moment);
+        // Which open pull requests draw "Fix conflicts" or "Fix checks", which are being fixed, and what came of a press (#7182).
+        return pullsData(board, moment, await fixesWithPresses(board.open.map(fixPullOf), moment));
+      });
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);

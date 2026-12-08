@@ -10,7 +10,7 @@
  */
 
 import type { Db } from "./db.js";
-import { blockedBy, blockersNamed, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
+import { blockedBy, blockersNamed, pullNow, pullStateOf, readinessOf, stateOf, STATE_LABEL, type Label, type PullAt, type PullFacts, type PullState, type Readiness, type WorkState } from "./facts.js";
 import { once } from "./timing.js";
 
 // The states and their rules are facts.ts's; the shapes are passed on here, where the rows that carry them are read.
@@ -378,17 +378,35 @@ export interface PullRow {
 }
 
 export const MERGED_DAYS = 7;
-const MERGED_ROWS = 30;
 
 export interface PullBoard {
   copied: boolean;
   /** Every open pull request that is not a draft; `ready` on each says which of the three groups it is in. */
   open: PullRow[];
   drafts: PullRow[];
-  /** Merged in the last week, newest first, cut to a readable length; `mergedTotal` is all of them. */
-  merged: PullRow[];
+  /** How many merged in the last `MERGED_DAYS` days (`list_pulls` says it). */
   mergedTotal: number;
   readAt: Date | null;
+}
+
+/** The four groups of open pull requests, in the order the Pull requests page's tabs and `list_pulls` give them. */
+export const PULL_GROUPS = ["ready_to_merge", "merge_queue", "needs_fix", "open"] as const;
+export type PullGroup = (typeof PULL_GROUPS)[number];
+
+/**
+ * The one grouping of open pull requests (#7182), by facts.ts `pullNow`: ready to merge, in the merge queue, needs a fix,
+ * and open, which only waits. A draft is in Open, after the rest, and says it is a draft. The Pull requests page and
+ * `list_pulls` both group here, so they cannot disagree.
+ */
+export function pullGroups(board: Pick<PullBoard, "open" | "drafts">): Record<PullGroup, PullRow[]> {
+  const groups: Record<PullGroup, PullRow[]> = { ready_to_merge: [], merge_queue: [], needs_fix: [], open: [] };
+  for (const pull of board.open) {
+    const state = pullNow(pull).state;
+    // Only an open pull request is on `board.open`, so its state is one of the four.
+    groups[(PULL_GROUPS as readonly string[]).includes(state) ? (state as PullGroup) : "open"].push(pull);
+  }
+  groups.open.push(...board.drafts);
+  return groups;
 }
 
 /** The columns of `console.github_pulls` a page reads, for a query that joins it as `p`. All null when there is no row. */
@@ -512,18 +530,16 @@ export function pullBoard(db: Db, now: Date): Promise<PullBoard> {
 
 async function readPullBoard(db: Db, now: Date): Promise<PullBoard> {
   const since = new Date(now.getTime() - MERGED_DAYS * 86_400_000);
-  const [{ rows: open }, { rows: merged }, { rows: count }, read] = await Promise.all([
+  const [{ rows: open }, { rows: count }, read] = await Promise.all([
     db.query<PullRecord>(`${PULLS} and i.state = 'open' order by i.updated_at desc`),
-    db.query<PullRecord>(`${PULLS} and i.merged_at > $1 order by i.merged_at desc limit ${MERGED_ROWS}`, [since]),
     db.query<{ n: string | number }>("select count(*) as n from console.github_items where is_pull and merged_at > $1", [since]),
     copyRead(db),
   ]);
-  const rows = await toPulls(db, [...open, ...merged]);
+  const rows = await toPulls(db, open);
   return {
     copied: read.copied,
     open: rows.filter((row) => row.state === "open"),
     drafts: rows.filter((row) => row.state === "draft"),
-    merged: rows.filter((row) => row.state === "merged"),
     mergedTotal: Number(count[0]?.n ?? 0),
     readAt: read.readAt,
   };

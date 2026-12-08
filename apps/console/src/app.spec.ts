@@ -69,7 +69,8 @@ describe("GitHub sign-in", () => {
       "/agents": "Nothing waits on a person.",
       "/issues": "Nothing has been copied from GitHub yet",
       "/roadmap": "Nothing has been copied from GitHub yet",
-      "/pulls": "Nothing has been copied from GitHub yet",
+      // Pull requests is a React page (#7182): its read says nothing has been copied.
+      "/pulls.json": '"copied":false',
       // Health's Overview is a React page (#7183): its read carries the release.
       "/health.json": "test-release",
       "/settings": "octo-owner",

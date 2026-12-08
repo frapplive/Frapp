@@ -96,8 +96,8 @@ describe("a stream the browser gave up on", () => {
 });
 
 describe("the table of moved routes", () => {
-  it("knows Find, Queue, Metrics, the Inbox and its Answered page, and Health's three React tabs, and nothing else yet, whatever their query", () => {
-    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents"]);
+  it("knows Find, Queue, Metrics, the Inbox and its Answered page, Health's three React tabs and Pull requests, and nothing else yet, whatever their query", () => {
+    expect(ROUTES.map((route) => route.path)).toEqual(["/find", "/queue", "/metrics", "/inbox", "/inbox/answered", "/health", "/health/uptime", "/health/agents", "/pulls"]);
     expect(movedRoute("/find")?.id).toBe("find");
     expect(movedRoute("/queue")?.id).toBe("queue");
     expect(movedRoute("/metrics")?.id).toBe("metrics");
@@ -105,6 +105,9 @@ describe("the table of moved routes", () => {
     expect(movedRoute("/inbox/answered")?.id).toBe("answered");
     expect(movedRoute("/health")?.id).toBe("health");
     expect(movedRoute("/health/agents")?.id).toBe("health-agents");
+    expect(movedRoute("/pulls")?.id).toBe("pulls");
+    // A pull request's own page and the Fix press stay the server's (#7182).
+    for (const path of ["/pulls.json", "/pulls/12", "/pulls/12/fix"]) expect([path, movedRoute(path)]).toEqual([path, null]);
     // The Stuck page, the Inbox's writes, Health's Speed, Errors and Deploys (#7183) and its key dialogs stay the server's.
     for (const path of ["/", "/find/", "/find.json", "/finder", "/queue.json", "/queue/12/move", "/metrics.json", "/issues/12", "/roadmap", "/inbox.json", "/inbox/stalls", "/inbox/12/answer", "/inbox/gaps/3/granted", "/health.json", "/health/speed", "/health/errors", "/health/deploys", "/health/connect"]) expect([path, movedRoute(path)]).toEqual([path, null]);
   });

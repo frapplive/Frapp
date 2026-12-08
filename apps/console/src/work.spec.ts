@@ -9,8 +9,8 @@ import { parseFilter } from "./http/work-pages.js";
 import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./testing/harness.js";
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
-import { find, issueBoard, item, pullBoard } from "./work.js";
-import type { HealthData } from "../web/routes.js";
+import { find, issueBoard, item, pullBoard, pullGroups } from "./work.js";
+import type { HealthData, PullsData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -572,7 +572,7 @@ describe("the roadmap", () => {
 });
 
 describe("the pull requests board", () => {
-  it("is what is open, what is a draft, and what merged in the last seven days", async () => {
+  it("is what is open and what is a draft, and counts what merged in the last seven days", async () => {
     const merged = (at: string) => ({ ...closed("completed", at), pull_request: { merged_at: at } });
     const db = await copied([
       issue(5, { body: "Asked by: Shawn" }),
@@ -586,7 +586,6 @@ describe("the pull requests board", () => {
     const board = await pullBoard(db, NOON);
     expect(numbers(board.open)).toEqual([40, 41]);
     expect(numbers(board.drafts)).toEqual([42]);
-    expect(numbers(board.merged)).toEqual([43]);
     expect(board.mergedTotal).toBe(1);
     // Who wanted it: the name its own body gives, else whoever asked for the issue it closes, else its author.
     expect(board.open.map((row) => [row.closes, row.askedBy])).toEqual([
@@ -596,7 +595,7 @@ describe("the pull requests board", () => {
     expect(board.drafts[0]).toMatchObject({ askedBy: "octo-author", closes: [] });
   });
 
-  it("lists the newest thirty of a busy week and counts them all", async () => {
+  it("counts every merge of a busy week", async () => {
     const db = await copied(
       Array.from({ length: 34 }, (_, index) => {
         const at = new Date(NOON.getTime() - (index + 1) * 3_600_000).toISOString();
@@ -604,9 +603,23 @@ describe("the pull requests board", () => {
       }),
     );
     const board = await pullBoard(db, NOON);
-    expect(board.merged).toHaveLength(30);
-    expect(board.merged[0]?.number).toBe(100);
     expect(board.mergedTotal).toBe(34);
+  });
+
+  it("groups the open ones into the Pull requests page's four tabs, a draft last in Open (#7182)", async () => {
+    const db = await copied([pull(50), pull(51), pull(52), pull(53), pull(54, { draft: true }), pull(55)]);
+    await details(db, 50, {});
+    await details(db, 51, { failed: 2 });
+    await details(db, 52, { state: "dirty" });
+    await details(db, 53, { state: "behind" });
+    const groups = pullGroups(await pullBoard(db, NOON));
+    expect(Object.keys(groups)).toEqual(["ready_to_merge", "merge_queue", "needs_fix", "open"]);
+    expect(numbers(groups.ready_to_merge)).toEqual([50]);
+    expect(numbers(groups.merge_queue)).toEqual([]);
+    expect(numbers(groups.needs_fix).sort()).toEqual([51, 52]);
+    // Behind main only waits, as does one not read yet; the draft comes after them.
+    expect(numbers(groups.open.slice(0, 2)).sort()).toEqual([53, 55]);
+    expect(groups.open[2]).toMatchObject({ number: 54, state: "draft" });
   });
 });
 
@@ -735,7 +748,8 @@ describe("the Work pages", () => {
 
   it("escape what a title and a name carry, and carry no style or script of their own", async () => {
     const { page } = await signedIn(board);
-    for (const path of ["/issues", "/roadmap", "/pulls", "/issues/14", "/pulls/40"]) {
+    // Pull requests is a React page (#7182); its read is the server's JSON, which React draws as text.
+    for (const path of ["/issues", "/roadmap", "/issues/14", "/pulls/40"]) {
       const { status, html } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(html).not.toContain("<script>alert");
@@ -777,12 +791,14 @@ describe("the Work pages", () => {
   it("say so when nothing has been copied yet, on every tab", async () => {
     const { db, page } = await signedIn([]);
     await db.query("update console.github_sync set last_read_at = null");
-    for (const path of ["/issues", "/roadmap", "/pulls"]) {
+    for (const path of ["/issues", "/roadmap"]) {
       const { status, text } = await page(path);
       expect([path, status]).toEqual([path, 200]);
       expect(text).toContain("Nothing has been copied from GitHub yet");
       expect(text).toContain("Not copied from GitHub yet");
     }
+    // Pull requests is a React page (#7182): its read says the same, and the page draws it.
+    expect(JSON.parse((await page("/pulls.json")).html)).toMatchObject({ copied: false, synced: "Not copied from GitHub yet" });
   });
 
   it("draw the roadmap as tabs, four tiles and a card per active epic with its Next button", async () => {
@@ -889,23 +905,25 @@ describe("the Work pages", () => {
     expect(textOf(await refused.text())).toContain("#11 is blocked by #12 and 2 more, still open. It can start once they close.");
   });
 
-  it("list pull requests: open by whether they can merge, drafts, and the week's merges", async () => {
+  it("list pull requests in their tabs, a draft last in Open, and no longer the week's merges (#7182)", async () => {
     const at = "2026-12-03T17:00:00Z";
     const { page } = await signedIn([
       ...board,
       pull(41, { title: "A draft", draft: true }),
       pull(42, { title: "Merged yesterday", ...closed("completed", at), pull_request: { merged_at: at }, updated_at: "2026-12-04T16:59:00Z" }),
     ]);
-    const { html, text } = await page("/pulls");
+    const data = JSON.parse((await page("/pulls.json")).html) as PullsData;
     // Its checks and review have not been read (github-pulls.spec.ts covers a copy that has them), and the row says so.
-    expect(text).toContain("Ready to merge 0 None is ready to merge.");
-    expect(text).toMatch(/Not ready 1 #40 Sign-in Not read from GitHub yet O octo-author P Paul/);
-    expect(text).toContain("Drafts 1");
-    expect(text).toContain("Merged in the last 7 days 1");
-    // A merged pull request says when it merged, not when it was last touched.
-    expect(text).toMatch(/#42 Merged yesterday O octo-author O octo-author Yesterday/);
-    expect(html).toContain('<a class="tb" href="/pulls/40">');
-    expect(html).toContain('href="https://github.com/frapplive/Frapp/pulls"');
+    expect(data.tabs.map((tab) => [tab.tab, tab.rows.map((row) => row.number)])).toEqual([
+      ["ready", []],
+      ["merge_queue", []],
+      ["needs_fix", []],
+      ["open", [40, 41]],
+    ]);
+    expect(data.tabs[0]?.empty).toBe("None is ready to merge.");
+    expect(data.tabs[3]?.rows[0]).toMatchObject({ number: 40, title: "Sign-in", why: "Not read from GitHub yet", askedBy: "Paul", href: "/pulls/40", githubHref: "https://github.com/frapplive/Frapp/pull/40" });
+    expect(data.tabs[3]?.rows[1]).toMatchObject({ number: 41, symbol: "dr", word: "Draft" });
+    expect(data.synced).toBe("Copied from GitHub just now");
   });
 });
 
