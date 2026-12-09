@@ -3,7 +3,9 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
+  useMinutesPeople,
   type EventMinutes as EventMinutesData,
+  type MinutesPeople,
 } from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
@@ -55,7 +57,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
  * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
  * have one bar"). Posted minutes add their tabs under the head
- * (`event-minutes.tsx`, #7280), then the agenda (`event-agenda.tsx`,
+ * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
+ * place of the screen's own People (3B3, #7286), then the agenda (`event-agenda.tsx`,
  * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
  * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
  * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
@@ -73,6 +76,10 @@ export function EventScreen({
   const router = useRouter();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
+  const minutesPeople = useMinutesPeople(
+    page,
+    minutes.status === "posted" ? minutes.meeting : null,
+  );
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
@@ -146,6 +153,7 @@ export function EventScreen({
         <EventScreenBody
           page={page}
           minutes={minutes}
+          minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
           onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
           onUnsavedNotes={setNotesUnsaved}
@@ -168,12 +176,14 @@ export function EventScreen({
 function EventScreenBody({
   page,
   minutes,
+  minutesPeople,
   onAsk,
   onOpenPart,
   onUnsavedNotes,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes: (unsaved: boolean) => void;
@@ -216,6 +226,7 @@ function EventScreenBody({
               name: page.event.name,
               start: page.event.start_time,
             }}
+            people={minutesPeople}
             onOpenPart={onOpenPart}
             onUnsavedNotes={onUnsavedNotes}
           />
@@ -229,7 +240,8 @@ function EventScreenBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          <EventPeople page={page} />
+          {/* Posted minutes hold who came in their People tab (3B3). */}
+          {minutes.status === "posted" ? null : <EventPeople page={page} />}
         </>
       );
   }

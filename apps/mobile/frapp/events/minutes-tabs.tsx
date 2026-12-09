@@ -1,47 +1,68 @@
 import { useState, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
-import type {
-  MinutesComingUpRow,
-  MinutesDecisionRow,
-  MinutesPartRow,
-  MinutesYoursRow,
-  PostedMinutes,
+import { useMemberDisplayNames } from "@repo/hooks";
+import {
+  filterMinutesTasks,
+  type MinutesComingUpRow,
+  type MinutesDecisionRow,
+  type MinutesPartRow,
+  type MinutesPeople,
+  type MinutesPerson,
+  type MinutesTaskRow,
+  type MinutesTasksFilter,
+  type MinutesYoursRow,
+  type PostedMinutes,
 } from "@repo/hooks/event-minutes";
 import {
   MINUTES_DECISIONS_SHOWN,
+  MINUTES_PEOPLE_SHOWN,
+  MINUTES_PERSON_STATUS,
+  MINUTES_TASKS_SHOWN,
   minutesDecisionsCut,
+  minutesPreviewCuts,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
-import { eventPath } from "../shell/places";
+import { asRoute } from "@/lib/href";
+import { eventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { TaskCircle } from "../ui/day-list";
+import { Face } from "../ui/face";
+import { FilterButton } from "../ui/filter-button";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Tabs } from "../ui/segments";
+import { Choice, Tabs } from "../ui/segments";
+import { EmptyLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 
 /**
- * A posted meeting's tabs on its event screen (cutover 3B2, #7280;
- * R7Phones 2 and 3), web's `MinutesTabs`
+ * A posted meeting's tabs on its event screen (cutover 3B2 and 3B3, #7280
+ * and #7286; R7Phones 2, 3 and 4), web's `MinutesTabs`
  * (`apps/web/frapp/events/minutes-tabs.tsx`) with its words in its order:
- * Summary, what is the member's and what happened; Notes, the record.
- * Tasks and People join with 3B3 (#7286). What each tab holds is
- * `useEventMinutes` (`@repo/hooks/event-minutes`), which web reads too.
+ * Summary, what is the member's and what happened; Notes, the record;
+ * Tasks, every task the meeting made; People, who came. What each tab
+ * holds is `useEventMinutes` (`@repo/hooks/event-minutes`), which web reads
+ * too.
  *
  * A Notes row pushes its part on its own screen (3B4, `minutes-part.tsx`).
+ * Edit attendance stays the screen's action bar, beside who came (3A7), so
+ * People draws no second button for it.
  */
 export function MinutesTabs({
   minutes,
+  people,
   tab,
   onTab,
   onOpenPart,
 }: {
   minutes: PostedMinutes;
+  /** `null` while the event's people are still on their way. */
+  people: MinutesPeople | null;
   tab: MinutesTab;
   onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
@@ -49,8 +70,8 @@ export function MinutesTabs({
   const content = {
     summary: <MinutesSummary summary={minutes.summary} />,
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
-    tasks: null,
-    people: null,
+    tasks: <MinutesTasksTab tasks={minutes.tasks} />,
+    people: people ? <MinutesPeopleTab people={people} /> : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return (
     <Tabs<MinutesTab>
@@ -123,8 +144,7 @@ function Bullet({ line }: { line: string }) {
 
 /**
  * One of the reader's action items: done or not as its symbol, and the task
- * it became opened in today's task screen until the new tree's task row
- * (3A5) lands.
+ * it became, pushed on the new tree's task screen (3A8) when the reader may.
  */
 function YoursRow({ row }: { row: MinutesYoursRow }) {
   const router = useRouter();
@@ -135,12 +155,7 @@ function YoursRow({ row }: { row: MinutesYoursRow }) {
       lead={<StatusSymbol status={status} word={word} />}
       title={row.title}
       meta={row.meta ?? undefined}
-      onOpen={
-        taskId
-          ? () =>
-              router.push({ pathname: "/task-details", params: { id: taskId } })
-          : undefined
-      }
+      onOpen={taskId ? () => router.push(asRoute(taskPath(taskId))) : undefined}
     />
   );
 }
@@ -335,6 +350,236 @@ function DecisionRow({
   );
 }
 
+/**
+ * Tasks (R7Phones 4, R3EventPast): Open with how many are overdue, Done,
+ * then what never became a task. Whose tasks is the Filter button's (Paul,
+ * 2026-11-24 and 12-01: no switcher over a list); while Mine is on, a line
+ * over the list says so with its Show all. As web's `MinutesTasksTab`.
+ */
+function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
+  const [filter, setFilter] = useState<MinutesTasksFilter>("all");
+  const shown = filterMinutesTasks(tasks, filter);
+  const copy = MINUTES_PAGE_COPY.tasks;
+  const total = tasks.open.length + tasks.done.length + tasks.notTasks.length;
+  const filterButton =
+    tasks.mine > 0 ? (
+      <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
+        <Choice<MinutesTasksFilter>
+          label={copy.whose}
+          options={[
+            { value: "all", label: copy.everyones, count: total },
+            { value: "mine", label: copy.mine, count: tasks.mine },
+          ]}
+          value={filter}
+          onChange={setFilter}
+        />
+      </FilterButton>
+    ) : null;
+  return (
+    <>
+      {filter === "mine" ? (
+        <View style={styles.filterLine}>
+          <Text style={styles.filterWords}>{copy.mineOnly}</Text>
+          <LinkButton
+            size="meta"
+            label={MINUTES_PAGE_COPY.showAll(total)}
+            onPress={() => setFilter("all")}
+          />
+        </View>
+      ) : null}
+      {total === 0 ? <EmptyLine line={copy.none} /> : null}
+      {/* Open always heads the list while there is a Filter to hold. */}
+      {shown.open.length > 0 || (total > 0 && filterButton) ? (
+        <TasksSection
+          title={copy.open}
+          count={
+            shown.overdue > 0
+              ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
+              : shown.open.length
+          }
+          rows={shown.open}
+          action={filterButton}
+        />
+      ) : null}
+      {shown.done.length > 0 ? (
+        <TasksSection
+          title={copy.done}
+          count={shown.done.length}
+          rows={shown.done}
+        />
+      ) : null}
+      {shown.notTasks.length > 0 ? (
+        <TasksSection
+          title={copy.notTasks}
+          count={shown.notTasks.length}
+          rows={shown.notTasks}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function TasksSection({
+  title,
+  count,
+  rows,
+  action,
+}: {
+  title: string;
+  count: string | number;
+  rows: MinutesTaskRow[];
+  action?: ReactNode;
+}) {
+  const [all, setAll] = useState(false);
+  const cuts = minutesPreviewCuts(rows.length, MINUTES_TASKS_SHOWN);
+  const visible = all || !cuts ? rows : rows.slice(0, MINUTES_TASKS_SHOWN);
+  return (
+    <View>
+      <SectionHeader title={title} count={count} action={action ?? undefined} />
+      {rows.length > 0 ? (
+        <Group>
+          {visible.map((row) => (
+            <TaskRow key={row.index} row={row} />
+          ))}
+        </Group>
+      ) : null}
+      {cuts ? (
+        <View style={styles.more}>
+          <LinkButton
+            label={
+              all
+                ? MINUTES_PAGE_COPY.showFewer
+                : MINUTES_PAGE_COPY.showAll(rows.length)
+            }
+            onPress={() => setAll(!all)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
+/** The most faces a row stacks at its end. */
+const FACES_SHOWN = 3;
+
+/**
+ * One action item, as web's `TaskRow`: its task's state as its symbol (the
+ * task circle for one never made a task), who and when, the faces of whoever
+ * has it. It opens its task only when the marks give the reader its id
+ * (`tasks:manage`): a member's own row can't open its task yet (#6449).
+ */
+function TaskRow({ row }: { row: MinutesTaskRow }) {
+  const router = useRouter();
+  const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
+  const taskId = row.taskId;
+  return (
+    <Row
+      size="base"
+      lead={
+        row.status ? (
+          <StatusSymbol
+            status={MINUTES_YOURS_STATUS[row.status].status}
+            word={MINUTES_PAGE_COPY.tasks.status[row.status]}
+          />
+        ) : (
+          <TaskCircle overdue={false} />
+        )
+      }
+      title={row.title}
+      meta={row.meta}
+      onOpen={taskId ? () => router.push(asRoute(taskPath(taskId))) : undefined}
+      trailing={
+        row.faces.length > 0 ? (
+          <View style={styles.stack}>
+            {row.faces.slice(0, FACES_SHOWN).map((userId, index) => (
+              <View key={userId} style={index > 0 && styles.stacked}>
+                <Face
+                  size="small"
+                  name={nameFor(userId) ?? null}
+                  src={avatarFor(userId)}
+                  tint={avatarTintFor(userId)}
+                />
+              </View>
+            ))}
+          </View>
+        ) : undefined
+      }
+    />
+  );
+}
+
+/**
+ * People (R7Phones 4): Didn't come, then Came, each symbol the way they were
+ * marked; eight show, then Show all.
+ */
+function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
+  const copy = MINUTES_PAGE_COPY.people;
+  return (
+    <>
+      {people.missed.length + people.came.length === 0 ? (
+        <EmptyLine line={copy.nobody} />
+      ) : null}
+      {people.missed.length > 0 ? (
+        <PeopleSection title={copy.didntCome} people={people.missed} />
+      ) : null}
+      {people.came.length > 0 ? (
+        <PeopleSection title={copy.came} people={people.came} />
+      ) : null}
+    </>
+  );
+}
+
+function PeopleSection({
+  title,
+  people,
+}: {
+  title: string;
+  people: MinutesPerson[];
+}) {
+  const { avatarTintFor } = useMemberDisplayNames();
+  const [all, setAll] = useState(false);
+  const cuts = minutesPreviewCuts(people.length, MINUTES_PEOPLE_SHOWN);
+  const visible =
+    all || !cuts ? people : people.slice(0, MINUTES_PEOPLE_SHOWN);
+  return (
+    <View>
+      <SectionHeader title={title} count={people.length} />
+      <Group>
+        {visible.map((person) => {
+          const { status, word } = MINUTES_PERSON_STATUS[person.status];
+          return (
+            <Row
+              key={person.userId}
+              size="base"
+              lead={
+                <Face
+                  name={person.name}
+                  src={person.avatarUrl}
+                  tint={avatarTintFor(person.userId)}
+                />
+              }
+              title={person.name}
+              trailing={<StatusSymbol status={status} word={word} />}
+            />
+          );
+        })}
+      </Group>
+      {cuts ? (
+        <View style={styles.more}>
+          <LinkButton
+            label={
+              all
+                ? MINUTES_PAGE_COPY.showFewer
+                : MINUTES_PAGE_COPY.showAll(people.length)
+            }
+            onPress={() => setAll(!all)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   tab: { gap: space[5] },
   block: {
@@ -369,6 +614,15 @@ const styles = StyleSheet.create({
   decisionTitle: { ...text("body", "semibold"), color: color.text },
   decisionVote: { ...text("meta"), color: color.textMuted },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
+  stack: { flexDirection: "row" },
+  stacked: { marginLeft: -space[1.5] },
+  filterLine: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: size.screenInset,
+  },
+  filterWords: { ...text("meta"), color: color.textMuted },
   decisionText: {
     ...text("label"),
     color: color.textMuted,

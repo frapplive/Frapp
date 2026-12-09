@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
+import type {
+  EventMinutes as EventMinutesData,
+  MinutesPeople,
+} from "@repo/hooks/event-minutes";
 import {
   MINUTES_PAGE_COPY,
   minutesTabFromAddress,
@@ -28,10 +31,13 @@ import { MinutesTabs } from "./minutes-tabs";
 export function EventMinutes({
   minutes,
   event,
+  people,
   onOpenPart,
   onUnsavedNotes,
 }: {
   minutes: EventMinutesData;
+  /** The People tab's (`useMinutesPeople`), once the minutes are posted. */
+  people: MinutesPeople | null;
   /** The event, for the start card's minutes and their day. */
   event: { id: string; name: string; start: string };
   onOpenPart: (part: MinutesPart) => void;
@@ -65,6 +71,7 @@ export function EventMinutes({
   return (
     <MinutesTabs
       minutes={minutes}
+      people={people}
       tab={tab}
       onTab={setPicked}
       onOpenPart={onOpenPart}
