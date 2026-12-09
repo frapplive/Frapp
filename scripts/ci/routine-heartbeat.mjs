@@ -172,9 +172,21 @@ export function previousFire(routine, fire) {
 }
 
 // Whose comments count as run records. The repo is public, so anyone can
-// comment on the heartbeat issue: only its owner or the owning organization's
-// members may write a record.
+// comment on the heartbeat issue: only its owner, the owning organization's
+// members, or the account the routines post as may write a record.
+// `author_association` depends on who reads it: an organization member whose
+// membership is private reads as MEMBER to themselves but as CONTRIBUTOR to the
+// workflow's GITHUB_TOKEN, so the heartbeat dropped every record after #7419
+// and #3206 stayed open. The routines' account is therefore trusted by login.
 const TRUSTED_AUTHORS = new Set(["OWNER", "MEMBER"]);
+export const TRUSTED_LOGINS = new Set(["pdcarlson"]);
+
+function trustedAuthor(comment) {
+  return (
+    TRUSTED_AUTHORS.has(comment?.author_association) ||
+    TRUSTED_LOGINS.has(comment?.user?.login)
+  );
+}
 
 /**
  * The run records in a page of issue comments, oldest first. A comment counts
@@ -188,7 +200,7 @@ const TRUSTED_AUTHORS = new Set(["OWNER", "MEMBER"]);
 export function parseRecords(comments) {
   const records = [];
   for (const comment of comments ?? []) {
-    if (!TRUSTED_AUTHORS.has(comment?.author_association)) continue;
+    if (!trustedAuthor(comment)) continue;
     const createdAt = Date.parse(comment.created_at);
     if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
       continue;
