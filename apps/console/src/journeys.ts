@@ -30,7 +30,7 @@ import { JOURNEY_ENDS, JOURNEY_STAGES, journeyWord, pastFlagTime, pullStateOf, t
 import { partOf } from "./github-copy.js";
 import type { Live } from "./live.js";
 import { BUILD_ANSWER, NO_BUILD_ANSWER } from "./plan-standing.js";
-import { SESSION_OF } from "./queue.js";
+import { SESSION_OF } from "./session-ties.js";
 import { stallSettings } from "./settings.js";
 
 // ── The rule ─────────────────────────────────────────────────────────────────
@@ -58,7 +58,7 @@ interface BuildRecord {
   reason: string | null;
   givenBackAt: Date | null;
   /**
-   * Its sessions, when any is known (queue.ts `SESSION_OF`): the newest one's state and last call decide, as there
+   * Its sessions, when any is known (session-ties.ts `SESSION_OF`): the newest one's state and last call decide, as there
    * (#7196), and every branch any of them checked in with ties pull requests.
    */
   session: { branches: string[]; state: string | null; lastSeenAt: Date } | null;
@@ -347,7 +347,7 @@ async function readFacts(db: Db, issues: number[]): Promise<Map<number, IssueFac
     byIssue.get(issue)!.cards.push({ planId: Number(row.plan_id), state: row.state, builds: row.builds === true, noBuild: row.no_build === true, answeredBy: row.answered_by_login, answeredAt: maybe(row.answered_at) });
   }
 
-  // Build starts, each with its sessions as the queue ties them (queue.ts `SESSION_OF`): the newest decides, every branch counts.
+  // Build starts, each with its sessions as the queue ties them (session-ties.ts `SESSION_OF`): the newest decides, every branch counts.
   const starts = await db.query<{
     id: Id;
     issue: number | null;

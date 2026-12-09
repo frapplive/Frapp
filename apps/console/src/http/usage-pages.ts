@@ -40,7 +40,7 @@ export const hours = (value: number) => `${value.toLocaleString("en-US", { maxim
 
 /** "2 starts · 3 sessions · 140 calls · 1.5 h", with the failed starts named when there are any. */
 /** The starts a window made, every kind but the failed. */
-const startsIn = (window: UsageWindow) => window.starts.plan + window.starts.build + window.starts.test + window.starts.answer + window.starts.chore + window.starts.investigate;
+const startsIn = (window: UsageWindow) => window.starts.plan + window.starts.build + window.starts.test + window.starts.answer + window.starts.chore + window.starts.investigate + window.starts.resume;
 
 function windowLine(window: UsageWindow): string {
   const started = startsIn(window);

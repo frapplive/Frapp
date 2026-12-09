@@ -70,7 +70,7 @@ export function createCardRoutes(host: CardHost) {
   const inboxRead = async (session: Session) => {
     const person = personFor(config, session);
     const at = now();
-    const [open, answered] = await Promise.all([cards.open(CARDS_MOST, person), cards.answered(0)]);
+    const [open, answered] = await Promise.all([cards.open(CARDS_MOST, person, { answers: true }), cards.answered(0)]);
     const waiting = await waitingOn(db, person, at, INBOX_KINDS, new Set(open.map((card) => card.issue)));
     return inboxData(open, waiting, answered.total, person, at);
   };

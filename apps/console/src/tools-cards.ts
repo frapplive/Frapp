@@ -6,7 +6,7 @@
  */
 
 import { markHanded } from "./card-answers.js";
-import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards } from "./cards.js";
+import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, recommendedOf, type Card, type Cards, type Resumed } from "./cards.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { personFor } from "./home.js";
 import { NotStarted } from "./starts.js";
@@ -42,9 +42,16 @@ const cardOf = (card: Card, context: ToolContext) => ({
   ...(card.state === "answered" ? { answer: { ...answerOf(card), by: card.answeredBy, at: card.answeredAt?.toISOString() ?? null } } : {}),
 });
 
+/** What answering an `ask` card did, in a sentence: kept for the asker, or a resume started or queued because it had stopped (#6887 step 2b). */
+export function resumedWords(resumed: Resumed | null): string {
+  if (resumed?.state === "started") return `The answer is kept on the card. The session that asked had stopped, so a resume started in ${resumed.account} picks its work up with this answer.`;
+  if (resumed?.state === "queued") return `The answer is kept on the card. The session that asked had stopped, so a resume waits in the start queue, ${inLine(resumed.place)}, and picks its work up with this answer.`;
+  return "The answer is kept on the card.";
+}
+
 /** What the session that asked is told to do meanwhile: stop, or carry on with its recommended option. */
 export const meanwhile = (card: Pick<Card, "carryOn" | "options">) => {
-  const recommended = card.options.findIndex((option) => option.recommended);
+  const recommended = recommendedOf(card);
   return card.carryOn
     ? `Carry on with option ${recommended + 1} ("${card.options[recommended]?.label ?? ""}") meanwhile, and say so in your pull request. The answer comes on your next check_in; if a person picks otherwise, undo it.`
     : 'Stop, and check_in "blocked" with a note naming this card. The answer comes on your next check_in, or read it with get_card.';
@@ -55,7 +62,7 @@ export const CARD_TOOLS: Tool[] = [
     name: "ask",
     title: "Ask a person a question with a few answers",
     description:
-      `Ask the person you work for a question that is not a plan (a plan's question goes with post_plan): one question in about twelve words, 2 to 4 options each with a label of ${LABEL_MOST} characters at most and one sentence on what you will do if it is picked, exactly one recommended, with "recommended_because". A person can always type their own answer instead. It shows in the console's Inbox with the other cards and starts nothing. Then either stop and check in "blocked", or, when the step can be undone, set "carry_on" and carry on with your recommended option meanwhile. The answer comes to this session on its next check_in (or read it with get_card). At most ${ASK_OPEN_MOST} of your questions wait at once.`,
+      `Ask the person you work for a question that is not a plan (a plan's question goes with post_plan): one question in about twelve words, 2 to 4 options each with a label of ${LABEL_MOST} characters at most and one sentence on what you will do if it is picked, exactly one recommended, with "recommended_because". A person can always type their own answer instead. It shows in the console's Inbox with the other cards. Then either stop and check in "blocked", or, when the step can be undone, set "carry_on" and carry on with your recommended option meanwhile. The answer comes to this session on its next check_in (or read it with get_card). If this session was started by the console and has stopped by the time a person answers, the answer starts a new session that picks your work up from your branch or pull request instead. At most ${ASK_OPEN_MOST} of your questions wait at once.`,
     writes: true,
     about: "issue",
     keyed: true,
@@ -102,7 +109,10 @@ export const CARD_TOOLS: Tool[] = [
     async run(context, args) {
       const card = await cards(context).get(args.card);
       if (!card) throw new NotValid(`There is no card ${args.card}.`);
-      const asker = context.session ? askedIt(card, { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId }) : false;
+      // The session a resume start bound (#6887 step 2b) reads the answer as the asker would.
+      const asker = context.session
+        ? askedIt(card, { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId }) || (card.resumed?.session != null && card.resumed.session === context.session.id)
+        : false;
       // The session that asked has now read its answer: it is not handed it again on check_in.
       if (asker && card.planId === null && card.state === "answered" && card.answerHandedAt === null) await markHanded(context.db, card.id, context.now);
       return {
@@ -171,6 +181,7 @@ export const CARD_TOOLS: Tool[] = [
         changed: true,
         ...(answered.started ? { start: answered.started.id, account: answered.started.account } : {}),
         ...(answered.queued ? { waiting: true, ...(answered.queued.already ? { already: true } : {}), queue_row: answered.queued.row, place: answered.queued.place } : {}),
+        ...(answered.resumed && answered.resumed.state !== "none" ? { resumed: answered.resumed.state === "started" ? { start: answered.resumed.start, account: answered.resumed.account } : { queue_row: answered.resumed.row, place: answered.resumed.place } } : {}),
         next: answered.started
           ? "The build was started. The agent reads the plan and this answer with get_plan."
           : answered.queued?.already
@@ -179,7 +190,7 @@ export const CARD_TOOLS: Tool[] = [
               ? answered.queued.place === null
                 ? "The build waits in the start queue after an issue that is still open, and starts on its own once that is done and a slot frees."
                 : `No slot was free, so the build waits in the start queue, number ${answered.queued.place} in line, and starts on its own when one frees.`
-            : card.planId === null ? "The answer is kept on the card." : "Nothing was started, and the plan no longer waits for a yes: it reads \"Closed, no build\". It can still be built later from its issue's page or with start_agent, and this answer stays on its card.",
+            : card.planId === null ? resumedWords(answered.resumed ?? null) : "Nothing was started, and the plan no longer waits for a yes: it reads \"Closed, no build\". It can still be built later from its issue's page or with start_agent, and this answer stays on its card.",
       };
     },
   }),

@@ -124,7 +124,7 @@ export const HUB_TOOLS: Tool[] = [
     name: "get_start",
     title: "Read what your start asks of you",
     description:
-      "The start this session was begun with, by the number in its payload: its kind, the console's fixed steps for that kind, and the ids it carries (its issue, or a Hub channel and message for an answer). Follow those steps. Pass the saved prompt's version as \"prompt_version\": it tells the console which prompt this account's task runs. Refused for a start made in another account.",
+      "The start this session was begun with, by the number in its payload: its kind, the console's fixed steps for that kind, and the ids it carries (its issue, or a Hub channel and message for an answer, or for a resume the card it hands over and the earlier start's plan, branch and pull request). Follow those steps. Pass the saved prompt's version as \"prompt_version\": it tells the console which prompt this account's task runs. Refused for a start made in another account.",
     writes: true,
     input: {
       start: { type: "integer", description: "The start's number, from the payload.", min: 1 },
@@ -140,7 +140,11 @@ export const HUB_TOOLS: Tool[] = [
         channel: found.channel,
         message: found.message,
         // A fix (#7052): its pull request, its job, and whether it may queue. Its steps name these three.
-        ...(found.pull !== undefined ? { pull: found.pull, job: found.job, may_queue: found.may_queue } : {}),
+        ...(found.pull !== undefined && found.kind === "chore" ? { pull: found.pull, job: found.job, may_queue: found.may_queue } : {}),
+        // A resume (#6887 step 2b): the card it hands over, the earlier start and its kind, its plan, branch and pull request.
+        ...(found.kind === "resume" && found.card !== undefined
+          ? { card: found.card, resumes: found.resumes, resumes_start: found.resumes_start, plan: found.plan ?? null, branch: found.branch ?? null, pull: found.pull ?? null }
+          : {}),
       };
     },
   }),
