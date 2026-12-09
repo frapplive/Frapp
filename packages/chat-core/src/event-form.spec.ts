@@ -1,0 +1,571 @@
+import { describe, expect, it } from "vitest";
+import {
+  EVENT_NAME_MAX_LENGTH,
+  eventEditPatch,
+  pickRepeatPreset,
+  repeatEditSeriesOf,
+  type EventEditStored,
+  type EventEditTarget,
+} from "@repo/validation";
+import {
+  checkEventForm,
+  EVENT_FORM_WORDS,
+  eventFormDraftFrom,
+  eventFormDraftOf,
+  eventFormEditValues,
+  eventFormReady,
+  eventFormSeriesLine,
+  eventFormWho,
+  eventFormWhoEditable,
+  withEventFormCalendarOnly,
+  withEventFormDate,
+  withEventFormEnd,
+  withEventFormEveryone,
+  withEventFormRequired,
+  withEventFormStart,
+  withEventFormType,
+  withEventFormWhoAdded,
+  withEventFormWhoRemoved,
+  type EventFormDraft,
+} from "./event-form";
+
+// Built on this device's clock, so each reads the same in any zone
+// (mobile-tests-tokyo included).
+const now = new Date(2026, 11, 4, 14, 20);
+const officer = { now, setsRequirements: true };
+
+function draftNamed(name: string, patch: Partial<EventFormDraft> = {}) {
+  return { ...eventFormDraftFrom({ name }, now), ...patch };
+}
+
+const okBody = (draft: EventFormDraft) => {
+  const checked = checkEventForm(draft, officer);
+  if (!checked.ok) throw new Error(checked.problem);
+  return checked.value;
+};
+
+describe("eventFormDraftFrom", () => {
+  it("opens as the quick form does, optional for everyone, 10 points", () => {
+    const draft = eventFormDraftFrom({}, now);
+    expect(draft).toMatchObject({
+      name: "",
+      date: "2026-12-04",
+      endDate: "2026-12-04",
+      startTime: "15:00",
+      endTime: "16:00",
+      allDay: false,
+      location: "",
+      pointsInput: "10",
+      required: false,
+      tentative: false,
+    });
+    expect(eventFormWho(draft.attendance)).toEqual({
+      everyone: true,
+      roles: [],
+      people: [],
+    });
+  });
+
+  it("carries a typed /event's place and points, and a Coming up date's words", () => {
+    const draft = eventFormDraftFrom(
+      {
+        name: "Composite photo retake",
+        date: "2026-12-09",
+        location: "Alumni Hall",
+        pointValue: 5,
+        description: "Wear the blazer",
+      },
+      now,
+    );
+    expect(draft).toMatchObject({
+      name: "Composite photo retake",
+      date: "2026-12-09",
+      location: "Alumni Hall",
+      pointsInput: "5",
+      description: "Wear the blazer",
+    });
+  });
+});
+
+describe("eventFormReady", () => {
+  it("is grey until there is a name and a time", () => {
+    expect(eventFormReady(draftNamed(""))).toBe(false);
+    expect(eventFormReady(draftNamed("Alumni dinner", { startTime: "" }))).toBe(
+      false,
+    );
+    expect(eventFormReady(draftNamed("Alumni dinner"))).toBe(true);
+  });
+
+  it("needs no times all day", () => {
+    expect(
+      eventFormReady(
+        draftNamed("Retreat", { allDay: true, startTime: "", endTime: "" }),
+      ),
+    ).toBe(true);
+  });
+});
+
+describe("When", () => {
+  it("keeps the event's length when the start moves", () => {
+    const draft = draftNamed("Alumni dinner", {
+      startTime: "18:30",
+      endTime: "21:00",
+    });
+    expect(withEventFormStart(draft, "19:00")).toMatchObject({
+      startTime: "19:00",
+      endTime: "21:30",
+    });
+  });
+
+  it("rolls an end before the start into the next morning, and back", () => {
+    const draft = draftNamed("Formal", {
+      startTime: "21:00",
+      endTime: "23:00",
+    });
+    const overnight = withEventFormEnd(draft, "01:00");
+    expect(overnight).toMatchObject({
+      endTime: "01:00",
+      endDate: "2026-12-05",
+    });
+    expect(okBody(overnight).end_time).toBe(
+      new Date(2026, 11, 5, 1, 0).toISOString(),
+    );
+    expect(withEventFormEnd(overnight, "23:30").endDate).toBe("2026-12-04");
+  });
+
+  it("moves the end's day with the day", () => {
+    const overnight = withEventFormEnd(
+      draftNamed("Formal", { startTime: "21:00", endTime: "23:00" }),
+      "01:00",
+    );
+    expect(withEventFormDate(overnight, "2026-12-11")).toMatchObject({
+      date: "2026-12-11",
+      endDate: "2026-12-12",
+    });
+  });
+});
+
+describe("withEventFormType", () => {
+  const chapter = {
+    id: "type-chapter",
+    name: "Chapter meeting",
+    point_value: 15,
+    is_mandatory: true,
+  };
+
+  it("names a blank event, sets its points and makes it required", () => {
+    const next = withEventFormType(draftNamed(""), chapter);
+    expect(next).toMatchObject({
+      eventTypeId: "type-chapter",
+      name: "Chapter meeting",
+      pointsInput: "15",
+      required: true,
+    });
+    expect(next.attendance.everyone).toBe("required");
+  });
+
+  it("keeps a typed name, and lets go of the held type", () => {
+    const next = withEventFormType(draftNamed("Alumni dinner"), chapter);
+    expect(next.name).toBe("Alumni dinner");
+    expect(withEventFormType(next, chapter).eventTypeId).toBeNull();
+  });
+
+  it("keeps a role already set apart", () => {
+    const officersRequired = draftNamed("Exec", {
+      attendance: {
+        everyone: "optional",
+        roles: { "role-officers": "required" },
+        people: {},
+      },
+    });
+    const next = withEventFormType(officersRequired, {
+      ...chapter,
+      is_mandatory: false,
+    });
+    expect(next.attendance.roles).toEqual({ "role-officers": "required" });
+  });
+
+  it("only names the event for someone who can't require or give points", () => {
+    const next = withEventFormType(draftNamed(""), chapter, false);
+    expect(next).toMatchObject({ pointsInput: "10", required: false });
+  });
+});
+
+describe("Who and Required", () => {
+  const blank = () => draftNamed("Exec");
+
+  it("naming a role narrows the event to it, as Required says", () => {
+    const officers = withEventFormWhoAdded(
+      withEventFormRequired(blank(), true),
+      "role",
+      "role-officers",
+    );
+    expect(eventFormWho(officers.attendance)).toEqual({
+      everyone: false,
+      roles: ["role-officers"],
+      people: [],
+    });
+    expect(officers.attendance.roles).toEqual({ "role-officers": "required" });
+  });
+
+  it("keeps Required while Who is emptied and filled again", () => {
+    const empty = withEventFormWhoRemoved(
+      withEventFormRequired(blank(), true),
+      "everyone",
+    );
+    expect(empty.required).toBe(true);
+    const brothers = withEventFormWhoAdded(empty, "role", "role-brothers");
+    expect(brothers.attendance.roles).toEqual({ "role-brothers": "required" });
+    expect(withEventFormEveryone(empty).attendance.everyone).toBe("required");
+  });
+
+  it("adds a person, and Everyone back invites the chapter", () => {
+    const narrowed = withEventFormWhoAdded(blank(), "person", "user-1");
+    expect(eventFormWho(narrowed.attendance).people).toEqual(["user-1"]);
+    expect(eventFormWho(withEventFormEveryone(narrowed).attendance)).toEqual({
+      everyone: true,
+      roles: [],
+      people: ["user-1"],
+    });
+  });
+
+  it("Required turns every invited entry required, and off again", () => {
+    const mixed = withEventFormWhoAdded(blank(), "role", "role-officers");
+    const on = withEventFormRequired(mixed, true);
+    expect(on.attendance.roles).toEqual({ "role-officers": "required" });
+    expect(withEventFormRequired(on, false).attendance.roles).toEqual({
+      "role-officers": "optional",
+    });
+  });
+
+  it("asks for someone when no chip is left", () => {
+    const none = withEventFormWhoRemoved(
+      withEventFormWhoAdded(blank(), "role", "role-officers"),
+      "role",
+      "role-officers",
+    );
+    expect(checkEventForm(none, officer)).toMatchObject({
+      ok: false,
+      field: "who",
+      problem: EVENT_FORM_WORDS.needsWho,
+    });
+  });
+
+  it("holds Who at Everyone on the calendar only, which shows to the chapter", () => {
+    const calendarOnly = withEventFormCalendarOnly(blank(), true);
+    expect(eventFormWhoEditable(calendarOnly)).toBe(false);
+    expect(withEventFormWhoAdded(calendarOnly, "role", "role-officers")).toBe(
+      calendarOnly,
+    );
+    expect(withEventFormWhoRemoved(calendarOnly, "everyone")).toBe(
+      calendarOnly,
+    );
+    expect(eventFormWho(calendarOnly.attendance).everyone).toBe(true);
+    const off = withEventFormCalendarOnly(
+      { ...calendarOnly, required: true },
+      false,
+    );
+    expect(off.attendance.calendarOnly).toBeFalsy();
+    expect(off.attendance.everyone).toBe("required");
+  });
+});
+
+describe("checkEventForm", () => {
+  it("makes a plain event's body, sending nothing it doesn't set", () => {
+    const body = okBody(
+      draftNamed("Alumni dinner", {
+        startTime: "18:30",
+        endTime: "21:00",
+        location: " Alumni Hall, room 204 ",
+      }),
+    );
+    expect(body).toEqual({
+      name: "Alumni dinner",
+      start_time: new Date(2026, 11, 4, 18, 30).toISOString(),
+      end_time: new Date(2026, 11, 4, 21, 0).toISOString(),
+      location: "Alumni Hall, room 204",
+      point_value: 10,
+      is_mandatory: false,
+    });
+  });
+
+  it("sends a required role list, which leaves the rest out by itself", () => {
+    const body = okBody(
+      withEventFormWhoAdded(
+        withEventFormRequired(draftNamed("Exec"), true),
+        "role",
+        "role-officers",
+      ),
+    );
+    expect(body).toMatchObject({
+      is_mandatory: false,
+      required_role_ids: ["role-officers"],
+    });
+    // A required list already reads as "only these": the field stays off,
+    // so the event still creates against an API that predates it.
+    expect(body.others_invited).toBeUndefined();
+  });
+
+  it("sends an all-day event's days and no times", () => {
+    const body = okBody(
+      draftNamed("Retreat", {
+        allDay: true,
+        date: "2026-12-12",
+        lastDay: "2026-12-13",
+      }),
+    );
+    expect(body).toMatchObject({
+      timing: "all_day",
+      start_date: "2026-12-12",
+      end_date: "2026-12-13",
+      point_value: 10,
+    });
+    expect(body.start_time).toBeUndefined();
+  });
+
+  it("takes an all-day event today, by this device's day, but not yesterday", () => {
+    expect(
+      checkEventForm(
+        draftNamed("Finals", { allDay: true, date: "2026-12-04" }),
+        officer,
+      ).ok,
+    ).toBe(true);
+    expect(
+      checkEventForm(
+        draftNamed("Finals", { allDay: true, date: "2026-12-03" }),
+        officer,
+      ),
+    ).toMatchObject({ field: "when", problem: EVENT_FORM_WORDS.startPassed });
+  });
+
+  it("sends the repeat rule", () => {
+    const repeat = pickRepeatPreset(
+      eventFormDraftFrom({}, now).repeat,
+      "WEEKLY",
+    );
+    const body = okBody(draftNamed("Chapter", { repeat }));
+    expect(body.recurrence_rule).toEqual(expect.any(String));
+  });
+
+  it("says what is wrong, under its row", () => {
+    expect(checkEventForm(draftNamed(" "), officer)).toMatchObject({
+      field: "name",
+      problem: EVENT_FORM_WORDS.needsName,
+    });
+    expect(
+      checkEventForm(
+        draftNamed("x".repeat(EVENT_NAME_MAX_LENGTH + 1)),
+        officer,
+      ),
+    ).toMatchObject({ field: "name", problem: EVENT_FORM_WORDS.nameTooLong });
+    expect(
+      checkEventForm(
+        draftNamed("Alumni dinner", { startTime: "20:00", endTime: "19:00" }),
+        officer,
+      ),
+    ).toMatchObject({ field: "when", problem: EVENT_FORM_WORDS.endsFirst });
+    expect(
+      checkEventForm(
+        draftNamed("Alumni dinner", { startTime: "09:00", endTime: "10:00" }),
+        officer,
+      ),
+    ).toMatchObject({ field: "when", problem: EVENT_FORM_WORDS.startPassed });
+    expect(
+      checkEventForm(
+        draftNamed("Alumni dinner", { pointsInput: "ten" }),
+        officer,
+      ),
+    ).toMatchObject({ field: "points", problem: EVENT_FORM_WORDS.points });
+  });
+
+  it("refuses Required from someone who can't make it", () => {
+    expect(
+      checkEventForm(withEventFormRequired(draftNamed("Alumni dinner"), true), {
+        now,
+        setsRequirements: false,
+      }),
+    ).toMatchObject({
+      field: "who",
+      problem: EVENT_FORM_WORDS.onlyOfficersRequire,
+    });
+  });
+
+  it("sends no points on the calendar only", () => {
+    const body = okBody(
+      withEventFormCalendarOnly(
+        draftNamed("Finals week", { pointsInput: "x" }),
+        true,
+      ),
+    );
+    expect(body).toMatchObject({ calendar_only: true, point_value: 0 });
+  });
+});
+
+describe("Edit", () => {
+  const stored: EventEditStored = {
+    name: "Alumni dinner",
+    start_time: new Date(2026, 11, 12, 18, 30).toISOString(),
+    end_time: new Date(2026, 11, 12, 21, 0).toISOString(),
+    location: "Alumni Hall",
+    description: null,
+    notes: "Bring the slides",
+    point_value: 10,
+    check_in_opens_minutes: 30,
+    check_in_zone: [{ lat: 40.1, lng: -88.2 }],
+    check_in_zone_name: "Alumni Hall",
+    event_type_id: null,
+    attendance: {
+      is_mandatory: false,
+      others_invited: true,
+      required_role_ids: [],
+      optional_role_ids: [],
+      excluded_role_ids: [],
+    },
+  };
+
+  /** The series a one-time event's edit carries, as the forms build it. */
+  function seriesFor(event: EventEditStored, seriesRule: string | null = null) {
+    const target: EventEditTarget = {
+      event: {
+        id: "event-1",
+        start_time: event.start_time,
+        end_time: event.end_time,
+        parent_event_id: null,
+        recurrence_rule: seriesRule,
+      },
+      seriesRule,
+      parent: null,
+    };
+    return repeatEditSeriesOf(target, new Date(event.start_time), now);
+  }
+
+  const patchOf = (
+    event: EventEditStored,
+    draft: EventFormDraft,
+    seriesRule: string | null = null,
+  ) => {
+    const values = eventFormEditValues(draft, {
+      ...officer,
+      series: seriesFor(event, seriesRule),
+    });
+    if (!values.ok) throw new Error(values.problem);
+    return eventEditPatch(event, seriesRule, values.value);
+  };
+
+  it("reads a stored event back into the form", () => {
+    expect(eventFormDraftOf(stored, null)).toMatchObject({
+      name: "Alumni dinner",
+      date: "2026-12-12",
+      endDate: "2026-12-12",
+      startTime: "18:30",
+      endTime: "21:00",
+      location: "Alumni Hall",
+      pointsInput: "10",
+      allDay: false,
+    });
+  });
+
+  it("an untouched form saves nothing, so the zone, check-in and notes stay", () => {
+    expect(patchOf(stored, eventFormDraftOf(stored, null))).toEqual({});
+  });
+
+  it("sends only what changed", () => {
+    const draft = {
+      ...eventFormDraftOf(stored, null),
+      location: "Alumni Hall, room 204",
+    };
+    expect(patchOf(stored, draft)).toEqual({
+      location: "Alumni Hall, room 204",
+    });
+  });
+
+  it("keeps an event that runs past midnight or over days", () => {
+    const overnight = {
+      ...stored,
+      start_time: new Date(2026, 11, 12, 21, 0).toISOString(),
+      end_time: new Date(2026, 11, 13, 1, 0).toISOString(),
+    };
+    expect(eventFormDraftOf(overnight, null)).toMatchObject({
+      date: "2026-12-12",
+      endDate: "2026-12-13",
+      endTime: "01:00",
+    });
+    expect(patchOf(overnight, eventFormDraftOf(overnight, null))).toEqual({});
+    const weekend = {
+      ...stored,
+      start_time: new Date(2026, 11, 11, 9, 0).toISOString(),
+      end_time: new Date(2026, 11, 12, 17, 0).toISOString(),
+    };
+    expect(
+      patchOf(weekend, {
+        ...eventFormDraftOf(weekend, null),
+        location: "Lodge",
+      }),
+    ).toEqual({ location: "Lodge" });
+  });
+
+  it("reads an all-day event's last day back", () => {
+    const retreat: EventEditStored = {
+      ...stored,
+      timing: "all_day",
+      start_date: "2026-12-11",
+      end_date: "2026-12-13",
+    };
+    const draft = eventFormDraftOf(retreat, null);
+    expect(draft).toMatchObject({
+      allDay: true,
+      date: "2026-12-11",
+      lastDay: "2026-12-13",
+    });
+    expect(patchOf(retreat, { ...draft, name: "Retreat" })).toEqual({
+      name: "Retreat",
+    });
+  });
+
+  it("saves a series' rule untouched, and sends a changed one", () => {
+    const rule = "WEEKLY";
+    const draft = eventFormDraftOf(stored, rule);
+    expect(draft.repeat.preset).toBe("WEEKLY");
+    expect(patchOf(stored, draft, rule)).toEqual({});
+    const stopped = {
+      ...draft,
+      repeat: pickRepeatPreset(draft.repeat, "NONE"),
+    };
+    expect(patchOf(stored, stopped, rule)).toEqual({ recurrence_rule: null });
+  });
+
+  it("keeps a start that has passed, but a started event can't begin a series", () => {
+    const started = {
+      ...stored,
+      start_time: new Date(2026, 11, 4, 9, 0).toISOString(),
+      end_time: new Date(2026, 11, 4, 10, 0).toISOString(),
+    };
+    const draft = eventFormDraftOf(started, null);
+    expect(patchOf(started, { ...draft, name: "Brunch" })).toEqual({
+      name: "Brunch",
+    });
+    const repeating = {
+      ...draft,
+      repeat: pickRepeatPreset(draft.repeat, "WEEKLY"),
+    };
+    expect(
+      eventFormEditValues(repeating, {
+        ...officer,
+        series: seriesFor(started),
+      }),
+    ).toMatchObject({ ok: false, field: "repeat" });
+  });
+});
+
+describe("eventFormSeriesLine", () => {
+  it("says how the event repeats", () => {
+    const repeat = pickRepeatPreset(
+      eventFormDraftFrom({}, now).repeat,
+      "WEEKLY",
+    );
+    const line = eventFormSeriesLine(
+      withEventFormDate(draftNamed("Chapter", { repeat }), "2026-12-13"),
+    );
+    expect(line).toBe("Chapter repeats every week.");
+  });
+});
