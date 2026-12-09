@@ -5,7 +5,7 @@ import { createQueue } from "./queue.js";
 import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
-import { createStarts, NotStarted, sealKey, type Fire } from "./starts.js";
+import { createStarts, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
 import { OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { AccountsData } from "../web/routes.js";
@@ -13,7 +13,7 @@ import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import { accountsData, limitLine } from "./http/accounts-data.js";
 import { agentsData } from "./health.js";
-import { accountUsage, clearLimit, dayStarts, markLimit, resetTime, usageKey } from "./usage.js";
+import { accountUsage, clearLimit, dayStarts, markLimit, resetTime, usageKey, usageOf } from "./usage.js";
 
 /**
  * How much each Claude account has been used (#6878): counted from the calls,
@@ -256,12 +256,12 @@ describe("an account at its usage limit", () => {
   it("reads an account its meter calls full the same on Starting agents as on Health › Agents, and counts a resume start", async () => {
     const { db, starts } = await desk();
     const accountA = { githubId: OWNER.id, label: "Account A" };
-    const usage = (await accountUsage(db, NOON)).get(usageKey(accountA));
-    if (!usage) throw new Error("no usage");
+    // Nothing has run in it yet, so its usage is the empty one Starting agents draws.
+    const usage = usageOf(await accountUsage(db, NOON), accountA, NOON);
     const [one] = (await starts.accounts()).filter((account) => account.label === "Account A");
     if (!one) throw new Error("no account");
     // Nobody said it is at its limit: only its own meter says it is near full until tomorrow (#7467).
-    const metered = { ...one, meterRead: true, meterFullUntil: new Date(NOON.getTime() + 24 * 3_600_000) };
+    const metered = { ...one, signedIn: true, refusedFor: null, promptVersion: PROMPT_VERSION, meterRead: true, meterFullUntil: new Date(NOON.getTime() + 24 * 3_600_000) };
     const resumed = { ...usage, today: { ...usage.today, starts: { ...usage.today.starts, resume: 1 } } };
     const row = accountsData({ accounts: [metered], starts: [], lastTests: new Map(), canStore: true, gaps: [], reach: [], usage: new Map([[usageKey(accountA), resumed]]), reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, now: NOON }).accounts[0];
     const health = agentsData([metered], [], { limits: new Map(), lost: new Map() }, NOON, OWNER.id).accounts[0];
