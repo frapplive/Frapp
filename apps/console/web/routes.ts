@@ -1182,6 +1182,8 @@ const labelled = (path: string, key: string, label: string, more: Record<string,
 export const setupHref = (label: string, step?: SetupStep): string => labelled(ACCOUNTS_PATH, "setup", label, step ? { step: String(step) } : {});
 export const replaceHref = (label: string): string => labelled(ACCOUNTS_REPLACE_PATH, "label", label);
 export const removeHref = (label: string): string => labelled(ACCOUNTS_REMOVE_PATH, "label", label);
+/** The id of an account's row on Starting agents, so a warning elsewhere (an issue's start warnings) links to it. */
+export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
 
 /** One start, as a row: what it was for, where, who asked, and how far it got. */
 export interface StartLine {

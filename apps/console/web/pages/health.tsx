@@ -9,10 +9,11 @@ import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
+import { takeLine } from "../kit/dialog-history.js";
 import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, HEALTH_READ, HEALTH_TABS, QUEUE_PATH, UPTIME_READ, type AgentsData, type HealthData, type HealthLine, type UptimeData } from "../routes.js";
+import { AGENTS_PATH, AGENTS_READ, CONNECT_PATH, DISCONNECT_PATH, HEALTH_PATH, HEALTH_READ, HEALTH_TABS, QUEUE_PATH, UPTIME_READ, type AgentsData, type HealthData, type HealthLine, type UptimeData } from "../routes.js";
 
 /**
  * Health (#7183): tabs across the top, three of them drawn here. Overview is
@@ -60,7 +61,8 @@ function LineRow({ line }: { line: HealthLine }) {
       {line.actions.length ? (
         <span className="ra">
           {line.actions.map((action) => (
-            <LinkButton key={action.href} to={action.href} quiet>
+            // A key dialog opens over Overview as one entry of the history, which closing it steps back over (web/kit/dialog-history.ts).
+            <LinkButton key={action.href} to={action.href} quiet state={action.href.startsWith(CONNECT_PATH) || action.href.startsWith(DISCONNECT_PATH) ? { depth: 1, rooted: true } : undefined}>
               {action.label}
             </LinkButton>
           ))}
@@ -107,6 +109,8 @@ export function HealthPage() {
   const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
   // How a server write that landed here ended (Disconnect, notice.ts).
   const notice = useLanded();
+  // What a key dialog closed with (Disconnect), carried to Overview as it steps back to it.
+  const [carried] = useState(() => takeLine(HEALTH_PATH));
 
   /** "Investigate" (#7059): the press is the yes to look. The console says what came of it, and the rows are read again. */
   const investigate = async (number: number) => {
@@ -136,6 +140,10 @@ export function HealthPage() {
         {notice ? (
           <p className={`note${notice.kind === "bad" ? " bad" : ""}`} role="status">
             {notice.words}
+          </p>
+        ) : carried ? (
+          <p className="note" role="status">
+            {carried}
           </p>
         ) : null}
         {said?.words ? (

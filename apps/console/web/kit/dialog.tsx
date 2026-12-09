@@ -4,17 +4,27 @@ import { Icon } from "./icon.js";
 
 /**
  * A dialog over a page (#7405): Starting agents' setup, Replace and Remove, and Health's key dialogs. Esc, ✕ and the
- * page's own Cancel each close it, back to the page under it. The title names what it acts on, so it wraps where it
+ * page's own Cancel each close it, back to the page under it; with something `unsaved` typed, each asks first. The title names what it acts on, so it wraps where it
  * does not fit and is never cut short. The page under it takes no click while it is open.
  */
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, unsaved = null, children }: { title: string; onClose: () => void; unsaved?: string | null; children: ReactNode }) {
   const id = useId();
   const box = useRef<HTMLDivElement>(null);
-  // Esc closes with the newest `onClose`, without listening again on every draw.
-  const close = useRef(onClose);
+  // Something typed that is kept nowhere (a token Claude shows once) asks before the dialog closes, and the browser asks before the page is left.
+  const leave = () => {
+    if (!unsaved || window.confirm(unsaved)) onClose();
+  };
+  // Esc closes with the newest `leave`, without listening again on every draw.
+  const close = useRef(leave);
   useEffect(() => {
-    close.current = onClose;
+    close.current = leave;
   });
+  useEffect(() => {
+    if (!unsaved) return;
+    const asking = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", asking);
+    return () => window.removeEventListener("beforeunload", asking);
+  }, [unsaved]);
   useEffect(() => {
     // The dialog takes the focus, unless a field in it asked for it (autoFocus).
     if (box.current && !box.current.contains(document.activeElement)) box.current.focus();
@@ -28,11 +38,11 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
   }, []);
   return (
     <>
-      <div className="scrim" aria-hidden="true" onClick={onClose} />
+      <div className="scrim" aria-hidden="true" onClick={leave} />
       <div className="dlg" role="dialog" aria-modal="true" aria-labelledby={id} ref={box} tabIndex={-1}>
         <div className="dlh">
           <h2 id={id}>{title}</h2>
-          <button type="button" className="ib" aria-label="Close" title="Close" onClick={onClose}>
+          <button type="button" className="ib" aria-label="Close" title="Close" onClick={leave}>
             <Icon name="close" />
           </button>
         </div>

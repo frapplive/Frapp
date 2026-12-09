@@ -1,12 +1,13 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 
 import { postForm } from "../api.js";
 import { useBack } from "../back.js";
-import { Button, LinkButton } from "../kit/button.js";
+import { Button } from "../kit/button.js";
 import { CopyButton } from "../kit/copy.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
+import { carryLine, takeLine, useDialogHistory } from "../kit/dialog-history.js";
 import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
@@ -42,6 +43,9 @@ type Line = { bad: boolean; words: string } | null;
 
 /** Sent with a token, said on every form that holds one. */
 const SEALED = "Kept sealed, sent only to Anthropic, never shown again";
+/** Asked before a dialog with a token typed in it closes: the token is kept nowhere, and Claude shows it once. */
+const TOKEN_UNSAVED = "The token typed is kept nowhere, and Claude shows it only once. Leave without saving it?";
+const mayLeave = (token: string) => !token || window.confirm(TOKEN_UNSAVED);
 
 /** A write's answer, or the words for none. */
 async function answerOf(response: Response): Promise<AccountsAnswer> {
@@ -49,11 +53,15 @@ async function answerOf(response: Response): Promise<AccountsAnswer> {
   return body ?? { problem: `The console answered ${response.status}.` };
 }
 
-/** One press on Starting agents: posted, and the page read again. A refusal is the answer's `problem`. */
+/**
+ * One press on Starting agents: posted, then `then` acts on the answer (a dialog closes, carrying its line), then the page
+ * is read again. In that order: a read that takes away what a dialog is open on closes it, and a dialog gone can no
+ * longer say where to go. A refusal is the answer's `problem`.
+ */
 function usePress() {
   const client = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const press = async (path: string, fields: Record<string, string>): Promise<AccountsAnswer> => {
+  const press = async (path: string, fields: Record<string, string>, then?: (answer: AccountsAnswer) => void): Promise<AccountsAnswer> => {
     setBusy(true);
     let answer: AccountsAnswer;
     try {
@@ -61,6 +69,7 @@ function usePress() {
     } catch {
       answer = { problem: "Nothing was done. The console did not answer." };
     }
+    then?.(answer);
     await client.invalidateQueries({ queryKey: ACCOUNTS_READ.key });
     setBusy(false);
     return answer;
@@ -166,12 +175,12 @@ function LimitControl({ account, data, onPress, busy }: { account: AccountRow; d
 }
 
 function AccountRowView({ account, data, onLine }: { account: AccountRow; data: AccountsData; onLine: (line: Line) => void }) {
-  const navigate = useNavigate();
+  const dialog = useDialogHistory(ACCOUNTS_PATH);
   const { busy, press } = usePress();
   const pressed = (path: string, fields: Record<string, string>) => void press(path, fields).then((answer) => onLine(lineOf(answer)));
   const items: MenuItem[] = [
     ...(account.presses.includes("test") ? [{ label: "Start a test agent", onPress: () => pressed(ACCOUNTS_TEST_PATH, { label: account.label }), disabled: busy }] : []),
-    ...(account.presses.includes("remove") ? [{ label: "Remove the start address", onPress: () => void navigate(removeHref(account.label)) }] : []),
+    ...(account.presses.includes("remove") ? [{ label: "Remove the start address", onPress: () => dialog.open(removeHref(account.label)) }] : []),
   ];
   return (
     <div className="r acr" id={account.anchor}>
@@ -190,14 +199,14 @@ function AccountRowView({ account, data, onLine }: { account: AccountRow; data: 
       <span className="aca">
         {account.stale ? <CopyButton text={data.prompt.text} label="Copy the prompt" /> : null}
         {account.presses.includes("set_up") ? (
-          <LinkButton to={setupHref(account.label)} quiet>
+          <Button quiet onPress={() => dialog.open(setupHref(account.label))}>
             Set up
-          </LinkButton>
+          </Button>
         ) : null}
         {account.presses.includes("replace") ? (
-          <LinkButton to={replaceHref(account.label)} quiet>
+          <Button quiet onPress={() => dialog.open(replaceHref(account.label))}>
             Replace
-          </LinkButton>
+          </Button>
         ) : null}
         <Menu label={`More for ${account.label}`} items={items} />
       </span>
@@ -242,11 +251,12 @@ function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answ
     event.preventDefault();
     if (busy) return;
     setProblem(null);
-    const answer = await press(ACCOUNTS_ADDRESS_PATH, { label, url, token, ...(from === "replace" ? { from } : {}) });
+    const answer = await press(ACCOUNTS_ADDRESS_PATH, { label, url, token, ...(from === "replace" ? { from } : {}) }, (said) => {
+      if ("href" in said) onSaved(said);
+    });
     // The token is never kept in the page past a press, saved or not.
     setToken("");
     if ("problem" in answer) setProblem(answer.problem);
-    else if ("href" in answer) onSaved(answer);
   };
   return { busy, url, setUrl, token, setToken, problem, save };
 }
@@ -287,16 +297,15 @@ function PromptBlock({ data, title }: { data: AccountsData; title: string }) {
  * fourth starts a test agent and shows what came of it.
  */
 function SetupDialog({ account, data, step, onLine }: { account: AccountRow; data: AccountsData; step: SetupStep; onLine: (line: Line) => void }) {
-  const navigate = useNavigate();
+  const history = useDialogHistory(ACCOUNTS_PATH);
   const label = account.label;
-  const close = () => void navigate(ACCOUNTS_PATH);
-  const to = (at: SetupStep) => void navigate(setupHref(label, at));
+  const close = history.close;
   const tested = account.lastTest?.symbol === "ok";
   // A step on Claude counts as done once the setup has moved past it; the two the console can see, when it sees them.
   const done = (at: number) => (at === 4 ? tested : at === 3 ? account.ready : account.ready || at < step);
   const address = useAddressForm(label, "setup", (answer) => {
     onLine({ bad: false, words: answer.notice });
-    void navigate(answer.href);
+    history.next(answer.href);
   });
   const test = usePress();
   const [testProblem, setTestProblem] = useState<string | null>(null);
@@ -308,15 +317,15 @@ function SetupDialog({ account, data, step, onLine }: { account: AccountRow; dat
   };
   const back =
     step > 1 ? (
-      <Button quiet onPress={() => to((step - 1) as SetupStep)}>
+      <Button quiet onPress={() => mayLeave(address.token) && history.back(setupHref(label, (step - 1) as SetupStep))}>
         Back
       </Button>
     ) : null;
-  const next = <Button onPress={() => to((step + 1) as SetupStep)}>Next</Button>;
+  const next = <Button onPress={() => history.next(setupHref(label, (step + 1) as SetupStep))}>Next</Button>;
 
   return (
-    <Dialog title={`Set up ${label}`} onClose={close}>
-      <Steps names={SETUP_STEPS} step={step} done={done} hrefOf={(at) => setupHref(label, at as SetupStep)} />
+    <Dialog title={`Set up ${label}`} onClose={close} unsaved={step === 3 && address.token ? TOKEN_UNSAVED : null}>
+      <Steps names={SETUP_STEPS} step={step} done={done} hrefOf={(at) => setupHref(label, at as SetupStep)} state={history.stay} />
       {step === 1 ? (
         <>
           <DialogBody>
@@ -402,15 +411,14 @@ function SetupDialog({ account, data, step, onLine }: { account: AccountRow; dat
 }
 
 /** Replacing a stored start address (#6880): one form and one press, with no confirm. The old one is overwritten. */
-function ReplaceDialog({ account, data, onDone }: { account: AccountRow; data: AccountsData; onDone: (line: Line) => void }) {
-  const navigate = useNavigate();
-  const close = () => void navigate(ACCOUNTS_PATH);
+function ReplaceDialog({ account, data }: { account: AccountRow; data: AccountsData }) {
+  const { close } = useDialogHistory(ACCOUNTS_PATH);
   const address = useAddressForm(account.label, "replace", (answer) => {
-    onDone({ bad: false, words: answer.notice });
-    void navigate(answer.href, { state: { notice: answer.notice } });
+    carryLine(ACCOUNTS_PATH, answer.notice);
+    close();
   });
   return (
-    <Dialog title={`Replace the start address of ${account.label}`} onClose={close}>
+    <Dialog title={`Replace the start address of ${account.label}`} onClose={close} unsaved={address.token ? TOKEN_UNSAVED : null}>
       <form onSubmit={(event) => void address.save(event)}>
         <DialogBody>
           {data.canStore ? null : (
@@ -423,7 +431,7 @@ function ReplaceDialog({ account, data, onDone }: { account: AccountRow; data: A
           <Refusal problem={address.problem} />
         </DialogBody>
         <DialogFoot said={SEALED}>
-          <Button quiet onPress={close}>
+          <Button quiet onPress={() => mayLeave(address.token) && close()}>
             Cancel
           </Button>
           <Button type="submit" disabled={!data.canStore || address.busy}>
@@ -437,17 +445,19 @@ function ReplaceDialog({ account, data, onDone }: { account: AccountRow; data: A
 
 /** Removing a start address, which is hard on purpose (#6880): it names what stops working, and asks for the account's name typed out first. The server holds to it too. */
 function RemoveDialog({ account }: { account: AccountRow }) {
-  const navigate = useNavigate();
-  const close = () => void navigate(ACCOUNTS_PATH);
+  const { close } = useDialogHistory(ACCOUNTS_PATH);
   const { busy, press } = usePress();
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string | null>(null);
   const remove = async (event: FormEvent) => {
     event.preventDefault();
     setProblem(null);
-    const answer = await press(ACCOUNTS_REMOVE_PATH, { label: account.label, typed });
+    const answer = await press(ACCOUNTS_REMOVE_PATH, { label: account.label, typed }, (said) => {
+      if ("problem" in said) return;
+      carryLine(ACCOUNTS_PATH, said.notice);
+      close();
+    });
     if ("problem" in answer) setProblem(answer.problem);
-    else void navigate(ACCOUNTS_PATH, { state: { notice: answer.notice } });
   };
   return (
     <Dialog title={`Remove the start address of ${account.label}`} onClose={close}>
@@ -486,13 +496,15 @@ function RemoveDialog({ account }: { account: AccountRow }) {
  */
 function AccountsView({ over }: { over: "replace" | "remove" | null }) {
   const [search] = useSearchParams();
-  const location = useLocation();
   const navigate = useNavigate();
   const { data, isError } = useQuery(queryOf<AccountsData>(ACCOUNTS_READ));
   const back = useBack(SETTINGS_PATH);
   const landed = useLanded();
-  const carried = (location.state as { notice?: string } | null)?.notice ?? null;
-  const [line, setLine] = useState<Line>(carried ? { bad: false, words: carried } : null);
+  // A dialog that closed with a line (Replace and Remove are routes of their own, so this page is drawn afresh) carries it here.
+  const [line, setLine] = useState<Line>(() => {
+    const words = takeLine(ACCOUNTS_PATH);
+    return words ? { bad: false, words } : null;
+  });
   const shown = line ?? (landed ? { bad: landed.kind === "bad", words: landed.words } : null);
 
   useEffect(() => {
@@ -581,7 +593,7 @@ function AccountsView({ over }: { over: "replace" | "remove" | null }) {
       </div>
       {data && account ? (
         over === "replace" ? (
-          <ReplaceDialog account={account} data={data} onDone={setLine} />
+          <ReplaceDialog account={account} data={data} />
         ) : over === "remove" ? (
           <RemoveDialog account={account} />
         ) : (

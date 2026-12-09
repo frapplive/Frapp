@@ -74,7 +74,7 @@ describe("Starting agents (#7405)", () => {
     expect(within(row).getByText("Cannot reach Sentry · connector").getAttribute("href")).toBe("/inbox#gap-3");
     expect(within(row).getByRole("img", { name: "4 tool calls over 2 days; most on Dec 8 (4)" })).toBeTruthy();
     expect(within(row).getByRole("img", { name: "Ready" })).toBeTruthy();
-    expect(within(row).getByRole("link", { name: "Replace" }).getAttribute("href")).toBe("/settings/accounts/replace?label=Account+A");
+    expect(within(row).getByRole("button", { name: "Replace" })).toBeTruthy();
     // Someone else's account is read, and offers nothing to press.
     const theirs = document.getElementById("account-2-Theirs") as HTMLElement;
     expect(within(theirs).queryAllByRole("button")).toEqual([]);
@@ -124,7 +124,7 @@ describe("the setup, one step a screen (#6857, #7405)", () => {
 
   it("opens from Set up at step 1, and goes Next and Back by address, so the browser's Back steps back", async () => {
     const { router } = await opened("/settings/accounts", accounts([fresh]));
-    fireEvent.click(screen.getByRole("link", { name: "Set up" }));
+    fireEvent.click(screen.getByRole("button", { name: "Set up" }));
     const dialog = await screen.findByRole("dialog", { name: "Set up Account A" });
     expect(where(router)).toBe("/settings/accounts?setup=Account+A");
     expect(within(dialog).getByRole("heading", { name: "Make a scheduled task" })).toBeTruthy();
@@ -134,12 +134,19 @@ describe("the setup, one step a screen (#6857, #7405)", () => {
     await within(dialog).findByRole("heading", { name: "Give it a repository and an API trigger" });
     expect(where(router)).toBe("/settings/accounts?setup=Account+A&step=2");
     expect(within(dialog).getByText("frapplive/Frapp")).toBeTruthy();
+    // The dialog's Back is the browser's: Forward returns to the step, and the browser's Back steps back too.
     fireEvent.click(within(dialog).getByRole("button", { name: "Back" }));
     await within(dialog).findByRole("heading", { name: "Make a scheduled task" });
-    // Back on the browser undoes the step too.
-    await act(() => router.navigate(-1));
+    await act(() => router.navigate(1));
     await within(dialog).findByRole("heading", { name: "Give it a repository and an API trigger" });
     expect(within(screen.getByRole("list", { name: "Steps" })).getByRole("link", { name: /Trigger/ }).getAttribute("aria-current")).toBe("step");
+    await act(() => router.navigate(-1));
+    await within(dialog).findByRole("heading", { name: "Make a scheduled task" });
+    // Closed, it steps back over every entry it added: the page's Back then leaves as it would have before.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(where(router)).toBe("/settings/accounts");
+    expect(router.state.historyAction).toBe("POP");
   });
 
   it("stores the address at step 3 and goes on to the test; a refusal keeps the address and never the token", async () => {
@@ -203,6 +210,19 @@ describe("the setup, one step a screen (#6857, #7405)", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
+  it("asks before closing with a token typed, since Claude shows it only once", async () => {
+    const asked = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const { router } = await opened("/settings/accounts?setup=Account+A&step=3", accounts([fresh]));
+    const dialog = await screen.findByRole("dialog", { name: "Set up Account A" });
+    fireEvent.change(within(dialog).getByLabelText("Token"), { target: { value: "sk-ant-oat01-secret" } });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(asked).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(where(router)).toBe("/settings/accounts"));
+    expect(asked).toHaveBeenCalledTimes(2);
+  });
+
   it("opens no setup on an account that is not the reader's own", async () => {
     const { router } = await opened("/settings/accounts?setup=Theirs", accounts([account({ label: "Theirs", own: false, presses: [] })]));
     await waitFor(() => expect(where(router)).toBe("/settings/accounts"));
@@ -215,7 +235,7 @@ describe("Replace and Remove (#6880, #7405)", () => {
     const { asked, router } = await opened("/settings/accounts", accounts([account()]), (path) =>
       path === "/settings/accounts/address" ? { status: 202, body: { href: "/settings/accounts", notice: "Start address stored" } } : undefined,
     );
-    fireEvent.click(screen.getByRole("link", { name: "Replace" }));
+    fireEvent.click(screen.getByRole("button", { name: "Replace" }));
     const dialog = await screen.findByRole("dialog", { name: "Replace the start address of Account A" });
     expect(within(dialog).getByText("The one stored 1h ago is overwritten.")).toBeTruthy();
     fireEvent.change(within(dialog).getByLabelText("Token"), { target: { value: "sk-ant-oat01-new" } });

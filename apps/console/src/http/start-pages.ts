@@ -13,8 +13,7 @@ import { failureWords, NEVER_PICKED_UP, type Account, type Plan, type StartRow }
 import { hrefOf } from "../work.js";
 import { standingWords } from "../plan-standing.js";
 import { kindTitle, rowAsker, type QueueRow } from "../queue.js";
-import { ACCOUNTS_PATH } from "../../web/routes.js";
-import { accountAnchor } from "./accounts-data.js";
+import { accountAnchor, ACCOUNTS_PATH } from "../../web/routes.js";
 import { agentRow } from "./issue-agents.js";
 import { agoInline, emptyRow, escapeHtml, icon, post, startLead, status, type Symbol } from "./pages.js";
 

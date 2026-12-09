@@ -8,11 +8,8 @@ import type { ConsoleConfig } from "../config.js";
 import { START_WORD } from "../facts.js";
 import type { Session } from "../sessions.js";
 import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
-import { GATEWAY_PATH, QUEUE_SETTINGS_PATH, STALL_SETTINGS_PATH, type SettingsData } from "../../web/routes.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, QUEUE_SETTINGS_PATH, STALL_SETTINGS_PATH, type SettingsData } from "../../web/routes.js";
 import { writtenDate } from "./pages.js";
-
-/** Starting agents: where an account is set up and managed (#7405). */
-export const ACCOUNTS_PATH = "/settings/accounts";
 
 export interface SettingsInput {
   session: Pick<Session, "login" | "expiresAt">;

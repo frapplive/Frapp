@@ -88,8 +88,20 @@ describe("Health's key dialogs (#7405)", () => {
     expect(await within(dialog).findByText("Key …a1b2, tested just now")).toBeTruthy();
     expect(within(dialog).getByText("Health's Speed data reads web speed with it within a minute.")).toBeTruthy();
     expect(posted(asked)[1]).toBe("POST /health/connect provider=vercel&key=vercel-secret");
+    // Opened from outside at step 2, it never had Overview behind it: Done puts Overview in its place.
     fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
     await waitFor(() => expect(where(router)).toBe("/health"));
+  });
+
+  it("opened from Overview's Connect, steps back to Overview when done", async () => {
+    const { router } = await opened("/health", { "/health/connect.json?provider=vercel": vercel() });
+    fireEvent.click(await screen.findByRole("link", { name: "Connect" }));
+    const dialog = await screen.findByRole("dialog", { name: "Connect Vercel" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Next" }));
+    await within(dialog).findByRole("heading", { name: "Paste the key" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(where(router)).toBe("/health"));
+    expect(router.state.historyAction).toBe("POP");
   });
 
   it("tests a kept key again, and says what it found", async () => {

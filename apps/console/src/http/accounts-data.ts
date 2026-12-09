@@ -28,14 +28,11 @@ import {
 } from "../starts.js";
 import { atLimit, recentNoReset, usageOf, type AccountUsage, type UsageWindow } from "../usage.js";
 import { hrefOf } from "../work.js";
-import type { AccountPress, AccountRow, AccountsData, StartLine } from "../../web/routes.js";
+import { accountAnchor, type AccountPress, type AccountRow, type AccountsData, type StartLine } from "../../web/routes.js";
 import { dayWord, daysFact } from "./charts.js";
 import { agoInline, startLead } from "./pages.js";
 import { START_KIND_WORD, startState } from "./start-pages.js";
 import { count, plural } from "./text.js";
-
-/** The id of an account's row on Starting agents, so a warning elsewhere (an issue's start warnings) links to it. */
-export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
 
 /** What a person can mark their account at its limit for: an hour up to the week a weekly limit lasts. */
 export const LIMIT_HOURS = [1, 2, 3, 5, 12, 24, 48, 72, 168] as const;

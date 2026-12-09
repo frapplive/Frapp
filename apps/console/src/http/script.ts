@@ -3,7 +3,7 @@ import { NOTICE_PARAMS } from "./notice.js";
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, every press showing it
- * is working until the next page draws and sending a form only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, and every other
+ * is working until the next page draws and sending a form only once, the related issues under a new issue's title, and every other
  * page fetching itself again when what it shows changes. Every
  * server page works without it (menus are `details`; Find's own page, `/find`, is a React page since #7176 and needs its bundle,
  * and the server itself files no second copy of an issue just filed, or
@@ -32,12 +32,6 @@ export const SCRIPT = `(() => {
   // A press opening another tab or window leaves this page as it is.
   function elsewhere(target) {
     return !!target && target.toLowerCase() !== "_self";
-  }
-  // A typed token makes the page ask before it is left (input[data-ask], below). A press anywhere else may then be answered
-  // with Stay, which no event reports, so it is not marked: nothing is left greyed on a page that never went.
-  function mayStay(form) {
-    const ask = document.querySelector("input[data-ask]");
-    return !!ask && !!ask.value && ask.form !== form;
   }
   function bar() {
     let line = document.querySelector("body > .ld");
@@ -126,7 +120,7 @@ export const SCRIPT = `(() => {
   // Every form, once nothing else has taken its send over.
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target")) || mayStay(form)) return;
+    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target"))) return;
     form.dataset.sent = "1";
     // What is being sent no longer needs keeping; a refusal comes back from the server with it.
     if (form.hasAttribute("data-once") && form.querySelector("input[data-related]")) {
@@ -191,24 +185,6 @@ export const SCRIPT = `(() => {
     idle();
     for (const field of document.querySelectorAll("form input[name=once]")) field.value = freshValue();
   });
-  // A copy button puts its text on the clipboard and says so for a moment, in its own title.
-  document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("button[data-copy],button[data-copy-from]") : null;
-    if (!button || !navigator.clipboard) return;
-    const said = button.getAttribute("title");
-    // Its own text, or the text of the element it names.
-    const from = button.hasAttribute("data-copy") ? null : document.getElementById(button.getAttribute("data-copy-from"));
-    navigator.clipboard.writeText(from ? from.textContent : button.getAttribute("data-copy") || "").then(() => {
-      button.classList.add("done");
-      button.setAttribute("title", "Copied");
-      button.setAttribute("aria-label", "Copied");
-      window.setTimeout(() => {
-        button.classList.remove("done");
-        button.setAttribute("title", said);
-        button.setAttribute("aria-label", said);
-      }, 1600);
-    }, () => {});
-  });
   // A dialog that is a page of its own closes on Escape by going where its close button goes.
   const leave = document.querySelector("a[data-esc]");
   if (leave) {
@@ -216,30 +192,6 @@ export const SCRIPT = `(() => {
       const find = document.getElementById("find");
       if (event.key === "Escape" && !(find && find.open)) window.location.assign(leave.href);
     });
-  }
-  // A typed token is kept nowhere and Claude shows it once, so leaving with one typed asks first (the browser's own question).
-  const unkept = document.querySelector("input[data-ask]");
-  if (unkept && unkept.form) {
-    let sending = false;
-    unkept.form.addEventListener("submit", () => {
-      sending = true;
-    });
-    window.addEventListener("beforeunload", (event) => {
-      if (!sending && unkept.value) event.preventDefault();
-    });
-  }
-  // A field that must match a name before its form is sent (removing a start address): the button stays off until it does.
-  // The server checks the same thing, so this only saves a press that would be refused.
-  const match = document.querySelector("input[data-match]");
-  const guarded = match && match.form ? match.form.querySelector("button[type=submit]") : null;
-  if (match && guarded) {
-    const check = () => {
-      const same = match.value.trim() === match.getAttribute("data-match");
-      guarded.disabled = !same;
-      guarded.classList.toggle("off", !same);
-    };
-    match.addEventListener("input", check);
-    check();
   }
   // New issue: the open issues whose titles look like the one being typed.
   const title = document.querySelector("input[data-related]");
@@ -552,7 +504,7 @@ export const SCRIPT = `(() => {
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target")) || mayStay(null)) return;
+    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target"))) return;
     const href = link.getAttribute("href") || "";
     if (href.startsWith("#")) return;
     const to = new URL(link.href, document.baseURI);

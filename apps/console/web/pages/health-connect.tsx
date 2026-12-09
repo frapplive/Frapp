@@ -1,10 +1,11 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
-import { useNavigate, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 
 import { postForm, ReadFailed } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
+import { carryLine, useDialogHistory } from "../kit/dialog-history.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Steps } from "../kit/steps.js";
 import { Link } from "../link.js";
@@ -27,6 +28,8 @@ import { HealthPage } from "./health.js";
 
 /** Said on the step that takes a key. */
 const KEPT = "Kept sealed, sent only to the provider, never shown again";
+/** Asked before the dialog closes with a key typed in it: it is kept nowhere until its test passes. */
+const KEY_UNSAVED = "The key typed is kept nowhere until it passes its test. Leave without keeping it?";
 /** Every read of Health starts with this key: a key kept or removed changes Overview's lines too. */
 const HEALTH_KEY = ["health"];
 
@@ -63,10 +66,9 @@ function ClosedDialog({ title, words, onClose }: { title: string; words: string;
  * the address. Make a key, paste it, test it. A pasted key is never sent back, only its last four.
  */
 function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep }) {
-  const navigate = useNavigate();
   const client = useQueryClient();
-  const close = () => void navigate(HEALTH_PATH);
-  const to = (at: ConnectStep) => void navigate(connectHref(data.provider, at));
+  const history = useDialogHistory(HEALTH_PATH);
+  const close = history.close;
   const { stored } = data;
   const done = (at: number) => (stored ? stored.readable === true || at < 3 : at < step);
   const [key, setKey] = useState("");
@@ -98,7 +100,7 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
     setKey("");
     setExtra("");
     if ("problem" in answer) setProblem(answer.problem);
-    else if ("href" in answer) void navigate(answer.href);
+    else if ("href" in answer) history.next(answer.href);
   };
   const again = async () => {
     setFound(null);
@@ -108,14 +110,14 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
   };
   const back =
     step > 1 ? (
-      <Button quiet onPress={() => to((step - 1) as ConnectStep)}>
+      <Button quiet onPress={() => (!(key || extra) || window.confirm(KEY_UNSAVED)) && history.back(connectHref(data.provider, (step - 1) as ConnectStep))}>
         Back
       </Button>
     ) : null;
 
   return (
-    <Dialog title={`Connect ${data.name}`} onClose={close}>
-      <Steps names={CONNECT_STEPS} step={step} done={done} hrefOf={(at) => connectHref(data.provider, at as ConnectStep)} />
+    <Dialog title={`Connect ${data.name}`} onClose={close} unsaved={step === 2 && (key || extra) ? KEY_UNSAVED : null}>
+      <Steps names={CONNECT_STEPS} step={step} done={done} hrefOf={(at) => connectHref(data.provider, at as ConnectStep)} state={history.stay} />
       {step === 1 ? (
         <>
           <DialogBody>
@@ -147,7 +149,7 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
             <p className="note">{data.make.then}</p>
           </DialogBody>
           <DialogFoot>
-            <Button onPress={() => to(2)}>Next</Button>
+            <Button onPress={() => history.next(connectHref(data.provider, 2))}>Next</Button>
           </DialogFoot>
         </>
       ) : step === 2 ? (
@@ -252,13 +254,12 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
 
 /** Health › Overview with one provider's Connect dialog over it (#7405). Opened with no step, it starts where the provider is: at the test once a key is kept. */
 export function HealthConnectPage() {
-  const navigate = useNavigate();
+  const { close } = useDialogHistory(HEALTH_PATH);
   const { search, data, refused } = useConnect();
   const step = connectStepOf(search.get("step")) ?? (data?.stored ? 3 : 1);
   useEffect(() => {
     if (data) document.title = `Connect ${data.name} · Health · Frapp Console`;
   }, [data]);
-  const close = () => void navigate(HEALTH_PATH);
   return (
     <>
       <HealthPage />
@@ -273,12 +274,11 @@ export function HealthConnectPage() {
 
 /** Health › Overview with Disconnect over it: what stops, and one press. */
 export function HealthDisconnectPage() {
-  const navigate = useNavigate();
+  const { close } = useDialogHistory(HEALTH_PATH);
   const client = useQueryClient();
   const { data, refused } = useConnect();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const close = () => void navigate(HEALTH_PATH);
   if (refused) return (
     <>
       <HealthPage />
@@ -292,8 +292,11 @@ export function HealthDisconnectPage() {
     try {
       const answer = await answerOf(await postForm(DISCONNECT_PATH, { provider: data.provider }));
       if ("problem" in answer) setProblem(answer.problem);
-      // Overview says how it ended, by the same line a form's redirect leaves (web/landed.ts).
-      else void navigate(`${HEALTH_PATH}?done=provider_disconnected`);
+      else {
+        // Overview says how it ended as the dialog steps back to it.
+        carryLine(HEALTH_PATH, answer.notice);
+        close();
+      }
     } catch {
       setProblem("Nothing was removed. The console did not answer.");
     }

@@ -422,7 +422,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     expect(said("E")).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
     expect(settings.accounts.filter((row) => row.word === "Needs setup").map((row) => row.label)).toEqual(expect.arrayContaining(["Account B", "Account C", "Account E", "Account F"]));
     // Each out-of-date row offers the prompt to copy (beside the page's own): Account B's and Account D's.
-    expect(settings.accounts.filter((row) => row.stale).map((row) => row.label)).toEqual(["Account B", "Account D"]);
+    expect(settings.accounts.filter((row) => row.stale).map((row) => row.label).sort()).toEqual(["Account B", "Account D"]);
     // At its limit, the limit's state wins (one per row), and the prompt can still be copied from the row.
     await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: new Date(NOON.getTime() + 3_600_000), by: OWNER.login, byAgent: false }, NOON);
     const rowB = (await json<AccountsData>("/settings/accounts.json")).accounts.find((row) => row.label === "Account B");
