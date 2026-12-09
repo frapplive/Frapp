@@ -577,14 +577,15 @@ describe("Activity's addresses in the new Calendar", () => {
 });
 
 describe("Backwork's old links (3C13, #7305)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
   it("sends today's /backwork to Resources' Backwork view with the switch on", () => {
     const sent = redirectedTo("/backwork", ON);
     expect(sent).toBe(BACKWORK_VIEW_ADDRESS);
     expect(servedFrom(newFrappRewrites(), sent!, ON)).toBe("/x/documents");
   });
 
-  it.each([
-    ...BACKWORK_KEPT_PARAMS.map((key) => [`/backwork?${key}=x`, ON] as const),
+  it.each<[string, string]>([
+    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [`/backwork?${key}=x`, ON]),
     ["/backwork?panel=cleanup", ON],
     [`/backwork?${CURRENT_APP_PARAM}=0`, ON],
     ["/backwork", ""],

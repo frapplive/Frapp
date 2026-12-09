@@ -153,6 +153,38 @@ const WEB_PLUMBING_MODULES = [
   "standing/standing-doors",
   "tasks/task-links",
   "as-array",
+  // Backwork (3C12 and 3C13, #7304 and #7305): the zip of a narrowed list,
+  // and bulk upload's batch, which outlives the page and belongs to one
+  // account and chapter (`session.ts`), with what it goes through: the
+  // queue, its files read from a drop, their hashes, the PDF loaded,
+  // searched for names, boxed and flattened on this device, the drafts it
+  // saves and the AI fill that reads them, and the hooks both trees draw
+  // the workspace, the box editor, Check pages and the drafts with. One
+  // batch per tab whichever app is showing, so these are one
+  // implementation, not a copy per tree.
+  "backwork-zip",
+  "parse-guarded-int",
+  "bulk-upload/queue",
+  "bulk-upload/stall",
+  "bulk-upload/hash",
+  "bulk-upload/collect-files",
+  "backwork-bulk/session",
+  "backwork-bulk/fields",
+  "backwork-bulk/finish",
+  "backwork-bulk/geometry",
+  "backwork-bulk/handoff",
+  "backwork-bulk/pdf",
+  "backwork-bulk/assemble",
+  "backwork-bulk/flatten-page",
+  "backwork-bulk/text-layer",
+  "backwork-bulk/suggest-boxes",
+  "backwork-bulk/drafts",
+  "backwork-bulk/use-suggested-boxes",
+  "backwork-bulk/use-draft-autofill",
+  "backwork-bulk/use-box-editor",
+  "backwork-bulk/use-check-pages",
+  "backwork-bulk/use-bulk-workspace",
+  "backwork-bulk/use-drafts-review",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

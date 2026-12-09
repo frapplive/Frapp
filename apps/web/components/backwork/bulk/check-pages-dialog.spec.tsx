@@ -34,7 +34,10 @@ vi.mock("./pdf-redactor", () => ({
     </button>
   ),
 }));
-vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
+vi.mock("@/lib/hooks/use-toast", () => ({
+  toast: state.toast,
+  useToast: () => ({ toast: state.toast }),
+}));
 
 import { CheckPagesDialog } from "./check-pages-dialog";
 

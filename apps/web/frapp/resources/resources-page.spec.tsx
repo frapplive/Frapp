@@ -67,7 +67,7 @@ vi.mock("../chat/chapter-modules", () => ({
 }));
 vi.mock("./backwork/backwork-view", () => ({
   BackworkView: ({ hold }: { hold: string | null }) => (
-    <p>Backwork's list{hold ? `, held: ${hold}` : ""}</p>
+    <p>{`Backwork's list${hold ? `, held: ${hold}` : ""}`}</p>
   ),
 }));
 

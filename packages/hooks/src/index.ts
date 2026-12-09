@@ -13,6 +13,7 @@ export * from "./ask-starter";
 export * from "./autoplay-gifs";
 export * from "./backwork-course-edit";
 export * from "./backwork-library";
+export * from "./backwork-upload";
 export * from "./backwork-view";
 export * from "./calendar-birthdays";
 export * from "./calendar-tasks";
