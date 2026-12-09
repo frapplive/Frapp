@@ -20,13 +20,9 @@ import type { Db } from "../db.js";
 import { readMeters } from "../meter.js";
 import type { Session } from "../sessions.js";
 import type { Account } from "../starts.js";
-import { AGENTS_PATH } from "../../web/routes.js";
+import { METER_CONNECT_PATH, type MeterConnectAnswer } from "../../web/routes.js";
 
-/** Where the dialog posts: `step` is begin, finish or disconnect, `label` the account's name. */
-export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
-
-/** What a press gets back: the link to open, that it is done, or why not. */
-export type MeterConnectAnswer = { link: string } | { done: true; problem?: string } | { problem: string };
+export { METER_CONNECT_PATH };
 
 export interface MeterConnectHost {
   db: Db;
@@ -45,14 +41,18 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
       if (url.pathname !== METER_CONNECT_PATH || request.method !== "POST") return false;
       const form = await host.requireCsrf(request, session);
       // The reader's own accounts alone: a sign-in is kept for its own person (two people may use one name).
-      const account = (await host.accounts()).find((one) => one.githubId === session.githubId && one.label === form.get("label"));
+      const label = form.get("label") ?? "";
+      const step = form.get("step");
+      // A sign-in is kept by its person's id and the account's name (claude-cli.ts configDir), so Disconnect needs no live
+      // connection: an account whose connections all ended can still have its stored sign-in removed by its own person.
+      const listed = (await host.accounts()).find((one) => one.githubId === session.githubId && one.label === label);
+      const account = listed ?? (step === "disconnect" && label ? { githubId: session.githubId, label } : undefined);
       if (!account) {
         host.json(response, 404, { problem: "That is not one of your connected Claude accounts." });
         return true;
       }
       const who = { githubId: session.githubId, login: session.login };
       try {
-        const step = form.get("step");
         if (step === "begin") {
           host.json(response, 200, { link: await host.cli.begin(account) });
         } else if (step === "finish") {
@@ -68,7 +68,9 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
               [account.githubId, account.label],
             );
           host.changed();
-          host.json(response, 200, read?.state === "room" || read?.state === "full" ? { done: true } : { done: true, problem: `Connected, but the meter did not answer: ${read?.why ?? "no reading came back"}` });
+          // Who signed in, so a sign-in made as the wrong Claude account is caught on the spot.
+          const email = await host.cli.email(account).catch(() => null);
+          host.json(response, 200, read?.state === "room" || read?.state === "full" ? { done: true, email } : { done: true, email, problem: `Connected, but the meter did not answer: ${read?.why ?? "no reading came back"}` });
         } else if (step === "disconnect") {
           await host.cli.forget(account);
           await host.db.query("delete from console.account_meters where github_id = $1 and label = $2", [account.githubId, account.label]);

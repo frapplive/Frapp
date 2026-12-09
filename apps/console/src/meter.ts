@@ -65,7 +65,12 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
   for (const account of accounts) {
     try {
       const limits = await cli.meter(account);
-      if (!limits) continue;
+      if (!limits) {
+        // No sign-in kept. A reading left from one that is gone is removed, and the pages told, so the row offers Connect.
+        const { rows: gone } = await db.query("delete from console.account_meters where github_id = $1 and label = $2 returning 1", [account.githubId, account.label]);
+        if (gone.length) read.push({ account: account.label, state: "unread", why: "Its sign-in is no longer kept on the machine." });
+        continue;
+      }
       // An answer without the two windows that decide room is no reading: taken as one, it would say the account has room.
       if (!limits.some((one) => one.kind === "session") || !limits.some((one) => one.kind === "weekly_all")) {
         read.push({ account: account.label, state: "unread", why: `The usage meter's answer has no 5-hour or no weekly window (it has: ${limits.map((one) => one.kind).join(", ") || "none"}).` });

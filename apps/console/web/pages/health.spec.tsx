@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { AgentsData, HealthData, HealthLine, ShellData, UptimeData } from "../routes.js";
+import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
 const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: true, agents: [], moreAgents: 0 };
@@ -203,8 +203,15 @@ describe("Health › Agents", () => {
     expect(screen.getByRole("button", { name: "More for Burner Account" })).toBeTruthy();
   });
 
-  it("connects a meter: the console's link, then the pasted code, then the row reads again", async () => {
-    const asked = opened("/health/agents", {}, (path, form) => (path === "/health/agents/connect" && form.get("step") === "begin" ? { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } } : undefined));
+  it("connects a meter: the console's link, then the pasted code, then who signed in, then the row reads again", async () => {
+    const steps: string[] = [];
+    const asked = opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(`${form.get("step")} ${form.get("code") ?? ""}`.trim());
+      if (form.get("step") === "begin") return { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } };
+      if (form.get("step") === "finish") return { status: 200, body: { done: true, email: "max@example.com" } };
+      return undefined;
+    });
     fireEvent.click(await screen.findByRole("button", { name: "Connect Max's meter" }));
     const open = await screen.findByRole("link", { name: /Open claude\.ai/ });
     expect(open.getAttribute("href")).toBe("https://claude.ai/oauth/authorize?code=true&state=abc");
@@ -212,6 +219,14 @@ describe("Health › Agents", () => {
     expect((connect as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: " good-code " } });
     expect((connect as HTMLButtonElement).disabled).toBe(false);
-    expect(asked.some((one) => one.includes("/health/agents/connect"))).toBe(true);
+    fireEvent.click(connect);
+    // The trimmed code went to the console, and the dialog says who signed in before it closes.
+    expect(await screen.findByText("max@example.com")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Connected" })).toBeTruthy();
+    expect(steps).toEqual(["begin", "finish good-code"]);
+    const reads = asked.filter((one) => one.includes("/health/agents.json")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Done" })).toBeNull());
+    await waitFor(() => expect(asked.filter((one) => one.includes("/health/agents.json")).length).toBeGreaterThan(reads));
   });
 });

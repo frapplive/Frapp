@@ -122,6 +122,10 @@ export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
 export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
 /** Health › Agents: the one home of the Claude accounts' rows (#7183). */
 export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+/** Connect, Reconnect and Disconnect an account's usage meter (#7467): one POST with its step (src/http/meter-connect-http.ts). */
+export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
+/** Its answers: the sign-in link, done (with who signed in, and a problem when the meter did not answer), or why not. */
+export type MeterConnectAnswer = { link: string } | { done: true; email?: string | null; problem?: string } | { problem: string };
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Overview", to: HEALTH_PATH },
   { label: "Uptime", to: UPTIME_PATH },

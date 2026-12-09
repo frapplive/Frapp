@@ -119,7 +119,8 @@ export function meterOf(said: MeterSaid | null, now: Date, stops: MeterStops = D
     const one = state === "on" ? said?.limits.find((limit) => limit.kind === kind) : undefined;
     // A reset the page cannot read as a time is left out: drawing it would throw (Intl) and take the whole tab down.
     const resetsAt = one?.resetsAt && Number.isFinite(Date.parse(one.resetsAt)) ? one.resetsAt : null;
-    return { name, percent: one ? Math.round(one.percent) : null, resetsAt, stop };
+    // Down, never up: 84.6% is below an 85% stop line, and starting still sends agents there (meter.ts compares the exact value).
+    return { name, percent: one ? Math.floor(one.percent) : null, resetsAt, stop };
   };
   return { state, windows: [window("session", "5 h", stops.session), window("weekly_all", "Week", stops.weekly)] };
 }

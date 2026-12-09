@@ -179,11 +179,14 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     // A press on someone else's account is refused and never reaches the CLI.
     const refused = await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "begin", label: "Admin" });
     expect(refused.status).toBe(404);
+    // Nor may the owner act on another person's account: its row shows, but its sign-in stays that person's.
+    const notOwners = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Shawn" });
+    expect(notOwners.status).toBe(404);
 
     const begun = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Admin" });
     expect(await begun.json()).toEqual({ link: "https://claude.ai/oauth/authorize?code=true&state=abc" });
     const finished = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "finish", label: "Admin", code: "good-code" });
-    expect(await finished.json()).toEqual({ done: true });
+    expect(await finished.json()).toEqual({ done: true, email: "admin@example.com" });
     // The meter was read at once: the row shows both windows and where new starts stop.
     expect(await row(owner, "Admin")).toMatchObject({
       connect: null,

@@ -29,13 +29,13 @@
 .amw{display:flex;flex-direction:column;gap:3px;min-width:0}
 .amt{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:var(--mut2)}
 .amt b{color:#f5f5f5;font-weight:600;font-variant-numeric:tabular-nums}
-.amb{display:block;width:100%;height:6px}
-.amb .amb0{fill:rgba(255,255,255,.08)}
-.amb .amb1{fill:rgba(255,255,255,.42)}
-.amb.hot .amb1{fill:var(--warn)}
-.amb.full .amb1{fill:var(--bad)}
-.amb .ambt{fill:rgba(255,255,255,.6)}
-.amw.none .amb0{fill:none;stroke:rgba(255,255,255,.14);stroke-dasharray:3 3;stroke-width:1}
+.amg{display:block;width:100%;height:6px}
+.amg .amg0{fill:rgba(255,255,255,.08)}
+.amg .amg1{fill:rgba(255,255,255,.42)}
+.amg.hot .amg1{fill:var(--warn)}
+.amg.full .amg1{fill:var(--bad)}
+.amg .amgt{fill:rgba(255,255,255,.6)}
+.amw.none .amg0{fill:none;stroke:rgba(255,255,255,.14);stroke-dasharray:3 3;stroke-width:1}
 .amr{font-size:11.5px;line-height:14px;color:var(--mut2);font-variant-numeric:tabular-nums;white-space:nowrap}
 .mt.bad{color:var(--bad)}
 /* Connect: the dialog over the page, its two steps and its two buttons. */
@@ -62,3 +62,4 @@
 .ar{flex-wrap:wrap}
 .am{order:5;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+.acw{display:flex;align-items:center;gap:8px;margin:12px 0}

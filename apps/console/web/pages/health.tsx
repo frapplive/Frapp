@@ -12,7 +12,7 @@ import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, HEALTH_READ, HEALTH_TABS, QUEUE_PATH, UPTIME_READ, type AgentsData, type HealthData, type HealthLine, type UptimeData } from "../routes.js";
+import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, METER_CONNECT_PATH, type MeterConnectAnswer, HEALTH_READ, HEALTH_TABS, QUEUE_PATH, UPTIME_READ, type AgentsData, type HealthData, type HealthLine, type UptimeData } from "../routes.js";
 
 /**
  * Health (#7183): tabs across the top, three of them drawn here. Overview is
@@ -242,16 +242,15 @@ type Account = AgentsData["accounts"][number];
 type MeterWindow = Account["meter"]["windows"][number];
 
 /** Where the dialog posts (src/http/meter-connect-http.ts). */
-const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
-type ConnectAnswer = { link: string } | { done: true; problem?: string } | { problem: string };
 
 /** A reset in the reader's own time: the hour today, else the weekday and hour ("Thu 5:59 PM"). */
 function resetWords(iso: string, now: number): string {
   const at = new Date(iso);
   // A time that cannot be read is left unsaid: Intl throws on it, which would take the whole tab down.
   if (!Number.isFinite(at.getTime())) return "";
-  const soon = at.getTime() - now < 20 * 3_600_000;
-  return new Intl.DateTimeFormat(undefined, soon ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
+  // The hour alone only for today; any other day is named, so an early reset tomorrow never reads as one already past.
+  const today = new Date(now).toDateString() === at.toDateString();
+  return new Intl.DateTimeFormat(undefined, today ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
 }
 
 /** One window of an account's meter: its name and percent, a thin bar with a tick where new starts stop, and its reset. */
@@ -265,10 +264,10 @@ function MeterBar({ window: one, now }: { window: MeterWindow; now: number }) {
         <span>{one.name}</span>
         <b>{used === null ? "–" : `${used}%`}</b>
       </span>
-      <svg className={`amb${level}`} viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={said}>
-        <rect className="amb0" x="0" y="0" width="100" height="6" rx="3" />
-        {used ? <rect className="amb1" x="0" y="0" width={used} height="6" rx="3" /> : null}
-        <rect className="ambt" x={one.stop - 0.4} y="0" width="0.8" height="6" />
+      <svg className={`amg${level}`} viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={said}>
+        <rect className="amg0" x="0" y="0" width="100" height="6" rx="3" />
+        {used ? <rect className="amg1" x="0" y="0" width={used} height="6" rx="3" /> : null}
+        <rect className="amgt" x={one.stop - 0.4} y="0" width="0.8" height="6" />
       </svg>
       <span className="amr">{used !== null && one.resetsAt ? resetWords(one.resetsAt, now) : "\u00a0"}</span>
     </span>
@@ -284,6 +283,8 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
+  // Once the sign-in is stored, who signed in (and whether the meter answered) is shown before the dialog closes.
+  const [done, setDone] = useState<{ email: string | null } | null>(null);
   useEffect(() => {
     const dialog = box.current;
     if (!dialog || dialog.open) return;
@@ -297,10 +298,10 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
     setProblem(null);
     try {
       const response = await postForm(METER_CONNECT_PATH, { step: "finish", label: account.label, code: code.trim() });
-      const body = (await response.json().catch(() => null)) as ConnectAnswer | null;
+      const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
       if (body && "done" in body) {
+        setDone({ email: body.email ?? null });
         if (body.problem) setProblem(body.problem);
-        else return onClose(true);
       } else setProblem(body && "problem" in body ? body.problem : `The console answered ${response.status}.`);
     } catch {
       setProblem("The console did not answer.");
@@ -308,32 +309,45 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
     setBusy(false);
   };
   return (
-    <dialog ref={box} className="acd" aria-label={`Connect ${account.label}'s meter`} onClose={() => onClose(false)}>
+    <dialog ref={box} className="acd" aria-label={`Connect ${account.label}'s meter`} onClose={() => onClose(done !== null)}>
       <form onSubmit={(event) => void finish(event)}>
         <h2 className="tt">Connect {account.label}&apos;s meter</h2>
-        <ol className="acs">
-          <li>
-            <Link to={link}>Open claude.ai</Link>
-            <span className="mt">Sign in as this account</span>
-          </li>
-          <li>
-            <label className="fld">
-              <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
-            </label>
-          </li>
-        </ol>
+        {done ? (
+          <p className="acw">
+            <StatusMark symbol={problem ? "wt" : "ok"} word={problem ? "Connected, meter not read" : "Connected"} />
+            <span>{done.email ?? "Signed in"}</span>
+          </p>
+        ) : (
+          <ol className="acs">
+            <li>
+              <Link to={link}>Open claude.ai</Link>
+              <span className="mt">Sign in as this account</span>
+            </li>
+            <li>
+              <label className="fld">
+                <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
+              </label>
+            </li>
+          </ol>
+        )}
         {problem ? (
           <p className="note bad" role="alert">
             {problem}
           </p>
         ) : null}
         <span className="acf">
-          <Button quiet onPress={() => onClose(false)}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={busy || !code.trim()}>
-            Connect
-          </Button>
+          {done ? (
+            <Button onPress={() => onClose(true)}>Done</Button>
+          ) : (
+            <>
+              <Button quiet onPress={() => onClose(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={busy || !code.trim()}>
+                Connect
+              </Button>
+            </>
+          )}
         </span>
       </form>
     </dialog>
@@ -350,7 +364,7 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
     setProblem(null);
     try {
       const response = await postForm(METER_CONNECT_PATH, { step, label: account.label });
-      const body = (await response.json().catch(() => null)) as ConnectAnswer | null;
+      const body = (await response.json().catch(() => null)) as MeterConnectAnswer | null;
       if (body && "link" in body) setLink(body.link);
       else if (body && "done" in body) await client.invalidateQueries({ queryKey: AGENTS_READ.key });
       else setProblem(body && "problem" in body ? body.problem : `The console answered ${response.status}.`);

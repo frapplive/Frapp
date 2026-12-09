@@ -283,6 +283,18 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       return held ? readMeter(held.token) : null;
     },
 
+    /** The email of the Claude account signed in, as `claude auth status --json` says it; null when it says none. */
+    async email(account: { githubId: number; label: string }): Promise<string | null> {
+      const dir = configDir(place, account);
+      const said = await inTurn(dir, () => run(dir, ["auth", "status", "--json"]));
+      try {
+        const email = ((JSON.parse(said.out) ?? {}) as { email?: unknown }).email;
+        return typeof email === "string" && email ? email : null;
+      } catch {
+        return null;
+      }
+    },
+
     /** True while the account's sign-in is kept on this machine; asked in the account's turn, so it waits on a Disconnect under way. */
     async signedIn(account: { githubId: number; label: string }): Promise<boolean> {
       const dir = configDir(place, account);
