@@ -250,7 +250,7 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
   (`chat/clipboard-files`; added 2026-12-04, #6450). One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain

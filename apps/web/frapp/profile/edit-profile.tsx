@@ -45,7 +45,7 @@ import { Picker } from "../ui/picker";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import type { PhotoChange } from "./profile-pane";
+import type { PhotoChange } from "./photo-change";
 
 /** The kept draft's form name (`useKeptFormDraft`): one per account and chapter. */
 const FORM = "own-profile";
@@ -197,7 +197,7 @@ export function EditProfile({
 
   return (
     <Pane width={width}>
-      <header className="fr:flex fr:h-header-compact fr:shrink-0 fr:items-center fr:gap-2 fr:px-pane-inset">
+      <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:px-4">
         <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-title">
           {WORDS.editTitle}
         </h1>
@@ -299,12 +299,8 @@ export function EditProfile({
             />
           </Field>
 
-          <div className="fr:flex fr:flex-wrap fr:gap-3">
-            <Field
-              label={WORDS.graduating}
-              error={problemOn("graduationYear")}
-              className="fr:w-28"
-            >
+          <div className="fr:grid fr:grid-cols-3 fr:gap-3">
+            <Field label={WORDS.graduating} error={problemOn("graduationYear")}>
               <TextField
                 value={draft.graduationYear}
                 inputMode="numeric"
@@ -320,7 +316,7 @@ export function EditProfile({
                 problemOn("birthdayDay") ??
                 problemOn("birthdayYear")
               }
-              className="fr:min-w-0 fr:flex-1"
+              className="fr:col-span-2"
             >
               <div className="fr:flex fr:gap-2">
                 <Picker
@@ -339,7 +335,7 @@ export function EditProfile({
                   value={draft.birthdayDay}
                   inputMode="numeric"
                   maxLength={2}
-                  className="fr:w-16"
+                  className="fr:min-w-0 fr:flex-1"
                   onChange={(event) => set("birthdayDay", event.target.value)}
                 />
                 <TextField
@@ -348,7 +344,7 @@ export function EditProfile({
                   value={draft.birthdayYear}
                   inputMode="numeric"
                   maxLength={4}
-                  className="fr:w-20"
+                  className="fr:min-w-0 fr:flex-1"
                   onChange={(event) => set("birthdayYear", event.target.value)}
                 />
               </div>

@@ -1,0 +1,271 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { ProfilePane } from "./profile-pane";
+
+/**
+ * Your own Profile (#6454, 3D5; R9bBeside, R9bStatus, R9bEdit, R9bLeave,
+ * R9bDraft, R9bPhones): status under your name, Edit profile behind "...",
+ * a missing fact reads Add, Save sends only what changed, Cancel with a
+ * change asks first and names it, and leaving keeps the draft.
+ */
+
+const state = vi.hoisted(() => ({
+  me: undefined as Record<string, unknown> | undefined,
+  member: undefined as Record<string, unknown> | undefined,
+  save: vi.fn(),
+  settings: vi.fn(),
+  settingsData: { status: "online" } as Record<string, unknown>,
+}));
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useCurrentUser: () => ({ data: state.me, isError: false }),
+  useMemberByUserId: () => ({ data: state.member }),
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
+  useUserSettings: () => ({ data: state.settingsData }),
+  useUpdateUserSettings: () => ({
+    mutate: state.settings,
+    mutateAsync: state.settings,
+    isPending: false,
+  }),
+  useActiveChapterId: () => "chapter-1",
+  useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
+  useRemoveAvatar: () => ({ mutate: vi.fn() }),
+  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+
+const MAYA = {
+  id: "22222222-2222-4222-8222-222222222222",
+  display_name: "Maya Kim",
+  first_name: "Maya",
+  last_name: "Kim",
+  email: "maya.kim@example.edu",
+  phone: "+15185550117",
+  major: "Computer Science",
+  bio: "Sophomore from Rochester.",
+  graduation_year: 2028,
+  birthday_month: 3,
+  birthday_day: 4,
+  birthday_visibility: "nobody",
+};
+
+function dir(overrides: Record<string, unknown> = {}) {
+  const roles = ["rec", "intra", "a", "b", "c"].map((id) => ({
+    id,
+    name: `Role ${id}`,
+  }));
+  return {
+    viewerId: MAYA.id,
+    chapterName: "Northfield",
+    classWord: "Pledge class",
+    classNameOf: (id: string | null) => (id === "c1" ? "Fall 2025" : null),
+    can: { invite: false, giveRole: false, seesPhoneReach: false },
+    roles,
+    givableRoles: [],
+    heldRolesOf: (ids: readonly string[]) =>
+      roles.filter((role) => ids.includes(role.id)),
+    ...overrides,
+  } as never;
+}
+
+function open(overrides: Record<string, unknown> = {}) {
+  return render(<ProfilePane dir={dir(overrides)} onClose={vi.fn()} />);
+}
+
+beforeEach(() => {
+  state.me = { ...MAYA };
+  state.member = {
+    id: "m-maya",
+    user_id: MAYA.id,
+    role_ids: ["rec", "intra", "a", "b", "c"],
+    pledge_class_id: "c1",
+    order_number: 4,
+    is_alumni: false,
+  };
+  state.save.mockReset().mockResolvedValue({});
+  state.settings.mockReset().mockResolvedValue({});
+  state.settingsData = { status: "online" };
+  dropAllKeptDrafts();
+});
+afterEach(cleanup);
+
+describe("your page", () => {
+  it("draws your name, class, status, bio, roles cut at three and your facts", () => {
+    open();
+    expect(screen.getByRole("heading", { name: "Maya Kim" })).toBeTruthy();
+    expect(screen.getAllByText("Fall 2025").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Status: Online" })).toBeTruthy();
+    expect(screen.getByText("Sophomore from Rochester.")).toBeTruthy();
+    expect(screen.getByText("Role rec")).toBeTruthy();
+    expect(screen.queryByText("Role b")).toBeNull();
+    expect(screen.getByRole("button", { name: "2 more" })).toBeTruthy();
+    expect(screen.getByText("Fall 2025, number 4")).toBeTruthy();
+    expect(screen.getByText("Computer Science")).toBeTruthy();
+    // A birthday nobody else sees says so.
+    expect(screen.getByText("· Only you")).toBeTruthy();
+    expect(screen.getByText("(518) 555-0117")).toBeTruthy();
+  });
+
+  it("has no Edit button on the page: Edit, status and photo are behind ...", async () => {
+    const user = userEvent.setup();
+    open();
+    expect(screen.queryByRole("button", { name: "Edit profile" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByText("Edit profile")).toBeTruthy();
+    expect(within(menu).getByText("Set a status")).toBeTruthy();
+    expect(within(menu).getByText("Change photo")).toBeTruthy();
+  });
+
+  it("a new member's missing facts read Add, with no zeros", async () => {
+    const user = userEvent.setup();
+    state.me = {
+      id: MAYA.id,
+      display_name: "Dylan Frost",
+      first_name: "Dylan",
+      last_name: "Frost",
+    };
+    open();
+    const adds = screen.getAllByRole("button", { name: "Add" });
+    // Graduating, Major, Birthday, Phone.
+    expect(adds).toHaveLength(4);
+    expect(screen.queryByText("0")).toBeNull();
+    await user.click(adds[1]!);
+    expect(screen.getByRole("heading", { name: "Edit profile" })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByLabelText("Major"));
+  });
+
+  it("the status under your name sets one of the four", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(screen.getByRole("menuitemcheckbox", { name: /Idle/ }));
+    expect(state.settings).toHaveBeenCalledWith(
+      { status: "idle", status_expires_at: null },
+      expect.anything(),
+    );
+  });
+
+  it("a custom status saves with when it clears", async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: "Status: Online" }));
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    await user.type(screen.getByLabelText("Status"), "At practice till 6");
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(state.settings).toHaveBeenCalledWith({
+      custom_status: "At practice till 6",
+      custom_status_expires_at: expect.any(String),
+    });
+  });
+});
+
+describe("Edit profile", () => {
+  async function edit() {
+    const user = userEvent.setup();
+    const view = open();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
+    return { user, view };
+  }
+
+  it("opens in the same pane and sends only what changed", async () => {
+    const { user } = await edit();
+    const major = screen.getByLabelText("Major");
+    await user.clear(major);
+    await user.type(major, "Economics");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
+  });
+
+  it("refuses a cleared first name on the field", async () => {
+    const { user } = await edit();
+    await user.clear(screen.getByLabelText("First name"));
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).not.toHaveBeenCalled();
+    expect(screen.getByText("Your name can't be empty.")).toBeTruthy();
+  });
+
+  it("Cancel with a change asks first, naming it; Keep editing keeps it", async () => {
+    const { user } = await edit();
+    await user.type(screen.getByLabelText("Major"), " and Economics");
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByText("Discard your changes?")).toBeTruthy();
+    expect(
+      within(dialog).getByText("You changed your major and have not saved it."),
+    ).toBeTruthy();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Keep editing" }),
+    );
+    expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
+      "Computer Science and Economics",
+    );
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("Cancel with nothing changed just leaves", async () => {
+    const { user } = await edit();
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Edit profile" })).toBeNull();
+  });
+
+  it("leaving keeps the draft: coming back reopens it with Draft restored", async () => {
+    const { user, view } = await edit();
+    await user.type(screen.getByLabelText("Major"), " and Economics");
+    view.unmount();
+    open();
+    expect(screen.getByText("Draft restored")).toBeTruthy();
+    expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
+      "Computer Science and Economics",
+    );
+    await user.click(screen.getByRole("button", { name: "Discard" }));
+    expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
+      "Computer Science",
+    );
+  });
+
+  it("a kept draft follows a field another device changed, keeping only real edits", async () => {
+    const { user, view } = await edit();
+    await user.type(screen.getByLabelText("Major"), " and Economics");
+    view.unmount();
+    state.me = { ...MAYA, phone: "+15185550199", major: "Computer Science" };
+    open();
+    expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe(
+      "(518) 555-0199",
+    );
+    expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
+      "Computer Science and Economics",
+    );
+  });
+
+  it("Add role shows only for someone who may give roles", async () => {
+    await edit();
+    expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
+    cleanup();
+    const user = userEvent.setup();
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRoles: [{ id: "x", name: "Social" }],
+    });
+    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
+    expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+  });
+});
