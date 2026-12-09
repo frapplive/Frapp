@@ -199,6 +199,7 @@ describe('Chat hot path (e2e)', () => {
     updateForVote: jest.fn(),
     findActionsOnMessages: jest.fn(),
     findAllActionsOnMessages: jest.fn(),
+    findEveryActionOnMessages: jest.fn().mockResolvedValue([]),
     claimSignupSlots: jest.fn(),
   };
   const attachmentRepoMock: jest.Mocked<IChatMessageAttachmentRepository> = {

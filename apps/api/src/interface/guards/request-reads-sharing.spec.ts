@@ -6,6 +6,8 @@ import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SupabaseMemberRepository } from '../../infrastructure/supabase/repositories/supabase-member.repository';
 import { SupabaseRoleRepository } from '../../infrastructure/supabase/repositories/supabase-role.repository';
 import { runWithRequestReads } from '../../infrastructure/supabase/request-reads';
+import { forgetRequestContext } from '../../infrastructure/supabase/request-context-cache';
+import { REQUEST_CONTEXT_HOLD_MS } from '../../infrastructure/supabase/held-lookups';
 import type { FrappSupabaseClient } from '../../infrastructure/supabase/database.types';
 
 /**
@@ -163,5 +165,84 @@ describe('one GET reads membership and roles once (#3728)', () => {
 
     expect(reads.filter((table) => table === 'members')).toHaveLength(2);
     expect(reads.filter((table) => table === 'roles')).toHaveLength(1);
+  });
+
+  describe('across requests, the held request context (#7465)', () => {
+    afterEach(() => {
+      forgetRequestContext();
+      jest.restoreAllMocks();
+    });
+
+    /** One request's guards, in its own store, as `method`. */
+    const guardOnce = (authId: string, method: string) =>
+      runWithRequestReads(method, async () => {
+        const request = {
+          method,
+          headers: { 'x-chapter-id': CHAPTER },
+          supabaseUser: { id: authId },
+        };
+        prefetchChapterContext(supabase, authId, undefined, request.headers);
+        await settle();
+        await new ChapterGuard(supabase, new Reflector()).canActivate(
+          context(request),
+        );
+      });
+
+    const contextCalls = () =>
+      reads.filter((read) => read === 'rpc:get_request_context').length;
+
+    it('a later GET inside the hold reuses the first one’s answer', async () => {
+      await guardOnce('auth-h1', 'GET');
+      await guardOnce('auth-h1', 'GET');
+      await guardOnce('auth-h1', 'HEAD');
+      expect(contextCalls()).toBe(1);
+    });
+
+    it('a request that may write reads its own, every time', async () => {
+      await guardOnce('auth-h2', 'GET');
+      await guardOnce('auth-h2', 'POST');
+      await guardOnce('auth-h2', 'PATCH');
+      expect(contextCalls()).toBe(3);
+    });
+
+    it('past the hold, a GET reads again', async () => {
+      const now = jest.spyOn(performance, 'now').mockReturnValue(1_000);
+      await guardOnce('auth-h3', 'GET');
+      now.mockReturnValue(1_000 + REQUEST_CONTEXT_HOLD_MS + 1);
+      await guardOnce('auth-h3', 'GET');
+      expect(contextCalls()).toBe(2);
+    });
+
+    it('a membership write in the chapter drops it at once', async () => {
+      await guardOnce('auth-h4', 'GET');
+      const members = new SupabaseMemberRepository({
+        ...supabase,
+        rpc: () => Promise.resolve({ data: [], error: null }),
+      } as unknown as FrappSupabaseClient);
+      await members.setRoleIds(CHAPTER, 'member-s', [], []);
+      await guardOnce('auth-h4', 'GET');
+      expect(contextCalls()).toBe(2);
+    });
+
+    it('a write in another chapter leaves it held', async () => {
+      await guardOnce('auth-h5', 'GET');
+      forgetRequestContext('55555555-5555-4555-8555-555555555555');
+      await guardOnce('auth-h5', 'GET');
+      expect(contextCalls()).toBe(1);
+    });
+
+    it('a failed call is not held', async () => {
+      const rpc = supabase.rpc as unknown as jest.Mock;
+      rpc.mockImplementationOnce((name: string) => {
+        reads.push(`rpc:${name}`);
+        return Promise.resolve({
+          data: null,
+          error: { message: 'down', code: '57014' },
+        });
+      });
+      await guardOnce('auth-h6', 'GET');
+      await guardOnce('auth-h6', 'GET');
+      expect(contextCalls()).toBe(2);
+    });
   });
 });

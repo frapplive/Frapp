@@ -109,7 +109,8 @@ export function useBadgeSyncRuntime(): void {
 
   // The tray follows the same counts the badge does: once a channel reads as
   // fully read, its pushes leave Notification Center. Opening a channel marks
-  // it read and refetches these counts, so this covers reading here; the
+  // it read and zeroes its row of these counts (#7465), so this covers reading
+  // here; the
   // refetch on foreground covers a channel read on another device or the web
   // while the app was closed (`spec/behavior/notifications.md` § Notification
   // Grouping).

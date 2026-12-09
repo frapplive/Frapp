@@ -17,6 +17,7 @@ import {
   readSharedInBurst,
   readOnceShared,
 } from '../request-reads';
+import { forgetRequestContext } from '../request-context-cache';
 
 /**
  * The roles a member holds, by id, optionally re-scoped to one chapter.
@@ -153,6 +154,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(data.chapter_id);
     return data;
   }
 
@@ -177,6 +179,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       if (error.code === PG_CHECK_VIOLATION) return 'stale';
       throw new SupabaseQueryError(error);
     }
+    forgetRequestContext(chapterId);
     return data ?? [];
   }
 
@@ -186,6 +189,7 @@ export class SupabaseRoleRepository implements IRoleRepository {
       p_role_id: id,
     });
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     if (!data) return null;
     return {
       strippedMemberIds: data.stripped_member_ids ?? [],

@@ -17,6 +17,7 @@ import {
 import { chunkIds } from '#domain/utils/chunk-ids';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
+import { forgetRequestContext } from '../request-context-cache';
 
 @Injectable()
 export class SupabaseUserRepository implements IUserRepository {
@@ -195,6 +196,8 @@ export class SupabaseUserRepository implements IUserRepository {
       p_rescan_cards: rescanCards,
     });
     if (error) throw new SupabaseQueryError(error);
+    // A deleted account's held request contexts, in whichever chapters.
+    forgetRequestContext();
     const rows = data ?? [];
     return rows.length > 0 ? rows[0] : null;
   }

@@ -1,0 +1,207 @@
+import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import type { ChatMessageAction } from '#domain/entities/chat.entity';
+import {
+  CHANNEL_OPEN_PAGE_LIMIT,
+  ChatChannelOpenService,
+  visibleActions,
+} from './chat-channel-open.service';
+import type { ChatService } from './chat.service';
+import type { ChatMentionService } from './chat-mention.service';
+import type { ChatAttachmentService } from './chat-attachment.service';
+import type { ChatLinkPreviewService } from './chat-link-preview.service';
+import type { ChatBackgroundService } from './chat-background.service';
+import type { ChatBlockService } from './chat-block.service';
+import type { IChatMessageActionRepository } from '#domain/repositories/chat.repository.interface';
+
+const CHAPTER = 'chapter-1';
+const CHANNEL = 'channel-1';
+const VIEWER = 'user-viewer';
+
+function action(
+  overrides: Partial<ChatMessageAction> & Pick<ChatMessageAction, 'id'>,
+): ChatMessageAction {
+  return {
+    message_id: 'm1',
+    user_id: 'user-other',
+    action_type: 'reaction:👍',
+    payload: {},
+    created_at: '2026-12-09T00:00:00.000Z',
+    ...overrides,
+  };
+}
+
+describe('ChatChannelOpenService (#7465)', () => {
+  let chat: jest.Mocked<
+    Pick<ChatService, 'getChannel' | 'getMessages' | 'listChannelMembers'>
+  >;
+  let mentions: jest.Mocked<Pick<ChatMentionService, 'listMentionRoles'>>;
+  let attachments: jest.Mocked<
+    Pick<ChatAttachmentService, 'listAttachmentsForMessages'>
+  >;
+  let linkPreviews: jest.Mocked<Pick<ChatLinkPreviewService, 'imageUrls'>>;
+  let backgrounds: jest.Mocked<Pick<ChatBackgroundService, 'getForChannel'>>;
+  let blocks: jest.Mocked<Pick<ChatBlockService, 'listBlockedUserIds'>>;
+  let actionRepo: jest.Mocked<
+    Pick<IChatMessageActionRepository, 'findEveryActionOnMessages'>
+  >;
+  let service: ChatChannelOpenService;
+
+  beforeEach(() => {
+    chat = {
+      getChannel: jest.fn().mockResolvedValue({ id: CHANNEL, can_post: true }),
+      getMessages: jest.fn().mockResolvedValue([
+        { id: 'm1', metadata: { attachment_count: 2 }, is_deleted: false },
+        {
+          id: 'm2',
+          metadata: {},
+          is_deleted: false,
+          link_preview: { url: 'https://example.com', has_image: true },
+        },
+        {
+          id: 'm3',
+          metadata: {},
+          is_deleted: true,
+          link_preview: { url: 'https://example.com', has_image: true },
+        },
+        { id: 'm4', metadata: { attachment_count: 'x' }, is_deleted: false },
+      ]),
+      listChannelMembers: jest.fn().mockResolvedValue([{ user_id: VIEWER }]),
+    };
+    mentions = {
+      listMentionRoles: jest.fn().mockResolvedValue([
+        {
+          role_id: 'role-1',
+          kind: 'role',
+          name: 'Officers',
+          color: null,
+          mentionable: true,
+          member_ids: ['a', 'b', 'c'],
+        },
+      ]),
+    };
+    attachments = {
+      listAttachmentsForMessages: jest
+        .fn()
+        .mockResolvedValue({ m1: [{ id: 'a1' }] }),
+    };
+    linkPreviews = {
+      imageUrls: jest.fn().mockResolvedValue({ m2: 'https://signed' }),
+    };
+    backgrounds = {
+      getForChannel: jest.fn().mockResolvedValue({ background: 'plain' }),
+    };
+    blocks = {
+      listBlockedUserIds: jest.fn().mockResolvedValue(['user-blocked']),
+    };
+    actionRepo = {
+      findEveryActionOnMessages: jest
+        .fn()
+        .mockResolvedValue([
+          action({ id: 'x1' }),
+          action({ id: 'x2', user_id: 'user-blocked' }),
+          action({ id: 'x3', user_id: 'user-blocked', action_type: 'vote' }),
+        ]),
+    };
+    service = new ChatChannelOpenService(
+      chat as unknown as ChatService,
+      mentions as unknown as ChatMentionService,
+      attachments as unknown as ChatAttachmentService,
+      linkPreviews as unknown as ChatLinkPreviewService,
+      backgrounds as unknown as ChatBackgroundService,
+      blocks as unknown as ChatBlockService,
+      actionRepo as unknown as IChatMessageActionRepository,
+    );
+  });
+
+  it('answers each part from the method its own route calls', async () => {
+    const view = await service.open(CHANNEL, CHAPTER, VIEWER);
+
+    expect(chat.getChannel).toHaveBeenCalledWith(CHANNEL, CHAPTER, VIEWER);
+    expect(chat.getMessages).toHaveBeenCalledWith(CHANNEL, CHAPTER, VIEWER, {
+      limit: CHANNEL_OPEN_PAGE_LIMIT,
+    });
+    expect(chat.listChannelMembers).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+    );
+    expect(mentions.listMentionRoles).toHaveBeenCalledWith(
+      CHAPTER,
+      VIEWER,
+      CHANNEL,
+    );
+    expect(backgrounds.getForChannel).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+    );
+    expect(view.channel).toEqual({ id: CHANNEL, can_post: true });
+    expect(view.members).toEqual([{ user_id: VIEWER }]);
+    expect(view.background).toEqual({ background: 'plain' });
+    expect(view.mention_roles).toEqual([
+      expect.objectContaining({ role_id: 'role-1', name: 'Officers' }),
+    ]);
+  });
+
+  it('reads files only for messages that have some, and images only for live cards with one', async () => {
+    const view = await service.open(CHANNEL, CHAPTER, VIEWER);
+
+    expect(attachments.listAttachmentsForMessages).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+      ['m1'],
+    );
+    expect(linkPreviews.imageUrls).toHaveBeenCalledWith(
+      CHANNEL,
+      CHAPTER,
+      VIEWER,
+      ['m2'],
+    );
+    expect(view.attachments).toEqual({ m1: [{ id: 'a1' }] });
+    expect(view.link_preview_images).toEqual({ m2: 'https://signed' });
+    expect(actionRepo.findEveryActionOnMessages).toHaveBeenCalledWith([
+      'm1',
+      'm2',
+      'm3',
+      'm4',
+    ]);
+  });
+
+  it('makes no file or image read for a page with none', async () => {
+    chat.getMessages.mockResolvedValue([]);
+    const view = await service.open(CHANNEL, CHAPTER, VIEWER);
+    expect(attachments.listAttachmentsForMessages).not.toHaveBeenCalled();
+    expect(linkPreviews.imageUrls).not.toHaveBeenCalled();
+    expect(view.attachments).toEqual({});
+    expect(view.link_preview_images).toEqual({});
+  });
+
+  it("leaves out a blocked member's reactions and keeps their votes, as the table's read policy does", async () => {
+    const view = await service.open(CHANNEL, CHAPTER, VIEWER);
+    expect(view.actions.map((row) => row.id)).toEqual(['x1', 'x3']);
+  });
+
+  it.each([
+    ['a 403 for a channel the caller cannot read', new ForbiddenException()],
+    ['a 404 for a channel outside the chapter', new NotFoundException()],
+  ])('answers %s before reading anything else', async (_name, refusal) => {
+    chat.getChannel.mockRejectedValue(refusal);
+    await expect(service.open(CHANNEL, CHAPTER, VIEWER)).rejects.toBe(refusal);
+    expect(chat.getMessages).not.toHaveBeenCalled();
+    expect(chat.listChannelMembers).not.toHaveBeenCalled();
+    expect(mentions.listMentionRoles).not.toHaveBeenCalled();
+    expect(backgrounds.getForChannel).not.toHaveBeenCalled();
+    expect(actionRepo.findEveryActionOnMessages).not.toHaveBeenCalled();
+  });
+});
+
+describe('visibleActions', () => {
+  it('keeps everything when the viewer blocked nobody', () => {
+    const rows = [
+      action({ id: 'a' }),
+      action({ id: 'b', action_type: 'vote' }),
+    ];
+    expect(visibleActions(rows, [])).toEqual(rows);
+  });
+});

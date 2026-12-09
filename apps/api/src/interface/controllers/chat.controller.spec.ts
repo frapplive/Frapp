@@ -12,6 +12,7 @@ import { ChatNotificationPreferenceService } from '../../application/services/ch
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
 import { ChatFindTimeService } from '../../application/services/chat-find-time.service';
+import { ChatChannelOpenService } from '../../application/services/chat-channel-open.service';
 import type { MaskedChatMessage } from '../../application/services/chat-block-mask';
 import { RbacService } from '../../application/services/rbac.service';
 import { ChatMentionService } from '../../application/services/chat-mention.service';
@@ -115,6 +116,7 @@ describe('ChatController', () => {
         { provide: GifService, useValue: gifs },
         { provide: ChatLinkPreviewService, useValue: {} },
         { provide: ChatFindTimeService, useValue: findTimes },
+        { provide: ChatChannelOpenService, useValue: { open: jest.fn() } },
       ],
     }).compile();
 

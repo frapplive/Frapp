@@ -3651,6 +3651,52 @@
         ]
       }
     },
+    "/v1/channels/{id}/open": {
+      "get": {
+        "operationId": "ChatController_openChannel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelOpenDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/messages/attachments": {
       "get": {
         "operationId": "ChatController_listMessagesAttachments_v1",
@@ -32569,6 +32615,158 @@
           "sender_blocked"
         ]
       },
+      "ChannelOpenActionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_type": {
+            "type": "string",
+            "description": "One of the types `ChatMessageActionDto.action_type` names."
+          },
+          "payload": {
+            "type": "object",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "user_id",
+          "action_type",
+          "payload",
+          "created_at"
+        ]
+      },
+      "ChatBackgroundResponseDto": {
+        "type": "object",
+        "properties": {
+          "background": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "gold-glow",
+              "midnight",
+              "game-day",
+              "letters",
+              "holiday",
+              "photo"
+            ],
+            "description": "What to draw behind the messages column."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "chapter",
+              "none"
+            ],
+            "description": "Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain)."
+          },
+          "photo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain)."
+          },
+          "holiday_season": {
+            "type": "boolean",
+            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key."
+          }
+        },
+        "required": [
+          "background",
+          "source",
+          "photo_url",
+          "holiday_season"
+        ]
+      },
+      "ChannelOpenDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "object",
+            "description": "As `GET /v1/channels/{id}`: the channel, with `can_post`."
+          },
+          "messages": {
+            "description": "As `GET /v1/channels/{id}/messages?limit=50`: the newest page, masked for the caller’s blocks.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageDto"
+            }
+          },
+          "actions": {
+            "description": "Every reaction and card action on those messages, less reactions from members the caller blocked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelOpenActionDto"
+            }
+          },
+          "attachments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "description": "As `GET /v1/channels/{id}/messages/attachments` for every message on the page with `metadata.attachment_count`."
+          },
+          "link_preview_images": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "As `GET /v1/channels/{id}/messages/link-preview-images` for every message whose card has an image."
+          },
+          "members": {
+            "description": "As `GET /v1/channels/{id}/members`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelMemberDto"
+            }
+          },
+          "mention_roles": {
+            "description": "As `GET /v1/channels/mention-roles?channel_id={id}`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MentionRoleDto"
+            }
+          },
+          "background": {
+            "description": "As `GET /v1/chat-backgrounds/channels/{id}`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatBackgroundResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "messages",
+          "actions",
+          "attachments",
+          "link_preview_images",
+          "members",
+          "mention_roles",
+          "background"
+        ]
+      },
       "MessageAttachmentDto": {
         "type": "object",
         "properties": {
@@ -34134,48 +34332,6 @@
           "last_reply_at",
           "reply_count",
           "root"
-        ]
-      },
-      "ChatBackgroundResponseDto": {
-        "type": "object",
-        "properties": {
-          "background": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "gold-glow",
-              "midnight",
-              "game-day",
-              "letters",
-              "holiday",
-              "photo"
-            ],
-            "description": "What to draw behind the messages column."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "channel",
-              "chapter",
-              "none"
-            ],
-            "description": "Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain)."
-          },
-          "photo_url": {
-            "type": "string",
-            "nullable": true,
-            "description": "A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain)."
-          },
-          "holiday_season": {
-            "type": "boolean",
-            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key."
-          }
-        },
-        "required": [
-          "background",
-          "source",
-          "photo_url",
-          "holiday_season"
         ]
       },
       "SetChannelBackgroundDto": {

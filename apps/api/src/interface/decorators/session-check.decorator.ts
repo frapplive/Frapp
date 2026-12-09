@@ -11,8 +11,9 @@ export const VERIFY_SESSION_LOCALLY_KEY = 'verify_session_locally';
  * - this handler carries the marker (a method decorator only: a class-level
  *   marker would silently opt in every `GET` added to the controller later);
  * - the request is a `GET` or `HEAD`, so a write always checks its session;
- * - `ChapterGuard` runs on the route, which re-reads the caller's `users` row
- *   (refusing a deleted one) and membership on every request;
+ * - `ChapterGuard` runs on the route, which reads the caller's `users` row
+ *   (refusing a deleted one) and membership for every request, from a copy
+ *   at most `REQUEST_CONTEXT_HOLD_MS` (5 s) old on a read (#7465);
  * - the throttler verified the token's signature first, so an unknown signing
  *   key never reaches the JWKS fetch from here.
  *
