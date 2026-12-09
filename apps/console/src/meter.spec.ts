@@ -117,6 +117,7 @@ describe("when an account is full, by its own meter (#7467)", () => {
     const at = (minutes: number) => new Date(NOW.getTime() + minutes * 60_000);
     // An old row from before the window is dropped by the next round.
     await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, $2, $3, 1, 1)", [SHAWN.githubId, SHAWN.label, new Date(NOW.getTime() - (HISTORY_DAYS + 1) * 86_400_000)]);
+    await db.query("insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) values ($1, 'Gone', $2, 1, 1)", [SHAWN.githubId, new Date(NOW.getTime() - (HISTORY_DAYS + 1) * 86_400_000)]);
     await readMeters(db, fakeCli(meters), [SHAWN], at(0));
     await readMeters(db, fakeCli(meters), [SHAWN], at(1));
     meters.set(SHAWN.label, [limit("session", 40, SESSION_RESET), limit("weekly_all", 31.6, WEEK_RESET)]);
@@ -125,9 +126,11 @@ describe("when an account is full, by its own meter (#7467)", () => {
     await readMeters(db, fakeCli(meters), [SHAWN], at(3 + HISTORY_EVERY_MS / 60_000));
     expect((await meterHistory(db, SHAWN, at(60))).map((one) => [one.at.toISOString(), one.session, one.weekly])).toEqual([
       [at(0).toISOString(), 5, 20],
-      [at(2).toISOString(), 40, 32],
-      [at(3 + HISTORY_EVERY_MS / 60_000).toISOString(), 40, 32],
+      [at(2).toISOString(), 40, 31],
+      [at(3 + HISTORY_EVERY_MS / 60_000).toISOString(), 40, 31],
     ]);
+    // Down, never up, like the bars; and an account that no longer reads loses its old rows too.
+    expect((await db.query("select 1 from console.account_meter_readings where label = 'Gone'")).rows).toEqual([]);
   });
 
   it("calls an account out only at 100%, not at its stop line (#7467)", () => {

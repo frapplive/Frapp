@@ -8,7 +8,7 @@
  * "Out of usage" is what an agent reported with `limit_hit`, what a person
  * entered, or, for an account signed in to the machine's Claude CLI, its own
  * usage meter reading near full (meter.ts); "Not picking up" is a start that
- * went untaken (starts.ts `silentSince`). The source line says which.
+ * went untaken (starts.ts `silentSince`). The row's hover says which.
  */
 
 import type { Db } from "./db.js";
@@ -64,10 +64,14 @@ export function agoWords(then: Date, now: Date): string {
   return hours < 48 ? `${hours} h ago` : `${Math.floor(hours / 24)} days ago`;
 }
 
-/** A model id as people say it (#7129): "claude-opus-5-5" is "Opus 5.5"; anything else is shown as sent. */
+/**
+ * A model id as people say it (#7129): "claude-opus-5-5" is "Opus 5.5", "claude-sonnet-4-20250514" is "Sonnet 4";
+ * a dated id and a "[1m]" tail read the same. Anything else is shown as sent.
+ */
 export function modelWords(model: string): string {
-  const named = /^claude-([a-z]+)-(\d+)-(\d+)(?:-\d{8})?$/.exec(model);
-  return named ? `${named[1]!.charAt(0).toUpperCase()}${named[1]!.slice(1)} ${named[2]}.${named[3]}` : model;
+  const named = /^claude-([a-z]+)-(\d+)(?:-(\d{1,2}))?(?:-\d{8})?(?:\[\w+\])?$/.exec(model);
+  if (!named) return model;
+  return `${named[1]!.charAt(0).toUpperCase()}${named[1]!.slice(1)} ${named[2]}${named[3] === undefined ? "" : `.${named[3]}`}`;
 }
 
 /**
@@ -203,9 +207,13 @@ export interface AccountFacts {
 /** How far back an agent's word on its model counts for its account's row. */
 export const MODEL_DAYS = 3;
 
-/** The facts the tab adds to starting's own read, in one query: each account's limit report, its lost starts this week and its last meter reading, and the meter's stop lines. */
+/**
+ * The facts the tab adds to starting's own read, in two queries read side by side: each account's limit report, its
+ * lost starts this week, its last meter reading and the meter's stop lines in one; the model its agents said in the other.
+ */
 export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
-  const { rows } = await db.query<{ kind: "l" | "s" | "m" | "c"; github_id: string | number; label: string; hit_at: Date | null; by: string | null; by_agent: boolean | null; lost: string | number | null; limits: unknown }>(
+  const [{ rows }, { rows: said }] = await Promise.all([
+    db.query<{ kind: "l" | "s" | "m" | "c"; github_id: string | number; label: string; hit_at: Date | null; by: string | null; by_agent: boolean | null; lost: string | number | null; limits: unknown }>(
     "select 'l' as kind, github_id, label, hit_at, set_by_login as by, by_agent, null::bigint as lost, null::jsonb as limits from console.account_limits " +
       "union all " +
       "select 's', account_github_id, account_label, null, null, null, count(*), null from console.agent_starts where reason = $1 and created_at > $2 group by account_github_id, account_label " +
@@ -214,7 +222,14 @@ export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
       "union all " +
       "select 'c', 0, key, null, null, null, null, value from console.settings where key = $3",
     [NEVER_PICKED_UP, new Date(now.getTime() - LOST_DAYS * 86_400_000), METER_STOPS_KEY],
-  );
+    ),
+    // The newest model an agent of each account said, within MODEL_DAYS (#7129).
+    db.query<{ github_id: string | number; label: string; model: string }>(
+      "select distinct on (k.github_id, k.label) k.github_id, k.label, g.model from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
+        "where g.model is not null and g.checked_in_at > $1 order by k.github_id, k.label, g.checked_in_at desc",
+      [new Date(now.getTime() - MODEL_DAYS * 86_400_000)],
+    ),
+  ]);
   const limits = new Map<string, LimitSaid>();
   const lost = new Map<string, number>();
   const meters = new Map<string, MeterSaid>();
@@ -226,12 +241,6 @@ export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
     if (row.kind === "s") lost.set(key, Number(row.lost));
     if (row.kind === "m" && row.hit_at) meters.set(key, { readAt: new Date(row.hit_at), limits: Array.isArray(row.limits) ? (row.limits as MeterLimit[]) : [] });
   }
-  // The newest model an agent of each account said, within MODEL_DAYS (#7129).
-  const { rows: said } = await db.query<{ github_id: string | number; label: string; model: string }>(
-    "select distinct on (k.github_id, k.label) k.github_id, k.label, g.model from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
-      "where g.model is not null and g.checked_in_at > $1 order by k.github_id, k.label, g.checked_in_at desc",
-    [new Date(now.getTime() - MODEL_DAYS * 86_400_000)],
-  );
   const models = new Map(said.map((row) => [`${Number(row.github_id)}\n${row.label}`, modelWords(row.model)]));
   return { limits, lost, meters, stops, models };
 }

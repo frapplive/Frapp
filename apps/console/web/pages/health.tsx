@@ -280,7 +280,7 @@ function MeterCell({ window: one, readAt, now }: { window: MeterWindow; readAt: 
   const level = used === null ? "" : used >= 100 ? " full" : used >= one.stop ? " hot" : "";
   const old = readAt !== null && now - Date.parse(readAt) > AGE_SHOWN_MS;
   const under = used === null ? "\u00a0" : old && readAt ? `read ${agoWords(readAt, now)}` : one.resetsAt ? `resets ${resetWords(one.resetsAt, now)}` : one.running ? "\u00a0" : "not running";
-  const said = used === null ? `${one.name}: no reading` : `${one.name}: ${used}% used, ${under}; new starts stop at ${one.stop}%`;
+  const said = used === null ? `${one.name}: no reading` : `${one.name}: ${used}% used${under.trim() ? `, ${under}` : ""}; new starts stop at ${one.stop}%`;
   return (
     <span className={`amw${used === null ? " none" : ""}${old ? " old" : ""}`} title={said}>
       <b className="amp">{used === null ? "–" : `${used}%`}</b>

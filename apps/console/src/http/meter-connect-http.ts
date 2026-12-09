@@ -47,8 +47,9 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       if (url.pathname === USAGE_HISTORY_PATH && request.method === "GET") {
         const label = url.searchParams.get("label") ?? "";
-        const person = Number(url.searchParams.get("person"));
-        const account = (await host.accounts()).find((one) => one.githubId === person && one.label === label);
+        // The row's person is its GitHub login (health.ts `agentsData`), which is what the page sends.
+        const person = url.searchParams.get("person") ?? "";
+        const account = (await host.accounts()).find((one) => one.login === person && one.label === label);
         if (!account) {
           host.json(response, 404, { problem: "No such connected Claude account." });
           return true;
@@ -101,6 +102,8 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
         } else if (step === "disconnect") {
           await host.cli.forget(account);
           await host.db.query("delete from console.account_meters where github_id = $1 and label = $2", [account.githubId, account.label]);
+          // Its history goes too: a sign-in as another Claude account under the same label starts a chart of its own.
+          await host.db.query("delete from console.account_meter_readings where github_id = $1 and label = $2", [account.githubId, account.label]);
           await audit(host.db, "claude_signed_out", who, { account: account.label });
           host.changed();
           host.json(response, 200, { done: true });

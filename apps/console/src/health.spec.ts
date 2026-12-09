@@ -108,6 +108,8 @@ describe("Health › Agents", () => {
     expect(modelWords("claude-opus-5-5")).toBe("Opus 5.5");
     expect(modelWords("claude-fable-5-2")).toBe("Fable 5.2");
     expect(modelWords("something-else")).toBe("something-else");
+    expect(modelWords("claude-sonnet-4-20250514")).toBe("Sonnet 4");
+    expect(modelWords("claude-sonnet-4-5-20250929[1m]")).toBe("Sonnet 4.5");
   });
 });
 

@@ -447,7 +447,7 @@ export async function sessionFor(db: Db, caller: Caller, id: string | undefined,
 export const NOTE_MOST = 200;
 /** The longest model name a check-in keeps, and its shape (#7129): "claude-opus-5-5". */
 export const MODEL_MOST = 80;
-export const MODEL_SHAPE = /^[A-Za-z0-9][\w.\-:@ ]{0,79}$/;
+export const MODEL_SHAPE = /^[A-Za-z0-9][\w.\-:@ [\]]{0,79}$/;
 
 export interface CheckIn {
   issue: number | null;

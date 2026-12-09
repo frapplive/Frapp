@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MCP_PATH } from "./agent-door.js";
+import { MCP_PATH, MODEL_SHAPE } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { cleanConnectors, gapSentence, keyOf, openGaps, readKnown, recordReach, reportGap, startWarnings, warningLines, warningSentence } from "./gaps.js";
 import { storeItems } from "./github-copy.js";
@@ -414,6 +414,8 @@ describe("check_in's model (#7129)", () => {
     const { db } = await console_();
     const agent = await session(await account(db, "Account A"));
     expect((await call(agent, "check_in", { issue: 11, state: "starting", model: "rm -rf /; echo" })).isError).toBe(true);
+    // A 1M-context session names its model with a "[1m]" tail: a name, not a reason to refuse the check-in.
+    expect(MODEL_SHAPE.test("claude-sonnet-4-5-20250929[1m]")).toBe(true);
     expect((await call(agent, "check_in", { issue: 11, state: "starting", model: "claude-opus-5-5" })).value).toMatchObject({ checked_in: true });
     // A later check-in that leaves it out keeps it.
     await call(agent, "check_in", { issue: 11, state: "working" });

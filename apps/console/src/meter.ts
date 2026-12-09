@@ -66,7 +66,8 @@ export interface MeterRead {
   weekly?: number;
 }
 
-const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.round(limits.find((one) => one.kind === kind)?.percent ?? 0);
+// Down, never up, like the rows' bars: 94.6% is under a 95% stop line in both.
+const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.floor(limits.find((one) => one.kind === kind)?.percent ?? 0);
 
 /** A reading is kept in the usage history when a percent moved, and at least this often when none did. */
 export const HISTORY_EVERY_MS = 30 * 60_000;
@@ -88,7 +89,8 @@ async function keepReading(db: Db, account: { githubId: number; label: string },
       "where l.session_percent = $4 and l.weekly_percent = $5 and l.read_at > $6) on conflict do nothing",
     [account.githubId, account.label, now, session, weekly, new Date(now.getTime() - HISTORY_EVERY_MS)],
   );
-  await db.query("delete from console.account_meter_readings where github_id = $1 and label = $2 and read_at < $3", [account.githubId, account.label, new Date(now.getTime() - HISTORY_DAYS * 86_400_000)]);
+  // Every account's, so one that stopped reading loses its old readings too.
+  await db.query("delete from console.account_meter_readings where read_at < $1", [new Date(now.getTime() - HISTORY_DAYS * 86_400_000)]);
 }
 
 /** An account's usage history, oldest first: what the rows' Usage dialog draws. */

@@ -266,9 +266,9 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
       meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
     });
     // Its usage history has the reading, for anyone who can read the tab; an account that is not connected has none.
-    const history = (await (await other.get(`${USAGE_HISTORY_PATH}?label=Admin&person=${OWNER.id}`)).json()) as UsageHistory;
+    const history = (await (await other.get(`${USAGE_HISTORY_PATH}?label=Admin&person=${OWNER.login}`)).json()) as UsageHistory;
     expect(history).toMatchObject({ label: "Admin", points: [{ session: 8, weekly: 93 }], stops: { session: 85, weekly: 95 } });
-    expect((await other.get(`${USAGE_HISTORY_PATH}?label=Nobody&person=${OWNER.id}`)).status).toBe(404);
+    expect((await other.get(`${USAGE_HISTORY_PATH}?label=Nobody&person=${OWNER.login}`)).status).toBe(404);
     // Test now is its own person's, and the console says why it could not start one (no start address here).
     expect((await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "test", label: "Admin" })).status).toBe(404);
     const tested = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "test", label: "Admin" });
@@ -279,6 +279,8 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
     expect(await gone.json()).toEqual({ done: true });
     expect(await row(owner, "Admin")).toMatchObject({ menu: { connect: true }, meter: { state: "none" } });
+    // Its history goes with it, so a sign-in as another Claude account under the same label starts a chart of its own.
+    expect((await running!.db.query("select 1 from console.account_meter_readings where label = 'Admin'")).rows).toEqual([]);
     await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
   });
 
