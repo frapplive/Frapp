@@ -4,9 +4,9 @@ description: >
   Verify a change against the deployed staging environment — the live web dashboard, landing
   site, API, and hosted Supabase — instead of only the local stack. Use when a claim needs the
   real deployment to settle it: live Realtime/Presence, RLS as GoTrue actually enforces it,
-  a staging-only regression, or "is staging actually serving the new build". Staging web and
-  landing custom domains are Vercel Authentication-gated (#1951), so they are not a walkthrough
-  target yet. Also read it before pointing Playwright, `curl`, or a Supabase client at any
+  a staging-only regression, or "is staging actually serving the new build". The staging landing
+  custom domain is Vercel Authentication-gated (#1951), so it is not a walkthrough target yet;
+  staging web no longer is (checked 2026-12-09). Also read it before pointing Playwright, `curl`, or a Supabase client at any
   `frapp.live` or `supabase.co` host from a sandbox.
 ---
 
@@ -57,7 +57,7 @@ With `probe_ok: true`, read each host's `status`:
 
 | Manifest `status` | Meaning | Do |
 | ----------------- | ------- | -- |
-| `reachable` | The host answered with some HTTP code. The socket works, but the app may not have loaded. On staging web/landing, a 302 is usually [Vercel Authentication](#vercel-authentication). | Go on to the next gate. Don't claim the UI loaded. |
+| `reachable` | The host answered with some HTTP code. The socket works, but the app may not have loaded. On staging landing, a 302 is usually [Vercel Authentication](#vercel-authentication); on staging web, a 307 to `/sign-in` is the app's own redirect. | Go on to the next gate. Don't claim the UI loaded. |
 | `blocked` | The connection was refused (curl exit 56, 35, or 7). A host that's down looks the same as a policy denial. | Stop and report the host as not reachable. |
 | `timeout` / `no_dns` / `unknown` | The probe couldn't tell. | Don't proceed, and don't report a block. Re-run the probe. If it's still inconclusive, say so in those words. |
 
@@ -109,14 +109,16 @@ the owner.
 
 ## Authentication
 
-Egress only proves the socket works. Staging web and landing have two more gates. First, Vercel
-Authentication sits in front of the hostname. Second, the app's own Supabase auth runs inside it.
+Egress only proves the socket works. Staging landing has two more gates, staging web one. First, Vercel
+Authentication sits in front of the landing hostname. Second, the app's own Supabase auth runs inside it.
 `api-staging.frapp.live` is on Cloud Run behind a Google load balancer, so the Vercel gate doesn't apply to it.
 
 ### Vercel Authentication
 
-Unauthenticated requests to `https://app.staging.frapp.live` and `https://staging.frapp.live`
-return a 302 to `https://vercel.com/sso-api` (`Login – Vercel`), not the Frapp page. That redirect
+Unauthenticated requests to `https://staging.frapp.live` return a 302 to `https://vercel.com/sso-api`
+(`Login – Vercel`), not the Frapp page. (Corrected 2026-12-09, #7464: `https://app.staging.frapp.live`
+no longer does. Its `/` answers a 307 to `/sign-in`, and `/sign-in` serves Frapp's own page, which
+is #1951's test below passing for staging web.) That redirect
 is Vercel Authentication. It isn't Password Protection and it isn't a Frapp 401.
 
 Both projects store `ssoProtection.deploymentType = all_except_custom_domains`. On this Hobby plan,
@@ -141,6 +143,9 @@ of `Login – Vercel`. Until then, these are all `blocked`, never passed:
 - a correlated web+API walkthrough,
 - a Playwright run against `https://app.staging.frapp.live`,
 - a screenshot of "the deployed UI".
+
+On 2026-12-09 that check passed for staging web (`<title>Frapp</title>`), while staging landing
+still redirects to Vercel's sign-in. Run it again before relying on either; landing stays `blocked`.
 
 A preflight result of `reachable` with `http_code: 302` is this redirect.
 

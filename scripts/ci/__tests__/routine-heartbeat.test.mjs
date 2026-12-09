@@ -193,6 +193,19 @@ describe("parseRecords", () => {
     }
   });
 
+  it("counts the routines' account by login, whatever association the reader sees", () => {
+    const comment = {
+      ...record("beta-watch", "done", NOW, { author: "CONTRIBUTOR" }),
+      user: { login: "pdcarlson" },
+    };
+    assert.equal(parseRecords([comment]).length, 1);
+    const stranger = {
+      ...record("beta-watch", "done", NOW, { author: "CONTRIBUTOR" }),
+      user: { login: "someone-else" },
+    };
+    assert.deepEqual(parseRecords([stranger]), []);
+  });
+
   it("ignores comments from anyone else, since the repo is public", () => {
     for (const author of ["NONE", "CONTRIBUTOR", "COLLABORATOR", null]) {
       assert.deepEqual(

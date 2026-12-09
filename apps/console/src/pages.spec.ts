@@ -193,9 +193,9 @@ describe("Health › Speed's read", () => {
     await storeSummary(running.db, "api", "production", "24h", [{ route: "GET /production-only", calls: 3, p50Ms: 1_200, p95Ms: 2_000, failed: 0 }], NOON);
     const read = async (query: string) => (await (await browser.get(`/health/speed.json?${query}`)).json()) as SpeedData;
     const production = await read("source=api&env=production");
-    expect(production.bars.map((bar) => [bar.label, bar.bad])).toEqual([["GET /production-only", true]]);
+    expect(production.routes.bars.map((bar) => [bar.label, bar.bad])).toEqual([["GET /production-only", true]]);
     expect(production.envs?.find((env) => env.on)?.label).toBe("Production");
-    expect((await read("source=api&env=staging")).bars.map((bar) => bar.label)).toEqual(["GET /staging-only"]);
+    expect((await read("source=api&env=staging")).routes.bars.map((bar) => bar.label)).toEqual(["GET /staging-only"]);
     // The console's own pages, whatever environment is asked for.
     expect((await read("source=console&env=production")).envs).toBeNull();
   });

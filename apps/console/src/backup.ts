@@ -99,7 +99,7 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "speed_reads",
   // Saved state (item-now.ts): worked out again in full when the console boots.
   "item_now",
-  // Each account's last usage meter reading (meter.ts): read again within five minutes, and trusted only while fresh.
+  // Each account's last usage meter reading (meter.ts): read again within a minute, and trusted only while fresh.
   "account_meters",
 ]);
 const FORMAT = 1;

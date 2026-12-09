@@ -143,11 +143,14 @@ export function DeleteResourceDialog({
   target,
   onClose,
   onDeletedPlace,
+  onDeletedFile,
 }: {
   target: ResourceTarget | null;
   onClose: () => void;
   /** A folder went: the page steps out of it if it stood there. */
   onDeletedPlace: (place: ResourcesPlace) => void;
+  /** A file went: the viewer steps back to its folder if it had it open. */
+  onDeletedFile?: (doc: ResourceDocumentRow) => void;
 }) {
   const deleteFile = useDeleteDocument();
   const deleteFolder = useDeleteDocumentFolder();
@@ -158,10 +161,12 @@ export function DeleteResourceDialog({
     const failed = (failure: unknown) =>
       toast({ line: toastLine(RESOURCES_WORDS.cantDelete, errorCopy(failure)) });
     if (target.type === "file") {
-      deleteFile.mutate(target.doc.id, {
+      const doc = target.doc;
+      deleteFile.mutate(doc.id, {
         onSuccess: () => {
           toast({ line: RESOURCES_WORDS.deleted });
           onClose();
+          onDeletedFile?.(doc);
         },
         onError: failed,
       });

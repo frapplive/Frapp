@@ -9,9 +9,9 @@ const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, in
 
 const choices = (on: string, all: [string, string][]) => all.map(([label, href]) => ({ label, href, on: label === on }));
 const SOURCES: [string, string][] = [
-  ["Console pages", "/health/speed"],
+  ["Web", "/health/speed"],
   ["API", "/health/speed?source=api"],
-  ["Web", "/health/speed?source=web"],
+  ["Console pages", "/health/speed?source=console"],
 ];
 
 const CONSOLE_SPEED: SpeedData = {
@@ -23,11 +23,17 @@ const CONSOLE_SPEED: SpeedData = {
   ],
   goalMs: 300,
   goal: "Goal 300 ms",
-  bars: [
-    { key: "/issues/:n", label: "/issues/:n", ms: 1_300, said: "1,300 ms", bad: true, tip: "worst 1,400 ms · 12 reads a load · 2 loads" },
-    { key: "/health.json", label: "/health.json", ms: 80, said: "80 ms", bad: false, tip: "worst 80 ms · 1 read a load · 1 load" },
-  ],
-  line: { title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }] },
+  members: null,
+  routes: {
+    title: "Median time, slowest first",
+    note: null,
+    legend: null,
+    bars: [
+      { key: "/issues/:n", label: "/issues/:n", ms: 1_300, said: "1,300 ms", bad: true, tip: "worst 1,400 ms · 12 reads a load · 2 loads", slowMs: null },
+      { key: "/health.json", label: "/health.json", ms: 80, said: "80 ms", bad: false, tip: "worst 80 ms · 1 read a load · 1 load", slowMs: null },
+    ],
+  },
+  line: { title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }], note: null },
   empty: null,
   emptyAction: null,
 };
@@ -40,15 +46,17 @@ const API_SPEED: SpeedData = {
     ["Production", "/health/speed?source=api&env=production"],
   ]),
   stats: [],
-  bars: [],
-  line: { title: "API median in Production, last 24 hours", points: [] },
+  members: { title: "What members wait for in Production, last 24 hours", note: "Page load: …", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not reading: SENTRY_API_TOKEN not stored." },
+  routes: { title: "Server time by route, last 24 hours", note: "Server time: …", legend: ["Median", "Slowest 5%"], bars: [] },
+  line: { title: "API server time median, every 3 hours, 3-hour spans with 10+ calls, Production, last 24 hours", points: [], note: null },
   empty: "Not reading: SENTRY_API_TOKEN not stored.",
 };
 
 const WEB_SPEED: SpeedData = {
   ...API_SPEED,
   sources: choices("Web", SOURCES),
-  line: { title: "Web median in Staging, last 24 hours", points: [] },
+  members: { title: "What members wait for in Staging, last 24 hours", note: "Page load: from opening the web app until the page is drawn.", legend: ["Median", "Slowest 5%"], bars: [], empty: "Not read yet." },
+  line: { title: "Web server first byte median, hourly, hours with 10+ calls, Staging, last 24 hours", points: [], note: null },
   empty: "Not reading: VERCEL_READ_TOKEN not stored.",
   emptyAction: { label: "Connect Vercel", href: "/health/connect?provider=vercel&step=1", outside: false },
 };
@@ -107,7 +115,7 @@ afterEach(() => {
 
 describe("Health › Speed", () => {
   it("draws the console's pages as bars against the goal, then the median over time, with the round trip and loop delay above, and no rows of words", async () => {
-    opened("/health/speed");
+    opened("/health/speed?source=console");
     expect(await screen.findByRole("img", { name: "/issues/:n: 1,300 ms, worst 1,400 ms · 12 reads a load · 2 loads" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Median time, slowest first" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Median page time over the console's last 500 loads" })).toBeTruthy();
@@ -118,7 +126,8 @@ describe("Health › Speed", () => {
     expect(within(screen.getByRole("navigation", { name: "Health views" })).getByRole("link", { name: "Speed" }).getAttribute("aria-current")).toBe("page");
     expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Console pages" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("navigation", { name: "Environment" })).toBeNull();
-    expect(document.title).toBe("Speed · Health · Frapp Console");
+    // The title is set in an effect, after the bars are drawn: wait for it rather than read it in the same tick.
+    await waitFor(() => expect(document.title).toBe("Speed · Health · Frapp Console"));
   });
 
   it("reads another source and environment from the address, and says why it has nothing", async () => {
@@ -128,9 +137,79 @@ describe("Health › Speed", () => {
     const envs = screen.getByRole("navigation", { name: "Environment" });
     expect(within(envs).getByRole("link", { name: "Production" }).getAttribute("aria-current")).toBe("page");
     expect(within(envs).getByRole("link", { name: "Staging" }).getAttribute("href")).toBe("/health/speed?source=api");
-    // No bars and no points: neither chart is drawn.
-    expect(screen.queryByRole("group", { name: "Median time, slowest first" })).toBeNull();
+    // No bars and no points: no chart is drawn, and the members' why, the same as the source's, is said once.
+    expect(screen.getAllByText("Not reading: SENTRY_API_TOKEN not stored.")).toHaveLength(1);
+    expect(screen.queryByRole("group", { name: "Server time by route, last 24 hours" })).toBeNull();
     expect(screen.queryByRole("group", { name: /last 24 hours/ })).toBeNull();
+  });
+
+  it("leads the app's sources with what members wait for, median and slowest 5% both drawn, then the routes' bars, then a line that names its bucket and floor", async () => {
+    const WAIT = (key: string, label: string, ms: number, slow: number, tip: string) => ({ key, label, ms, said: `${ms / 1_000} s · ${slow / 1_000} s`, bad: true, tip, slowMs: slow });
+    opened("/health/speed?source=web&env=production", {
+      "/health/speed.json?source=web&env=production": {
+        ...WEB_SPEED,
+        envs: choices("Production", [
+          ["Staging", "/health/speed?source=web"],
+          ["Production", "/health/speed?source=web&env=production"],
+        ]),
+        members: {
+          title: "What members wait for in Production, last 24 hours",
+          note: "Page load: from opening the web app until the page is drawn.",
+          legend: ["Median", "Slowest 5%"],
+          bars: [WAIT("members-web/pageload", "Web page load", 3_800, 7_400, "40 timed in 24 hours"), WAIT("members-mobile/ui.load", "Phone app open (7 days)", 1_300, 4_600, "60 timed in 7 days")],
+          empty: null,
+        },
+        routes: {
+          title: "Server first byte by route, last 24 hours",
+          note: "Server first byte: how long the web server took to start answering. A member's page still has to load after it.",
+          legend: ["Median", "Slowest 5%"],
+          bars: [{ key: "/", label: "/", ms: 815, said: "815 ms · 1.9 s", bad: false, tip: "120 calls in 24 hours · 68% cold starts", slowMs: 1_900 }],
+        },
+        line: {
+          title: "Web server first byte median, every 5 minutes, 5-minute windows with 10+ calls, Production, last 24 hours",
+          points: [
+            { label: "9:00 AM", ms: 120 },
+            { label: "9:05 AM", ms: 140 },
+          ],
+          note: null,
+        },
+        empty: null,
+        emptyAction: null,
+      } satisfies SpeedData,
+    });
+    const members = await screen.findByRole("region", { name: "What members wait for in Production, last 24 hours" });
+    const routes = screen.getByRole("region", { name: "Server first byte by route, last 24 hours" });
+    const line = screen.getByRole("region", { name: /^Web server first byte median, every 5 minutes/ });
+    // Members first, then the routes, then the line.
+    expect(members.compareDocumentPosition(routes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(routes.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(members).getByText("Page load: from opening the web app until the page is drawn.")).toBeTruthy();
+    expect(within(members).getByRole("img", { name: "Web page load: 3.8 s · 7.4 s, 40 timed in 24 hours" })).toBeTruthy();
+    expect(within(members).getByRole("img", { name: "Phone app open (7 days): 1.3 s · 4.6 s, 60 timed in 7 days" })).toBeTruthy();
+    // The key names both bars, and each bar draws its slowest 5% behind the median.
+    expect(within(within(members).getByRole("group", { name: "Key" })).getByText("Slowest 5%")).toBeTruthy();
+    expect(members.querySelectorAll("rect.br.slow")).toHaveLength(2);
+    expect(within(routes).getByText(/^Server first byte: how long/)).toBeTruthy();
+    expect(within(routes).getByRole("img", { name: "/: 815 ms · 1.9 s, 120 calls in 24 hours · 68% cold starts" })).toBeTruthy();
+    expect(routes.querySelectorAll("rect.br.slow")).toHaveLength(1);
+  });
+
+  it("says why there is no line when too few windows had enough calls", async () => {
+    opened("/health/speed?source=web", {
+      "/health/speed.json?source=web&env=staging": {
+        ...WEB_SPEED,
+        line: { ...WEB_SPEED.line, note: "No line: fewer than two 3-hour spans in the last 24 hours had 10 calls or more." },
+      } satisfies SpeedData,
+    });
+    expect(await screen.findByText("No line: fewer than two 3-hour spans in the last 24 hours had 10 calls or more.")).toBeTruthy();
+    expect(screen.getByText("Not read yet.")).toBeTruthy();
+  });
+
+  it("opens on the web's members' waits in staging when the address names no source (#7464)", async () => {
+    const asked = opened("/health/speed");
+    expect(await screen.findByRole("region", { name: "What members wait for in Staging, last 24 hours" })).toBeTruthy();
+    expect(asked).toContain("/health/speed.json?source=web&env=staging");
+    expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Web" }).getAttribute("aria-current")).toBe("page");
   });
 
   it("offers the owner Connect Vercel under the empty state, opening the dialog at step 1", async () => {
@@ -141,7 +220,7 @@ describe("Health › Speed", () => {
   });
 
   it("moves between sources in the app, each switch changing the read's address", async () => {
-    const asked = opened("/health/speed");
+    const asked = opened("/health/speed?source=console");
     const api = await within(await screen.findByRole("navigation", { name: "Source" })).findByRole("link", { name: "API" });
     expect(api.getAttribute("href")).toBe("/health/speed?source=api");
     fireEvent.click(api);

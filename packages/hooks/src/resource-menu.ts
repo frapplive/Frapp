@@ -81,7 +81,12 @@ export type ResourceMenuFolder = {
   my_can_add: boolean;
 };
 
-const LABELS: Record<ResourceMenuAction, string> = {
+/**
+ * Each row's words. The file viewer's own row (3C7, #7299) reads Open in
+ * Google Drive and Download from here, so its buttons and its menu say the
+ * same.
+ */
+export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
   open: "Open",
   "open-in-drive": "Open in Google Drive",
   download: "Download",
@@ -133,7 +138,7 @@ export const FOLDER_ACCESS_LABEL = "Who can see and edit";
 
 function row(
   action: ResourceMenuAction,
-  label = LABELS[action],
+  label = RESOURCE_MENU_LABELS[action],
 ): ResourceMenuRow {
   return action === "delete"
     ? { action, label, destructive: true }

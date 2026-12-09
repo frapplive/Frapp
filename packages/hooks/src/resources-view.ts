@@ -136,6 +136,28 @@ export const RESOURCES_WORDS = {
   close: "Close",
   /** The Drive mark after a synced file's title, for a screen reader. */
   fromDriveMark: "From Google Drive",
+  /** The file viewer (3C7, #7299; boards R4File, R4FileWide). */
+  noSuchFile: "This file isn't here, or you can't see it",
+  loadingFile: "Loading the file",
+  cantShowFile: "The file didn't load",
+  fileDidntArrive: "Check your connection and try again, or download the file",
+  cantPreview: (label: string) =>
+    label === "File" ? "This file can't be previewed yet" : `${label}s can't be previewed yet`,
+  downloadToOpen: "Download it to open it on your device",
+  /** The floating control over the file. */
+  fileControls: "Page and zoom",
+  pageOf: (page: number, pages: number) =>
+    `Page ${page.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")}`,
+  pageAlt: (title: string, page: number, pages: number) =>
+    pages > 1 ? `${title}, page ${page} of ${pages}` : title,
+  zoomOut: "Zoom out",
+  zoomIn: "Zoom in",
+  /** The zoom at fit to width; pressing it goes back there. */
+  fit: "Fit",
+  backToFit: "Back to fit",
+  fitWidth: "Fit to width",
+  fullWidth: "Use the full width",
+  leaveFullWidth: "Leave full width",
 } as const;
 
 /** How many Changed lately rows show before Show all (R4Docs draws three). */

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
 import type { Db } from "./db.js";
-import { fullUntil, METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
+import { BACK_OFF_MS, fullUntil, HOLD_UNKNOWN_MS, METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
 import { DEFAULT_METER_STOPS, setMeterStops } from "./settings.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
 import { markLimit } from "./usage.js";
@@ -18,12 +18,14 @@ const SESSION_RESET = "2026-12-09T07:09:59.974896+00:00";
 const limit = (kind: string, percent: number, resetsAt: string | null = null, model: string | null = null): MeterLimit => ({ kind, percent, resetsAt, model });
 
 /** A CLI whose meter answers what each account is given; an account given nothing has no sign-in. */
-const fakeCli = (meters: Map<string, MeterLimit[] | Error>, installed = true, signedOut: ReadonlySet<string> = new Set()) =>
+const fakeCli = (meters: Map<string, MeterLimit[] | Error>, installed = true, signedOut: ReadonlySet<string> = new Set(), renews = new Map<string, string>(), asked: string[] = []) =>
   ({
     installed: () => installed,
     signedIn: (account: { label: string }) => Promise.resolve(meters.has(account.label) && !signedOut.has(account.label)),
-    async meter(account: { label: string }) {
+    async meter(account: { label: string }, onRenew?: (how: string) => void) {
       const said = meters.get(account.label);
+      asked.push(account.label);
+      if (renews.has(account.label)) onRenew?.(renews.get(account.label) as string);
       if (said instanceof Error) throw said;
       return said ?? null;
     },
@@ -55,8 +57,8 @@ describe("when an account is full, by its own meter (#7467)", () => {
     // A model's own weekly limit never blocks: starts run on the default model.
     expect(fullUntil([limit("weekly_scoped", 100, WEEK_RESET, "fable")], NOW)).toBeNull();
     // A full window with no reset, or one already past, holds until the next read.
-    expect(fullUntil([limit("session", 100, null)], NOW)?.getTime()).toBe(NOW.getTime() + METER_EVERY_MS);
-    expect(fullUntil([limit("session", 100, "2026-12-09T01:00:00Z")], NOW)?.getTime()).toBe(NOW.getTime() + METER_EVERY_MS);
+    expect(fullUntil([limit("session", 100, null)], NOW)?.getTime()).toBe(NOW.getTime() + HOLD_UNKNOWN_MS);
+    expect(fullUntil([limit("session", 100, "2026-12-09T01:00:00Z")], NOW)?.getTime()).toBe(NOW.getTime() + HOLD_UNKNOWN_MS);
   });
 
   it("keeps each signed-in account's reading, leaves an account with no sign-in alone, and never touches a limit someone said", async () => {
@@ -140,5 +142,32 @@ describe("when an account is full, by its own meter (#7467)", () => {
     ]);
     expect((await readings(db)).map((one) => one.label)).toEqual([SHAWN.label]);
     expect(await readMeters(db, fakeCli(meters, false), [ADMIN], NOW)).toEqual([]);
+  });
+
+  it("logs each sign-in renewal, and leaves an account whose meter said 429 for five minutes", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const meters = new Map<string, MeterLimit[] | Error>([
+      [ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]],
+      [SHAWN.label, new CliProblem("The usage meter answered HTTP 429.")],
+    ]);
+    const asked: string[] = [];
+    const at = (minutes: number) => new Date(NOW.getTime() + 24 * 3_600_000 + minutes * 60_000);
+    await readMeters(db, fakeCli(meters, true, new Set(), new Map([[ADMIN.label, "cloud"]]), asked), [ADMIN, SHAWN], at(0));
+    const { rows } = await db.query<{ detail: Record<string, string> }>("select detail from console.audit_log where action = 'claude_renewed'");
+    expect(rows.map((row) => row.detail)).toEqual([{ account: ADMIN.label, how: "cloud" }]);
+    // The next rounds within BACK_OFF_MS skip Shawn; the one after asks again.
+    await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [ADMIN, SHAWN], at(1));
+    await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [ADMIN, SHAWN], at(BACK_OFF_MS / 60_000));
+    expect(asked).toEqual([ADMIN.label, SHAWN.label, ADMIN.label, ADMIN.label, SHAWN.label]);
+    // A person's Connect asks at once, back-off or not.
+    meters.set(SHAWN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]);
+    await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [SHAWN], at(BACK_OFF_MS / 60_000 + 1));
+    const resting = new CliProblem("The usage meter answered HTTP 429.");
+    meters.set(ADMIN.label, resting);
+    await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [ADMIN], at(20));
+    meters.set(ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]);
+    expect(await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [ADMIN], at(21))).toEqual([]);
+    expect(await readMeters(db, fakeCli(meters, true, new Set(), new Map(), asked), [ADMIN], at(21), true)).toEqual([{ account: ADMIN.label, state: "room", session: 8, weekly: 20 }]);
   });
 });
