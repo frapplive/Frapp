@@ -66,8 +66,13 @@ vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskStatusMoves: () => ({ markDone: vi.fn(), pending: false }),
 }));
+// New event and New task (#7008): a member, so neither is drawn.
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useClaimOpenTask: () => ({ mutate: vi.fn(), isPending: false }),
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
