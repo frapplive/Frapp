@@ -12,7 +12,8 @@ import { WaitlistForm } from "../site/waitlist-form";
 type Save = "idle" | "saving" | "saved" | "expired" | "failed";
 
 const SAVE_ERRORS: Record<"expired" | "failed", string> = {
-  expired: "This browser no longer holds your sign-up. Join again to add your chapter.",
+  expired:
+    "This browser no longer holds your sign-up. Join again to add your chapter.",
   failed: "That didn't save. Try again.",
 };
 
@@ -48,12 +49,17 @@ function subscribe(onChange: () => void) {
 
 export function JoinedSteps() {
   // `undefined` on the server, so the server render and hydration agree.
-  const stored = useSyncExternalStore(subscribe, readWaitlistToken, () => undefined);
+  const stored = useSyncExternalStore(
+    subscribe,
+    readWaitlistToken,
+    () => undefined,
+  );
   // A sign-up made on this page (no storage event fires in the same tab).
   const [fresh, setToken] = useState<string | null>(null);
   const token = fresh ?? stored;
 
-  if (token === undefined) return <div className="joined-wait" aria-hidden="true" />;
+  if (token === undefined)
+    return <div className="joined-wait" aria-hidden="true" />;
   if (token === null) return <NotJoined onJoined={setToken} />;
   // Keyed so a fresh sign-up (after an expired one) starts a clean form.
   return <Joined key={token} token={token} onJoined={setToken} />;
@@ -100,7 +106,8 @@ function Joined({
     };
   }
 
-  const error = save === "expired" || save === "failed" ? SAVE_ERRORS[save] : null;
+  const error =
+    save === "expired" || save === "failed" ? SAVE_ERRORS[save] : null;
   return (
     <>
       <section className="wrap joined-head" aria-labelledby="joined-title">
@@ -114,60 +121,71 @@ function Joined({
       </section>
 
       <section className="wrap joined-cards">
-        <form className="glass jf" onSubmit={submit} noValidate aria-labelledby="joined-chapter">
+        <div className="glass jf">
           <h2 className="d" id="joined-chapter">
             Add your chapter.
           </h2>
-          <label className="fld">
-            <span>School</span>
-            <input
-              type="text"
-              name="school"
-              placeholder="Your school"
-              autoComplete="organization"
-              maxLength={WAITLIST_SCHOOL_MAX_LENGTH}
-              value={school}
-              onChange={edit(setSchool)}
-            />
-          </label>
-          <label className="fld">
-            <span>Chapter or organization</span>
-            <input
-              type="text"
-              name="organization"
-              placeholder="Its name"
-              autoComplete="off"
-              maxLength={WAITLIST_ORGANIZATION_MAX_LENGTH}
-              value={organization}
-              onChange={edit(setOrganization)}
-            />
-          </label>
-          <button
-            className="act"
-            type="submit"
-            aria-disabled={empty || save === "saving" ? true : undefined}
-            aria-describedby={error ? errorId : undefined}
+          {/*
+           * The rejoin form below sits outside this one: a form inside a form
+           * would send its submit through this one's handler too.
+           */}
+          <form
+            className="jf-fields"
+            onSubmit={submit}
+            noValidate
+            aria-labelledby="joined-chapter"
           >
-            {save === "saved" ? (
-              <>
-                <Check size={15} />
-                Saved
-              </>
-            ) : (
-              "Save"
-            )}
-          </button>
-          {error ? (
-            <p className="err" id={errorId} role="alert">
-              {error}
-            </p>
-          ) : null}
+            <label className="fld">
+              <span>School</span>
+              <input
+                type="text"
+                name="school"
+                placeholder="Your school"
+                autoComplete="organization"
+                maxLength={WAITLIST_SCHOOL_MAX_LENGTH}
+                value={school}
+                onChange={edit(setSchool)}
+              />
+            </label>
+            <label className="fld">
+              <span>Chapter or organization</span>
+              <input
+                type="text"
+                name="organization"
+                placeholder="Its name"
+                autoComplete="off"
+                maxLength={WAITLIST_ORGANIZATION_MAX_LENGTH}
+                value={organization}
+                onChange={edit(setOrganization)}
+              />
+            </label>
+            <button
+              className="act"
+              type="submit"
+              aria-disabled={empty || save === "saving" ? true : undefined}
+              aria-describedby={error ? errorId : undefined}
+            >
+              {save === "saved" ? (
+                <>
+                  <Check size={15} />
+                  Saved
+                </>
+              ) : (
+                "Save"
+              )}
+            </button>
+            {error ? (
+              <p className="err" id={errorId} role="alert">
+                {error}
+              </p>
+            ) : null}
+          </form>
           {save === "expired" ? (
             <div className="joined-form">
               <WaitlistForm surface="joined" full onJoined={onJoined} />
             </div>
           ) : null}
-        </form>
+        </div>
         <div className="glass">
           <h2 className="d">Bring your exec board.</h2>
           <p>Send Frapp to the people who run your chapter.</p>

@@ -44,13 +44,13 @@ describe("joinWaitlist", () => {
 });
 
 describe("saveWaitlistDetails", () => {
-  it("sends blank fields as null", async () => {
+  it("leaves blank fields out, so a later visit never clears an earlier save", async () => {
     const fetchImpl = reply(204);
     expect(await saveWaitlistDetails("t-1", { school: " RPI ", organization: "  " }, fetchImpl)).toBe(
       "saved",
     );
     const [, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(init.body as string)).toEqual({ token: "t-1", school: "RPI", organization: null });
+    expect(JSON.parse(init.body as string)).toEqual({ token: "t-1", school: "RPI" });
   });
 
   it("reads only the token code as expired; any other 400 is a failure", async () => {

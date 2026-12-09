@@ -11,7 +11,7 @@ Production has no app a chapter can join yet, so every call to action is **Join 
 | Pick | Taken | What the site does |
 | --- | --- | --- |
 | Who joins | Chapters, anyone can sign theirs up | One email field. After joining, `/joined` asks for the school and the chapter or organization, both optional |
-| Why join early | Founding chapters | The first 25 chapters (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) get their first semester free. Home's hero and the closing band carry it |
+| Why join early | Founding chapters | The first 25 chapters (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) get their first semester free. The closing band carries it on every page but Chapters, which states it in its own section |
 | Referral | On the Chapters page only | "Refer a chapter" sits on `/chapters` and nowhere else; the amount is not set yet, so the line names free months without a number |
 | Testing versions | Build versions in, compare later | Every page view, call to action and sign-up carries `SITE_VERSION` ([`lib/site.ts`](../../../apps/landing/lib/site.ts)); compare once about 400 visitors have seen a version |
 | Apps page | A platforms page, no buttons | iPhone, Android, Mac, Windows and web, each drawn. No store or download link until the stores open |
@@ -28,7 +28,7 @@ D1 to D9 were taken on 2026-09-18 for the Signet site ([#2364](https://github.co
 | D2 | Privacy and Terms are not in the top nav | They sit in the footer's legal row |
 | D5 | Sentence case on buttons and links | Every control and link, the nav's and footer's included |
 | D7 | No "Documentation" link | The repo's contributor docs are not customer docs |
-| D8 | The brand tagline stays out of the page body until Ask ships | The `<head>` title, the share card and the JSON-LD say "Frapp. Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1 locks it). The page body leads on the site's own headline, `TAGLINE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts). The app's signed-out screens follow the same rule and cite this row |
+| D8 | The brand tagline stays out of the page body until Ask ships | The `<head>` title, the Open Graph and Twitter titles and the share card say "Frapp. Ask your chapter anything." ([`../brand-identity.md`](../brand-identity.md) §1 locks it). The page body leads on the site's own headline, `TAGLINE` in [`lib/site.ts`](../../../apps/landing/lib/site.ts). The app's signed-out screens follow the same rule and cite this row |
 
 ## Section inventory (as built)
 
@@ -36,7 +36,7 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 
 | Route | Page | What it carries |
 | --- | --- | --- |
-| `/` | Home | The hero (the chat that remembers, the email field, the founding offer), the platforms band, then one drawn scene per feature and the week in a chapter |
+| `/` | Home | The hero (the headline, the email field, the chat), then Chat, the platforms band, Events, Minutes, Tasks, Ask and a week in a chapter, each drawn as the app's own screen, the list of features, then the closing band with the founding offer |
 | `/chat`, `/events`, `/tasks`, `/minutes`, `/documents`, `/ask` | One page per feature | Copy in [`feature-pages.ts`](../../../apps/landing/components/feature/feature-pages.ts): a hero with the email field, the feature's scene, and "Frapp Intelligence in …" with the cards that show what Frapp does for you there |
 | `/chapters` | Chapters | Where Frapp started (the one real chapter, drawn without names), "Your chapter goes here." with the email field, and the founding and referral offers. Its closing band leaves the offer out, since the page just said it |
 | `/apps` | Apps | The three devices drawn and the five platforms listed. No links out |
@@ -47,17 +47,17 @@ Every page renders inside [`SiteShell`](../../../apps/landing/components/site/si
 | `/terms`, `/privacy`, `/ferpa`, `/support` | Legal and support | One prose layout. `/support` is the public support URL both app stores require |
 | `/join` | Not a page | Redirects to the web app's `/join` with the invite query intact ([`../../product/surfaces.md`](../../product/surfaces.md) Landing) |
 
-There is no Blog until there are real posts, no pricing (the founding offer is the only price-like claim), and no testimonial or figure that is not real.
+There is no Blog until there are real posts, no pricing (the founding offer and the referral's free months are the only price-like claims), and no testimonial or figure that is not real.
 
 ### Two compositions
 
-Each page has a wide composition at 1024 and up, laid out on a 1440 frame that scales in steps, and a phone composition below 1024. They are separate markup (`.only-wide`, `.only-narrow`), because the canvas draws them as separate boards; [`app/site.css`](../../../apps/landing/app/site.css) says how. One `h1` per composition, so Home's two compositions carry two. `tests/visual/fold.spec.ts` checks that no width from 320 to 1440 scrolls sideways, that Home's headline and email field sit in the fold at 1440×900 and 390×844, and that exactly one composition shows on each side of 1024.
+Each page has a wide composition at 1024 and up, laid out on a 1440 frame that scales in steps, and a phone composition below 1024. Where the canvas draws the two as separate boards (Home, the feature pages, Chapters, Apps), they are separate markup (`.only-wide`, `.only-narrow`); the prose pages, About, compare and `/joined` are one markup that reflows. [`app/site.css`](../../../apps/landing/app/site.css) says how. One `h1` per composition, so Home's two compositions carry two. `tests/visual/fold.spec.ts` checks every route at 320, 390, 768, 1023, 1024, 1280 and 1440 wide for sideways scroll, that Home's headline and email field sit in the fold at 1440×900 and 390×844, and that exactly one composition shows on each side of 1024.
 
 ### What the frames may draw
 
 The scenes are the app's screens drawn as static, labelled markup on the shared tokens, never images. What they may show is bounded by `spec/behavior/` and the new-look boards, not by what would sell:
 
-- Only what the app does. An @Frapp question and its answer are seen by the asker alone until they post it, so the viewer is the one who asks. No RSVP, no dues card, no read marker on a message.
+- Only what the app does. An @Frapp question and its answer are seen by the asker alone until they post it, so the viewer is the one who asks. No RSVP, no dues card, no read marker on a message (`app/pages.spec.ts` checks the first two).
 - Made-up demo people and chapters only. The repo is public: no real member's name, ever.
 - The viewer's own state is drawn as the app draws it, as symbols, not narrated.
 - Motion plays once when a scene comes into view and is drawn finished under reduced motion ([`components/scenes/motion.ts`](../../../apps/landing/components/scenes/motion.ts)).
@@ -68,7 +68,7 @@ Where the scenes come from: the approved canvas, which is not committed (it live
 
 Copy obeys [`../design-system/writing.md`](../design-system/writing.md), plus these, owned here:
 
-- **No em dashes** in anything the site renders: page text, titles, descriptions, the JSON-LD. [`app/pages.spec.ts`](../../../apps/landing/app/pages.spec.ts) renders every page and fails on one, and `packages/validation/src/release-notes.spec.ts` holds the changelog's lines to it.
+- **No em dashes** in anything the site renders: page text, titles, descriptions, the JSON-LD. [`app/pages.spec.ts`](../../../apps/landing/app/pages.spec.ts) renders every page, the legal pages and the 404 included, and fails on one, and `packages/validation/src/release-notes.spec.ts` holds the changelog's lines to it. `/joined` renders its copy only in the browser, so that page's own strings are a review rule.
 - **Say each fact once per page**, and never show an internal rule (Paul, 2026-12-02). A page does not explain how the site decides things.
 - **No narrated directions.** Show the state; grey out a main action until what it needs is there (the join button stays inactive until an address is typed).
 - **No Greek letters and never "Signet".** `app/pages.spec.ts` checks both.
@@ -95,4 +95,4 @@ Do not point `openGraph.images` at a static `/og-image.png`: no such file exists
 
 ## Brand files that stay although the site does not draw them
 
-`public/brand/signet-emblem-B.png` is the mark in every auth email (`https://frapp.live/brand/signet-emblem-B.png`), and `app/opengraph-emblem.png` is a synced copy too. Both are targets in `SYNCED` ([`scripts/lib/brand-pixels.mjs`](../../../scripts/lib/brand-pixels.mjs)); deleting either breaks the emails or the brand gate.
+`public/brand/signet-emblem-B.png` is the mark in every auth email (`https://frapp.live/brand/signet-emblem-B.png`), so it must stay. `app/opengraph-emblem.png` is read by nothing now (the share card draws the crest as a path) and stays only because it is a target in `SYNCED` ([`scripts/lib/brand-pixels.mjs`](../../../scripts/lib/brand-pixels.mjs)); removing it means removing it from that list and its tests in the same change.

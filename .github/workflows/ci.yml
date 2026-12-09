@@ -1312,8 +1312,9 @@ jobs:
       # No artifact: the failure names the route, the widest element, its width and classes.
 
   # ── The landing fold (REQUIRED) ─────────────────────────────────────────
-  # Fold geometry, reveal motion and chat frames against the reskin boards (#2368,
-  # #2893). Why a production build and one spec: apps/landing/playwright.config.ts.
+  # No sideways scroll on any route from phone to 1440, Home's fold, one layout per
+  # side of 1024, and the scenes under reduced motion (#2368, #6138). Why a
+  # production build and one spec: apps/landing/playwright.config.ts.
   # No `continue-on-error`.
   landing-fold:
     needs: [packages-build, changes]

@@ -3,7 +3,10 @@
 import Link from "next/link";
 import { WAITLIST_EMAIL_MAX_LENGTH } from "@repo/validation";
 import { useId, useRef, useState } from "react";
-import { captureLandingCta, captureWaitlistJoined } from "../../lib/posthog/client";
+import {
+  captureLandingCta,
+  captureWaitlistJoined,
+} from "../../lib/posthog/client";
 import type { LandingCtaSurface } from "../../lib/posthog/events";
 import { ROUTES } from "../../lib/site";
 import {
@@ -16,7 +19,7 @@ import {
 type State =
   | { step: "idle" }
   | { step: "sending" }
-  | { step: "done" }
+  | { step: "done"; stored: boolean }
   | { step: "error"; reason: Exclude<JoinResult, { ok: true }>["reason"] };
 
 /**
@@ -55,13 +58,13 @@ export function WaitlistForm({
     setState({ step: "sending" });
     const result = await joinWaitlist(email);
     if (result.ok) {
-      storeWaitlistToken(result.token);
+      const stored = storeWaitlistToken(result.token);
       captureWaitlistJoined(surface);
-      if (onJoined) {
+      if (onJoined && stored) {
         onJoined(result.token);
         return;
       }
-      setState({ step: "done" });
+      setState({ step: "done", stored });
       return;
     }
     setState({ step: "error", reason: result.reason });
@@ -89,13 +92,15 @@ export function WaitlistForm({
             </svg>
           </span>
           You are on the list.
-          <Link
-            className="act"
-            href={ROUTES.joined}
-            onClick={() => captureLandingCta("add-chapter", surface)}
-          >
-            Add your chapter
-          </Link>
+          {state.stored ? (
+            <Link
+              className="act"
+              href={ROUTES.joined}
+              onClick={() => captureLandingCta("add-chapter", surface)}
+            >
+              Add your chapter
+            </Link>
+          ) : null}
         </span>
       </div>
     );

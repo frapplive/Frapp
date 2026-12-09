@@ -5,6 +5,7 @@ import { prefersStill } from "../scenes/motion";
 import { WaitlistForm } from "../site/waitlist-form";
 import { WashField } from "../site/wash-field";
 import { AskLine, EliasLine, EventChip, FrappAnswer, HERO_ANSWER } from "./hero-chat";
+import { TAGLINE } from "../../lib/site";
 
 const WORDS = HERO_ANSWER.split(" ");
 
@@ -14,7 +15,9 @@ export function HeroNarrow() {
   const [words, setWords] = useState(0);
 
   useEffect(() => {
-    if (prefersStill()) {
+    // Home mounts both heroes and CSS shows one: on a wide screen this one is
+    // not drawn, so it settles at once like a still one.
+    if (prefersStill() || window.matchMedia("(min-width: 1024px)").matches) {
       const t = window.setTimeout(() => {
         setShown(4);
         setWords(WORDS.length);
@@ -48,7 +51,7 @@ export function HeroNarrow() {
     <section className="hero-n only-narrow" aria-labelledby="hero-title-n">
       <WashField fade="out" />
       <h1 className="d hl" id="hero-title-n">
-        <span>The group chat that remembers.</span>
+        <span>{TAGLINE}</span>
       </h1>
       <p className="hero-lead">
         Frapp is a chat app for your chapter, with channels and direct messages. What gets said there

@@ -31,8 +31,10 @@ export function ShareButton({
       try {
         await navigator.share({ title: "Frapp", text: SHARE_TEXT, url });
         return;
-      } catch {
-        // Closed the sheet, or the browser refused: fall through to copying.
+      } catch (error) {
+        // Closing the sheet is the visitor's answer: leave their clipboard be.
+        if (error instanceof DOMException && error.name === "AbortError") return;
+        // The browser refused the share: fall through to copying.
       }
     }
     try {

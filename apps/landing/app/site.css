@@ -24,6 +24,13 @@
 html {
   scroll-behavior: smooth;
   background: var(--color-ground);
+  /*
+   * The wide steps below size the page to the media-query width, which counts
+   * a classic scrollbar (Windows, or a Mac set to always show them). The page
+   * is then up to a scrollbar wider than the room beside it, all of it side
+   * margin, so the viewport never scrolls sideways for it.
+   */
+  overflow-x: hidden;
 }
 
 body {
@@ -2173,7 +2180,7 @@ h2.d.h48 {
 
 /* ── The phone layout ─────────────────────────────────────────────────── */
 
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .only-wide {
     display: none !important;
   }
@@ -2593,7 +2600,7 @@ h2.d.h48 {
 .prose + * {
   margin-top: 0;
 }
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .prose {
     padding: 120px 16px 0;
   }
@@ -2740,7 +2747,7 @@ h2.d.big {
   color: rgba(255, 255, 255, 0.78);
   max-width: 52ch;
 }
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .page-head {
     padding: 120px 16px 0;
   }
@@ -2811,6 +2818,10 @@ h2.d.big {
   max-width: 560px;
   margin: 32px auto 0;
   text-align: left;
+}
+/* The details form lays out as part of its card. */
+.jf-fields {
+  display: contents;
 }
 .jf .joined-form {
   margin: 24px 0 0;
@@ -2887,7 +2898,7 @@ h2.d.big {
   color: rgba(255, 255, 255, 0.4);
 }
 
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .joined-head {
     padding: 120px 16px 0;
   }
@@ -3089,7 +3100,7 @@ h2.d.big {
   border-left: 2px solid rgba(244, 203, 99, 0.6);
 }
 
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .feature-hero {
     padding: 120px 16px 0;
   }
@@ -3611,7 +3622,7 @@ tbody .tr:first-child {
   color: rgba(255, 255, 255, 0.86);
 }
 
-@media (max-width: 1023.98px) {
+@media not all and (min-width: 1024px) {
   .chapters-first,
   .chapters-list,
   .chapters-early,

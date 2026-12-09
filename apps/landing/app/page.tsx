@@ -12,6 +12,7 @@ import { SiteShell } from "../components/site/site-shell";
 import { FeatureList } from "../components/site/feature-list";
 import { WashField } from "../components/site/wash-field";
 import { ROUTES } from "../lib/site";
+import { Glow } from "../components/site/glow";
 
 /*
  * The home page (#6138), from the approved canvas: `Home` at 1440 and
@@ -21,11 +22,6 @@ import { ROUTES } from "../lib/site";
 
 const CHAT_LEAD =
   "Everything your chapter does in GroupMe, plus the attendance, tasks and minutes it leaves out. The tailgate plans stay out of the way of Sunday's announcement.";
-
-/** A glow behind a scene panel. */
-function Glow({ style }: { style: React.CSSProperties }) {
-  return <span className="g" style={style} aria-hidden="true" />;
-}
 
 function Head({
   label,

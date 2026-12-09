@@ -17,9 +17,8 @@ afterAll(() => {
 
 describe("buildAuthUrls", () => {
   it("targets the real web auth routes for an explicit base URL", () => {
-    const { signupUrl, loginUrl } = buildAuthUrls("https://app.example.com");
+    const { loginUrl } = buildAuthUrls("https://app.example.com");
 
-    expect(signupUrl).toBe("https://app.example.com/sign-up");
     expect(loginUrl).toBe("https://app.example.com/sign-in");
   });
 
@@ -27,17 +26,12 @@ describe("buildAuthUrls", () => {
     const fromUndefined = buildAuthUrls(undefined);
     const fromNull = buildAuthUrls(null);
 
-    expect(fromUndefined.signupUrl).toBe("https://app.frapp.live/sign-up");
     expect(fromUndefined.loginUrl).toBe("https://app.frapp.live/sign-in");
     expect(fromNull).toEqual(fromUndefined);
   });
 
   it("falls back when the base is blank or not an absolute http(s) URL", () => {
-    const expected = {
-      signupUrl: "https://app.frapp.live/sign-up",
-      loginUrl: "https://app.frapp.live/sign-in",
-      trialUrl: "https://app.frapp.live/sign-up?redirectTo=%2Fbilling",
-    };
+    const expected = { loginUrl: "https://app.frapp.live/sign-in" };
     for (const base of ["", "   ", "app.frapp.live", "localhost:3000"]) {
       expect(buildAuthUrls(base)).toEqual(expected);
       expect(
@@ -46,30 +40,27 @@ describe("buildAuthUrls", () => {
     }
   });
 
-  it("never emits the non-existent /login or bare /signup routes", () => {
+  it("never emits the non-existent /login route", () => {
     for (const base of [
       undefined,
       "https://app.frapp.live",
       "https://app.frapp.live/",
       "https://staging.frapp.live/sign-up",
       // Multi-segment, and load-bearing: against a single-segment base a
-      // relative "sign-up" resolves to the same string as an absolute
-      // "/sign-up", so this is the only entry that catches the two path
-      // constants losing their leading slash — which would ship a 404 CTA.
+      // relative "sign-in" resolves to the same string as an absolute
+      // "/sign-in", so this is the only entry that catches the path constant
+      // losing its leading slash, which would ship a 404 link.
       "https://staging.frapp.live/a/b",
     ]) {
-      const { signupUrl, loginUrl } = buildAuthUrls(base);
-      const { pathname: signupPath } = new URL(signupUrl);
-      const { pathname: loginPath } = new URL(loginUrl);
+      const { pathname: loginPath } = new URL(buildAuthUrls(base).loginUrl);
 
-      expect(signupPath).toBe("/sign-up");
       expect(loginPath).toBe("/sign-in");
     }
   });
 
   it("drops the base's path but keeps its origin", () => {
-    expect(buildAuthUrls("https://app.frapp.live/").signupUrl).toBe(
-      "https://app.frapp.live/sign-up",
+    expect(buildAuthUrls("https://app.frapp.live/").loginUrl).toBe(
+      "https://app.frapp.live/sign-in",
     );
     expect(buildAuthUrls("https://app.frapp.live/sign-up").loginUrl).toBe(
       "https://app.frapp.live/sign-in",
@@ -79,27 +70,12 @@ describe("buildAuthUrls", () => {
   it("strips userinfo rather than rendering it into a public href", () => {
     // `new URL` preserves userinfo, so without the strip a credentialed base
     // reaches every CTA in server-rendered HTML.
-    expect(buildAuthUrls("https://u:p@app.frapp.live/x").signupUrl).toBe(
-      "https://app.frapp.live/sign-up",
-    );
     expect(buildAuthUrls("https://u:p@app.frapp.live/x").loginUrl).toBe(
       "https://app.frapp.live/sign-in",
     );
-    expect(buildAuthUrls("https://user@app.frapp.live").signupUrl).toBe(
-      "https://app.frapp.live/sign-up",
+    expect(buildAuthUrls("https://user@app.frapp.live").loginUrl).toBe(
+      "https://app.frapp.live/sign-in",
     );
-    expect(buildAuthUrls("https://u:p@app.frapp.live/x").trialUrl).toBe(
-      "https://app.frapp.live/sign-up?redirectTo=%2Fbilling",
-    );
-  });
-
-  it("sends the trial button through sign-up to the web app's Billing page", () => {
-    // #3869: checkout is web-only and starts on `/billing`. The web app's
-    // `resolveRedirectPath` reads this param, so it stays a same-origin path.
-    const trial = new URL(buildAuthUrls("https://app.example.com").trialUrl);
-    expect(trial.origin).toBe("https://app.example.com");
-    expect(trial.pathname).toBe("/sign-up");
-    expect(trial.searchParams.get("redirectTo")).toBe("/billing");
   });
 
   it("refuses production Vercel CTAs pointed at staging", () => {
@@ -112,8 +88,8 @@ describe("buildAuthUrls", () => {
 
   it("allows production Vercel CTAs when the base is unset or the production origin", () => {
     expect(
-      buildAuthUrls(undefined, { vercelEnv: "production" }).signupUrl,
-    ).toBe("https://app.frapp.live/sign-up");
+      buildAuthUrls(undefined, { vercelEnv: "production" }).loginUrl,
+    ).toBe("https://app.frapp.live/sign-in");
     expect(
       buildAuthUrls("https://app.frapp.live/", { vercelEnv: "production" })
         .loginUrl,

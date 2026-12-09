@@ -14,6 +14,7 @@ import {
   HERO_QUESTION,
   HERO_REPLY,
 } from "./hero-chat";
+import { TAGLINE } from "../../lib/site";
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
 const QUESTION = `@Frapp ${HERO_QUESTION}`;
@@ -64,6 +65,9 @@ type Phase = { badge: boolean; switched: boolean; sent: boolean; reply: number }
  * window switches to it and Jordan answers. A tall screen, or reduced motion,
  * shows the finished conversation still.
  */
+/** Where the wide composition shows (`app/site.css`). */
+const WIDE = "(min-width: 1024px)";
+
 export function HeroWide() {
   const hero = useRef<HTMLElement>(null);
   const pst = useRef<HTMLDivElement>(null);
@@ -80,6 +84,12 @@ export function HeroWide() {
     const winEl = win.current;
     const page = heroEl?.closest(".page");
     if (!heroEl || !pstEl || !winEl || !page) return;
+    // Home mounts both heroes and CSS shows one. On a phone this one is not
+    // drawn, so it settles at once and runs no timeline or scroll work.
+    if (!window.matchMedia(WIDE).matches) {
+      const t = window.setTimeout(() => setIntro(DONE), 0);
+      return () => window.clearTimeout(t);
+    }
     const zoom = () => Number(getComputedStyle(page).zoom) || 1;
     const still = prefersStill();
     const pinned = !still && window.innerHeight / zoom() < 1400;
@@ -205,7 +215,7 @@ export function HeroWide() {
         <div className="wrap" ref={rows} style={{ height: 720 }}>
           <div className="hh" ref={head}>
             <h1 className="d hl" id="hero-title">
-              <span>The group chat that remembers.</span>
+              <span>{TAGLINE}</span>
             </h1>
             <p className="hero-lead">
               Frapp is a chat app for your chapter, with channels and direct messages. What gets said

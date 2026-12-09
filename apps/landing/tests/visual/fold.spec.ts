@@ -21,6 +21,9 @@ import { expect, test, type Page } from "@playwright/test";
  *     (Paul's rule: a main action is greyed out until its requirement is met).
  *  5. Under reduced motion every scene is already shown, with nothing
  *     waiting on a scroll to appear.
+ *  6. `/joined`, which draws its steps only in the browser: the details form
+ *     sends only what was typed, and a sign-up the API no longer knows offers
+ *     a fresh join outside the details form.
  */
 
 const ROUTES = [
@@ -38,13 +41,21 @@ const ROUTES = [
   "/compare/discord",
   "/joined",
   "/changelog",
+  "/terms",
   "/privacy",
+  "/ferpa",
+  "/support",
+  "/no-such-page",
 ];
 
 const WIDTHS = [320, 390, 768, 1023, 1024, 1280, 1440];
 
 async function overflowX(page: Page): Promise<number> {
-  return page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  // `clientWidth`, not `innerWidth`: the latter counts a classic scrollbar,
+  // which would hide an overflow up to the scrollbar's width.
+  return page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  );
 }
 
 test.describe("no horizontal scroll", () => {
@@ -114,4 +125,49 @@ test("reduced motion shows every scene without a scroll", async ({ page }) => {
       .map((el) => el.closest("section")?.getAttribute("aria-labelledby") ?? "?"),
   );
   expect(hidden).toEqual([]);
+});
+
+test.describe("/joined", () => {
+  // The token the waitlist form keeps (`lib/waitlist.ts`).
+  const seed = (page: Page) =>
+    page.addInitScript(() => window.localStorage.setItem("frapp.waitlist.token", "t-test"));
+
+  test("saves only the fields that were typed", async ({ page }) => {
+    await seed(page);
+    let body: unknown = null;
+    await page.route("**/v1/waitlist/details", async (route) => {
+      body = route.request().postDataJSON();
+      await route.fulfill({ status: 204 });
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/joined", { waitUntil: "load" });
+    await expect(page.getByRole("heading", { name: "You are on the list." })).toBeVisible();
+    const save = page.getByRole("button", { name: "Save" });
+    await expect(save).toHaveAttribute("aria-disabled", "true");
+    await page.locator('input[name="school"]').fill("Example State");
+    await save.click();
+    await expect(page.getByRole("button", { name: "Saved" })).toBeVisible();
+    expect(body).toEqual({ token: "t-test", school: "Example State" });
+    expect(await overflowX(page)).toBeLessThanOrEqual(0);
+    const copy = await page.locator("main").innerText();
+    expect(copy).not.toContain("\u2014");
+  });
+
+  test("offers a fresh join, outside the details form, when the sign-up is gone", async ({ page }) => {
+    await seed(page);
+    await page.route("**/v1/waitlist/details", (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: "application/json",
+        body: JSON.stringify({ code: "waitlist.details.invalid" }),
+      }),
+    );
+    await page.goto("/joined", { waitUntil: "load" });
+    await page.locator('input[name="organization"]').fill("Example chapter");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("main").getByRole("alert")).toContainText("Join again");
+    const email = page.locator('main input[name="email"]');
+    await expect(email).toBeVisible();
+    expect(await page.locator("form form").count()).toBe(0);
+  });
 });

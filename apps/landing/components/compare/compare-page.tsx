@@ -3,6 +3,7 @@ import { Crest } from "../site/crest";
 import { FlipButton, FrappCard } from "../site/frapp-card";
 import { SiteShell } from "../site/site-shell";
 import { ROUTES } from "../../lib/site";
+import { Glow } from "../site/glow";
 
 /*
  * The compare pages (#6538), from the canvas's `VsGroupMe` and `VsDiscord`
@@ -79,10 +80,6 @@ function Tick({ on }: { on: boolean }) {
       </svg>
     </span>
   );
-}
-
-function Glow({ style }: { style: React.CSSProperties }) {
-  return <span className="g" style={style} aria-hidden="true" />;
 }
 
 const CHANNELS = ["# everyone", "# announcements", "# tailgate", "# rush", "# house", "# grad-dinner", "# intramurals"];

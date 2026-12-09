@@ -23,11 +23,16 @@ import CompareDiscordPage, { metadata as discordMetadata } from "./compare/disco
 import CompareGroupMePage, { metadata as groupmeMetadata } from "./compare/groupme/page";
 import DocumentsPage, { metadata as documentsMetadata } from "./documents/page";
 import EventsPage, { metadata as eventsMetadata } from "./events/page";
+import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
 import JoinedPage, { metadata as joinedMetadata } from "./joined/page";
 import MinutesPage, { metadata as minutesMetadata } from "./minutes/page";
+import NotFound from "./not-found";
 import Home from "./page";
+import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import sitemap from "./sitemap";
+import SupportPage, { metadata as supportMetadata } from "./support/page";
 import TasksPage, { metadata as tasksMetadata } from "./tasks/page";
+import TermsPage, { metadata as termsMetadata } from "./terms/page";
 
 /**
  * Every page of the site (#6138), rendered to markup and read as a visitor
@@ -69,7 +74,19 @@ const PAGES: [string, string, Metadata | null][] = [
   ["/compare/discord", render(CompareDiscordPage), discordMetadata],
   ["/joined", render(JoinedPage), joinedMetadata],
   ["/changelog", render(ChangelogPage), changelogMetadata],
+  ["/terms", render(TermsPage), termsMetadata],
+  ["/privacy", render(PrivacyPage), privacyMetadata],
+  ["/ferpa", render(FerpaPage), ferpaMetadata],
+  ["/support", render(SupportPage), supportMetadata],
+  ["(not found)", render(NotFound), null],
 ];
+
+/**
+ * The pages whose scenes draw the app: everything but the legal, support and
+ * error pages, and What's new, which quotes the release notes.
+ */
+const NOT_SCENES = new Set(["/terms", "/privacy", "/ferpa", "/support", "(not found)", "/changelog"]);
+const SCENE_PAGES = PAGES.filter(([route]) => !NOT_SCENES.has(route));
 
 const page = (route: string) => PAGES.find(([r]) => r === route)![1];
 
@@ -110,6 +127,15 @@ describe("every page", () => {
     expect(text(page("/chapters"))).toContain(
       `The first ${FOUNDING_CHAPTER_COUNT} chapters on Frapp get their first semester free.`,
     );
+  });
+
+  // `spec/ui/landing/README.md` § What the frames may draw: only what the app
+  // does. There is no RSVP (events have required attendance and check-in),
+  // and dues are off for the beta, so nothing offers to pay them (a question
+  // about dues answered from the budget is fine).
+  it.each(SCENE_PAGES)("%s draws nothing the app does not do", (_route, html) => {
+    expect(text(html)).not.toMatch(/\bRSVP/i);
+    expect(text(html)).not.toMatch(/\bpay (your )?dues\b/i);
   });
 
   it("names the referral offer on the Chapters page only (Paul, 2026-12-02)", () => {
@@ -190,7 +216,7 @@ describe("the sitemap", () => {
   it("lists every page a visitor can land on", () => {
     const urls = sitemap().map((e) => e.url);
     for (const [route] of PAGES) {
-      if (route === "/joined") continue;
+      if (route === "/joined" || route === "(not found)") continue;
       expect(urls).toContain(route === "/" ? "https://frapp.live/" : `https://frapp.live${route}`);
     }
   });

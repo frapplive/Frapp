@@ -53,23 +53,24 @@ export async function joinWaitlist(
 export type WaitlistDetails = { school: string; organization: string };
 
 /**
- * Saves the school and chapter. A blank field is sent as `null`, which clears
- * it; the API keeps a field it is not sent.
+ * Saves the school and chapter. A blank field is left out, which the API
+ * keeps as it is: `/joined` starts empty on every visit, so sending a blank as
+ * `null` would clear what an earlier visit saved.
  */
 export async function saveWaitlistDetails(
   token: string,
   details: WaitlistDetails,
   fetchImpl: typeof fetch = fetch,
 ): Promise<"saved" | "expired" | "failed"> {
-  const clean = (value: string) => (value.trim() ? value.trim() : null);
+  const filled = (value: string) => (value.trim() ? value.trim() : undefined);
   try {
     const res = await fetchImpl(`${waitlistApiUrl()}/v1/waitlist/details`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         token,
-        school: clean(details.school),
-        organization: clean(details.organization),
+        school: filled(details.school),
+        organization: filled(details.organization),
       }),
     });
     if (res.ok) return "saved";
@@ -92,11 +93,15 @@ export const JOIN_ERRORS: Record<Exclude<JoinResult, { ok: true }>["reason"], st
   failed: "That didn't go through. Try again.",
 };
 
-export function storeWaitlistToken(token: string): void {
+/** Keeps the token for `/joined`; `false` when the browser refuses storage. */
+export function storeWaitlistToken(token: string): boolean {
   try {
     window.localStorage.setItem(TOKEN_KEY, token);
+    return true;
   } catch {
-    // Storage off (private mode): the details step is skipped, the join stands.
+    // Storage off (some private modes): the join stands, and the form leaves
+    // out the link to the details step, which could not find the sign-up.
+    return false;
   }
 }
 

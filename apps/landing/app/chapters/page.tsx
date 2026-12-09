@@ -4,6 +4,7 @@ import { ShareButton } from "../../components/site/share-button";
 import { SiteShell } from "../../components/site/site-shell";
 import { WaitlistForm } from "../../components/site/waitlist-form";
 import { routeMetadata } from "../../lib/route-metadata";
+import { Glow } from "../../components/site/glow";
 
 export const metadata: Metadata = routeMetadata({
   title: "Chapters · Frapp",
@@ -24,10 +25,6 @@ const CHAPTERS = [
     first: true,
   },
 ];
-
-function Glow({ style }: { style: React.CSSProperties }) {
-  return <span className="g" style={style} aria-hidden="true" />;
-}
 
 /** The Chapters page, from the canvas's `Chapters` board. */
 export default function ChaptersPage() {

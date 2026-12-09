@@ -4,16 +4,13 @@ import { SiteShell } from "../../components/site/site-shell";
 import { WaitlistForm } from "../../components/site/waitlist-form";
 import { routeMetadata } from "../../lib/route-metadata";
 import { PLATFORMS } from "../../lib/site";
+import { Glow } from "../../components/site/glow";
 
 export const metadata: Metadata = routeMetadata({
   title: "Apps · Frapp",
   description: "Frapp on iPhone, Android, Mac, Windows and the web. The same chapter on all of them.",
   path: "/apps",
 });
-
-function Glow({ style }: { style: React.CSSProperties }) {
-  return <span className="g" style={style} aria-hidden="true" />;
-}
 
 /**
  * The Apps page, from the canvas's `Download` board: every platform drawn,

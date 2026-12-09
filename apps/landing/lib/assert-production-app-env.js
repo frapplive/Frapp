@@ -1,9 +1,10 @@
 /**
  * Vercel production (`VERCEL_ENV=production`) inlines `NEXT_PUBLIC_APP_URL`
- * into landing CTAs and the `/join` redirect, and `NEXT_PUBLIC_API_URL` into
- * the waitlist form. A staging origin would 500
- * every request (`assertProductionAppOrigin` at render). Unset still falls
- * back to the production app origin at request time.
+ * into Sign in and the `/join` redirect, and `NEXT_PUBLIC_API_URL` into the
+ * waitlist form. A staging app origin would 500 every request
+ * (`assertProductionAppOrigin` at render); a staging API would quietly send
+ * production sign-ups to staging. So the build refuses a set value that is not
+ * the production origin, and an unset API URL (below).
  *
  * Preview (`DEPLOY_TARGET: preview`) and CI `web-production-build` leave
  * `VERCEL_ENV` unset and skip this. Do not import `@repo/validation` from
