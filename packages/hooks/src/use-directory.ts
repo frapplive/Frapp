@@ -317,34 +317,23 @@ export function useDirectory(input: {
         });
   const filterCount = filtersOn(filters).length;
 
-  const filtered = useMemo(
-    () =>
-      filterDirectoryMembers(
-        listed,
-        {
-          roleId: live.roleId,
-          graduationYear: live.year !== null ? Number(live.year) : null,
-          pledgeClassId: live.classId,
-          status: live.status,
-          phoneReach: live.phoneReach,
-          majorMemberIds: null,
-        },
-        {
-          chapterRoles: roles,
-          reachOf: (userId) => reach?.byUserId.get(userId),
-        },
-      ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [
-      listed,
-      roles,
-      reach,
-      live.roleId,
-      live.year,
-      live.classId,
-      live.status,
-      live.phoneReach,
-    ],
+  // Plain computations: a list of a chapter's size (about 50 actives, a few
+  // hundred alumni) filters and sorts in well under a frame, and the React
+  // compiler memoises what it can.
+  const filtered = filterDirectoryMembers(
+    listed,
+    {
+      roleId: live.roleId,
+      graduationYear: live.year !== null ? Number(live.year) : null,
+      pledgeClassId: live.classId,
+      status: live.status,
+      phoneReach: live.phoneReach,
+      majorMemberIds: null,
+    },
+    {
+      chapterRoles: roles,
+      reachOf: (userId) => reach?.byUserId.get(userId),
+    },
   );
 
   const byName = (a: MemberProfile, b: MemberProfile) =>
@@ -355,59 +344,45 @@ export function useDirectory(input: {
     );
 
   // The flat list: by name, or by a standing (placed first, then by name).
-  const flat = useMemo(() => {
-    const rows = [...filtered];
-    if (metric) {
-      rows.sort((a, b) => {
-        const totalA = standings.totalOf(a.user_id);
-        const totalB = standings.totalOf(b.user_id);
-        const placedA = totalA > 0;
-        if (placedA !== totalB > 0) return placedA ? -1 : 1;
-        return totalB - totalA || byName(a, b);
-      });
-    } else {
-      rows.sort(byName);
-    }
-    return rows;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filtered, metric, standings.totalOf]);
-
-  const offices: OfficeSection<MemberProfile>[] = useMemo(
-    () =>
-      sort === "office" && input.list === "actives"
-        ? groupByOffice({
-            members: filtered,
-            roles,
-            tiers: tiersRead.data ?? [],
-            positions,
-          })
-        : [],
-    [sort, input.list, filtered, roles, tiersRead.data, positions],
+  const flat = [...filtered].sort(
+    metric
+      ? (a, b) => {
+          const totalA = standings.totalOf(a.user_id);
+          const totalB = standings.totalOf(b.user_id);
+          const placedA = totalA > 0;
+          if (placedA !== totalB > 0) return placedA ? -1 : 1;
+          return totalB - totalA || byName(a, b);
+        }
+      : byName,
   );
-  const classSections: ClassSection<MemberProfile>[] = useMemo(() => {
-    if (input.list === "actives" && sort === "order:asc") {
-      return groupByPledgeClass({
-        members: filtered,
-        classes,
-        noneTitle: DIRECTORY_WORDS.noPledgeClass(classWord),
-      });
-    }
-    if (input.list === "alumni" && sort === "year") {
-      return groupByClassYear(filtered);
-    }
-    return [];
-  }, [input.list, sort, filtered, classes, classWord]);
+
+  const offices: OfficeSection<MemberProfile>[] =
+    sort === "office" && input.list === "actives"
+      ? groupByOffice({
+          members: filtered,
+          roles,
+          tiers: tiersRead.data ?? [],
+          positions,
+        })
+      : [];
+  const classSections: ClassSection<MemberProfile>[] =
+    input.list === "actives" && sort === "order:asc"
+      ? groupByPledgeClass({
+          members: filtered,
+          classes,
+          noneTitle: DIRECTORY_WORDS.noPledgeClass(classWord),
+        })
+      : input.list === "alumni" && sort === "year"
+        ? groupByClassYear(filtered)
+        : [];
 
   // A typed search looks through actives and alumni at once (R15Directory),
   // in two short lists, with the typed words to light.
-  const found = useMemo(() => {
-    const rows = searchRead.data ?? [];
-    return {
-      actives: rows.filter((m) => m.is_alumni !== true).sort(byName),
-      alumni: rows.filter((m) => m.is_alumni === true).sort(byName),
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [searchRead.data]);
+  const searched = searchRead.data ?? [];
+  const found = {
+    actives: searched.filter((m) => m.is_alumni !== true).sort(byName),
+    alumni: searched.filter((m) => m.is_alumni === true).sort(byName),
+  };
 
   // The roles an officer may give: never a locked one (the President's
   // wildcard moves only through Transfer presidency), never the Everyone
