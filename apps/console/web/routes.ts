@@ -240,17 +240,18 @@ export interface AgentsData {
 }
 
 /** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
-export const SPEED_SOURCES = ["console", "api", "web"] as const;
+/** Web first and the default (#7464): Speed opens on what members wait for, not on the console's own pages. */
+export const SPEED_SOURCES = ["web", "api", "console"] as const;
 export type SpeedSource = (typeof SPEED_SOURCES)[number];
 export const SPEED_ENVS = ["staging", "production"] as const;
 export type SpeedEnv = (typeof SPEED_ENVS)[number];
-export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "console";
+export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "web";
 export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
 
 /** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
 export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
   const query = new URLSearchParams();
-  if (source !== "console") query.set("source", source);
+  if (source !== "web") query.set("source", source);
   if (source !== "console" && env !== "staging") query.set("env", env);
   const search = query.toString();
   return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
@@ -274,6 +275,18 @@ export interface SpeedBar {
   bad: boolean;
   /** What the tooltip says under the label ("worst 1,204 ms · 12 reads a load · 40 loads"). */
   tip: string;
+  /** The slowest 5%, drawn behind the median as a paler bar; null where it is not known or not drawn (the console's pages). */
+  slowMs: number | null;
+}
+
+/** A chart of bars with its title, what it times, and the key's words when each bar also has its slowest 5%. */
+export interface SpeedBars {
+  title: string;
+  /** What the bars time, in the glossary's words; null for the console's own pages. */
+  note: string | null;
+  /** ["Median", "Slowest 5%"] when the bars carry both. */
+  legend: readonly [string, string] | null;
+  bars: readonly SpeedBar[];
 }
 
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
@@ -286,9 +299,18 @@ export interface SpeedData {
   goalMs: number;
   /** "Goal 300 ms". */
   goal: string;
-  bars: readonly SpeedBar[];
-  /** The median over time, one point a window, oldest first, with what it covers ("Since the console last started"). */
-  line: { title: string; points: readonly { label: string; ms: number }[] };
+  /**
+   * What members wait for (#7464), first on the tab for the app's sources: web page load and screen change, phone app
+   * open and screen change, from Sentry. `empty` says why there is nothing. Null for the console's own pages.
+   */
+  members: (SpeedBars & { empty: string | null }) | null;
+  /** The pages' or routes' bars. */
+  routes: SpeedBars;
+  /**
+   * The median over time, one point a window or bucket, oldest first, with what it covers. `note` says why there is
+   * no line when too few windows had enough calls to mean anything.
+   */
+  line: { title: string; points: readonly { label: string; ms: number }[]; note: string | null };
   /** Why there are no bars, when there are none; or, over the last figures read, that the source is not reading for want of a key. */
   empty: string | null;
   /** The owner's press under `empty` when the source's key is missing ("Connect Vercel", #7401); null otherwise. */

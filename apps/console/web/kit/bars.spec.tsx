@@ -34,6 +34,26 @@ afterEach(() => {
 const svgOf = (container: HTMLElement) => container.querySelector("svg[role=group]");
 
 describe("Bars", () => {
+  it("draws each bar's slowest 5% paler behind its median, scaled so the longest slow bar and its two numbers stay inside the drawing", () => {
+    measureAt(600);
+    const two = [
+      { ...bar("Web page load", 3_800, true), said: "3.8 s · 7.4 s", slowMs: 7_400 },
+      { ...bar("Phone screen change", 400), said: "400 ms · 1.2 s", slowMs: 1_200 },
+    ];
+    const { container } = draw(<Bars title="What members wait for" bars={two} goal={300} goalLabel="Goal 300 ms" legend={["Median", "Slowest 5%"]} />);
+    const slow = [...container.querySelectorAll("rect.br.slow")];
+    const median = [...container.querySelectorAll("rect.br:not(.slow)")];
+    expect([slow.length, median.length]).toEqual([2, 2]);
+    const end = (rect: Element) => Number(rect.getAttribute("x")) + Number(rect.getAttribute("width"));
+    // The slow bar is longer than its median, and the longest one sets the scale: it ends where two numbers still fit.
+    expect(end(slow[0]!)).toBeGreaterThan(end(median[0]!));
+    expect(end(slow[0]!)).toBeLessThanOrEqual(600 - 104);
+    expect(end(slow[0]!)).toBeGreaterThan(600 - 104 - 2);
+    // The numbers sit after the slow bar's end, not the median's.
+    expect(Number(container.querySelector("text.bv")?.getAttribute("x"))).toBe(end(slow[0]!) + 6);
+    expect(screen.getByRole("group", { name: "Key" }).textContent).toBe("MedianSlowest 5%");
+  });
+
   it("draws one bar a row at the box's real width, a row higher for each bar, never a scaled viewBox", () => {
     const resize = measureAt(900);
     const { container } = draw(<Bars title="Median time" bars={BARS} goal={300} goalLabel="Goal 300 ms" />);

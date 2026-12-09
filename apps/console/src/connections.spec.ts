@@ -370,10 +370,10 @@ describe("connecting from Health", () => {
     const { db, fake, as, changed, providersChanged } = await console_();
     const owner = await as(OWNER);
     // No pass has read yet; once one finds no token, the Speed data line offers the owner Connect Vercel.
-    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'staging', $1, true, null)", [NOON]);
+    await db.query("insert into console.speed_reads (source, env, at, ok, reason) values ('web', 'staging', $1, false, 'VERCEL_READ_TOKEN not stored'), ('api', 'staging', $1, true, null), ('members', 'staging', $1, true, null)", [NOON]);
     const before = await owner.page("/health.json");
     expect(linesOf(before.html)).toMatch(/Vercel key Not connected Connect/);
-    expect(linesOf(before.html)).toMatch(/Speed data API \(Sentry\) read just now · Web \(Vercel\) not reading: VERCEL_READ_TOKEN not stored Connect Vercel/);
+    expect(linesOf(before.html)).toMatch(/Speed data API \(Sentry\) read just now · Web \(Vercel\) not reading: VERCEL_READ_TOKEN not stored · Members \(Sentry\) read just now Connect Vercel/);
     expect(before.html).toContain('"href":"/health/connect?provider=vercel&step=1"');
     // Anyone else reads the line with nothing to press.
     const theirs = await (await as(STRANGER)).page("/health.json");

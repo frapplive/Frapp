@@ -141,7 +141,7 @@ const PAGES = [
   "/health.json",
   "/health/uptime.json",
   "/health/agents.json",
-  "/health/speed.json",
+  "/health/speed.json?source=console",
   "/health/speed.json?source=api&env=staging",
   "/health/errors.json",
   "/health/deploys.json",
@@ -183,7 +183,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
   // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory.
-  "/health/speed.json": 1,
+  "/health/speed.json?source=console": 1,
   "/health/speed.json?source=api&env=staging": 4,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
@@ -612,9 +612,9 @@ describe("what #6947 changed", () => {
     // The pages a signed-in person loaded are in its bars, their JSON reads too (#7184); a stranger's are not.
     await fetch(running.origin + "/strangers-words");
     const again = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
-    expect(again.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
-    expect(again.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
-    expect(again.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
+    expect(again.routes.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
+    expect(again.routes.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
+    expect(again.routes.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
   });
 
   it("carries the event loop's delay above Speed's bars, sampled round trip or not", async () => {
@@ -623,7 +623,7 @@ describe("what #6947 changed", () => {
     running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const speed = (await (await browser.get("/health/speed.json")).json()) as SpeedData;
+    const speed = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
     expect(speed.stats).toContainEqual({ label: "Event loop delay", value: "2.5 ms at worst for 99%" });
   });
 

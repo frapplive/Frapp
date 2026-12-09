@@ -58,14 +58,17 @@ export function managerLine(manager: ManagerHealth): HealthLine {
   return manager.blocked ? healthLine("wt", "Can't re-read key", "Manager", spent + refused, { meter }) : healthLine("ok", "On", "Manager", spent, { meter });
 }
 
-const SPEED_SOURCE = { api: "API (Sentry)", web: "Web (Vercel)" } as const;
+const SPEED_SOURCE = { api: "API (Sentry)", web: "Web (Vercel)", members: "Members (Sentry)" } as const;
+/** The key each read uses: what members wait for is read with the API's Sentry key (#7464). */
+const SPEED_KEY = { api: "api", web: "web", members: "api" } as const;
 /** A pass every five minutes; three missed in a row is behind. */
 const SPEED_BEHIND_MS = 15 * 60_000 + 60_000;
 
 /**
  * "Speed data" (#7111): per source, its last good read, or why it is not reading: a key not stored (by name) or the
  * provider's refusal. Red when a source is failing, amber when one is behind, grey while a key is not stored (as the
- * manager's missing key is, so it never turns the console amber by itself), green when both read. A source whose key
+ * manager's missing key is, so it never turns the console amber by itself), green when all read. What members wait for
+ * (#7464) is its own read with the API's key, so a key that can't read the browser's or phone's project shows here. A source whose key
  * is missing (not stored, or Secret Manager would not give it) carries `connect`'s presses (the owner's "Connect
  * Vercel", #7401), so the line has something to press.
  */
@@ -77,19 +80,22 @@ export function speedDataLine(reads: readonly SpeedRead[], now: Date, connect: (
     if (RANK[kind] > RANK[worst]) worst = kind;
   };
   const actions: LineAction[] = [];
-  const parts = (["api", "web"] as const).map((source) => {
+  const press = (source: keyof typeof SPEED_KEY) => {
+    for (const action of connect(SPEED_KEY[source])) if (!actions.some((one) => one.href === action.href)) actions.push(action);
+  };
+  const parts = (["api", "web", "members"] as const).map((source) => {
     const mine = reads.filter((read) => read.source === source);
     const unstored = (read: SpeedRead) => keyNotStored(read.reason);
     const missing = mine.find((read) => !read.ok && unstored(read));
     const failing = mine.find((read) => !read.ok && !unstored(read));
     if (failing) {
       worse("bad");
-      if (keyMissing(failing.reason)) actions.push(...connect(source));
+      if (keyMissing(failing.reason)) press(source);
       return `${SPEED_SOURCE[source]} failing in ${failing.env}: ${failing.reason ?? ""}`;
     }
     if (missing) {
       worse("idle");
-      actions.push(...connect(source));
+      press(source);
       return `${SPEED_SOURCE[source]} not reading: ${(missing.reason ?? "").replace(/ not stored$/, "")} not stored`;
     }
     if (!mine.length) {
