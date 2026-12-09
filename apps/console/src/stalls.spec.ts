@@ -734,7 +734,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(numbersOf(await roadmapJson(browser))).toHaveLength(4);
   });
 
-  it("restarts a stuck claim: gives it back and lands a fresh plan on its Queue row, refused first while the issue is blocked (#7181)", async () => {
+  it("restarts a stuck claim: gives it back and lines a fresh plan up on Work, refused first while the issue is blocked (#7181)", async () => {
     const { db, items } = await seeded();
     // #101 is blocked by #102, still open: a restart would be a new plan, which is refused before anything is given back.
     await db.query("update console.github_items set body = 'Blocked by #102' where number = 101");
@@ -745,9 +745,10 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // Not blocked: given back, and a fresh plan joins the line in the same press.
     const restarted = await pressJson(browser, "/inbox/stalls/111/restart");
     expect(restarted.status).toBe(200);
-    expect(restarted.body).toEqual({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
+    // Said on the Roadmap, where it was pressed (#7420), with its row on Work.
+    expect(restarted.body).toEqual({ notice: "#111 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) });
     expect(labelsOf(github?.issues.get(111))).not.toContain("in-progress");
-    const row = Number(new URLSearchParams(("href" in restarted.body ? restarted.body.href : "").split("?")[1]).get("row"));
+    const row = Number(/#row-(\d+)$/.exec("href" in restarted.body ? restarted.body.href : "")?.[1]);
     expect((await db.query<{ kind: string; issue: number }>("select kind, issue from console.agent_queue where id = $1", [row])).rows).toEqual([{ kind: "plan", issue: 111 }]);
     // No longer stuck: a second press restarts nothing.
     expect((await pressJson(browser, "/inbox/stalls/111/restart")).status).toBe(409);

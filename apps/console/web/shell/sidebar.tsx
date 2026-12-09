@@ -9,7 +9,7 @@ import { Icon, type IconName } from "../kit/icon.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { QUEUE_PATH, SHELL_READ, type ShellData } from "../routes.js";
+import { SHELL_READ, WORK_PATH, type ShellData } from "../routes.js";
 
 /**
  * The sidebar's places, top to bottom (#7174 Layout). Each count is drawn
@@ -17,9 +17,8 @@ import { QUEUE_PATH, SHELL_READ, type ShellData } from "../routes.js";
  */
 const PLACES: readonly { title: string; to: string; icon: IconName; count?: (shell: ShellData) => number }[] = [
   { title: "Inbox", to: "/inbox", icon: "inbox", count: (shell) => shell.inbox },
-  { title: "Queue", to: QUEUE_PATH, icon: "queue", count: (shell) => shell.queue },
+  { title: "Work", to: WORK_PATH, icon: "queue", count: (shell) => shell.work },
   { title: "Roadmap", to: "/roadmap", icon: "roadmap" },
-  { title: "Pull requests", to: "/pulls", icon: "pulls", count: (shell) => shell.pulls },
   { title: "Metrics", to: "/metrics", icon: "metrics" },
   { title: "Health", to: "/health", icon: "health" },
 ];

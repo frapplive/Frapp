@@ -196,7 +196,8 @@ describe("saved state", () => {
     expect(await saved.settled()).toBe(false);
     expect(logs.some((line) => line.includes('"saved_state_failed"') && line.includes('"items"'))).toBe(true);
     const sidebar = await readSidebar({ db, cards, saved: () => saved.settled() }, personOf(STRANGER), now);
-    expect(sidebar.pulls).toBe(2);
+    // Work counts the two ready to merge (#7420).
+    expect(sidebar.work).toBe(2);
   });
 
   it("works the Roadmap's Stuck list out on read while the saved rows cannot be trusted, though they say otherwise", async () => {

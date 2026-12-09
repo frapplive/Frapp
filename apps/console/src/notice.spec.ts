@@ -279,7 +279,7 @@ describe("every POST route a person presses", () => {
 });
 
 describe("a start pressed on the Roadmap (#7068, #7181)", () => {
-  it("is told its row of the Queue (#7179), and why not when an agent is live; the issue's page still asks first", async () => {
+  it("is told its row on Work (#7179, #7420), and why not when an agent is live; the issue's page still asks first", async () => {
     const { post, browser, csrf } = await desk();
     const asJson = async (path: string, form: Record<string, string>) => {
       const response = await browser.post(path, { csrf, once: newOnce(), ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
@@ -287,18 +287,18 @@ describe("a start pressed on the Roadmap (#7068, #7181)", () => {
     };
     // The Roadmap asks for JSON: told the row its start landed on, or, with an agent live on it, why nothing started.
     const fromRoadmap = await asJson("/issues/3/start", { kind: "plan", account: "" });
-    expect([fromRoadmap.status, fromRoadmap.body.href]).toEqual([200, expect.stringMatching(/^\/queue\?row=\d+$/)]);
+    expect([fromRoadmap.status, fromRoadmap.body.href]).toEqual([200, expect.stringMatching(/^\/work#row-\d+$/)]);
     const live = await asJson("/issues/1/start", { kind: "plan", account: "" });
     expect([live.status, live.body.problem]).toEqual([409, expect.stringContaining("Open #1 to start another.")]);
     const started = await post("/issues/2/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(started.status).toBe(303);
-    expect(started.location).toMatch(/^\/queue\?row=\d+$/);
+    expect(started.location).toMatch(/^\/work#row-\d+$/);
     // An agent is live on #1: the issue's page asks first, and the start sent again goes ahead.
     const asked = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
     expect(asked.status).toBe(409);
     expect(asked.html).toContain('name="again" value="1"');
     const confirmed = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A`, again: "1" });
-    expect(confirmed.location).toMatch(/^\/queue\?row=\d+$/);
+    expect(confirmed.location).toMatch(/^\/work#row-\d+$/);
   });
 });
 
@@ -335,7 +335,7 @@ describe("the same press received twice", () => {
     // one start, and the second says it was already answered.
     const answer = async () => (await browser.post("/inbox/1/answer", { csrf, once: newOnce(), option: "1" }, { Origin: running?.origin ?? "", Accept: "application/json" })).json();
     const firstAnswer = await answer();
-    expect(firstAnswer).toEqual({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
+    expect(firstAnswer).toEqual({ href: expect.stringMatching(/^\/work#row-\d+$/), notice: expect.any(String) });
     expect(await answer()).toEqual({ notice: "Already answered" });
     expect(fired.filter((text) => JSON.parse(text).kind === "build")).toHaveLength(1);
   }, 30_000);

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: true, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: true, agents: [], moreAgents: 0 };
 
 const line = (label: string, value: string, over: Partial<HealthLine> = {}): HealthLine => ({ symbol: "ok", word: "Current", label, value, href: null, meter: null, actions: [], ...over });
 

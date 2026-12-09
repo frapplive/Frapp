@@ -127,7 +127,7 @@ const promptSection = (title: string, frame: (code: string) => string) =>
 /**
  * One start in the start queue (#7018), on its issue's page: what it is, its
  * place, who asked, and Cancel for its asker or the owner. The whole line is
- * the Queue page (web/pages/queue.tsx).
+ * the Work page (web/pages/work.tsx, #7420).
  */
 function queueRow(session: Session, row: QueueRow, now: Date, { cancel, back }: { cancel: boolean; back: string }): string {
   const words = queueRowWords(row);

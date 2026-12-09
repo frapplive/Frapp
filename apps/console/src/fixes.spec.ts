@@ -5,7 +5,7 @@ import { createCards } from "./cards.js";
 import { createQueue, type Placed } from "./queue.js";
 import type { Db } from "./db.js";
 import { jobOf, type FixPull } from "./facts.js";
-import { fixFacts, fixView, fixViews, startFix } from "./fixes.js";
+import { fixFacts, fixSymbol, fixView, fixViews, startFix } from "./fixes.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, START_STEPS, type Fire, type Started } from "./starts.js";
@@ -14,7 +14,10 @@ import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./te
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import type { PullFacts } from "./work.js";
-import type { FixAnswer, PullsData } from "../web/routes.js";
+import type { FixAnswer, WorkData, WorkRow } from "../web/routes.js";
+
+/** A pull request's row on the Work page (#7420), from its read. */
+const workRowOf = (body: string, number: number): WorkRow | undefined => (JSON.parse(body) as WorkData).sections.flatMap((section) => section.rows).find((row) => row.pull?.number === number);
 
 /**
  * "Fix conflicts" and "Fix checks" on a pull request (#7052): which pull
@@ -198,6 +201,27 @@ describe("who is on a pull request", () => {
     expect(clean.get(44)).toEqual({ kind: "pressed", job: null, press: pushed, again: false });
     // Once it has ended, a pull request that needs nothing draws nothing.
     expect((await fixViews(db, [{ ...key(44), state: "open" as const, facts: facts({}) }], NOON, new Map([[44, { ...pushed, open: false }]]))).has(44)).toBe(false);
+  });
+
+  it("draws Fix, never a green Pushed, once the pull request is read conflicting after the push (#7420, Paul 12-08)", async () => {
+    const db = await copied([pullItem(44, "")]);
+    await held(db, 44, "claude/44");
+    await connection(db, OWNER, "Account A");
+    // The fix pushed at T; main moved, and the copy read the pull request conflicting again after T.
+    const pushedAt = minutesAgo(30);
+    const pushed = { state: "pushed" as const, words: "Pushed at 16:33", symbol: "ok" as const, href: "/agents/x", open: false, pushedAt };
+    const conflicting = { ...key(44), state: "open" as const, facts: { ...facts(CONFLICT), readAt: minutesAgo(5) } };
+    const views = await fixViews(db, [conflicting], NOON, new Map([[44, pushed]]));
+    expect(views.get(44)).toEqual({ kind: "fix", job: "fix_conflicts" });
+    expect(fixSymbol(views.get(44) ?? null)).toBeNull();
+    // Even while its start still holds a slot, a push the pull request has moved past is history.
+    expect((await fixViews(db, [conflicting], NOON, new Map([[44, { ...pushed, open: true }]]))).get(44)).toEqual({ kind: "fix", job: "fix_conflicts" });
+    // Read before the push, the conflict is the one the push was for: the chip still says Pushed, with the button back beside it.
+    const before = { ...conflicting, facts: { ...facts(CONFLICT), readAt: minutesAgo(40) } };
+    expect((await fixViews(db, [before], NOON, new Map([[44, pushed]]))).get(44)).toEqual({ kind: "pressed", job: "fix_conflicts", press: pushed, again: true });
+    // A press that has ended never draws its own mark: the row's mark is the pull request's state now.
+    expect(fixSymbol({ kind: "pressed", job: "fix_conflicts", press: pushed, again: true })).toBeNull();
+    expect(fixSymbol({ kind: "pressed", job: null, press: { ...pushed, open: true }, again: false })).toBe("ok");
   });
 
   it("keeps a fix under way past ten minutes while its own session is live on the pull request, and counts one Anthropic never answered but not one it refused", async () => {
@@ -406,13 +430,10 @@ describe("the button on the pages", () => {
     await connection(db, OWNER, "Account A");
     await ready(db, starts, "Account A");
 
-    // The Pull requests page is React's (#7182): its read says which rows end with which button.
-    const fixOf = async (number: number) => {
-      const data = JSON.parse((await read("/pulls.json")).html) as PullsData;
-      return data.tabs.flatMap((tab) => tab.rows).find((row) => row.number === number)?.fix ?? null;
-    };
-    expect(await fixOf(40)).toEqual({ kind: "button", press: { label: "Fix conflicts", job: "fix_conflicts" } });
-    expect(await fixOf(41)).toEqual({ kind: "button", press: { label: "Fix checks", job: "fix_ci" } });
+    // The Work page is React's (#7182, #7420): its read says which rows end with which button.
+    const fixOf = async (number: number) => workRowOf((await read("/work.json")).html, number)?.button ?? null;
+    expect(await fixOf(40)).toEqual({ kind: "fix", pull: 40, press: { label: "Fix conflicts", job: "fix_conflicts" } });
+    expect(await fixOf(41)).toEqual({ kind: "fix", pull: 41, press: { label: "Fix checks", job: "fix_ci" } });
     expect(await fixOf(42)).toBeNull();
     expect(await fixOf(43)).toBeNull();
     // A refused press from the React page is told why, in JSON, not handed the issue page.
@@ -426,11 +447,12 @@ describe("the button on the pages", () => {
     expect(answer.status).toBe(200);
     const said = (await answer.json()) as FixAnswer;
     expect(said).toMatchObject({ already: false, press: { words: "Starting in Account A", symbol: "run", open: true } });
-    expect("press" in said && said.press?.href).toMatch(/^\/queue\?row=\d+$/);
+    expect("press" in said && said.press?.href).toMatch(/^\/work#row-\d+$/);
     expect(fired).toHaveLength(1);
-    // The next read says the same: the row's mark is the press's, and its end is the chip, not the button.
-    const row = (JSON.parse((await read("/pulls.json")).html) as PullsData).tabs.flatMap((tab) => tab.rows).find((one) => one.number === 40);
-    expect(row).toMatchObject({ symbol: "run", word: "Starting in Account A", fix: { kind: "press", chip: { words: "Starting in Account A", open: true }, again: null } });
+    // The next read says the same: the row ends with the chip, not the button, and its mark is still the pull request's own (#7420).
+    const row = workRowOf((await read("/work.json")).html, 40);
+    expect(row).toMatchObject({ symbol: "pr_bad", chip: { words: "Starting in Account A", open: true }, button: null });
+    expect(row?.track.find((stop) => stop.name === "Checks")?.state).toBe("now");
     // The same on its own page and on its issue's strip.
     const page = await read("/pulls/40");
     expect(page.html).not.toContain('action="/pulls/40/fix"');
@@ -469,11 +491,7 @@ describe("the button on the pages", () => {
     const limit = (until: Date) =>
       db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo') on conflict (github_id, label) do update set until = excluded.until", [OWNER.id, at, until]);
     const press = async () => (await (await browser.post("/pulls/40/fix", { csrf }, { Origin: origin, Accept: "application/json" })).json()) as FixAnswer;
-    const chip = async () => {
-      const data = JSON.parse(await (await browser.get("/pulls.json")).text()) as PullsData;
-      const fix = data.tabs.flatMap((tab) => tab.rows).find((row) => row.number === 40)?.fix;
-      return fix?.kind === "press" ? fix.chip : null;
-    };
+    const chip = async () => workRowOf(await (await browser.get("/work.json")).text(), 40)?.chip ?? null;
 
     // Every account is out of usage: the press waits in line, and says why.
     await limit(new Date(NOON.getTime() + 6 * 3_600_000));
@@ -514,7 +532,7 @@ describe("the button on the pages", () => {
       return { status: response.status, body: (await response.json()) as { href?: string; already?: boolean; problem?: string } };
     };
     const started = await asJson("/pulls/41/fix");
-    expect(started).toMatchObject({ status: 200, body: { href: expect.stringMatching(/^\/queue\?row=\d+$/), already: false } });
+    expect(started).toMatchObject({ status: 200, body: { href: expect.stringMatching(/^\/work#row-\d+$/), already: false } });
     expect(fired).toHaveLength(1);
     // A second press is handed the fix already under way (#7182): the same row, and nothing else started.
     const again = await asJson("/pulls/41/fix");

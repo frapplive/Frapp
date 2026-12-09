@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, QUEUE_READ, ROUTES, SHELL_READ } from "../web/routes.js";
+import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, ROUTES, WORK_READ, SHELL_READ } from "../web/routes.js";
 import { announce, parseFacts } from "./changes.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
@@ -93,16 +93,16 @@ describe("the sidebar's read", () => {
     const { running, browser } = await signedIn();
     const response = await browser.get(SHELL_READ.url);
     expect([response.status, response.headers.get("content-type")]).toEqual([200, "application/json"]);
-    expect(await response.json()).toEqual({ login: OWNER.login, inbox: 0, queue: 0, pulls: 0, incident: false, agents: [], moreAgents: 0 });
+    expect(await response.json()).toEqual({ login: OWNER.login, inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 });
 
-    // Starts waiting for a slot are the Queue's count: not a build waiting for its yes, and not a row already started.
+    // Work's count is what needs the reader (#7420): rows waiting in line move on their own, so they are not counted.
     for (const [position, state] of ["waiting", "waiting", "needs_yes", "held", "started"].entries()) {
       await running.db.query(
         "insert into console.agent_queue (kind, issue, state, position, by_github_id, by_login, created_at, changed_at) values ('plan', $1, $2, $3, $4, $5, now(), now())",
         [100 + position, state, position + 1, OWNER.id, OWNER.login],
       );
     }
-    expect(await (await browser.get(SHELL_READ.url)).json()).toMatchObject({ queue: 2 });
+    expect(await (await browser.get(SHELL_READ.url)).json()).toMatchObject({ work: 0 });
   });
 
   it("tells a signed-out script it is signed out, with an answer it can tell from a page", async () => {
@@ -129,7 +129,7 @@ describe("a React page's read (#7177)", () => {
     const live = createLive();
     const { browser } = await signedIn({ keptMs: 60_000, live });
     const find = findRead(new URLSearchParams({ q: "issue" })).url;
-    for (const path of [SHELL_READ.url, QUEUE_READ.url, find, INBOX_READ.url, ANSWERED_READ.url]) {
+    for (const path of [SHELL_READ.url, WORK_READ.url, find, INBOX_READ.url, ANSWERED_READ.url]) {
       const first = await browser.get(path);
       expect(first.status, path).toBe(200);
       expect(first.headers.get("cache-control"), path).toBe("private, no-cache");
@@ -150,11 +150,11 @@ describe("a React page's read (#7177)", () => {
       expect(await changed.text(), path).toBe(body);
     }
     // A change neither shows keeps both.
-    const tags = await Promise.all([SHELL_READ.url, QUEUE_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
+    const tags = await Promise.all([SHELL_READ.url, WORK_READ.url].map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["playbook"]);
-    for (const [index, path] of [SHELL_READ.url, QUEUE_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
+    for (const [index, path] of [SHELL_READ.url, WORK_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
     // Comments read in from GitHub are on one item and no list (#7186): every list read is kept, though the server pages still hear "talk".
-    const lists = [SHELL_READ.url, QUEUE_READ.url, find, INBOX_READ.url];
+    const lists = [SHELL_READ.url, WORK_READ.url, find, INBOX_READ.url];
     const listTags = await Promise.all(lists.map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["talk"], 7, []);
     for (const [index, path] of lists.entries()) expect((await browser.get(path, { "If-None-Match": listTags[index] ?? "" })).status, path).toBe(304);
@@ -168,11 +168,11 @@ describe("a React page's read (#7177)", () => {
 
   it("keeps one person's answer from another, and keeps nothing when the server keeps nothing", async () => {
     const { running, browser } = await signedIn({ keptMs: 60_000, allowlist: [OWNER, STRANGER] });
-    const tag = (await browser.get(QUEUE_READ.url)).headers.get("etag") ?? "";
+    const tag = (await browser.get(WORK_READ.url)).headers.get("etag") ?? "";
     const other = running.browser();
     await other.signIn(STRANGER);
     // The owner's tag names the owner's answer (who may move rows): it is never the stranger's.
-    const theirs = await other.get(QUEUE_READ.url, { "If-None-Match": tag });
+    const theirs = await other.get(WORK_READ.url, { "If-None-Match": tag });
     expect(theirs.status).toBe(200);
     expect((await theirs.json()) as { owner: boolean }).toMatchObject({ owner: false });
     await running.stop();

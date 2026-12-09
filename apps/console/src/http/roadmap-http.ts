@@ -21,9 +21,10 @@ import type { Queue } from "../queue.js";
 import { roadmap, type EpicCounts, type EpicSummary, type NextStep, type Roadmap } from "../roadmap.js";
 import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stalledNow, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
+import { placedWords } from "./work-data.js";
 import { NotStarted, notStartable } from "../starts.js";
 import { copyRead, hrefOf, issueBoard, item as readItem, parseFilter } from "../work.js";
-import { epicIn, INBOX_PATH, ROADMAP_TABS, QUEUE_PATH, ROADMAP_PATH, roadmapHref, epicsRead, type IssuesData, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckPress, type StuckRowData } from "../../web/routes.js";
+import { epicIn, ROADMAP_TABS, WORK_PATH, workIssueHref, workRowHref, ROADMAP_PATH, roadmapHref, epicsRead, type IssuesData, type Read, type RoadmapAnswer, type RoadmapData, type RoadmapEpic, type RoadmapNext, type RoadmapTab, type StuckPress, type StuckRowData } from "../../web/routes.js";
 import { issuesData, type Filing } from "./issues-data.js";
 import { NOTICES } from "./notice.js";
 import { ago, count, STALLS_PATH } from "./pages.js";
@@ -77,8 +78,7 @@ const idleWords = (since: Date, now: Date) => {
 };
 
 /** Where what is ready to merge is listed, and the words of the button that opens it: the tile's and every Next row's. */
-const PULLS_PATH = "/pulls";
-const OPEN_PULLS = "Open Pull requests";
+const OPEN_PULLS = "Open Work";
 
 const plural = (n: number, one: string, many: string) => `${count(n)} ${n === 1 ? one : many}`;
 
@@ -88,11 +88,11 @@ export function nextOf(next: NextStep): RoadmapNext {
     case "queue": {
       const one = next.pulls.length === 1 ? (next.pulls[0] as number) : null;
       return one !== null
-        ? { kind: "ready", words: `#${one} is ready to merge`, pull: one, href: PULLS_PATH, button: OPEN_PULLS }
-        : { kind: "ready", words: `${count(next.pulls.length)} pull requests are ready to merge`, pull: null, href: PULLS_PATH, button: OPEN_PULLS };
+        ? { kind: "ready", words: `#${one} is ready to merge`, pull: one, href: WORK_PATH, button: OPEN_PULLS }
+        : { kind: "ready", words: `${count(next.pulls.length)} pull requests are ready to merge`, pull: null, href: WORK_PATH, button: OPEN_PULLS };
     }
     case "review":
-      return { kind: "review", issue: next.issue, href: hrefOf({ isPull: false, number: next.issue }), cardHref: `${INBOX_PATH}${next.card !== null ? `#card-${next.card}` : ""}` };
+      return { kind: "review", issue: next.issue, href: hrefOf({ isPull: false, number: next.issue }), cardHref: workIssueHref(next.issue) };
     case "fix":
       return { kind: "fix", why: next.why, href: hrefOf({ isPull: true, number: next.pull }) };
     case "start":
@@ -219,7 +219,7 @@ export function roadmapData(
     tiles: {
       moving: { value: t.moving, word: "Epics moving", trend: t.movingDays.map((day) => ({ label: dayLabel(day.day), value: day.value })) },
       agents: { value: t.agents.length, word: "Agents on them", names: [...new Set(t.agents)] },
-      ready: { value: t.ready.length, word: "Ready to merge", href: PULLS_PATH, button: OPEN_PULLS },
+      ready: { value: t.ready.length, word: "Ready to merge", href: WORK_PATH, button: OPEN_PULLS },
       // "See", not "Fix": the list says each row's own fix.
       stuck: { value: t.stuck, word: START_WORD.stuck, button: "See what is stuck" },
     },
@@ -307,7 +307,7 @@ export function createRoadmapRoutes(host: RoadmapHost) {
 
   /**
    * Restart on a stuck claim (#7181): the claim is given back, and a fresh plan joins the line in the same press, which
-   * lands on its Queue row. Refused, before anything is given back, when the issue cannot start a plan (starts.ts
+   * says where it went, on the Roadmap (#7420). Refused, before anything is given back, when the issue cannot start a plan (starts.ts
    * `notStartable`): a blocked issue's stuck row offers Give back instead.
    */
   const restart = async (response: ServerResponse, session: Session, number: number) => {
@@ -333,7 +333,8 @@ export function createRoadmapRoutes(host: RoadmapHost) {
     }
     try {
       const placed = await host.queue.add({ kind: "plan", issue: number, account: null, by: { githubId: session.githubId, login: session.login }, plan: null });
-      return json(response, 200, { href: `${QUEUE_PATH}?row=${placed.row}` } satisfies RoadmapAnswer);
+      // Said here, on the Roadmap, where the press was made (#7420): nothing moves the person to another page.
+      return json(response, 200, { notice: placedWords(number, placed), href: workRowHref(placed.row) } satisfies RoadmapAnswer);
     } catch (error) {
       if (!(error instanceof NotStarted)) throw error;
       // The claim was given back, which is announced only for an answer under 400: so this one is 200, and says the rest.

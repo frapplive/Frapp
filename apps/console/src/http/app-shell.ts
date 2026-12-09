@@ -60,6 +60,6 @@ export function appShell(csrfToken: string, assets: WebAssets): string {
     `<script type="module" src="${assets.script.path}"></script>` +
     // A browser that runs no script is told why the page is empty, and where the pages that need none are.
     `</head><body><div id="${APP_ROOT_ID}"></div>` +
-    `<noscript><p class="note">This page of the console needs JavaScript. <a href="/pulls">Open Pull requests</a></p></noscript></body></html>`
+    `<noscript><p class="note">This page of the console needs JavaScript. <a href="/settings">Open Settings</a></p></noscript></body></html>`
   );
 }

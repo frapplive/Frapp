@@ -46,7 +46,7 @@ export const afterMet = (alias: string) =>
 
 /**
  * Row `q`'s place in line: how many rows that wait only for a slot stand at or before it (#7353). Null for a row that waits on
- * something else first (its `after` has not happened) or is not waiting or starting. The one count the Queue page, a plan's
+ * something else first (its `after` has not happened) or is not waiting or starting. The one count the Work page, a plan's
  * standing, the notice after a start and a second yes all read.
  */
 export const PLACE =

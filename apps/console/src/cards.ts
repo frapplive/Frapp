@@ -325,7 +325,7 @@ interface Answered {
   /** False when the card had already been answered or withdrawn: nothing was done. */
   done: boolean;
   card: Card;
-  /** The build the answer started, when it started one, and the row of the start queue it was started from (the Queue tile's `row`). `already`: the yes found that build running and was handed it (#7182), so nothing new was started. */
+  /** The build the answer started, when it started one, and the row of the start queue it was started from (the Work page's Running row's `row`). `already`: the yes found that build running and was handed it (#7182), so nothing new was started. */
   started: { id: number; account: string; row: number; already?: true } | null;
   /**
    * The build the answer put in the start queue, when no slot was free (#7018): it starts on its own when one frees.
@@ -376,7 +376,7 @@ export const ASK_OPEN_HOURS = 24;
 export const mayAnswer = (card: Pick<Card, "byGithubId">, person: Pick<Answerer, "githubId" | "owner">) => person.owner || person.githubId === card.byGithubId;
 
 /**
- * The option a one-press yes picks (the Queue's "Build it", #7353): the recommended option when it builds, else the only one
+ * The option a one-press yes picks (the Work page's Build, #7353): the recommended option when it builds, else the only one
  * that builds. Null when several build and none is recommended: that choice is made on the card itself.
  */
 export function buildOption(card: Pick<Card, "options">): number | null {

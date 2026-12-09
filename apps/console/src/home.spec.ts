@@ -315,8 +315,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
   it("sends each old Show all link where that kind lives now", async () => {
     const { page } = await signedIn(TRACKER);
     const expected: Record<string, string> = {
-      // Ready pull requests live on Pull requests, and account warnings on Settings (#7180).
-      merge: "/pulls",
+      // Ready pull requests live on Work's Needs you (#7420), and account warnings on Settings (#7180).
+      merge: "/work",
       agents: "/inbox",
       gaps: "/inbox",
       // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
@@ -335,8 +335,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
       expect((await page(`/?show=${kind}`)).location).toBe(where);
     }
-    // The Hub's own address has no page: it goes to the Queue, which has its place in the sidebar (#7179).
-    expect((await page("/hub?show=<script>")).location).toBe("/queue");
+    // The Hub's own address has no page: it goes to Work, which has its place in the sidebar (#7179, #7420).
+    expect((await page("/hub?show=<script>")).location).toBe("/work");
     expect((await page("/?show=<script>")).location).toBe("/inbox");
   });
 
@@ -357,18 +357,18 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     for (const absent of ["Pull 10", "Staging is drifting", "Something odd", "Account B", "Account C"]) expect(said).not.toContain(absent);
     const issues = await page("/settings");
     expect(issues.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="3">3<\/span>/);
-    // Everyone sees how many pull requests are ready to merge, the owner too: they are on Pull requests alone.
-    expect(issues.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
+    // Everyone sees how many pull requests are ready to merge, the owner too: they are counted on Work alone (#7420).
+    expect(issues.html).toContain('<span class="el">Work</span><span class="ct" title="1">1</span>');
     // An open incident is a red dot on Health, with its words and no number.
     expect(issues.html).toMatch(/<span class="el">Health<\/span><span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"><\/span><\/a>/);
   });
 
-  it("holds for someone else only what is theirs, and keeps their Pull requests number", async () => {
+  it("holds for someone else only what is theirs, and keeps their Work number", async () => {
     const { page, inbox } = await signedIn(TRACKER, OTHER);
     expect((await inbox()).hands.map((hand) => hand.key)).toEqual(["issue-24"]);
     const issues = await page("/settings");
     expect(issues.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="1">1<\/span>/);
-    expect(issues.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
+    expect(issues.html).toContain('<span class="el">Work</span><span class="ct" title="1">1</span>');
     // The incident is the owner's, but the dot says one is open to everyone.
     expect(issues.html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
   });
@@ -451,7 +451,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
 
   it("holds nothing for a reader with nothing of theirs, and draws no badge", async () => {
     const { page, inbox } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
-    expect(await inbox()).toMatchObject({ plans: [], decisions: [], hands: [], answered: 0 });
+    expect(await inbox()).toEqual({ words: expect.any(Object), decisions: [], hands: [], answered: 0 });
     expect((await page("/settings")).html).toContain('<span class="el">Inbox</span></a>');
   });
 
