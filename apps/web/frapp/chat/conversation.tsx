@@ -110,7 +110,11 @@ import {
 import { useChatChannel } from "@/lib/chat/use-chat-channel";
 import { useThreadBlockList } from "@/lib/chat/use-thread-block-list";
 import { useChatViewerId } from "@/lib/chat/viewer-id";
-import { chatAddress, CONVERSATION_PATHS } from "../shell/open-channel";
+import {
+  chatAddress,
+  CONVERSATION_PATHS,
+  useGoToConversation,
+} from "../shell/open-channel";
 import { useWindowForm } from "../shell/use-window-form";
 import { EmojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
@@ -251,6 +255,7 @@ export function Conversation({
   // window, only when asked.
   const params = useSearchParams();
   const router = useRouter();
+  const go = useGoToConversation();
   const narrow = useWindowForm() !== "wide";
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
@@ -409,7 +414,7 @@ export function Conversation({
     if (hit.channelId === channelId) goTo(hit.messageId);
     // Another conversation: its own address, with the message to go to. A
     // direct one named on `/chat` moves to Messages, as every link does.
-    else router.push(chatDeepLink(hit));
+    else go(chatDeepLink(hit));
   };
 
   const setReminder = useSetMessageReminder().mutate;
@@ -454,7 +459,7 @@ export function Conversation({
   const leaveNow = () =>
     leave(channelId, {
       // It has left the member's list: Messages shows the list again.
-      onSuccess: () => router.replace(CONVERSATION_PATHS.direct),
+      onSuccess: () => go(CONVERSATION_PATHS.direct, "replace"),
       onError: (error) =>
         toast({
           line: group
@@ -524,9 +529,7 @@ export function Conversation({
       return;
     }
     stageForward(destination.id, waiting);
-    router.push(
-      chatAddress(destination.id, destination.direct ? "direct" : "channels"),
-    );
+    go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
   };
   // One key per forward as written, so Send again after a lost answer finds
   // the forward already made rather than posting a second.

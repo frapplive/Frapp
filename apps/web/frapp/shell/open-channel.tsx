@@ -2,11 +2,14 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
+import { useRouter } from "next/navigation";
+import { goWithinPage } from "@/lib/address/address";
 import {
   CHAT_CHANNEL_PARAM,
   chatDeepLink,
@@ -68,4 +71,26 @@ export function chatAddress(
 ): string {
   const link = chatDeepLink({ channelId });
   return `${CONVERSATION_PATHS[view]}${link.slice(CONVERSATION_PATHS.channels.length)}`;
+}
+
+/**
+ * Opens a conversation's address (`chatAddress`), or any address a chat page
+ * moves to. Within the page already open, one conversation to the next, the
+ * address moves in place and nothing is asked of the server
+ * (`goWithinPage`); from another page the router goes there. A replace adds
+ * no step to Back.
+ */
+export function useGoToConversation(): (
+  address: string,
+  mode?: "push" | "replace",
+) => void {
+  const router = useRouter();
+  return useCallback(
+    (address, mode = "push") => {
+      if (goWithinPage(address, mode)) return;
+      if (mode === "push") router.push(address);
+      else router.replace(address);
+    },
+    [router],
+  );
 }
