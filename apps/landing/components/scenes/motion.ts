@@ -12,8 +12,9 @@ export function prefersStill(): boolean {
 }
 
 /**
- * Starts a scene the first time a third of it is on screen (or at once, for
- * reduced motion or a browser without IntersectionObserver).
+ * Starts a scene the first time 30% of it is on screen, or it fills 30% of the
+ * screen (or at once, for reduced motion or a browser without
+ * IntersectionObserver).
  */
 export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);

@@ -58,7 +58,6 @@ export default function ChaptersPage() {
           <span>School</span>
           <span>Members</span>
           <span>On Frapp since</span>
-          <span />
         </div>
         <ul className="cr2-list">
           {CHAPTERS.map((c) => (
@@ -73,7 +72,6 @@ export default function ChaptersPage() {
                 <span className="only-narrow">On Frapp since </span>
                 {c.since}
               </span>
-              <span className="ct" />
             </li>
           ))}
         </ul>
