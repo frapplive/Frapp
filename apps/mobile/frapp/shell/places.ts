@@ -1,3 +1,4 @@
+import type { SettingsPageView } from "@repo/hooks/settings-search";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
@@ -238,7 +239,9 @@ export function recordingPath(
 ): string {
   const parts = [
     `${RECORDING_MEETING_PARAM}=${encodeURIComponent(meetingId)}`,
-    ...(eventId ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`] : []),
+    ...(eventId
+      ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`]
+      : []),
     ...(options?.record ? [`${RECORDING_START_PARAM}=1`] : []),
   ];
   return `${SHELL_PATHS.recording}?${parts.join("&")}`;
@@ -403,6 +406,3 @@ export function settingsPageRoute(
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;
 }
-
-/** The lists a Settings page opens as a screen of their own. */
-export type SettingsPageView = "conversations" | "blocked";

@@ -1,4 +1,5 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { TimeField } from "@/frapp/ui/date-field";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
 
@@ -27,6 +28,9 @@ const state = vi.hoisted(() => ({
   }[],
   pickConversation: vi.fn(),
   push: { granted: true } as object | null,
+  hydrated: true,
+  levelPending: false,
+  setNudges: vi.fn(),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -37,28 +41,37 @@ vi.mock("@repo/hooks", async () => {
   const actual = await vi.importActual<
     typeof import("@repo/hooks/settings-notifications")
   >("@repo/hooks/settings-notifications");
-  const names = await vi.importActual<
-    typeof import("@repo/hooks/display-names")
-  >("@repo/hooks/display-names");
   return {
     ...actual,
-    conversationTitle: names.conversationTitle,
     useChapterAccent: () => null,
     usePermissionList: () => state.permissions,
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     useChapterChatLevel: () => ({ data: "every" }),
-    useSetChapterChatLevel: () => ({ mutateAsync: state.saveLevel }),
-    useActivityNudgeSettings: () => ({ data: { enabled: true } }),
-    useSetActivityNudgesEnabled: () => ({ mutate: vi.fn() }),
-    useChannelNotificationPreferences: () => ({ data: state.channelPrefs }),
-    useChannels: () => ({
-      data: [
-        { id: "a", name: "house", type: "PUBLIC" },
-        { id: "b", name: "cabinet", type: "PUBLIC" },
-      ],
+    useSetChapterChatLevel: () => ({
+      mutateAsync: state.saveLevel,
+      isPending: state.levelPending,
+      variables: state.levelPending ? "mentions" : undefined,
     }),
-    useViewerUserId: () => "me",
-    useMemberDisplayNames: () => ({ byId: {} }),
+    useActivityNudgeSettings: () => ({ data: { enabled: true } }),
+    useSetActivityNudgesEnabled: () => ({
+      mutate: state.setNudges,
+      isPending: false,
+    }),
+    useChangedConversations: () => ({
+      known: true,
+      failed: false,
+      retry: vi.fn(),
+      changed: actual.conversationsYouChanged(
+        state.channelPrefs as Parameters<
+          typeof actual.conversationsYouChanged
+        >[0],
+        [
+          { id: "a", name: "house", type: "PUBLIC" },
+          { id: "b", name: "cabinet", type: "PUBLIC" },
+        ],
+        (channel) => channel.name,
+      ),
+    }),
     useNotificationLevel: () => ({
       known: true,
       picked: "off",
@@ -81,6 +94,9 @@ vi.mock("@/lib/use-notification-preferences-sync", () => ({
     categories: state.categories,
     setCategory: state.setCategory,
     categoriesEditable: true,
+    isHydrated: state.hydrated,
+    hydrationRecovered: false,
+    isAuthenticated: true,
     chapterId: state.chapterId,
     quietHoursSync: "idle",
     categorySync: "idle",
@@ -132,6 +148,9 @@ describe("the phone's Notifications", () => {
       { channel_id: "a", level: "off", set_on_channel: true },
     ];
     state.push = { granted: true };
+    state.hydrated = true;
+    state.levelPending = false;
+    state.saveLevel.mockResolvedValue(undefined);
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -156,7 +175,11 @@ describe("the phone's Notifications", () => {
       .findAll((each) => (each.type as unknown) === "Pressable")
       .find((each) => {
         const name = each.props.accessibilityLabel as string | undefined;
-        return name === label || name?.startsWith(`${label}, `);
+        return (
+          name === label ||
+          name?.startsWith(`${label}, `) ||
+          name?.startsWith(`${label}. `)
+        );
       });
     if (!node) throw new Error(`Nothing to press named "${label}"`);
     await act(async () => node.props.onPress());
@@ -241,5 +264,67 @@ describe("the phone's Notifications", () => {
     state.channelPrefs = [];
     await draw(<ConversationsYouChangedScreen />);
     expect(screenText(tree!)).toContain("You haven't changed any.");
+  });
+
+  it("holds every switch, and says so, until the saved preferences are read", async () => {
+    state.hydrated = false;
+    await draw(<NotificationsScreen />);
+    expect(screenText(tree!)).toContain("Loading your saved preferences…");
+    expect(switchNamed("Quiet hours").props.disabled).toBe(true);
+    expect(switchNamed("Points you earn or lose").props.disabled).toBe(true);
+    expect(screenText(tree!)).not.toContain("Off");
+  });
+
+  it("leaves out a switch only an officer gets, for a member", async () => {
+    state.permissions = [];
+    await draw(<NotificationsScreen />);
+    expect(screenText(tree!)).not.toContain("Someone joins the chapter");
+  });
+
+  it("picks a chat level from its sheet, and shows the pick while it saves", async () => {
+    await draw(<NotificationsScreen />);
+    await press("Chat messages");
+    await press("Mentions and DMs only");
+    expect(state.saveLevel).toHaveBeenCalledWith("mentions");
+    act(() => tree!.unmount());
+    state.levelPending = true;
+    await draw(<NotificationsScreen />);
+    expect(screenText(tree!)).toContain("Mentions and DMs only");
+  });
+
+  it("says a failed nudges save", async () => {
+    await draw(<NotificationsScreen />);
+    await act(async () =>
+      switchNamed("Nudges on Activity").props.onValueChange(false),
+    );
+    expect(state.setNudges).toHaveBeenCalledWith(
+      false,
+      expect.objectContaining({ onError: expect.any(Function) }),
+    );
+  });
+
+  it("saves an iPhone wheel's time once it has rested 700 ms, not on every tick", async () => {
+    vi.useFakeTimers();
+    try {
+      await draw(<NotificationsScreen />);
+      const from = tree!.root
+        .findAllByType(TimeField)
+        .find((field) => field.props.label === "From")!;
+      await act(async () => from.props.onChange("23:15"));
+      await act(async () => from.props.onChange("23:30"));
+      await act(async () => {
+        vi.advanceTimersByTime(699);
+      });
+      expect(state.setWindow).not.toHaveBeenCalled();
+      await act(async () => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(state.setWindow).toHaveBeenCalledTimes(1);
+      expect(state.setWindow).toHaveBeenCalledWith(
+        expect.objectContaining({ start: "23:30", end: "08:00" }),
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

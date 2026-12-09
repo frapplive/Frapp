@@ -6,8 +6,13 @@ import {
   conversationsYouChanged,
   notificationCategoryRows,
   quietHoursValue,
+  restoredQuietWindow,
 } from "./settings-notifications";
-import { BUILT_SETTINGS_PAGES, settingNewWebPath } from "./settings-pages";
+import {
+  BUILT_SETTINGS_PAGES,
+  settingNewWebPath,
+  settingsPageView,
+} from "./settings-pages";
 import { settingEntryById } from "./settings-search";
 
 describe("quietHoursValue", () => {
@@ -142,9 +147,40 @@ describe("settingNewWebPath", () => {
     );
   });
 
+  it("opens a setting that is a page's list on the list", () => {
+    expect(settingNewWebPath(settingEntryById("blocked-members")!)).toBe(
+      "/settings/chat?view=blocked",
+    );
+  });
+
   it("opens a pending page's setting where it lives today", () => {
     expect(settingNewWebPath(settingEntryById("linked-apps")!)).toMatch(
       /^\/preferences\?section=apps/,
     );
+  });
+});
+
+describe("restoredQuietWindow", () => {
+  it("brings back the last window and its zone", () => {
+    expect(
+      restoredQuietWindow({ start: "23:00", end: "07:00", tz: "UTC" }, "X"),
+    ).toEqual({ start: "23:00", end: "07:00", tz: "UTC" });
+  });
+
+  it("gives a member with none 10 PM to 8 AM in this device's zone", () => {
+    expect(restoredQuietWindow(null, "America/Chicago")).toEqual({
+      start: "22:00",
+      end: "08:00",
+      tz: "America/Chicago",
+    });
+  });
+});
+
+describe("settingsPageView", () => {
+  it("reads only the lists a page has", () => {
+    expect(settingsPageView("blocked")).toBe("blocked");
+    expect(settingsPageView("conversations")).toBe("conversations");
+    expect(settingsPageView("other")).toBeUndefined();
+    expect(settingsPageView(["blocked"])).toBeUndefined();
   });
 });

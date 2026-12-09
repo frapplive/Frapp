@@ -3,9 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
+  BLOCKED_MEMBERS_OFFLINE_BODY,
   BLOCKED_MEMBERS_SCOPE,
   BLOCKED_MEMBERS_STALE,
-  UNNAMED_MEMBER,
+  BLOCKED_MEMBERS_TITLE,
 } from "@repo/chat-core/block-copy";
 import {
   CHAT_DENSITY_OPTIONS,
@@ -16,10 +17,12 @@ import {
   CHAT_PAGE_WORDS,
   READ_RECEIPTS_COPY,
   blockedMembersValue,
+  memberFallbackLabel,
   useAutoplayGifsSetting,
   useBlockedUserIds,
   useMemberDisplayNames,
   useReadReceiptsSetting,
+  useUserSettings,
   type useUserSettingSwitch,
 } from "@repo/hooks";
 import {
@@ -58,6 +61,7 @@ export function ChatScreen() {
   const blocked = useBlockedUserIds();
   const gifs = useAutoplayGifsSetting();
   const receipts = useReadReceiptsSetting();
+  const settings = useUserSettings();
 
   return (
     <Screen
@@ -89,7 +93,7 @@ export function ChatScreen() {
           <SwitchRow copy={READ_RECEIPTS_COPY} setting={receipts} />
           <Row
             size="compact"
-            title={CHAT_PAGE_WORDS.blocked}
+            title={BLOCKED_MEMBERS_TITLE}
             meta={
               blocked.status === "ready"
                 ? blockedMembersValue(blocked.ids.size)
@@ -101,6 +105,13 @@ export function ChatScreen() {
             }
           />
         </Group>
+        {!settings.data && settings.isError ? (
+          <ErrorCard
+            title={CHAT_PAGE_WORDS.settingsLoadFailed}
+            error={settings.error}
+            onRetry={() => void settings.refetch()}
+          />
+        ) : null}
       </View>
       <MenuSheet
         open={densitySheet}
@@ -162,7 +173,9 @@ export function BlockedMembersScreen() {
   const { nameFor } = useMemberDisplayNames();
   const { unblock, isPending } = useBlockActions();
   const rows = [...blocked.ids]
-    .map((id) => ({ id, name: nameFor(id) ?? UNNAMED_MEMBER }))
+    // A member the roster can't name reads "Member 1a2b3c4d", as today's
+    // list reads them, so two such rows can be told apart.
+    .map((id) => ({ id, name: nameFor(id) ?? memberFallbackLabel(id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
@@ -171,14 +184,16 @@ export function BlockedMembersScreen() {
         <Header
           lead="back"
           backTo={CHAT_PAGE_WORDS.back}
-          title={CHAT_PAGE_WORDS.blocked}
+          title={BLOCKED_MEMBERS_TITLE}
         />
       }
     >
       <View style={styles.groups}>
         {blocked.status === "loading" &&
-        rows.length === 0 ? null : blocked.status === "unavailable" &&
-          rows.length === 0 ? (
+        rows.length === 0 ? null : blocked.isPaused && rows.length === 0 ? (
+          // The first read waits for the network: a retry can't help.
+          <EmptyLine line={BLOCKED_MEMBERS_OFFLINE_BODY} />
+        ) : blocked.status === "unavailable" && rows.length === 0 ? (
           <ErrorCard
             title={BLOCKED_MEMBERS_ERROR_TITLE}
             onRetry={blocked.retry}

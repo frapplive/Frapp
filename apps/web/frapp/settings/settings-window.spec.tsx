@@ -41,7 +41,11 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
-vi.mock("./chat-page", () => ({ ChatPage: () => <p>chat page</p> }));
+vi.mock("./chat-page", () => ({
+  ChatPage: ({ view }: { view?: string }) => (
+    <p>{view ? `chat page: ${view}` : "chat page"}</p>
+  ),
+}));
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
@@ -104,11 +108,28 @@ describe("the Settings window", () => {
       screen.getByPlaceholderText("Search settings"),
       "quiet",
     );
-    expect(screen.getByRole("link", { name: /Quiet hours/ })).toHaveAttribute(
-      "href",
-      "/settings/notifications",
+    await userEvent.click(screen.getByRole("button", { name: /Quiet hours/ }));
+    expect(state.push).toHaveBeenCalledWith("/settings/notifications");
+    // The search clears, so the page shows even when it was already open.
+    expect(screen.getByPlaceholderText("Search settings")).toHaveValue("");
+    expect(screen.getByText("notifications page")).toBeInTheDocument();
+  });
+
+  it("opens a search for a page's list on the list (?view=)", async () => {
+    render(<SettingsWindow area="personal" />);
+    await userEvent.type(
+      screen.getByPlaceholderText("Search settings"),
+      "unblock",
     );
-    expect(screen.queryByText("Push notifications")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Blocked members/ }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/settings/chat?view=blocked");
+  });
+
+  it("hands the page the list its address names", () => {
+    render(<SettingsWindow area="personal" slug="chat" view="blocked" />);
+    expect(screen.getByText("chat page: blocked")).toBeInTheDocument();
   });
 
   it("gives a council no Chapter group (#5933)", () => {

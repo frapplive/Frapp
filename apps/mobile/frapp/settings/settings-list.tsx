@@ -50,10 +50,17 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 export function openNewSetting(
   router: ReturnType<typeof useRouter>,
   entry: SettingEntry,
-  options: { chapterFeatures: boolean },
+  options: {
+    chapterFeatures: boolean;
+    /** The shell's push (`useShellNav`), whose latch holds a double tap to one screen. */
+    open: (route: string) => void;
+  },
 ): void {
   if (isSettingsPageBuilt(entry.home.page)) {
-    router.push(settingsPageRoute({ id: entry.home.page }));
+    // A setting that is a list the page opens lands on the list.
+    options.open(
+      settingsPageRoute({ id: entry.home.page }, { view: entry.home.view }),
+    );
     return;
   }
   openSetting(router, entry, {
@@ -71,6 +78,7 @@ export function SettingRow({
   meta?: string;
 }) {
   const router = useRouter();
+  const open = useShellNav();
   const chapterFeatures = !useIsCouncil();
   // A setting only the web dashboard changes says so, as today's search does.
   const here =
@@ -82,7 +90,7 @@ export function SettingRow({
       title={entry.label}
       meta={here ? meta : SETTINGS_SEARCH_COPY.onWeb}
       trailing={opens}
-      onOpen={() => openNewSetting(router, entry, { chapterFeatures })}
+      onOpen={() => openNewSetting(router, entry, { chapterFeatures, open })}
     />
   );
 }

@@ -1,8 +1,12 @@
+import type { ComponentType } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
   settingsPageSections,
+  settingsPageView,
+  type SettingsPageId,
+  type SettingsPageView,
   useSettingsPages,
 } from "@repo/hooks";
 import { color, space, text } from "../theme";
@@ -37,20 +41,30 @@ export function SettingsPageScreen({
   /** A list the page opens as its own screen. */
   view?: string;
 }) {
-  // The pages built in the new look (`BUILT_SETTINGS_PAGES`), and the lists
-  // they open as screens of their own.
-  if (id === "notifications") {
-    return view === "conversations" ? (
+  const Built = id ? BUILT_PAGE_SCREENS[id as SettingsPageId] : undefined;
+  if (Built) return <Built view={settingsPageView(view)} />;
+  return <PendingPageScreen id={id} straight={straight} />;
+}
+
+/**
+ * The pages built in the new look, by their id, each with the lists it
+ * opens as screens of their own: one per id in `BUILT_SETTINGS_PAGES`
+ * (`@repo/hooks`), which the spec holds this to, as web's window holds
+ * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
+ */
+export const BUILT_PAGE_SCREENS: Partial<
+  Record<SettingsPageId, ComponentType<{ view?: SettingsPageView }>>
+> = {
+  // 3F2 (#7444).
+  notifications: ({ view }) =>
+    view === "conversations" ? (
       <ConversationsYouChangedScreen />
     ) : (
       <NotificationsScreen />
-    );
-  }
-  if (id === "chat") {
-    return view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />;
-  }
-  return <PendingPageScreen id={id} straight={straight} />;
-}
+    ),
+  chat: ({ view }) =>
+    view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+};
 
 /**
  * A page whose new look isn't built yet: its settings under its tabs, each

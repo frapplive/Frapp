@@ -204,7 +204,9 @@ export function SearchScreen() {
     const target = result.target;
     if (target.type === "setting") {
       const entry = settingEntryById(target.settingId);
-      if (entry) openNewSetting(router, entry, { chapterFeatures: !council });
+      if (entry) {
+        openNewSetting(router, entry, { chapterFeatures: !council, open });
+      }
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
@@ -220,9 +222,7 @@ export function SearchScreen() {
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
   const waiting =
-    (settling ||
-      (running && search.isFetching) ||
-      files.loading) &&
+    (settling || (running && search.isFetching) || files.loading) &&
     results.length === 0;
   const failed = running && search.isError && results.length === 0;
   const filesFailed = files.failed && results.length === 0;

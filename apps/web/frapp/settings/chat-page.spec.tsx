@@ -11,6 +11,9 @@ const state = vi.hoisted(() => ({
   setReceipts: vi.fn(),
   unblock: vi.fn(),
   retry: vi.fn(),
+  paused: false,
+  settingsFailed: false,
+  refetchSettings: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 const refreshMaskedCopies = vi.hoisted(() => vi.fn());
@@ -34,15 +37,22 @@ vi.mock("@repo/hooks", async () => {
       ...state.receipts,
       setEnabled: state.setReceipts,
     }),
+    useUserSettings: () => ({
+      data: state.settingsFailed ? undefined : {},
+      isError: state.settingsFailed,
+      refetch: state.refetchSettings,
+    }),
     useBlockedUserIds: () => ({
       ids: state.blocked,
       unblocked: new Set(),
+      isPaused: state.paused,
       status: state.status,
       retry: state.retry,
       isRetrying: false,
     }),
     useMemberDisplayNames: () => ({
-      nameFor: (id: string) => ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id],
+      nameFor: (id: string) =>
+        ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
     }),
     useUnblockMember: () => ({
       mutateAsync: state.unblock,
@@ -61,6 +71,8 @@ describe("Chat", () => {
   beforeEach(() => {
     state.blocked = new Set(["u2", "u1"]);
     state.status = "ready";
+    state.paused = false;
+    state.settingsFailed = false;
     state.gifs = { enabled: true, ready: true, pending: false, failed: false };
     state.receipts = {
       enabled: false,
@@ -176,5 +188,29 @@ describe("Chat", () => {
     expect(
       screen.getByText("Couldn't load your blocked members"),
     ).toBeInTheDocument();
+  });
+
+  it("names a member the roster can't name as today's list does", async () => {
+    state.blocked = new Set(["1a2b3c4d-0000"]);
+    render(<ChatPage view="blocked" />);
+    expect(screen.getByText(/^Member 1a2b/)).toBeInTheDocument();
+  });
+
+  it("offers no retry while the first read waits for the network", () => {
+    state.blocked = new Set();
+    state.status = "unavailable";
+    state.paused = true;
+    render(<ChatPage view="blocked" />);
+    expect(screen.getByText(/You're offline/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Try again/ })).toBeNull();
+  });
+
+  it("offers Try again where the account's settings didn't load", async () => {
+    state.settingsFailed = true;
+    state.gifs = { ...state.gifs, ready: false };
+    state.receipts = { ...state.receipts, ready: false };
+    render(<ChatPage />);
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.refetchSettings).toHaveBeenCalled();
   });
 });

@@ -7,8 +7,10 @@ import {
   BLOCK_FAILURE_BODY,
   BLOCKED_MEMBERS_EMPTY_TITLE,
   BLOCKED_MEMBERS_ERROR_TITLE,
+  BLOCKED_MEMBERS_OFFLINE_BODY,
   BLOCKED_MEMBERS_SCOPE,
   BLOCKED_MEMBERS_STALE,
+  BLOCKED_MEMBERS_TITLE,
   UNBLOCK_CONFIRM_BODY,
   UNNAMED_MEMBER,
   unblockConfirmTitle,
@@ -26,10 +28,13 @@ import {
   blockedMembersValue,
   useAutoplayGifsSetting,
   useBlockedUserIds,
+  memberFallbackLabel,
   useFrappClient,
   useMemberDisplayNames,
   useReadReceiptsSetting,
   useUnblockMember,
+  useUserSettings,
+  type SettingsPageView,
   type useUserSettingSwitch,
 } from "@repo/hooks";
 import { CONTROL_WORDS } from "@repo/validation";
@@ -54,8 +59,12 @@ import { RowValue } from "./notifications-page";
  * The phone's page is `apps/mobile/frapp/settings/chat-screen.tsx`: the
  * same rows in the same order and words.
  */
-export function ChatPage() {
-  const [view, setView] = useState<"page" | "blocked">("page");
+export function ChatPage({ view: opened }: { view?: SettingsPageView }) {
+  // A search for the list (`home.view`) opens the page on it.
+  const [view, setView] = useState<"page" | "blocked">(
+    opened === "blocked" ? "blocked" : "page",
+  );
+  const settings = useUserSettings();
   const gifs = useAutoplayGifsSetting();
   const receipts = useReadReceiptsSetting();
   return view === "blocked" ? (
@@ -75,6 +84,13 @@ export function ChatPage() {
         <SwitchRow copy={READ_RECEIPTS_COPY} setting={receipts} />
         <BlockedRow onOpen={() => setView("blocked")} />
       </Group>
+      {!settings.data && settings.isError ? (
+        <ErrorCard
+          title={CHAT_PAGE_WORDS.settingsLoadFailed}
+          error={settings.error}
+          onRetry={() => void settings.refetch()}
+        />
+      ) : null}
     </div>
   );
 }
@@ -146,7 +162,7 @@ function BlockedRow({ onOpen }: { onOpen: () => void }) {
   return (
     <Row
       size="compact"
-      title={CHAT_PAGE_WORDS.blocked}
+      title={BLOCKED_MEMBERS_TITLE}
       onOpen={onOpen}
       trailing={
         <>
@@ -174,18 +190,23 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
   const unblock = useUnblockMember();
   const client = useFrappClient();
   const queryClient = useQueryClient();
+  // Who is being asked about stays after the dialog closes, so its title
+  // doesn't change while it fades out.
   const [asking, setAsking] = useState<{ id: string; name: string } | null>(
     null,
   );
+  const [open, setOpen] = useState(false);
 
+  // A member the roster can't name (one who left) reads as today's list
+  // reads them, "Member 1a2b3c4d", so two such rows can be told apart.
   const rows = [...blocked.ids]
-    .map((id) => ({ id, name: nameFor(id) ?? UNNAMED_MEMBER }))
+    .map((id) => ({ id, name: nameFor(id) ?? memberFallbackLabel(id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   const confirm = () => {
     if (!asking) return;
     const { id, name } = asking;
-    setAsking(null);
+    setOpen(false);
     unblock
       .mutateAsync(id)
       .then(() => void refreshMaskedCopies(queryClient, client, id))
@@ -202,13 +223,16 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           {CHAT_PAGE_WORDS.back}
         </LinkButton>
       </div>
-      <SectionHeader title={CHAT_PAGE_WORDS.blocked} />
+      <SectionHeader title={BLOCKED_MEMBERS_TITLE} />
       {blocked.status === "loading" && rows.length === 0 ? (
-        <Skeleton label={CHAT_PAGE_WORDS.blocked}>
+        <Skeleton label={BLOCKED_MEMBERS_TITLE}>
           <Group>
             <SkeletonRow lead="none" size="compact" />
           </Group>
         </Skeleton>
+      ) : blocked.isPaused && rows.length === 0 ? (
+        // The first read waits for the network: a retry can't help.
+        <EmptyLine>{BLOCKED_MEMBERS_OFFLINE_BODY}</EmptyLine>
       ) : blocked.status === "unavailable" && rows.length === 0 ? (
         <ErrorCard
           title={BLOCKED_MEMBERS_ERROR_TITLE}
@@ -228,7 +252,10 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
                 <Button
                   size="small"
                   disabled={unblock.isPending}
-                  onClick={() => setAsking(row)}
+                  onClick={() => {
+                    setAsking(row);
+                    setOpen(true);
+                  }}
                 >
                   {CHAT_PAGE_WORDS.unblock}
                 </Button>
@@ -243,15 +270,13 @@ function BlockedMembers({ onBack }: { onBack: () => void }) {
           : BLOCKED_MEMBERS_SCOPE}
       </p>
       <Dialog
-        open={asking !== null}
-        onOpenChange={(open) => {
-          if (!open) setAsking(null);
-        }}
+        open={open}
+        onOpenChange={setOpen}
         title={unblockConfirmTitle(asking?.name ?? UNNAMED_MEMBER)}
         line={UNBLOCK_CONFIRM_BODY}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setAsking(null)}>
+            <Button variant="quiet" onClick={() => setOpen(false)}>
               {CONTROL_WORDS.cancel}
             </Button>
             <Button variant="main" onClick={confirm}>

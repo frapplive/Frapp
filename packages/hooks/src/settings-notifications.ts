@@ -33,10 +33,13 @@ export const NOTIFICATION_PAGE_WORDS = {
   conversationsNone: "None",
   conversationsEmpty:
     "You haven't changed any. A conversation's own menu changes how it notifies you.",
+  conversationsLoadFailed: "Your conversations didn't load",
+  chatLevelLoadFailed: "Chat messages didn't load",
   conversationFailed: "Couldn't change that conversation. Try again.",
   /** Today's words for the Activity card's switch; the card is no AI's. */
   nudges: "Nudges on Activity",
   nudgesLine: "The card at the top of Activity, about what is waiting on you.",
+  nudgesFailed: "Couldn't change nudges. Try again.",
   pickChapter: "Pick a chapter to set its notifications.",
   offline: "You're offline. Reconnect to change this.",
   quietHoursFailed: "Couldn't save quiet hours. Try again.",
@@ -56,9 +59,9 @@ export const CHAT_PAGE_WORDS = {
   },
   gifs: "Play GIFs automatically",
   readReceipts: "Read receipts",
-  blocked: "Blocked members",
   blockedNone: "None",
   unblock: "Unblock",
+  settingsLoadFailed: "Your chat settings didn't load",
   back: "Chat",
 } as const;
 
@@ -196,6 +199,26 @@ export function conversationsChangedSummary(
   return parts.length > 0
     ? parts.join(", ")
     : NOTIFICATION_PAGE_WORDS.conversationsNone;
+}
+
+/** Quiet hours' window for a member who never set one: 10 PM to 8 AM. */
+export const QUIET_HOURS_DEFAULT = { start: "22:00", end: "08:00" } as const;
+
+/**
+ * The window quiet hours come back with when switched on (spec/behavior/
+ * notifications.md § Quiet Hours): the last one this member had, else the
+ * default in `zone`. A remembered zone is never re-judged, since the
+ * device's tzdata can be older than the server's.
+ */
+export function restoredQuietWindow(
+  last: { start: string; end: string; tz: string | null } | null,
+  zone: string,
+): { start: string; end: string; tz: string } {
+  return {
+    start: last?.start ?? QUIET_HOURS_DEFAULT.start,
+    end: last?.end ?? QUIET_HOURS_DEFAULT.end,
+    tz: last?.tz ?? zone,
+  };
 }
 
 /** "3 members", "1 member", or "None": Blocked members' value. */

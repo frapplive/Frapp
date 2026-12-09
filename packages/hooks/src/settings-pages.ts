@@ -8,6 +8,7 @@ import {
   type SettingMatch,
   type SettingsArea,
   type SettingsPageId,
+  type SettingsPageView,
   type SettingsTabId,
   type SettingsSearchContext,
 } from "./settings-search";
@@ -221,6 +222,13 @@ export function settingsPageBySlug(
   );
 }
 
+/** A `?view=` value as one of the lists a page opens, or `undefined`. */
+export function settingsPageView(
+  value: string | string[] | null | undefined,
+): SettingsPageView | undefined {
+  return value === "conversations" || value === "blocked" ? value : undefined;
+}
+
 /** The web address of a page, under the `/settings` the shell serves. */
 export function settingsPagePath(page: SettingsPage): string {
   return page.area === "chapter"
@@ -248,9 +256,10 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
 /**
  * The pages built in the new look, each step of 3F adding its own (#6456):
  * every other page lists its settings, each opening where it lives today
- * (`settingsPageSections`), so no pane is empty. Web's window and the
- * phone's page screen both read it, and the registry test holds it and its
- * pending list to the nineteen.
+ * (`settingsPageSections`), so no pane is empty. Web's window
+ * (`BUILT_PAGE_VIEWS`) and the phone's page screen (`BUILT_PAGE_SCREENS`)
+ * each hold a view per id here, their specs hold them to it, and the
+ * registry test holds it and its pending list to the nineteen.
  */
 export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
@@ -269,7 +278,9 @@ export function isSettingsPageBuilt(id: SettingsPageId): boolean {
  */
 export function settingNewWebPath(entry: SettingEntry): string | null {
   if (isSettingsPageBuilt(entry.home.page)) {
-    return settingsPagePath(settingsPageById(entry.home.page));
+    const path = settingsPagePath(settingsPageById(entry.home.page));
+    // A setting that is a list the page opens lands on the list.
+    return entry.home.view ? `${path}?view=${entry.home.view}` : path;
   }
   return settingWebPath(entry);
 }

@@ -26,6 +26,10 @@ const state = vi.hoisted(() => ({
   saveLevel: vi.fn(),
   pickConversation: vi.fn(),
   refetchSettings: vi.fn(),
+  refetchPreferences: vi.fn(),
+  levelFailed: false,
+  conversationsFailed: false,
+  retryConversations: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -51,25 +55,35 @@ vi.mock("@repo/hooks", async () => {
     usePermissionList: () => state.permissions,
     useNotificationPreferences: () => ({
       ...state.preferences,
-      refetch: vi.fn(),
+      refetch: state.refetchPreferences,
     }),
     useUpdateNotificationPreference: () => ({
       mutateAsync: state.savePreference,
     }),
-    useChapterChatLevel: () => ({ data: state.level }),
+    useChapterChatLevel: () => ({
+      data: state.levelFailed ? undefined : state.level,
+      isError: state.levelFailed,
+      refetch: vi.fn(),
+    }),
     useSetChapterChatLevel: () => ({
       mutateAsync: state.saveLevel,
       isPending: false,
     }),
-    useChannelNotificationPreferences: () => ({ data: state.channelPrefs }),
-    useChannels: () => ({
-      data: [
-        { id: "a", name: "house", type: "PUBLIC" },
-        { id: "b", name: "cabinet", type: "PUBLIC" },
-      ],
+    useChangedConversations: () => ({
+      known: !state.conversationsFailed,
+      failed: state.conversationsFailed,
+      retry: state.retryConversations,
+      changed: actual.conversationsYouChanged(
+        state.channelPrefs as Parameters<
+          typeof actual.conversationsYouChanged
+        >[0],
+        [
+          { id: "a", name: "house", type: "PUBLIC" },
+          { id: "b", name: "cabinet", type: "PUBLIC" },
+        ],
+        (channel) => channel.name,
+      ),
     }),
-    useViewerUserId: () => "me",
-    useMemberDisplayNames: () => ({ byId: {} }),
     useNotificationLevel: () => ({
       known: true,
       picked: "off",
@@ -98,6 +112,8 @@ describe("Notifications", () => {
       data: [{ category: "points", is_enabled: false }],
     };
     state.level = "every";
+    state.levelFailed = false;
+    state.conversationsFailed = false;
     state.channelPrefs = [
       { channel_id: "a", level: "off", set_on_channel: true },
       { channel_id: "b", level: "mentions", set_on_channel: true },
@@ -107,6 +123,8 @@ describe("Notifications", () => {
       state.savePreference,
       state.saveLevel,
       state.pickConversation,
+      state.refetchPreferences,
+      state.retryConversations,
       toast,
     ]) {
       fn.mockReset();
@@ -202,11 +220,64 @@ describe("Notifications", () => {
     ).toBeNull();
   });
 
-  it("offers Retry where the switches didn't load", () => {
-    state.preferences = { data: undefined, isError: true, error: new Error() };
+  it("offers Retry where the switches didn't load, and retries", async () => {
+    state.preferences = { data: undefined, isError: true, error: undefined };
     render(<NotificationsPage />);
     expect(screen.getByText(/didn't load/)).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: /Event/ })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.refetchPreferences).toHaveBeenCalled();
+  });
+
+  it("saves a new chat level at once, and says why one put itself back", async () => {
+    state.saveLevel.mockRejectedValue(new Error("nope"));
+    render(<NotificationsPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Chat messages, Every message/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /Mentions and DMs only/ }),
+    );
+    expect(state.saveLevel).toHaveBeenCalledWith("mentions");
+    expect(toast).toHaveBeenCalledWith({
+      line: "Couldn't change chat messages. Try again.",
+    });
+  });
+
+  it("says Chat messages didn't load, with no picker to press", () => {
+    state.levelFailed = true;
+    render(<NotificationsPage />);
+    expect(screen.getByText("Chat messages didn't load")).toBeInTheDocument();
+  });
+
+  it("saves a new From time at once", async () => {
+    render(<NotificationsPage />);
+    await userEvent.click(screen.getByRole("button", { name: /Quiet hours,/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^From,/ }));
+    await userEvent.click(
+      await screen.findByRole("option", { name: "10:30 PM" }),
+    );
+    expect(state.saveSettings).toHaveBeenCalledWith({
+      quiet_hours_start: "22:30",
+    });
+  });
+
+  it("changes no quiet hours offline", async () => {
+    state.offline = true;
+    render(<NotificationsPage />);
+    await userEvent.click(screen.getByRole("button", { name: /Quiet hours,/ }));
+    await userEvent.click(screen.getByRole("switch", { name: "Quiet hours" }));
+    expect(state.saveSettings).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith({
+      line: "You're offline. Reconnect to change this.",
+    });
+  });
+
+  it("offers Try again where the changed conversations didn't load", async () => {
+    state.conversationsFailed = true;
+    render(<NotificationsPage view="conversations" />);
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.retryConversations).toHaveBeenCalled();
   });
 
   it("asks for a chapter with none picked", () => {

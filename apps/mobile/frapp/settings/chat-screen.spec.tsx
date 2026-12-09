@@ -10,6 +10,8 @@ const state = vi.hoisted(() => ({
   unblock: vi.fn(),
   confirm: vi.fn(),
   density: "cozy",
+  paused: false,
+  settingsFailed: false,
   setDensity: vi.fn(),
 }));
 
@@ -43,14 +45,22 @@ vi.mock("@repo/hooks", async () => {
       ...state.receipts,
       setEnabled: state.setReceipts,
     }),
+    memberFallbackLabel: (id: string) => `Member ${id.slice(0, 8)}`,
+    useUserSettings: () => ({
+      data: state.settingsFailed ? undefined : {},
+      isError: state.settingsFailed,
+      refetch: vi.fn(),
+    }),
     useBlockedUserIds: () => ({
       ids: state.blocked,
+      isPaused: state.paused,
       status: state.status,
       retry: vi.fn(),
       isRetrying: false,
     }),
     useMemberDisplayNames: () => ({
-      nameFor: (id: string) => ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id],
+      nameFor: (id: string) =>
+        ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id] ?? null,
     }),
   };
 });
@@ -75,6 +85,8 @@ describe("the phone's Chat settings", () => {
     vi.clearAllMocks();
     state.blocked = new Set(["u2", "u1"]);
     state.status = "ready";
+    state.paused = false;
+    state.settingsFailed = false;
     state.receipts = {
       enabled: false,
       ready: true,
@@ -173,5 +185,27 @@ describe("the phone's Chat settings", () => {
     state.status = "unavailable";
     await draw(<BlockedMembersScreen />);
     expect(screenText(tree!)).toContain("Couldn't load your blocked members");
+  });
+
+  it("names a member the roster can't name as today's list does", async () => {
+    state.blocked = new Set(["1a2b3c4d-0000"]);
+    await draw(<BlockedMembersScreen />);
+    expect(screenText(tree!)).toContain("Member 1a2b3c4d");
+  });
+
+  it("offers no retry while the first read waits for the network", async () => {
+    state.blocked = new Set();
+    state.status = "unavailable";
+    state.paused = true;
+    await draw(<BlockedMembersScreen />);
+    expect(screenText(tree!)).toContain("You're offline");
+    expect(screenText(tree!)).not.toContain("Couldn't load");
+  });
+
+  it("says the account's settings didn't load", async () => {
+    state.settingsFailed = true;
+    state.receipts = { ...state.receipts, ready: false };
+    await draw(<ChatScreen />);
+    expect(screenText(tree!)).toContain("Your chat settings didn't load");
   });
 });

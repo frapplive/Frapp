@@ -1,23 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Linking, Platform, StyleSheet, Text, View } from "react-native";
 import {
   NOTIFICATION_PAGE_WORDS,
-  conversationTitle,
   conversationsChangedSummary,
-  conversationsYouChanged,
   notificationCategoryRows,
   quietHoursValue,
   useActivityNudgeSettings,
-  useChannelNotificationPreferences,
-  useChannels,
+  useChangedConversations,
   useChapterChatLevel,
   useCurrentChapter,
-  useMemberDisplayNames,
   useNotificationLevel,
   usePermissionList,
   useSetActivityNudgesEnabled,
   useSetChapterChatLevel,
-  useViewerUserId,
   type ChangedConversation,
 } from "@repo/hooks";
 import {
@@ -59,7 +54,7 @@ import { MenuSheet, type MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
@@ -99,14 +94,17 @@ export function NotificationsScreen() {
       ? (COUNCIL_NOTIFICATION_CATEGORIES as ReadonlySet<NotificationCategoryKey>)
       : undefined,
   });
+  // While a pick is in flight it shows as picked; a failure drops back.
+  const shownLevel = setLevel.isPending ? setLevel.variables : level.data;
   const levelEntries: MenuEntry[] = CHAT_CHAPTER_LEVEL_OPTIONS.map(
     (option) => ({
       label: option.label,
       detail: option.description,
       icon: "notifications" as const,
-      checked: option.level === level.data,
+      checked: option.level === shownLevel,
+      disabled: setLevel.isPending,
       onSelect: () => {
-        if (option.level === level.data) return;
+        if (option.level === shownLevel || setLevel.isPending) return;
         setLevel
           .mutateAsync(option.level)
           .catch(() =>
@@ -115,13 +113,34 @@ export function NotificationsScreen() {
       },
     }),
   );
-  // Only what needs saying: a retry or a local copy that couldn't be kept.
-  const note =
-    sync.categorySync === "retry" || sync.quietHoursSync === "retry"
-      ? "Couldn't reach the server. Change a setting again to retry."
-      : sync.persistenceFailed
-        ? "This phone couldn't keep a copy, so these may not show while you're offline."
-        : null;
+  // Until the saved preferences are read, the switches would show the
+  // defaults as the member's own, and a tap could write a default over a
+  // stored window: so they wait, and the line says why.
+  const loading =
+    !sync.isHydrated ||
+    sync.quietHoursSync === "loading" ||
+    sync.categorySync === "loading";
+  // Today's page's lines, each only when it has something to say.
+  const note = !sync.isHydrated
+    ? "Loading your saved preferences…"
+    : sync.hydrationRecovered
+      ? "Saved preferences were unreadable and have been reset to defaults."
+      : !sync.isAuthenticated
+        ? "Saved on this phone only. Sign in to change the settings on your account."
+        : sync.categorySync === "retry" || sync.quietHoursSync === "retry"
+          ? "Couldn't reach the server. Change a setting again to retry."
+          : sync.categorySync === "pending" || sync.quietHoursSync === "pending"
+            ? "Saving…"
+            : loading
+              ? "Loading your preferences…"
+              : sync.persistenceFailed
+                ? "This phone couldn't keep a copy, so these may not show while you're offline."
+                : null;
+  const noteIsBad =
+    sync.hydrationRecovered ||
+    sync.persistenceFailed ||
+    sync.categorySync === "retry" ||
+    sync.quietHoursSync === "retry";
 
   return (
     <Screen
@@ -144,17 +163,20 @@ export function NotificationsScreen() {
               size="compact"
               title={NOTIFICATION_PAGE_WORDS.quietHours}
               meta={
-                sync.quietHoursEnabled
-                  ? quietHoursValue(
-                      sync.quietHoursWindow.start,
-                      sync.quietHoursWindow.end,
-                    )
-                  : NOTIFICATION_PAGE_WORDS.quietHoursOff
+                loading
+                  ? undefined
+                  : sync.quietHoursEnabled
+                    ? quietHoursValue(
+                        sync.quietHoursWindow.start,
+                        sync.quietHoursWindow.end,
+                      )
+                    : NOTIFICATION_PAGE_WORDS.quietHoursOff
               }
               trailing={
                 <Switch
                   label={NOTIFICATION_PAGE_WORDS.quietHours}
                   checked={sync.quietHoursEnabled}
+                  disabled={loading}
                   onCheckedChange={sync.setQuietHoursEnabled}
                 />
               }
@@ -163,7 +185,7 @@ export function NotificationsScreen() {
               <QuietWindowRows
                 window={sync.quietHoursWindow}
                 onChange={sync.setQuietHoursWindow}
-                editable={sync.quietHoursSync !== "loading"}
+                editable={!loading}
                 zoneMissing={sync.storedZoneMissing}
               />
             ) : null}
@@ -183,10 +205,20 @@ export function NotificationsScreen() {
                 size="compact"
                 title={NOTIFICATION_PAGE_WORDS.chatMessages}
                 meta={
-                  level.data ? chatChapterLevelLabel(level.data) : undefined
+                  shownLevel
+                    ? chatChapterLevelLabel(shownLevel)
+                    : level.isError
+                      ? NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed
+                      : undefined
                 }
                 trailing={opens}
-                onOpen={level.data ? () => setLevelSheet(true) : undefined}
+                onOpen={
+                  level.data
+                    ? () => setLevelSheet(true)
+                    : level.isError
+                      ? () => void level.refetch()
+                      : undefined
+                }
               />
               <Row
                 size="compact"
@@ -215,7 +247,7 @@ export function NotificationsScreen() {
                     <Switch
                       label={row.label}
                       checked={sync.categories[row.key]}
-                      disabled={!sync.categoriesEditable}
+                      disabled={loading || !sync.categoriesEditable}
                       onCheckedChange={(on) => sync.setCategory(row.key, on)}
                     />
                   }
@@ -224,7 +256,11 @@ export function NotificationsScreen() {
             </Group>
           )}
           <Text style={styles.footnote}>{chapterAlertsFootnote()}</Text>
-          {note ? <Text style={styles.footnoteBad}>{note}</Text> : null}
+          {note ? (
+            <Text style={noteIsBad ? styles.footnoteBad : styles.footnote}>
+              {note}
+            </Text>
+          ) : null}
         </View>
 
         {nudges.data ? (
@@ -236,7 +272,14 @@ export function NotificationsScreen() {
                 <Switch
                   label={NOTIFICATION_PAGE_WORDS.nudges}
                   checked={nudges.data.enabled}
-                  onCheckedChange={(on) => setNudges.mutate(on)}
+                  // One save at a time, so two taps can't land out of order.
+                  disabled={setNudges.isPending}
+                  onCheckedChange={(on) =>
+                    setNudges.mutate(on, {
+                      onError: () =>
+                        toast({ line: NOTIFICATION_PAGE_WORDS.nudgesFailed }),
+                    })
+                  }
                 />
               }
             />
@@ -439,34 +482,13 @@ function QuietWindowRows({
   );
 }
 
-/** The conversations this member set a level on, named as Messages names them. */
-function useChangedConversations(): {
-  known: boolean;
-  changed: ChangedConversation[];
-} {
-  const preferences = useChannelNotificationPreferences();
-  const channels = useChannels();
-  const viewerId = useViewerUserId();
-  const { byId } = useMemberDisplayNames();
-  const changed = useMemo(
-    () =>
-      conversationsYouChanged(
-        preferences.data,
-        channels.data as Parameters<typeof conversationsYouChanged>[1],
-        (channel) => conversationTitle(channel, viewerId, byId),
-      ),
-    [preferences.data, channels.data, viewerId, byId],
-  );
-  return { known: Boolean(preferences.data && channels.data), changed };
-}
-
 /**
  * Conversations you changed, as its own screen: each one's level, from the
  * same menu as its details (`useNotificationLevel`). "Follow my setting"
  * takes one off the list.
  */
 export function ConversationsYouChangedScreen() {
-  const { known, changed } = useChangedConversations();
+  const { known, failed, retry, changed } = useChangedConversations();
   return (
     <Screen
       header={
@@ -477,7 +499,12 @@ export function ConversationsYouChangedScreen() {
         />
       }
     >
-      {!known ? null : changed.length === 0 ? (
+      {failed ? (
+        <ErrorCard
+          title={NOTIFICATION_PAGE_WORDS.conversationsLoadFailed}
+          onRetry={retry}
+        />
+      ) : !known ? null : changed.length === 0 ? (
         <EmptyLine line={NOTIFICATION_PAGE_WORDS.conversationsEmpty} />
       ) : (
         <Group>

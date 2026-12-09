@@ -44,7 +44,11 @@ vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 
 import { openSetting } from "@/lib/settings/settings-search";
 import { SettingsListScreen } from "@/frapp/settings/settings-list";
-import { SettingsPageScreen } from "@/frapp/settings/settings-page-screen";
+import {
+  BUILT_PAGE_SCREENS,
+  SettingsPageScreen,
+} from "@/frapp/settings/settings-page-screen";
+import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -197,6 +201,21 @@ describe("the phone's Settings lists", () => {
       "/x/settings-page?page=notifications",
     );
     expect(vi.mocked(openSetting)).not.toHaveBeenCalled();
+  });
+
+  it("has a screen for every page built in the new look, and only those", () => {
+    expect(Object.keys(BUILT_PAGE_SCREENS).sort()).toEqual(
+      [...BUILT_SETTINGS_PAGES].sort(),
+    );
+  });
+
+  it("opens a search for a page's list on the list", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    await type("unblock");
+    await press("Blocked members");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=chat&view=blocked",
+    );
   });
 
   it("says a page only the web dashboard changes is changed there", async () => {

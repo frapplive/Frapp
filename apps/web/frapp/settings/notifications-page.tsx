@@ -1,20 +1,17 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   NOTIFICATION_PAGE_WORDS,
-  conversationTitle,
   conversationsChangedSummary,
-  conversationsYouChanged,
   notificationCategoryRows,
   quietHoursValue,
+  restoredQuietWindow,
   useActiveChapterId,
-  useChannelNotificationPreferences,
-  useChannels,
+  useChangedConversations,
   useChapterChatLevel,
   useCurrentChapter,
-  useMemberDisplayNames,
   useNotificationLevel,
   useNotificationPreferences,
   usePermissionList,
@@ -22,8 +19,8 @@ import {
   useUpdateNotificationPreference,
   useUpdateUserSettings,
   useUserSettings,
-  useViewerUserId,
   type ChangedConversation,
+  type SettingsPageView,
   type UserSettings,
 } from "@repo/hooks";
 import {
@@ -59,8 +56,15 @@ import { toast } from "../ui/toast";
  * top. The words and the rows are `settings-notifications.ts` in
  * `@repo/hooks`.
  */
-export function NotificationsPage() {
-  const [view, setView] = useState<"page" | "conversations">("page");
+export function NotificationsPage({
+  view: opened,
+}: {
+  view?: SettingsPageView;
+}) {
+  // A search for the list (`home.view`) opens the page on it.
+  const [view, setView] = useState<"page" | "conversations">(
+    opened === "conversations" ? "conversations" : "page",
+  );
   return view === "conversations" ? (
     <ConversationsYouChanged onBack={() => setView("page")} />
   ) : (
@@ -141,12 +145,11 @@ function QuietHours() {
       });
       return;
     }
-    // A remembered zone is never re-judged here (this browser's tzdata can
-    // be older than the server's); only a member with none gets this one's.
+    const window = restoredQuietWindow(last.current, browserZone);
     save({
-      quiet_hours_start: last.current?.start ?? "22:00",
-      quiet_hours_end: last.current?.end ?? "08:00",
-      quiet_hours_tz: last.current?.tz ?? browserZone,
+      quiet_hours_start: window.start,
+      quiet_hours_end: window.end,
+      quiet_hours_tz: window.tz,
     });
   };
 
@@ -263,27 +266,6 @@ const LEVEL_OPTIONS = CHAT_CHAPTER_LEVEL_OPTIONS.map((option) => ({
   detail: option.description,
 }));
 
-/** The conversations this member set a level on, named as Messages names them. */
-function useChangedConversations(): {
-  known: boolean;
-  changed: ChangedConversation[];
-} {
-  const preferences = useChannelNotificationPreferences();
-  const channels = useChannels();
-  const viewerId = useViewerUserId();
-  const { byId } = useMemberDisplayNames();
-  const changed = useMemo(
-    () =>
-      conversationsYouChanged(
-        preferences.data,
-        channels.data as Parameters<typeof conversationsYouChanged>[1],
-        (channel) => conversationTitle(channel, viewerId, byId),
-      ),
-    [preferences.data, channels.data, viewerId, byId],
-  );
-  return { known: Boolean(preferences.data && channels.data), changed };
-}
-
 /**
  * The chapter's group, under its name: preferences are kept per chapter,
  * so it follows the chapter switcher. The chat level has its own read, so
@@ -385,6 +367,13 @@ function ChapterGroup({
             ))
           : null}
       </Group>
+      {level.data === undefined && level.isError ? (
+        <ErrorCard
+          title={NOTIFICATION_PAGE_WORDS.chatLevelLoadFailed}
+          error={level.error}
+          onRetry={() => void level.refetch()}
+        />
+      ) : null}
       {preferences.data ? null : preferences.isError ? (
         <ErrorCard
           title={NOTIFICATION_PAGE_WORDS.loadFailed}
@@ -413,7 +402,7 @@ function ChapterGroup({
  * setting" takes one off the list.
  */
 function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
-  const { known, changed } = useChangedConversations();
+  const { known, failed, retry, changed } = useChangedConversations();
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <div className="fr:mb-2">
@@ -423,7 +412,12 @@ function ConversationsYouChanged({ onBack }: { onBack: () => void }) {
         </LinkButton>
       </div>
       <SectionHeader title={NOTIFICATION_PAGE_WORDS.conversations} />
-      {!known ? (
+      {failed ? (
+        <ErrorCard
+          title={NOTIFICATION_PAGE_WORDS.conversationsLoadFailed}
+          onRetry={retry}
+        />
+      ) : !known ? (
         <Skeleton label={NOTIFICATION_PAGE_WORDS.conversations}>
           <Group>
             <SkeletonRow lead="none" size="compact" />
