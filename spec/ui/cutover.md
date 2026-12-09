@@ -713,11 +713,12 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    code, and the features the cutover removes (the epic names Groups: its screens and API here, its
    tables after that API is live, by the rule in step 7). The Signet theme goes only once nothing
    outside the app reads it. Checked 2026-12-01 with
-   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site,
-   which is outside the cutover, draws from it (its stylesheet, its typed tokens and the shared
-   Tailwind preset), and two of the desktop app's specs import it. So the sweep moves those off it
-   first, or leaves the theme's modules, `packages/theme/src/signet.spec.ts` and the page that spec
-   reads (`spec/ui/design-system/foundations.md`) for the PR that does. The spec pages and sections
+   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site
+   and two of the desktop app's specs drew from it then. Checked again 2026-12-09: neither does now,
+   since the site moved to the new look's `frapp.css` (#6138). What still reads the theme from
+   outside the app is `packages/theme`'s own specs, which hold `signet.css` to the web app and
+   `packages/theme/src/signet.spec.ts` to the page it reads
+   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The spec pages and sections
    the sweep deletes or rewrites are listed on
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.

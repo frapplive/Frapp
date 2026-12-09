@@ -27,9 +27,9 @@ It holds only while every run is grounded, whole-pattern, verified, reviewed, an
   gates judging this PR, and an upgrade is a behaviour change needing its own review.
 - Never change a gate's posture (required ↔ advisory); that is the owner's call
   ([`quality-gates.md`](../../../docs/ci-cd/quality-gates.md)).
-- Never change `apps/landing` visuals. The page is built to binding boards
-  (`spec/ui/landing/reference/`) and its open items are owner decisions, so a visual change there is
-  design work. Dead code and correctness there are fair game.
+- Never change `apps/landing` visuals. The site is built to Paul's approved canvas and its open
+  items are owner decisions ([`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md)), so a
+  visual change there is design work. Dead code and correctness there are fair game.
 - Never edit the eight frozen mobile files, which change only through a single integrator PR so
   parallel slices don't collide ([`spec/ui/mobile/navigation.md`](../../../spec/ui/mobile/navigation.md)
   § Hotspot freeze). Under `apps/mobile/`: `app/_layout.tsx`, `app/(app)/_layout.tsx`, `app/(app)/(tabs)/_layout.tsx`,

@@ -47,11 +47,12 @@ describe('corsOptionsFor', () => {
   // the staging dashboard and every other `*.frapp.live` host.
   it('allowlists exact origins per deployment, with credentials', () => {
     expect(CORS_ALLOWED_ORIGINS).toEqual({
-      production: ['https://app.frapp.live'],
+      production: ['https://app.frapp.live', 'https://www.frapp.live'],
       staging: [
         'https://app.staging.frapp.live',
         'http://localhost:3000',
         'http://localhost:3002',
+        'https://staging.frapp.live',
       ],
       local: ['http://localhost:3000', 'http://localhost:3002'],
     });

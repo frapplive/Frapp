@@ -39,6 +39,15 @@ export const CORS_EXPOSED_HEADERS = [
 /** The staging dashboard, the one browser origin that calls the staging API. */
 export const STAGING_APP_ORIGIN = 'https://app.staging.frapp.live';
 
+/**
+ * The marketing site's hosts. Since the waitlist (#7520) its join form posts
+ * to `POST /v1/waitlist` from the browser. Production's apex `frapp.live`
+ * redirects to `www` (`docs/ops/deployment/vercel.md`), so no page is ever
+ * served from it and it isn't listed.
+ */
+export const PRODUCTION_LANDING_ORIGIN = 'https://www.frapp.live';
+export const STAGING_LANDING_ORIGIN = 'https://staging.frapp.live';
+
 /** The dashboard's dev server (`npm run dev:web`). */
 export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
 
@@ -46,7 +55,7 @@ export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
  * The dashboard's dev server, and Expo web on 3002, the port
  * `docs/guides/demo-data.md` and the store-screenshot runbook (`mobile.md`)
  * start it on because it is listed here. The landing's dev server also runs on
- * 3002 but never calls the API.
+ * 3002, and its waitlist form calls the API from it (#7520).
  */
 const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
 
@@ -59,19 +68,32 @@ const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
  * gone (`vercel.md` still carries a `docs.frapp.live` clean-up item). Every
  * deployed origin listed here is one a deployed client really calls from: the
  * `frapp-web` Vercel project serves exactly `app.frapp.live` and
- * `app.staging.frapp.live`, the landing never calls the API from the browser,
- * and the native apps send no `Origin` at all, which CORS lets through.
+ * `app.staging.frapp.live`, the `frapp-landing` project's join form calls the
+ * waitlist routes from the marketing hosts above (#7520), and the native apps send no `Origin` at all, which CORS lets through.
  *
  * Staging keeps the local dev ports. A dashboard on a laptop pointed at the
  * staging API is how staging gets exercised while its own web host sits behind
  * Vercel SSO (#1951), and staging holds test data only. Production doesn't.
  */
-export const CORS_ALLOWED_ORIGINS: Readonly<
+export const DASHBOARD_ORIGINS: Readonly<
   Record<DeploymentEnvironment, readonly string[]>
 > = {
   production: [PRODUCTION_APP_ORIGIN],
   staging: [STAGING_APP_ORIGIN, ...LOCAL_DEV_ORIGINS],
   local: LOCAL_DEV_ORIGINS,
+};
+
+/**
+ * Every origin CORS admits: the dashboard's, plus the marketing site's for
+ * its waitlist form (#7520). Only `DASHBOARD_ORIGINS` is the dashboard: a
+ * billing return address must be one of those (`dashboard-return-url.ts`).
+ */
+export const CORS_ALLOWED_ORIGINS: Readonly<
+  Record<DeploymentEnvironment, readonly string[]>
+> = {
+  production: [...DASHBOARD_ORIGINS.production, PRODUCTION_LANDING_ORIGIN],
+  staging: [...DASHBOARD_ORIGINS.staging, STAGING_LANDING_ORIGIN],
+  local: DASHBOARD_ORIGINS.local,
 };
 
 /**

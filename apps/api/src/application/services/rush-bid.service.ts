@@ -7,8 +7,9 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { sha256Hex } from '#domain/utils/token-hash';
 import { ConfigService } from '@nestjs/config';
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import {
   RUSH_BID_RESCIND_REASON_MAX,
   assertHttpsJoinOrigin,
@@ -238,7 +239,7 @@ export class RushBidService {
       candidateId,
       chapterId,
       email,
-      tokenHash: hashToken(token),
+      tokenHash: sha256Hex(token),
     });
     // A decline or rescind that landed between the recording and the save
     // deleted nothing; take the email back off rather than send a link for
@@ -314,7 +315,7 @@ export class RushBidService {
     chapterId: string;
   }> {
     const confirmation = await this.bidRepo.findConfirmationByTokenHash(
-      hashToken(token),
+      sha256Hex(token),
     );
     if (!confirmation) throw new NotFoundException(LINK_GONE);
     const candidate = await this.pipelineRepo.findCandidate(
@@ -641,10 +642,6 @@ export function rushBidPeople(row: RushCandidateRow): (string | null)[] {
     row.bid_acceptance_recorded_by,
     row.bid_answered_by,
   ];
-}
-
-export function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 /** An officer-facing name: the member's name, or `Member 2f4a1c` (#2765). */

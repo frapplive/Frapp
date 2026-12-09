@@ -291,8 +291,9 @@ const config: Partial<Config> = {
        * are written. Tracked as #2154; settle them in
        * `foundations.md` §7 rather than editing one literal in place.
        *
-       * `apps/landing` adds three MARKETING roles on top of these six, in its
-       * own config. They sit deliberately above the locked scale
+       * The Signet `apps/landing` added three MARKETING roles on top of these
+       * six, in its own config, until it left Signet (#6138). They sit above
+       * the locked scale
        * (`foundations.md` §7 amendment) and must not be promoted here: that
        * would put a 72px marketing headline one import away from every product
        * screen. `signet.spec.ts` guards the amendment.

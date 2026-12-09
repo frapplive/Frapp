@@ -3,18 +3,16 @@ import { defineConfig } from "@playwright/test";
 const isCi = Boolean(process.env.CI);
 
 /**
- * The landing's browser suite: the fold, measured.
+ * The landing's browser suite: the site's geometry, measured.
  *
  * It is the same LANE as `apps/web/tests/visual/` and deliberately not the same
- * measurement. That lane stores no baseline and compares no pixels — the
+ * measurement. That lane stores no baseline and compares no pixels: the
  * snapshot suite that did was deleted because baselines pinned to CI's Chromium
  * build drifted with every bump, and `.claude/skills/testing/SKILL.md` says in
  * as many words never to re-add an `--update-snapshots` step. So this suite
- * photographs nothing. It reads geometry off the rendered page and compares it
- * to the numbers the reskin boards commit to: the 1440x900 fold on
- * `spec/ui/landing/reference/canvas/HeroB.dc.html` and the 390 phone board D6
- * pins (`Phone.dc.html`), at 390x844. One check also sweeps the chat frames
- * from 320 to 1440 wide (#2893); `tests/visual/fold.spec.ts` lists them all.
+ * photographs nothing. It reads geometry off the rendered page: no sideways
+ * scroll at any width, the fold's offer and action, one composition on each
+ * side of 1024 (#6138). `tests/visual/fold.spec.ts` lists the checks.
  *
  * `testDir` selection is by DIRECTORY, not by tag, for the reason
  * docs/ci-cd/quality-gates.md gives for apps/web: a new spec dropped in here
@@ -53,15 +51,9 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   /*
-   * A PRODUCTION build, not `next dev`, and that is not a preference.
-   *
-   * Under `next dev` the stylesheet is injected by JavaScript, so at the moment
-   * React's effects run the page has not been laid out with it: every
-   * `RevealOnView` measures a top inside the viewport, takes the
-   * measure-before-arm early return, and never arms. Measured on this page at
-   * 1440x900 — `next dev` arms 0 blocks, `next start` arms 6. A suite pointed at
-   * dev would assert against a page whose motion never engages, which is most of
-   * what there is to assert.
+   * A PRODUCTION build, not `next dev`: under `next dev` the stylesheet is
+   * injected by JavaScript, so the first layout the checks read can be one
+   * without it, and the dev overlay adds its own elements to the page.
    */
   /*
    * **Port 3102, not the app's own 3002, and `reuseExistingServer: false`.**
