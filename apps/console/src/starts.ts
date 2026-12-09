@@ -236,10 +236,10 @@ export const WAKE_TICK_MINUTES = 5;
  */
 export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
 /**
- * How long a reading of an account's own usage meter is trusted (#7467, meter.ts reads every minute; 6 covers a five-minute back-off on a 429). An older one
+ * How long a reading of an account's own usage meter is trusted (#7467, meter.ts reads every minute; 10 rides out a five-minute back-off on a 429 and a slow round or two). An older one
  * holds nothing back, so a meter reader that stops, or a sign-in that lapses, never keeps an account from starting.
  */
-export const METER_FRESH_MINUTES = 6;
+export const METER_FRESH_MINUTES = 10;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";

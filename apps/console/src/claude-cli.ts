@@ -87,14 +87,14 @@ export function parseMeter(body: unknown): MeterLimit[] {
   });
 }
 
-/** How long before its token's expiry a sign-in is renewed: well inside a few rounds of the meter, so a missed one is retried. */
-export const RENEW_AHEAD_MS = 30 * 60_000;
+/** How long before its token's expiry the console starts asking the CLI to renew a sign-in (the CLI renews only near expiry). */
+export const RENEW_AHEAD_MS = 5 * 60_000;
 
-/** How long after a renewal that failed it is tried again. */
+/** How long after the one-turn prompt failed to renew a sign-in it is tried again: each spends a little usage. */
 export const RENEW_RETRY_MS = 15 * 60_000;
 
-/** A cloud session id no account has: sending to it needs a signed-in request, and is refused as not found. */
-const NO_SESSION = "session_01NoSuchSessionForConsoleRenew0";
+/** A cloud session id no account has, in the CLI's own id shape: sending to it needs a signed-in request, and is refused as not found. */
+const NO_SESSION = "session_01" + "1".repeat(22);
 
 /** What renewed a sign-in: the refused cloud send, the one-turn prompt, or nothing did. */
 export type Renewal = "cloud" | "prompt" | "none";
@@ -127,8 +127,8 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
 
   // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
   /**
-   * One CLI run on an account's sign-in at a time: `auth status` may renew the token and write the stored sign-in, so a
-   * sign-in's Finish while the meter reader renews the same account waits for it instead of racing it.
+   * One CLI run on an account's sign-in at a time: a renewal (`renew`) writes the stored sign-in, so a sign-in's Finish
+   * while the meter reader renews the same account waits for it instead of racing it.
    */
   const turns = new Map<string, Promise<unknown>>();
   const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => {
@@ -158,28 +158,30 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
   };
 
   /**
-   * Renews an account's sign-in before its token runs out. The CLI renews its stored token only when it makes a request
-   * to Anthropic: `auth status` makes none, and both accounts' meters stopped reading 8 hours after their sign-in
-   * (2026-12-09, console.account_meters). First a send to a cloud session that does not exist, which signs in and is
-   * refused without using the account's usage; then, if the expiry did not move, a one-turn prompt on the smallest
-   * model with no tools, run in the account's own directory. Each is judged only by the stored expiry moving later.
+   * Renews an account's sign-in as its token runs out. The CLI renews its stored token only when it makes a request to
+   * Anthropic while the token is at or near its expiry: `auth status` makes none, and both accounts' meters stopped
+   * reading 8 hours after their sign-in (2026-12-09, console.account_meters). Each round inside `RENEW_AHEAD_MS` first
+   * sends to a cloud session that does not exist, which needs a signed-in request and is refused (unproven on the
+   * machine until a `claude_renewed` row says `cloud`). Only once the token has expired and that did not renew it, a
+   * one-turn prompt on the smallest model with no tools and no MCP servers runs, in the account's own directory: it
+   * spends a little of the account's usage, so at most once per `RENEW_RETRY_MS`. Each is judged only by the stored
+   * expiry moving later. Null: nothing to say yet (not expired, or the prompt was tried lately).
    */
   const renew = async (dir: string, before: string): Promise<Renewal | null> => {
-    // A renewal that failed is not tried again each minute: the prompt way spends a little of the account's usage.
+    const moved = async () => {
+      const after = await stored(dir);
+      return !!after?.expiresAt && after.expiresAt > before;
+    };
+    await run(dir, ["-p", "renew", "--cloud", NO_SESSION, "--output-format", "json"], 60, dir);
+    if (await moved()) return "cloud";
+    if (new Date(before).getTime() > Date.now()) return null;
     const tried = renewTried.get(dir);
     if (tried && Date.now() - tried < RENEW_RETRY_MS) return null;
     renewTried.set(dir, Date.now());
-    const ways: [Renewal, string[]][] = [
-      ["cloud", ["-p", "renew", "--cloud", NO_SESSION, "--output-format", "json"]],
-      ["prompt", ["-p", "Reply with OK.", "--model", "haiku", "--max-turns", "1", "--tools", "", "--no-session-persistence", "--output-format", "json"]],
-    ];
-    for (const [how, args] of ways) {
-      await run(dir, args, 60, dir);
-      const after = await stored(dir);
-      if (after?.expiresAt && after.expiresAt > before) {
-        renewTried.delete(dir);
-        return how;
-      }
+    await run(dir, ["-p", "Reply with OK.", "--model", "haiku", "--max-turns", "1", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"], 60, dir);
+    if (await moved()) {
+      renewTried.delete(dir);
+      return "prompt";
     }
     return "none";
   };
@@ -293,7 +295,7 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       clearTimeout(open.timer);
       waiting.delete(dir);
       const before = open.output().length;
-      // In the account's turn: the CLI writes the stored sign-in as it ends, which the meter reader's `auth status` must not race.
+      // In the account's turn: the CLI writes the stored sign-in as it ends, which the meter reader's renewal must not race.
       await inTurn(dir, () => new Promise<void>((resolve, reject) => {
         const give = setTimeout(() => {
           stop(open.child);
@@ -309,8 +311,8 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     },
 
     /**
-     * The account's meter, or null when it has no sign-in. A token past its expiry is first handed to the CLI
-     * (`auth status`), which is how it would renew it; a meter that still refuses says so.
+     * The account's meter, or null when it has no sign-in. A token near or past its expiry is first renewed through
+     * the CLI (`renew`); a meter that still refuses says so.
      */
     async meter(account: { githubId: number; label: string }, onRenew?: (how: Renewal) => void): Promise<MeterLimit[] | null> {
       const dir = configDir(place, account);

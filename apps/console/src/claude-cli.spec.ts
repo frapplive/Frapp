@@ -35,6 +35,10 @@ if (a === "auth" && b === "login") {
 } else if (a === "-p") {
   // A request to Anthropic renews the stored token, as the real CLI does: the send to a cloud session (refused, no such
   // session) unless the directory says it does not, and the one-turn prompt only where the directory says it does.
+  const bare = process.argv.includes("--cloud") || (process.argv.includes("--strict-mcp-config") && process.argv[process.argv.indexOf("--tools") + 1] === "" && process.argv.includes("haiku"));
+  const sid = process.argv[process.argv.indexOf("--cloud") + 1];
+  if (process.argv.includes("--cloud") && !/^session_01[1-9A-HJ-NP-Za-km-z]{22}$/.test(sid)) process.exit(3);
+  if (!bare) process.exit(4);
   fs.appendFileSync(path.join(dir, "calls.log"), (process.argv.includes("--cloud") ? "cloud" : "prompt") + " " + process.cwd() + "\\n");
   const renews = process.argv.includes("--cloud") ? !fs.existsSync(path.join(dir, "cloud-does-not-renew")) : fs.existsSync(path.join(dir, "prompt-renews"));
   if (renews && fs.existsSync(file)) {
@@ -126,7 +130,7 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     expect(String((failed as Error).message)).not.toContain("secret-token");
   });
 
-  it("renews a sign-in near its expiry before reading the meter: the cloud send first, the prompt only if that did not renew, and not again soon after a failure", async () => {
+  it("renews a sign-in at its expiry: the cloud send each round, the prompt only once expired, and that not again soon after a failure", async () => {
     const seen: { auth?: string; beta?: string }[] = [];
     const claude = createCli({ cli, home }, meterFetch(seen));
     await claude.begin(ACCOUNT);
@@ -141,35 +145,43 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     };
     const calls = async () => (await readFile(join(dir, "calls.log"), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
     const renewed: string[] = [];
+    const read = () => claude.meter(ACCOUNT, (how) => renewed.push(how));
 
     // Far from its expiry: read as it is, nothing run.
     await expireIn(2 * 3_600_000);
-    await claude.meter(ACCOUNT, (how) => renewed.push(how));
+    await read();
     expect(renewed).toEqual([]);
+    expect(await calls()).toEqual([]);
     expect(seen.at(-1)?.auth).toBe("Bearer old-token");
 
-    // Inside RENEW_AHEAD_MS: the cloud send renews it, in the account's own directory, and the meter is read with the new token.
+    // Inside RENEW_AHEAD_MS: the cloud send renews it, in the account's own directory, and the meter reads the new token.
     await expireIn(RENEW_AHEAD_MS - 60_000);
-    await claude.meter(ACCOUNT, (how) => renewed.push(how));
+    await read();
     expect(renewed).toEqual(["cloud"]);
     expect(seen.at(-1)?.auth).toBe("Bearer renewed-token");
     expect(await calls()).toEqual([`cloud ${dir}`]);
 
-    // Already past its expiry, and the cloud send does not renew: the one-turn prompt does.
+    // Not yet expired and the cloud send did not renew: nothing said, and no prompt spends usage yet.
     await writeFile(join(dir, "cloud-does-not-renew"), "");
+    await expireIn(RENEW_AHEAD_MS - 60_000);
+    await read();
+    expect(renewed).toEqual(["cloud"]);
+    expect((await calls()).slice(1)).toEqual([`cloud ${dir}`]);
+
+    // Expired: the one-turn prompt renews it.
     await writeFile(join(dir, "prompt-renews"), "");
     await expireIn(-60_000);
-    await claude.meter(ACCOUNT, (how) => renewed.push(how));
+    await read();
     expect(renewed).toEqual(["cloud", "prompt"]);
-    expect((await calls()).slice(1)).toEqual([`cloud ${dir}`, `prompt ${dir}`]);
+    expect((await calls()).slice(2)).toEqual([`cloud ${dir}`, `prompt ${dir}`]);
 
-    // Neither renews: said once, the meter still asked with what is stored, and not tried again within RENEW_RETRY_MS.
+    // Neither renews: said once; the next round sends to the cloud again but runs no prompt within RENEW_RETRY_MS.
     await rm(join(dir, "prompt-renews"));
     await expireIn(-60_000);
-    await claude.meter(ACCOUNT, (how) => renewed.push(how));
-    await claude.meter(ACCOUNT, (how) => renewed.push(how));
+    await read();
+    await read();
     expect(renewed).toEqual(["cloud", "prompt", "none"]);
-    expect(await calls()).toHaveLength(5);
+    expect((await calls()).slice(4)).toEqual([`cloud ${dir}`, `prompt ${dir}`, `cloud ${dir}`]);
     expect(seen.at(-1)?.auth).toBe("Bearer old-token");
   });
 
