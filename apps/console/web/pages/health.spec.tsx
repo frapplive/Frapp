@@ -1,9 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { AgentsData, HealthData, HealthLine, ShellData, UptimeData } from "../routes.js";
+import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
-import { untilWords } from "./health.js";
 
 const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: true, agents: [], moreAgents: 0 };
 
@@ -67,11 +66,12 @@ const account = (over: Partial<AgentsData["accounts"][number]>): AgentsData["acc
   setup: null,
   hour: "4 of 25",
   hourWords: "Starts this hour",
-  resetsAt: null,
-  resetLead: "Comes back in",
   nextTest: null,
   waiting: null,
   lost: null,
+  meter: { state: "none", windows: [{ name: "5 h", percent: null, resetsAt: null, stop: 85 }, { name: "Week", percent: null, resetsAt: null, stop: 90 }] },
+  connect: null,
+  disconnect: false,
   ...over,
 });
 
@@ -84,10 +84,12 @@ const AGENTS: AgentsData = {
       symbol: "wt",
       word: "Out of usage until December 8 at 3:00 PM",
       source: "Reported by an agent in Burner Account on December 8 at 10:10 AM",
-      resetsAt: new Date(Date.now() + (2 * 60 + 14) * 60_000 - 1_000).toISOString(),
+      meter: { state: "on", windows: [{ name: "5 h", percent: 8, resetsAt: null, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 90 }] },
+      disconnect: true,
       waiting: "2 starts wait on it in the queue",
       lost: "1 start lost to it in the last 7 days: never picked up",
     }),
+    account({ label: "Max", connect: "connect" }),
     account({ label: "Shawn", person: "shawn", state: "needs_setup", symbol: "bad", word: "Needs setup", reason: "Set up starting", setup: { label: "Set up", href: "/settings/accounts/setup?label=Shawn", outside: false }, hour: "0 of 25" }),
   ],
 };
@@ -186,23 +188,45 @@ describe("Health › Uptime", () => {
 });
 
 describe("Health › Agents", () => {
-  it("shows each account's state, where it came from, its hour, its queue and its lost starts, and a countdown to its reset", async () => {
+  it("shows each account's state, its two meters with where new starts stop, its hour, and one action", async () => {
     opened("/health/agents");
     expect(await screen.findByText("Out of usage until December 8 at 3:00 PM")).toBeTruthy();
-    expect(screen.getByText("Reported by an agent in Burner Account on December 8 at 10:10 AM")).toBeTruthy();
-    expect(screen.getByText("Comes back in 2 hours 14 minutes")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "2 starts wait on it in the queue" }).getAttribute("href")).toBe("/queue");
-    expect(screen.getByText("1 start lost to it in the last 7 days: never picked up")).toBeTruthy();
-    expect(screen.getAllByText("4 of 25")).toHaveLength(2);
-    expect(screen.getByText("0 of 25")).toBeTruthy();
-    // Only the account with something to set up carries the button, and it lands on that setup.
-    const setUp = screen.getAllByRole("link", { name: "Set up" });
-    expect(setUp.map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts/setup?label=Shawn"]);
+    // Where the state came from and the lost starts are the symbol's name, not lines of their own.
+    expect(screen.getByRole("img", { name: /Reported by an agent in Burner Account on December 8 at 10:10 AM\. 1 start lost to it/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^Week: 93% used, resets .*; new starts stop at 90%$/ })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: "Week: no reading" }).length).toBe(3);
+    expect(screen.getAllByText("4 of 25")).toHaveLength(3);
+    // Only the account with something to set up carries Set up, and only the one never connected carries Connect.
+    expect(screen.getAllByRole("link", { name: "Set up" }).map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts/setup?label=Shawn"]);
+    expect(screen.getAllByRole("button", { name: /meter$/ }).map((button) => button.getAttribute("aria-label"))).toEqual(["Connect Max's meter"]);
+    // A connected account's own person finds Reconnect, Disconnect and its queue under ⋯.
+    expect(screen.getByRole("button", { name: "More for Burner Account" })).toBeTruthy();
   });
 
-  it("writes a countdown out in hours and minutes, never shorter than a minute", () => {
-    expect(untilWords(30_000)).toBe("1 minute");
-    expect(untilWords(60 * 60_000)).toBe("1 hour");
-    expect(untilWords((2 * 60 + 14) * 60_000)).toBe("2 hours 14 minutes");
+  it("connects a meter: the console's link, then the pasted code, then who signed in, then the row reads again", async () => {
+    const steps: string[] = [];
+    const asked = opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(`${form.get("step")} ${form.get("code") ?? ""}`.trim());
+      if (form.get("step") === "begin") return { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } };
+      if (form.get("step") === "finish") return { status: 200, body: { done: true, email: "max@example.com" } };
+      return undefined;
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Connect Max's meter" }));
+    const open = await screen.findByRole("link", { name: /Open claude\.ai/ });
+    expect(open.getAttribute("href")).toBe("https://claude.ai/oauth/authorize?code=true&state=abc");
+    const connect = screen.getByRole("button", { name: "Connect" });
+    expect((connect as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: " good-code " } });
+    expect((connect as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(connect);
+    // The trimmed code went to the console, and the dialog says who signed in before it closes.
+    expect(await screen.findByText("max@example.com")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Connected" })).toBeTruthy();
+    expect(steps).toEqual(["begin", "finish good-code"]);
+    const reads = asked.filter((one) => one.includes("/health/agents.json")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Done" })).toBeNull());
+    await waitFor(() => expect(asked.filter((one) => one.includes("/health/agents.json")).length).toBeGreaterThan(reads));
   });
 });

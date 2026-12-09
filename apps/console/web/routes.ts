@@ -122,6 +122,10 @@ export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
 export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
 /** Health › Agents: the one home of the Claude accounts' rows (#7183). */
 export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+/** Connect, Reconnect and Disconnect an account's usage meter (#7467): one POST with its step (src/http/meter-connect-http.ts). */
+export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
+/** Its answers: the sign-in link, done (with who signed in, and a problem when the meter did not answer), or why not. */
+export type MeterConnectAnswer = { link: string } | { done: true; email?: string | null; problem?: string } | { problem: string };
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Overview", to: HEALTH_PATH },
   { label: "Uptime", to: UPTIME_PATH },
@@ -220,12 +224,18 @@ export interface AgentsData {
     setup: LineAction | null;
     hour: string;
     hourWords: string;
-    /** When an account out of usage comes back, as ISO 8601: the row counts down to it, after `resetLead`. */
-    resetsAt: string | null;
-    resetLead: string;
     nextTest: string | null;
     waiting: string | null;
     lost: string | null;
+    /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
+    meter: {
+      state: "on" | "stale" | "none";
+      windows: readonly { name: string; percent: number | null; resetsAt: string | null; stop: number }[];
+    };
+    /** The row's Connect or Reconnect, offered only to the account's own person; null when the meter needs nothing. */
+    connect: "connect" | "reconnect" | null;
+    /** True when its own person can remove the stored sign-in. */
+    disconnect: boolean;
   }[];
 }
 

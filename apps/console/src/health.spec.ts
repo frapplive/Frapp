@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { agentsData } from "./health.js";
+import { agentsData, meterOf } from "./health.js";
 import { PROMPT_VERSION, type Account } from "./starts.js";
 
 const NOON = new Date("2026-12-08T17:00:00Z");
@@ -58,5 +58,21 @@ describe("Health › Agents", () => {
     const rows = agentsData([account(PAUL, "Max"), account(SHAWN, "Max")], [waiting, waiting] as never, NONE, NOON, PAUL).accounts;
     expect(rows.map((row) => row.waiting)).toEqual([null, "2 starts wait on it in the queue"]);
     expect(rows.map((row) => row.hour)).toEqual(["4 of 25", "4 of 25"]);
+  });
+});
+
+describe("an account's meter on its row (#7467)", () => {
+  const NOW = new Date("2026-12-09T05:00:00Z");
+  it("draws the stop lines given, and leaves out a reset time the page could not read", () => {
+    const said = { readAt: NOW, limits: [{ kind: "session", percent: 40, resetsAt: "", model: null }, { kind: "weekly_all", percent: 93.4, resetsAt: "2026-12-11T22:59:59Z", model: null }] };
+    expect(meterOf(said, NOW, { session: 80, weekly: 90 })).toEqual({
+      state: "on",
+      windows: [
+        { name: "5 h", percent: 40, resetsAt: null, stop: 80 },
+        { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 90 },
+      ],
+    });
+    expect(meterOf(said, NOW).windows.map((one) => one.stop)).toEqual([85, 95]);
+    expect(meterOf({ ...said, limits: [{ kind: "session", percent: 1, resetsAt: "not a time", model: null }] }, NOW).windows[0]?.resetsAt).toBeNull();
   });
 });
