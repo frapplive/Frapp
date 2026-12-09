@@ -1,0 +1,92 @@
+/**
+ * The meter reader (#7467; Paul, 2026-12-08: "Read the real meter"). Every few
+ * minutes it reads each signed-in Claude account's own usage meter through the
+ * CLI (claude-cli.ts) and keeps the reading in `console.account_meters`
+ * (migrations/0039). Starting reads it (starts.ts `readAccounts`, facts.ts
+ * `meterFull`): an account whose 5-hour use is at `SESSION_FULL` percent or
+ * more, or whose weekly use is at `WEEKLY_FULL` or more, takes no new start
+ * until the latest reset among its full windows, so what already runs in it has
+ * the rest (Paul, 2026-12-09: Admin at 93% weekly gets no new agents).
+ *
+ * The reading is its own fact. `console.account_limits` keeps what an agent, a
+ * 429 or a person said, and the meter never writes or lifts it: those marks
+ * drive the Paused tile, putting untaken starts back in line and the stall
+ * rules, and each has its own reason to stand.
+ *
+ * A weekly window scoped to one model (Fable) never holds an account: starts
+ * run on the default model. An account with no sign-in has no reading, and the
+ * old signals alone speak for it.
+ */
+
+import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
+import type { Db } from "./db.js";
+
+/** From this much of the 5-hour window, an account takes no new start: what runs needs the rest. */
+export const SESSION_FULL = 85;
+/** From this much of the week, likewise. */
+export const WEEKLY_FULL = 90;
+/** How often every account's meter is read. */
+export const METER_EVERY_MS = 5 * 60_000;
+
+/** When the account has room again, or null when it has room now. */
+export function fullUntil(limits: readonly MeterLimit[], now: Date): Date | null {
+  let until: Date | null = null;
+  for (const limit of limits) {
+    const full = (limit.kind === "session" && limit.percent >= SESSION_FULL) || (limit.kind === "weekly_all" && limit.percent >= WEEKLY_FULL);
+    if (!full) continue;
+    const reset = limit.resetsAt ? new Date(limit.resetsAt) : null;
+    // A full window with no reset time, or one already past, holds until the next read.
+    const at = reset && Number.isFinite(reset.getTime()) && reset > now ? reset : new Date(now.getTime() + METER_EVERY_MS);
+    if (!until || at > until) until = at;
+  }
+  return until;
+}
+
+export interface MeterRead {
+  account: string;
+  /** "full" until a time, "room", or "unread" and why. */
+  state: "full" | "room" | "unread";
+  until?: string;
+  why?: string;
+}
+
+/**
+ * Reads every account's meter once and keeps each reading. One account's
+ * failure never stops the others. An account with no sign-in is skipped; one
+ * whose meter cannot be read keeps its last reading, which starting stops
+ * trusting once it is old.
+ */
+export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId: number; label: string }[], now: Date): Promise<MeterRead[]> {
+  if (!cli.installed()) return [];
+  const read: MeterRead[] = [];
+  for (const account of accounts) {
+    try {
+      const limits = await cli.meter(account);
+      if (!limits) continue;
+      // An answer without the two windows that decide room is no reading: taken as one, it would say the account has room.
+      if (!limits.some((one) => one.kind === "session") || !limits.some((one) => one.kind === "weekly_all")) {
+        read.push({ account: account.label, state: "unread", why: `The usage meter's answer has no 5-hour or no weekly window (it has: ${limits.map((one) => one.kind).join(", ") || "none"}).` });
+        continue;
+      }
+      const until = fullUntil(limits, now);
+      await db.query(
+        "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) " +
+          "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until, limits = excluded.limits",
+        [account.githubId, account.label, now, until, JSON.stringify(limits)],
+      );
+      read.push(until ? { account: account.label, state: "full", until: until.toISOString() } : { account: account.label, state: "room" });
+    } catch (error) {
+      // A CliProblem never carries the token; anything else is named by its kind alone for the same reason.
+      read.push({ account: account.label, state: "unread", why: error instanceof CliProblem ? error.message : error instanceof Error ? error.name : "error" });
+    }
+  }
+  return read;
+}
+
+/** Two holds this close are the same: a full window with no reset time is held to the next read, which moves every round. */
+const SAME_UNTIL_MS = 2 * METER_EVERY_MS;
+const sameUntil = (a?: string, b?: string) => a === b || (a !== undefined && b !== undefined && Math.abs(Date.parse(a) - Date.parse(b)) <= SAME_UNTIL_MS);
+
+/** True when two rounds of readings say the same of every account: the pages need no word of it. */
+export const sameReads = (a: readonly MeterRead[], b: readonly MeterRead[]) =>
+  a.length === b.length && a.every((one, i) => one.account === b[i]?.account && one.state === b[i]?.state && sameUntil(one.until, b[i]?.until));

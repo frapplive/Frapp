@@ -269,6 +269,31 @@ describe("an account at its usage limit", () => {
     await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: null, by: OWNER.login, byAgent: false }, NOON);
     expect(await starts.start({ kind: "test", issue: null, account: null, by: { githubId: OWNER.id, login: OWNER.login } })).toMatchObject({ account: "Account B" });
   });
+
+  const by = { githubId: OWNER.id, login: OWNER.login };
+  const reading = (db: Db, label: string, readAt: Date, fullUntil: Date | null) =>
+    db.query("insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, '[]'::jsonb)", [OWNER.id, label, readAt, fullUntil]);
+
+  it("near full by its own meter (#7467), passes the account over and refuses it by name; an old reading, or one with room, holds nothing", async () => {
+    const { db, starts } = await desk();
+    await reading(db, "Account A", new Date(NOON.getTime() - 60_000), new Date("2026-12-11T22:59:59Z"));
+
+    const named = await starts.start({ kind: "plan", issue: 1, account: { githubId: OWNER.id, label: "Account A" }, by }).catch((error: unknown) => error);
+    expect(named).toBeInstanceOf(NotStarted);
+    expect((named as Error).message).toMatch(/Account A's own usage meter says it is nearly used up until 2026-12-11T22:59:59.000Z/);
+    expect(await starts.start({ kind: "plan", issue: 1, account: null, by })).toMatchObject({ account: "Account B" });
+    // The account's state says so, and when it resets.
+    const a = (await starts.accounts()).find((account) => account.label === "Account A");
+    expect(a?.meterFullUntil?.toISOString()).toBe("2026-12-11T22:59:59.000Z");
+
+    // A reading older than METER_FRESH_MINUTES is no longer trusted: the reader may have stopped.
+    await db.query("update console.account_meters set read_at = $1", [new Date(NOON.getTime() - 20 * 60_000)]);
+    expect((await starts.accounts()).find((account) => account.label === "Account A")?.meterFullUntil).toBeNull();
+    // A fresh one with room holds nothing either.
+    await db.query("update console.account_meters set read_at = $1, full_until = null", [NOON]);
+    await storeItems(db, [issue(2)], NOON);
+    expect(await starts.start({ kind: "plan", issue: 2, account: { githubId: OWNER.id, label: "Account A" }, by })).toMatchObject({ account: "Account A" });
+  });
 });
 
 describe("the usage on the pages", () => {

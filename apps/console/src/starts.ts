@@ -23,7 +23,7 @@
 import type { Actor } from "./audit.js";
 import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
-import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
+import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, startsHeld, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
@@ -224,6 +224,11 @@ export const WAKE_TICK_MINUTES = 5;
  * never hand back a build that was lost.
  */
 export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
+/**
+ * How long a reading of an account's own usage meter is trusted (#7467, meter.ts reads every five minutes). An older one
+ * holds nothing back, so a meter reader that stops, or a sign-in that lapses, never keeps an account from starting.
+ */
+export const METER_FRESH_MINUTES = 15;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";
@@ -449,6 +454,8 @@ export interface Account {
   working: number[];
   /** While this is ahead, the account is at its usage limit and no agent is started in it (usage.ts). */
   limitUntil: Date | null;
+  /** While this is ahead, the account's own usage meter, read within METER_FRESH_MINUTES, says it is near full, and no agent is started in it (meter.ts). */
+  meterFullUntil?: Date | null;
   /** When a start's agent last proved the task runs a prompt that calls get_start; null until then. */
   promptSeenAt: Date | null;
   /** The newest prompt version a start made since the address was stored reported on get_start; null until then. */
@@ -842,6 +849,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     last_start: Stamp | null;
     working: (number | null)[] | null;
     limit_until: Stamp | null;
+    meter_full_until: Stamp | null;
     last_check_in: Stamp | null;
     silent_since: Stamp | null;
     last_test: Stamp | null;
@@ -851,7 +859,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     last_reason: string | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
-    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, ci.at as last_check_in, " +
+    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, ci.at as last_check_in, " +
       `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
@@ -862,9 +870,10 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       "from (select distinct github_id, github_login, label from console.agent_connections where revoked_at is null) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
+      "left join console.account_meters m on m.github_id = c.github_id and m.label = c.label " +
       `${LAST_CHECK_IN} ` +
       "order by c.github_login, c.label",
-    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000)],
+    [new Date(now.getTime() - 3_600_000), new Date(now.getTime() - WORKING_MINUTES * 60_000), new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000), new Date(now.getTime() - METER_FRESH_MINUTES * 60_000)],
   );
   return rows.map((row) => {
     const started = Number(row.started);
@@ -880,6 +889,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       lastStartAt: row.last_start ? date(row.last_start) : null,
       working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
       limitUntil: row.limit_until ? date(row.limit_until) : null,
+      meterFullUntil: row.meter_full_until ? date(row.meter_full_until) : null,
       promptSeenAt: row.prompt_seen_at ? date(row.prompt_seen_at) : null,
       promptVersion: row.prompt_version ?? null,
       lastCheckInAt: row.last_check_in ? date(row.last_check_in) : null,
@@ -988,7 +998,11 @@ export function createStarts({
     return rows[0] ? toPlan(rows[0]) : null;
   };
 
-  const limited = (account: Account) => outOfUsage(account, now());
+  const limited = (account: Account) => startsHeld(account, now());
+  const heldWords = (account: Account) =>
+    outOfUsage(account, now())
+      ? `${account.label} is at its usage limit until ${account.limitUntil?.toISOString()}. Start in another account, or once it lifts.`
+      : `${account.label}'s own usage meter says it is nearly used up until ${account.meterFullUntil?.toISOString()}; what runs in it needs the rest. Start in another account, or once it resets.`;
 
   /**
    * The account a start goes to: the one named, or the first of ACCOUNT_ORDER that can take it, then one that checked in within the last
@@ -1006,7 +1020,7 @@ export function createStarts({
       if (!named.room) throw noRoom(`${named.label} has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
       if (!roomFor(named, ask.kind)) throw noRoom(reserveWords(named.label, reserve));
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
-      if (ask.kind !== "test" && limited(named)) throw noRoom(`${named.label} is at its usage limit until ${named.limitUntil?.toISOString()}. Start in another account, or once it lifts.`);
+      if (ask.kind !== "test" && limited(named)) throw noRoom(heldWords(named));
       if (ask.kind !== "test" && notPickingUp(named)) throw noRoom(`${silentWords(named)} Start in another account, or send a test from Settings.`);
       return named;
     }

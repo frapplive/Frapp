@@ -9,7 +9,7 @@
 
 import { rowsOf, type WorkingAgent } from "../agent-talk.js";
 import { madeBy } from "../agent-talk.js";
-import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
+import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, pastFlagTime, startsHeld, queueRowLine, queueRowWords } from "../facts.js";
 import { waitsOnPerson, warningLead, warningParts, type Gap, type Reach, type WarningLine } from "../gaps.js";
 import { REPOSITORY } from "../github.js";
 import type { Session } from "../sessions.js";
@@ -185,7 +185,7 @@ export function accountsPage(session: Session, data: AccountsData, over = ""): s
     .map((account) => {
       const own = account.githubId === session.githubId;
       const usage = data.usage ? usageOf(data.usage, account, data.now) : null;
-      const limited = outOfUsage(account, data.now);
+      const limited = startsHeld(account, data.now);
       // An old prompt needs pasting whatever else is true; its symbol shows only when nothing before it in `accountFlag`, nor the limit, does (one symbol per row).
       const stale = account.ready && !promptCurrent(account).current;
       // What the account needs of its person: the same rule as the Inbox's Accounts rows (#6879), so the two cannot disagree.
@@ -479,8 +479,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
   // An account with no room this hour for a plan or build (while the Hub is on, its last starts are kept for Hub answers: starts.ts ANSWER_RESERVE),
-  // at its usage limit, or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
-  const full = (account: Account) => !account.planRoom || outOfUsage(account, now) || notPickingUp(account);
+  // at its usage limit or near full by its own meter (#7467), or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
+  const full = (account: Account) => !account.planRoom || startsHeld(account, now) || notPickingUp(account);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
@@ -499,7 +499,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             // With no account free now, the start waits in the start queue (#7018) instead of being refused, so it can always be pressed.
             choice("", `${verb}, any free account${ready.every(full) ? " (waits in line)" : asks}`, false) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${outOfUsage(account, now) ? " (at its limit)" : notPickingUp(account) ? " (not picking up)" : asks}`, full(account))).join(""),
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${startsHeld(account, now) ? " (at its limit)" : notPickingUp(account) ? " (not picking up)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.

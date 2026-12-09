@@ -145,7 +145,36 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
   const waiting = new Map<string, { child: ChildProcess; timer: NodeJS.Timeout; output: () => string }>();
 
   // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
+  /**
+   * One CLI run on an account's sign-in at a time: `auth status` may renew the token and write the stored sign-in, so a
+   * Check pressed while the meter reader renews the same account waits for it instead of racing it.
+   */
+  const turns = new Map<string, Promise<unknown>>();
+  const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => {
+    const before = turns.get(dir) ?? Promise.resolve();
+    const mine = before.then(work, work);
+    const settled = mine.catch(() => undefined);
+    turns.set(dir, settled);
+    void settled.then(() => {
+      if (turns.get(dir) === settled) turns.delete(dir);
+    });
+    return mine;
+  };
+
   const env = (dir: string) => ({ PATH: "/usr/bin:/bin", HOME: dir, CLAUDE_CONFIG_DIR: dir, NO_COLOR: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" });
+
+  /** One read of the meter with the CLI's token. Any refusal is a CliProblem that names the status, never the token. */
+  const readMeter = async (token: string): Promise<MeterLimit[]> => {
+    let response: Response;
+    try {
+      response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    } catch (error) {
+      // Only the error's name: a fetch error's message can carry the request, and the request carries the token.
+      throw new CliProblem(`The usage meter could not be reached (${error instanceof Error ? error.name : "error"}).`);
+    }
+    if (!response.ok) throw new CliProblem(`The usage meter answered HTTP ${response.status}.`);
+    return parseMeter(await response.json().catch(() => null));
+  };
 
   const need = () => {
     if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (docs/guides/developer-console.md, Rebuilding the machine).");
@@ -164,15 +193,26 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       let err = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
       child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
-      const timer = setTimeout(() => stop(child), seconds * 1000);
+      let settled = false;
+      const settle = (code: number | null) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        resolve({ code, out, err });
+      };
+      // Stopped at its time; and should a process it left behind keep the output open, so that it never closes, the run
+      // still ends: an account's turn (`inTurn`) and the meter reader's round wait on it.
+      const timer = setTimeout(() => {
+        stop(child);
+        setTimeout(() => settle(null), GRACE_MS + 1000).unref();
+      }, seconds * 1000);
       child.on("error", (error) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         reject(new CliProblem(`The Claude CLI could not start: ${error.message}`));
       });
-      child.on("close", (code) => {
-        clearTimeout(timer);
-        resolve({ code, out, err });
-      });
+      child.on("close", (code) => settle(code));
     });
 
   const end = (dir: string) => {
@@ -244,7 +284,8 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       clearTimeout(open.timer);
       waiting.delete(dir);
       const before = open.output().length;
-      await new Promise<void>((resolve, reject) => {
+      // In the account's turn: the CLI writes the stored sign-in as it ends, which the meter reader's `auth status` must not race.
+      await inTurn(dir, () => new Promise<void>((resolve, reject) => {
         const give = setTimeout(() => {
           stop(open.child);
           reject(new CliProblem(`The sign-in did not end within a minute: ${open.output().slice(before).trim().slice(-300)}`));
@@ -255,29 +296,45 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
           else reject(new CliProblem(`The sign-in was refused: ${open.output().slice(before).trim().slice(-300)}`));
         });
         open.child.stdin?.end(`${clean}\n`);
+      }));
+    },
+
+    /**
+     * The account's meter, or null when it has no sign-in. A token past its expiry is first handed to the CLI
+     * (`auth status`), which is how it would renew it; a meter that still refuses says so.
+     */
+    async meter(account: { githubId: number; label: string }): Promise<MeterLimit[] | null> {
+      const dir = configDir(place, account);
+      const held = await inTurn(dir, async () => {
+        const now = await stored(dir);
+        if (!now?.expiresAt || new Date(now.expiresAt) > new Date()) return now;
+        await run(dir, ["auth", "status", "--json"]);
+        return stored(dir);
       });
+      return held ? readMeter(held.token) : null;
     },
 
     /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
     async check(account: { githubId: number; label: string }): Promise<Check> {
       const dir = configDir(place, account);
-      const before = await stored(dir);
-      const status = await run(dir, ["auth", "status", "--json"]);
+      const { before, status, after } = await inTurn(dir, async () => {
+        const first = await stored(dir);
+        const said = await run(dir, ["auth", "status", "--json"]);
+        return { before: first, status: said, after: await stored(dir) };
+      });
       let signedIn: SignedIn;
       try {
         signedIn = parseStatus(status.out);
       } catch {
         throw new CliProblem(`claude auth status ended with ${status.code ?? "a stop"} and no answer in JSON: ${status.err.trim().slice(-300)}`);
       }
-      const after = await stored(dir);
       const scopes = after?.scopes ?? [];
       if (!after) return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: null, scopes, meter: { problem: "No sign-in is stored for this account." } };
       let meter: Check["meter"];
       try {
-        const response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${after.token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
-        meter = response.ok ? { limits: parseMeter(await response.json()) } : { problem: `The usage meter answered HTTP ${response.status}.` };
+        meter = { limits: await readMeter(after.token) };
       } catch (error) {
-        meter = { problem: error instanceof CliProblem ? error.message : `The usage meter could not be read: ${error instanceof Error ? error.message : String(error)}` };
+        meter = { problem: error instanceof CliProblem ? error.message : error instanceof Error ? error.name : "error" };
       }
       return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: after.expiresAt, scopes, meter };
     },

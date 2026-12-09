@@ -51,7 +51,7 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
       const headers = init.headers as Record<string, string>;
       seen.push({ auth: headers.Authorization, beta: headers["anthropic-beta"] });
       expect(url).toBe(USAGE_URL);
-      return new Response(JSON.stringify({ limits: [{ kind: "session", percent: 40, resets_at: "2026-12-08T22:50:00Z", is_active: true }, { kind: "weekly_scoped", percent: 39, scope: { model: "fable" } }] }), { status: 200 });
+      return new Response(JSON.stringify({ limits: [{ kind: "session", percent: 40, resets_at: "2026-12-08T22:50:00Z", is_active: true }, { kind: "weekly_all", percent: 24, resets_at: "2026-12-11T22:59:00Z" }, { kind: "weekly_scoped", percent: 39, scope: { model: "fable" } }] }), { status: 200 });
     }) as unknown as typeof fetch;
 
   it("signs an account in with the pasted code, then reads who it is, its token's expiry before and after, and the meter", async () => {
@@ -66,7 +66,13 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
       expiresBefore: new Date(1765300000000).toISOString(),
       expiresAfter: new Date(1765300000000).toISOString(),
       scopes: ["user:inference", "user:profile"],
-      meter: { limits: [{ kind: "session", percent: 40, resetsAt: "2026-12-08T22:50:00Z", model: null }, { kind: "weekly_scoped", percent: 39, resetsAt: null, model: "fable" }] },
+      meter: {
+        limits: [
+          { kind: "session", percent: 40, resetsAt: "2026-12-08T22:50:00Z", model: null },
+          { kind: "weekly_all", percent: 24, resetsAt: "2026-12-11T22:59:00Z", model: null },
+          { kind: "weekly_scoped", percent: 39, resetsAt: null, model: "fable" },
+        ],
+      },
     });
     expect(seen).toEqual([{ auth: "Bearer secret-token", beta: USAGE_BETA }]);
     // The page's lines name the account and the meter, never the token.
@@ -101,6 +107,25 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     expect(cliFromEnv({ CONSOLE_CLAUDE_CLI: cli, STATE_DIRECTORY: home }).installed()).toBe(true);
   });
 
+  it("reads the meter alone for the meter reader: none with no sign-in, the limits once signed in, and a refusal as a CliProblem", async () => {
+    const seen: { auth?: string; beta?: string }[] = [];
+    const claude = createCli({ cli, home }, meterFetch(seen));
+    expect(await claude.meter(ACCOUNT)).toBeNull();
+    await claude.begin(ACCOUNT);
+    await claude.finish(ACCOUNT, "good-code");
+    expect((await claude.meter(ACCOUNT))?.map((one) => one.kind)).toEqual(["session", "weekly_all", "weekly_scoped"]);
+    expect(seen).toEqual([{ auth: "Bearer secret-token", beta: USAGE_BETA }]);
+    const refused = createCli({ cli, home }, (async () => new Response("no", { status: 401 })) as unknown as typeof fetch);
+    await expect(refused.meter(ACCOUNT)).rejects.toThrow("The usage meter answered HTTP 401.");
+    // A fetch error that quotes the request never carries the token into the problem.
+    const broken = createCli({ cli, home }, (async () => {
+      throw new TypeError("fetch failed: Authorization: Bearer secret-token");
+    }) as unknown as typeof fetch);
+    const failed = await broken.meter(ACCOUNT).then(() => null, (error: unknown) => error);
+    expect(failed).toBeInstanceOf(CliProblem);
+    expect(String((failed as Error).message)).not.toContain("secret-token");
+  });
+
   it("keeps account directories apart and to safe names", () => {
     expect(configDir({ home: "/var/lib/console/claude" }, ACCOUNT)).toMatch(/^\/var\/lib\/console\/claude\/42-frapp-devs-admin-[0-9a-f]{8}$/);
     expect(configDir({ home: "/h" }, { githubId: 7, label: "../../etc" })).toMatch(/^\/h\/7-etc-[0-9a-f]{8}$/);
@@ -120,8 +145,13 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
   it("reads only what it needs from the status and the meter", () => {
     expect(parseStatus('{"loggedIn":true,"email":"a@b.c","subscriptionType":"pro","orgId":"x"}')).toEqual({ loggedIn: true, email: "a@b.c", subscription: "pro" });
     expect(() => parseStatus("not json")).toThrow(CliProblem);
-    expect(parseMeter({ limits: [{ kind: "weekly_all", percent: 100, resets_at: "2026-12-11T22:59:00Z" }, { kind: "odd" }] })).toEqual([{ kind: "weekly_all", percent: 100, resetsAt: "2026-12-11T22:59:00Z", model: null }]);
+    expect(parseMeter({ limits: [{ kind: "session", percent: 8, resets_at: null }, { kind: "weekly_all", percent: 100, resets_at: "2026-12-11T22:59:00Z" }, { kind: "odd" }] })).toEqual([
+      { kind: "session", percent: 8, resetsAt: null, model: null },
+      { kind: "weekly_all", percent: 100, resetsAt: "2026-12-11T22:59:00Z", model: null },
+    ]);
     expect(() => parseMeter({})).toThrow("no limits");
+    // Every entry is kept, so Check shows what the meter said even when a window is missing (meter.ts judges that).
+    expect(parseMeter({ limits: [{ kind: "weekly_all", percent: 93, resets_at: null }] })).toEqual([{ kind: "weekly_all", percent: 93, resetsAt: null, model: null }]);
   });
 });
 
