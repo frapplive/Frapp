@@ -551,6 +551,27 @@ describe("first-screen batching", () => {
     expect(urlsOf(fetchMock).at(-1)).toBe("/v1/documents/any");
   });
 
+  it("keeps a session's held answers through the read stamp a channel open sends (#7463)", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(Object.fromEntries(include.map((section) => [section, []]))),
+    );
+    const api = client({ token: "token-stamp" });
+
+    await Promise.all([
+      api.GET("/v1/users/me/permissions"),
+      api.GET("/v1/channels"),
+    ]);
+    // The open stamps its channel read, then the nav's check asks for its
+    // companion answer: still held, so no second call.
+    await api.POST("/v1/channels/{id}/read", {
+      params: { path: { id: "c1" } },
+    } as never);
+    const before = urlsOf(fetchMock).length;
+    await api.GET("/v1/documents/any");
+
+    expect(urlsOf(fetchMock).length).toBe(before);
+  });
+
   it("waits for the bootstrap as long as a read waits for its route", () => {
     expect(FIRST_SCREEN_BATCH_TIMEOUT_MS).toBe(REQUEST_TIMEOUT_MS.read);
   });

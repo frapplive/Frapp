@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_URL_ENV, resolveAppOrigin } from "./app-url";
+import { APP_URL_ENV, launchUrl, resolveAppOrigin, retryUrl } from "./app-url";
 import { VARIANTS, type Variant } from "./variant";
 
 const PRODUCTION = VARIANTS.production.origin;
@@ -67,5 +67,38 @@ describe("resolveAppOrigin", () => {
     expect(resolve([`--app-url=${LOCAL}`], {}, false).origin).toBe(LOCAL);
     expect(resolve([`--app-url=${LOCAL}`], {}, false, VARIANTS.staging).origin).toBe(LOCAL);
     expect(resolve([`--app-url=${LOCAL}`], {}, true).origin).toBe(PRODUCTION);
+  });
+});
+
+describe("launchUrl", () => {
+  it("opens chat, not the redirect at / (#7463)", () => {
+    expect(launchUrl("https://app.frapp.live")).toBe("https://app.frapp.live/chat");
+    expect(launchUrl("http://localhost:3000")).toBe("http://localhost:3000/chat");
+  });
+});
+
+describe("retryUrl", () => {
+  const ORIGIN = "https://app.frapp.live";
+
+  const OFFLINE = -106; // INTERNET_DISCONNECTED
+
+  it("retries the web app's address that failed for want of a connection", () => {
+    expect(retryUrl(`${ORIGIN}/chat?channel=c1`, ORIGIN, OFFLINE)).toBe(`${ORIGIN}/chat?channel=c1`);
+    expect(retryUrl(`${ORIGIN}/events`, ORIGIN, -105)).toBe(`${ORIGIN}/events`);
+  });
+
+  it("opens chat when what failed was somewhere else, or nothing it can parse", () => {
+    expect(retryUrl("https://example.com/page", ORIGIN, OFFLINE)).toBe(`${ORIGIN}/chat`);
+    expect(retryUrl("https://app.staging.frapp.live/chat", ORIGIN, OFFLINE)).toBe(`${ORIGIN}/chat`);
+    expect(retryUrl("not a url", ORIGIN, OFFLINE)).toBe(`${ORIGIN}/chat`);
+  });
+
+  it("opens chat when the page itself failed, so the member isn't kept on the offline page", () => {
+    // ERR_TOO_MANY_REDIRECTS would fail the same address again.
+    expect(retryUrl(`${ORIGIN}/events`, ORIGIN, -310)).toBe(`${ORIGIN}/chat`);
+  });
+
+  it("never retries a sign-in hand-off, whose one-time code may be spent", () => {
+    expect(retryUrl(`${ORIGIN}/auth/callback?code=abc`, ORIGIN, OFFLINE)).toBe(`${ORIGIN}/chat`);
   });
 });
