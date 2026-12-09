@@ -167,6 +167,7 @@ export * from "./use-council-chapters";
 export * from "./use-councils";
 export * from "./use-custom-fields";
 export * from "./use-debounced-value";
+export * from "./use-directory";
 export * from "./use-discord-author-link";
 export * from "./use-discord-connection";
 export * from "./use-discord-import";

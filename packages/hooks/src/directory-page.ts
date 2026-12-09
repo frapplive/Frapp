@@ -639,7 +639,6 @@ export const DIRECTORY_WORDS = {
   removeFrom: (chapter: string) => `Remove from ${chapter}`,
   removeTitle: (name: string, chapter: string) =>
     `Remove ${name} from ${chapter}?`,
-  removeLine: "They lose the chapter at once. Their points stay in the record.",
   remove: "Remove",
   removed: (name: string) => `${name} was removed`,
   removeFailed: (name: string) => `Couldn't remove ${name}`,

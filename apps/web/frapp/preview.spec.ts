@@ -145,7 +145,7 @@ describe("new Frapp preview routing", () => {
       // A link or a notification that names a thing opens today's page.
       "/events?event=x&edit=1",
       "/documents?document=x",
-      "/members?member=x",
+      "/members?new=1",
       "/rush?view=follow-up",
       "/settings?page=roles",
       // Pages the new tree doesn't serve.
@@ -268,8 +268,14 @@ describe("new Frapp preview routing", () => {
       ],
       "/documents": ["folder"],
       "/rush": ["prospect"],
+      "/members": ["tab", "member", "sort"],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
+    expect(Object.values(WEB_ADDRESS_PARAMS.members)).toEqual([
+      "tab",
+      "member",
+      "sort",
+    ]);
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");

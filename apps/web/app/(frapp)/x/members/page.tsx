@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/frapp/shell/placeholder-page";
+import { Suspense } from "react";
+import { DirectoryPage } from "@/frapp/directory/directory-page";
 import { shellPage } from "@/frapp/shell/pages";
 
 const PATH = "/members";
@@ -7,9 +8,15 @@ const PATH = "/members";
 export const metadata: Metadata = { title: shellPage(PATH).title };
 
 /**
- * Directory in the new Frapp, a placeholder until its stage builds it
- * (Stage 3, #6454). Served at `/members` to an account previewing the new app.
+ * The Directory in the new Frapp (Stage 3, #6454 steps 3D2 to 3D4): the
+ * chapter's actives, alumni and invites, with a member open beside them.
+ * Served at `/members` to an account previewing the new app. The page reads
+ * its address, so it waits inside a Suspense boundary.
  */
 export default function NewFrappMembersPage() {
-  return <PlaceholderPage path={PATH} />;
+  return (
+    <Suspense>
+      <DirectoryPage />
+    </Suspense>
+  );
 }
