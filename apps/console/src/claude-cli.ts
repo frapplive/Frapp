@@ -147,6 +147,18 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
   // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
   const env = (dir: string) => ({ PATH: "/usr/bin:/bin", HOME: dir, CLAUDE_CONFIG_DIR: dir, NO_COLOR: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" });
 
+  /** One read of the meter with the CLI's token. Any refusal is a CliProblem that names the status, never the token. */
+  const readMeter = async (token: string): Promise<MeterLimit[]> => {
+    let response: Response;
+    try {
+      response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+    } catch (error) {
+      throw new CliProblem(`The usage meter could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    if (!response.ok) throw new CliProblem(`The usage meter answered HTTP ${response.status}.`);
+    return parseMeter(await response.json().catch(() => null));
+  };
+
   const need = () => {
     if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (docs/guides/developer-console.md, Rebuilding the machine).");
     return place.cli;
@@ -258,6 +270,22 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       });
     },
 
+    /**
+     * The account's meter, or null when it has no sign-in. A token past its expiry is first handed to the CLI
+     * (`auth status`), which is how it would renew it; a meter that still refuses says so.
+     */
+    async meter(account: { githubId: number; label: string }): Promise<MeterLimit[] | null> {
+      const dir = configDir(place, account);
+      let held = await stored(dir);
+      if (!held) return null;
+      if (held.expiresAt && new Date(held.expiresAt) <= new Date()) {
+        await run(dir, ["auth", "status", "--json"]);
+        held = await stored(dir);
+        if (!held) return null;
+      }
+      return readMeter(held.token);
+    },
+
     /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
     async check(account: { githubId: number; label: string }): Promise<Check> {
       const dir = configDir(place, account);
@@ -274,10 +302,9 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       if (!after) return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: null, scopes, meter: { problem: "No sign-in is stored for this account." } };
       let meter: Check["meter"];
       try {
-        const response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${after.token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
-        meter = response.ok ? { limits: parseMeter(await response.json()) } : { problem: `The usage meter answered HTTP ${response.status}.` };
+        meter = { limits: await readMeter(after.token) };
       } catch (error) {
-        meter = { problem: error instanceof CliProblem ? error.message : `The usage meter could not be read: ${error instanceof Error ? error.message : String(error)}` };
+        meter = { problem: error instanceof CliProblem ? error.message : String(error) };
       }
       return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: after.expiresAt, scopes, meter };
     },

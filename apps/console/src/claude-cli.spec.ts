@@ -101,6 +101,18 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     expect(cliFromEnv({ CONSOLE_CLAUDE_CLI: cli, STATE_DIRECTORY: home }).installed()).toBe(true);
   });
 
+  it("reads the meter alone for the meter reader: none with no sign-in, the limits once signed in, and a refusal as a CliProblem", async () => {
+    const seen: { auth?: string; beta?: string }[] = [];
+    const claude = createCli({ cli, home }, meterFetch(seen));
+    expect(await claude.meter(ACCOUNT)).toBeNull();
+    await claude.begin(ACCOUNT);
+    await claude.finish(ACCOUNT, "good-code");
+    expect((await claude.meter(ACCOUNT))?.map((one) => one.kind)).toEqual(["session", "weekly_scoped"]);
+    expect(seen).toEqual([{ auth: "Bearer secret-token", beta: USAGE_BETA }]);
+    const refused = createCli({ cli, home }, (async () => new Response("no", { status: 401 })) as unknown as typeof fetch);
+    await expect(refused.meter(ACCOUNT)).rejects.toThrow("The usage meter answered HTTP 401.");
+  });
+
   it("keeps account directories apart and to safe names", () => {
     expect(configDir({ home: "/var/lib/console/claude" }, ACCOUNT)).toMatch(/^\/var\/lib\/console\/claude\/42-frapp-devs-admin-[0-9a-f]{8}$/);
     expect(configDir({ home: "/h" }, { githubId: 7, label: "../../etc" })).toMatch(/^\/h\/7-etc-[0-9a-f]{8}$/);
