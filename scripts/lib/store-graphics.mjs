@@ -112,8 +112,8 @@ export async function vectorMask(input, size) {
 //     search-result snippets: support.google.com is blocked from the cloud
 //     sandbox), so the crest appears once, small, inside the lockup, and never
 //     as the tile.
-//   - The lockup takes its sizes from the landing header
-//     (`apps/landing/components/frapp-lockup.tsx`: a 28px crest box and "Frapp"
+//   - The lockup takes its sizes from the Signet landing header (its
+//     `frapp-lockup.tsx`, deleted in #6138: a 28px crest box and "Frapp"
 //     at the 18px title size, in `--foreground`) and its spacing from
 //     `packages/brand-assets/assets/frapp-lockup.svg`, where the word starts
 //     where the crest's frame ends. The header's own 12px gap reads wide at

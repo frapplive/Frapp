@@ -21,12 +21,16 @@ export function routeMetadata({
   title,
   description,
   path,
+  noindex = false,
 }: {
   title: string;
   description: string;
   path: string;
+  /** Keep this route out of search even once the site is indexed. */
+  noindex?: boolean;
 }): Metadata {
   return {
+    ...(noindex ? { robots: { index: false, follow: false } } : {}),
     title,
     description,
     openGraph: {

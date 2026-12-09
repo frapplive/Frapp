@@ -28,7 +28,7 @@ Naming: the product is **Frapp**. "Signet" was the legacy design system's intern
 
 1. **Visuals:** a board marked picked in [`reference/MANIFEST.md`](reference/MANIFEST.md), read with the rulings listed there, wins over any written doc in this tree, on every surface: web, phone, desktop and onboarding. If a doc disagrees with a picked board, the doc is wrong and is fixed. A screen no board draws is designed from the principles in the `ui-development` skill (`.claude/skills/ui-development/principles.md`, added by [#6442](https://github.com/frapplive/Frapp/issues/6442)) and the new components ([`design-system/frapp-ui.md`](design-system/frapp-ui.md)), never from the legacy screen it replaces.
 2. **Logic:** [`../behavior/`](../behavior/README.md) wins over anything in this tree. UI specs describe presentation; they never override behavior rules. A board that needs behavior the API doesn't have is checked against the cutover's backend brief before anything is invented.
-3. **The marketing site** keeps its own boards in [`landing/reference/`](landing/reference/README.md), which bind `apps/landing`.
+3. **The marketing site** is built on the new look's tokens from its own approved canvas, which is not committed; [`landing/README.md`](landing/README.md) carries its picks and rules.
 4. **The legacy specs** describe the legacy UI: [`mobile/`](mobile/README.md), [`web-dashboard/`](web-dashboard/README.md), and in [`design-system/`](design-system/README.md) the pages under a legacy banner ([`foundations.md`](design-system/foundations.md), [`components.md`](design-system/components.md) and the Signet sections of its README). They bind legacy code only, which is frozen to bug fixes since the cutover's Stage 1 started. Each says at its top what the cutover's sweep deletes and what it keeps. Where one disagrees with a picked board, the board wins.
 
 ## Per-surface rules
@@ -44,7 +44,7 @@ not by the Governs column here. No CI check asserts this table is complete or it
 | [`design-system/`](design-system/README.md) | The new UI's design system: [tokens](design-system/tokens.md), [components](design-system/frapp-ui.md), the chapter's colour, icons and writing. The legacy design system's pages sit beside them, each under a legacy banner | Active; its legacy pages are deleted by the cutover's sweep ([#6461](https://github.com/frapplive/Frapp/issues/6461)) |
 | [`mobile/`](mobile/README.md) | Legacy mobile app: screen inventory, navigation, interaction patterns | Legacy; deleted or rewritten by the cutover |
 | [`web-dashboard/`](web-dashboard/README.md) | Legacy web app: shell, nav, page grammar, per-route decisions, data contracts | Legacy; deleted or rewritten by the cutover |
-| [`landing/`](landing/README.md) | Marketing site | Active, with its own boards |
+| [`landing/`](landing/README.md) | Marketing site | Active, on the new look |
 | [`brand-identity.md`](brand-identity.md) | Identity: name, tagline, mark and logo rules, house gold | Active |
 | [`assets.md`](assets.md) | Logos, icons, asset sync | Active |
 | [`resilience/`](resilience/README.md) | Network resilience, loading, empty and error delivery guarantees, message delivery | Active |

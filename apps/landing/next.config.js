@@ -15,6 +15,7 @@ import { assertProductionLandingAppEnv } from "./lib/assert-production-app-env.j
 assertProductionLandingAppEnv({
   vercelEnv: process.env.VERCEL_ENV,
   appUrl: process.env.NEXT_PUBLIC_APP_URL,
+  apiUrl: process.env.NEXT_PUBLIC_API_URL,
 });
 
 /**

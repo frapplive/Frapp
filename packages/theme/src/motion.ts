@@ -7,9 +7,9 @@
  * `SignetTokens.motion`, and the Tailwind preset interpolates it into the
  * animation utilities.
  *
- * Its own module because `apps/landing/app/page.spec.ts` reads this file off
- * disk to pin the CSS mirror in `apps/landing/app/globals.css`, matching keys
- * like `standard:` by name. Keep it to this one object.
+ * Its own module because the Signet landing's page spec read this file off
+ * disk to pin a CSS mirror of it, matching keys like `standard:` by name; that
+ * site moved to the new look in #6138. Keep it to this one object.
  */
 export const motionTokens = {
   duration: {

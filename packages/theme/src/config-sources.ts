@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 /*
- * The two app configs, as source text.
+ * The web app's Tailwind config, as source text. It was two until the
+ * marketing site left Signet and Tailwind's utilities for the new look's own
+ * stylesheet (#6138), which took `apps/landing/tailwind.config.ts` with it.
  *
  * **Read rather than imported, deliberately.** Each app is its own TypeScript
  * project; importing its config from this package would couple the two builds'
@@ -14,9 +16,6 @@ import { fileURLToPath } from "node:url";
  */
 export const WEB_TAILWIND = fileURLToPath(
   new URL("../../../apps/web/tailwind.config.ts", import.meta.url),
-);
-export const LANDING_TAILWIND = fileURLToPath(
-  new URL("../../../apps/landing/tailwind.config.ts", import.meta.url),
 );
 
 /**
