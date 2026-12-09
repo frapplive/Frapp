@@ -903,6 +903,12 @@ export const timing = {
    * #6990).
    */
   sheetSettle: 400,
+  /**
+   * The phone: how long an iPhone's time wheels rest before the time is
+   * saved. They report every time they pass, and a save per tick would race
+   * (quiet hours, 3F2 #7444; today's page waits the same).
+   */
+  wheelRest: 700,
 } as const;
 
 export type TimingToken = keyof typeof timing;

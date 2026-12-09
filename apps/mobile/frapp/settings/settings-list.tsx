@@ -6,6 +6,7 @@ import {
   SETTINGS_SEARCH_COPY,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
+  isSettingsPageBuilt,
   searchSettingsPages,
   settingPhoneTarget,
   settingsMatchCount,
@@ -40,7 +41,35 @@ export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
 
 const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
-/** A row that opens a setting where it lives today, lit at it. */
+/**
+ * Opens a setting from the new tree: its page here once that page is built
+ * (`isSettingsPageBuilt`, 3F2 #7444 onward), else where it lives today, lit
+ * at it (`openSetting`). The lists' search, a pending page's rows and the
+ * Search screen's Settings group all open a setting here.
+ */
+export function openNewSetting(
+  router: ReturnType<typeof useRouter>,
+  entry: SettingEntry,
+  options: {
+    chapterFeatures: boolean;
+    /** The shell's push (`useShellNav`), whose latch holds a double tap to one screen. */
+    open: (route: string) => void;
+  },
+): void {
+  if (isSettingsPageBuilt(entry.home.page)) {
+    // A setting that is a list the page opens lands on the list.
+    options.open(
+      settingsPageRoute({ id: entry.home.page }, { view: entry.home.view }),
+    );
+    return;
+  }
+  openSetting(router, entry, {
+    chapterFeatures: options.chapterFeatures,
+    onBrowserFailed: () => toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
+  });
+}
+
+/** A row that opens a setting where it lives: its new page, or today's, lit at it. */
 export function SettingRow({
   entry,
   meta,
@@ -49,22 +78,19 @@ export function SettingRow({
   meta?: string;
 }) {
   const router = useRouter();
+  const open = useShellNav();
   const chapterFeatures = !useIsCouncil();
   // A setting only the web dashboard changes says so, as today's search does.
-  const here = !!settingPhoneTarget(entry, { chapterFeatures });
+  const here =
+    isSettingsPageBuilt(entry.home.page) ||
+    !!settingPhoneTarget(entry, { chapterFeatures });
   return (
     <Row
       size={meta || !here ? "base" : "compact"}
       title={entry.label}
       meta={here ? meta : SETTINGS_SEARCH_COPY.onWeb}
       trailing={opens}
-      onOpen={() =>
-        openSetting(router, entry, {
-          chapterFeatures,
-          onBrowserFailed: () =>
-            toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
-        })
-      }
+      onOpen={() => openNewSetting(router, entry, { chapterFeatures, open })}
     />
   );
 }

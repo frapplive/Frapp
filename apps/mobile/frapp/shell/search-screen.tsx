@@ -36,7 +36,7 @@ import {
 } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { readRecentChannels } from "@/lib/chat/last-channel";
-import { openSetting } from "@/lib/settings/settings-search";
+import { openNewSetting } from "../settings/settings-list";
 import { color, size, space, text, timing } from "../theme";
 import { Chip } from "../ui/chip";
 import { SearchField } from "../ui/field";
@@ -45,7 +45,6 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
-import { toast } from "../ui/toast";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { asRoute } from "@/lib/href";
 import { PLACE_PATHS, SHELL_PATHS, TABS, resourcesPath } from "./places";
@@ -206,11 +205,7 @@ export function SearchScreen() {
     if (target.type === "setting") {
       const entry = settingEntryById(target.settingId);
       if (entry) {
-        openSetting(router, entry, {
-          chapterFeatures: !council,
-          onBrowserFailed: () =>
-            toast({ line: SETTINGS_SEARCH_COPY.browserFailed }),
-        });
+        openNewSetting(router, entry, { chapterFeatures: !council, open });
       }
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
@@ -227,9 +222,7 @@ export function SearchScreen() {
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
   const waiting =
-    (settling ||
-      (running && search.isFetching) ||
-      files.loading) &&
+    (settling || (running && search.isFetching) || files.loading) &&
     results.length === 0;
   const failed = running && search.isError && results.length === 0;
   const filesFailed = files.failed && results.length === 0;

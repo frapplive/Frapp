@@ -101,6 +101,11 @@ const WEB_PLUMBING_MODULES = [
   "chat/chat-links",
   "chat/use-thread-block-list",
   "chat/recent-emoji",
+  // The member's chat density on this browser (3F2, #7444): Settings › Chat
+  // in the new window sets the same one today's chat draws, so a browser
+  // keeps one density whichever app is showing. It reads only
+  // `@repo/chat-core/density`.
+  "chat/chat-density",
   // A photo or file sent from chat (#6450 step 3b): the size, blur and
   // smaller copy a photo is described with before it goes up, the two PUTs
   // (the photo and its smaller copy), the files a paste carries, named as

@@ -8,7 +8,7 @@ import {
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   searchSettingsPages,
-  settingWebPath,
+  settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
   settingsPageSections,
@@ -21,6 +21,7 @@ import {
   type SettingsMatchGroup,
   type SettingsPage,
   type SettingsPageId,
+  type SettingsPageView,
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { SHELL_WORDS } from "@repo/validation";
@@ -30,10 +31,12 @@ import { SCRIM_CLASS } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { useLayerHost } from "../ui/layer-host";
+import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { ChatPage } from "./chat-page";
+import { NotificationsPage } from "./notifications-page";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -48,7 +51,7 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
  * would be, under the two groups' names, each with where it lives.
  *
  * A page whose new look isn't built yet lists its settings, each opening
- * today's page lit at it (`settingWebPath`), as the shell treats every place
+ * today's page lit at it (`settingNewWebPath`), as the shell treats every place
  * it doesn't have yet; each step of 3F swaps its pages in.
  */
 
@@ -58,16 +61,23 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
  * window's spec holds this to. Every other page is a `PendingPage`.
  */
 export const BUILT_PAGE_VIEWS: Partial<
-  Record<SettingsPageId, ComponentType<{ context: SettingsPagesContext }>>
-> = {};
+  Record<
+    SettingsPageId,
+    ComponentType<{ context: SettingsPagesContext; view?: SettingsPageView }>
+  >
+> = {
+  // 3F2 (#7444).
+  notifications: NotificationsPage,
+  chat: ChatPage,
+};
 
 /**
- * Where a setting opens: today's page, lit at it, until its page is built
- * here. The window lists only what web can open (`platform: "web"`), so
- * every entry it draws has one.
+ * Where a setting opens: its page here once built, else today's page, lit
+ * at it (`settingNewWebPath`). The window lists only what web can open
+ * (`platform: "web"`), so every entry it draws has one.
  */
 function settingHref(entry: SettingEntry): string | undefined {
-  return settingWebPath(entry) ?? undefined;
+  return settingNewWebPath(entry) ?? undefined;
 }
 
 const LIST_ROW_CLASSES = {
@@ -91,11 +101,14 @@ export function openedPage(
 export function SettingsWindow({
   area,
   slug,
+  view,
 }: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
   /** The page's address in its group; without one, the group's first page. */
   slug?: string;
+  /** A list the page opens of its own (`?view=`), where a search for it lands. */
+  view?: SettingsPageView;
 }) {
   const host = useLayerHost();
   const router = useRouter();
@@ -130,58 +143,71 @@ export function SettingsWindow({
           aria-describedby={undefined}
           className="fr:fixed fr:inset-10 fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
         >
-          <RadixDialog.Title className="fr:sr-only">
-            {SHELL_WORDS.settings}
-          </RadixDialog.Title>
-          <nav
-            aria-label={SHELL_WORDS.settings}
-            className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
-          >
-            <SearchField
-              value={typed}
-              onChange={setTyped}
-              placeholder={SETTINGS_WINDOW_WORDS.search}
-              size="base"
-              className="fr:mb-2"
-            />
-            <PageList
-              pages={pages}
-              current={typed ? undefined : page}
-              userName={userName}
-              chapterName={chapterName}
-              onOpen={(next) => {
-                setTyped("");
-                router.push(settingsPagePath(next));
-              }}
-            />
-          </nav>
-          <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
-            <div className="fr:flex fr:items-start fr:gap-3">
-              <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
-                {title}
-              </h1>
-              <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
-                <X aria-hidden="true" />
-              </IconButton>
-            </div>
-            <div className="fr:mt-4 fr:max-w-settings-page">
-              {found ? (
-                <SearchResults found={found} />
-              ) : loading ? (
-                <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
-                  <Group>
-                    <SkeletonRow lead="none" />
-                    <SkeletonRow lead="none" />
-                    <SkeletonRow lead="none" />
-                  </Group>
-                </Skeleton>
-              ) : page ? (
-                <OpenPage page={page} context={context} />
-              ) : (
-                <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
-              )}
-            </div>
-          </section>
+          {/* The window's own host: a popover or a picker on a page floats
+              inside the window, above it, not under it at the shell's
+              float layer (#7444). */}
+          <LayerHost>
+            <RadixDialog.Title className="fr:sr-only">
+              {SHELL_WORDS.settings}
+            </RadixDialog.Title>
+            <nav
+              aria-label={SHELL_WORDS.settings}
+              className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
+            >
+              <SearchField
+                value={typed}
+                onChange={setTyped}
+                placeholder={SETTINGS_WINDOW_WORDS.search}
+                size="base"
+                className="fr:mb-2"
+              />
+              <PageList
+                pages={pages}
+                current={typed ? undefined : page}
+                userName={userName}
+                chapterName={chapterName}
+                onOpen={(next) => {
+                  setTyped("");
+                  router.push(settingsPagePath(next));
+                }}
+              />
+            </nav>
+            <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
+              <div className="fr:flex fr:items-start fr:gap-3">
+                <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
+                  {title}
+                </h1>
+                <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
+                  <X aria-hidden="true" />
+                </IconButton>
+              </div>
+              <div className="fr:mt-4 fr:max-w-settings-page">
+                {found ? (
+                  <SearchResults
+                    found={found}
+                    onOpen={(href) => {
+                      // A match on the page already open would otherwise
+                      // leave its results up: the address doesn't change.
+                      setTyped("");
+                      router.push(href);
+                    }}
+                  />
+                ) : loading ? (
+                  <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
+                    <Group>
+                      <SkeletonRow lead="none" />
+                      <SkeletonRow lead="none" />
+                      <SkeletonRow lead="none" />
+                    </Group>
+                  </Skeleton>
+                ) : page ? (
+                  <OpenPage page={page} context={context} view={view} />
+                ) : (
+                  <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+                )}
+              </div>
+            </section>
+          </LayerHost>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
@@ -263,12 +289,23 @@ function PageList({
 }
 
 /** A setting as a row that opens where it lives. */
-function SettingRow({ entry, meta }: { entry: SettingEntry; meta?: string }) {
+function SettingRow({
+  entry,
+  meta,
+  onOpen,
+}: {
+  entry: SettingEntry;
+  meta?: string;
+  /** In place of following its address: a search result clears the search. */
+  onOpen?: (href: string) => void;
+}) {
+  const href = settingHref(entry);
   return (
     <Row
       title={entry.label}
       meta={meta}
-      href={settingHref(entry)}
+      href={onOpen ? undefined : href}
+      onOpen={onOpen && href ? () => onOpen(href) : undefined}
       trailing={
         <ChevronRight
           aria-hidden="true"
@@ -283,13 +320,17 @@ function SettingRow({ entry, meta }: { entry: SettingEntry; meta?: string }) {
 function OpenPage({
   page,
   context,
+  view,
 }: {
   page: SettingsPage;
   context: SettingsPagesContext;
+  view?: SettingsPageView;
 }) {
   const Built = BUILT_PAGE_VIEWS[page.id];
   return Built ? (
-    <Built context={context} />
+    // Keyed by its list, so a search that lands on the list opens it even
+    // while the page is already showing.
+    <Built key={view ?? "page"} context={context} view={view} />
   ) : (
     <PendingPage page={page} context={context} />
   );
@@ -332,7 +373,13 @@ function PendingPage({
  * Search settings, typed (R12Search): the matches under User and Chapter,
  * each with where it lives; the count is the window's title.
  */
-function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
+function SearchResults({
+  found,
+  onOpen,
+}: {
+  found: SettingsMatchGroup[];
+  onOpen: (href: string) => void;
+}) {
   if (found.length === 0) {
     return <EmptyLine>{SETTINGS_WINDOW_WORDS.none}</EmptyLine>;
   }
@@ -347,6 +394,7 @@ function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
                 key={match.entry.id}
                 entry={match.entry}
                 meta={match.hint}
+                onOpen={onOpen}
               />
             ))}
           </Group>

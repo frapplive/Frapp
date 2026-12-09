@@ -316,8 +316,7 @@ describe("the phone's notifications", () => {
     expect(
       tile.findAll(
         (node) =>
-          (node.type as unknown) === "Feather" &&
-          node.props.name === "bell",
+          (node.type as unknown) === "Feather" && node.props.name === "bell",
       ),
     ).toEqual([]);
   });

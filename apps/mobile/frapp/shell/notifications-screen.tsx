@@ -175,7 +175,9 @@ export function NotificationsScreen() {
                         name={null}
                         shape="notice"
                         size="medium"
-                        symbol={NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)]}
+                        symbol={
+                          NOTICE_SYMBOLS[notificationNoticeGlyph(look.kind)]
+                        }
                       />
                     )}
                   </View>
