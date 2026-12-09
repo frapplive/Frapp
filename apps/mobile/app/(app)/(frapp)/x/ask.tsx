@@ -1,7 +1,9 @@
-import { SHELL_WORDS } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { AskScreen } from "@/frapp/ask/ask-screen";
 
-/** Frapp Intelligence, until its stage of the cutover builds it. */
+/**
+ * Frapp Intelligence (3E5, #7366): the plus's ask line and Search's "Ask
+ * about…" push it.
+ */
 export default function NewFrappAsk() {
-  return <PlaceholderScreen title={SHELL_WORDS.ask} />;
+  return <AskScreen />;
 }

@@ -1,9 +1,6 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
 import { useRouter } from "expo-router";
-import * as WebBrowser from "expo-web-browser";
 import {
-  useDocumentDownloadUrl,
-  useFetchBackworkResource,
   type AskCardEnd,
   type AskConversation,
   type AskExchange,
@@ -26,10 +23,8 @@ import {
 } from "@/components/ask/ask-proposal";
 import type { AskReply } from "@/components/ask/ask-turn";
 import { useAskKept } from "@/lib/ask/kept-targets";
-import { askSourceOpening } from "@/lib/ask/source-route";
+import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { asRoute, openHref } from "@/lib/href";
-import { selectDownloadUrl } from "@/lib/more/documents";
-import { notificationHref } from "@/lib/notifications/targets";
 
 const NO_CARDS_ENDED: Readonly<Record<string, AskCardEnd>> = {};
 
@@ -165,67 +160,6 @@ export function useAskTurns({
     forget,
     reportSheet: reporting.reportSheet,
   };
-}
-
-/**
- * Opens an Ask source, for a turn of the conversation or for an answer
- * posted to a channel (`ask-answer-card.tsx`): the same thing from either.
- * `owner` names what the source belongs to (a turn's id, a message's id), so
- * the chip that is opening and the row that failed can each say so.
- */
-export function useAskSourceOpener(leave?: () => void): {
-  open: (owner: string, source: AskSource) => Promise<void>;
-  /** `<owner>:<source id>` while a document's link is fetched. */
-  openingKey: string | null;
-  /** The owner whose source didn't open. */
-  failedOwner: string | null;
-  clearNotice: () => void;
-} {
-  const router = useRouter();
-  const openDocument = useDocumentDownloadUrl();
-  const fetchBackwork = useFetchBackworkResource();
-  const [openingKey, setOpeningKey] = useState<string | null>(null);
-  const [failedOwner, setFailedOwner] = useState<string | null>(null);
-  const presenting = useRef(false);
-
-  const open = useCallback(
-    async (owner: string, source: AskSource) => {
-      const opening = askSourceOpening(source);
-      if (!opening) return;
-      if (opening.kind === "route") {
-        leave?.();
-        openHref(router, asRoute(notificationHref(opening.target)));
-        return;
-      }
-      // One browser at a time: iOS rejects a second presentation.
-      if (presenting.current) return;
-      presenting.current = true;
-      setFailedOwner(null);
-      setOpeningKey(`${owner}:${source.id}`);
-      try {
-        const url = selectDownloadUrl(
-          opening.kind === "backwork"
-            ? // A fresh signed link, fetched now, as the library's own
-              // Download does (#5209): the answer never carries one.
-              await fetchBackwork(opening.backworkId)
-            : await openDocument.mutateAsync(opening.documentId),
-        );
-        if (!url) {
-          setFailedOwner(owner);
-          return;
-        }
-        await WebBrowser.openBrowserAsync(url);
-      } catch {
-        setFailedOwner(owner);
-      } finally {
-        presenting.current = false;
-        setOpeningKey(null);
-      }
-    },
-    [leave, openDocument, fetchBackwork, router],
-  );
-  const clearNotice = useCallback(() => setFailedOwner(null), []);
-  return { open, openingKey, failedOwner, clearNotice };
 }
 
 /** The answer's "Report this", for a member who may report (#4315). */
