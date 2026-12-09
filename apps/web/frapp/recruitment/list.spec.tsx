@@ -43,7 +43,7 @@ function stage(
   key: string,
   label: string,
   position: number,
-  category = "working",
+  category = key,
 ): RushStage {
   return {
     id: `s-${key}`,

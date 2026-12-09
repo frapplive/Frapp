@@ -7,8 +7,8 @@ import {
 } from "./rush-list";
 
 const STAGES = [
-  { key: "new", category: "working" as const, position: 0 },
-  { key: "met", category: "working" as const, position: 1 },
+  { key: "new", category: "new" as const, position: 0 },
+  { key: "met", category: "met" as const, position: 1 },
   { key: "closed", category: "closed" as const, position: 2 },
 ];
 const TODAY = "2026-12-09";
