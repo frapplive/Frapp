@@ -11,6 +11,7 @@ import {
   rushProspectThread,
   rushStageChoices,
 } from "./rush-prospect";
+import type { RushStageView } from "./rush-pipeline";
 import type { RushContact, RushNote } from "./use-rush-pipeline";
 
 /**
@@ -54,8 +55,13 @@ function note(id: string, createdAt: string): RushNote {
   };
 }
 
-function stage(key: string, position: number, category = "met", hidden = false) {
-  return { id: key, key, label: key, category, position, hidden } as const;
+function stage(
+  key: string,
+  position: number,
+  category: RushStageView["category"] = "met",
+  hidden = false,
+): RushStageView {
+  return { id: key, key, label: key, category, position, hidden };
 }
 
 describe("rushProspectThread", () => {

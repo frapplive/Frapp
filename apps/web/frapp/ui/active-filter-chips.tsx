@@ -28,7 +28,7 @@ import { LinkButton } from "./section-header";
  */
 export function FilterRowsBody({ filters }: { filters: readonly FilterRow[] }) {
   return (
-    <div className="fr:grid fr:grid-cols-[auto_1fr] fr:items-center fr:gap-x-4 fr:gap-y-2">
+    <div className="fr:flex fr:flex-col fr:gap-2">
       {filters.map((filter) => (
         <FilterRowLine key={filter.key} filter={filter} />
       ))}
@@ -38,7 +38,7 @@ export function FilterRowsBody({ filters }: { filters: readonly FilterRow[] }) {
 
 function FilterRowLine({ filter }: { filter: FilterRow }) {
   return (
-    <>
+    <div className="fr:flex fr:items-center fr:justify-between fr:gap-4">
       <span className="fr:text-label fr:text-text-muted">{filter.label}</span>
       <Picker
         label={filter.label}
@@ -53,7 +53,7 @@ function FilterRowLine({ filter }: { filter: FilterRow }) {
           option.label
         }
       />
-    </>
+    </div>
   );
 }
 

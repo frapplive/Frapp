@@ -1,6 +1,5 @@
 import {
   isRushFollowUpForViewer,
-  isRushWorkOpen,
   sortRushStages,
   type RushStageCategory,
 } from "@repo/validation";

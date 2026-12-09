@@ -381,14 +381,18 @@ describe("Recruitment's board (R14Board)", () => {
     );
   });
 
-  it("doesn't let a card drag without rush:add", () => {
+  it("doesn't let a card drag without rush:add", async () => {
     state.permissions = ["members:view", "rush:view"];
     render(<RecruitmentPage />);
     const card = screen.getAllByRole("listitem")[0]!;
     expect(card).toHaveAttribute("draggable", "false");
-    // Nothing to do from a card, so it has no menu at all.
+    // A card's menu only opens the prospect: no Move to.
+    await userEvent.click(
+      screen.getAllByRole("button", { name: /^More for/ })[0]!,
+    );
+    expect(screen.getByRole("menuitem", { name: "Open" })).toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: /^More for/ }),
+      screen.queryByRole("menuitem", { name: /^Move to/ }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: "New prospect" }),

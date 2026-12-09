@@ -133,6 +133,8 @@ describe("new Frapp preview routing", () => {
       ["/f/sigma-spring?src=quad", "/x/f/sigma-spring"],
       ["/withdraw", "/x/withdraw"],
       ["/recruitment/confirm", "/x/recruitment/confirm"],
+      // Recruitment opens a prospect beside its board (3G3, #7474).
+      ["/rush?prospect=x", "/x/rush"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -144,7 +146,7 @@ describe("new Frapp preview routing", () => {
       "/events?event=x&edit=1",
       "/documents?document=x",
       "/members?member=x",
-      "/rush?prospect=x",
+      "/rush?view=follow-up",
       "/settings?page=roles",
       // Pages the new tree doesn't serve.
       "/activity",
@@ -265,7 +267,9 @@ describe("new Frapp preview routing", () => {
         "whose",
       ],
       "/documents": ["folder"],
+      "/rush": ["prospect"],
     });
+    expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");

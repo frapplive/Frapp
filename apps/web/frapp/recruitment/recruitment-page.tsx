@@ -72,8 +72,10 @@ const VIEWS = [
  *
  * A prospect opens beside the board or list at `?prospect=<id>` (3G3 and
  * 3G4, #7474 and #7475), as today's page addresses it, so a link opens it
- * and Back closes it; in a narrow window it takes the page, with a back
- * crumb to the list (R15Shell's one column).
+ * and Back closes it. Beside it the board or list holds the width every pane
+ * must work at (576), where its header folds, and the prospect takes the
+ * rest; in a narrow window it takes the page, with a back crumb to the list
+ * (R15Shell's one column).
  *
  * Board and List are remembered on each device, as today
  * (`@repo/hooks/list-layout`), and Board is where a member lands the first
@@ -276,7 +278,7 @@ export function RecruitmentPage() {
 
   return (
     <>
-      <Pane width={prospect ? "list" : "fill"}>
+      <Pane width={prospect ? "narrow" : "fill"}>
         <PaneHeader
           title={term}
           meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}
