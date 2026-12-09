@@ -788,7 +788,7 @@ function EventFormFrame({
             onChange={(event) =>
               update({ ...draft, pointsInput: event.target.value })
             }
-            className="fr:w-20 fr:text-right"
+            className="fr:w-16 fr:text-right"
           />
         </PropertyRow>
       ) : null}

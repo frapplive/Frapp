@@ -19,9 +19,15 @@ import { NewTaskPane } from "../tasks/task-form";
  * several people can't repeat.
  */
 const state = vi.hoisted(() => ({
-  createEvent: vi.fn(async (_body: unknown) => ({ id: "e-new" })),
-  updateEvent: vi.fn(async (_args: unknown) => ({ id: "e1" })),
-  createTask: vi.fn(async (_body: unknown) => ({ id: "t-new" })),
+  createEvent: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "e-new",
+  })),
+  updateEvent: vi.fn<(args: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "e1",
+  })),
+  createTask: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "t-new",
+  })),
   target: null as unknown,
 }));
 
