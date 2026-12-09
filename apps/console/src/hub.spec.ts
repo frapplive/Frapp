@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { MODEL_ASK } from "./tools-hub.js";
 
 import { withoutTexts } from "./agent-mcp.js";
 import type { Db } from "./db.js";
@@ -6,7 +7,8 @@ import { NOT_RECORDED } from "./secret-shapes.js";
 import { message, postMessage, readChannel, readThread } from "./hub.js";
 import { issueAgents } from "./http/start-pages.js";
 import { agentsData } from "./health.js";
-import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, STARTS_AN_HOUR, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { ANSWER_MOST, createStarts, NotStarted, PROMPT_VERSION, reserveWith, sealKey, START_STEPS, startText, TASK_PROMPT, type Account, type Fire, type Fired } from "./starts.js";
+import { STARTS_AN_HOUR } from "./settings.js";
 import { createQueue } from "./queue.js";
 import { OWNER, STRANGER, testDatabase, textOf } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -149,7 +151,7 @@ describe("an answer start", () => {
     expect(JSON.stringify(handed)).not.toContain("console this week");
 
     const steps = await run("get_start", "answerer", { start: made.id });
-    expect(steps).toEqual({ start: made.id, kind: "answer", steps: START_STEPS.answer, issue: null, channel: "dev", message: asked.id });
+    expect(steps).toEqual({ start: made.id, kind: "answer", steps: START_STEPS.answer, issue: null, channel: "dev", message: asked.id, model: MODEL_ASK });
 
     expect(await refusal(starts.start({ kind: "answer", issue: null, message: asked.id, account: { githubId: OWNER.id, label: "Account A" }, by: owner }))).toMatch(/last 10 minutes/);
     tick(11 * 60);
@@ -331,7 +333,7 @@ describe("follow-ups, next steps and the answer reserve (#7024 part 2)", () => {
     expect(textOf(greyed)).toContain("Plan it in Account A (not picking up)");
     const rows = agentsData([silent, account(5)], [], { limits: new Map(), lost: new Map() }, NOON).accounts;
     expect(rows.map((row) => row.state)).toEqual(["not_picking_up", "ready"]);
-    expect(rows[0]?.word).toMatch(/^Not picking up since /);
+    expect(rows[0]?.word).toMatch(/no start taken since /);
   });
 
   it("keeps the last starts of an account's hour for Hub answers", async () => {

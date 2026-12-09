@@ -4,7 +4,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { MCP_PATH } from "./agent-door.js";
+import { MCP_PATH, MODEL_SHAPE } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { cleanConnectors, gapSentence, keyOf, openGaps, readKnown, recordReach, reportGap, startWarnings, warningLines, warningSentence } from "./gaps.js";
 import { storeItems } from "./github-copy.js";
@@ -13,7 +13,7 @@ import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Browser, type Running } from "./testing/harness.js";
-import type { InboxData } from "../web/routes.js";
+import type { AccountsData, InboxData } from "../web/routes.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -240,7 +240,7 @@ describe("the connector list", () => {
     const left = await openGaps(db);
     expect(left.map((gap) => gap.kind)).toEqual(["host"]);
 
-    const page = textOf(await (await (await signedIn()).get("/settings/accounts")).text());
+    const page = await (await (await signedIn()).get("/settings/accounts.json")).text();
     expect(page).toContain("Can reach: Sentry, Supabase");
     expect(page).not.toContain(KEY);
     expect(page).toContain("Cannot reach sentry · host");
@@ -375,7 +375,7 @@ describe("start warnings", () => {
     // The account is linked to its row in Settings, which carries that id.
     const anchor = /href="\/settings\/accounts#(account-[^"]+)">Account A<\/a>/.exec(warned)?.[1];
     expect(anchor).toBe(`account-${OWNER.id}-Account-A`);
-    expect(await (await browser.get("/settings/accounts")).text()).toContain(`id="${anchor}"`);
+    expect(((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts.map((row) => row.anchor)).toContain(anchor);
     // An issue whose words name no connector it lacks says nothing.
     expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("Needs the Sentry");
   });
@@ -406,5 +406,23 @@ describe("start warnings", () => {
 
   it("read as one sentence a person can act on", () => {
     expect(gapSentence({ label: "Account A", kind: "host", what: "api.example.com", neededFor: "x", issue: null })).toBe("Account A cannot reach api.example.com: needed for x. Allow the host in that account's environment network settings.");
+  });
+});
+
+describe("check_in's model (#7129)", () => {
+  it("keeps the model a session says it runs on, refuses one that is not a name, and shows it on its account's row", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    expect((await call(agent, "check_in", { issue: 11, state: "starting", model: "rm -rf /; echo" })).isError).toBe(true);
+    // A 1M-context session names its model with a "[1m]" tail: a name, not a reason to refuse the check-in.
+    expect(MODEL_SHAPE.test("claude-sonnet-4-5-20250929[1m]")).toBe(true);
+    expect((await call(agent, "check_in", { issue: 11, state: "starting", model: "claude-opus-5-5" })).value).toMatchObject({ checked_in: true });
+    // A later check-in that leaves it out keeps it.
+    await call(agent, "check_in", { issue: 11, state: "working" });
+    const { rows } = await db.query<{ model: string | null }>("select model from console.agent_sessions");
+    expect(rows.map((row) => row.model)).toEqual(["claude-opus-5-5"]);
+    const browser = await signedIn();
+    const agents = (await (await browser.get("/health/agents.json")).json()) as { accounts: { label: string; model: string | null; about: string }[] };
+    expect(agents.accounts.find((one) => one.label === "Account A")).toMatchObject({ model: "Opus 5.5", about: expect.stringContaining("Its agents run on Opus 5.5") });
   });
 });

@@ -3651,6 +3651,52 @@
         ]
       }
     },
+    "/v1/channels/{id}/open": {
+      "get": {
+        "operationId": "ChatController_openChannel_v1",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChannelOpenDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background",
+        "tags": [
+          "Chat"
+        ]
+      }
+    },
     "/v1/channels/{id}/messages/attachments": {
       "get": {
         "operationId": "ChatController_listMessagesAttachments_v1",
@@ -19075,6 +19121,85 @@
         ]
       }
     },
+    "/v1/waitlist": {
+      "post": {
+        "description": "Answers the same way whether or not the address was already on the list. Only a new address is sent the confirmation mail.",
+        "operationId": "WaitlistController_join_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinWaitlistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistJoinedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put a chapter's address on the waitlist",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
+    "/v1/waitlist/details": {
+      "post": {
+        "description": "The token the join answered is the credential. 400 `waitlist.details.invalid` for a token no sign-up holds.",
+        "operationId": "WaitlistController_saveDetails_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWaitlistDetailsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add the school and organization to a sign-up",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
     "/v1/geofences": {
       "get": {
         "operationId": "StudyGeofenceController_list_v1",
@@ -32569,6 +32694,158 @@
           "sender_blocked"
         ]
       },
+      "ChannelOpenActionDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "message_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action_type": {
+            "type": "string",
+            "description": "One of the types `ChatMessageActionDto.action_type` names."
+          },
+          "payload": {
+            "type": "object",
+            "nullable": true
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "message_id",
+          "user_id",
+          "action_type",
+          "payload",
+          "created_at"
+        ]
+      },
+      "ChatBackgroundResponseDto": {
+        "type": "object",
+        "properties": {
+          "background": {
+            "type": "string",
+            "enum": [
+              "plain",
+              "gold-glow",
+              "midnight",
+              "game-day",
+              "letters",
+              "holiday",
+              "photo"
+            ],
+            "description": "What to draw behind the messages column."
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "channel",
+              "chapter",
+              "none"
+            ],
+            "description": "Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain)."
+          },
+          "photo_url": {
+            "type": "string",
+            "nullable": true,
+            "description": "A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain)."
+          },
+          "holiday_season": {
+            "type": "boolean",
+            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key."
+          }
+        },
+        "required": [
+          "background",
+          "source",
+          "photo_url",
+          "holiday_season"
+        ]
+      },
+      "ChannelOpenDto": {
+        "type": "object",
+        "properties": {
+          "channel": {
+            "type": "object",
+            "description": "As `GET /v1/channels/{id}`: the channel, with `can_post`."
+          },
+          "messages": {
+            "description": "As `GET /v1/channels/{id}/messages?limit=50`: the newest page, masked for the caller’s blocks.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChatMessageDto"
+            }
+          },
+          "actions": {
+            "description": "Every reaction and card action on those messages, less reactions from members the caller blocked.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelOpenActionDto"
+            }
+          },
+          "attachments": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "object"
+              }
+            },
+            "description": "As `GET /v1/channels/{id}/messages/attachments` for every message on the page with `metadata.attachment_count`."
+          },
+          "link_preview_images": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "nullable": true
+            },
+            "description": "As `GET /v1/channels/{id}/messages/link-preview-images` for every message whose card has an image."
+          },
+          "members": {
+            "description": "As `GET /v1/channels/{id}/members`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChannelMemberDto"
+            }
+          },
+          "mention_roles": {
+            "description": "As `GET /v1/channels/mention-roles?channel_id={id}`.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MentionRoleDto"
+            }
+          },
+          "background": {
+            "description": "As `GET /v1/chat-backgrounds/channels/{id}`.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ChatBackgroundResponseDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "channel",
+          "messages",
+          "actions",
+          "attachments",
+          "link_preview_images",
+          "members",
+          "mention_roles",
+          "background"
+        ]
+      },
       "MessageAttachmentDto": {
         "type": "object",
         "properties": {
@@ -34134,48 +34411,6 @@
           "last_reply_at",
           "reply_count",
           "root"
-        ]
-      },
-      "ChatBackgroundResponseDto": {
-        "type": "object",
-        "properties": {
-          "background": {
-            "type": "string",
-            "enum": [
-              "plain",
-              "gold-glow",
-              "midnight",
-              "game-day",
-              "letters",
-              "holiday",
-              "photo"
-            ],
-            "description": "What to draw behind the messages column."
-          },
-          "source": {
-            "type": "string",
-            "enum": [
-              "channel",
-              "chapter",
-              "none"
-            ],
-            "description": "Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain)."
-          },
-          "photo_url": {
-            "type": "string",
-            "nullable": true,
-            "description": "A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain)."
-          },
-          "holiday_season": {
-            "type": "boolean",
-            "description": "Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key."
-          }
-        },
-        "required": [
-          "background",
-          "source",
-          "photo_url",
-          "holiday_season"
         ]
       },
       "SetChannelBackgroundDto": {
@@ -46376,6 +46611,63 @@
           "chapter_name"
         ]
       },
+      "JoinWaitlistDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The chapter's contact address.",
+            "example": "president@example.com",
+            "maxLength": 254
+          },
+          "siteVersion": {
+            "type": "string",
+            "description": "The version of the site the visitor joined from, the same stamp its page views carry.",
+            "example": "2026-12-a",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "email",
+          "siteVersion"
+        ]
+      },
+      "WaitlistJoinedDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Lets this visitor add the school and organization (`POST /v1/waitlist/details`). For an address already on the list it only fills details still empty."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "SaveWaitlistDetailsDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token the join answered."
+          },
+          "school": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty."
+          },
+          "organization": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "GeofenceCircleDto": {
         "type": "object",
         "properties": {
@@ -54031,7 +54323,8 @@
             "example": "https://docs.google.com/document/d/1AbC.../edit"
           },
           "folder": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "Folder to file it in; left out for the top level"
           },
           "who_can_see": {

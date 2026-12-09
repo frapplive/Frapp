@@ -7,6 +7,8 @@ export interface MenuItem {
   label: string;
   onPress: () => void;
   disabled?: boolean;
+  /** True when it opens another page: it carries the ↗ mark, so it never reads as a press that acts here (#7467). */
+  leaves?: boolean;
 }
 
 /**
@@ -42,7 +44,9 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
 
   useEffect(() => {
     if (!open) return;
-    entries()[0]?.focus();
+    // Without preventScroll, focusing an item in the fixed list makes Chrome fire a scroll on a long page (the MCP gateway),
+    // which closes the list it just opened (#7403 click-through).
+    entries()[0]?.focus({ preventScroll: true });
     const away = (event: PointerEvent) => {
       if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
     };
@@ -69,7 +73,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
     const all = entries();
     const here = all.indexOf(document.activeElement as HTMLButtonElement);
     const next = event.key === "Home" ? 0 : event.key === "End" ? all.length - 1 : (here + (event.key === "ArrowDown" ? 1 : -1) + all.length) % all.length;
-    all[next]?.focus();
+    all[next]?.focus({ preventScroll: true });
   };
 
   if (!items.length) return null;
@@ -105,6 +109,7 @@ export function Menu({ label, items }: { label: string; items: readonly MenuItem
               }}
             >
               {item.label}
+              {item.leaves ? <Icon name="out" className="mno" /> : null}
             </button>
           ))}
         </div>

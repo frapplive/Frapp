@@ -110,7 +110,7 @@ const NEW_TREE_ROUTES = newTreeRoutes();
 /**
  * Whether a source file hands a `Screen` a `Header` with a way back: the
  * element written in a `header={...}` attribute is a `<Header>` whose `lead`
- * is `"back"` or `"close"`. Read from the syntax tree, so a `Header` drawn
+ * is `"back"`, `"close"` or `"cancel"`. Read from the syntax tree, so a `Header` drawn
  * anywhere else in the file (the gallery shows samples) proves nothing, and
  * the order of the header's props doesn't matter.
  */
@@ -144,7 +144,7 @@ function handsScreenAWayBack(source: string): boolean {
             attribute.name.getText() === "lead" &&
             attribute.initializer !== undefined &&
             ts.isStringLiteral(attribute.initializer) &&
-            ["back", "close"].includes(attribute.initializer.text),
+            ["back", "close", "cancel"].includes(attribute.initializer.text),
         );
       }
     }
@@ -191,7 +191,7 @@ describe("every new-tree phone screen is walked, or named with what it owes", ()
       expect(
         drawsNewBackControl(route) || Boolean(NEW_TREE_OWES[route]),
         `${route} is a new-tree route whose screen gives its Header no ` +
-          'lead="back" or lead="close". Give it one, or name the route in ' +
+          'lead="back", "close" or "cancel". Give it one, or name the route in ' +
           "NEW_TREE_OWES with what its stage must add.",
       ).toBe(true);
     },

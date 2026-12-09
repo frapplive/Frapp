@@ -1,5 +1,6 @@
 import type { InboxData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
+import { MODEL_ASK } from "./tools-hub.js";
 
 import { createCards } from "./cards.js";
 import { createQueue } from "./queue.js";
@@ -308,7 +309,7 @@ describe("the tools, and the exception for an incident", () => {
     // Before its session reads get_start, nobody may post a plan on the incident.
     expect(await refused("post_plan", SESSION_I, FINDING)).toBe("#20 is a live alert, which stays with its owner. Investigate it instead.");
     const steps = await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
-    expect(steps).toEqual({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20, channel: null, message: null });
+    expect(steps).toEqual({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
     const { rows } = await db.query<{ bound_session: string }>("select bound_session from console.agent_starts where id = $1", [answer.start]);
     expect(rows[0]?.bound_session).toBe(SESSION_I);
     // Another session cannot take the start, or post on the incident.
@@ -471,7 +472,7 @@ describe("the button on the pages", () => {
     // Not in the Inbox (#7180: its rows are agents, gaps and by-hand issues), and Health's dot says it is open.
     const inbox = await read("/inbox.json");
     expect(inbox.html).not.toContain("/investigate");
-    expect((await read("/settings")).html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
+    expect(JSON.parse((await read("/shell.json")).html)).toMatchObject({ incident: true });
     expect((await read("/issues/20")).html).toContain('action="/issues/20/investigate"');
 
     const answer = await browser.post("/issues/20/investigate", { csrf, back: "/issues/20" });
@@ -496,6 +497,6 @@ describe("the button on the pages", () => {
     await db.query("update console.agent_starts set bound_session = $2 where id = $1", [id, SESSION_I]);
     const found = await plan(db, 20, SESSION_I, NOON);
     const after = JSON.parse((await read("/inbox.json")).html) as InboxData;
-    expect([...after.plans, ...after.decisions].map((card) => card.id)).toContain(found.card);
+    expect(after.decisions.map((card) => card.id)).toContain(found.card);
   });
 });

@@ -87,3 +87,49 @@ export function driveFolderUrl(driveFolderId: string): string {
 export function countOf(value: number, noun: string): string {
   return `${value.toLocaleString("en-US")} ${noun}${value === 1 ? "" : "s"}`;
 }
+
+/**
+ * The Drive symbol in Resources' header (cutover 3C11, #7303; board
+ * R4Sync), for whoever manages the connection: up to date, copying, or
+ * can't reach the folder. Its words open on tap or hover, as every status
+ * symbol's do (rulebook § 5).
+ */
+export type DriveSyncState = "current" | "copying" | "lost";
+
+export function driveSyncState(
+  connection: Pick<DriveConnection, "status" | "syncing">,
+  asked = false,
+): DriveSyncState {
+  if (connection.status === "no_access") return "lost";
+  return connection.syncing || asked ? "copying" : "current";
+}
+
+export const DRIVE_STATUS_WORDS = {
+  label: "Google Drive",
+  states: {
+    current: "Up to date with Google Drive",
+    copying: "Copying from Google Drive",
+    lost: "Can't reach the folder in Google Drive",
+  } satisfies Record<DriveSyncState, string>,
+  lostLine: (email: string | null) =>
+    email
+      ? `Share the folder with ${email} again, or connect another.`
+      : "Share the folder with Frapp again, or connect another.",
+  /** Sync only marks the folder due; the pass runs within a minute (note 214). */
+  checkAgain: "Check again now",
+  asked: "Asked Google Drive for changes",
+  cantAsk: "Couldn't ask Google Drive for changes",
+  openFolder: "Open in Google Drive",
+  settings: "Drive settings",
+  /** Connect on day one (R4Empty), by the folder's link. */
+  connectTitle: "Connect Google Drive",
+  connectLine: (email: string | null) =>
+    email
+      ? `Share the folder with ${email} as a Viewer, then paste its link.`
+      : "Share the folder with Frapp as a Viewer, then paste its link.",
+  folderLink: "Folder link",
+  folderLinkPlaceholder: "https://drive.google.com/drive/folders/…",
+  connect: "Connect",
+  connected: "Connected. Copying the folder now",
+  cantConnect: "Couldn't connect the folder",
+} as const;

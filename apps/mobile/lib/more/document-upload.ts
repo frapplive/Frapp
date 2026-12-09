@@ -304,7 +304,10 @@ export function pickDocumentPhoto(): Promise<ImagePickResult> {
 
 /**
  * The title a document gets when the member leaves the field blank: the
- * file's own name, as web's form does (`uploadDraft.title.trim() || file.name`).
+ * file's own name. Web titles it with `titleFromFilename`
+ * (`@repo/hooks/document-file-upload`), and so does the new Resources'
+ * upload on the phone, which passes that title in; today's sheet still
+ * files the raw name.
  */
 export function documentTitle(typed: string, image: PickedImage): string {
   return typed.trim() || image.filename;

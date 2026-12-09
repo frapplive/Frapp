@@ -173,6 +173,7 @@ Three named buckets are registered in `AppModule`; `app.module.throttlers.spec.t
 | `@ThrottleExpensiveRead()` | 20/min | Reads whose database cost is superlinear in caller input. |
 | `@ThrottlePublicTokenRead()` | 120/min | A lookup by an unguessable token that needs no account, counted per address. Raised, not lowered, because many people on one network open the same link at once. |
 | `@ThrottlePersonalNudge()` | 3/hour | A push to one person who never asked to hear from the caller. |
+| `@ThrottlePublicSignUp()` | 10/hour | Joining a list from a public page with no account, where each new address is mailed (the marketing site's waitlist). |
 | `@ThrottleChatHint()` | 20/hour | A small model call a member's own chat can set off without asking (`POST /v1/ai/chat-hints`). |
 | `@ThrottleListTap()` | 240/min | One tap per person down a list (Take attendance). Raised, not lowered, because the default 30 a minute would stop a 50-person list at the thirty-first tap; each tap is one small write for one member. |
 

@@ -1,0 +1,494 @@
+/**
+ * The Work page as the React page reads it (#7420, web/routes.ts `WorkData`): the start queue and the pull requests in
+ * one list, one row per piece of work. An issue's plan, its row in line, its running start and the pull request that
+ * closes it are one row; a pull request that closes no issue with a row of its own, and a start that names no issue, are
+ * rows alone. Every word a row shows is said here, so the page types none.
+ *
+ * Pure: the server reads what it joins (start-http.ts `workRead`), so a spec can hand it any state.
+ */
+
+import { isWorkPlan, type Card } from "../cards.js";
+import { FIX_LABEL, PULL_NOW_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
+import { fixWords, type FixView } from "../fixes.js";
+import { githubUrl } from "../github.js";
+import { kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
+import { hrefOf, type PullFacts, type PullRow } from "../work.js";
+import {
+  TRACK_STOPS,
+  WORK_SECTIONS,
+  type StopState,
+  type TrackStop,
+  type WorkButton,
+  type WorkChip,
+  type WorkData,
+  type WorkGraph,
+  type WorkMenu,
+  type WorkRow,
+  type WorkSection,
+  type WorkSymbol,
+  type PressChip,
+} from "../../web/routes.js";
+import { inboxCard } from "./inbox-data.js";
+import { agoInline } from "./pages.js";
+import { count, ordinal } from "./text.js";
+import type { Placed } from "../starts.js";
+
+export const REVIEW_WORD: Record<NonNullable<PullFacts["review"]>, string> = { approved: "Approved", changes_requested: "Changes asked for", none: "None yet" };
+
+/** A press's status (facts.ts `PressNow`) as the chip draws it. */
+export const chipOf = (said: PressNow): PressChip => ({ words: said.words, symbol: said.symbol, href: said.href, open: said.open });
+
+/** A start that holds a slot, with what its tile says (facts.ts `queueTileOf`). */
+export interface WorkStart {
+  start: RunningStart;
+  said: Pick<TileSaid, "words" | "symbol" | "reason" | "actions">;
+}
+
+/** A pull request merged today: what Done today lists. */
+export interface MergedPull {
+  number: number;
+  title: string;
+  closes: readonly number[];
+  mergedAt: Date;
+  askedBy: string;
+}
+
+export interface WorkInput {
+  now: Date;
+  owner: boolean;
+  reader: number;
+  atATime: number;
+  running: readonly WorkStart[];
+  line: readonly QueueRow[];
+  /** The open cards this reader may answer. Only a plan's card is a row's; any other stays the Inbox's. */
+  cards: readonly Card[];
+  /** The open pull requests, drafts among them. */
+  pulls: readonly PullRow[];
+  /** What each open pull request's Fix draws (fixes.ts `fixViews`, with its press). */
+  fixes: ReadonlyMap<number, NonNullable<FixView>>;
+  merged: readonly MergedPull[];
+  /** The titles of issues a row waits on that are not rows themselves, for their chips. */
+  titles: ReadonlyMap<number, string>;
+  /** When GitHub was last copied; null when it never was. */
+  readAt: Date | null;
+}
+
+/** What the sections are called, and what an empty one says. */
+export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: string }> = {
+  needs_you: { title: "Needs you", empty: "Nothing needs you." },
+  running: { title: "Running", empty: "Nothing is running." },
+  up_next: { title: "Up next", empty: "Nothing is in line." },
+  done: { title: "Done today", empty: "Nothing merged today." },
+};
+
+/** The word each symbol is said with, where the row's own state does not say more. */
+export const WORK_SYMBOL_WORD: Record<WorkSymbol, string> = {
+  plan: "Plan",
+  pr_open: "Pull request open",
+  pr_draft: "Draft",
+  pr_bad: "Needs a fix",
+  pr_queue: "Merge queue",
+  pr_merged: "Merged",
+  agent: "Agent working",
+};
+
+const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
+
+/** One piece of work, as its sources are gathered before it becomes a row. */
+interface Piece {
+  key: string;
+  number: number | null;
+  isPull: boolean;
+  title: string | null;
+  rows: QueueRow[];
+  starts: WorkStart[];
+  card: Card | null;
+  pull: PullRow | null;
+  merged: MergedPull | null;
+}
+
+const issueKey = (number: number) => `issue-${number}`;
+const pullKey = (number: number) => `pull-${number}`;
+
+const piece = (key: string, number: number | null, isPull: boolean): Piece => ({ key, number, isPull, title: null, rows: [], starts: [], card: null, pull: null, merged: null });
+
+/** The pull request's state now (facts.ts `pullNow`): what its symbol, track and button are drawn from, never from a press. */
+const stateOf = (pull: PullRow): { state: PullNow; reasons: string[] } => pullNow(pull);
+
+/** The left symbol: a clock while an agent works on it, else the pull request's state, else a plan. */
+function symbolOf(one: Piece): WorkSymbol {
+  if (one.merged) return "pr_merged";
+  if (one.starts.some((start) => start.start.session !== null)) return "agent";
+  if (!one.pull) return "plan";
+  const state = stateOf(one.pull).state;
+  if (state === "draft") return "pr_draft";
+  if (state === "needs_fix") return "pr_bad";
+  if (state === "merge_queue") return "pr_queue";
+  return "pr_open";
+}
+
+/** Whether a fix is under way, or a fix press is still open: the Checks stop is then the one it is on, not broken. */
+const fixing = (fix: NonNullable<FixView> | null) => fix?.kind === "fixing" || (fix?.kind === "pressed" && fix.press.open);
+
+/**
+ * The six stops. A pull request puts every stop before it behind it; without one, the furthest start or row on the issue
+ * says where it is. A yes owed by this reader, and a pull request ready for them to merge, are theirs.
+ */
+export function trackOf(one: Piece, fix: NonNullable<FixView> | null, mayAnswer: boolean): Record<TrackStop, StopState> {
+  const all = (state: StopState): Record<TrackStop, StopState> => ({ Plan: state, Yes: state, Build: state, PR: state, Checks: state, Merged: state });
+  if (one.merged) return all("done");
+  const track = all("ahead");
+  const kinds = (kind: string) => one.rows.some((row) => row.kind === kind) || one.starts.some((start) => start.start.kind === kind);
+  if (one.pull) {
+    Object.assign(track, { Plan: "done", Yes: "done", Build: "done" });
+    const now = stateOf(one.pull).state;
+    if (now === "draft") return { ...track, PR: "now" };
+    track.PR = "done";
+    const checks = one.pull.facts?.checks;
+    const red = one.pull.facts !== null && (conflictsOf(one.pull.facts) || (checks?.failed ?? 0) > 0);
+    if (red || now === "needs_fix") track.Checks = fixing(fix) ? "now" : "broken";
+    else if (now === "ready_to_merge" || now === "merge_queue") track.Checks = "done";
+    else track.Checks = "now";
+    if (now === "ready_to_merge") track.Merged = "yours";
+    else if (now === "merge_queue") track.Merged = "now";
+    return track;
+  }
+  if (kinds("build")) {
+    const waitsForYes = one.rows.some((row) => row.kind === "build" && row.state === "needs_yes") && !one.starts.some((start) => start.start.kind === "build");
+    if (waitsForYes) return { ...track, Plan: "done", Yes: mayAnswer ? "yours" : "now" };
+    return { ...track, Plan: "done", Yes: "done", Build: "now" };
+  }
+  if (one.card) return { ...track, Plan: "done", Yes: mayAnswer ? "yours" : "now" };
+  return { ...track, Plan: "now" };
+}
+
+const trackWords = (track: Record<TrackStop, StopState>) => TRACK_STOPS.map((stop) => `${stop} ${STOP_WORD[track[stop]]}`).join(", ");
+
+/** The start on a row this reader may release: a stuck one they asked for, or any stuck one for the owner. Release sends this one. */
+const releasableOf = (one: Piece, input: Pick<WorkInput, "owner" | "reader">) =>
+  one.starts.find((start) => start.said.actions.includes("release") && (input.owner || start.start.byGithubId === input.reader));
+
+/** What a waiting row offers this reader, from the first row of it in line, and Release from its running start. */
+function menuOf(one: Piece, input: Pick<WorkInput, "owner" | "reader">): WorkMenu {
+  const row = one.rows[0];
+  const releasable = releasableOf(one, input);
+  const startNow = row !== undefined && input.owner && row.state === "waiting";
+  return {
+    move: row !== undefined && input.owner && row.state !== "starting",
+    startNow,
+    confirm: startNow && row ? startNowConfirm(row) : null,
+    remove: row !== undefined && (input.owner || row.byGithubId === input.reader) && row.state !== "starting",
+    release: releasable !== undefined,
+  };
+}
+
+/** The one button: a plan's card to review, a yes to give again, a fix nobody is on, or a merge. */
+function buttonOf(one: Piece, fix: NonNullable<FixView> | null, mayAnswer: boolean): WorkButton {
+  if (one.card && mayAnswer) {
+    // A plan whose build never checked in waits for the same yes again (#7087): one press gives it, as the line's "Build it" did.
+    const row = one.rows.find((each) => each.kind === "build" && each.state === "needs_yes");
+    if (one.card.returned && row) return { kind: "build", row: row.id };
+    return { kind: "review", card: inboxCard(one.card) };
+  }
+  if (!one.pull || one.merged) return null;
+  if (fix?.kind === "fix") return { kind: "fix", pull: one.pull.number, press: { label: FIX_LABEL[fix.job], job: fix.job } };
+  // The fix a press started has ended and the pull request needs it again: the button is back beside its chip.
+  if (fix?.kind === "pressed" && fix.again && fix.job) return { kind: "fix", pull: one.pull.number, press: { label: FIX_LABEL[fix.job], job: fix.job } };
+  if (stateOf(one.pull).state === "ready_to_merge") return { kind: "merge", href: githubUrl(one.pull.number, true) };
+  return null;
+}
+
+/** What the row says it is, in a few words: its pull request's state and first reason, its agent, or where it is in line. */
+function wordOf(one: Piece, fix: NonNullable<FixView> | null, symbol: WorkSymbol): string {
+  if (one.merged) return PULL_NOW_WORD.merged;
+  const start = one.starts[0];
+  if (start && symbol === "agent") return start.said.words;
+  // A row in line says why it waits there, even when a pull request is open on its issue.
+  const waiting = one.rows[0];
+  if (waiting && !start) return queueRowLine(waiting);
+  if (one.pull) {
+    const said = fixWords(fix);
+    if (said) return said;
+    const { state, reasons } = stateOf(one.pull);
+    return reasons[0] ? `${PULL_NOW_WORD[state]}: ${reasons[0]}` : PULL_NOW_WORD[state];
+  }
+  if (start) return start.said.words;
+  const row = one.rows[0];
+  if (row) return queueRowLine(row);
+  if (one.card) return "Plan waiting for a yes";
+  return WORK_SYMBOL_WORD[symbol];
+}
+
+/** One quiet line under the title: what it is, whose account, why it is where it is, who asked. */
+function detailOf(one: Piece, now: Date): string {
+  const parts: string[] = [];
+  const start = one.starts[0];
+  const row = one.rows[0];
+  if (start) parts.push(kindTitle(start.start.kind), start.start.account, ...(start.said.reason ? [start.said.reason] : []));
+  else if (row) parts.push(kindTitle(row.kind), row.account ?? "Console chooses", queueRowLine(row), `Asked by ${rowAsker(row)}`);
+  if (one.pull) {
+    const review = one.pull.facts?.review;
+    parts.push(
+      `PR #${one.pull.number}`,
+      checksWords(one.pull),
+      ...(review && review !== "none" ? [REVIEW_WORD[review]] : []),
+      ...(one.pull.facts ? [`+${count(one.pull.facts.additions)} −${count(one.pull.facts.deletions)}`] : []),
+      ...(row || start ? [] : [`Asked by ${one.pull.askedBy}`]),
+    );
+  }
+  if (one.merged) parts.push(`PR #${one.merged.number}`, `Merged ${agoInline(one.merged.mergedAt, now)}`, `Asked by ${one.merged.askedBy}`);
+  if (!parts.length && one.card) parts.push(`Plan by ${one.card.byLabel}`, `Asked ${agoInline(one.card.askedAt, now)}`);
+  return parts.join(" · ");
+}
+
+/** What a piece waits on, first to last: its row's `after`, the pull request it is stacked on, then its open blockers. */
+function waitsOf(one: Piece, stackedOn: ReadonlyMap<number, string>, keyOfIssue: (issue: number) => string): { key: string; number: number }[] {
+  const waits: { key: string; number: number }[] = [];
+  const add = (key: string, number: number) => {
+    if (key !== one.key && !waits.some((wait) => wait.key === key)) waits.push({ key, number });
+  };
+  for (const row of one.rows) if (row.after !== null && !row.afterMet) add(keyOfIssue(row.after), row.after);
+  const base = one.pull ? stackedOn.get(one.pull.number) : undefined;
+  // The key names the number its row shows: the issue the lower pull request closes, or that pull request alone.
+  if (base) add(base, Number(base.slice(base.indexOf("-") + 1)));
+  for (const row of one.rows) for (const blocker of row.blockedBy) add(keyOfIssue(blocker), blocker);
+  return waits;
+}
+
+/** The page of the agent at work on a row: its first start with a session. */
+const agentOf = (one: Piece): string | null => {
+  const session = one.starts.find((each) => each.start.session !== null)?.start.session;
+  return session ? `/agents/${session.id}` : null;
+};
+
+/** Rows in their order, each child under the row it hangs from, depth first. */
+function hung(rows: readonly WorkRow[]): WorkRow[] {
+  const keys = new Set(rows.map((row) => row.key));
+  const children = new Map<string, WorkRow[]>();
+  for (const row of rows) if (row.parent && keys.has(row.parent)) children.set(row.parent, [...(children.get(row.parent) ?? []), row]);
+  const out: WorkRow[] = [];
+  const seen = new Set<string>();
+  const visit = (row: WorkRow) => {
+    if (seen.has(row.key)) return;
+    seen.add(row.key);
+    out.push(row);
+    for (const child of children.get(row.key) ?? []) visit(child);
+  };
+  for (const row of rows) if (!row.parent || !keys.has(row.parent)) visit(row);
+  // A loop of waits has no root: its rows still show, in their own order.
+  for (const row of rows) visit(row);
+  return out;
+}
+
+/** Up next in its own order: a parent kept only when it is the row above, or the row above hangs under it too. */
+function inLine(rows: readonly WorkRow[], parentChip: ReadonlyMap<string, WorkChip>): WorkRow[] {
+  return rows.map((row, index) => {
+    const above = rows[index - 1];
+    const chip = parentChip.get(row.key);
+    if (!row.parent || !chip || (above && (above.key === row.parent || above.parent === row.parent))) return row;
+    return { ...row, parent: null, chips: [chip, ...row.chips] };
+  });
+}
+
+const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { review: 0, build: 1, fix: 2, merge: 3 };
+
+/** `GET /work.json`: every piece of work in its section, with every word it shows. */
+export function workData(input: WorkInput): WorkData {
+  const pieces = new Map<string, Piece>();
+  const take = (key: string, number: number | null, isPull: boolean) => {
+    const found = pieces.get(key);
+    if (found) return found;
+    const made = piece(key, number, isPull);
+    pieces.set(key, made);
+    return made;
+  };
+  const named = (one: Piece, title: string | null) => {
+    if (!one.title && title) one.title = title;
+  };
+
+  // A pull request belongs to the first issue it closes that has a row of its own; a fix on it goes where it goes.
+  const issuesWithWork = new Set<number>([
+    ...input.line.filter((row) => row.kind !== "chore" && row.issue !== null).map((row) => row.issue as number),
+    ...input.running.filter((start) => start.start.kind !== "chore" && start.start.issue !== null).map((start) => start.start.issue as number),
+    ...input.cards.filter(isWorkPlan).map((card) => card.issue),
+  ]);
+  // Each pull request's row, decided once: the first one (newest first) closing an issue with work is that issue's row's;
+  // any other is its own row, and a fix or a stack on it goes there too.
+  const homeOf = new Map<number, number>();
+  const claimed = new Set<number>();
+  for (const pull of input.pulls) {
+    const issue = pull.closes.find((one) => issuesWithWork.has(one) && !claimed.has(one));
+    if (issue === undefined) continue;
+    claimed.add(issue);
+    homeOf.set(pull.number, issue);
+  }
+  const pullHome = (number: number) => {
+    const issue = homeOf.get(number);
+    return issue !== undefined ? take(issueKey(issue), issue, false) : take(pullKey(number), number, true);
+  };
+
+  for (const row of input.line) {
+    const one = row.issue === null ? take(`row-${row.id}`, null, false) : row.kind === "chore" ? pullHome(row.issue) : take(issueKey(row.issue), row.issue, false);
+    one.rows.push(row);
+    if (row.kind !== "chore") named(one, row.title);
+  }
+  for (const start of input.running) {
+    const issue = start.start.issue;
+    const one = issue === null ? take(`start-${start.start.start}`, null, false) : start.start.kind === "chore" ? pullHome(issue) : take(issueKey(issue), issue, false);
+    one.starts.push(start);
+    if (start.start.kind !== "chore") named(one, start.start.title);
+  }
+  const mayAnswerCards = input.cards.filter((card) => isWorkPlan(card) && card.state === "open");
+  for (const card of mayAnswerCards) {
+    const one = take(issueKey(card.issue), card.issue, false);
+    one.card ??= card;
+    named(one, card.title);
+  }
+  for (const pull of input.pulls) {
+    const one = pullHome(pull.number);
+    one.pull = pull;
+    named(one, pull.title);
+  }
+  for (const merged of input.merged) {
+    const issue = merged.closes.find((one) => pieces.has(issueKey(one)));
+    const one = issue !== undefined ? take(issueKey(issue), issue, false) : take(pullKey(merged.number), merged.number, true);
+    // An issue whose work goes on (a second pull request, a start) is not done because one pull request merged.
+    if (one.rows.length || one.starts.length || one.pull || one.card) continue;
+    one.merged = merged;
+    named(one, merged.title);
+  }
+
+  // A row still in line on work that also runs (a fix pressed with no slot free, on an issue whose build is running) is its
+  // own row of Up next, so its place shows and the owner can move it, as the line always could be.
+  for (const one of [...pieces.values()]) {
+    if (!one.starts.length || !one.rows.length) continue;
+    for (const row of one.rows) {
+      const alone = take(`row-${row.id}`, row.issue, row.kind === "chore");
+      alone.rows.push(row);
+      named(alone, row.kind === "chore" ? (row.issue !== null ? (input.pulls.find((pull) => pull.number === row.issue)?.title ?? null) : null) : one.title);
+    }
+    one.rows = [];
+  }
+
+  // The pull request each one is stacked on: its base is another open pull request's branch.
+  const byHead = new Map<string, number>();
+  for (const pull of input.pulls) if (pull.facts?.headRef) byHead.set(pull.facts.headRef, pull.number);
+  const stackedOn = new Map<number, string>();
+  for (const pull of input.pulls) {
+    const below = pull.facts?.baseRef ? byHead.get(pull.facts.baseRef) : undefined;
+    if (below !== undefined && below !== pull.number) stackedOn.set(pull.number, pullHome(below).key);
+  }
+  // An issue's row, when it has one; any key at all for an issue that is not a row, so a chip can name it.
+  const keyOfIssue = (issue: number) => {
+    if (pieces.has(issueKey(issue))) return issueKey(issue);
+    const pull = [...pieces.values()].find((one) => one.pull?.closes.includes(issue) || one.merged?.closes.includes(issue));
+    return pull ? pull.key : issueKey(issue);
+  };
+
+  const built = [...pieces.values()].map((one) => {
+    const fix = one.pull ? (input.fixes.get(one.pull.number) ?? null) : null;
+    const mayAnswer = one.card !== null;
+    const symbol = symbolOf(one);
+    const track = trackOf(one, fix, mayAnswer);
+    const button = buttonOf(one, fix, mayAnswer);
+    const firstRow = one.rows[0];
+    const start = one.starts[0];
+    const section: WorkSection = button ? "needs_you" : one.merged ? "done" : one.starts.length ? "running" : one.rows.length ? "up_next" : one.pull ? "running" : "up_next";
+    const row: WorkRow = {
+      key: one.key,
+      number: one.number,
+      title: one.title ?? (one.number === null ? kindTitle(firstRow?.kind ?? start?.start.kind ?? "plan") : `#${one.number}`),
+      href: one.number === null ? null : hrefOf({ isPull: one.isPull, number: one.number }),
+      symbol,
+      word: wordOf(one, fix, symbol),
+      detail: detailOf(one, input.now),
+      track: TRACK_STOPS.map((name) => ({ name, state: track[name] })),
+      trackWords: trackWords(track),
+      button,
+      // A press's chip says what came of it (#7182); once it has ended it is history, and only beside a button that is back.
+      chip: fix?.kind === "pressed" && (fix.press.open || fix.again) ? chipOf(fix.press) : null,
+      place: section === "up_next" ? (firstRow?.place ?? null) : null,
+      row: firstRow?.id ?? start?.start.row ?? null,
+      // The start Release frees: the stuck one this reader may release, so the start checked is the start sent.
+      start: (releasableOf(one, input) ?? start)?.start.start ?? null,
+      agentHref: agentOf(one),
+      pull: one.pull ? { number: one.pull.number, href: hrefOf({ isPull: true, number: one.pull.number }), githubHref: githubUrl(one.pull.number, true) } : one.merged ? { number: one.merged.number, href: hrefOf({ isPull: true, number: one.merged.number }), githubHref: githubUrl(one.merged.number, true) } : null,
+      menu: menuOf(one, input),
+      parent: null,
+      chips: [],
+    };
+    // A wait already met is no tie on the list; the graph still draws it, solid, when what it waited on merged today.
+    const met = one.merged ? [] : one.rows.flatMap((each) => (each.after !== null && each.afterMet ? [{ key: keyOfIssue(each.after), number: each.after }] : []));
+    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue), met };
+  });
+
+  const sectionOf = new Map(built.map((each) => [each.row.key, each.section]));
+  const titleOf = (key: string, number: number) => pieces.get(key)?.title ?? input.titles.get(number) ?? `#${number}`;
+  // The row the key names says what a chip shows, so its number, title and link are one thing's.
+  const chipFor = (wait: { key: string; number: number }): WorkChip => {
+    const target = pieces.get(wait.key);
+    if (target && target.number !== null) return { number: target.number, title: target.title ?? `#${target.number}`, href: hrefOf({ isPull: target.isPull, number: target.number }) };
+    return { number: wait.number, title: titleOf(wait.key, wait.number), href: hrefOf({ isPull: false, number: wait.number }) };
+  };
+  const parentChip = new Map<string, WorkChip>();
+  for (const each of built) {
+    const parent = each.waits.find((wait) => sectionOf.get(wait.key) === each.section);
+    each.row.parent = parent?.key ?? null;
+    if (parent) parentChip.set(each.row.key, chipFor(parent));
+    each.row.chips = each.waits.filter((wait) => wait.key !== parent?.key).map(chipFor);
+  }
+
+  const order = (section: WorkSection) => {
+    const rows = built.filter((each) => each.section === section);
+    if (section === "needs_you") rows.sort((a, b) => BUTTON_ORDER[a.row.button?.kind ?? "merge"] - BUTTON_ORDER[b.row.button?.kind ?? "merge"] || (a.row.number ?? 0) - (b.row.number ?? 0));
+    // The starts in the order the queue holds them (queue.ts `runningStarts`), then the pull requests that move on their own, newest change first.
+    const startAt = (each: (typeof rows)[number]) => (each.one.starts[0] ? input.running.indexOf(each.one.starts[0]) : Number.MAX_SAFE_INTEGER);
+    if (section === "running") rows.sort((a, b) => startAt(a) - startAt(b) || (b.one.pull?.changedAt.getTime() ?? 0) - (a.one.pull?.changedAt.getTime() ?? 0));
+    if (section === "up_next") rows.sort((a, b) => (a.row.place ?? Number.MAX_SAFE_INTEGER) - (b.row.place ?? Number.MAX_SAFE_INTEGER) || (a.one.rows[0]?.place ?? 0) - (b.one.rows[0]?.place ?? 0));
+    if (section === "done") rows.sort((a, b) => (b.one.merged?.mergedAt.getTime() ?? 0) - (a.one.merged?.mergedAt.getTime() ?? 0));
+    // Up next stays in queue order, which is what a move names: a row hangs only under the row right above it (or under that
+    // row's own parent), and any other wait there stays a chip.
+    if (section === "up_next") return inLine(rows.map((each) => each.row), parentChip);
+    return hung(rows.map((each) => each.row));
+  };
+
+  // The graph: the open work, and every row or issue it waits on, merged ones drawn too so a solid edge has a source.
+  const open = built.filter((each) => each.section !== "done");
+  const nodes = new Map<string, WorkGraph["nodes"][number]>();
+  for (const each of open) nodes.set(each.row.key, { key: each.row.key, number: each.row.number, title: each.row.title, symbol: each.row.symbol, word: each.row.word });
+  const edges: WorkGraph["edges"][number][] = [];
+  for (const each of open)
+    for (const wait of each.waits) {
+      const source = built.find((other) => other.row.key === wait.key);
+      if (!nodes.has(wait.key))
+        nodes.set(wait.key, source ? { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word } : { key: wait.key, number: wait.number, title: titleOf(wait.key, wait.number), symbol: "plan", word: "Open" });
+      edges.push({ from: wait.key, to: each.row.key, solid: source?.section === "done" });
+    }
+  for (const each of open)
+    for (const wait of each.met) {
+      const source = built.find((other) => other.row.key === wait.key && other.section === "done");
+      if (!source || edges.some((edge) => edge.from === wait.key && edge.to === each.row.key)) continue;
+      if (!nodes.has(wait.key)) nodes.set(wait.key, { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word });
+      edges.push({ from: wait.key, to: each.row.key, solid: true });
+    }
+
+  return {
+    atATime: input.atATime,
+    running: input.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
+    owner: input.owner,
+    sections: WORK_SECTIONS.map((key) => ({ key, ...WORK_SECTION_WORD[key], folded: key === "done", rows: order(key) })),
+    graph: { nodes: [...nodes.values()], edges },
+    synced: input.readAt ? `Copied from GitHub ${agoInline(input.readAt, input.now)}` : "Not copied from GitHub yet",
+  };
+}
+
+/** What Work's sidebar count is: the rows Needs you draws for this reader. */
+export const needsYouCount = (data: Pick<WorkData, "sections">): number => data.sections.find((section) => section.key === "needs_you")?.rows.length ?? 0;
+
+/** Where a start went, said in place of a trip to the Work page (#7420): "#7420 added · 3rd up next". */
+export function placedWords(issue: number, placed: { state: Placed["state"]; place?: number | null; reason?: string | null; already?: true }): string {
+  if (placed.already) return `#${issue} was already ${placed.state === "started" ? "running" : "in line"}, so nothing was added.`;
+  if (placed.state === "started") return `#${issue} started · running now`;
+  if (placed.place === null || placed.place === undefined) return `#${issue} added · ${placed.reason ?? "waits on another issue first"}`;
+  return `#${issue} added · ${ordinal(placed.place)} up next`;
+}

@@ -180,7 +180,7 @@ export const COPY_WALKS = [
       "apps/landing/app/layout.tsx",
       "apps/landing/app/opengraph-image.tsx",
       "apps/landing/app/page.tsx",
-      "apps/landing/components/frapp-lockup.tsx",
+      "apps/landing/components/site/site-nav.tsx",
       "apps/landing/app/support/page.tsx",
       "apps/landing/app/terms/page.tsx",
       "apps/landing/app/privacy/page.tsx",
@@ -328,7 +328,18 @@ export const LANDING_ROUTE_TITLES = {
   "apps/landing/app/privacy/page.tsx": "Privacy Policy · Frapp",
   "apps/landing/app/ferpa/page.tsx": "FERPA Notice · Frapp",
   "apps/landing/app/about/page.tsx": "About · Frapp",
-  "apps/landing/app/changelog/page.tsx": "Changelog · Frapp",
+  "apps/landing/app/changelog/page.tsx": "What's new · Frapp",
+  "apps/landing/app/chat/page.tsx": "Chat · Frapp",
+  "apps/landing/app/events/page.tsx": "Events · Frapp",
+  "apps/landing/app/tasks/page.tsx": "Tasks · Frapp",
+  "apps/landing/app/minutes/page.tsx": "Minutes · Frapp",
+  "apps/landing/app/documents/page.tsx": "Documents · Frapp",
+  "apps/landing/app/ask/page.tsx": "Ask · Frapp",
+  "apps/landing/app/chapters/page.tsx": "Chapters · Frapp",
+  "apps/landing/app/apps/page.tsx": "Apps · Frapp",
+  "apps/landing/app/compare/groupme/page.tsx": "Frapp and GroupMe",
+  "apps/landing/app/compare/discord/page.tsx": "Frapp and Discord",
+  "apps/landing/app/joined/page.tsx": "Waitlist · Frapp",
 };
 
 /** Routes with no `<head>` of their own: the homepage owns the root one, and /join only redirects. */
@@ -601,8 +612,8 @@ export const PINS = [
   {
     // The tagline left the sign-in screen on 2026-11-05 with the wordmark:
     // Ask is not built, so the page body holds it back as the landing page
-    // does (spec/ui/landing/README.md D8). The root layout's description above
-    // still carries it.
+    // does (spec/ui/landing/README.md D8, under "Decisions carried"). The root
+    // layout's description above still carries it.
     file: "apps/web/components/auth/auth-frame.tsx",
     why: "the signed-out frame's wordmark, beside the mark on every pre-auth route",
     has: [/<span className="[^"]*">\s*Frapp\s*<\/span>/],
@@ -672,7 +683,7 @@ export const PINS = [
     has: [
       "export const metadata: Metadata = routeMetadata({",
       new RegExp(`title: ["']${literal(title)}["']`),
-      new RegExp(`path: ["']/${file.split("/").at(-2)}["']`),
+      new RegExp(`path: ["']${file.replace(/^apps\/landing\/app/, "").replace(/\/page\.tsx$/, "")}["']`),
     ],
   })),
   {
@@ -705,19 +716,17 @@ export const PINS = [
     lacks: [/name:\s*(["'])Signet\1/],
   },
   {
-    // Owner, 2026-09-28: the header crest sits on the page with no tile
-    // (spec/ui/assets.md §3).
-    file: "apps/landing/components/frapp-lockup.tsx",
-    why: "the header lockup",
-    has: [/aria-label=["']Frapp["']/, ">Frapp</span>"],
-    lacks: [/\bbg-/],
+    // The site's nav: the crest and the word, on both compositions (#6138).
+    file: "apps/landing/components/site/site-nav.tsx",
+    why: "the nav's mark",
+    has: [{ re: /<Crest[^>]*\/>\s*Frapp\s*<\/Link>/g, exactly: 2 }],
   },
   {
-    // The landing spec announces its reskin status at the top. Retire the
-    // banner when the reskin's owner decisions close, and this row with it.
+    // The landing spec announces the site's status at the top. Retire the
+    // banner when the site's open owner calls close, and this row with it.
     file: "spec/ui/landing/README.md",
     why: "the landing spec's status banner",
-    has: ["> **RESKIN BUILT OUT**"],
+    has: ["> **NEW LOOK BUILT**"],
   },
 ];
 

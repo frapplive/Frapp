@@ -292,6 +292,8 @@ vi.mock("@/lib/address/address", () => ({
   pushAddress: vi.fn(),
   closeAddress: vi.fn(),
   consumeAddressParam: vi.fn(),
+  // Every move here is read off the router (`goWithinPage` has its own spec).
+  goWithinPage: () => false,
 }));
 vi.mock("../shell/use-window-form", () => ({
   useWindowForm: () => page.form,

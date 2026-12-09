@@ -184,6 +184,8 @@ export interface EventPagePerson {
   avatarUrl: string | null;
   /** Here or Late, on the organizer's list; always false on Who's coming. */
   came: boolean;
+  /** Came, but late: a kind of `came`, on the organizer's list only. */
+  late: boolean;
   excused: boolean;
 }
 
@@ -440,6 +442,7 @@ export function useEventPage(eventId: string): EventPage {
         name: memberLabel(row.display_name, row.user_id),
         avatarUrl: row.avatar_url ?? null,
         came,
+        late: row.status === "LATE",
         excused: row.status === "EXCUSED",
       }));
   }, [roster.data, members.data, classes.data]);
@@ -550,6 +553,7 @@ export function useEventPage(eventId: string): EventPage {
         name: memberLabel(member.display_name, member.user_id!),
         avatarUrl: member.avatar_url ?? null,
         came: false,
+        late: false,
         excused: false,
       })),
       count: EVENT_PAGE_WORDS.peopleCount(invitees.length),

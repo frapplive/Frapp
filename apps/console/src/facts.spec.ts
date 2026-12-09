@@ -62,7 +62,8 @@ import {
   type StateFacts,
 } from "./facts.js";
 import { storeItems } from "./github-copy.js";
-import { notStartable, WORK_NOT_OVER } from "./starts.js";
+import { WORK_NOT_OVER } from "./session-ties.js";
+import { notStartable } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
@@ -499,8 +500,9 @@ describe("the pages", () => {
     expect(json).toContain("Waiting on the owner's merge of #10");
     expect(json).toContain(`Plan ${(await db.query<{ id: number }>("select id from console.agent_plans")).rows[0]?.id} waits for a yes`);
     const rows = data.groups.flatMap((group) => group.rows);
-    // The row that waits on a plan opens its card in the inbox, not a second inbox.
-    expect(rows.map((row) => row.href)).toContain(`/inbox#card-${card}`);
+    // The row that waits on a plan opens its issue's row on Work, where the plan is reviewed (#7420), not a second inbox.
+    expect(card).toBeGreaterThan(0);
+    expect(rows.map((row) => row.href)).toContain("/work#issue-2");
     // A plan session and the build after it are one row.
     expect(rows.filter((row) => row.title === "Being built").map((row) => row.detail)).toEqual([expect.stringContaining("Building · plan, then build")]);
     expect(json).toContain("#50 checks failed: lint");
@@ -867,7 +869,7 @@ describe("what blocks an issue (#7181)", () => {
   });
 });
 
-describe("the Queue page's tiles and rows (#7353)", () => {
+describe("the running starts and the line on the Work page (#7353, #7420)", () => {
   const NOON = new Date("2026-12-07T21:00:00.000Z");
   const minutesAgo = (minutes: number) => new Date(NOON.getTime() - minutes * 60_000);
   const clock = (at: Date) => at.toISOString().slice(11, 16);
@@ -995,7 +997,7 @@ describe("what came of a press (#7182)", () => {
 
   it("says each state, with where its chip goes and whether a second press is handed it", () => {
     // In line: its place and why it waits, as the Queue page says the row.
-    expect(press({ row: row() })).toEqual({ state: "in_line", words: "In line: Waiting for a free slot, number 2 in line. · Every account is out of usage.", symbol: "wt", href: "/queue?row=3", open: true });
+    expect(press({ row: row() })).toEqual({ state: "in_line", words: "In line: Waiting for a free slot, number 2 in line. · Every account is out of usage.", symbol: "wt", href: "/work#row-3", open: true });
     // Put back in line for a start its account did not pick up.
     expect(press({ row: row({ requeuedFrom: 7, place: 1, reason: null }), start: start({ released: true, holdsSlot: false }) })).toMatchObject({
       state: "in_line",
@@ -1004,7 +1006,7 @@ describe("what came of a press (#7182)", () => {
     });
     expect(press({ row: row({ state: "starting" }) })).toMatchObject({ state: "starting", words: "Starting now", open: true });
     // Starting in its account, under LIVE_MINUTES.
-    expect(press({ start: start({ sentAt: ago(2) }) })).toEqual({ state: "starting", words: "Starting in Admin", symbol: "run", href: "/queue?row=3", open: true });
+    expect(press({ start: start({ sentAt: ago(2) }) })).toEqual({ state: "starting", words: "Starting in Admin", symbol: "run", href: "/work#row-3", open: true });
     // Working, with when it checked in, linking to the agent.
     expect(press({ start: start({ session: session() }) })).toEqual({ state: "working", words: "Working, checked in 11:55", symbol: "run", href: "/agents/mcp-1", open: true });
     // Not picked up, with the account's reason: it goes back in line.

@@ -1,11 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CREATE_CARD_WORDS } from "@repo/validation";
-import {
-  checkTaskDraft,
-  createFormOutcome,
-  emptyTaskDraft,
-  postFromForm,
-} from "./create-form";
+import { createFormOutcome, postFromForm } from "./create-form";
 
 const LOST = "Your task may have been made. Check the board first.";
 
@@ -84,37 +79,5 @@ describe("postFromForm", () => {
     ).resolves.toBeNull();
     expect(out.report).not.toHaveBeenCalled();
     expect(out.lasting).not.toHaveBeenCalled();
-  });
-});
-
-describe("checkTaskDraft", () => {
-  it("needs a name, then someone it's for", () => {
-    expect(checkTaskDraft(emptyTaskDraft())).toEqual({
-      ok: false,
-      problem: CREATE_CARD_WORDS.needsTaskName,
-    });
-    expect(checkTaskDraft({ ...emptyTaskDraft(), title: "   " })).toMatchObject(
-      { problem: CREATE_CARD_WORDS.needsTaskName },
-    );
-    expect(
-      checkTaskDraft({ ...emptyTaskDraft(), title: "Book the venue" }),
-    ).toEqual({ ok: false, problem: CREATE_CARD_WORDS.needsAssignee });
-  });
-
-  it("posts what /task makes, the name trimmed", () => {
-    expect(
-      checkTaskDraft({
-        title: "  Book the venue ",
-        assigneeId: "u2",
-        due: "2026-12-20",
-      }),
-    ).toEqual({
-      ok: true,
-      input: {
-        title: "Book the venue",
-        assignee_id: "u2",
-        due_date: "2026-12-20",
-      },
-    });
   });
 });

@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Copies the data pdf.js fetches at runtime into `public/pdfjs/<version>/`,
- * for backwork bulk upload (#3499).
+ * for every PDF web draws: backwork bulk upload (#3499) and both file
+ * viewers (today's, and the new look's, #7299).
  *
  * pdf.js decodes JPEG 2000 and JBIG2 images, the formats most copier scans
  * use, with WebAssembly it loads from `wasmUrl`. Without these files a scanned
@@ -12,8 +13,8 @@
  * from a cached path, and it's gitignored: `pdfjs-dist` in node_modules is the
  * only copy that's tracked. Because it isn't tracked, the root `turbo.json`
  * lists `public/pdfjs/**` as a build output, or a cached build would deploy
- * without it. `lib/backwork-bulk/pdf.ts` builds the same URL from
- * `pdfjs.version`.
+ * without it. `frapp/ui/pdf.ts` (the pdf.js glue all of them load through)
+ * builds the same URL from `pdfjs.version`.
  */
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";

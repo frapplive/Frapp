@@ -7,7 +7,7 @@
  * The changelog is public and indexed, so every line is read by people who
  * have never opened the app. The writing rules below are the whole set for an
  * entry, there and everywhere else; the landing page's own rules bind its page
- * copy, not these lines (spec/ui/landing/README.md § Section inventory).
+ * copy, not these lines (spec/ui/landing/README.md § Marketing copy rules).
  *
  * Newest first. Each entry is one batch of changes, dated the day its lines
  * joined this list; members get them with the next release (a store build or
@@ -122,6 +122,13 @@ export function releaseNoteLineCount(note: ReleaseNote): number {
 }
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
+  {
+    date: "2026-12-09",
+    title: "New in this update",
+    changes: [
+      "Channels open faster, with their messages, reactions and files in one read.",
+    ],
+  },
   {
     date: "2026-12-08",
     title: "New in this update",

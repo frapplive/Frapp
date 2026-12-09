@@ -12,6 +12,7 @@ import {
 } from "@repo/formatting";
 import { selectionHaptic } from "@/lib/haptics";
 import { size, space } from "../theme";
+import { useFieldControl } from "./field";
 import { PickerPill, type PickerSize } from "./picker";
 import { useAccent } from "./provider";
 import { Sheet } from "./sheet";
@@ -43,8 +44,11 @@ type DateFieldProps = {
   /** The picked day, `YYYY-MM-DD`, or `null`. */
   value: string | null;
   onChange: (day: string) => void;
-  /** What the date is: the sheet's title and the pill's name. "Due". */
-  label: string;
+  /**
+   * What the date is: the sheet's title and the pill's name. "Due". Inside
+   * a `Field`, its label, and then it can be left out.
+   */
+  label?: string;
   /** What the dashed pill says while no day is picked: "Add a date". */
   placeholder?: string;
   /** The first and last day that can be picked. */
@@ -78,6 +82,10 @@ export function DateField({
   now,
 }: DateFieldProps) {
   const accent = useAccent();
+  // Inside a `Field`, its label names the pill and the sheet, and its error
+  // marks the pill and is read with it (`PickerPill`).
+  const field = useFieldControl();
+  const name = label ?? field?.label;
   const [open, setOpen] = useState(false);
   const today = now ?? new Date();
   const at = (value ? parseBareDateLocalNoon(value) : null) ?? today;
@@ -94,7 +102,7 @@ export function DateField({
       <PickerPill
         shown={value ? formatWeekdayDay(value, today) : null}
         placeholder={placeholder}
-        label={label}
+        label={name}
         size={step}
         held={open}
         disabled={disabled}
@@ -113,7 +121,7 @@ export function DateField({
           }
         }}
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={name}>
         <View style={styles.calendar}>
           <DateTimePicker
             value={at}
@@ -138,8 +146,11 @@ type TimeFieldProps = {
   /** The picked time, `HH:mm` on the 24-hour clock, or `null`. */
   value: string | null;
   onChange: (time: string) => void;
-  /** What the time is: the sheet's title and the pill's name. "Starts". */
-  label: string;
+  /**
+   * What the time is: the sheet's title and the pill's name. "Starts".
+   * Inside a `Field`, its label, and then it can be left out.
+   */
+  label?: string;
   /** What the dashed pill says while no time is picked: "Add a time". */
   placeholder?: string;
   /** Where the picker opens while no time is picked: an end field follows its start. */
@@ -164,6 +175,8 @@ export function TimeField({
   size: step = "small",
   disabled = false,
 }: TimeFieldProps) {
+  const field = useFieldControl();
+  const name = label ?? field?.label;
   const [open, setOpen] = useState(false);
   const at =
     timeOnADay(value) ?? timeOnADay(anchor) ?? new Date(2023, 0, 1, 19);
@@ -176,7 +189,7 @@ export function TimeField({
       <PickerPill
         shown={value ? formatTimeLabel(value) : null}
         placeholder={placeholder}
-        label={label}
+        label={name}
         size={step}
         held={open}
         disabled={disabled}
@@ -198,7 +211,7 @@ export function TimeField({
           }
         }}
       />
-      <Sheet open={open} onClose={() => setOpen(false)} title={label}>
+      <Sheet open={open} onClose={() => setOpen(false)} title={name}>
         <View style={styles.wheels}>
           <DateTimePicker
             value={at}

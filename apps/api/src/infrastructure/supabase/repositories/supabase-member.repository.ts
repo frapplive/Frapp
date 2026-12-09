@@ -21,6 +21,7 @@ import {
   readSharedInBurst,
   readOnceShared,
 } from '../request-reads';
+import { forgetRequestContext } from '../request-context-cache';
 
 /**
  * The caller's membership row in one chapter. `ChapterGuard` and the access
@@ -120,7 +121,16 @@ export class SupabaseMemberRepository implements IMemberRepository {
    * go missing, as an offset window would. Counted on the first page, so a
    * roster under one page stays one request on these hot paths.
    */
-  async findByChapter(chapterId: string): Promise<Member[]> {
+  findByChapter(chapterId: string): Promise<Member[]> {
+    // Shared inside a read-only scope (`readOnceShared`): the channel open
+    // (#7465) reads the roster for its member list and again for its mention
+    // picker. Outside a scope it reads every time.
+    return readOnceShared(`members:chapter:${chapterId}`, () =>
+      this.findByChapterQuery(chapterId),
+    );
+  }
+
+  private findByChapterQuery(chapterId: string): Promise<Member[]> {
     return fetchAllById((after, withCount) => {
       const query = this.supabase
         .from('members')
@@ -207,6 +217,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(memberData.chapter_id);
     return data;
   }
 
@@ -221,6 +232,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(data.chapter_id);
     return data;
   }
 
@@ -270,6 +282,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       .select()
       .maybeSingle();
     if (error) throw new SupabaseQueryError(error);
+    if (data) forgetRequestContext(data.chapter_id);
     if (data) return { member: data, changed: true };
     // Already done: read the row as it stands.
     return {
@@ -291,6 +304,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_role_ids: roleIds,
     });
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     return data?.[0] ?? null;
   }
 
@@ -307,12 +321,15 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_join: join,
     });
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     return data?.[0] ?? { outcome: 'not_assignable', role_ids: null };
   }
 
   async delete(id: string): Promise<void> {
     const { error } = await this.supabase.from('members').delete().eq('id', id);
     if (error) throw new SupabaseQueryError(error);
+    // The row is gone and named no chapter here: every chapter's.
+    forgetRequestContext();
   }
 
   async transferPresidencyAtomic(
@@ -328,6 +345,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_president_role_id: presidentRoleId,
     });
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     // The RPC returns both updated member rows on success, or zero rows when the
     // current member no longer holds the President role in the chapter (race lost
     // / not eligible). The target-missing case raises in SQL and surfaces via
@@ -348,6 +366,7 @@ export class SupabaseMemberRepository implements IMemberRepository {
       p_president_role_id: presidentRoleId,
     });
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     // `false` => the chapter's needs_president flag was already clear (race
     // lost to another claimant, or the chapter no longer needs one). The
     // claiming-member-vanished case raises in SQL and surfaces via `error`.

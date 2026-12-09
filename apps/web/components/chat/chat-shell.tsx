@@ -351,7 +351,7 @@ import {
   eventQuickDraftFrom,
   type EventQuickDraft,
 } from "@repo/chat-core/event-quick-draft";
-import { emptyFindTimeDraft, type FindTimeFormDraft } from "./find-time-draft";
+import { emptyFindTimeDraft, type FindTimeFormDraft } from "@repo/chat-core/find-time-draft";
 import {
   FindTimeScheduleContext,
   type ScheduleFindTime,

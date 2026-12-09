@@ -1,3 +1,4 @@
+import { handedEventFormName } from "@repo/chat-core/event-form";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +23,7 @@ import { EventsPlace } from "./events-place";
 const state = vi.hoisted(() => ({
   page: { status: "loading" } as unknown,
   minutes: { status: "none" } as unknown,
+  people: null as unknown,
   part: { status: "loading" } as unknown,
   params: new URLSearchParams(),
   replace: vi.fn(),
@@ -30,6 +32,7 @@ const state = vi.hoisted(() => ({
   routerPush: vi.fn(),
   assign: vi.fn(),
   pushHref: vi.fn(),
+  canCreateEvents: false,
 }));
 
 // Opening today's pages (a task, the minutes editor) replaces the document;
@@ -53,8 +56,10 @@ vi.mock("@/lib/address/address", () => ({
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
 }));
-vi.mock("@repo/hooks/event-minutes", () => ({
+vi.mock("@repo/hooks/event-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-minutes")>()),
   useEventMinutes: () => state.minutes,
+  useMinutesPeople: () => state.people,
   useMinutesPart: () => state.part,
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
@@ -68,6 +73,8 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // `/events` reads who may open its forms (#7008); none opens here.
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
@@ -77,6 +84,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+// Who may make an event, for a Coming up date's Add to Calendar (#7008).
+vi.mock("@repo/hooks/coming-up-tracking", () => ({
+  useComingUpTracking: () => ({ canCreateEvents: state.canCreateEvents }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -113,11 +124,22 @@ const decision = (title: string, text: string | null = null) => ({
   text,
 });
 
+function task(
+  index: number,
+  title: string,
+  status: "done" | "todo" | "overdue" | null,
+  meta: string,
+  mine = false,
+  taskId: string | null = null,
+) {
+  return { index, title, meta, status, faces: [], mine, taskId };
+}
+
 function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
   return {
     status: "posted",
     meeting: { id: "m1", event_name: "Chapter" } as PostedMinutes["meeting"],
-    tabs: ["summary", "notes"],
+    tabs: ["summary", "notes", "tasks", "people"],
     postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
     canEdit: false,
     summary: {
@@ -179,6 +201,21 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
         { part: "transcript", label: "Transcript", count: null },
       ],
     },
+    tasks: {
+      status: "ready",
+      total: 7,
+      open: [
+        task(3, "Send the budget", "overdue", "Cy · Overdue", true),
+        task(4, "Book the hall", "todo", "Ben · Due Friday, December 11"),
+        task(5, "Order shirts", "todo", "Dee"),
+        task(6, "Call the caterer", "todo", "Eve"),
+        task(7, "Print programs", "todo", "Flo"),
+      ],
+      overdue: 1,
+      done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
+      notTasks: [task(9, "Think about spring", null, "Nobody named yet · Not a task")],
+      mine: 2,
+    },
     ...overrides,
   } as EventMinutes;
 }
@@ -186,6 +223,7 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
 beforeEach(() => {
   state.page = page;
   state.minutes = { status: "none" };
+  state.people = { status: "ready", missed: [], came: [], edit: null };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
   for (const fn of [
@@ -221,7 +259,7 @@ describe("a meeting's minutes on its event page", () => {
       within(tabs)
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
-    ).toEqual(["Summary", "Notes"]);
+    ).toEqual(["Summary", "Notes", "Tasks", "People"]);
     expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
     expect(screen.getByText("Yours from this meeting")).toBeTruthy();
     expect(screen.getByText("Submit your spring housing form")).toBeTruthy();
@@ -234,18 +272,37 @@ describe("a meeting's minutes on its event page", () => {
     expect(screen.getByText("Power Point Night · On the calendar")).toBeTruthy();
     // A Yours row opens the task it became; one with no task isn't a button.
     expect(
-      screen.queryByRole("button", { name: "Submit your spring housing form" }),
+      screen.queryByRole("link", { name: "Submit your spring housing form" }),
     ).toBeNull();
     expect(screen.queryByRole("link", { name: "Wednesday, December 9" })).toBeNull();
   });
 
-  it("opens the task a Yours row became", async () => {
+  it("opens the task a Yours row became on the task page", () => {
     state.minutes = posted();
     render(<EventPage eventId="e1" />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Bring two folding tables" }),
-    );
-    expect(state.assign).toHaveBeenCalledWith("/activity?task=t1");
+    // On its page in Calendar (3A8), not today's Activity.
+    expect(
+      screen
+        .getByRole("link", { name: "Bring two folding tables" })
+        .getAttribute("href"),
+    ).toBe("/events?task=t1");
+  });
+
+  it("offers Add to Calendar on a date with no event, to who may make one", async () => {
+    state.minutes = posted();
+    state.canCreateEvents = false;
+    const { unmount } = render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: "Add to Calendar" })).toBeNull();
+    unmount();
+    state.canCreateEvents = true;
+    render(<EventPage eventId="e1" />);
+    // Only the date with no event: Power Point Night is already on it.
+    const adds = screen.getAllByRole("button", { name: "Add to Calendar" });
+    expect(adds).toHaveLength(1);
+    await userEvent.click(adds[0]!);
+    expect(state.routerPush).toHaveBeenCalledWith("/events?new=1&day=2026-12-09");
+    expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
+    state.canCreateEvents = false;
   });
 
   it("keeps the tab in the address, the first tab out of it", async () => {
@@ -405,5 +462,132 @@ describe("a part of the minutes on its own page", () => {
     state.part = { status: "gone" };
     render(<EventsPlace />);
     expect(screen.getByText("This part of the minutes isn't here.")).toBeTruthy();
+  });
+});
+
+describe("a posted meeting's Tasks and People (3B3)", () => {
+  it("lists open, done and not-yet-task items, three at a time", async () => {
+    state.minutes = posted();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("5 · 1 overdue")).toBeTruthy();
+    expect(screen.getByText("Send the budget")).toBeTruthy();
+    expect(screen.queryByText("Print programs")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(screen.getByText("Print programs")).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Book the DJ" }).getAttribute("href"),
+    ).toBe("/events?task=t8");
+    // A row the marks give no task id doesn't open.
+    expect(screen.queryByRole("link", { name: "Send the budget" })).toBeNull();
+    expect(screen.getByText("Nobody named yet · Not a task")).toBeTruthy();
+  });
+
+  it("filters to Mine from the Filter button, never a switcher over the list", async () => {
+    state.minutes = posted();
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /Mine/ }));
+    expect(screen.getByText("Only yours")).toBeTruthy();
+    expect(screen.getByText("Send the budget")).toBeTruthy();
+    expect(screen.queryByText("Book the hall")).toBeNull();
+    expect(screen.queryByText("Think about spring")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 7" }));
+    expect(screen.queryByText("Only yours")).toBeNull();
+    expect(screen.getByText("Book the hall")).toBeTruthy();
+  });
+
+  it("shows who came and who didn't, with Edit attendance for the taker", async () => {
+    state.minutes = posted();
+    state.page = {
+      ...page,
+      attendanceAction: "Edit attendance",
+      cameLine: "2 of 4 came",
+    };
+    state.people = {
+      status: "ready",
+      missed: [
+        { userId: "u3", name: "Sam Whitlock", avatarUrl: null, status: "excused" },
+        { userId: "u4", name: "Ben Carver", avatarUrl: null, status: "absent" },
+      ],
+      came: [
+        { userId: "u1", name: "Marcus Hale", avatarUrl: null, status: "here" },
+        { userId: "u2", name: "Jordan Ellis", avatarUrl: null, status: "late" },
+      ],
+      edit: { came: "2 of 4 came", action: "Edit attendance" },
+    };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Didn't come")).toBeTruthy();
+    expect(screen.getByText("Came")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Late" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Excused" })).toBeTruthy();
+    // The past card and the page's own People moved into the tab.
+    expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
+    expect(screen.queryByText("Who's coming")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Edit attendance" }));
+    expect(state.push).toHaveBeenCalledWith({ attend: "1" });
+  });
+
+  it("says nothing about tasks until their marks are read", () => {
+    state.minutes = posted({ tasks: { status: "loading" } });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByLabelText("Loading the tasks")).toBeTruthy();
+    expect(screen.queryByText(/Not a task/)).toBeNull();
+  });
+
+  it("says the tasks couldn't load, with a retry", async () => {
+    const retry = vi.fn();
+    state.minutes = posted({
+      tasks: { status: "error", error: undefined, retrying: false, retry },
+    });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Couldn't load these tasks")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it("cuts People at eight, then Show all", async () => {
+    state.minutes = posted();
+    state.people = {
+      status: "ready",
+      missed: [],
+      came: Array.from({ length: 10 }, (_, n) => ({
+        userId: `u${n}`,
+        name: `Member ${n}`,
+        avatarUrl: null,
+        status: "here",
+      })),
+      edit: null,
+    };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Member 7")).toBeTruthy();
+    expect(screen.queryByText("Member 8")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 10" }));
+    expect(screen.getByText("Member 9")).toBeTruthy();
+  });
+
+  it("shows the page's own list in People while the taker's roster is on its way", () => {
+    state.minutes = posted();
+    state.page = { ...page, attendanceAction: "Edit attendance", people: null };
+    state.people = { status: "waiting" };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    render(<EventPage eventId="e1" />);
+    // EventPeople's skeleton, in the tab; the past card keeps Edit attendance.
+    expect(screen.getByLabelText("Who's coming")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
+  });
+
+  it("has no People tab where the chapter shows readers no attendance", () => {
+    state.minutes = posted();
+    state.people = null;
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("tab", { name: "People" })).toBeNull();
+    // The page keeps its own list.
+    expect(screen.getByText("Who's coming")).toBeTruthy();
   });
 });

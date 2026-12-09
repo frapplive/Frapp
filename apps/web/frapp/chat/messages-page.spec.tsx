@@ -68,6 +68,8 @@ vi.mock("@/lib/chat/last-channel", () => ({
 vi.mock("@/lib/address/address", () => ({
   pushAddress: (changes: unknown) => page.pushAddress(changes),
   closeAddress: (names: unknown) => page.closeAddress(names),
+  // Every move here is read off the router (`goWithinPage` has its own spec).
+  goWithinPage: () => false,
 }));
 vi.mock("../shell/open-channel", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../shell/open-channel")>()),

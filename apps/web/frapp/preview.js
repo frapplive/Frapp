@@ -145,8 +145,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // Schedule (3A3, #7002); a posted meeting's tab and a part of its minutes
   // on its own page (3B2 and 3B4, #7280 and #7287); minutes in the one-page
   // editor (3B6, #7288); Take / Edit attendance over the event (3A7,
-  // #7006); and a task's page and the Tasks view with whose tasks it shows
-  // (3A8 #7007, 3A5 #7004).
+  // #7006); a task's page and the Tasks view with whose tasks it shows
+  // (3A8 #7007, 3A5 #7004); and New event, New task (`new=task`) and an
+  // event's or a task's Edit (3A9, #7008).
   "/events": Object.freeze([
     "event",
     "excuse",
@@ -158,10 +159,15 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "task",
     "view",
     "whose",
+    "new",
+    "edit",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
-  // place's key, or, on a link from before, by its full name.
-  "/documents": Object.freeze(["folder"]),
+  // place's key, or, on a link from before, by its full name; and opens a
+  // file in its viewer (3C7, #7299) by `document`; Upload over a place
+  // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
+  // (`access`, 3C9, #7301) are the new page's too.
+  "/documents": Object.freeze(["folder", "document", "panel", "access"]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
@@ -178,15 +184,17 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
  * `?review=`, a request for more time's `?extension=`) opens the task's page
  * in Calendar, Everyone's tasks (`?view=everyone`) or a group's copies
  * (`?group=`) open Calendar's Tasks view on Whole chapter, and Activity
- * itself the Tasks view on Mine. `/tasks` already sends everything on to
- * `/activity`. A posting (`?posting=`), a feed item (`?item=`) and New
- * task (`?new=1`, whose new form is 3A9's) are nothing Calendar does yet,
- * so they stay on today's Activity.
+ * itself the Tasks view on Mine, and New task (`?new=1`) Calendar's New
+ * task (`?new=task`, 3A9 #7008). `/tasks` already sends everything on to
+ * `/activity`. A posting (`?posting=`) and a feed item (`?item=`) are
+ * nothing Calendar does yet, so they stay on today's Activity.
  * Plain keys, as `WEB_ADDRESS_PARAMS.activity` names them; `preview.spec.ts`
  * keeps them equal.
  */
 export const MOVED_TASK_PARAMS = Object.freeze(["task", "review", "extension"]);
-export const ACTIVITY_KEPT_PARAMS = Object.freeze(["posting", "item", "new"]);
+export const ACTIVITY_KEPT_PARAMS = Object.freeze(["posting", "item"]);
+/** New task on today's Activity (`?new=1`), and Calendar's (`?new=task`, 3A9). */
+export const NEW_TASK_INTENT = "task";
 /** Activity's parameters that name the chapter's tasks, not the viewer's. */
 export const CHAPTER_TASK_PARAMS = Object.freeze(["view", "group"]);
 
@@ -197,6 +205,13 @@ function movedActivityRedirects() {
     key,
   }));
   return [
+    {
+      source: "/activity",
+      has: [...ON, { type: "query", key: "new" }],
+      missing: kept,
+      destination: `/events?new=${NEW_TASK_INTENT}`,
+      permanent: false,
+    },
     ...MOVED_TASK_PARAMS.map((key) => ({
       source: "/activity",
       has: [...ON, { type: "query", key, value: "(?<task>[^&]+)" }],
@@ -225,6 +240,16 @@ function movedActivityRedirects() {
       { missing: ON },
       { has: [{ type: "query", key: CURRENT_APP_PARAM }] },
     ].flatMap((today) => [
+      {
+        source: "/events",
+        has: [
+          ...(today.has ?? []),
+          { type: "query", key: "new", value: NEW_TASK_INTENT },
+        ],
+        ...(today.missing ? { missing: today.missing } : {}),
+        destination: "/activity?new=1",
+        permanent: false,
+      },
       {
         source: "/events",
         has: [
@@ -263,13 +288,8 @@ function movedActivityRedirects() {
 export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
-  "/events": Object.freeze([
-    "edit",
-    "hours",
-    "new",
-    ...RETURN_ADDRESS_PARAMS["/events"],
-  ]),
-  "/documents": Object.freeze(["document", "access", "type", "panel", "new"]),
+  "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
+  "/documents": Object.freeze(["type", "new"]),
   "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),

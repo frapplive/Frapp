@@ -20,7 +20,11 @@ type Rule =
   | "answers"
   /** The API's readiness: 200 with JSON `status: "ok"`. */
   | "ready"
-  /** A 2xx, or Vercel's sign-in wall (401): staging web sits behind Vercel Authentication (#1951), and the wall answering means the site does. */
+  /**
+   * A 2xx, or Vercel's sign-in wall (401): the staging landing site sits behind Vercel Authentication (#1951), and the
+   * wall answering means the site does. Since 2026-12-09 its wall is a redirect to vercel.com's sign-in, which the
+   * probe follows to a 200. Staging web has no wall any more (#7464) and is judged as `answers`.
+   */
   | "behind-wall"
   /**
    * Cloud Run's own word on a service, never a request to it (#7183): the service's latest revision is ready and
@@ -48,15 +52,17 @@ export const STAGING_API_SERVICE = "https://run.googleapis.com/v2/projects/cs-pr
  * Every domain Health shows, in its order. The staging API is never sent a request: it scales to zero, Cloud Run bills
  * the ~15 minutes after every request, and a regular check would keep it billed all day (docs/ops/deployment/cloud-run.md
  * § Why staging sleeps; Paul, 2026-12-07). Cloud Run is asked instead whether its latest revision is ready (`serving`),
- * which needs `roles/run.viewer` on that one service for the console's identity. The staging sites are on Vercel behind
- * its sign-in wall and cost nothing to ask; they are checked every 15 minutes.
+ * which needs `roles/run.viewer` on that one service for the console's identity. The staging sites are on Vercel and
+ * cost nothing to ask; they are checked every 15 minutes. Staging web's `/` redirects a signed-out member to `/sign-in`,
+ * and the probe follows it, so its time is the page a member lands on, cold start and redirect included (#7464). Every
+ * 15 minutes and no more often: a check every minute would keep its function warm and hide the cold starts members hit.
  */
 export const TARGETS: readonly Target[] = [
   { key: "console", name: "console.frapp.live", url: "https://console.frapp.live/healthz", every: 1, rule: "answers" },
   { key: "api", name: "api.frapp.live", url: "https://api.frapp.live/health/ready", every: 1, rule: "ready" },
   { key: "web", name: "app.frapp.live", url: "https://app.frapp.live/", every: 1, rule: "answers" },
   { key: "landing", name: "frapp.live", url: "https://frapp.live/", every: 1, rule: "answers" },
-  { key: "web-staging", name: "app.staging.frapp.live", url: "https://app.staging.frapp.live/", every: 15, rule: "behind-wall" },
+  { key: "web-staging", name: "app.staging.frapp.live", url: "https://app.staging.frapp.live/", every: 15, rule: "answers" },
   { key: "landing-staging", name: "staging.frapp.live", url: "https://staging.frapp.live/", every: 15, rule: "behind-wall" },
   { key: "api-staging", name: "api-staging.frapp.live", url: STAGING_API_SERVICE, every: 5, rule: "serving" },
 ];
@@ -119,6 +125,9 @@ export async function probe(target: Target, { fetchImpl = fetch, now = () => new
     // Cloud Run is asked as the console itself; any other target is asked as a stranger would.
     const authorization: Record<string, string> = target.rule === "serving" ? { Authorization: `Bearer ${await token()}` } : {};
     const response = await fetchImpl(target.url, {
+      // A site's redirect is followed, as a member's browser does (staging web's `/` to `/sign-in`), so the time is
+      // the page they land on. Cloud Run's admin API never redirects, and the console's token goes only to googleapis.com.
+      redirect: target.rule === "serving" ? "error" : "follow",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { "user-agent": "frapp-console-uptime", ...authorization },
     });

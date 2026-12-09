@@ -4,6 +4,7 @@ import type { FrappSupabaseClient, TablesInsert } from '../database.types';
 import type { ISemesterArchiveRepository } from '#domain/repositories/semester-archive.repository.interface';
 import type { SemesterArchive } from '#domain/entities/semester-archive.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
+import { forgetRequestContext } from '../request-context-cache';
 
 @Injectable()
 export class SupabaseSemesterArchiveRepository implements ISemesterArchiveRepository {
@@ -83,6 +84,8 @@ export class SupabaseSemesterArchiveRepository implements ISemesterArchiveReposi
       p_member_role_id: params.memberRoleId,
     });
     if (error) throw new SupabaseQueryError(error);
+    // Every New Member's `role_ids` changed in one statement.
+    forgetRequestContext(params.chapterId);
     return data;
   }
 }

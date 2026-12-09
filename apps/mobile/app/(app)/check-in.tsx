@@ -78,9 +78,8 @@ import {
   GlassCloseButton,
   GlassCloseSpacer,
 } from "@/components/glass-close-button";
-import { arrivedByLink } from "@/lib/links/link-arrival";
+import { arrivedByLink, eventHandoff } from "@/lib/links/link-arrival";
 import { useLinkHandoff } from "@/lib/links/link-handoff";
-import { eventPath } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 
 /**
@@ -266,10 +265,8 @@ export default function CheckInRoute() {
     eventId?: string | string[];
     from?: string | string[];
   }>();
-  const id = firstParam(params.event ?? params.eventId)?.trim() || null;
   const held = useLinkHandoff(
-    id ? eventPath(id) : null,
-    id,
+    eventHandoff(firstParam(params.event ?? params.eventId)),
     arrivedByLink(params.from),
   );
   return held ? null : <CheckInScreen />;

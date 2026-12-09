@@ -28,6 +28,13 @@ import { ProofField } from "@/components/tasks/task-form-fields";
 import { TASK_EDIT_COPY } from "@/lib/tasks/task-edit";
 import { TASK_AUDIENCE_COPY, TASK_EXTENSION_COPY } from "@repo/validation";
 
+// An arrival from outside hands off to the new Frapp (3A10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
+
 /**
  * The task screen (#5492), which replaced the task detail sheet: what it
  * shows for a little and a lot, and which controls each viewer gets, as the

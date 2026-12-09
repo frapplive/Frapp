@@ -12,11 +12,11 @@ import {
 } from '#domain/adapters/billing.interface';
 
 /**
- * The trial the public site sells (#913). The landing's pricing section
- * (`apps/landing/components/home/pricing-section.tsx`) badges Chapter Pro
- * "14-day trial" and states "The trial starts at checkout in the web app: 14
- * days, card up front, first charge on day 15" — so a checkout session that
- * charges on day zero breaks a commercial promise, not just a spec.
+ * The trial the product commits to (#913, `spec/product/positioning.md`). The
+ * old site's pricing section sold it as "14 days, card up front, first
+ * charge on day 15"; the waitlist site that replaced it (#6138) shows no
+ * pricing yet, but the commitment stands, so a checkout session that charges on
+ * day zero breaks a commercial promise, not just a spec.
  *
  * It has to live here rather than on the Price: Stripe's Price object has no
  * writable trial field, so `subscription_data.trial_period_days` on the

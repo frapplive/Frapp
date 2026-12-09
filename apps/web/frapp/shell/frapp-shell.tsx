@@ -12,10 +12,12 @@ import { FindDialog } from "./find-dialog";
 import {
   OpenChannelProvider,
   chatAddress,
+  useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
 import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
 import { ShellLive } from "./shell-live";
+import { ShellWideProvider, useShellWideState } from "./shell-wide";
 import { Sidebar } from "./sidebar";
 import { useWindowForm } from "./use-window-form";
 import { WhatsNewHost } from "./whats-new-host";
@@ -31,7 +33,8 @@ import { WhatsNewHost } from "./whats-new-host";
  * `useChapterAccent`, the hook the phone's provider reads.
  *
  * The shell follows the window's width (`useWindowForm`): under the second
- * fold the sidebar becomes its rail. What a page does with its own columns
+ * fold the sidebar becomes its rail, as it does while a file has the whole
+ * window (`shell-wide.tsx`). What a page does with its own columns
  * under the first fold is the page's to do; `useWindowForm` is exported
  * for it. Nothing in the shell ever slides over a page.
  *
@@ -48,7 +51,9 @@ export function FrappShell({ children }: { children: ReactNode }) {
       <OpenChannelProvider>
         <ShellLive>
           <AskHost>
-            <ShellBody>{children}</ShellBody>
+            <ShellWideProvider>
+              <ShellBody>{children}</ShellBody>
+            </ShellWideProvider>
           </AskHost>
         </ShellLive>
       </OpenChannelProvider>
@@ -59,7 +64,10 @@ export function FrappShell({ children }: { children: ReactNode }) {
 function ShellBody({ children }: { children: ReactNode }) {
   const pathname = realPathFor(usePathname());
   const router = useRouter();
+  const go = useGoToConversation();
   const form = useWindowForm();
+  // A file given the window (R4FileWide) folds the sidebar to its rail.
+  const wide = useShellWideState();
   const page = shellPageFor(pathname);
   const openChannel = useOpenChannel();
   const [finding, setFinding] = useState(false);
@@ -80,11 +88,11 @@ function ShellBody({ children }: { children: ReactNode }) {
   return (
     <>
       <Sidebar
-        form={form === "rail" ? "rail" : "full"}
+        form={form === "rail" || wide ? "rail" : "full"}
         currentRow={page?.row ?? null}
         newOpen={page?.path === PAGE_PATHS.ask}
         openChannelId={onChat ? openChannel.channelId : null}
-        onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
+        onOpenChannel={(channelId) => go(chatAddress(channelId))}
         onNavigate={(path) => router.push(path)}
         onSearch={() => setFinding(true)}
         bell={<Bell onNavigate={(path) => router.push(path)} />}
@@ -97,7 +105,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           open
           onOpenChange={setFinding}
           onNavigate={(path) => router.push(path)}
-          onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
+          onOpenChannel={(channelId) => go(chatAddress(channelId))}
         />
       ) : null}
       <WhatsNewHost />

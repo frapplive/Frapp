@@ -1,3 +1,4 @@
+import type { SettingsPageView } from "@repo/hooks/settings-search";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
@@ -104,6 +105,18 @@ export const SHELL_PATHS = {
   minutes: "/x/minutes",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
   task: "/x/task",
+  /** New event, pushed over Calendar or a posted meeting (#7008): `newEventPath`. */
+  eventNew: "/x/event-new",
+  /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
+  eventEdit: "/x/event-edit",
+  /** New task, pushed over Calendar's Tasks (#7008). */
+  taskNew: "/x/task-new",
+  /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
+  resourceUpload: "/x/resource-upload",
+  /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
+  resourceAccess: "/x/resource-access",
+  /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
+  taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
   attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
@@ -204,6 +217,24 @@ export function resourcesPath(key: string | null): string {
     : PLACE_PATHS.resources;
 }
 
+/** Resources' Who can see screen's name for its folder or file (3C9). */
+export const RESOURCE_ACCESS_ID_PARAM = "id";
+
+/**
+ * Upload over Resources (3C6, #7298), preset to a folder by its full name,
+ * or the top with none.
+ */
+export function resourceUploadPath(folder: string | null): string {
+  return folder
+    ? `${SHELL_PATHS.resourceUpload}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(folder)}`
+    : SHELL_PATHS.resourceUpload;
+}
+
+/** A folder's Who can see and edit, or a file's Who can see, by its id. */
+export function resourceAccessPath(id: string): string {
+  return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
 /** The event screen's names for its event and Ask to be excused. */
 export const EVENT_ID_PARAM = "id";
 export const EVENT_EXCUSE_PARAM = "excuse";
@@ -273,6 +304,18 @@ export function minutesPath(meetingId: string): string {
 /** The address's name for the view Calendar opens on (`view=tasks`). */
 export const CALENDAR_VIEW_PARAM = "view";
 
+/** The address's name for the day Calendar opens on (`day=YYYY-MM-DD`). */
+export const CALENDAR_DAY_PARAM = "day";
+
+/**
+ * Calendar on one day, `/x/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
+ * with that day picked, where an old day's link (today's `calendar-day`,
+ * web's `/events?day=`) lands.
+ */
+export function calendarDayPath(day: string): string {
+  return `${TABS.calendar.path}?${CALENDAR_DAY_PARAM}=${encodeURIComponent(day)}`;
+}
+
 /** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
 export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
 
@@ -282,6 +325,29 @@ export const TASK_ID_PARAM = "id";
 /** The path of one task's screen, `/x/task?id=<id>` (#7007). */
 export function taskPath(taskId: string): string {
   return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
+/** New event's name for the day it opens on (`/x/event-new?day=`). */
+export const EVENT_DAY_PARAM = "day";
+
+/**
+ * New event, `/x/event-new`, or `/x/event-new?day=<YYYY-MM-DD>` on a day
+ * (3A9, #7008): web's `/events?new=1&day=`.
+ */
+export function newEventPath(day?: string): string {
+  return day
+    ? `${SHELL_PATHS.eventNew}?${EVENT_DAY_PARAM}=${encodeURIComponent(day)}`
+    : SHELL_PATHS.eventNew;
+}
+
+/** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */
+export function eventEditPath(eventId: string): string {
+  return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
+/** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
+export function taskEditPath(taskId: string): string {
+  return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
 /**
@@ -362,6 +428,8 @@ export function isTabPath(path: string): boolean {
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.calendar,
   PLACE_PATHS.resources,
+  SHELL_PATHS.resourceUpload,
+  SHELL_PATHS.resourceAccess,
   PLACE_PATHS.recruitment,
 ];
 
@@ -408,9 +476,12 @@ export function plusSheetActions<T extends string>(
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean } = {},
+  options: { straight?: boolean; view?: SettingsPageView } = {},
 ): string {
-  const route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  // A list a page opens as its own screen (3F2, #7444): Notifications'
+  // Conversations you changed, Chat's Blocked members.
+  if (options.view) route = `${route}&view=${options.view}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

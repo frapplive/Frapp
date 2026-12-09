@@ -61,7 +61,8 @@ export async function testDatabase(): Promise<Db> {
 }
 
 /** The session's token in the first form on a page that has one. */
-export const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? "";
+/** The session's token in a page: a server page's form field, or the meta a React page's shell carries (src/http/app-shell.ts). */
+export const csrfOf = (html: string) => /name="csrf" value="([^"]+)"/.exec(html)?.[1] ?? /name="console-csrf" content="([^"]+)"/.exec(html)?.[1] ?? "";
 
 /** The text of a page with its tags taken out, so a test reads what a person would. */
 export const textOf = (html: string) =>
@@ -224,7 +225,7 @@ export interface Browser {
   cookies: Map<string, string>;
   /** Walks the whole sign-in for an account, as GitHub and Supabase would. */
   signIn(account: { id: number; login: string }): Promise<Response>;
-  /** The signed-in session's token, read from Settings, which every person can open and which always holds Sign out. */
+  /** The signed-in session's token, read from Settings' shell, which every person can open. */
   csrf(): Promise<string>;
 }
 

@@ -1,0 +1,329 @@
+import { calendarFormKey } from "@repo/chat-core/event-form";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { EditableEvent } from "@repo/hooks/event-edit-target";
+import type { EventEditTarget } from "@repo/validation";
+import { REPEAT_DAY_NAMES } from "@repo/validation";
+
+/**
+ * New event and Edit on the phone (R15Calendar's bottom row, 3A9, #7008),
+ * web's `events/event-form.tsx` as a pushed screen: Cancel and Create on
+ * top, then the rows, each opening its own picker or sheet. What the draft
+ * does is `@repo/chat-core/event-form`'s, specified where it lives; these
+ * pin what the screen draws from it and what it sends.
+ */
+const state = vi.hoisted(() => ({
+  permissions: ["events:create", "events:update", "members:view"] as string[],
+  createEvent: vi.fn(),
+  updateEvent: vi.fn(),
+  toasts: [] as { line: string; lasting?: boolean }[],
+  target: null as unknown,
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@sentry/react-native", () => ({ captureException: vi.fn() }));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
+  useNow: () => Date.now(),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useEventTypes: () => ({ data: [] }),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+}));
+// The chapter's finder: one role and two members.
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
+  const names: Record<string, string> = {
+    r1: "Officers",
+    u2: "Sam Ortiz",
+    u1: "Alex Rivera",
+  };
+  return {
+    ...real,
+    useWhoChoices: () => ({
+      choices: [
+        { kind: "role", id: "r1", name: "Officers" },
+        { kind: "person", id: "u1", name: "Alex Rivera" },
+        { kind: "person", id: "u2", name: "Sam Ortiz" },
+      ],
+      memberCount: 2,
+      nameOf: (_kind: string, id: string) => names[id] ?? id,
+      loading: false,
+      failed: false,
+    }),
+  };
+});
+vi.mock("@repo/hooks/event-edit-target", () => ({
+  useEventEditTarget: () => ({
+    target: state.target,
+    ready: state.target !== null,
+    failed: false,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string; lasting?: boolean }) =>
+    state.toasts.push(message),
+}));
+
+import {
+  EVENT_FORM_LABELS,
+  EVENT_FORM_WORDS,
+  eventFormDraftFrom,
+} from "@repo/chat-core/event-form";
+import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
+import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
+import {
+  EditEventScreen,
+  NewEventScreen,
+} from "@/frapp/events/event-form-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+/** A Saturday a few years on, from local parts, so it holds in any zone. */
+const START = new Date(2030, 11, 14, 18, 30);
+const END = new Date(2030, 11, 14, 21, 0);
+
+function stored(extra: Partial<EditableEvent> = {}): EditableEvent {
+  return {
+    id: "e1",
+    name: "Alumni dinner",
+    start_time: START.toISOString(),
+    end_time: END.toISOString(),
+    parent_event_id: null,
+    recurrence_rule: null,
+    location: "Alumni Hall",
+    description: null,
+    point_value: 10,
+    event_type_id: null,
+    attendance: {
+      is_mandatory: false,
+      others_invited: true,
+      required_role_ids: [],
+      optional_role_ids: [],
+      excluded_role_ids: [],
+    },
+    ...extra,
+  } as EditableEvent;
+}
+
+function targetOf(event: EditableEvent): EventEditTarget<EditableEvent> {
+  return { event, seriesRule: event.recurrence_rule, parent: null };
+}
+
+describe("New event and Edit on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  const onClose = vi.fn();
+  const onCreated = vi.fn();
+  const onSaved = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forgetCreateDrafts();
+    state.permissions = ["events:create", "events:update", "members:view"];
+    state.createEvent.mockImplementation(async () => ({ id: "e7" }));
+    state.updateEvent.mockImplementation(async () => ({ id: "e1" }));
+    state.toasts = [];
+    state.target = null;
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const drawNew = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <NewEventScreen onClose={onClose} onCreated={onCreated} />
+        </FrappUi>,
+      );
+    });
+  };
+  const drawEdit = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <EditEventScreen eventId="e1" onClose={onClose} onSaved={onSaved} />
+        </FrappUi>,
+      );
+    });
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const named = (label: string) =>
+    pressables().find((node) => node.props.accessibilityLabel === label);
+  const press = async (label: string) => {
+    const node = named(label);
+    if (!node) throw new Error(`No button "${label}"`);
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+  /** A row, by the start of what a screen reader hears. */
+  const row = (start: string) =>
+    pressables().find((node) =>
+      (node.props.accessibilityLabel as string | undefined)?.startsWith(
+        `${start}, `,
+      ),
+    );
+  const pressRow = async (start: string) => {
+    const node = row(start);
+    if (!node) throw new Error(`No row "${start}"`);
+    await act(async () => node.props.onPress());
+  };
+  const type = async (label: string, words: string) => {
+    const node = tree!.root
+      .findAll((each) => (each.type as unknown) === "TextInput")
+      .find((each) => each.props.accessibilityLabel === label);
+    if (!node) throw new Error(`No field "${label}"`);
+    await act(async () => node.props.onChangeText(words));
+  };
+  const create_ = () => named(EVENT_FORM_LABELS.create)!;
+
+  it("draws the board's rows in its order, under Cancel, the title and Create", async () => {
+    await drawNew();
+    const text = screenText(tree!);
+    expect(text).toContain(EVENT_FORM_LABELS.newTitle);
+    expect(named("Cancel")).toBeDefined();
+    const order = [
+      EVENT_FORM_LABELS.starts,
+      EVENT_FORM_LABELS.ends,
+      EVENT_FORM_LABELS.repeats,
+      EVENT_FORM_LABELS.where,
+      EVENT_FORM_LABELS.who,
+      EVENT_FORM_LABELS.required,
+      EVENT_FORM_LABELS.points,
+      EVENT_FORM_LABELS.details,
+      EVENT_FORM_LABELS.moreOptions,
+    ].map((words) => text.indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("keeps Create greyed until there is a name and a time", async () => {
+    keepCreateDraft("u1", calendarFormKey("ch1"), "event", {
+      ...eventFormDraftFrom(),
+      startTime: "",
+      endTime: "",
+    });
+    await drawNew();
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsName);
+    await type(EVENT_FORM_LABELS.name, "Alumni dinner");
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsTime);
+    await press(EVENT_FORM_LABELS.create);
+    expect(state.createEvent).not.toHaveBeenCalled();
+  });
+
+  it("opens the repeats sheet, and repeats weekly on a picked day", async () => {
+    await drawNew();
+    expect(row(EVENT_FORM_LABELS.repeats)?.props.accessibilityLabel).toBe(
+      `${EVENT_FORM_LABELS.repeats}, Does not repeat`,
+    );
+    await pressRow(EVENT_FORM_LABELS.repeats);
+    const unit = tree!.root.find(
+      (node) =>
+        node.props.label === REPEAT_PANEL_WORDS.unit &&
+        typeof node.props.onChange === "function",
+    );
+    await act(async () => unit.props.onChange("WEEKLY"));
+    const days = Object.values(REPEAT_DAY_NAMES);
+    // The start's own day is on already; another is picked beside it.
+    const off = days.find(
+      (day) => named(day)?.props.accessibilityState.selected === false,
+    )!;
+    await press(off);
+    expect(named(off)?.props.accessibilityState.selected).toBe(true);
+    expect(row(EVENT_FORM_LABELS.repeats)?.props.accessibilityLabel).toMatch(
+      /^Repeats, Every /,
+    );
+    expect(row(EVENT_FORM_LABELS.repeats)?.props.accessibilityLabel).toContain(
+      off,
+    );
+  });
+
+  it("adds a role from Who's finder, and makes the event for it", async () => {
+    await drawNew();
+    await type(EVENT_FORM_LABELS.name, "Officers dinner");
+    expect(row(EVENT_FORM_LABELS.who)?.props.accessibilityLabel).toBe(
+      `${EVENT_FORM_LABELS.who}, ${EVENT_FORM_LABELS.everyone(2)}`,
+    );
+    await pressRow(EVENT_FORM_LABELS.who);
+    await press("Officers");
+    // Naming a role narrows the event to it, as a guest list does.
+    expect(row(EVENT_FORM_LABELS.who)?.props.accessibilityLabel).toBe(
+      `${EVENT_FORM_LABELS.who}, Officers`,
+    );
+    await press(EVENT_FORM_LABELS.create);
+    expect(state.createEvent).toHaveBeenCalledTimes(1);
+    expect(state.createEvent.mock.calls[0]![0]).toMatchObject({
+      name: "Officers dinner",
+      optional_role_ids: ["r1"],
+    });
+    expect(state.toasts).toEqual([
+      { line: EVENT_FORM_LABELS.created("Officers dinner") },
+    ]);
+    expect(onCreated).toHaveBeenCalledWith("e7");
+  });
+
+  it("saves a one-time event's change to it alone, asking nothing", async () => {
+    state.target = targetOf(stored());
+    await drawEdit();
+    expect(screenText(tree!)).toContain(EVENT_FORM_LABELS.editTitle);
+    await type(EVENT_FORM_LABELS.name, "Alumni brunch");
+    await press(EVENT_FORM_LABELS.save);
+    expect(screenText(tree!)).not.toContain(EVENT_FORM_WORDS.seriesTitle);
+    expect(state.updateEvent).toHaveBeenCalledTimes(1);
+    expect(state.updateEvent.mock.calls[0]![0]).toMatchObject({
+      id: "e1",
+      body: { name: "Alumni brunch", scope: "instance" },
+    });
+    expect(onSaved).toHaveBeenCalledWith(false);
+  });
+
+  it.each([
+    ["This event", "instance"],
+    ["All upcoming events", "series"],
+  ] as const)(
+    "asks Change which events? on a repeating one, and sends %s as %s",
+    async (choice, scope) => {
+      state.target = targetOf(stored({ recurrence_rule: "WEEKLY" }));
+      await drawEdit();
+      await type(EVENT_FORM_LABELS.name, "Alumni brunch");
+      await press(EVENT_FORM_LABELS.save);
+      expect(screenText(tree!)).toContain(EVENT_FORM_WORDS.seriesTitle);
+      expect(state.updateEvent).not.toHaveBeenCalled();
+      const radio = pressables().find(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          (node.props.accessibilityLabel as string).startsWith(choice),
+      )!;
+      await act(async () => radio.props.onPress());
+      // The dialog's Save is the last Save drawn, over the header's.
+      const saves = pressables().filter(
+        (node) => node.props.accessibilityLabel === EVENT_FORM_LABELS.save,
+      );
+      await act(async () => saves.at(-1)!.props.onPress());
+      expect(state.updateEvent).toHaveBeenCalledTimes(1);
+      expect(state.updateEvent.mock.calls[0]![0].body).toMatchObject({
+        name: "Alumni brunch",
+        scope,
+      });
+    },
+  );
+});

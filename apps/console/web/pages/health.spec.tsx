@@ -1,11 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { AgentsData, HealthData, HealthLine, ShellData, UptimeData } from "../routes.js";
+import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
-import { untilWords } from "./health.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: true, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: true, agents: [], moreAgents: 0 };
 
 const line = (label: string, value: string, over: Partial<HealthLine> = {}): HealthLine => ({ symbol: "ok", word: "Current", label, value, href: null, meter: null, actions: [], ...over });
 
@@ -56,24 +55,27 @@ const UPTIME: UptimeData = {
   to: "Today",
 };
 
+const NO_METER = { state: "none", readAt: null, windows: [{ name: "5-hour", percent: null, resetsAt: null, running: false, stop: 85, needed: 0, room: 0 }, { name: "Week", percent: null, resetsAt: null, running: false, stop: 90, needed: 0, room: 0 }] } as const;
+const NO_MENU = { test: false, connect: false, reconnect: false, disconnect: false, history: false, starting: null, waiting: null };
+
 const account = (over: Partial<AgentsData["accounts"][number]>): AgentsData["accounts"][number] => ({
   label: "Frapp Devs Admin",
   person: "octo-owner",
   state: "ready",
   symbol: "ok",
   word: "Ready",
-  source: null,
+  about: "Ready",
   reason: null,
-  setup: null,
-  hour: "4 of 25",
-  hourWords: "Starts this hour",
-  resetsAt: null,
-  resetLead: "Comes back in",
-  nextTest: null,
-  waiting: null,
-  lost: null,
+  running: "3 agents",
+  model: null,
+  meter: NO_METER,
+  action: null,
+  menu: NO_MENU,
   ...over,
 });
+
+/** A reading taken now, so the page draws its resets rather than its age. */
+const READ_NOW = new Date().toISOString();
 
 const AGENTS: AgentsData = {
   accounts: [
@@ -82,13 +84,49 @@ const AGENTS: AgentsData = {
       label: "Burner Account",
       state: "out_of_usage",
       symbol: "wt",
-      word: "Out of usage until December 8 at 3:00 PM",
-      source: "Reported by an agent in Burner Account on December 8 at 10:10 AM",
-      resetsAt: new Date(Date.now() + (2 * 60 + 14) * 60_000 - 1_000).toISOString(),
-      waiting: "2 starts wait on it in the queue",
-      lost: "1 start lost to it in the last 7 days: never picked up",
+      word: "Full until December 8 at 3:00 PM · 2 paused",
+      about: "Full until December 8 at 3:00 PM · 2 paused. Reported by an agent in Burner Account on December 8 at 10:10 AM. Its agents run on Opus 5.5",
+      model: "Opus 5.5",
+      meter: {
+        state: "on",
+        readAt: READ_NOW,
+        windows: [
+          { name: "5-hour", percent: 0, resetsAt: null, running: false, stop: 85, needed: 0, room: 0 },
+          { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", running: true, stop: 90, needed: 0, room: 0 },
+        ],
+      },
+      menu: { test: true, connect: false, reconnect: true, disconnect: true, history: true, starting: "/settings/accounts", waiting: { words: "2 starts waiting in Queue", href: "/queue" } },
     }),
-    account({ label: "Shawn", person: "shawn", state: "needs_setup", symbol: "bad", word: "Needs setup", reason: "Set up starting", setup: { label: "Set up", href: "/settings/accounts/setup?label=Shawn", outside: false }, hour: "0 of 25" }),
+    account({ label: "Max", word: "Usage not connected", action: { kind: "connect" }, menu: { ...NO_MENU, test: true, starting: "/settings/accounts" } }),
+    account({
+      label: "Shawn",
+      person: "shawn",
+      state: "needs_setup",
+      symbol: "bad",
+      word: "Needs setup",
+      reason: "Set up starting",
+      action: { kind: "setup", label: "Set up", href: "/settings/accounts?setup=Shawn", outside: false },
+      running: "0 agents",
+    }),
+    account({
+      label: "Paced",
+      word: "No room for another · next room about 2:40 PM",
+      running: "5 agents",
+      meter: {
+        state: "on",
+        readAt: READ_NOW,
+        windows: [
+          { name: "5-hour", percent: 45, resetsAt: "2026-12-09T23:20:00Z", running: true, stop: 95, needed: 45, room: 5 },
+          { name: "Week", percent: 9, resetsAt: "2026-12-15T18:00:00Z", running: true, stop: 95, needed: 0, room: 0 },
+        ],
+      },
+    }),
+    account({
+      label: "Ended",
+      word: "Sign-in ended · read 3 h ago",
+      meter: { ...NO_METER, state: "stale", readAt: new Date(Date.now() - 3 * 3_600_000).toISOString(), windows: [{ name: "5-hour", percent: 40, resetsAt: null, running: true, stop: 85, needed: 0, room: 0 }, { name: "Week", percent: 72, resetsAt: null, running: true, stop: 90, needed: 0, room: 0 }] },
+      action: { kind: "reconnect" },
+    }),
   ],
 };
 
@@ -186,23 +224,129 @@ describe("Health › Uptime", () => {
 });
 
 describe("Health › Agents", () => {
-  it("shows each account's state, where it came from, its hour, its queue and its lost starts, and a countdown to its reset", async () => {
+  it("lines every row up in one grid: state, two meters with where new starts stop, starts and model, one action, ⋯", async () => {
     opened("/health/agents");
-    expect(await screen.findByText("Out of usage until December 8 at 3:00 PM")).toBeTruthy();
-    expect(screen.getByText("Reported by an agent in Burner Account on December 8 at 10:10 AM")).toBeTruthy();
-    expect(screen.getByText("Comes back in 2 hours 14 minutes")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "2 starts wait on it in the queue" }).getAttribute("href")).toBe("/queue");
-    expect(screen.getByText("1 start lost to it in the last 7 days: never picked up")).toBeTruthy();
-    expect(screen.getAllByText("4 of 25")).toHaveLength(2);
-    expect(screen.getByText("0 of 25")).toBeTruthy();
-    // Only the account with something to set up carries the button, and it lands on that setup.
-    const setUp = screen.getAllByRole("link", { name: "Set up" });
-    expect(setUp.map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts/setup?label=Shawn"]);
+    expect(await screen.findByText("Full until December 8 at 3:00 PM · 2 paused")).toBeTruthy();
+    // Where the state came from is the symbol's name and the name's hover, not a line of its own.
+    expect(screen.getByRole("img", { name: /Reported by an agent in Burner Account on December 8 at 10:10 AM/ })).toBeTruthy();
+    expect(screen.getByRole("img", { name: /^Week: 93% used, resets .*; new starts stop at 90%$/ })).toBeTruthy();
+    // A 5-hour window with no use in it says so; a reading three hours old says its age, not a reset.
+    expect(screen.getByRole("img", { name: "5-hour: 0% used, not running; new starts stop at 85%" })).toBeTruthy();
+    expect(screen.getAllByText("read 3 h ago")).toHaveLength(2);
+    expect(screen.getAllByRole("img", { name: "Week: no reading" }).length).toBe(3);
+    expect(document.querySelector(".arh .ah")?.textContent).toBe("Running");
+    expect(screen.getAllByText("3 agents")).toHaveLength(4);
+    expect(screen.getByText("5 agents")).toBeTruthy();
+    expect(screen.getByText("Opus 5.5")).toBeTruthy();
+    // Every row has the same cells, so the columns line up whatever the row's action.
+    const rows = [...document.querySelectorAll(".ar:not(.arh)")];
+    expect(rows.map((row) => row.querySelectorAll(":scope > .amw, :scope > .ah, :scope > .aa, :scope > .ak").length)).toEqual([5, 5, 5, 5, 5, 5]);
+    // One action, only where a press is needed: Set up, Show usage, Reconnect.
+    expect(screen.getAllByRole("link", { name: "Set up" }).map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts?setup=Shawn"]);
+    expect(screen.getByRole("button", { name: "Show Max's usage" }).textContent).toBe("Show usage");
+    expect(screen.getByRole("button", { name: "Reconnect Ended's usage" }).textContent).toBe("Reconnect");
+    expect(screen.queryByRole("link", { name: "Starting agents" })).toBeNull();
   });
 
-  it("writes a countdown out in hours and minutes, never shorter than a minute", () => {
-    expect(untilWords(30_000)).toBe("1 minute");
-    expect(untilWords(60 * 60_000)).toBe("1 hour");
-    expect(untilWords((2 * 60 + 14) * 60_000)).toBe("2 hours 14 minutes");
+  it("draws what running agents still need, striped after the used part, and the room left under the stop line (pacing)", async () => {
+    opened("/health/agents");
+    expect(await screen.findByText("No room for another · next room about 2:40 PM")).toBeTruthy();
+    const bar = screen.getByRole("img", { name: /^5-hour: 45% used, 45% still needed by running agents, resets .*; new starts stop at 95%$/ });
+    const needed = bar.querySelector(".amgn");
+    expect([needed?.getAttribute("x"), needed?.getAttribute("width")]).toEqual(["45", "45"]);
+    expect(needed?.getAttribute("fill")).toMatch(/^url\(#.+\)$/);
+    // The room left: from used + still needed up to the stop line.
+    const room = bar.querySelector(".amgr");
+    expect([room?.getAttribute("x"), room?.getAttribute("width")]).toEqual(["90", "5"]);
+    expect(screen.getByText("+45%")).toBeTruthy();
+    // A window the server does not pace draws no room.
+    expect(screen.getByRole("img", { name: /^5-hour: 0% used, not running/ }).querySelector(".amgr")).toBeNull();
+  });
+
+  it("keeps Test now, the usage sign-in, the history and the pages it leads to in ⋯, the pages marked as leaving", async () => {
+    opened("/health/agents");
+    fireEvent.click(await screen.findByRole("button", { name: "More for Burner Account" }));
+    const items = screen.getAllByRole("menuitem");
+    expect(items.map((item) => [item.textContent, item.querySelector(".mno") !== null])).toEqual([
+      ["Test now", false],
+      ["Usage, last 14 days", false],
+      ["Reconnect usage", false],
+      ["Disconnect usage", false],
+      ["Starting agents", true],
+      ["2 starts waiting in Queue", true],
+    ]);
+  });
+
+  it("sends Test now as the account's own test, and says it went", async () => {
+    const steps: string[] = [];
+    opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(`${form.get("step")} ${form.get("label")}`);
+      return { status: 200, body: { done: true } };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "More for Burner Account" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Test now" }));
+    expect(await screen.findByText("Test sent")).toBeTruthy();
+    expect(steps).toEqual(["test Burner Account"]);
+  });
+
+  it("draws an account's usage history from its readings", async () => {
+    const points = [
+      { at: "2026-12-09T03:43:00Z", session: 5, weekly: 20 },
+      { at: "2026-12-09T08:00:00Z", session: 60, weekly: 95 },
+    ];
+    opened("/health/agents", { "/health/agents/usage.json?label=Burner+Account&person=octo-owner": { label: "Burner Account", points, stops: { session: 85, weekly: 95 } } });
+    fireEvent.click(await screen.findByRole("button", { name: "More for Burner Account" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Usage, last 14 days" }));
+    expect(await screen.findByRole("group", { name: "Burner Account's 5-hour and weekly usage" })).toBeTruthy();
+    expect(screen.getAllByRole("img", { name: /5-hour 60, Week 95$/ })).toHaveLength(1);
+    // The kit's dialog: Esc closes it, the same as every other dialog in the console.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Burner Account's usage" })).toBeNull());
+  });
+
+  it("closes Show usage with ✕ and with Cancel, sending nothing", async () => {
+    const steps: string[] = [];
+    opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(String(form.get("step")));
+      return { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show Max's usage" }));
+    const dialog = await screen.findByRole("dialog", { name: "Show Max's usage" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Show Max's usage" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Show Max's usage" })).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(steps).toEqual(["begin", "begin"]);
+  });
+
+  it("shows an account's usage: the console's link, then the pasted code, then who signed in, then the row reads again", async () => {
+    const steps: string[] = [];
+    const asked = opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(`${form.get("step")} ${form.get("code") ?? ""}`.trim());
+      if (form.get("step") === "begin") return { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } };
+      if (form.get("step") === "finish") return { status: 200, body: { done: true, email: "max@example.com" } };
+      return undefined;
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show Max's usage" }));
+    const open = await screen.findByRole("link", { name: /Open claude\.ai/ });
+    expect(open.getAttribute("href")).toBe("https://claude.ai/oauth/authorize?code=true&state=abc");
+    expect(screen.getByText("Sign in as this Claude account so the console can read its usage.")).toBeTruthy();
+    const signIn = screen.getByRole("button", { name: "Sign in" });
+    expect((signIn as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(screen.getByRole("textbox", { name: "Code" }), { target: { value: " good-code " } });
+    expect((signIn as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(signIn);
+    // The trimmed code went to the console, and the dialog says who signed in before it closes.
+    expect(await screen.findByText("max@example.com")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Signed in" })).toBeTruthy();
+    expect(steps).toEqual(["begin", "finish good-code"]);
+    const reads = asked.filter((one) => one.includes("/health/agents.json")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Done" })).toBeNull());
+    await waitFor(() => expect(asked.filter((one) => one.includes("/health/agents.json")).length).toBeGreaterThan(reads));
   });
 });

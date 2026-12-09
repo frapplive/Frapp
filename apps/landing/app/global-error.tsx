@@ -11,9 +11,8 @@ import { useEffect } from "react";
  * landing stylesheet. Do not import landing components here — this boundary
  * catches failures in that tree.
  *
- * Signet, since the #2366 token cutover: same surface, same system. Every
- * colour here is a semantic token, so it tracks the ladder rather than
- * restating it.
+ * Drawn with the site's own classes (`app/site.css`): the prose page's
+ * heading and lead, and the main button.
  *
  * `Sentry.captureException` is a no-op when `NEXT_PUBLIC_LANDING_SENTRY_DSN`
  * is unset. The payload still goes through `beforeSend` when Sentry is live.
@@ -22,7 +21,7 @@ import { useEffect } from "react";
 const figtree = localFont({
   src: "../../../packages/theme/fonts/FigtreeVF.woff2",
   variable: "--font-figtree",
-  weight: "400 700",
+  weight: "300 900",
   display: "swap",
 });
 
@@ -39,24 +38,16 @@ export default function GlobalError({
 
   return (
     <html lang="en" className={figtree.variable}>
-      <body className="font-sans antialiased">
-        <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
-          <div className="w-full max-w-md text-center">
-            <h1 className="text-headline text-foreground">
-              This page could not load
-            </h1>
-            <p className="mt-3 text-body text-muted-foreground">
-              The page couldn&apos;t finish loading, and the error has been
-              reported. Reloading usually clears it.
-            </p>
-            <button
-              type="button"
-              onClick={() => reset()}
-              className="mt-6 inline-flex min-h-button items-center justify-center rounded-md bg-primary px-6 text-label text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              Reload
-            </button>
-          </div>
+      <body>
+        <main className="error-page">
+          <h1 className="d">This page could not load.</h1>
+          <p className="page-lead">
+            The page couldn&apos;t finish loading, and the error has been reported. Reloading usually
+            clears it.
+          </p>
+          <button type="button" className="act" onClick={() => reset()}>
+            Reload
+          </button>
         </main>
       </body>
     </html>

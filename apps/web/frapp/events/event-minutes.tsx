@@ -1,7 +1,11 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
+import type { ReactNode } from "react";
+import type {
+  EventMinutes as EventMinutesData,
+  MinutesPeople,
+} from "@repo/hooks/event-minutes";
 import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
@@ -11,7 +15,7 @@ import {
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet, type MinutesEvent } from "./minutes-not-yet";
-import { MinutesTabs } from "./minutes-tabs";
+import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
 
 const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
@@ -31,9 +35,17 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 export function EventMinutes({
   minutes,
   event,
+  people,
+  peopleWaiting,
+  onAttend,
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
+  /** The People tab's (`useMinutesPeople`), once the minutes are posted. */
+  people: MinutesPeople | null;
+  /** What People draws while the taker's roster is on its way, or failed. */
+  peopleWaiting: ReactNode;
+  onAttend: () => void;
 }) {
   const params = useSearchParams();
   if (minutes.status === "error") {
@@ -47,15 +59,19 @@ export function EventMinutes({
     );
   }
   if (minutes.status !== "posted") return <MinutesNotYet event={event} />;
-  const tab = minutesTabFromAddress(params.get(TAB_PARAM), minutes.tabs);
+  const tabs = minutesTabsShown(minutes.tabs, people);
+  const tab = minutesTabFromAddress(params.get(TAB_PARAM), tabs);
   if (!tab) return null;
   return (
     <MinutesTabs
       minutes={minutes}
+      people={people}
+      peopleWaiting={peopleWaiting}
+      onAttend={onAttend}
       tab={tab}
       onTab={(next) =>
         replaceAddress({
-          [TAB_PARAM]: minutesTabAddressValue(next, minutes.tabs),
+          [TAB_PARAM]: minutesTabAddressValue(next, tabs),
         })
       }
       onOpenPart={(part) => pushAddress({ [PART_PARAM]: part })}

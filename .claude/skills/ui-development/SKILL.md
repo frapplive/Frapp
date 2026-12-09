@@ -69,10 +69,10 @@ state, and topic teardown, see [`realtime-resilience`](../realtime-resilience/SK
 
 | Layer                | Location                                                            | Notes                                                                                                                                                                                                 |
 | -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@repo/theme`        | `packages/theme/src/`                                               | Exports `./tailwind` (shared preset), `./signet.css` (the legacy web app and the landing), `./signet` (typed tokens, what the legacy phone screens read). `src/motion.ts` is the motion scale, served through `./signet` and the preset |
+| `@repo/theme`        | `packages/theme/src/`                                               | Exports `./tailwind` (shared preset), `./signet.css` (the legacy web app), `./signet` (typed tokens, what the legacy phone screens read). `src/motion.ts` is the motion scale, served through `./signet` and the preset |
 | ShadCN primitives    | `apps/web/components/ui/`                                           | Dashboard primitives and Radix composites. There is no shared web-component package                                                                                                                   |
 | Web features / pages | `apps/web/components/`, `apps/web/app/`                             | Next.js App Router                                                                                                                                                                                    |
-| Landing              | `apps/landing/app/`                                                 | Separate Next.js app with inline Tailwind                                                                                                                                                             |
+| Landing              | `apps/landing/app/`, `apps/landing/components/`                     | Separate Next.js app on the new look's `@repo/theme/frapp.css` and its own `app/site.css`; no Tailwind utilities                                                                                    |
 | Mobile               | `apps/mobile/app/` (Expo Router screens), `apps/mobile/components/` | React Native, no Tailwind classes                                                                                                                                                                     |
 
 The table is the legacy UI and the landing. The new tree's screens, routes and tokens are in
@@ -147,11 +147,9 @@ Rules:
 
 - Extend the package, don't copy. A Signet product token (anything in `foundations.md`'s locked
   set) duplicated into an app-local file is a defect. A role only one surface may use belongs to
-  that surface, which is why the two app-local remainders are deliberate. `gold.*` lives in
-  `apps/web/tailwind.config.ts` for Ask's source markers. The landing's three marketing type roles
-  (`--text-hero`, `--text-display-lg`, `--text-lead`) are declared in `apps/landing/app/globals.css`
-  and bound in `apps/landing/tailwind.config.ts`. They sit above `foundations.md` §7's locked six
-  and are landing-only by decision, so using one on a product surface is an off-scale defect.
+  that surface, which is why the app-local remainder is deliberate: `gold.*` lives in
+  `apps/web/tailwind.config.ts` for Ask's source markers. (The landing's three marketing type roles
+  went with its move to the new look, #6138; the site's sizes are in `apps/landing/app/site.css`.)
 - `resolveChapterAccentColor` lives in `apps/web/components/settings/resolve-chapter-accent.ts`,
   beside its one caller, the Settings accent preview (#3227 moved it out of `@repo/theme`). Mobile
   has no equivalent: #2595 deleted mobile's pre-Signet-map fallback, and `useChapterBranding`
@@ -163,17 +161,16 @@ Rules:
   `text-[color:var(--foreground)]`.
 - A class that names an undefined key, step, or variant compiles to nothing, with no warning. Until
   a class family shows up in a compiled stylesheet, it isn't verified.
-- The web and landing apps are dark-only, with no theme provider and nothing setting `.dark`. Both
-  keep `darkMode: "class"` as a backstop so Tailwind's `media` default can't activate a stray
-  variant. Don't set the class, add a toggle, or write a `dark:` variant. A legacy class or a live
-  `dark:` variant on either surface is a defect.
-- Landing has its own spec and binding reference boards, so read
-  [`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md) before changing it rather than
-  restyling ad hoc. Its motion block in `apps/landing/app/globals.css` mirrors the
-  `packages/theme/src/motion.ts` scale (`apps/landing/app/page.spec.ts` pins it), so don't declare
-  a second scale.
+- The web and landing apps are dark-only, with no theme provider and nothing setting `.dark`. Web
+  keeps `darkMode: "class"` as a backstop so Tailwind's `media` default can't activate a stray
+  variant (the landing has no Tailwind config and uses no utilities). Don't set the class, add a
+  toggle, or write a `dark:` variant. A legacy class or a live `dark:` variant on either surface is
+  a defect.
+- Landing has its own spec, so read [`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md)
+  before changing it rather than restyling ad hoc. It has a wide composition at 1024 and up and a
+  phone composition below, as separate markup, and every page carries both.
 - The web dashboard is desktop-first (layouts assume `lg`+) and must still hold the 375px floor
-  (`test:floor`). The landing is mobile-first. Breakpoints are stock Tailwind.
+  (`test:floor`). Breakpoints are stock Tailwind.
 
 ## Mobile app (`apps/mobile`)
 

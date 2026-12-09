@@ -50,9 +50,7 @@ function urlsOf(fetchMock: ReturnType<typeof stubFetch>): string[] {
 
 /** The headers a fetch call sent, from its `Request` or its `init`. */
 function headersOf([input, init]: [RequestInfo | URL, RequestInit?]): Headers {
-  return input instanceof Request
-    ? input.headers
-    : new Headers(init?.headers);
+  return input instanceof Request ? input.headers : new Headers(init?.headers);
 }
 
 function client(overrides: { token?: string; chapter?: string } = {}) {
@@ -267,11 +265,11 @@ describe("first-screen batching", () => {
     await Promise.all([
       api.GET("/v1/users/me"),
       api.GET("/v1/settings"),
-      api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
+      api.GET("/v1/channels/{id}/pins", { params: { path: { id: "c-1" } } }),
     ]);
 
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/channels/c-1",
+      "/v1/channels/c-1/pins",
       "/v1/bootstrap?include=user,settings,whats_new",
     ]);
   });
@@ -551,6 +549,27 @@ describe("first-screen batching", () => {
     await api.GET("/v1/documents/any");
 
     expect(urlsOf(fetchMock).at(-1)).toBe("/v1/documents/any");
+  });
+
+  it("keeps a session's held answers through the read stamp a channel open sends (#7463)", async () => {
+    const fetchMock = stubFetch((include) =>
+      json(Object.fromEntries(include.map((section) => [section, []]))),
+    );
+    const api = client({ token: "token-stamp" });
+
+    await Promise.all([
+      api.GET("/v1/users/me/permissions"),
+      api.GET("/v1/channels"),
+    ]);
+    // The open stamps its channel read, then the nav's check asks for its
+    // companion answer: still held, so no second call.
+    await api.POST("/v1/channels/{id}/read", {
+      params: { path: { id: "c1" } },
+    } as never);
+    const before = urlsOf(fetchMock).length;
+    await api.GET("/v1/documents/any");
+
+    expect(urlsOf(fetchMock).length).toBe(before);
   });
 
   it("waits for the bootstrap as long as a read waits for its route", () => {

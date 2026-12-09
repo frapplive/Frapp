@@ -8,14 +8,12 @@ import {
   type ShapeSetName,
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS, SHELL_WORDS } from "@repo/validation";
-import { selectionHaptic } from "@/lib/haptics";
 import { chooseShape, readShape, SHAPE_IN_FORCE } from "../shape";
 import { color, size, space, text } from "../theme";
 import { Header } from "../ui/header";
-import { Group, Row } from "../ui/row";
+import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 
 /**
@@ -74,8 +72,6 @@ export function AppearanceScreen() {
     if (account === next && next === SHAPE_IN_FORCE) return;
     if (choosing.current) return;
     choosing.current = true;
-    // The tick a picker's row gives (`../ui/picker`).
-    selectionHaptic();
     void chooseShape(next, (shape) => mutateAsync({ shape }))
       .then((outcome) => {
         if (outcome === "notSaved") toast({ line: SHAPE_WORDS.notSaved });
@@ -89,25 +85,17 @@ export function AppearanceScreen() {
   return (
     <Screen header={<Header lead="back" title={SHELL_WORDS.appearance} />}>
       <SectionHeader title={SHAPE_WORDS.title} />
-      <Group>
+      <RadioGroup label={SHAPE_WORDS.title} value={picked} onChange={choose}>
         {SHAPE_SET_ORDER.map((set) => (
-          <Row
+          <RadioRow
             key={set}
+            value={set}
             lead={<ShapePreview set={set} />}
             title={SHAPE_WORDS.sets[set]}
             meta={SHAPE_WORDS.lines[set]}
-            current={set === picked}
-            trailing={
-              set === picked ? (
-                <View testID="shape-picked">
-                  <Symbol name="check" tint={color.text} />
-                </View>
-              ) : null
-            }
-            onOpen={() => choose(set)}
           />
         ))}
-      </Group>
+      </RadioGroup>
       <Text style={styles.restarts}>{SHAPE_WORDS.restarts}</Text>
     </Screen>
   );

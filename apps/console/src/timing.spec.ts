@@ -136,12 +136,12 @@ const PAGES = [
   "/inbox.json",
   "/roadmap/issues.json",
   "/issues/1",
-  "/pulls",
+  "/work.json",
   "/agents.json",
   "/health.json",
   "/health/uptime.json",
   "/health/agents.json",
-  "/health/speed.json",
+  "/health/speed.json?source=console",
   "/health/speed.json?source=api&env=staging",
   "/health/errors.json",
   "/health/deploys.json",
@@ -152,7 +152,7 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`): one count on the line's
+  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`, since replaced by Work's count, #7420): one count on the line's
   // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
   // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
   // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
@@ -164,7 +164,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
-  "/pulls": 26,
+  // Work's read (#7420), with no sidebar: the running starts and the line, the reader's cards, the open pull requests with
+  // their fix views and presses, today's merges and the titles of what rows wait on.
+  // Measured 15.
+  "/work.json": 15,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,
@@ -176,14 +179,20 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // draws no sidebar. Measured, a JSON read's first load: Overview reads the session, the round trip, the sessions, the
   // backups, the accounts, the uptime, the keys, the speed reads and the copied incidents (some kept from the pages
   // above); Uptime the session and its one query; Agents the session, the accounts, the line and `accountFacts`' one query.
-  "/health.json": 8,
+  // Two more for Overview's account lines (#7467 step 3): `accountFacts`' meter read and its models read, the same reads
+  // as Agents, kept under "meters" so a second load reads neither.
+  "/health.json": 10,
   "/health/uptime.json": 2,
-  "/health/agents.json": 4,
+  // Two more (#7467 step 3): `accountFacts`' models read (#7129) and the running starts, for each row's paused count.
+  // Four more with pacing (#7467): the room each row says (pacing.ts `readPacing`: the fresh readings with the setting,
+  // the running starts with when each was taken, and the 7 days of history its figures are learned from, two reads kept
+  // for 10 minutes). The tab's answer is kept per person until something changes.
+  "/health/agents.json": 10,
   // Speed, Errors and Deploys became React reads too (#7184), with no sidebar. Measured, a first load: the console's own
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
   // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory.
-  "/health/speed.json": 1,
+  "/health/speed.json?source=console": 1,
   "/health/speed.json?source=api&env=staging": 4,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
@@ -533,7 +542,8 @@ describe("what #6947 changed", () => {
       keptMs: 60_000,
       live,
     });
-    const queries = async () => timingOf(await browser.get("/settings")).queries;
+    // The sidebar's own read (/shell.json), which every page's sidebar is, React's and the server's alike, kept by one rule.
+    const queries = async () => timingOf(await browser.get("/shell.json")).queries;
     // The first load warms what is kept a while besides; a change then drops the sidebar for the load measured.
     await queries();
     announce(live, ["agents"]);
@@ -543,8 +553,10 @@ describe("what #6947 changed", () => {
     // A change to anything the sidebar shows drops it, so the page that fetches itself again shows it.
     announce(live, ["agents"]);
     expect(await queries()).toBe(first);
-    // A change it does not show keeps it.
+    // A change it does not show keeps it: the playbook's, and the call log's, which is announced as often as once a second (#7403).
     announce(live, ["playbook"]);
+    expect(await queries()).toBe(kept);
+    announce(live, ["calls"]);
     expect(await queries()).toBe(kept);
   });
 
@@ -612,9 +624,9 @@ describe("what #6947 changed", () => {
     // The pages a signed-in person loaded are in its bars, their JSON reads too (#7184); a stranger's are not.
     await fetch(running.origin + "/strangers-words");
     const again = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
-    expect(again.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
-    expect(again.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
-    expect(again.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
+    expect(again.routes.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
+    expect(again.routes.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
+    expect(again.routes.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
   });
 
   it("carries the event loop's delay above Speed's bars, sampled round trip or not", async () => {
@@ -623,7 +635,7 @@ describe("what #6947 changed", () => {
     running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const speed = (await (await browser.get("/health/speed.json")).json()) as SpeedData;
+    const speed = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
     expect(speed.stats).toContainEqual({ label: "Event loop delay", value: "2.5 ms at worst for 99%" });
   });
 

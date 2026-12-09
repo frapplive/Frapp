@@ -84,7 +84,12 @@ export function PlusSheet({
         ? SHELL_PATHS.search
         : key === "message"
           ? SHELL_PATHS.newMessage
-          : `${SHELL_PATHS.newThing}?action=${key}`,
+          : // Calendar's own forms (3A9, #7008), as web's New opens them.
+            key === "newEvent"
+            ? SHELL_PATHS.eventNew
+            : key === "newTask"
+              ? SHELL_PATHS.taskNew
+              : `${SHELL_PATHS.newThing}?action=${key}`,
     );
 
   return (

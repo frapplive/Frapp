@@ -12,7 +12,7 @@ import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { DEPLOYS_READ, errorsRead, speedRead, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedData, type SwitchChoice } from "../routes.js";
+import { DEPLOYS_READ, errorsRead, speedRead, type DeploysData, type ErrorFiled, type ErrorsData, type SpeedBars, type SpeedData, type SwitchChoice } from "../routes.js";
 import { Header, useTitle } from "./health.js";
 
 /**
@@ -35,7 +35,23 @@ function Switch({ label, choices }: { label: string; choices: readonly SwitchCho
 
 const SERIES = "Median ms";
 
-/** Health › Speed: a source switch, one bar per page or route against the goal, and the median over time. */
+/** One chart of bars under its heading, with what it times said under the heading. */
+function BarsSection({ chart, goal, goalLabel, empty }: { chart: SpeedBars; goal: number; goalLabel: string; empty?: string | null }) {
+  if (!chart.bars.length && !empty) return null;
+  return (
+    <section className="st" aria-label={chart.title}>
+      <h2 className="sec">{chart.title}</h2>
+      {chart.note ? <p className="note">{chart.note}</p> : null}
+      {empty ? <p className="note">{empty}</p> : null}
+      <Bars title={chart.title} bars={chart.bars} goal={goal} goalLabel={goalLabel} legend={chart.legend} />
+    </section>
+  );
+}
+
+/**
+ * Health › Speed: a source switch; for the app's sources, first what members wait for, then one bar per route with
+ * its slowest 5% behind it, against the goal; then the median over time.
+ */
 export function SpeedPage() {
   useTitle("Speed");
   const [search] = useSearchParams();
@@ -67,11 +83,19 @@ export function SpeedPage() {
                 <LinkButton to={data.emptyAction.href}>{data.emptyAction.label}</LinkButton>
               </p>
             ) : null}
-            <Bars title="Median time, slowest first" bars={data.bars} goal={data.goalMs} goalLabel={data.goal} />
+            {/* The members' own why, unless the source's above already said it (a Sentry key not stored says both). */}
+            {data.members ? <BarsSection chart={data.members} goal={data.goalMs} goalLabel={data.goal} empty={data.members.empty === data.empty ? null : data.members.empty} /> : null}
+            {data.members ? (
+              <BarsSection chart={data.routes} goal={data.goalMs} goalLabel={data.goal} />
+            ) : (
+              <Bars title={data.routes.title} bars={data.routes.bars} goal={data.goalMs} goalLabel={data.goal} />
+            )}
             {/* A line needs two points to be a line. */}
+            {data.line.points.length < 2 && data.line.note ? <p className="note">{data.line.note}</p> : null}
             {data.line.points.length > 1 ? (
               <section className="st" aria-label={data.line.title}>
                 <h2 className="sec">{data.line.title}</h2>
+                {data.line.note ? <p className="note">{data.line.note}</p> : null}
                 <Chart
                   title={data.line.title}
                   kind="line"

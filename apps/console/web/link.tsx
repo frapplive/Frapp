@@ -26,6 +26,8 @@ interface LinkProps {
   title?: string;
   id?: string | undefined;
   "aria-label"?: string;
+  /** What the app's history entry carries (a dialog's depth, web/kit/dialog-history.ts). Only on a link that navigates in the app. */
+  state?: unknown;
 }
 
 /**
@@ -34,7 +36,7 @@ interface LinkProps {
  * moved yet is a plain link, so the server answers it as before. A link that
  * leaves the console opens a new tab and carries the symbol that says so.
  */
-export function Link({ to, children, current, ...rest }: LinkProps) {
+export function Link({ to, children, current, state, ...rest }: LinkProps) {
   const client = useQueryClient();
   const kind = kindOf(to);
   const marks = { ...rest, ...(current ? { "aria-current": "page" as const } : {}) };
@@ -59,7 +61,7 @@ export function Link({ to, children, current, ...rest }: LinkProps) {
     if (route) void client.prefetchQuery(queryOf(route.read(url.searchParams, url.pathname)));
   };
   return (
-    <RouterLink to={to} onMouseEnter={ahead} onFocus={ahead} {...marks}>
+    <RouterLink to={to} state={state} onMouseEnter={ahead} onFocus={ahead} {...marks}>
       {children}
     </RouterLink>
   );

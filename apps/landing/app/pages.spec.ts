@@ -1,0 +1,223 @@
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import type { Metadata } from "next";
+import {
+  FOUNDING_CHAPTER_COUNT,
+  RELEASE_NOTES,
+  formatReleaseNoteDate,
+  releaseNoteArea,
+  releaseNoteGroups,
+} from "@repo/validation";
+import { NAV_GLYPHS } from "@repo/theme/nav-glyphs";
+import { describe, expect, it } from "vitest";
+import { ReleaseNoteChangeCard } from "../components/changelog/release-note-change-card";
+import { COMPARE_PAGES } from "../components/compare/compare-page";
+import { FEATURES, ROUTES } from "../lib/site";
+import AboutPage, { metadata as aboutMetadata } from "./about/page";
+import AppsPage, { metadata as appsMetadata } from "./apps/page";
+import AskPage, { metadata as askMetadata } from "./ask/page";
+import ChangelogPage, { metadata as changelogMetadata } from "./changelog/page";
+import ChaptersPage, { metadata as chaptersMetadata } from "./chapters/page";
+import ChatPage, { metadata as chatMetadata } from "./chat/page";
+import CompareDiscordPage, { metadata as discordMetadata } from "./compare/discord/page";
+import CompareGroupMePage, { metadata as groupmeMetadata } from "./compare/groupme/page";
+import DocumentsPage, { metadata as documentsMetadata } from "./documents/page";
+import EventsPage, { metadata as eventsMetadata } from "./events/page";
+import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
+import JoinedPage, { metadata as joinedMetadata } from "./joined/page";
+import MinutesPage, { metadata as minutesMetadata } from "./minutes/page";
+import NotFound, { metadata as notFoundMetadata } from "./not-found";
+import Home from "./page";
+import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
+import sitemap from "./sitemap";
+import SupportPage, { metadata as supportMetadata } from "./support/page";
+import TasksPage, { metadata as tasksMetadata } from "./tasks/page";
+import TermsPage, { metadata as termsMetadata } from "./terms/page";
+
+/**
+ * Every page of the site (#6138), rendered to markup and read as a visitor
+ * gets it, so a page that stops drawing a section or a rule fails here.
+ */
+const render = (page: () => React.ReactNode) => renderToStaticMarkup(createElement(page));
+
+/** The HTML entities React escapes, back to the characters a visitor reads. */
+const text = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&#x27;|&#39;/g, "'")
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, "&")
+    .replace(/\s+/g, " ");
+
+/** Every string a route's `<head>` carries: title, description, OG, Twitter. */
+function headStrings(value: unknown): string[] {
+  if (typeof value === "string") return [value];
+  if (Array.isArray(value)) return value.flatMap(headStrings);
+  if (value && typeof value === "object") return Object.values(value).flatMap(headStrings);
+  return [];
+}
+
+const main = (html: string) => html.slice(html.indexOf("<main"), html.indexOf("</main>"));
+
+const PAGES: [string, string, Metadata | null][] = [
+  ["/", render(Home), null],
+  ["/chat", render(ChatPage), chatMetadata],
+  ["/events", render(EventsPage), eventsMetadata],
+  ["/tasks", render(TasksPage), tasksMetadata],
+  ["/minutes", render(MinutesPage), minutesMetadata],
+  ["/documents", render(DocumentsPage), documentsMetadata],
+  ["/ask", render(AskPage), askMetadata],
+  ["/chapters", render(ChaptersPage), chaptersMetadata],
+  ["/apps", render(AppsPage), appsMetadata],
+  ["/about", render(AboutPage), aboutMetadata],
+  ["/compare/groupme", render(CompareGroupMePage), groupmeMetadata],
+  ["/compare/discord", render(CompareDiscordPage), discordMetadata],
+  ["/joined", render(JoinedPage), joinedMetadata],
+  ["/changelog", render(ChangelogPage), changelogMetadata],
+  ["/terms", render(TermsPage), termsMetadata],
+  ["/privacy", render(PrivacyPage), privacyMetadata],
+  ["/ferpa", render(FerpaPage), ferpaMetadata],
+  ["/support", render(SupportPage), supportMetadata],
+  ["(not found)", render(NotFound), notFoundMetadata],
+];
+
+/**
+ * The pages whose scenes draw the app: everything but the legal, support and
+ * error pages, and What's new, which quotes the release notes.
+ */
+const NOT_SCENES = new Set(["/terms", "/privacy", "/ferpa", "/support", "(not found)", "/changelog"]);
+const SCENE_PAGES = PAGES.filter(([route]) => !NOT_SCENES.has(route));
+
+const page = (route: string) => PAGES.find(([r]) => r === route)![1];
+
+describe("every page", () => {
+  it.each(PAGES)("%s draws the site's chrome: skip link, nav, one main, footer", (_route, html) => {
+    expect(html).toContain('href="#content"');
+    expect(html.match(/<main id="content"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Site"');
+    expect(html).toContain("<footer");
+    for (const f of FEATURES) expect(html).toContain(`href="${f.href}"`);
+  });
+
+  // `/joined` draws its heading once the browser says whether it holds a
+  // sign-up, so its server markup has none.
+  // Home draws its hero twice, once per composition, and CSS shows one
+  // (`display: none` takes the other out of the accessibility tree too).
+  it.each(PAGES.filter(([r]) => r !== "/joined"))("%s has one h1 per composition", (route, html) => {
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(route === "/" ? 2 : 1);
+  });
+
+  it.each(PAGES)("%s keeps the copy rules: no em dash, no old name, no Greek letters", (_route, html) => {
+    // Raw markup too, so attribute text (aria-label, alt, title) is covered.
+    expect(html).not.toContain("—");
+    expect(text(html)).not.toMatch(/signet/i);
+    expect(text(html)).not.toMatch(/[Ͱ-Ͽ]/);
+  });
+
+  it.each(PAGES.filter(([, , m]) => m))("%s carries no em dash in its <head>", (_route, _html, metadata) => {
+    const strings = headStrings(metadata);
+    expect(strings.length).toBeGreaterThan(0);
+    for (const value of strings) expect(value).not.toContain("—");
+  });
+
+  it("states the founding offer with the shared count", () => {
+    expect(text(page("/"))).toContain(
+      `The first ${FOUNDING_CHAPTER_COUNT} chapters on Frapp get their first semester free.`,
+    );
+    expect(text(page("/chapters"))).toContain(
+      `The first ${FOUNDING_CHAPTER_COUNT} chapters on Frapp get their first semester free.`,
+    );
+  });
+
+  // `spec/ui/landing/README.md` § What the frames may draw: only what the app
+  // does. There is no RSVP (events have required attendance and check-in),
+  // and dues are off for the beta, so nothing offers to pay them (a question
+  // about dues answered from the budget is fine).
+  it.each(SCENE_PAGES)("%s draws nothing the app does not do", (_route, html) => {
+    expect(text(html)).not.toMatch(/\bRSVP/i);
+    expect(text(html)).not.toMatch(/\bpay (your )?dues\b/i);
+  });
+
+  it("names the referral offer on the Chapters page only (Paul, 2026-12-02)", () => {
+    for (const [route, html] of PAGES) {
+      if (route === "/chapters") expect(text(html)).toContain("Refer a chapter");
+      else expect(text(main(html)), route).not.toContain("Refer a chapter");
+    }
+  });
+});
+
+describe("/apps", () => {
+  it("names every platform and has no download button until the stores open", () => {
+    const html = page("/apps");
+    for (const p of ["iPhone", "Android", "Mac", "Windows", "Web"]) expect(text(main(html))).toContain(p);
+    expect(html).not.toMatch(/apps\.apple\.com|play\.google\.com|\.dmg|\.exe/);
+    expect(text(main(html))).not.toMatch(/download/i);
+  });
+});
+
+describe("compare pages", () => {
+  it.each(Object.entries(COMPARE_PAGES))("%s draws ticks only, one row each, no desktop row", (_key, p) => {
+    const html = page(_key === "groupme" ? ROUTES.compareGroupMe : ROUTES.compareDiscord);
+    const body = html.slice(html.indexOf("<tbody"), html.indexOf("</tbody>"));
+    expect(body.match(/<tr/g)).toHaveLength(p.rows.length);
+    // GroupMe has Mac and Windows apps; no row may say otherwise.
+    expect(text(body)).not.toMatch(/desktop|mac|windows/i);
+    for (const row of p.rows) expect(text(body)).toContain(row.label);
+  });
+});
+
+describe("/joined", () => {
+  it("is kept out of search and out of the sitemap", () => {
+    expect(joinedMetadata.robots).toMatchObject({ index: false });
+    expect(sitemap().map((e) => e.url)).not.toContain("https://frapp.live/joined");
+  });
+});
+
+describe("/changelog", () => {
+  const changelog = page("/changelog");
+
+  it("shows every entry and every line of the app's What's new", () => {
+    const shown = text(changelog);
+    expect(RELEASE_NOTES.length).toBeGreaterThan(0);
+    for (const note of RELEASE_NOTES) {
+      expect(shown).toContain(formatReleaseNoteDate(note.date));
+      expect(changelog).toContain(`dateTime="${note.date}"`);
+      expect(shown).toContain(note.title);
+      for (const group of releaseNoteGroups(note)) {
+        if (group.label) expect(shown).toContain(group.label);
+        for (const change of group.lines) expect(shown).toContain(change);
+      }
+    }
+  });
+
+  it("draws each line as a card led by its area, as the apps' What's new does (#6278)", () => {
+    const lines = RELEASE_NOTES.flatMap((note) => releaseNoteGroups(note).flatMap((group) => group.lines));
+    const cards = main(changelog).match(/<li class="note-card">/g) ?? [];
+    expect(cards).toHaveLength(lines.length);
+    for (const line of lines) {
+      const html = renderToStaticMarkup(createElement(ReleaseNoteChangeCard, { line }));
+      const { area, label } = releaseNoteArea(line);
+      expect(html).toContain(`d="${NAV_GLYPHS[area].back}"`);
+      expect(html).toContain(`d="${NAV_GLYPHS[area].front}"`);
+      expect(text(html)).toContain(`${label} ${line}`);
+    }
+  });
+});
+
+describe("/about", () => {
+  it("asks for feedback and points at Support from its own body (#3869)", () => {
+    const body = main(page("/about"));
+    expect(body).toContain('href="mailto:team@frapp.live?subject=Feedback%20on%20Frapp"');
+    expect(body).toMatch(/href="\/support"[^>]*>Get support</);
+  });
+});
+
+describe("the sitemap", () => {
+  it("lists every page a visitor can land on", () => {
+    const urls = sitemap().map((e) => e.url);
+    for (const [route] of PAGES) {
+      if (route === "/joined" || route === "(not found)") continue;
+      expect(urls).toContain(route === "/" ? "https://frapp.live/" : `https://frapp.live${route}`);
+    }
+  });
+});

@@ -215,6 +215,8 @@ describe("the phone shell's table of where things open", () => {
         PLACE_PATHS.calendar,
         PLACE_PATHS.resources,
         PLACE_PATHS.recruitment,
+        SHELL_PATHS.resourceUpload,
+        SHELL_PATHS.resourceAccess,
       ].sort(),
     );
   });
@@ -427,7 +429,7 @@ describe("the phone's shell", () => {
       expect(labels("button")).not.toContain(PLUS_SHEET_WORDS.ask);
     });
 
-    it("opens Search from its tile, and a placeholder named for any other", async () => {
+    it("opens Search from its tile, and New event its form (#7008)", async () => {
       await bar();
       await press("New");
       await press("Search");
@@ -440,9 +442,7 @@ describe("the phone's shell", () => {
       await bar();
       await press("New");
       await press("New event");
-      expect(vi.mocked(router.push).mock.calls).toEqual([
-        ["/x/new?action=newEvent"],
-      ]);
+      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/event-new"]]);
     });
 
     it("opens New message from its Message tile (#6989)", async () => {

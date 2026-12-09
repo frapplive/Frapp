@@ -6,13 +6,16 @@ import {
   attendanceOnCalendarOnly,
   attendanceToWire,
   emptyAttendanceDraft,
+  isEmptyEventPatch,
   EVENT_DESCRIPTION_MAX_LENGTH,
   EVENT_LOCATION_MAX_LENGTH,
   EVENT_NAME_MAX_LENGTH,
   eventDatesProblem,
   eventDayNumber,
+  eventEditPatch,
   eventIsDated,
   eventLastDay,
+  eventLimitsAudience,
   eventRequiresAnyone,
   eventTakesAttendance,
   eventTiming,
@@ -20,19 +23,27 @@ import {
   othersInvitedForCreate,
   peopleForCreate,
   repeatDraftFromRule,
+  repeatEditSeriesOf,
   repeatRuleForEdit,
   repeatRuleOf,
   repeatSummary,
+  saveConflictFor,
+  saveScopeFor,
+  SERIES_SCOPE_COPY,
   tooLongRefusal,
   withEveryone,
   type EventAttendanceDraft,
   type EventAttendanceStatus,
+  type EventEditPatch,
+  type EventEditScope,
   type EventEditStored,
+  type EventEditTarget,
   type EventEditValues,
   type EventTiming,
   type RepeatDraft,
   type RepeatEditSeries,
   type RepeatRuleResult,
+  type SeriesEventFields,
 } from "@repo/validation";
 import { localDateTimeToIso } from "./dispatch";
 import {
@@ -505,7 +516,7 @@ export type EventFormCheck<T> =
   | { ok: true; value: T }
   | { ok: false; field: EventFormField; problem: string };
 
-interface CheckOptions {
+export interface EventFormCheckOptions {
   now: Date;
   /** Holds `events:update` (#3709): may require people and give points. */
   setsRequirements: boolean;
@@ -541,7 +552,7 @@ function timesOf(
 /** The checks a create and an edit share, in the board's order. */
 function checkShared(
   draft: EventFormDraft,
-  { setsRequirements }: CheckOptions,
+  { setsRequirements }: EventFormCheckOptions,
   repeatOf: (start: Date) => RepeatRuleResult,
 ): EventFormCheck<{
   name: string;
@@ -618,7 +629,7 @@ function checkShared(
  */
 export function checkEventForm(
   draft: EventFormDraft,
-  options: CheckOptions,
+  options: EventFormCheckOptions,
 ): EventFormCheck<EventFormBody> {
   const checked = checkShared(draft, options, (start) =>
     repeatRuleOf(draft.repeat, start),
@@ -684,7 +695,7 @@ export function checkEventForm(
  */
 export function eventFormEditValues(
   draft: EventFormDraft,
-  options: CheckOptions & { series: RepeatEditSeries },
+  options: EventFormCheckOptions & { series: RepeatEditSeries },
 ): EventFormCheck<EventEditValues> {
   const checked = checkShared(draft, options, () =>
     repeatRuleForEdit(draft.repeat, options.series),
@@ -724,4 +735,163 @@ export function eventFormSeriesLine(draft: EventFormDraft): string {
   if (!start || draft.repeat.preset === "NONE") return `${name} repeats.`;
   const summary = repeatSummary(draft.repeat, new Date(start));
   return `${name} repeats ${summary.charAt(0).toLowerCase()}${summary.slice(1)}.`;
+}
+
+/** What saving Edit does, decided before anything is sent. */
+export type EventFormSave =
+  | { kind: "refused"; field: EventFormField; problem: string }
+  /** Nothing changed: the form closes and nobody is told. */
+  | { kind: "unchanged" }
+  /** One save can't carry it (`saveConflictFor`): said under When. */
+  | { kind: "conflict"; problem: string }
+  /**
+   * What to send. `ask` puts "Change which events?" first, whose two
+   * choices are the server's `instance` and `series`.
+   */
+  | { kind: "save"; scope: EventEditScope | "ask"; patch: EventEditPatch };
+
+/**
+ * Edit's save (R15Calendar): the draft's values as only what changed
+ * (`eventEditPatch`), then whether it goes to this event, to every upcoming
+ * one, or asks (`saveScopeFor`). Web's pane and the phone's screen both
+ * call it, then send `saveRequestFor(target, patch, scope)`.
+ */
+export function eventFormSave(
+  target: EventEditTarget<SeriesEventFields & EventEditStored>,
+  draft: EventFormDraft,
+  options: EventFormCheckOptions,
+): EventFormSave {
+  const start = draft.allDay
+    ? null
+    : draft.startTime
+      ? localDateTimeToIso(draft.date, draft.startTime)
+      : null;
+  const series = repeatEditSeriesOf(
+    target,
+    start ? new Date(start) : new Date(target.event.start_time),
+    options.now,
+  );
+  const values = eventFormEditValues(draft, { ...options, series });
+  if (!values.ok) return { kind: "refused", ...values };
+  const patch = eventEditPatch(target.event, target.seriesRule, values.value);
+  if (isEmptyEventPatch(patch)) return { kind: "unchanged" };
+  const conflict = saveConflictFor(target, patch);
+  if (conflict) return { kind: "conflict", problem: conflict };
+  return { kind: "save", scope: saveScopeFor(target, patch, options.now), patch };
+}
+
+/**
+ * Whether a new event made from a conversation can post its card there:
+ * `card`, or why it is made without one. One that keeps anyone out can't be
+ * broadcast (`keptOut`), and a card is a snapshot of start and end times,
+ * which an all-day or calendar-only event would misstate (`notPostable`);
+ * the API refuses a card for either, so none is asked for (as today's
+ * forms do).
+ */
+export function eventFormCardFor(
+  body: EventFormBody,
+): "card" | "keptOut" | "notPostable" {
+  if (eventLimitsAudience(body)) return "keptOut";
+  if (body.timing !== undefined || body.calendar_only === true) {
+    return "notPostable";
+  }
+  return "card";
+}
+
+/** What New event says once an event made from chat has no card there. */
+export function eventFormNoCardLine(
+  name: string,
+  why: "keptOut" | "notPostable",
+): string {
+  return why === "keptOut"
+    ? `${name} is on the calendar. It isn't posted in chat because it's only for some people.`
+    : `${name} is on the calendar. All-day and calendar-only events aren't posted in chat.`;
+}
+
+/**
+ * The words New event and Edit show, in R15Calendar's order, so web's pane
+ * and the phone's screen read alike.
+ */
+export const EVENT_FORM_LABELS = {
+  newTitle: "New event",
+  editTitle: "Edit event",
+  create: "Create",
+  save: "Save",
+  name: "Event name",
+  types: "Event type",
+  when: "When",
+  starts: "Starts",
+  ends: "Ends",
+  day: "Day",
+  lastDay: "Last day",
+  to: "to",
+  allDay: "All day",
+  repeats: "Repeats",
+  where: "Where",
+  wherePlaceholder: "Add a place",
+  who: "Who",
+  everyone: (count: number | null) =>
+    count === null ? "Everyone" : `Everyone ${count}`,
+  addWho: "Add people or roles",
+  addEveryone: "Add everyone",
+  removeWho: (name: string) => `Remove ${name}`,
+  calendarOnlyWho: "Everyone sees it on the calendar",
+  required: "Required",
+  points: "Points for coming",
+  details: "Details",
+  detailsPlaceholder: "Add details",
+  none: "None",
+  moreOptions: "More options",
+  fewerOptions: "Fewer options",
+  tentative: "Might not happen",
+  calendarOnly: "Show on the calendar only",
+  findTime: "Find a time instead",
+  /** Said once an edit lands. */
+  saved: "Saved",
+  created: (name: string) => `${name} is on the calendar`,
+  cantOpen: "Couldn't open this event",
+  opening: "Opening the event",
+  seriesRefused: SERIES_SCOPE_COPY.seriesRefused,
+  cantSave: "That change can't be saved. Check the times and try something else.",
+} as const;
+
+/**
+ * What a link hands New event as it opens it (a posted meeting's Coming up
+ * date's Add to Calendar, #7280): its name, which no address carries. The
+ * day rides in the address (`?new=1&day=`). Read, not taken, so a render
+ * twice over reads it twice; the next hand-off replaces it, and the form
+ * lets it go once it posts or closes.
+ */
+let handedPrefill: { name: string; date: string } | null = null;
+
+export function handEventFormPrefill(prefill: { name: string; date: string } | null): void {
+  handedPrefill = prefill;
+}
+
+/** The handed name, when it was handed for this day. */
+export function handedEventFormName(date: string | null): string | undefined {
+  return handedPrefill && handedPrefill.date === date
+    ? handedPrefill.name
+    : undefined;
+}
+
+/** Why Create can't be pressed yet, or `null`: a name first, then a time. */
+export function eventFormUnmet(draft: EventFormDraft): string | null {
+  if (eventFormReady(draft)) return null;
+  return draft.name.trim() ? EVENT_FORM_WORDS.needsTime : EVENT_FORM_WORDS.needsName;
+}
+
+/**
+ * Where a form opened from Calendar keeps its draft (`useCreateDraft`'s
+ * conversation key): one per chapter, so switching chapters on the phone,
+ * which keeps the app's memory, never opens one chapter's roles and people
+ * in another's form. Add to Calendar's prefill for a day keeps its own, so a
+ * kept blank New event never hides the day and name it hands over.
+ */
+export function calendarFormKey(
+  chapterId: string | null | undefined,
+  addedFor?: string | null,
+): string {
+  const base = `calendar:${chapterId ?? ""}`;
+  return addedFor ? `${base}:add:${addedFor}` : base;
 }

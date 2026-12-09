@@ -42,6 +42,7 @@ import {
   TASK_FOLLOWER_COPY,
   taskGroupLabel,
   taskNeedsSignOff,
+  taskSeriesLive,
   taskSignedOffAutomatically,
   type CantAskForMoreTime,
   type FrappLink,
@@ -977,5 +978,34 @@ export function taskBarLayout({
       askRound,
       moreShown,
     ].filter(Boolean).length,
+  };
+}
+
+/**
+ * A task as the new app's Edit compares against (`TaskFormStored` in
+ * `@repo/chat-core/task-form`, #7008): its stored day and time, and the
+ * series' rule only on a copy of a series that still makes copies.
+ */
+export function taskFormStoredOfRow(row: TaskRowModel): {
+  title: string;
+  description: string | null;
+  assignee_id: string | null;
+  due_date: string | null;
+  due_at: string | null;
+  point_reward: number | null;
+  proof_kind: TaskProofKind;
+  recurrence_rule: string | null;
+} {
+  return {
+    title: row.title,
+    description: row.description,
+    assignee_id: row.assigneeId,
+    due_date: row.dueDay,
+    due_at: row.dueAt,
+    point_reward: row.pointReward,
+    proof_kind: row.proofKind,
+    recurrence_rule: taskSeriesLive(row.series)
+      ? (row.series?.recurrence_rule ?? null)
+      : null,
   };
 }

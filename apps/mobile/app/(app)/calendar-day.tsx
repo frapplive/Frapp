@@ -29,6 +29,8 @@ import { useNewEventAt } from "@/lib/events/use-new-event-at";
 import { useEventMenu } from "@/lib/events/use-event-menu";
 import { useCalendarTaskMenu } from "@/lib/tasks/use-task-menu";
 import { parseCalendarDayParam } from "@/lib/events/calendar-day";
+import { arrivedByLink, calendarDayHandoff } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
 import { selectAllEventRows } from "@/lib/events/select";
 
 /**
@@ -43,7 +45,23 @@ import { selectAllEventRows } from "@/lib/events/select";
  * A member who can create events taps an hour that isn't over to open New
  * event starting then (`calendarHourStart`), as before.
  */
-export default function CalendarDayScreen() {
+export default function CalendarDayRoute() {
+  // A day's link from outside the app (web's `/events?day=`) opens the new
+  // Calendar on that day for an account whose preview switch answers on
+  // (3A10, #7009; `lib/links/link-handoff.ts`). Today's Events heading
+  // never carries the mark.
+  const params = useLocalSearchParams<{
+    day?: string | string[];
+    from?: string | string[];
+  }>();
+  const held = useLinkHandoff(
+    calendarDayHandoff(params.day),
+    arrivedByLink(params.from),
+  );
+  return held ? null : <CalendarDayScreen />;
+}
+
+function CalendarDayScreen() {
   const params = useLocalSearchParams<{ day?: string | string[] }>();
   const router = useRouter();
   const chapterId = useActiveChapterId();

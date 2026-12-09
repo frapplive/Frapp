@@ -8,7 +8,7 @@
  */
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell, WebContentsView, type WebContents } from "electron";
 import path from "node:path";
-import { resolveAppOrigin } from "../shared/app-url";
+import { launchUrl, resolveAppOrigin, retryUrl } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
 import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
@@ -252,14 +252,14 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
     view.webContents
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(appOrigin, variant.appName))}`)
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(retryUrl(url, appOrigin, code), variant.appName))}`)
       .catch(ignoreLoadFailure);
   });
 
   win
     .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(titleStripHtml(variant.appName, process.platform))}`)
     .catch(ignoreLoadFailure);
-  view.webContents.loadURL(appOrigin).catch(ignoreLoadFailure);
+  view.webContents.loadURL(launchUrl(appOrigin)).catch(ignoreLoadFailure);
   return win;
 }
 

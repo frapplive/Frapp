@@ -5,7 +5,9 @@ import { useEffect, useState } from "react";
 import { Pencil } from "lucide-react";
 import {
   useEventMinutes,
+  useMinutesPeople,
   type EventMinutes as EventMinutesData,
+  type MinutesPeople,
 } from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
@@ -43,14 +45,9 @@ const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
 /** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
-/**
- * Today's editor (`?event=<id>&edit=1`), which stays on today's page until
- * 3A9. A full load: it is the other app's page.
- */
-function openEditor(eventId: string) {
-  window.location.assign(
-    `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`,
-  );
+/** Edit, the new form over the event's place (`&edit=1`, 3A9, #7008). */
+function editorPath(eventId: string): string {
+  return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
 }
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
@@ -66,17 +63,23 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * Take attendance (3A7, #7006) is the live card's one white button, and
  * Edit attendance the past card's, for whoever takes it; both open
  * `?attend=1` over this page (`take-attendance.tsx`). Posted minutes add
- * their tabs under the head (`event-minutes.tsx`, #7280), then the agenda
+ * their tabs under the head (`event-minutes.tsx`, #7280), whose People tab
+ * then holds who came and Edit attendance in place of the past card and
+ * the page's own People (3B3, #7286), then the agenda
  * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
  * edit them (R15: the event's Edit stays the event's), which opens the
- * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens today's
- * editor (`?edit=1` stays on today's page) until 3A9 builds the new form.
+ * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
+ * event's form (`&edit=1`, 3A9, #7008).
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
   const params = useSearchParams();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
+  const minutesPeople = useMinutesPeople(
+    page,
+    minutes.status === "posted" ? minutes.meeting : null,
+  );
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [asking, setAsking] = useState(false);
@@ -109,7 +112,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         }}
         action={
           page.status === "ready" && page.canEdit ? (
-            <Button unmet={hold.hold} onClick={() => openEditor(eventId)}>
+            <Button unmet={hold.hold} onClick={() => router.push(editorPath(eventId))}>
               {EVENT_PAGE_WORDS.edit}
             </Button>
           ) : undefined
@@ -133,6 +136,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         <EventPageBody
           page={page}
           minutes={minutes}
+          minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
           onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
         />
@@ -153,11 +157,13 @@ export function EventPage({ eventId }: { eventId: string }) {
 function EventPageBody({
   page,
   minutes,
+  minutesPeople,
   onAsk,
   onAttend,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
   onAsk: () => void;
   onAttend: () => void;
 }) {
@@ -175,7 +181,12 @@ function EventPageBody({
           onRetry={page.retry}
         />
       );
-    default:
+    default: {
+      // Posted minutes hold who came in their People tab, Edit attendance
+      // with it, so the page doesn't say it twice (3B3). A chapter that
+      // shows readers no attendance has no People tab, and keeps the page's.
+      const peopleInTab = minutes.status === "posted" && minutesPeople !== null;
+      const editInTab = peopleInTab && minutesPeople?.status === "ready";
       return (
         <>
           <EventHead
@@ -188,7 +199,7 @@ function EventPageBody({
               action={page.attendanceAction}
               onAttend={onAttend}
             />
-          ) : page.phase === "past" && page.attendanceAction ? (
+          ) : page.phase === "past" && page.attendanceAction && !editInTab ? (
             <PastCard
               came={page.cameLine}
               action={page.attendanceAction}
@@ -202,6 +213,9 @@ function EventPageBody({
               name: page.event.name,
               start: page.event.start_time,
             }}
+            people={minutesPeople}
+            peopleWaiting={<EventPeople page={page} />}
+            onAttend={onAttend}
           />
           {/* Keyed by meeting: a half-typed item, or a change still waiting
               to save, must not carry over to another event. */}
@@ -214,9 +228,10 @@ function EventPageBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          <EventPeople page={page} />
+          {peopleInTab ? null : <EventPeople page={page} />}
         </>
       );
+    }
   }
 }
 

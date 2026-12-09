@@ -536,7 +536,7 @@ export default function SignIn() {
                 />
                 <Text style={styles.title}>Frapp</Text>
                 {/*
-                  The landing's closing line (D8, `spec/ui/landing/README.md`),
+                  The line the old landing closed on (D8, `spec/ui/landing/README.md`),
                   not the brand tagline "Ask your chapter anything.": this is
                   the first screen App Review opens, and a build without Ask
                   must not lead with it (#2298).

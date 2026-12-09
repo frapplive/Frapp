@@ -53,7 +53,7 @@ import { wordPosition } from "@/frapp/ui/hover-word";
 import { LongPress, MoreMenu } from "@/frapp/ui/menu";
 import { matchingOptions, Picker, PICKER_SEARCH_PAST } from "@/frapp/ui/picker";
 import { FrappUi } from "@/frapp/ui/provider";
-import { Group, Row } from "@/frapp/ui/row";
+import { Group, RadioGroup, RadioRow, Row } from "@/frapp/ui/row";
 import { LinkButton, SectionHeader } from "@/frapp/ui/section-header";
 import { Choice, Tabs, ViewSwitch } from "@/frapp/ui/segments";
 import { Sheet } from "@/frapp/ui/sheet";
@@ -1048,6 +1048,114 @@ describe("a date and a time", () => {
     expect(onChange).toHaveBeenCalledWith("07:05");
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(tree!.root.findAllByType("DateTimePicker" as never)).toEqual([]);
+  });
+});
+
+describe("a date and a time inside a Field (#6906)", () => {
+  const now = new Date(2026, 11, 2, 9, 0);
+
+  it("takes the field's label, and while an error stands, says it and wears its edge", async () => {
+    await draw(
+      <>
+        <Field label="Ends" error="Pick a date after the start">
+          <DateField value="2026-12-12" onChange={vi.fn()} now={now} />
+        </Field>
+        <Field label="Ends at" error="Pick a time after the start">
+          <TimeField value="18:30" onChange={vi.fn()} />
+        </Field>
+        <Field label="Due">
+          <DateField value={null} placeholder="Add a date" onChange={vi.fn()} />
+        </Field>
+      </>,
+    );
+    const day = pressable(
+      "Ends, Saturday, December 12, Pick a date after the start",
+    );
+    const time = pressable("Ends at, 6:30 PM, Pick a time after the start");
+    expect(drawnStyle(day).borderColor).toBe(color.badEdge);
+    expect(drawnStyle(time).borderColor).toBe(color.badEdge);
+    // No error, no edge and nothing more said.
+    expect(drawnStyle(pressable("Due, Add a date")).borderColor).not.toBe(
+      color.badEdge,
+    );
+  });
+
+  it("titles its sheet with the field's label", async () => {
+    await draw(
+      <Field label="Ends">
+        <DateField value="2026-12-12" onChange={vi.fn()} now={now} />
+      </Field>,
+    );
+    act(() => pressable("Ends, Saturday, December 12").props.onPress());
+    expect(texts()).toContain("Ends");
+    expect(tree!.root.findAllByType("DateTimePicker" as never)).toHaveLength(1);
+  });
+});
+
+describe("a radio row (#6987)", () => {
+  const Which = ({
+    value,
+    onChange,
+  }: {
+    value: "this" | "upcoming";
+    onChange: (value: "this" | "upcoming") => void;
+  }) => (
+    <RadioGroup label="Change which events?" value={value} onChange={onChange}>
+      <RadioRow value="this" title="This event" meta="Thursday, December 10" />
+      <RadioRow
+        value="upcoming"
+        title="All upcoming events"
+        meta="Past ones stay as they were"
+      />
+    </RadioGroup>
+  );
+  const radios = () =>
+    tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Pressable" &&
+        node.props.accessibilityRole === "radio",
+    );
+
+  it("is one named radio group of radios, checked or not, each read with its line", async () => {
+    await draw(<Which value="upcoming" onChange={vi.fn()} />);
+    const group = tree!.root.find(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "radiogroup",
+    );
+    expect(group.props.accessibilityLabel).toBe("Change which events?");
+    expect(
+      radios().map((node) => [
+        node.props.accessibilityLabel,
+        node.props.accessibilityState,
+      ]),
+    ).toEqual([
+      ["This event, Thursday, December 10", { checked: false }],
+      ["All upcoming events, Past ones stay as they were", { checked: true }],
+    ]);
+    // One check, on the checked row.
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          node.props.testID === "radio-checked",
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("picks on a press with the selection tick, and a press on the checked one doesn't tick", async () => {
+    const onChange = vi.fn();
+    await draw(<Which value="this" onChange={onChange} />);
+    act(() =>
+      pressable("All upcoming events, Past ones stay as they were").props.onPress(),
+    );
+    expect(onChange).toHaveBeenCalledWith("upcoming");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
+    act(() => pressable("This event, Thursday, December 10").props.onPress());
+    // The checked one still reaches onChange, for a screen that must act
+    // on a pick it holds, but gives no tick.
+    expect(onChange).toHaveBeenLastCalledWith("this");
+    expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
   });
 });
 

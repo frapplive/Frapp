@@ -1,49 +1,38 @@
 export const LANDING_CTA_EVENT = "landing-cta-clicked";
 
 /*
- * The page's CTA vocabulary, closed on purpose: `captureLandingCta` drops
+ * The site's CTA vocabulary, closed on purpose: `captureLandingCta` drops
  * anything outside these two sets, so an unlisted id is silently not measured
  * rather than quietly polluting the funnel.
  *
- * `log-in` keeps its id although the button now reads "Sign in" (D5, sentence
- * case). The id is the join key for every `landing-cta-clicked` row PostHog
- * already holds; renaming it to `sign-in` would split one funnel in two at the
- * reskin's merge commit and make the before/after comparison the reskin exists
- * to justify impossible to run. Label and id are allowed to disagree — the
- * label is copy, the id is a measurement.
+ * `log-in` keeps its id although the link reads "Sign in": the id is the join
+ * key for every `landing-cta-clicked` row PostHog already holds, so it does not
+ * follow the copy. The waitlist site (#6138) dropped `get-started`,
+ * `join-chapter` and `start-free-trial` with the sign-up and pricing buttons
+ * that fired them; prod has no app to sign up to yet.
  *
- * `explore-the-product` is gone with the hero button that fired it (#2367),
- * and nothing replaces it. `start-free-trial` went with the old single $149
- * card in the same rebuild and is back on the Chapter Pro card (#3869), which
- * again offers the trial: same id, same job, so the funnel PostHog already
- * holds for it continues rather than starting over under a new name.
+ * A sign-up itself is not a click: it is `LANDING_WAITLIST_EVENT`, sent once
+ * the API has taken the email, and it never carries the email.
  */
 export const LANDING_CTAS = [
-  "get-started",
   "log-in",
-  "join-chapter",
-  "start-free-trial",
+  "join-waitlist",
+  "add-chapter",
+  "share-exec-board",
+  "refer-chapter",
 ] as const;
 
-/*
- * Unchanged by the rebuild, and the set is what matters rather than the order:
- * every surface below still renders at least one tracked control, so no id here
- * is dead. `cta-band` names the closing section, which is no longer a band —
- * the id stays for the same continuity reason `log-in` does.
- *
- * `header` and `footer` also fire from `/about` and `/changelog`, which draw
- * the same chrome (#3817). A surface names where the control sits, not which
- * page: split by page on `$pathname`, which posthog-js attaches to every event
- * and the sanitizer keeps as `/`, `/about` or `/changelog`. A homepage-only
- * funnel filters `$pathname = /`.
- */
+/* Where on the site the control sits. */
 export const LANDING_CTA_SURFACES = [
   "header",
   "hero",
-  "pricing",
-  "footer",
   "cta-band",
+  "footer",
+  "page",
+  "joined",
 ] as const;
+
+export const LANDING_WAITLIST_EVENT = "landing-waitlist-joined";
 
 export type LandingCta = (typeof LANDING_CTAS)[number];
 export type LandingCtaSurface = (typeof LANDING_CTA_SURFACES)[number];

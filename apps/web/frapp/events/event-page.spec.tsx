@@ -39,6 +39,7 @@ vi.mock("@repo/hooks/minutes-not-yet", () => ({
 // Minutes are `event-minutes.spec.tsx`'s; these events have none.
 vi.mock("@repo/hooks/event-minutes", () => ({
   useEventMinutes: () => ({ status: "none" }),
+  useMinutesPeople: () => null,
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
@@ -72,6 +73,7 @@ const person = (userId: string, came: boolean, excused = false) => ({
   name: userId,
   avatarUrl: null,
   came,
+  late: false,
   excused,
 });
 

@@ -422,6 +422,7 @@ export {
   type UploadKind,
 } from "./upload-allowlists";
 export * from "./video-embed";
+export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
 export * from "./welcome-card";

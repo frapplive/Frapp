@@ -5,38 +5,22 @@ import {
 } from "@repo/validation";
 
 /**
- * Builds the landing site's auth call-to-action URLs.
+ * Builds the landing site's auth URL.
  *
- * The marketing site links to the web app's Supabase Auth screens. The web app
- * (`apps/web`) exposes `/sign-in` and `/sign-up` — there is no `/login` or
- * `/signup` route and no redirect bridging them, so the targets must match the
- * real routes exactly (see `spec/product/surfaces.md`). This helper is unit
- * tested so the CTA paths cannot silently drift again.
+ * The marketing site links Sign in to the web app's Supabase Auth screen. The
+ * web app (`apps/web`) exposes `/sign-in`; there is no `/login` route and no
+ * redirect bridging one, so the target must match the real route exactly (see
+ * `spec/product/surfaces.md`). The waitlist site (#6138) dropped the sign-up
+ * and trial buttons, so it builds no sign-up URL.
  */
 
 const DEFAULT_APP_BASE_URL = PRODUCTION_APP_ORIGIN;
 
-const SIGN_UP_PATH = "/sign-up";
 const SIGN_IN_PATH = "/sign-in";
 const JOIN_PATH = "/join";
 
-/*
- * Where the Pro card's trial button lands after sign-up (#3869). The web app's
- * `/billing` is the one place checkout starts (it is web-only, a store
- * commitment in `spec/behavior/onboarding.md`), and it offers whatever fits the
- * chapter's status: the trial for a chapter that has never subscribed (Stripe
- * grants it once per chapter), a restart without one for a chapter that has. A new visitor meets the
- * chapter wizard first, which itself ends on `/billing`; someone already signed
- * in skips sign-up, because the web proxy forwards an authenticated visit to an
- * auth route straight to its `redirectTo`.
- */
-const TRIAL_REDIRECT = "/billing";
-
 export interface AuthUrls {
-  signupUrl: string;
   loginUrl: string;
-  /** Sign-up, then the web app's Billing page, where the trial starts. */
-  trialUrl: string;
 }
 
 type JoinSearch =
@@ -111,9 +95,9 @@ function assertProductionLandingAppOrigin(
  *   the production app origin when the value is null, undefined, blank,
  *   whitespace, or not a parseable absolute `http(s)` URL (#1777).
  *
- *   Both auth paths are absolute, so `new URL` keeps the base's origin and
- *   discards its path, query and fragment. Keep the paths absolute: made
- *   relative, they would resolve against the base's path instead, which
+ *   The auth path is absolute, so `new URL` keeps the base's origin and
+ *   discards its path, query and fragment. Keep it absolute: made
+ *   relative, it would resolve against the base's path instead, which
  *   `auth-urls.spec.ts`'s multi-segment case is there to catch.
  */
 export function buildAuthUrls(
@@ -123,14 +107,7 @@ export function buildAuthUrls(
   const appBaseUrl = resolveAppBaseUrl(rawAppBaseUrl);
   assertProductionLandingAppOrigin(appBaseUrl, runtime);
 
-  const trial = new URL(authUrl(SIGN_UP_PATH, appBaseUrl));
-  trial.searchParams.set("redirectTo", TRIAL_REDIRECT);
-
-  return {
-    signupUrl: authUrl(SIGN_UP_PATH, appBaseUrl),
-    loginUrl: authUrl(SIGN_IN_PATH, appBaseUrl),
-    trialUrl: trial.toString(),
-  };
+  return { loginUrl: authUrl(SIGN_IN_PATH, appBaseUrl) };
 }
 
 /**

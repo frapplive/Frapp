@@ -50,10 +50,10 @@ function Hand({ hand, onGrant, busy }: { hand: InboxHand; onGrant: (hand: InboxH
 }
 
 /**
- * Inbox (#7180): only what waits on the reader. Plans waiting for a yes, the other decisions, then the steps only their
- * hands can do: an agent waiting on them, a gap only they can grant, a `[human]` issue of theirs. A section with nothing
- * in it is not drawn, and answered cards are one quiet link at the foot. A yes that starts or queues a build lands on its
- * row of the Queue; any other answer folds its card away and says what came of it.
+ * Inbox (#7180): only what waits on the reader and has no row on the Work page. The decisions agents asked for, then the
+ * steps only their hands can do: an agent waiting on them, a gap only they can grant, a `[human]` issue of theirs. A
+ * plan's card is reviewed on its row of Work instead (#7420). A section with nothing in it is not drawn, and answered
+ * cards are one quiet link at the foot. An answer folds its card away and says what came of it.
  */
 export function InboxPage() {
   const client = useQueryClient();
@@ -66,7 +66,7 @@ export function InboxPage() {
     reread,
     stillShown: (id) => {
       const now = client.getQueryData<InboxData>(INBOX_READ.key);
-      return !now || [...now.plans, ...now.decisions].some((one) => one.id === id);
+      return !now || now.decisions.some((one) => one.id === id);
     },
   });
   const ready = data !== undefined;
@@ -75,7 +75,7 @@ export function InboxPage() {
   useEffect(() => {
     document.title = "Inbox · Frapp Console";
   }, []);
-  // A link to one card (`/inbox#card-12`, from the Roadmap, the Queue or the Agents page) lands on that card.
+  // A link to one card (`/inbox#card-12`, from the Roadmap or the Agents page) lands on that card.
   useEffect(() => {
     if (!ready || !hash) return;
     let id = hash.slice(1);
@@ -97,7 +97,7 @@ export function InboxPage() {
     try {
       const response = await postForm(`${INBOX_PATH}/gaps/${hand.grant}/granted`);
       const said = (await response.json().catch(() => null)) as InboxAnswer | null;
-      if (response.ok && said && "notice" in said) setNotice(said.notice);
+      if (response.ok && said && "notice" in said) setNotice(said.notice ?? null);
       else setProblem(`Not marked granted. ${said && "problem" in said ? said.problem : `The console answered ${response.status}.`}`);
     } catch {
       setProblem("Not marked granted. The console did not answer.");
@@ -127,7 +127,6 @@ export function InboxPage() {
         ) : null}
         {data ? (
           <>
-            <Cards title={data.words.plans} cards={data.plans} pressing={pressing} refused={refused} onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)} />
             <Cards title={data.words.decisions} cards={data.decisions} pressing={pressing} refused={refused} onAnswer={(card, chosen, fields) => void answer(card, chosen, fields)} />
             <Section title={data.words.hands}>
               {data.hands.map((hand) => (

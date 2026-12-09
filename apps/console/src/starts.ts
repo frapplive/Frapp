@@ -29,7 +29,12 @@ import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
+import { markHanded, RESUME_HELD } from "./card-answers.js";
 import { sessionIdIn } from "./session-key.js";
+import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
+import { STARTS_AN_HOUR } from "./settings.js";
+import { hasRoom, nextRoom, noRoomWords, paceKey, paceKind, readPacing, soonWords, type NoRoom, type Pace } from "./pacing.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, replaceHref, setupHref } from "../web/routes.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -115,12 +120,6 @@ const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n
 // ── What is stored ───────────────────────────────────────────────────────────
 
 /**
- * How many starts one account takes in an hour (Paul, 2026-12-06, #7018). Anthropic allows a
- * task 30 fires an hour, shared with its Run now button and one-shot re-arms, which the console
- * does not count: 25 leaves those 5.
- */
-export const STARTS_AN_HOUR = 25;
-/**
  * The last starts of an account's hour, kept for Hub answers (part 2 of
  * #7024): a plan or build is refused once the hour has STARTS_AN_HOUR -
  * ANSWER_RESERVE counted starts, and an answer may use them all. A reserve
@@ -147,25 +146,6 @@ const ASKED_SECONDS = 60;
 const START_LOCK = 67_680_004;
 /** A session that checked in this long ago or less, and said it is at work, counts as working. */
 const WORKING_MINUTES = 45;
-
-/**
- * For a session `g`: its work is not over. The same facts `isFinished`
- * (facts.ts) reads from `pullOf` (agent-talk.ts), as SQL: its issue is not closed, and
- * the pull request its state is read from has not merged or closed. That is
- * the one made from its branch when there is one (the open one of those, else
- * the newest); else one that closes its issue, where a merged one counts
- * only when it merged after the session started. agent-state.spec.ts runs
- * both on the same cases.
- */
-const BRANCH_PULL = "console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and g.branch is not null and d.head_ref = g.branch";
-export const WORK_NOT_OVER =
-  "not exists (select 1 from console.github_items w where w.number = g.working_on and not w.is_pull and w.state <> 'open') " +
-  // Its branch's pull request: over when none of them is open and one is merged or closed.
-  `and not (exists (select 1 from ${BRANCH_PULL}) and not exists (select 1 from ${BRANCH_PULL} and q.state = 'open')) ` +
-  // No pull request from its branch: over when none closing its issue is open and one merged after it started.
-  `and not (not exists (select 1 from ${BRANCH_PULL}) ` +
-  "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
-  "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
 
 /**
  * How long a start may go untaken (its session never called get_start or
@@ -234,10 +214,12 @@ export const WAKE_TICK_MINUTES = 5;
  */
 export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
 /**
- * How long a reading of an account's own usage meter is trusted (#7467, meter.ts reads every five minutes). An older one
+ * How long a reading of an account's own usage meter is trusted (#7467, meter.ts reads every minute; 10 rides out a five-minute back-off on a 429 and a slow round or two). An older one
  * holds nothing back, so a meter reader that stops, or a sign-in that lapses, never keeps an account from starting.
  */
-export const METER_FRESH_MINUTES = 15;
+export const METER_FRESH_MINUTES = 10;
+/** Untaken starts in a row it takes for an account whose fresh meter says it has room to count as not picking up (`SILENT_SINCE`). */
+export const UNTAKEN_WITH_ROOM = 3;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";
@@ -292,14 +274,18 @@ export function nextTestWords(next: NextTest | null, now: Date): string {
 
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
-/** Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
-export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
+/**
+ * Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer
+ * to a Hub message, a mechanical job on a pull request (fixes.ts), and a resume (#6887): a session that picks up the
+ * work of one that stopped before a person answered its question (cards.ts `resume`).
+ */
+export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | StartKind;
 
 /** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
 export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
 
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -337,16 +323,10 @@ export const promptFields = (account: Pick<Account, "promptVersion">) => {
 /** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
 
-/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog. One home, read by start-pages.ts too. */
-export const ACCOUNTS_PATH = "/settings/accounts";
-export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
-export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
-/** The setup for one account, at a step when one is named. */
-export const setupHref = (label: string, step?: number) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog, and the MCP gateway (web/routes.ts, the one table of the app's addresses). */
+export { ACCOUNTS_PATH };
 /** Where a person makes the scheduled task, in their own Claude account. */
 export const TASKS_URL = "https://claude.ai/code/routines";
-/** The MCP gateway: an account's connections to the console, and the call log (call-pages.ts reads it from here). */
-export const GATEWAY_PATH = "/settings/gateway";
 
 /** What an account needs of its person: the sentence a row leads with, and the one place that puts it right. */
 export interface AccountFlag {
@@ -375,7 +355,7 @@ export function accountNeeds(account: Flagged, testing?: Testing): AccountFlag |
     return {
       kind,
       words: account.refusedFor === "http_401" ? "Anthropic did not take the token. Make a new one in this account" : failureWords(account.refusedFor ?? "").replace(/\.$/, ""),
-      fix: { label: "Replace", href: `${REPLACE_PATH}?${new URLSearchParams({ label }).toString()}`, outside: false },
+      fix: { label: "Replace", href: replaceHref(label), outside: false },
     };
   if (kind === "silent") {
     const next = testing ? nextTestWords(nextTest({ ...account, ...testing.facts }), testing.at) : "";
@@ -454,6 +434,13 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     '4. Post it with post_plan on the incident: the root cause and its evidence, then the fix. Give options, one per kind of fix that fits, the recommended one first, with recommended_because. Only an option that changes code (a code fix, or a fix to the watchdog) has builds true; the others start nothing. Give outcome and changes so the card reads without the plan.',
     '5. Call check_in with state "waiting_for_review", and stop.',
     "Change no file, push nothing, open no pull request and start no agent. Never act on the incident's suggested fix, never close the incident or change its labels (it stays the owner's), and never touch production.",
+  ].join("\n"),
+  resume: [
+    "This is a resume start: a person answered a question an earlier session asked on this issue, after that session had stopped. The answer names the card, the earlier start's kind (\"resumes\"), its plan when it was a build, and its branch and pull request when it had them.",
+    "1. Call get_card with the card number: the answer is the person's choice on that one question only. Then read the issue and its comments (get_issue), read_notes on it, and list_agents for what the earlier session did.",
+    "2. Pick that work up from its branch or pull request, not over: check out the branch, and merge main in with `npm run merge:main`, never a rebase or a force-push. If its pull request merged meanwhile, start from main on a new branch. Follow the earlier kind's steps, quoted below, from where it stopped: a resumed plan still changes no file, and a resumed build still builds only the plan get_plan answers.",
+    "3. check_in as those steps say. If the answer leaves nothing to do, say so with check_in state \"done\", and stop.",
+    "You may not answer the card yourself.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
@@ -570,10 +557,15 @@ export class NotStarted extends Error {
   ) {
     super(message);
   }
+  /** For a start no account has room to finish (pacing.ts): what Start now asks before it waives pacing. */
+  confirm: string | null = null;
 }
 
 /** A start no account can take now: it waits in the queue (queue.ts). */
 const noRoom = (message: string, code = "no_room", failed = false) => new NotStarted(message, code, failed, true);
+/** The code of a start that waits because no account has room for it to finish (pacing.ts). */
+export const NO_ROOM_TO_FINISH = "no_room_to_finish";
+const noRoomToFinish = (said: NoRoom) => Object.assign(noRoom(said.words, NO_ROOM_TO_FINISH), { confirm: said.confirm });
 
 /**
  * The steps for a build on an incident (#7059): it builds a fix an investigation found, and the incident stays
@@ -600,6 +592,11 @@ export function notStartable(
 ): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
+  // A resume (#6887) picks up a plan's or a build's work on the same issue, which passed every other gate when it started.
+  if (kind === "resume") {
+    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
+  }
   if (item.labels.includes("incident")) {
     if (kind !== "investigate" && kind !== "build") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
     if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
@@ -632,10 +629,18 @@ export interface StartAsk {
   /** For a chore: its job, and whether its agent may queue the pull request (fixes.ts). `issue` is the pull request's number. */
   job?: FixJob | null;
   mayQueue?: boolean;
+  /** For a resume (#6887): the answered card it hands over, and the start whose session asked it. */
+  card?: number | null;
+  resumesStart?: number | null;
+  /**
+   * False when the owner's Start now waived pacing (queue.ts `startNow`): the start goes to the account with the most room
+   * even if its 5-hour window may fill before its agents finish (pacing.ts). Absent, pacing holds.
+   */
+  pace?: false;
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
-export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume";
 
 /** A start asked of the start queue: a start, with what it waits for. */
 export interface QueueAsk extends StartAsk {
@@ -679,6 +684,45 @@ export interface StartSteps {
   pull?: number;
   job?: FixJob;
   may_queue?: boolean;
+  /** For a resume (#6887): the card it hands over, the earlier start's kind and number, that start's plan when it was a build, and its session's branch and pull request when known. */
+  card?: number;
+  resumes?: AnyKind;
+  resumes_start?: number;
+  plan?: number | null;
+  branch?: string | null;
+}
+
+/**
+ * What a resume start's agent reads with get_start (#6887): the resume's steps with the earlier kind's own steps quoted
+ * under them, so a resumed plan still changes no file and a resumed build still builds only its plan; the card; the
+ * earlier start's plan when it built one; and the branch and pull request its sessions worked on. Reading them hands
+ * the card's answer over: it is not handed again on a check_in.
+ */
+export const resumeSteps = (resumes: AnyKind, onIncident = false) =>
+  `${START_STEPS.resume}\n\nThe steps of the earlier ${kindWord(resumes)}, quoted:\n${onIncident && resumes === "build" ? INCIDENT_BUILD_STEPS : START_STEPS[resumes]}`;
+
+async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart: number, issue: number | null, at: Date) {
+  // The plan the work began from, following a resume of a resume back to its build.
+  const { rows: plans } = await tx.query<{ id: string | number }>(
+    "with recursive chain(id, resumes_start) as (select id, resumes_start from console.agent_starts where id = $1 " +
+      "union all select s.id, s.resumes_start from console.agent_starts s join chain c on s.id = c.resumes_start) " +
+      "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id order by p.id desc limit 1",
+    [resumesStart],
+  );
+  const { rows: sessions } = await tx.query<{ branch: string }>(
+    `select g.branch from console.agent_starts s join console.agent_sessions g on ${SESSION_OF} where s.id = $1 and g.branch is not null order by g.last_seen_at desc limit 1`,
+    [resumesStart],
+  );
+  const branch = sessions[0]?.branch ?? null;
+  const { rows: pulls } = branch
+    ? await tx.query<{ number: number }>("select d.number from console.github_pulls d where d.head_ref = $1 order by d.number desc limit 1", [branch])
+    : { rows: [] };
+  const onIncident = issue !== null && (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [issue])).rows.length > 0;
+  await markHanded(tx, card, at);
+  return {
+    steps: resumeSteps(resumes, onIncident),
+    facts: { card, resumes, resumes_start: resumesStart, plan: plans[0] ? Number(plans[0].id) : null, branch, ...(pulls[0] ? { pull: Number(pulls[0].number) } : {}) },
+  };
 }
 
 export interface Starts {
@@ -825,10 +869,27 @@ export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
  * `c` (the account's person and name), `a` (its start address) and `ci` (`LAST_CHECK_IN`); the parameters are named by the caller.
  */
 /** Not picking up starts (#7087): the oldest start no session has taken, made SILENT_MINUTES ago or more (`since`) and within SILENT_HOURS (`oldest`), with nothing from the account checked in since it. A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour. */
-const SILENT_SINCE = (since: string, oldest: string) =>
-  "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
-  `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
-  `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as silent_since`;
+/*
+ * An account whose own usage meter was read within METER_FRESH_MINUTES (`fresh`; it reads `m`, the account's
+ * console.account_meters row) is judged by that reading instead (#7467; Paul, 2026-12-09: "You can't check if it's picking up
+ * if it's not picking up"): out by its meter (a window at 100%), an untaken start is the pause the meter already says, never silence; with
+ * room, silence takes UNTAKEN_WITH_ROOM untaken starts in a row, since one may only be slow and several mean its task is broken.
+ */
+/** The account's meter `m` has a 5-hour or weekly window at 100% that has not reset by `now` (meter.ts `outUntil`). */
+const METER_OUT = (now: string) =>
+  "exists (select 1 from jsonb_array_elements(m.limits) e where e->>'kind' in ('session', 'weekly_all') and (e->>'percent')::numeric >= 100 " +
+  `and (e->>'resetsAt' is null or (e->>'resetsAt')::timestamptz > ${now}))`;
+const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string) => {
+  const untaken =
+    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+    `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
+    `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)`;
+  return (
+    `(case when m.read_at > ${fresh} and ${METER_OUT(now)} then null ` +
+    `when m.read_at > ${fresh} then (select case when count(*) >= ${UNTAKEN_WITH_ROOM} then min(s.created_at) end ${untaken}) ` +
+    `else (select min(s.created_at) ${untaken}) end) as silent_since`
+  );
+};
 /** The newest test start in the account since `oldest` (SILENT_HOURS ago: an older one cannot change `nextTest`), whatever came of it. */
 const LAST_TEST = (oldest: string) =>
   `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.created_at > ${oldest}) as last_test`;
@@ -885,7 +946,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
     "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, coalesce(m.read_at > $8, false) as meter_read, ci.at as last_check_in, " +
-      `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
+      `${SILENT_SINCE("$3", "$4", "$8", "$5")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -954,7 +1015,7 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
     signed_in: boolean;
     last_reason: string | null;
   }>(
-    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3", "$7", "$4")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
       "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
@@ -1041,8 +1102,22 @@ export function createStarts({
    * starts (#7087), is passed over, and refused when named; a test still goes to a silent one, which is how its person
    * proves its task runs again.
    */
-  async function choose(ask: StartAsk, from: Db): Promise<Account> {
+  async function choose(ask: StartAsk, from: Db, resumes: AnyKind | null = null): Promise<Account> {
     const all = await accounts(from);
+    // Pacing the 5-hour window (pacing.ts): a test is one short session, and a waived start goes where there is the most room.
+    const pacing = ask.kind === "test" ? null : await readPacing(from, now(), METER_FRESH_MINUTES, db);
+    // A resume is paced as what it picks up: a resumed build needs a build's room (claim() reads which).
+    const kind = paceKind(ask.kind, resumes);
+    const paceOf = (account: Account): Pace | null => pacing?.paces.get(paceKey(account.githubId, account.label)) ?? null;
+    const fits = (account: Account) => {
+      const pace = paceOf(account);
+      return !pacing || !pacing.keepRoom || ask.pace === false || !pace || hasRoom(pace, kind, pacing.expected, pacing.stops.session, now());
+    };
+    // The room left under the 5-hour line; an account with no fresh reading is taken to have it all.
+    const slack = (account: Account) => {
+      const pace = paceOf(account);
+      return pace && pacing ? pacing.stops.session - pace.used - pace.needed : 100;
+    };
     if (ask.account) {
       const { githubId, label } = ask.account;
       const named = all.find((account) => account.githubId === githubId && account.label === label);
@@ -1053,12 +1128,23 @@ export function createStarts({
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
       if (ask.kind !== "test" && limited(named)) throw noRoom(heldWords(named));
       if (ask.kind !== "test" && notPickingUp(named)) throw noRoom(`${silentWords(named)} Start in another account, or send a test from Settings.`);
+      const pace = paceOf(named);
+      if (pace && !fits(named)) {
+        const next = nextRoom(pace, kind, pacing!.expected, pacing!.stops.session, now());
+        throw noRoomToFinish({
+          words: `${named.label} has no room for a ${kindWord(ask.kind)} to finish: ${pace.used}% of its 5-hour window used and ${pace.needed}% still needed by its ${pace.running === 1 ? "agent" : `${pace.running} agents`}${next ? ` · next room about ${soonWords(next, now())}` : ""}`,
+          confirm: noRoomWords([{ label: named.label, pace }], kind, pacing!, now()).confirm,
+        });
+      }
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
     const startable = all.filter((account) => account.ready && (!STEPS_ONLY(ask.kind) || promptCurrent(account).current));
-    if (!startable.length)
-      throw new NotStarted(STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
+    if (!startable.length) {
+      const words = STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.";
+      // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
+      throw ask.kind === "resume" ? noRoom(words) : new NotStarted(words);
+    }
     const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !notPickingUp(account)));
     if (!ready.length)
       throw noRoom(
@@ -1067,11 +1153,41 @@ export function createStarts({
           : "Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.",
       );
     const room = (account: Account) => roomFor(account, ask.kind);
-    const preferred = ask.prefer ? ready.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && room(account) > 0) : undefined;
+    const paced = ready.filter(fits);
+    if (!paced.length && pacing)
+      throw noRoomToFinish(
+        noRoomWords(
+          ready.flatMap((account) => {
+            const pace = paceOf(account);
+            return pace ? [{ label: account.label, pace }] : [];
+          }),
+          kind,
+          pacing,
+          now(),
+        ),
+      );
+    const preferred = ask.prefer ? paced.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && room(account) > 0) : undefined;
     if (preferred) return preferred;
-    const open = ready.filter((account) => room(account) > 0).sort((a, b) => byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
+    // Waived, the start goes to the account with the most room under the 5-hour line (the pacing page: "starts in the account with the most room").
+    const open = paced
+      .filter((account) => room(account) > 0)
+      .sort((a, b) => (ask.pace === false ? slack(b) - slack(a) : 0) || byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
     const first = open[0];
     if (!first) {
+      // An account with starts left this hour that pacing passed over: the start waits for room, not for the hour.
+      const unpaced = ready.filter((account) => room(account) > 0 && !fits(account));
+      if (pacing && unpaced.length)
+        throw noRoomToFinish(
+          noRoomWords(
+            unpaced.flatMap((account) => {
+              const pace = paceOf(account);
+              return pace ? [{ label: account.label, pace }] : [];
+            }),
+            kind,
+            pacing,
+            now(),
+          ),
+        );
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
         throw noRoom(`Every account has made ${STARTS_AN_HOUR - reserve} or more starts in the last hour; the last ${reserve} starts of each hour are kept for Hub answers.`);
@@ -1109,6 +1225,16 @@ export function createStarts({
       }
       if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
       if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
+      let resumes: AnyKind | null = null;
+      if (ask.kind === "resume") {
+        if (ask.issue === null || ask.card == null || ask.resumesStart == null) throw new NotStarted("A resume is started for one answered card on one issue, with the start it picks up.");
+        // A resume of a resume quotes the steps of the work it all began as: a plan's or a build's, on the same issue.
+        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null }>("select kind, resumes, issue from console.agent_starts where id = $1", [ask.resumesStart]);
+        const earlier = rows[0];
+        resumes = earlier ? (earlier.kind === "resume" ? earlier.resumes : earlier.kind) : null;
+        if (!earlier || (resumes !== "plan" && resumes !== "build")) throw new NotStarted(`Start ${ask.resumesStart} is not a plan or a build to resume.`);
+        if (earlier.issue !== ask.issue) throw new NotStarted(`Start ${ask.resumesStart} worked on #${earlier.issue}, not #${ask.issue}.`);
+      }
       if (ask.kind === "build" && ask.issue !== null && waiting) {
         // On an incident, only the plan an investigation's own session posted is built (#7059): any other plan there was never asked for.
         const { rows } = await tx.query<{ incident: boolean; investigated: boolean }>(
@@ -1119,14 +1245,15 @@ export function createStarts({
         if (rows[0]?.incident && !rows[0].investigated) throw new NotStarted(`#${ask.issue} is a live alert: only a fix an investigation found is built on it.`);
       }
       if (ask.kind !== "test" && ask.issue !== null) {
-        // One that got no answer counts too: Anthropic may have started it.
+        // One that got no answer counts too: Anthropic may have started it. A resume is one per card (#6887), not per issue.
+        const resume = ask.kind === "resume";
         const { rows } = await tx.query(
-          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
-          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
+          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3${resume ? " and s.card = $4" : ""} limit 1`,
+          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000), ...(resume ? [ask.card] : [])],
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
-      const account = await choose(ask, tx);
+      const account = await choose(ask, tx, resumes);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
       if ((ask.kind === "answer" && !account.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(
@@ -1138,8 +1265,8 @@ export function createStarts({
       const token = unseal(sealing, boundTo(account.githubId, account.label, address.url), Buffer.from(address.token_sealed));
       // Written before the call, so the session can be told its own number, and a start that never answers still leaves a trace.
       const { rows: made } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id",
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id",
         [
           account.githubId,
           account.login,
@@ -1156,9 +1283,18 @@ export function createStarts({
           now(),
           ask.kind === "chore" ? (ask.job ?? null) : null,
           ask.kind === "chore" ? (ask.mayQueue ?? false) : null,
+          resumes ? ask.card : null,
+          resumes ? ask.resumesStart : null,
+          resumes,
         ],
       );
-      return { id: Number(made[0]?.id), account, url: address.url, token, waiting };
+      const id = Number(made[0]?.id);
+      // At most one resume per card: the card names its start, and a second start for it is refused here, in the same step.
+      if (resumes) {
+        const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
+        if (!took.length) throw new NotStarted(`Card ${ask.card} was already resumed.`);
+      }
+      return { id, account, url: address.url, token, waiting };
     });
   }
 
@@ -1282,8 +1418,11 @@ export function createStarts({
           session_url: string | null;
           given_back_at: Stamp | null;
           requeued: boolean;
+          card: string | number | null;
+          resumes: AnyKind | null;
+          resumes_start: string | number | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, " +
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, " +
             "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
@@ -1332,7 +1471,7 @@ export function createStarts({
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore") && session && session !== row.by_session && row.bound_session !== session) {
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
@@ -1351,14 +1490,16 @@ export function createStarts({
           row.kind === "build" && row.issue !== null
             ? (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [row.issue])).rows.length > 0
             : false;
+        const resumed = row.kind === "resume" && row.card !== null && row.resumes !== null && row.resumes_start !== null ? await resumeFacts(tx, Number(row.card), row.resumes, Number(row.resumes_start), row.issue, now()) : null;
         return {
           start: id,
           kind: row.kind,
-          steps: onIncident ? INCIDENT_BUILD_STEPS : START_STEPS[row.kind],
+          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,
           ...(row.kind === "chore" && row.issue !== null && row.job ? { pull: row.issue, job: row.job, may_queue: row.may_queue === true } : {}),
+          ...(resumed ? resumed.facts : {}),
         };
       });
     },

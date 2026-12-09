@@ -20,7 +20,7 @@ import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry, MoreMenu } from "../ui/menu";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
+import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { AddLine, ShowAllLine, Sortable } from "../ui/sortable";
@@ -710,6 +710,9 @@ export function Forms({ say }: { say: Say }) {
   const [due, setDue] = useState<string | null>(null);
   const [starts, setStarts] = useState<string | null>("18:30");
   const [ends, setEnds] = useState<string | null>(null);
+  const [endDay, setEndDay] = useState<string | null>("2026-12-11");
+  const [endAt, setEndAt] = useState<string | null>("17:00");
+  const [which, setWhich] = useState<"this" | "upcoming">("this");
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [mark, setMark] = useState<"here" | "late" | "excused" | null>(null);
   const [shown, setShown] = useState<"mine" | "all">("mine");
@@ -856,6 +859,13 @@ export function Forms({ say }: { say: Say }) {
             onChange={setEnds}
           />
         </Line>
+        <Field label="Ends" error="Pick a date after the start">
+          <DateField value={endDay} onChange={setEndDay} />
+        </Field>
+        <Field label="Ends at" error="Pick a time after the start">
+          <TimeField value={endAt} onChange={setEndAt} />
+        </Field>
+        <Note>In a Field, its label names them and its error marks them</Note>
       </Section>
 
       <Section title="Choice">
@@ -889,6 +899,25 @@ export function Forms({ say }: { say: Say }) {
             }
           />
         </Group>
+      </Section>
+
+      <Section title="Radio rows">
+        <RadioGroup
+          label="Change which events?"
+          value={which}
+          onChange={setWhich}
+        >
+          <RadioRow
+            value="this"
+            title="This event"
+            meta="Thursday, December 10"
+          />
+          <RadioRow
+            value="upcoming"
+            title="All upcoming events"
+            meta="Events already past stay as they were"
+          />
+        </RadioGroup>
       </Section>
 
       <Section title="Switch">

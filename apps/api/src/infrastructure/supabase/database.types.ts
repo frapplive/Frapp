@@ -180,6 +180,7 @@ import type {
   UserAiConsent,
   UserSettings,
   VisibleAlbumPhoto,
+  WaitlistSignup,
 } from '#domain/entities';
 import type {
   RushCandidateContact,
@@ -411,6 +412,7 @@ export interface Database {
       user_ai_consents: TableDefinition<UserAiConsent>;
       user_settings: TableDefinition<UserSettings>;
       users: TableDefinition<User>;
+      waitlist_signups: TableDefinition<WaitlistSignup>;
     };
     Views: {
       /** `20261113040007` (#4076), `20261130163446`: one row per (group, member). */

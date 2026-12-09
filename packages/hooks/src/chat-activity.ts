@@ -45,10 +45,10 @@ export const CHAT_ACTIVITY_COALESCE_MS = 250;
  * How long after the inbox's first join the handler waits for a read of the
  * unread counts to start before it starts one itself (#4961). A read that
  * starts after the join counts every message the join could have missed.
- * Opening a thread stamps it read, and the stamp re-reads the counts, so a
- * cold open onto a thread needs no read of its own. A cold open anywhere else
- * (another web page, the phone's chat home) has no such read, and pays this
- * one, a second read of the counts and previews, to close the gap.
+ * Opening a thread stamps it read, and the stamp zeroes that channel's count
+ * in place without re-reading the rest (#7465), so a cold open onto a thread,
+ * like a cold open anywhere else (another web page, the phone's chat home),
+ * pays this one read of the counts and previews to close the gap.
  */
 export const CHAT_JOIN_CHECK_MS = 1_000;
 

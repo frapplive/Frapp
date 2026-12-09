@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { sha256Hex } from '#domain/utils/token-hash';
 import {
   Inject,
   Injectable,
@@ -41,11 +42,6 @@ import {
   type AiTextKeyRing,
 } from '#domain/utils/ai-text-cipher';
 import { rememberBounded } from '#domain/utils/bounded-memo';
-
-/** What a link is looked up by: the sha256 of its token, hex. */
-export function calendarFeedTokenHash(token: string): string {
-  return createHash('sha256').update(token, 'utf8').digest('hex');
-}
 
 /**
  * Binds a sealed token to its link's chapter and member, so a sealed value
@@ -230,7 +226,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
    * it does when a fetch fails.
    */
   async fetch(token: string, now: Date = new Date()): Promise<string> {
-    const hash = calendarFeedTokenHash(token);
+    const hash = sha256Hex(token);
     const cached = this.rendered.get(hash);
     if (cached && cached.until > now.getTime()) return cached.ics;
 
@@ -400,7 +396,7 @@ export class CalendarFeedService implements OnApplicationBootstrap {
     await this.feeds.create({
       chapter_id: chapterId,
       user_id: userId,
-      token_hash: calendarFeedTokenHash(token),
+      token_hash: sha256Hex(token),
       token_sealed: sealAiText(ring, token, sealContext(chapterId, userId)),
     });
     return token;

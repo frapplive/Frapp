@@ -1,0 +1,319 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  EVENT_FORM_LABELS,
+  EVENT_FORM_WORDS,
+} from "@repo/chat-core/event-form";
+import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
+import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
+import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import { EditEventPane, NewEventPane } from "./event-form";
+import { NewTaskPane } from "../tasks/task-form";
+
+/**
+ * New event, Edit and New task in Calendar (R15Calendar, cutover 3A9,
+ * #7008): Create stays grey until there is a name and a time, the repeats
+ * panel writes its days out, Who adds roles and people from one finder, an
+ * edit of a repeating event asks "Change which events?", and a task for
+ * several people can't repeat.
+ */
+const state = vi.hoisted(() => ({
+  createEvent: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "e-new",
+  })),
+  updateEvent: vi.fn<(args: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "e1",
+  })),
+  createTask: vi.fn<(body: unknown) => Promise<{ id: string }>>(async () => ({
+    id: "t-new",
+  })),
+  target: null as unknown,
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
+  useMyPermissions: () => ({
+    data: {
+      permissions: [
+        "events:create",
+        "events:update",
+        "members:view",
+        "tasks:manage",
+      ],
+    },
+  }),
+  useEventTypes: () => ({
+    data: [
+      {
+        id: "type-social",
+        name: "Social",
+        point_value: 5,
+        is_mandatory: false,
+        color_key: "pink",
+      },
+    ],
+  }),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: state.updateEvent }),
+  useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useUpdateTask: () => ({ mutateAsync: vi.fn() }),
+  useMemberDisplayNames: () => ({
+    byId: {},
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "role", id: "r-exec", name: "Executive Board" },
+      { kind: "person", id: "u1", name: "Devin Okafor" },
+      { kind: "person", id: "u2", name: "Maya Kim" },
+    ],
+    memberCount: 47,
+    nameOf: (_kind: string, id: string) =>
+      ({ "r-exec": "Executive Board", u1: "Devin Okafor", u2: "Maya Kim" })[
+        id
+      ] ?? id,
+    loading: false,
+    failed: false,
+  }),
+}));
+vi.mock("@repo/hooks/event-edit-target", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-edit-target")>()),
+  useEventEditTarget: () => ({
+    target: state.target,
+    ready: true,
+    failed: false,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: vi.fn(),
+}));
+
+function main(name: string) {
+  return screen.getByRole("button", { name });
+}
+
+beforeEach(() => {
+  forgetCreateDrafts();
+  state.createEvent.mockClear();
+  state.updateEvent.mockClear();
+  state.createTask.mockClear();
+});
+afterEach(cleanup);
+
+describe("New event", () => {
+  it("stays grey until it has a name, then creates what the rows say", async () => {
+    const user = userEvent.setup();
+    const onCreated = vi.fn();
+    render(<NewEventPane onClose={vi.fn()} onCreated={onCreated} />);
+    const create = main(EVENT_FORM_LABELS.create);
+    expect(create.getAttribute("aria-disabled")).toBe("true");
+    await user.type(
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
+      "Alumni dinner",
+    );
+    expect(main(EVENT_FORM_LABELS.create).getAttribute("aria-disabled")).toBeNull();
+    // The type chip fills its points and stays pressed.
+    await user.click(screen.getByRole("button", { name: /Social/ }));
+    expect(
+      screen.getByRole("button", { name: /Social/ }).getAttribute("aria-pressed"),
+    ).toBe("true");
+    // Who: Executive Board from the finder narrows it from Everyone.
+    expect(screen.getByText("Everyone 47")).toBeTruthy();
+    await user.click(main(EVENT_FORM_LABELS.addWho));
+    await user.click(screen.getByRole("checkbox", { name: /Executive Board/ }));
+    await user.click(main("Done"));
+    expect(screen.queryByText("Everyone 47")).toBeNull();
+    await user.click(main(EVENT_FORM_LABELS.create));
+    await waitFor(() => expect(onCreated).toHaveBeenCalledWith("e-new"));
+    expect(state.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: "Alumni dinner",
+        event_type_id: "type-social",
+        point_value: 5,
+        optional_role_ids: ["r-exec"],
+        others_invited: false,
+      }),
+    );
+  });
+
+  it("repeats weekly from the panel, its days written out", async () => {
+    const user = userEvent.setup();
+    render(<NewEventPane onClose={vi.fn()} onCreated={vi.fn()} />);
+    await user.type(
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
+      "Chapter",
+    );
+    await user.click(screen.getByRole("button", { name: /Repeats, Does not repeat/ }));
+    await user.click(screen.getByRole("button", { name: /Repeats every/ }));
+    await user.click(screen.getByRole("option", { name: "week" }));
+    const days = screen.getByRole("group", { name: REPEAT_PANEL_WORDS.on });
+    expect(within(days).getAllByRole("button")).toHaveLength(7);
+    expect(within(days).getByRole("button", { name: "Wednesday" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    await user.click(main(EVENT_FORM_LABELS.create));
+    await waitFor(() => expect(state.createEvent).toHaveBeenCalled());
+    const body = state.createEvent.mock.calls[0]![0] as {
+      recurrence_rule?: string;
+    };
+    expect(body.recurrence_rule).toBeTruthy();
+  });
+});
+
+describe("Edit", () => {
+  // Next Sunday at 6:45 PM on this device's clock, so it reads the same in
+  // any zone and is still to come.
+  const next = new Date();
+  next.setDate(next.getDate() + ((7 - next.getDay()) % 7 || 7));
+  next.setHours(18, 45, 0, 0);
+  const end = new Date(next.getTime() + 75 * 60_000);
+
+  function repeating() {
+    return {
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: next.toISOString(),
+        end_time: end.toISOString(),
+        parent_event_id: null,
+        recurrence_rule: "WEEKLY",
+        location: "Alumni Hall",
+        description: null,
+        point_value: 10,
+        event_type_id: null,
+        attendance: {
+          is_mandatory: false,
+          others_invited: true,
+          required_role_ids: [],
+          optional_role_ids: [],
+          excluded_role_ids: [],
+        },
+      },
+      seriesRule: "WEEKLY",
+      parent: null,
+      seriesStarts: [],
+    };
+  }
+
+  it("asks Change which events? on a repeating event, and sends the pick", async () => {
+    const user = userEvent.setup();
+    state.target = repeating();
+    const onSaved = vi.fn();
+    render(<EditEventPane eventId="e1" onClose={vi.fn()} onSaved={onSaved} />);
+    const where = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.where });
+    await user.clear(where);
+    await user.type(where, "Room 204");
+    await user.click(main(EVENT_FORM_LABELS.save));
+    const dialog = await screen.findByRole("dialog", {
+      name: EVENT_FORM_WORDS.seriesTitle,
+    });
+    expect(within(dialog).getByText("Chapter repeats every week.")).toBeTruthy();
+    await user.click(
+      within(dialog).getByRole("radio", { name: EVENT_FORM_WORDS.seriesUpcoming }),
+    );
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(state.updateEvent).toHaveBeenCalledWith({
+      id: "e1",
+      body: { location: "Room 204", scope: "series" },
+    });
+  });
+
+  it("closes without a write when nothing changed", async () => {
+    const user = userEvent.setup();
+    state.target = repeating();
+    const onClose = vi.fn();
+    render(<EditEventPane eventId="e1" onClose={onClose} onSaved={vi.fn()} />);
+    await user.click(main(EVENT_FORM_LABELS.save));
+    expect(onClose).toHaveBeenCalled();
+    expect(state.updateEvent).not.toHaveBeenCalled();
+  });
+});
+
+describe("New task", () => {
+  it("is grey until it has a name and someone, and won't repeat for several", async () => {
+    const user = userEvent.setup();
+    render(<NewTaskPane onClose={vi.fn()} />);
+    expect(main(TASK_FORM_LABELS.give).getAttribute("aria-disabled")).toBe("true");
+    await user.type(
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
+      "Take out the recycling",
+    );
+    await user.click(main(TASK_FORM_LABELS.addPeople));
+    await user.click(screen.getByRole("checkbox", { name: /Devin Okafor/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
+    await user.click(main("Done"));
+    await user.click(screen.getByRole("button", { name: /Repeats, Does not repeat/ }));
+    await user.click(screen.getByRole("button", { name: /Repeats every/ }));
+    await user.click(screen.getByRole("option", { name: "week" }));
+    await user.keyboard("{Escape}");
+    await user.click(main(TASK_FORM_LABELS.give));
+    expect(await screen.findByText(TASK_FORM_WORDS.noRepeatForMany)).toBeTruthy();
+    expect(state.createTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("Edit's This event", () => {
+  it("sends the change to this meeting only", async () => {
+    const user = userEvent.setup();
+    const next = new Date();
+    next.setDate(next.getDate() + 7);
+    next.setHours(18, 45, 0, 0);
+    state.target = {
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: next.toISOString(),
+        end_time: new Date(next.getTime() + 3_600_000).toISOString(),
+        parent_event_id: null,
+        recurrence_rule: "WEEKLY",
+        location: "Alumni Hall",
+        description: null,
+        point_value: 10,
+        event_type_id: null,
+        attendance: { is_mandatory: false, others_invited: true },
+      },
+      seriesRule: "WEEKLY",
+      parent: null,
+      seriesStarts: [],
+    };
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    render(<EditEventPane eventId="e1" onClose={onClose} onSaved={onSaved} />);
+    const where = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.where });
+    await user.clear(where);
+    await user.type(where, "Room 204");
+    await user.click(main(EVENT_FORM_LABELS.save));
+    const dialog = await screen.findByRole("dialog", {
+      name: EVENT_FORM_WORDS.seriesTitle,
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(false));
+    expect(state.updateEvent).toHaveBeenCalledWith({
+      id: "e1",
+      body: { location: "Room 204", scope: "instance" },
+    });
+    // One way out: the save's, never the X's as well.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("Find a time instead", () => {
+  it("is offered only from a conversation", () => {
+    render(<NewEventPane onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: EVENT_FORM_LABELS.findTime }),
+    ).toBeNull();
+  });
+});

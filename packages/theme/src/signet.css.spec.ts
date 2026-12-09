@@ -11,11 +11,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { isCompleteColor, SIMPLE_COLOR } from "./complete-color";
-import {
-  LANDING_TAILWIND,
-  readConfigCode,
-  WEB_TAILWIND,
-} from "./config-sources";
+import { readConfigCode, WEB_TAILWIND } from "./config-sources";
 
 import {
   ACCENT_SUBTLE_HOVER_MIX,
@@ -229,14 +225,12 @@ describe("every token the presets read is defined as a complete color", () => {
       (m) => m[1]!,
     );
   const webExtension = appExtension(WEB_TAILWIND);
-  // Both app configs are still scanned even though #2371 left them holding
-  // almost nothing — `apps/web` its five `gold-*` keys, `apps/landing` none at
-  // all. The scan is what would catch a key reappearing app-locally, which is
-  // the regression that issue was about, so it outlives the duplication.
-  const landingExtension = appExtension(LANDING_TAILWIND);
-  const referenced = [
-    ...new Set([...shared, ...webExtension, ...landingExtension]),
-  ];
+  // The web config is still scanned even though #2371 left it holding only
+  // its five `gold-*` keys. The scan is what would catch a key reappearing
+  // app-locally, which is the regression that issue was about, so it outlives
+  // the duplication. (The landing's config was scanned too until the site left
+  // Signet for the new look and deleted it, #6138.)
+  const referenced = [...new Set([...shared, ...webExtension])];
 
   it("scans a real corpus, so an empty result means something", () => {
     /*
@@ -255,7 +249,6 @@ describe("every token the presets read is defined as a complete color", () => {
      */
     expect(shared.length).toBeGreaterThan(30);
     expect(webExtension).toHaveLength(5);
-    expect(landingExtension).toHaveLength(0);
     expect(referenced.length).toBeGreaterThan(30);
   });
 
@@ -282,13 +275,9 @@ describe("every token the presets read is defined as a complete color", () => {
     const shared = Object.values(
       config.theme!.extend!.borderRadius as Record<string, string>,
     ).map((value) => String(value).match(/var\((--[\w-]+)\)/)?.[1]);
-    // BOTH configs, not just `apps/web`: `apps/landing` also lost a
-    // `borderRadius` block to #2371, so it is equally a re-drift site.
-    const appOnly = [WEB_TAILWIND, LANDING_TAILWIND].flatMap((source) =>
-      [...readConfigCode(source).matchAll(/var\((--radius-[\w-]+)\)/g)].map(
-        (m) => m[1]!,
-      ),
-    );
+    const appOnly = [
+      ...readConfigCode(WEB_TAILWIND).matchAll(/var\((--radius-[\w-]+)\)/g),
+    ].map((m) => m[1]!);
 
     expect(shared).toContain("--radius-2xl");
     expect(appOnly).toEqual([]);
@@ -382,12 +371,10 @@ describe("the status tints are the §5 recipe over a fixed semantic (#2376)", ()
 });
 
 describe("each surface imports exactly its own system", () => {
-  // Both web surfaces are Signet since #2366 took the landing across. This used
-  // to be the FREEZE boundary — web Signet, landing legacy — and is now the
-  // no-mixing rule with nothing left on the other side: an import swap on
-  // either side silently reskins a surface it must not touch, and pulling the
-  // legacy stylesheet back onto either one would put two token systems on one
-  // surface.
+  // `apps/web` is Signet. The marketing site was Signet from #2366 until it
+  // moved to the new look's `frapp.css` ahead of the app's cutover (#6138), so
+  // the rule is the same no-mixing rule on both sides: an import swap silently
+  // reskins a surface, and two token systems on one surface is the defect.
   const web = readFileSync(WEB_GLOBALS, "utf8");
   const landing = readFileSync(LANDING_GLOBALS, "utf8");
 
@@ -406,9 +393,9 @@ describe("each surface imports exactly its own system", () => {
     expect(web).not.toMatch(/globals\.css"/);
   });
 
-  it("apps/landing imports signet.css and not the legacy stylesheet", () => {
-    expect(landing).toMatch(imports("signet"));
-    expect(landing).not.toMatch(/globals\.css"/);
+  it("apps/landing imports the new look's frapp.css and no Signet stylesheet", () => {
+    expect(landing).toMatch(imports("frapp"));
+    expect(landing).not.toMatch(imports("signet"));
   });
 });
 

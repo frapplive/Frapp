@@ -1,22 +1,24 @@
 import { afterEach, describe, expect, it } from "vitest";
+import { MODEL_ASK } from "./tools-hub.js";
 
 import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
 import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
-import { inboxCard } from "./http/inbox-data.js";
+import { answeredData, inboxCard } from "./http/inbox-data.js";
 import { createQueue } from "./queue.js";
+import { RUNNING_STARTS, runningCutoffs } from "./session-ties.js";
 import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { refreshJourneys } from "./journeys.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
+import { createStarts, NotStarted, PROMPT_VERSION, resumeSteps, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
-import { INBOX_READ, type AnsweredData, type InboxAnswer, type InboxData } from "../web/routes.js";
+import { INBOX_READ, type AnsweredData, type InboxAnswer, type InboxData, type WorkData } from "../web/routes.js";
 
 /**
  * Decision cards: the card a plan is posted with, the shapes that are
@@ -104,6 +106,9 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
     (await toolNamed(name)?.run(context(sessionId, who), args))?.result as Record<string, unknown>;
   return { db, github, starts, queue, cards, fired, fire, context, run };
 }
+
+/** The starts holding a slot at `at`, as the start queue counts them. */
+const queueRunning = async (db: Db, at: Date) => (await db.query<{ id: string }>(RUNNING_STARTS, runningCutoffs(at))).rows;
 
 const THREE = [
   { label: "Build it as written", effect: "Starts the build of the whole plan.", recommended: true, builds: true },
@@ -234,13 +239,18 @@ describe("the card a plan is posted with", () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
     // 0023, 0028 and 0037 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
-    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql');");
+    await db.exec(
+      "alter table console.agent_starts drop constraint agent_starts_resume_card, drop column card, drop column resumes_start, drop column resumes; " +
+        "alter table console.agent_queue drop constraint agent_queue_resume_card, drop column resume_card, drop column resumes_start; " +
+        "drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; " +
+        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql');",
+    );
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -607,14 +617,16 @@ describe("the Inbox (#7180)", () => {
       const response = await who.post(path, { csrf: await who.csrf(), ...fields }, { Origin: origin, Accept: "application/json" });
       return { status: response.status, body: (await response.json()) as InboxAnswer };
     };
-    return { ...made, browser, origin, inbox, press };
+    /** The plans waiting for this reader's yes: Review's cards on the Work page's rows (#7420), no longer the Inbox's. */
+    const plans = async (who = browser) => ((await (await who.get("/work.json")).json()) as WorkData).sections.flatMap((section) => section.rows).flatMap((row) => (row.button?.kind === "review" ? [row.button.card] : []));
+    return { ...made, browser, origin, inbox, plans, press };
   }
   /** The start queue's row a build was started from, or waits in. */
   const rowOf = async (db: Db, plan: unknown) => Number((await db.query<{ id: string | number }>("select id from console.agent_queue where plan_id = $1 and kind = 'build' order by id desc limit 1", [plan])).rows[0]?.id);
 
-  it("splits the waiting cards into plans and decisions, says where each answer leads, and folds the answered into one count", async () => {
-    const { run, db, fired, starts, inbox, press } = await app();
-    expect(await inbox()).toMatchObject({ words: { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" }, plans: [], decisions: [], answered: 0 });
+  it("leaves plans to their rows on Work and keeps the decisions, says where each answer leads, and folds the answered into one count", async () => {
+    const { run, db, fired, starts, inbox, plans, press } = await app();
+    expect(await inbox()).toEqual({ words: { decisions: "Decisions", hands: "Only you can do", answered: "Answered" }, decisions: [], hands: [], answered: 0 });
     const posted = await run("post_plan", "planner", { issue: 1, plan: "## Steps\n\nChange the one line.", options: THREE, recommended_because: "Step 2 depends on nothing else." });
     await run("post_plan", "their-planner", { issue: 2, plan: "Theirs." }, "teammate");
     // A card asked with no plan is a decision.
@@ -624,31 +636,34 @@ describe("the Inbox (#7180)", () => {
     );
 
     const read = await inbox();
-    expect(read.plans.map((card) => card.issue)).toEqual([2, 1]);
+    const planned = await plans();
+    expect(planned.map((card) => card.issue)).toEqual([1, 2]);
+    expect(read).not.toHaveProperty("plans");
     expect(read.decisions).toMatchObject([{ issue: 2, headline: "Which name?", options: [{ label: "Short", leads: "Starts nothing" }, { label: "Long", leads: "Starts nothing" }] }]);
-    const card = read.plans.find((one) => one.issue === 1);
+    const card = planned.find((one) => one.issue === 1);
     expect(card).toMatchObject({ id: 1, headline: "Build the plan for #1?", by: "Account A", reason: "Step 2 depends on nothing else.", issueHref: "/issues/1", pull: null });
     // The console says on each answer where a press on it leads, whatever its author called it; the recommended one first.
     expect(card?.options.map((option) => [option.value, option.recommended, option.leads])).toEqual([
-      [1, true, "Opens its Queue row"],
-      [2, false, "Opens its Queue row"],
+      [1, true, "Lines up its build on Work"],
+      [2, false, "Lines up its build on Work"],
       [3, false, "Starts nothing"],
     ]);
     // The plan's words, as the console's own Markdown.
     expect(card?.planHtml).toMatch(/^<h[3-6][^>]*>Steps<\/h[3-6]>/);
 
-    // One press on a building answer starts the build and lands on its row of the Queue.
-    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${await rowOf(db, posted.plan)}` } });
+    // One press on a building answer starts the build: its row of Work, and where it went in words for the Work page to say in place.
+    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${await rowOf(db, posted.plan)}`, notice: "#1 started · running now" } });
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, started_by: OWNER.login });
-    expect(await inbox()).toMatchObject({ plans: [{ issue: 2 }], answered: 1 });
+    expect((await plans()).map((one) => one.issue)).toEqual([2]);
+    expect(await inbox()).toMatchObject({ answered: 1 });
 
     // A second press on the answered card does nothing, and says so.
     expect(await press("/inbox/1/answer", { option: "3" })).toEqual({ status: 200, body: { notice: "Already answered" } });
     expect(fired).toHaveLength(1);
 
     // A press on a card whose plan was replaced meanwhile starts nothing, and says why on the card.
-    const stale = (await inbox()).plans[0]?.id ?? 0;
+    const stale = (await plans())[0]?.id ?? 0;
     await run("post_plan", "their-planner-2", { issue: 2, plan: "Theirs, again." }, "teammate");
     const refused = await press(`/inbox/${stale}/answer`, { option: "1" });
     expect(refused.status).toBe(409);
@@ -656,11 +671,12 @@ describe("the Inbox (#7180)", () => {
     expect(fired).toHaveLength(1);
 
     // The person's own words store the answer and hold the plan.
-    const newer = (await inbox()).plans[0]?.id ?? 0;
+    const newer = (await plans())[0]?.id ?? 0;
     expect(await press(`/inbox/${newer}/answer`, { text: "Split it in two first." })).toEqual({ status: 200, body: { notice: "Answer sent" } });
     expect(fired).toHaveLength(1);
     expect(await starts.planFor(2)).toMatchObject({ state: "waiting" });
-    expect(await inbox()).toMatchObject({ plans: [], answered: 2 });
+    expect(await plans()).toEqual([]);
+    expect(await inbox()).toMatchObject({ answered: 2 });
   });
 
   it("lists the answered cards newest first on their own page, each with its answer", async () => {
@@ -674,7 +690,7 @@ describe("the Inbox (#7180)", () => {
 
   it("gives a plan that says what it changes its facts, and one that does not its question", async () => {
     const pull = issue(10, { title: "Hub part 2", body: "Fixes #1", pull_request: { merged_at: null } });
-    const { db, run, inbox, press } = await app(undefined, [...ITEMS, pull]);
+    const { db, run, plans, press } = await app(undefined, [...ITEMS, pull]);
     await db.query(
       "insert into console.github_pulls (number, head_sha, head_ref, base_ref, additions, deletions, changed_files, mergeable_state, item_updated_at, read_at) values (10, $1, 'claude/10', 'main', 120, 30, 7, 'dirty', $2, $2)",
       ["a".repeat(40), NOON],
@@ -685,8 +701,8 @@ describe("the Inbox (#7180)", () => {
       { label: "Build it", effect: "Starts the build.", recommended: true, builds: true },
     ];
     await run("post_plan", "planner-2", { issue: 2, plan: "New work.", options: SECOND, recommended_because: "Small.", outcome: "A thin scroll bar, only on hover", changes: [{ what: "Message list", now: "Windows bar with arrows", after: "Thin bar, only on hover" }], size: { files: 4, lines: 300, migrations: 1, where: "console" } });
-    const read = await inbox();
-    const fix = read.plans.find((card) => card.issue === 1);
+    const read = await plans();
+    const fix = read.find((card) => card.issue === 1);
     // The outcome is the headline; the question stays beside it.
     expect(fix).toMatchObject({ headline: FIX_UP.outcome, question: "Merge main into #10?", pull: { number: 10, href: "/pulls/10", added: 120, removed: 30 } });
     // Each side of a change is a symbol with its word as its name, then a short label.
@@ -703,7 +719,7 @@ describe("the Inbox (#7180)", () => {
     ]);
     expect(fix?.youWillSee.length).toBeGreaterThan(0);
 
-    const fresh = read.plans.find((card) => card.issue === 2);
+    const fresh = read.find((card) => card.issue === 2);
     expect(fresh).toMatchObject({ headline: "A thin scroll bar, only on hover", pull: null });
     expect(fresh?.size).toEqual([
       { value: "4", word: "Files" },
@@ -713,12 +729,12 @@ describe("the Inbox (#7180)", () => {
     ]);
     // The recommended answer comes first, and still answers with its own number.
     expect(fresh?.options.map((option) => option.value)).toEqual([2, 1]);
-    expect((await press(`/inbox/${fresh?.id}/answer`, { option: "2" })).body).toMatchObject({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
+    expect((await press(`/inbox/${fresh?.id}/answer`, { option: "2" })).body).toMatchObject({ href: expect.stringMatching(/^\/work#row-\d+$/) });
   });
 
   it("says Needs you nowhere: the page is the Inbox, and the old address moves there", async () => {
     const { browser } = await app();
-    for (const path of ["/inbox", "/inbox/answered", "/agents", "/issues/1", "/pulls", "/roadmap", "/metrics", "/health", "/settings"]) {
+    for (const path of ["/inbox", "/inbox/answered", "/agents", "/issues/1", "/work", "/roadmap", "/metrics", "/health", "/settings"]) {
       const page = await browser.get(path);
       expect([path, page.status]).toEqual([path, 200]);
       expect([path, (await page.text()).toLowerCase().includes("needs you")]).toEqual([path, false]);
@@ -731,7 +747,7 @@ describe("the Inbox (#7180)", () => {
     const { run, browser, db, fired } = await app();
     const posted = await run("post_plan", "planner", { issue: 1, plan: "A plan." });
     const pressed = await browser.post("/needs-you/1/answer", { csrf: await browser.csrf(), option: "1" });
-    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/queue?row=${await rowOf(db, posted.plan)}`]);
+    expect([pressed.status, pressed.headers.get("location")]).toEqual([303, `/work#row-${await rowOf(db, posted.plan)}`]);
     expect(fired).toHaveLength(1);
     // An answer that starts nothing lands on the Inbox.
     await run("post_plan", "planner-2", { issue: 2, plan: "Another." });
@@ -762,7 +778,7 @@ describe("the Inbox (#7180)", () => {
     expect(textOf(await old.text())).toContain("That is not one of the card's options.");
   });
 
-  it("lands on the build's row of the Queue when it waits in line, also on a second yes (#7187)", async () => {
+  it("lands on the build's row of Work when it waits in line, also on a second yes (#7187)", async () => {
     const { run, browser, db, starts, press } = await app(() => ({ ok: false, reason: "http_429" }));
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     const held = await run("post_plan", "planner-2", { issue: 2, plan: "Another." });
@@ -771,14 +787,14 @@ describe("the Inbox (#7180)", () => {
     const pressed = await press(`/inbox/${card}/answer`, { option: "1" });
     const row = (await starts.planFor(1))?.standing;
     if (row?.kind !== "queued") throw new Error(`Not queued: ${row?.kind}`);
-    expect(pressed).toEqual({ status: 200, body: { href: `/queue?row=${row.row}` } });
+    expect(pressed).toEqual({ status: 200, body: { href: `/work#row-${row.row}`, notice: "#1 added · 1st up next" } });
     // The same press again, from a page drawn before: nothing new in line, and it lands on the same row.
-    expect(await press(`/inbox/${card}/answer`, { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${row.row}` } });
+    expect(await press(`/inbox/${card}/answer`, { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${row.row}`, notice: "#1 was already in line, so nothing was added." } });
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
-    // "Build the plan" pressed again on the issue's page lands on that same row of the Queue (#7179), with nothing added.
+    // "Build the plan" pressed again on the issue's page lands on that same row of Work (#7179), with nothing added.
     const built = await browser.post("/issues/1/start", { csrf: await browser.csrf(), kind: "build", plan: String(posted.plan), account: "" });
-    expect([built.status, built.headers.get("location")]).toEqual([303, `/queue?row=${row.row}`]);
+    expect([built.status, built.headers.get("location")]).toEqual([303, `/work#row-${row.row}`]);
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
     // On their issues' pages, neither plan reads as waiting for a yes once it was answered: one is queued, one closed with no build.
@@ -794,40 +810,40 @@ describe("the Inbox (#7180)", () => {
   });
 
   it("lands on the row of a build queued before the card's first press (#7187)", async () => {
-    const { run, db, inbox, press } = await app(() => ({ ok: false, reason: "http_429" }));
+    const { run, db, plans, press } = await app(() => ({ ok: false, reason: "http_429" }));
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
     // The build was added while the card stayed open, as it could be before a build in line closed its plan's card.
     const { rows } = await db.query<{ id: string | number }>("update console.agent_queue set state = 'waiting', reason = null where plan_id = $1 returning id", [posted.plan]);
-    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/queue?row=${Number(rows[0]?.id)}` } });
-    expect((await inbox()).plans).toEqual([]);
+    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${Number(rows[0]?.id)}`, notice: expect.any(String) } });
+    expect(await plans()).toEqual([]);
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state in ('waiting', 'starting')")).rows).toHaveLength(1);
   });
 
   it("shows nobody another person's card, refuses their press, and counts only what waits on the reader", async () => {
-    const { run, inbox, press } = await app();
+    const { run, inbox, plans, press } = await app();
     await run("post_plan", "planner", { issue: 1, plan: "The owner's." });
     const teammate = (running as Running).browser();
     await teammate.signIn(STRANGER);
     // Not theirs to answer, so not in their Inbox at all, and not counted (#7180: no "Waiting on others").
-    expect(await inbox(teammate)).toMatchObject({ plans: [], decisions: [] });
+    expect(await inbox(teammate)).toMatchObject({ decisions: [] });
+    expect(await plans(teammate)).toEqual([]);
     const pressed = await press("/inbox/1/answer", { option: "1" }, teammate);
     expect(pressed.status).toBe(403);
     expect(pressed.body).toMatchObject({ problem: expect.stringContaining("or by the owner") });
-    // Their own account that needs setting up is on Settings, not in the Inbox (#7180): nothing waits, and no badge is drawn.
-    const page = await (await teammate.get("/settings")).text();
-    expect(page).toContain('<a class="rw" href="/inbox"><svg');
-    expect(page).not.toMatch(/<span class="el">Inbox<\/span><span class="ct"/);
+    // Their own account that needs setting up is on Starting agents, not in the Inbox (#7180): nothing waits, and no badge is drawn.
+    expect(((await (await teammate.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(0);
   });
 
-  it("counts the reader's cards in the sidebar, and not their accounts' warnings", async () => {
+  it("counts the reader's plans on Work in the sidebar, once each, and not their accounts' warnings", async () => {
     const { run, browser, press, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
-    // Two cards. Account A's task has not reported the current prompt yet (#6986), which Settings says, not the Inbox.
-    expect(await (await browser.get("/settings")).text()).toMatch(/<span class="el">Inbox<\/span><span class="ct"[^>]*>2<\/span>/);
-    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(2);
+    // Two plans waiting for a yes: Work counts them (#7420), and the Inbox, which no longer holds them, does not.
+    // Account A's task has not reported the current prompt yet (#6986), which Starting agents says, not either count.
+    const shell = async () => (await (await browser.get("/shell.json")).json()) as { inbox: number; work: number };
+    expect(await shell()).toMatchObject({ inbox: 0, work: 2 });
     await press("/inbox/2/answer", { option: "1" });
     expect(fired).toHaveLength(1);
-    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(1);
+    expect(await shell()).toMatchObject({ inbox: 0, work: 1 });
   });
 
   it("tells the open pages when a card is posted or answered, so they update without a reload", async () => {
@@ -1023,7 +1039,7 @@ describe("a start on the saved prompt", () => {
     expect((await starts.accounts()).find((one) => one.label === "Account A")?.promptVersion).toBeNull();
     const made = await starts.start({ kind: "plan", issue: 1, account: A, by: owner });
     expect(await run("check_in", "planner", { issue: 1, state: "starting", connectors: ["Sentry"] })).toMatchObject({ checked_in: true });
-    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", steps: START_STEPS.plan, issue: 1, channel: null, message: null });
+    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", steps: START_STEPS.plan, issue: 1, channel: null, message: null, model: MODEL_ASK });
     expect(await run("get_issue", "planner", { number: 1 })).toMatchObject({ number: 1 });
     expect(await run("post_plan", "planner", { issue: 1, plan: "Change the one line." })).toMatchObject({ issue: 1, state: "waiting" });
     expect((await starts.accounts()).find((one) => one.label === "Account A")).toMatchObject({ promptVersion: PROMPT_VERSION });
@@ -1085,5 +1101,267 @@ describe("a start on the saved prompt", () => {
       expect(String(answer.steps)).not.toContain(secret);
       expect(String(answer.steps)).not.toContain("whatever the steps say");
     }
+  });
+});
+
+describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
+  const TWO = [
+    { label: "Keep it", effect: "Keeps the old route for a week.", recommended: true },
+    { label: "Drop it", effect: "Removes the old route now." },
+  ];
+  const ASK = { issue: 1, question: "Keep the old route?", options: TWO, recommended_because: "Nothing links to it yet." };
+  const A = { githubId: OWNER.id, label: "Account A" };
+  const MINUTE = 60_000;
+
+  /** A console session row, as agent-door.ts writes one, under the named account's connection, last seen `at`. */
+  async function session(db: Db, id: string, label: string, at: Date = clock) {
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, started_at, last_seen_at) select $1, c.id, $3, $3 from console.agent_connections c where c.label = $2",
+      [id, label, at],
+    );
+  }
+  const seen = (db: Db, id: string, at: Date) => db.query("update console.agent_sessions set last_seen_at = $2 where id = $1", [id, at]);
+
+  /**
+   * A plan start in Account A whose session ("planner") read its steps, asked a question on #1 and, unless `stop` is
+   * false, checked in blocked. `version` false leaves the account on a prompt that reported no version.
+   */
+  async function asking({ stop = true, version = true, carryOn = false, items }: { stop?: boolean; version?: boolean; carryOn?: boolean; items?: Stored[] } = {}) {
+    const made = await desk(items);
+    const { db, run, starts } = made;
+    const plan = await starts.start({ kind: "plan", issue: 1, account: A, by: owner });
+    await session(db, "planner", "Account A");
+    await run("get_start", "planner", { start: plan.id, ...(version ? { prompt_version: PROMPT_VERSION } : {}) });
+    const asked = Number((await run("ask", "planner", { ...ASK, carry_on: carryOn })).card);
+    if (stop) await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "blocked" }, clock);
+    return { ...made, plan, asked };
+  }
+
+  const resumes = async (db: Db) =>
+    (await db.query<{ id: string; kind: string; card: string | null; resumes: string | null; resumes_start: string | null; outcome: string }>("select id, kind, card, resumes, resumes_start, outcome from console.agent_starts where kind = 'resume' order by id")).rows;
+
+  it("starts one resume when the answer comes after the asker checked in blocked, and its get_start hands the answer over once", async () => {
+    const { db, run, cards, fired, plan, asked } = await asking();
+    const answered = await run("answer_card", "hub", { card: asked, text: "Drop it, and tell the docs." });
+    expect(answered).toMatchObject({ changed: true, resumed: { start: expect.any(Number), account: "Account A" }, next: expect.stringMatching(/had stopped, so a resume started in Account A/) });
+    expect(fired).toHaveLength(2);
+    const [made] = await resumes(db);
+    expect(made).toMatchObject({ card: asked, resumes: "plan", resumes_start: plan.id, outcome: "started" });
+    expect(await cards.get(asked)).toMatchObject({ resumed: { start: Number(made?.id), account: "Account A" }, answerHandedAt: null });
+    // A second press makes no second resume.
+    expect(await run("answer_card", "hub", { card: asked, option: 1 })).toMatchObject({ changed: false });
+    expect(await resumes(db)).toHaveLength(1);
+    expect(await cards.sweep()).toEqual([]);
+
+    // The resume's own session reads its steps: the resume's, with the plan's quoted, and never the answer's words.
+    await session(db, "resumer", "Account A");
+    const steps = await run("get_start", "resumer", { start: Number(made?.id), prompt_version: PROMPT_VERSION });
+    expect(steps).toMatchObject({ kind: "resume", card: asked, resumes: "plan", resumes_start: plan.id, plan: null, branch: "claude/route", issue: 1 });
+    expect(steps.steps).toBe(resumeSteps("plan"));
+    expect(String(steps.steps)).toContain(START_STEPS.resume);
+    expect(String(steps.steps)).toContain(START_STEPS.plan);
+    expect(String(steps.steps)).not.toContain("tell the docs");
+    // Reading the steps handed the answer over: no check_in hands it again, and get_card reads it as the asker's.
+    expect((await cards.get(asked))?.answerHandedAt).not.toBeNull();
+    expect(await inboxFor(db, "planner", "check_in", clock)).toBeNull();
+    expect(await run("get_card", "resumer", { card: asked })).toMatchObject({ you_asked: true, answer: { text: "Drop it, and tell the docs." } });
+    expect(await run("get_card", "bystander", { card: asked })).not.toHaveProperty("you_asked");
+  });
+
+  it("starts nothing while the asker still runs, and the sweep resumes it once after it stops", async () => {
+    const { db, cards, fired, asked } = await asking({ stop: false });
+    await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "working" }, clock);
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("hands");
+    // Only the Inbox asks what an answer would do.
+    expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBeUndefined();
+    const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answered.resumed).toEqual({ state: "none", why: "live" });
+    expect(fired).toHaveLength(1);
+    // Five minutes on: answered too lately for the sweep.
+    clock = new Date(NOON.getTime() + 5 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    // Eleven minutes of quiet is a long test run, not a stop: nothing starts.
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // It checks in blocked without having checked in for the answer: the next sweep resumes it, once.
+    await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 16 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(1);
+    expect(fired).toHaveLength(2);
+  });
+
+  it("leaves a live asker that keeps calling to take the answer on its check_in", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await seen(db, "planner", new Date(clock.getTime() - MINUTE));
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // Two hours with no call is stopped, as the start queue reads it.
+    clock = new Date(NOON.getTime() + 11 * MINUTE + 2 * 3_600_000 + MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
+  });
+
+  it("leaves a live asker that keeps calling to take the answer on its check_in, past the sweep", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await seen(db, "planner", new Date(clock.getTime() - MINUTE));
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    expect(await inboxFor(db, "planner", "check_in", clock)).toMatchObject({ console_inbox: { answered_cards: [{ card: asked, picked: "Drop it" }] } });
+    clock = new Date(NOON.getTime() + 30 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("leaves an answer older than a day to the asker's next check-in, so a deploy starts no agent for it", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("makes none when an agent that carried on is answered with its own recommendation, and one when it is answered otherwise", async () => {
+    const { db, cards, asked, run } = await asking({ carryOn: true });
+    expect((await cards.open(100, undefined, { answers: true }).then((open) => inboxCard(open[0] as never).options)).map((one) => one.leads)).toEqual(["Starts nothing", "Starts an agent on #1 to carry on"]);
+    expect((await cards.answer(asked, { option: 0 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "carried_on" });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+
+    const other = Number((await run("ask", "planner", { ...ASK, question: "Second?", carry_on: true })).card);
+    expect((await cards.answer(other, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+  });
+
+  it("makes none for a person's own chat, which no console start is tied to", async () => {
+    const { db, run, cards } = await desk();
+    await session(db, "chat", "Account A");
+    const asked = Number((await run("ask", "chat", ASK)).card);
+    await checkIn(db, "chat", { issue: 1, branch: null, sessionLink: null, state: "blocked" }, clock);
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("chat");
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "chat" }]);
+    expect(await resumes(db)).toHaveLength(0);
+    expect((await cards.get(asked))?.answerHandedAt).toBeNull();
+    const [answered] = (await cards.answered()).cards;
+    expect(answeredData({ total: 1, cards: answered ? [answered] : [] }, clock).cards[0]?.detail).toContain("Waits for the asker's next check-in");
+  });
+
+  it("makes none while another session is live on the issue", async () => {
+    const { db, cards, asked } = await asking();
+    await session(db, "someone-else", "Teammate");
+    await checkIn(db, "someone-else", { issue: 1, branch: null, sessionLink: null, state: "working" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "other_live" });
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("says in the Inbox that an answer starts an agent once the asker stopped, and on the answered row where it went", async () => {
+    const { cards, asked } = await asking();
+    const [card] = await cards.open(100, undefined, { answers: true });
+    expect(card?.onAnswer).toBe("starts");
+    expect(inboxCard(card as never).options).toEqual([expect.objectContaining({ leads: "Starts an agent on #1 to carry on" }), expect.objectContaining({ leads: "Starts an agent on #1 to carry on" })]);
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answeredData(await cards.answered(), clock).cards[0]?.detail).toContain("Resumed in Account A");
+  });
+
+  it("waits in the start queue when no account runs the current prompt, and starts once one does", async () => {
+    const { db, cards, fired, asked, queue } = await asking({ version: false });
+    const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answered.resumed).toMatchObject({ state: "queued", row: expect.any(Number) });
+    expect(fired).toHaveLength(1);
+    expect((await queue.line()).map((row) => ({ kind: row.kind, state: row.state }))).toEqual([{ kind: "resume", state: "waiting" }]);
+    expect(answeredData(await cards.answered(), clock).cards[0]?.detail).toContain("Its resume waits in the start queue");
+    // The sweep does not add a second row for it.
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    // Once the account's task runs the current prompt, the same ask finds its row in line and the pass starts it.
+    await db.query("update console.agent_start_addresses set prompt_version = $1, prompt_seen_at = $2", [PROMPT_VERSION, clock]);
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    expect(await queue.add({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).toMatchObject({ state: "started", already: true });
+    expect((await resumes(db)).filter((row) => row.outcome === "started")).toHaveLength(1);
+    expect((await cards.get(asked))?.resumed).not.toBeNull();
+  });
+
+  it("makes none for a question about another issue than the asker's work, nor for a fix's session", async () => {
+    const { db, run, cards, starts } = await asking();
+    const elsewhere = Number((await run("ask", "planner", { ...ASK, issue: 2, question: "Elsewhere?" })).card);
+    expect((await cards.answer(elsewhere, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    const fix = await starts.start({ kind: "chore", issue: 2, account: A, by: owner, job: "fix_ci", mayQueue: false });
+    await session(db, "fixer", "Account A");
+    await run("get_start", "fixer", { start: fix.id, prompt_version: PROMPT_VERSION });
+    const asked = Number((await run("ask", "fixer", { ...ASK, issue: 2, question: "Fix how?" })).card);
+    await checkIn(db, "fixer", { issue: 2, branch: null, sessionLink: null, state: "blocked" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("frees the card when its resume made no session, and never brings back one a person cancelled", async () => {
+    const { db, cards, asked } = await asking();
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    // A resume start Anthropic refused holds nothing: the answer resumes again.
+    const { rows: failed } = await db.query<{ id: string }>(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at, card, resumes_start, resumes) values ($1, $2, 'Account A', 'resume', 1, $1, $2, 'failed', 'http_500', $3, $4, $5, 'plan') returning id",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    await db.query("update console.agent_cards set resume_start = $2 where id = $1", [asked, failed[0]?.id]);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+    expect((await resumes(db)).map((one) => one.outcome)).toEqual(["failed", "started"]);
+
+    // Its resume released (never checked in) and its next row cancelled by a person: the sweep leaves the card.
+    await db.query("update console.agent_starts set released_at = $1 where kind = 'resume'", [clock]);
+    await db.query(
+      "insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, created_at, changed_at, resume_card, resumes_start) values ('resume', 1, $1, $2, 1, 'removed', $3, $3, $4, $5)",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    expect((await cards.get(asked))?.resumed).toBeNull();
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+  });
+
+  it("resumes a plan that ended waiting for review, but not a build that waits for review while it watches its checks", async () => {
+    const { db, run, cards, starts, asked } = await asking({ stop: false });
+    await checkIn(db, "planner", { issue: 1, branch: null, sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+
+    // A build on #2: waiting for review it still runs, so its answer waits; once blocked, it resumes with its plan.
+    const posted = await run("post_plan", "someone", { issue: 2, plan: "Change the other line." });
+    const build = await starts.start({ kind: "build", issue: 2, account: A, by: owner, plan: Number(posted.plan) });
+    await session(db, "builder", "Account A");
+    await run("get_start", "builder", { start: build.id, prompt_version: PROMPT_VERSION });
+    const question = Number((await run("ask", "builder", { ...ASK, issue: 2, question: "Squash it?" })).card);
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(question, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    const [swept] = await cards.sweep();
+    expect(swept).toMatchObject({ state: "started" });
+    const resumed = swept?.state === "started" ? swept.start : 0;
+    await session(db, "rebuilder", "Account A");
+    expect(await run("get_start", "rebuilder", { start: resumed, prompt_version: PROMPT_VERSION })).toMatchObject({ kind: "resume", resumes: "build", plan: Number(posted.plan), branch: "claude/other", steps: resumeSteps("build") });
+
+    // The resumed build waits for review while it watches its checks: it still runs, as a build does, and holds its slot.
+    const again = Number((await run("ask", "rebuilder", { ...ASK, issue: 2, question: "Rebase it?" })).card);
+    await checkIn(db, "rebuilder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(again, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    expect((await queueRunning(db, clock)).map((one) => Number(one.id))).toContain(resumed);
+  });
+
+  it("starts a card's resume once: a second start for a card a resume holds is refused", async () => {
+    const { db, cards, starts, asked } = await asking();
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await expect(starts.start({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).rejects.toThrow(/already resumed/);
+    expect(await resumes(db)).toHaveLength(1);
+  });
+
+  it("refuses a resume without its card in the database", async () => {
+    const { db } = await desk();
+    await expect(
+      db.query("insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values (1, 'a', 'A', 'resume', 1, 1, 'a', 'started', now())"),
+    ).rejects.toThrow(/agent_starts_resume_card/);
   });
 });

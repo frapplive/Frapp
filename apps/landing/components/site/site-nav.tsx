@@ -1,0 +1,196 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { captureLandingCta } from "../../lib/posthog/client";
+import { FEATURES, ROUTES } from "../../lib/site";
+import { Crest } from "./crest";
+import { Glyph } from "./glyph";
+
+const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+const SECONDARY = [
+  { name: "Chapters", href: ROUTES.chapters },
+  { name: "Apps", href: ROUTES.apps },
+  { name: "About", href: ROUTES.about },
+] as const;
+
+/**
+ * The site's nav. Wide: a bar across the top that, once the page scrolls,
+ * docks into a floating glass pill and shows "Join the waitlist". Narrow: a
+ * pill with the mark, Join and a Menu sheet.
+ */
+export function SiteNav({
+  loginUrl,
+  barWidth = 1280,
+}: {
+  loginUrl: string;
+  /** The open bar's width at 1440, matched to the page's own column. */
+  barWidth?: number;
+}) {
+  const pathname = usePathname();
+  const current = (href: string) => (pathname === href ? "page" : undefined);
+  return (
+    <>
+      <WideNav loginUrl={loginUrl} barWidth={barWidth} current={current} />
+      <NarrowNav loginUrl={loginUrl} current={current} pathname={pathname} />
+    </>
+  );
+}
+
+type Current = (href: string) => "page" | undefined;
+
+function WideNav({
+  loginUrl,
+  barWidth,
+  current,
+}: {
+  loginUrl: string;
+  barWidth: number;
+  current: Current;
+}) {
+  const nav = useRef<HTMLElement>(null);
+  const [docked, setDocked] = useState(false);
+
+  // The docked pill animates to its own content width, so that width is
+  // measured once with transitions off and kept as `--navw`.
+  useIsoLayoutEffect(() => {
+    const el = nav.current;
+    if (!el) return;
+    const size = () => {
+      const was = el.classList.contains("docked");
+      el.classList.add("sizing", "docked");
+      el.style.setProperty("--navw", "max-content");
+      const w = el.offsetWidth;
+      el.style.setProperty("--navw", `${w + 2}px`);
+      el.classList.toggle("docked", was);
+      void el.offsetWidth;
+      el.classList.remove("sizing");
+    };
+    const dock = () => setDocked((window.scrollY || 0) > 40);
+    size();
+    dock();
+    void document.fonts?.ready.then(size);
+    window.addEventListener("scroll", dock, { passive: true });
+    window.addEventListener("resize", size);
+    return () => {
+      window.removeEventListener("scroll", dock);
+      window.removeEventListener("resize", size);
+    };
+  }, []);
+
+  return (
+    <div className="navrow only-wide">
+      <nav
+        ref={nav}
+        className={docked ? "nav docked" : "nav"}
+        aria-label="Site"
+        style={{ "--barw": `${barWidth}px` } as React.CSSProperties}
+      >
+        <Link className="mark" href={ROUTES.home}>
+          <Crest width={17} height={20} />
+          Frapp
+        </Link>
+        <span className="has">
+          <Link href={FEATURES[0]!.href} aria-haspopup="true">
+            Features
+          </Link>
+          <div className="panel">
+            <div className="grid">
+              {FEATURES.map((f) => (
+                <Link key={f.href} href={f.href} aria-current={current(f.href)}>
+                  <span className="tile">
+                    <Glyph name={f.glyph} />
+                  </span>
+                  {f.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </span>
+        {SECONDARY.map((l) => (
+          <Link key={l.href} href={l.href} aria-current={current(l.href)}>
+            {l.name}
+          </Link>
+        ))}
+        <a href={loginUrl} onClick={() => captureLandingCta("log-in", "header")}>
+          Sign in
+        </a>
+        <Link
+          className="start"
+          href={ROUTES.chapters}
+          tabIndex={docked ? undefined : -1}
+          aria-hidden={docked ? undefined : true}
+          onClick={() => captureLandingCta("join-waitlist", "header")}
+        >
+          Join the waitlist
+        </Link>
+      </nav>
+    </div>
+  );
+}
+
+function NarrowNav({
+  loginUrl,
+  current,
+  pathname,
+}: {
+  loginUrl: string;
+  current: Current;
+  pathname: string;
+}) {
+  const [open, setOpen] = useState(false);
+  // A link in the sheet navigates; the sheet closes with the page change
+  // (state adjusted during render, React's pattern for a changed prop).
+  const [openedOn, setOpenedOn] = useState(pathname);
+  if (openedOn !== pathname) {
+    setOpenedOn(pathname);
+    setOpen(false);
+  }
+
+  return (
+    <div className="bar only-narrow">
+      <nav className="glass" aria-label="Site">
+        <Link className="mark" href={ROUTES.home}>
+          <Crest />
+          Frapp
+        </Link>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: 2 }}>
+          <Link
+            className="join"
+            href={ROUTES.chapters}
+            onClick={() => captureLandingCta("join-waitlist", "header")}
+          >
+            Join
+          </Link>
+          <button
+            type="button"
+            className="menu"
+            aria-expanded={open}
+            aria-controls="site-sheet"
+            onClick={() => setOpen((v) => !v)}
+          >
+            {open ? "Close" : "Menu"}
+          </button>
+        </span>
+      </nav>
+      <div className="sheet" id="site-sheet" hidden={!open}>
+        {FEATURES.map((f) => (
+          <Link key={f.href} href={f.href} aria-current={current(f.href)}>
+            {f.name}
+          </Link>
+        ))}
+        <hr />
+        {SECONDARY.map((l) => (
+          <Link key={l.href} className="sm" href={l.href} aria-current={current(l.href)}>
+            {l.name}
+          </Link>
+        ))}
+        <a className="sm" href={loginUrl} onClick={() => captureLandingCta("log-in", "header")}>
+          Sign in
+        </a>
+      </div>
+    </div>
+  );
+}

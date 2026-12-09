@@ -13,21 +13,19 @@
  * Signing in: `claude auth login` prints a link and then reads the code the
  * claude.ai page shows from its standard input, with or without a terminal
  * (tried 2026-12-08 on CLI 2.1.339, as far as the link and the prompt). The
- * console starts it, shows the owner the link, and writes the code they paste
+ * console starts it, shows the account's person the link, and writes the code they paste
  * to it. The token never leaves the machine and is never shown, logged or
  * stored in the database; the CLI keeps it, unsealed, in the account's own
  * directory under the service's state directory.
  *
- * Step 0 checks three things on Admin, by hand, before the meter is built on
- * this: the sign-in, whether the CLI renews the token without spending usage
- * (Check shows the token's expiry before and after `auth status`; a Check
- * after the expiry has passed tells), and the meter read. None of the three
- * is proven until it has been seen on the machine.
+ * Step 0 proved the sign-in and the meter read on Admin (2026-12-09). `auth
+ * status` does not renew an expired token (both accounts stopped reading at
+ * its 8-hour expiry), so the meter renews it ahead of time (`renew`).
  */
 
 import { spawn, type ChildProcess } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdir, readFile } from "node:fs/promises";
+import { mkdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 
 /** Where the CLI is and where each account's sign-in lives. Both are set by the machine (scripts/gcp/console/console.service). */
@@ -38,28 +36,12 @@ export interface CliPlace {
   home: string;
 }
 
-/** What `claude auth status --json` says, as much of it as the console reads. */
-export interface SignedIn {
-  loggedIn: boolean;
-  email: string | null;
-  subscription: string | null;
-}
-
 /** One entry of the meter's `limits`. */
 export interface MeterLimit {
   kind: string;
   percent: number;
   resetsAt: string | null;
   model: string | null;
-}
-
-/** What one check found: the sign-in, the token's expiry before and after asking, and the meter. Never the token. */
-export interface Check {
-  signedIn: SignedIn;
-  expiresBefore: string | null;
-  expiresAfter: string | null;
-  scopes: readonly string[];
-  meter: { limits: MeterLimit[] } | { problem: string };
 }
 
 export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
@@ -93,19 +75,6 @@ function stop(child: ChildProcess) {
   }, GRACE_MS).unref();
 }
 
-/** Reads `auth status --json`, which may say more than this; only these three are kept. */
-export function parseStatus(text: string): SignedIn {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    throw new CliProblem("claude auth status did not answer in JSON.");
-  }
-  const at = (parsed ?? {}) as Record<string, unknown>;
-  const str = (value: unknown) => (typeof value === "string" && value ? value : null);
-  return { loggedIn: at.loggedIn === true, email: str(at.email), subscription: str(at.subscriptionType) };
-}
-
 /** The meter's answer as the console reads it: every entry of `limits`, and nothing else. */
 export function parseMeter(body: unknown): MeterLimit[] {
   const limits = (body as { limits?: unknown } | null)?.limits;
@@ -117,6 +86,18 @@ export function parseMeter(body: unknown): MeterLimit[] {
     return [{ kind: one.kind, percent: one.percent, resetsAt: typeof one.resets_at === "string" ? one.resets_at : null, model: typeof model === "string" ? model : null }];
   });
 }
+
+/** How long before its token's expiry the console starts asking the CLI to renew a sign-in (the CLI renews only near expiry). */
+export const RENEW_AHEAD_MS = 5 * 60_000;
+
+/** How long after the one-turn prompt failed to renew a sign-in it is tried again: each spends a little usage. */
+export const RENEW_RETRY_MS = 15 * 60_000;
+
+/** A cloud session id no account has, in the CLI's own id shape: sending to it needs a signed-in request, and is refused as not found. */
+const NO_SESSION = "session_01" + "1".repeat(22);
+
+/** What renewed a sign-in: the refused cloud send, the one-turn prompt, or nothing did. */
+export type Renewal = "cloud" | "prompt" | "none";
 
 /** The parts of the CLI's stored sign-in the console reads: the token to read the meter with, its expiry and its scopes. */
 async function stored(dir: string): Promise<{ token: string; expiresAt: string | null; scopes: string[] } | null> {
@@ -146,8 +127,8 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
 
   // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
   /**
-   * One CLI run on an account's sign-in at a time: `auth status` may renew the token and write the stored sign-in, so a
-   * Check pressed while the meter reader renews the same account waits for it instead of racing it.
+   * One CLI run on an account's sign-in at a time: a renewal (`renew`) writes the stored sign-in, so a sign-in's Finish
+   * while the meter reader renews the same account waits for it instead of racing it.
    */
   const turns = new Map<string, Promise<unknown>>();
   const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => {
@@ -176,6 +157,36 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     return parseMeter(await response.json().catch(() => null));
   };
 
+  /**
+   * Renews an account's sign-in as its token runs out. The CLI renews its stored token only when it makes a request to
+   * Anthropic while the token is at or near its expiry: `auth status` makes none, and both accounts' meters stopped
+   * reading 8 hours after their sign-in (2026-12-09, console.account_meters). Each round inside `RENEW_AHEAD_MS` first
+   * sends to a cloud session that does not exist, which needs a signed-in request and is refused (unproven on the
+   * machine until a `claude_renewed` row says `cloud`). Only once the token has expired and that did not renew it, a
+   * one-turn prompt on the smallest model with no tools and no MCP servers runs, in the account's own directory: it
+   * spends a little of the account's usage, so at most once per `RENEW_RETRY_MS`. Each is judged only by the stored
+   * expiry moving later. Null: nothing to say yet (not expired, or the prompt was tried lately).
+   */
+  const renew = async (dir: string, before: string): Promise<Renewal | null> => {
+    const moved = async () => {
+      const after = await stored(dir);
+      return !!after?.expiresAt && after.expiresAt > before;
+    };
+    await run(dir, ["-p", "renew", "--cloud", NO_SESSION, "--output-format", "json"], 60, dir);
+    if (await moved()) return "cloud";
+    if (new Date(before).getTime() > Date.now()) return null;
+    const tried = renewTried.get(dir);
+    if (tried && Date.now() - tried < RENEW_RETRY_MS) return null;
+    renewTried.set(dir, Date.now());
+    await run(dir, ["-p", "Reply with OK.", "--model", "haiku", "--max-turns", "1", "--tools", "", "--strict-mcp-config", "--no-session-persistence", "--output-format", "json"], 60, dir);
+    if (await moved()) {
+      renewTried.delete(dir);
+      return "prompt";
+    }
+    return "none";
+  };
+  const renewTried = new Map<string, number>();
+
   const need = () => {
     if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (docs/guides/developer-console.md, Rebuilding the machine).");
     return place.cli;
@@ -186,9 +197,9 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
    * warning on it never spoils an answer in JSON. A non-zero exit is the caller's to judge: `auth status` says
    * who is signed in and exits 1 when nobody is.
    */
-  const run = (dir: string, args: readonly string[], seconds = 30) =>
+  const run = (dir: string, args: readonly string[], seconds = 30, cwd?: string) =>
     new Promise<{ code: number | null; out: string; err: string }>((resolve, reject) => {
-      const child = spawn(need(), [...args], { env: env(dir), stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(need(), [...args], { env: env(dir), stdio: ["ignore", "pipe", "pipe"], ...(cwd ? { cwd } : {}) });
       let out = "";
       let err = "";
       child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
@@ -284,7 +295,7 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       clearTimeout(open.timer);
       waiting.delete(dir);
       const before = open.output().length;
-      // In the account's turn: the CLI writes the stored sign-in as it ends, which the meter reader's `auth status` must not race.
+      // In the account's turn: the CLI writes the stored sign-in as it ends, which the meter reader's renewal must not race.
       await inTurn(dir, () => new Promise<void>((resolve, reject) => {
         const give = setTimeout(() => {
           stop(open.child);
@@ -300,43 +311,45 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     },
 
     /**
-     * The account's meter, or null when it has no sign-in. A token past its expiry is first handed to the CLI
-     * (`auth status`), which is how it would renew it; a meter that still refuses says so.
+     * The account's meter, or null when it has no sign-in. A token near or past its expiry is first renewed through
+     * the CLI (`renew`); a meter that still refuses says so.
      */
-    async meter(account: { githubId: number; label: string }): Promise<MeterLimit[] | null> {
+    async meter(account: { githubId: number; label: string }, onRenew?: (how: Renewal) => void): Promise<MeterLimit[] | null> {
       const dir = configDir(place, account);
       const held = await inTurn(dir, async () => {
         const now = await stored(dir);
-        if (!now?.expiresAt || new Date(now.expiresAt) > new Date()) return now;
-        await run(dir, ["auth", "status", "--json"]);
+        if (!now?.expiresAt || new Date(now.expiresAt).getTime() - Date.now() > RENEW_AHEAD_MS) return now;
+        const how = await renew(dir, now.expiresAt);
+        if (how) onRenew?.(how);
         return stored(dir);
       });
       return held ? readMeter(held.token) : null;
     },
 
-    /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
-    async check(account: { githubId: number; label: string }): Promise<Check> {
+    /** The email of the Claude account signed in, as `claude auth status --json` says it; null when it says none. */
+    async email(account: { githubId: number; label: string }): Promise<string | null> {
       const dir = configDir(place, account);
-      const { before, status, after } = await inTurn(dir, async () => {
-        const first = await stored(dir);
-        const said = await run(dir, ["auth", "status", "--json"]);
-        return { before: first, status: said, after: await stored(dir) };
-      });
-      let signedIn: SignedIn;
+      const said = await inTurn(dir, () => run(dir, ["auth", "status", "--json"]));
       try {
-        signedIn = parseStatus(status.out);
+        const email = ((JSON.parse(said.out) ?? {}) as { email?: unknown }).email;
+        return typeof email === "string" && email ? email : null;
       } catch {
-        throw new CliProblem(`claude auth status ended with ${status.code ?? "a stop"} and no answer in JSON: ${status.err.trim().slice(-300)}`);
+        return null;
       }
-      const scopes = after?.scopes ?? [];
-      if (!after) return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: null, scopes, meter: { problem: "No sign-in is stored for this account." } };
-      let meter: Check["meter"];
-      try {
-        meter = { limits: await readMeter(after.token) };
-      } catch (error) {
-        meter = { problem: error instanceof CliProblem ? error.message : error instanceof Error ? error.name : "error" };
-      }
-      return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: after.expiresAt, scopes, meter };
+    },
+
+    /** True while the account's sign-in is kept on this machine; asked in the account's turn, so it waits on a Disconnect under way. */
+    async signedIn(account: { githubId: number; label: string }): Promise<boolean> {
+      const dir = configDir(place, account);
+      // A sign-in the CLI is writing as we read counts as kept.
+      return inTurn(dir, () => stored(dir).then((one) => one !== null, () => true));
+    },
+
+    /** Removes the account's stored sign-in from this machine, and ends a sign-in waiting for its code. Nothing is left to read. */
+    async forget(account: { githubId: number; label: string }): Promise<void> {
+      const dir = configDir(place, account);
+      end(dir);
+      await inTurn(dir, () => rm(dir, { recursive: true, force: true }));
     },
   };
 }

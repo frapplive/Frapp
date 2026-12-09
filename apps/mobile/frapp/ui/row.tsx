@@ -1,8 +1,10 @@
 import {
   Children,
+  createContext,
   Fragment,
   isValidElement,
   type ReactNode,
+  useContext,
   useState,
 } from "react";
 import {
@@ -12,11 +14,13 @@ import {
   Text,
   View,
 } from "react-native";
+import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
 import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
+import { Symbol } from "./symbol";
 
 /**
  * A group: rows on one edged surface, ruled apart by a line. A list is rows
@@ -103,7 +107,15 @@ const SPOKEN_PREFIX = "spoken-";
  * thing's own page (principle 1). The title and the meta line each stay on
  * one line and truncate: a long name never breaks the row (P5.1).
  */
-export function Row({
+export function Row(props: RowProps) {
+  return <RowView {...props} />;
+}
+
+/**
+ * A row, or a radio row (`radio`): the press is the same; a screen reader
+ * hears a radio, checked or not, where a row is a button.
+ */
+function RowView({
   lead,
   title,
   lit,
@@ -117,7 +129,8 @@ export function Row({
   menuAs = "menu",
   label,
   spokenActions,
-}: RowProps) {
+  radio = false,
+}: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
   const named = label ?? (meta ? `${title}, ${meta}` : title);
   const words = (
@@ -176,9 +189,11 @@ export function Row({
     >
       {pressable ? (
         <Pressable
-          accessibilityRole="button"
+          accessibilityRole={radio ? "radio" : "button"}
           accessibilityLabel={named}
-          accessibilityState={{ selected: current || undefined }}
+          accessibilityState={
+            radio ? { checked: current } : { selected: current || undefined }
+          }
           {...withSpoken(thing.actions, spokenActions)}
           style={styles.main}
           {...press}
@@ -205,6 +220,96 @@ export function Row({
       ) : null}
       {thing.node}
     </View>
+  );
+}
+
+type RadioGroupState = {
+  value: string;
+  onChange: (value: string) => void;
+};
+
+const RadioGroupContext = createContext<RadioGroupState | null>(null);
+
+/**
+ * A set of `RadioRow`s: pick one of a few, each with its line (Appearance's
+ * corners and spacing; "This event" or "All upcoming events"), web's
+ * `RadioGroup` on the phone. The rows sit in one `Group`, and a screen
+ * reader hears one radio group, named by `label`, of radios checked or not.
+ *
+ * `value` is one of its rows' values.
+ */
+export function RadioGroup<T extends string>({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  /** What is being picked, for a screen reader: "Corners and spacing". */
+  label: string;
+  value: T;
+  /**
+   * Called with the row pressed, the checked one too: a screen that must
+   * act on a pick it already holds (Appearance draws a pick made on another
+   * device) can, and any other ignores it.
+   */
+  onChange: (value: T) => void;
+  /** `RadioRow`s. */
+  children: ReactNode;
+}) {
+  return (
+    <RadioGroupContext
+      value={{ value, onChange: onChange as (value: string) => void }}
+    >
+      <View accessibilityRole="radiogroup" accessibilityLabel={label}>
+        <Group>{children}</Group>
+      </View>
+    </RadioGroupContext>
+  );
+}
+
+/**
+ * One choice in a `RadioGroup`: a row on the held grey with a check at its
+ * trailing edge while it is the picked one. A press on a row not yet picked
+ * gives the selection tick, as a picker's row does.
+ */
+export function RadioRow({
+  value,
+  title,
+  meta,
+  lead,
+  size: step = "large",
+}: {
+  value: string;
+  title: string;
+  /** One line under the title: a date, a note. A screen reader hears it with the title. */
+  meta?: string;
+  /** A drawing, a symbol: for the eye; the title and meta say it. */
+  lead?: ReactNode;
+  size?: RowSize;
+}) {
+  const group = useContext(RadioGroupContext);
+  if (!group) throw new Error("A RadioRow sits inside a RadioGroup.");
+  const checked = group.value === value;
+  return (
+    <RowView
+      radio
+      lead={lead}
+      title={title}
+      meta={meta}
+      size={step}
+      current={checked}
+      trailing={
+        checked ? (
+          <View testID="radio-checked">
+            <Symbol name="check" tint={color.text} />
+          </View>
+        ) : null
+      }
+      onOpen={() => {
+        if (!checked) selectionHaptic();
+        group.onChange(value);
+      }}
+    />
   );
 }
 

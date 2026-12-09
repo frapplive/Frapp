@@ -21,6 +21,7 @@ import {
 } from "@repo/validation";
 import { standingHref } from "@/lib/standing/standing-doors";
 import { newIntentPath, PLACE_PATHS } from "../shell/pages";
+import { NEW_TASK_INTENT } from "../tasks/task-paths";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
 
@@ -30,7 +31,8 @@ import { Button } from "../ui/button";
  * New uses (`components/ask/new-actions.tsx`), so there is one form per job.
  * Until a page's stage builds its form, an address carrying `new` is served
  * by today's app (`LEGACY_ADDRESS_PARAMS` in `preview.js`): New message
- * stays in the new app; minutes, upload, hours and a task open today's form. The rest of the shared list belong to the phone or to
+ * stays in the new app, and so do New event and New task (3A9, #7008);
+ * minutes, upload and hours open today's form. The rest of the shared list belong to the phone or to
  * another row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
@@ -45,8 +47,8 @@ const ACTIONS: Partial<
     icon: NotebookText,
   },
   newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: Calendar },
-  // Today's Activity holds New task until Calendar's Tasks gets its own.
-  newTask: { href: newIntentPath("/activity"), icon: CircleCheck },
+  // Calendar's New task (3A9, #7008).
+  newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: CircleCheck },
   message: { href: newIntentPath(PLACE_PATHS.messages), icon: Send },
   // Your own Service hours on Profile hold the form.
   logHours: { href: newIntentPath(standingHref("service")), icon: Clock },

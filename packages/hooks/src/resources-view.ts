@@ -5,7 +5,7 @@ import type { components } from "@repo/api-sdk";
 import { formatChangedDay } from "@repo/formatting";
 import { can } from "@repo/validation";
 import { fileKind, type FileKind } from "./document-library";
-import type { ResourceViewer } from "./resource-menu";
+import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
   documentChangedAt,
@@ -136,6 +136,48 @@ export const RESOURCES_WORDS = {
   close: "Close",
   /** The Drive mark after a synced file's title, for a screen reader. */
   fromDriveMark: "From Google Drive",
+  /** The file viewer (3C7, #7299; boards R4File, R4FileWide). */
+  noSuchFile: "This file isn't here, or you can't see it",
+  loadingFile: "Loading the file",
+  cantShowFile: "The file didn't load",
+  fileDidntArrive: "Check your connection and try again, or download the file",
+  cantPreview: (label: string) =>
+    label === "File" ? "This file can't be previewed yet" : `${label}s can't be previewed yet`,
+  downloadToOpen: "Download it to open it on your device",
+  /** The floating control over the file. */
+  fileControls: "Page and zoom",
+  pageOf: (page: number, pages: number) =>
+    `Page ${page.toLocaleString("en-US")} of ${pages.toLocaleString("en-US")}`,
+  pageAlt: (title: string, page: number, pages: number) =>
+    pages > 1 ? `${title}, page ${page} of ${pages}` : title,
+  zoomOut: "Zoom out",
+  zoomIn: "Zoom in",
+  /** The zoom at fit to width; pressing it goes back there. */
+  fit: "Fit",
+  backToFit: "Back to fit",
+  fitWidth: "Fit to width",
+  fullWidth: "Use the full width",
+  leaveFullWidth: "Leave full width",
+  /** New folder (3C6, #7298): one field, at the top or inside a folder. */
+  newFolderIn: (place: string) => `New folder in ${place}`,
+  folderMade: "Folder made",
+  cantMakeFolder: "Couldn't make the folder",
+  /** Move (3C6): a searchable folder list; picking one moves. */
+  moveTo: "Move to",
+  moveMany: (count: number) =>
+    `Move ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}`,
+  searchFolders: "Search folders",
+  noFolderMatches: "No folder matches",
+  nowhereToMove: "There's nowhere else you can put this",
+  moved: (to: string) => `Moved to ${to}`,
+  cantMove: "Couldn't move it",
+  /** Select mode on a folder's files, for a Move of several. */
+  select: "Select",
+  selected: (count: number) => `${count.toLocaleString("en-US")} selected`,
+  selectFile: (title: string) => `Select ${title}`,
+  doneSelecting: "Done",
+  /** Who can see and edit (3C9, #7301). */
+  backTo: (place: string) => place,
 } as const;
 
 /** How many Changed lately rows show before Show all (R4Docs draws three). */
@@ -370,6 +412,25 @@ export function menuFolderOf(
   doc: { folder?: string | null },
 ): ResourceFolderRow | null {
   return doc.folder ? (index.byFolderName.get(doc.folder)?.folder ?? null) : null;
+}
+
+/**
+ * The files in a place this member may Move (3C6, #7298): what a folder's
+ * Select offers, on web and the phone alike.
+ */
+export function movableFiles(
+  place: ResourcesPlace,
+  data: Pick<ResourcesData, "index" | "folderRows" | "viewer">,
+): ResourceDocumentRow[] {
+  const index = data.index;
+  if (!index) return [];
+  return place.files.filter((doc) =>
+    fileMenu(doc, {
+      folder: menuFolderOf(index, doc),
+      folders: data.folderRows,
+      viewer: data.viewer,
+    }).some((row) => row.action === "move"),
+  );
 }
 
 /**
