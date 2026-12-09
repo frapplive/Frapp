@@ -71,7 +71,7 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
-import { createClaudeSignInRoutes } from "./claude-sign-in-http.js";
+import { createMeterConnectRoutes } from "./meter-connect-http.js";
 import { cliFromEnv, type Cli } from "../claude-cli.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf } from "../stalls.js";
@@ -764,7 +764,7 @@ export function createApp(options: AppOptions) {
     if (await roadmapRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
-    if (await claudeSignIn.signedIn(request, response, url, session)) return;
+    if (await meterConnect.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
@@ -801,7 +801,7 @@ export function createApp(options: AppOptions) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
         const [accounts, line, facts] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now())]);
-        return agentsData(accounts, line, facts, now(), person.githubId);
+        return agentsData(accounts, line, facts, now(), person.githubId, claudeCli.installed());
       }, by(AGENTS_READ));
     }
     if (path === `${SPEED_PATH}.json`) {
@@ -1212,14 +1212,15 @@ export function createApp(options: AppOptions) {
     showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
   });
 
-  const claudeSignIn = createClaudeSignInRoutes({
+  // The official Claude CLI on this machine, which keeps each account's meter sign-in (#7467).
+  const claudeCli = options.cli ?? cliFromEnv();
+  const meterConnect = createMeterConnectRoutes({
     db,
-    cli: options.cli ?? cliFromEnv(),
+    cli: claudeCli,
     accounts: () => starts.accounts(),
-    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     requireCsrf,
-    redirect,
-    page: (response, status, html) => send(response, status, html),
+    json,
+    changed: () => announce(live, ["agents"]),
     now,
   });
 
