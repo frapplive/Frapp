@@ -195,6 +195,25 @@ describe("the Work page (#7420)", () => {
   it("lands on a row from `#row-N` or `#issue-N`, and opens Done today when a link names a row in it", async () => {
     await opened("/work#row-12");
     expect(rowEl("issue-2").classList.contains("hit")).toBe(true);
+    expect((document.querySelector("details.wfold") as HTMLDetailsElement).open).toBe(false);
+  });
+
+  it("opens Done today when the link names a row in it", async () => {
+    await opened("/work#pull-43");
+    expect((document.querySelector("details.wfold") as HTMLDetailsElement).open).toBe(true);
+    expect(rowEl("pull-43").classList.contains("hit")).toBe(true);
+  });
+
+  it("moves a row down with ArrowDown and by a drop on another row, drawn at once and sent", async () => {
+    const { asked } = await opened();
+    fireEvent.keyDown(within(rowEl("issue-2")).getByRole("button", { name: /Reorder #2/ }), { key: "ArrowDown" });
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/12/move to=end"]));
+    // A drop on the upper half of a row puts the dragged one right above it (jsdom has no layout, so every drop is on the upper half).
+    const target = rowEl("issue-2");
+    fireEvent.dragStart(rowEl("issue-3"), { dataTransfer: { effectAllowed: "", setData: () => undefined } });
+    fireEvent.dragOver(target, { clientY: 0 });
+    fireEvent.drop(target);
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/12/move to=end", "POST /queue/13/move to=before&before=12"]));
   });
 
   it("draws the graph view at real pixel size, solid once merged and dashed while open, each node leading to its row", async () => {

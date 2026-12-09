@@ -417,7 +417,9 @@ export function workData(input: WorkInput): WorkData {
       parent: null,
       chips: [],
     };
-    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue) };
+    // A wait already met is no tie on the list; the graph still draws it, solid, when what it waited on merged today.
+    const met = one.merged ? [] : one.rows.flatMap((each) => (each.after !== null && each.afterMet ? [{ key: keyOfIssue(each.after), number: each.after }] : []));
+    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue), met };
   });
 
   const sectionOf = new Map(built.map((each) => [each.row.key, each.section]));
@@ -461,6 +463,13 @@ export function workData(input: WorkInput): WorkData {
       if (!nodes.has(wait.key))
         nodes.set(wait.key, source ? { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word } : { key: wait.key, number: wait.number, title: titleOf(wait.key, wait.number), symbol: "plan", word: "Open" });
       edges.push({ from: wait.key, to: each.row.key, solid: source?.section === "done" });
+    }
+  for (const each of open)
+    for (const wait of each.met) {
+      const source = built.find((other) => other.row.key === wait.key && other.section === "done");
+      if (!source || edges.some((edge) => edge.from === wait.key && edge.to === each.row.key)) continue;
+      if (!nodes.has(wait.key)) nodes.set(wait.key, { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word });
+      edges.push({ from: wait.key, to: each.row.key, solid: true });
     }
 
   return {

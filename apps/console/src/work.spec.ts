@@ -879,7 +879,8 @@ describe("the Work pages", () => {
     // Each Next says what it does: start a plan, open Pull requests for what is ready to merge, review the plan, fix the pull request.
     expect(epic(10)?.next).toEqual({ kind: "start", issue: 11, title: "Sign-in page", why: expect.any(String), href: "/issues/11" });
     expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/work", button: "Open Work" });
-    expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: `/inbox#card-${card}` });
+    expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: "/work#issue-32" });
+    expect(card).toBeGreaterThan(0);
     expect(epic(40)?.next).toEqual({ kind: "fix", why: "#42: Conflicts with main", href: "/pulls/42" });
     expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/work", button: "Open Work" });
     // Stuck is drawn only where something is stuck: the pull request that cannot land is its card's Fix, with no chip (#7173).

@@ -262,7 +262,8 @@ describe("the Work read (#7420)", () => {
   it("draws the graph of the open work: a node per row and per wait, an edge solid once its source merged, dashed while open", () => {
     const data = workData(
       input({
-        line: [row(2, { after: 1, afterMet: false }), row(3, { after: 50, afterMet: false })],
+        // #3 waited on #50, which is met: #60 closing it merged today. The graph keeps the edge, solid; the list draws no tie.
+        line: [row(2, { after: 1, afterMet: false }), row(3, { after: 50, afterMet: true })],
         running: [start(1, 1)],
         // #50 closed today when #60, which closes it, merged.
         merged: [{ number: 60, title: "Merged base", closes: [50], mergedAt: ago(30), askedBy: "Paul" }],
@@ -275,6 +276,7 @@ describe("the Work read (#7420)", () => {
         { from: "pull-60", to: "issue-3", solid: true },
       ]),
     );
+    expect(find(data, "issue-3")).toMatchObject({ parent: null, chips: [] });
   });
 
   it("puts a start that names no issue on a row of its own, and a pull request's second one beside the issue's", () => {
