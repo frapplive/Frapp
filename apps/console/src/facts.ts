@@ -1113,3 +1113,29 @@ export const INBOX_WORD = { plans: "Plans waiting for a yes", decisions: "Decisi
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
 export const OPTION_LEADS_WORD = { build: "Opens its Queue row", none: "Starts nothing" } as const;
+
+// ── Speed (#7464) ────────────────────────────────────────────────────────────
+
+/** The two numbers every speed bar shows: the middle wait, and the wait the slowest one in twenty gets or worse. */
+export const SPEED_WORD = { median: "Median", slowest: "Slowest 5%" } as const;
+
+/**
+ * What a member waits for, by where Sentry keeps it (`members-web` / `members-mobile`) and its op: the words Health ›
+ * Speed puts on each bar. Only these four are read (speed.ts `MEMBER_PROJECTS`).
+ */
+export const MEMBER_WAIT_WORD: Readonly<Record<string, string>> = {
+  "members-web/pageload": "Web page load",
+  "members-web/navigation": "Web screen change",
+  "members-mobile/ui.load": "Phone app open",
+  "members-mobile/navigation": "Phone screen change",
+};
+
+/** What each of Speed's words times, said once under the chart that uses it. */
+export const SPEED_MEANS = {
+  members:
+    "Page load: from opening the web app until the page is drawn. Screen change: from a tap to the next screen drawn. App open: from opening the phone app until its first screen is drawn. Timed in members' own browsers and phones (Sentry).",
+  median: "Median: half the waits were shorter.",
+  slowest: "Slowest 5%: one wait in twenty was this long or longer.",
+  firstByte: "Server first byte: how long the web server took to start answering. A member's page still has to load after it.",
+  serverTime: "Server time: how long the API took to answer a request. A member's screen still has to draw after it.",
+} as const;

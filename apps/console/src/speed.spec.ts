@@ -11,6 +11,8 @@ import {
   lastWindow,
   oneAtATime,
   pruneSpeed,
+  MEMBER_PROJECTS,
+  readMembers,
   readSentry,
   readVercel,
   sentryRows,
@@ -56,8 +58,12 @@ function provider(answer: (url: URL, body: Record<string, unknown> | null) => Re
 
 const json = (text: string, status = 200) => new Response(text, { status, headers: { "content-type": "application/json" } });
 
-/** Sentry answers the timing read with the 24h fixture and the 5xx read with its own. */
-const sentryAnswers = (url: URL) => json(fixture(url.searchParams.get("query")?.includes("5*") ? "sentry-staging-5xx" : "sentry-staging-24h"));
+/** What members wait for, as Sentry answers it: one row per op asked for. */
+const membersAnswer = (url: URL) =>
+  json(JSON.stringify({ data: (/\[(.*)\]/.exec(url.searchParams.get("query") ?? "")?.[1] ?? "").split(",").map((op, n) => ({ "span.op": op, "count()": 40 + n, "p50(span.duration)": 1_300.4, "p95(span.duration)": 4_600 })) }));
+/** Sentry answers the timing read with the 24h fixture, the 5xx read with its own, and the members' read with `membersAnswer`. */
+const sentryAnswers = (url: URL) =>
+  url.searchParams.get("query")?.includes("span.op:") ? membersAnswer(url) : json(fixture(url.searchParams.get("query")?.includes("5*") ? "sentry-staging-5xx" : "sentry-staging-24h"));
 /** Vercel answers by metric and aggregation with the 1h fixtures. */
 const vercelAnswers = (_url: URL, body: Record<string, unknown> | null) =>
   json(fixture(body?.metric === "vercel.function_invocation.count" ? "vercel-staging-1h-counts" : body?.aggregation === "p50" ? "vercel-staging-1h-p50" : "vercel-staging-1h-p95"));
@@ -115,6 +121,24 @@ describe("reading Vercel", () => {
     expect(() => vercelAnswer({ error: "x" })).toThrow(/no rows/);
   });
 
+  it("reads each route's cold starts with the 24 hours, and a refusal of that one query leaves them unknown, not the read failed", async () => {
+    const cold = { data: [], summary: [{ route: "/", function_start_type: "cold", vercel_function_invocation_count_sum: 6 }, { route: "/", function_start_type: "warm", vercel_function_invocation_count_sum: 3 }] };
+    const answers = (refuse: boolean) => (url: URL, body: Record<string, unknown> | null) =>
+      (body?.groupBy as string[] | undefined)?.includes("function_start_type") ? (refuse ? json("{}", 400) : json(JSON.stringify(cold))) : vercelAnswers(url, body);
+    const read = provider(answers(false));
+    const { summary } = await readVercel("tok", "staging", "24h", NOW, read.fetchImpl);
+    expect(read.asked).toHaveLength(4);
+    expect(summary.find((row) => row.route === "/")?.cold).toBe(6);
+    expect(summary.find((row) => row.route === "/events")?.cold).toBe(0);
+    const refused = await readVercel("tok", "staging", "24h", NOW, provider(answers(true)).fetchImpl);
+    expect(refused.summary.find((row) => row.route === "/")).toMatchObject({ calls: 9, p50Ms: 41 });
+    expect(refused.summary.find((row) => row.route === "/")?.cold).toBeUndefined();
+    // Only the 24 hours ask.
+    const hour = provider(answers(false));
+    await readVercel("tok", "staging", "1h", NOW, hour.fetchImpl);
+    expect(hour.asked).toHaveLength(3);
+  });
+
   it("filters by the environment's hostname and merges calls, 5xx, p50 and p95 by route and bucket", async () => {
     const { fetchImpl, asked } = provider(vercelAnswers);
     const { summary, buckets } = await readVercel("tok", "staging", "1h", NOW, fetchImpl);
@@ -138,6 +162,40 @@ describe("reading Vercel", () => {
     expect(buckets.get("2026-12-06T22:40:00.000Z")).toEqual(expect.arrayContaining([{ route: "/events", calls: 9, p50Ms: 120, p95Ms: 218, failed: 1 }]));
     // A route with no counted call in a bucket is left out of it.
     expect(buckets.get("2026-12-06T22:45:00.000Z")).toEqual(expect.arrayContaining([{ route: "/events", calls: 2, p50Ms: null, p95Ms: null, failed: 0 }]));
+  });
+});
+
+describe("reading what members wait for", () => {
+  it("asks Sentry for the app's page-load and screen-change transactions in one environment, and keeps only those ops", async () => {
+    const { fetchImpl, asked } = provider(() =>
+      json(JSON.stringify({ data: [{ "span.op": "ui.load", "count()": 60, "p50(span.duration)": 1_312.6, "p95(span.duration)": 4_600 }, { "span.op": "http.client", "count()": 9, "p50(span.duration)": 1 }, { "span.op": "navigation", "count()": "12", "p50(span.duration)": null }] })),
+    );
+    const rows = await readMembers("s-tok", "members-mobile", "staging", "7d", fetchImpl);
+    expect(rows).toEqual([
+      { route: "ui.load", calls: 60, p50Ms: 1_313, p95Ms: 4_600, failed: 0 },
+      { route: "navigation", calls: 12, p50Ms: null, p95Ms: null, failed: 0 },
+    ]);
+    const [{ url, init }] = asked as [Asked];
+    expect(url.origin + url.pathname).toBe("https://sentry.io/api/0/organizations/frapp-live/events/");
+    expect(Object.fromEntries([...url.searchParams].filter(([name]) => name !== "field"))).toEqual({
+      dataset: "spans",
+      project: MEMBER_PROJECTS["members-mobile"].project,
+      environment: "staging",
+      query: "is_transaction:true span.op:[ui.load,navigation]",
+      sort: "-count()",
+      per_page: "2",
+      statsPeriod: "7d",
+      referrer: "frapp-console.speed",
+    });
+    expect(url.searchParams.getAll("field")).toEqual(["span.op", "count()", "p50(span.duration)", "p95(span.duration)"]);
+    expect(init.redirect).toBe("error");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer s-tok");
+    expect(MEMBER_PROJECTS["members-web"]).toEqual({ project: "4511920505225216", ops: ["pageload", "navigation"] });
+  });
+
+  it("refuses an answer that is not a success or has no rows, naming only the status", async () => {
+    await expect(readMembers("s-tok", "members-web", "production", "24h", provider(() => json("{}", 403)).fetchImpl)).rejects.toThrow(/403/);
+    await expect(readMembers("s-tok", "members-web", "production", "24h", provider(() => json("{}")).fetchImpl)).rejects.toThrow("Sentry's answer had no rows.");
   });
 });
 
@@ -188,6 +246,9 @@ describe("a pass", () => {
     expect(reads.map((read) => [read.source, read.env, read.ok, read.reason])).toEqual([
       ["api", "production", false, "SENTRY_API_TOKEN not stored"],
       ["api", "staging", false, "SENTRY_API_TOKEN not stored"],
+      // What members wait for is read with the API's key, so it names that one.
+      ["members", "production", false, "SENTRY_API_TOKEN not stored"],
+      ["members", "staging", false, "SENTRY_API_TOKEN not stored"],
       ["web", "production", false, "VERCEL_READ_TOKEN not stored"],
       ["web", "staging", false, "VERCEL_READ_TOKEN not stored"],
     ]);
@@ -207,8 +268,17 @@ describe("a pass", () => {
     const { fetchImpl, asked } = provider(both);
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => NOW });
     expect(new Set(asked.map((one) => one.url.hostname))).toEqual(new Set(["sentry.io", "api.vercel.com"]));
-    // Per environment: Sentry 2 × (3 windows + 4 ranges), Vercel 3 × 4 ranges.
-    expect(asked).toHaveLength(2 * (14 + 12));
+    // Per environment: Sentry 2 × (3 windows + 4 ranges) and the members' 2 apps × 2 ranges; Vercel 3 × 4 ranges and the 24 hours' cold starts.
+    expect(asked).toHaveLength(2 * (14 + 4 + 12 + 1));
+    const { rows: members } = await db.query<{ source: string; range: string; route: string; calls: number; p50_ms: number }>(
+      "select source, range, route, calls, p50_ms from console.speed_summaries where source like 'members-%' and env = 'staging' and range = '24h' order by source, route",
+    );
+    expect(members.map((row) => [row.source, row.route, row.calls, row.p50_ms])).toEqual([
+      ["members-mobile", "navigation", 41, 1_300],
+      ["members-mobile", "ui.load", 40, 1_300],
+      ["members-web", "navigation", 41, 1_300],
+      ["members-web", "pageload", 40, 1_300],
+    ]);
     const { rows: summaries } = await db.query<{ n: number }>("select count(*)::int as n from console.speed_summaries where source = 'api' and env = 'staging' and range = '7d'");
     expect(summaries[0]?.n).toBe(5);
     const { rows: windows } = await db.query<{ source: string; at: Date }>("select distinct source, at from console.speed_windows where env = 'staging' order by source, at");
@@ -223,14 +293,14 @@ describe("a pass", () => {
     const reads = await speedReads(db);
     expect(reads.every((read) => read.ok && read.reason === null)).toBe(true);
     expect(speedDataLine(reads, NOW)).toContain("[ok]");
-    // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h, per environment.
+    // Five minutes on, only the last hour is due: Sentry 2 × (3 windows + 1h), Vercel 3 × 1h, per environment; the members' read waits.
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
     expect(asked).toHaveLength(2 * (8 + 3));
     // An hour on, every range is due again.
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 3_600_000) });
-    expect(asked).toHaveLength(2 * (14 + 12));
+    expect(asked).toHaveLength(2 * (14 + 4 + 12 + 1));
   });
 
   it("stores nothing for a source when a read part way fails, leaving the last whole pass's figures", async () => {

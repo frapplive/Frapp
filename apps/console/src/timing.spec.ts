@@ -612,9 +612,9 @@ describe("what #6947 changed", () => {
     // The pages a signed-in person loaded are in its bars, their JSON reads too (#7184); a stranger's are not.
     await fetch(running.origin + "/strangers-words");
     const again = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
-    expect(again.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
-    expect(again.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
-    expect(again.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
+    expect(again.routes.bars.map((bar) => bar.label)).toEqual(expect.arrayContaining(["/health.json", "/health/speed.json"]));
+    expect(again.routes.bars.find((bar) => bar.label === "/health.json")?.said).toMatch(/^[\d.,]+ ms$/);
+    expect(again.routes.bars.map((bar) => bar.label)).not.toContain("/strangers-words");
   });
 
   it("carries the event loop's delay above Speed's bars, sampled round trip or not", async () => {
