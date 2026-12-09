@@ -14,10 +14,14 @@ const ShellWideContext = createContext<ShellWide>({
 });
 
 /**
- * Full width (R4FileWide): a page that holds one thing to read, a file, can
- * give it the window. The shell folds the sidebar to its rail while it asks,
- * and the page's pane takes the room; pressing again gives it back. Nothing
- * slides over the page, as at every other width (R15Shell).
+ * Full width (R4File's control): a page that holds one thing to read, a
+ * file, can give it the window. The shell folds the sidebar to its rail
+ * while it asks, and the page's pane takes the room; pressing again gives it
+ * back. Nothing slides over the page, as at every other width (R15Shell).
+ *
+ * R4FileWide keeps the full sidebar and tucks away the chat pane beside the
+ * file instead. The shell draws no chat pane beside Resources, so plan 242
+ * folds the sidebar until there is one to tuck (`chapter-docs.md` § 3C7).
  *
  * Only the page that asked holds it: leaving that page (or closing it) gives
  * the sidebar back, so no other page opens folded.

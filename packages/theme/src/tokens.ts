@@ -909,6 +909,13 @@ export const timing = {
    * (quiet hours, 3F2 #7444; today's page waits the same).
    */
   wheelRest: 700,
+  /**
+   * Web: how long a file's width or zoom rests before a page already drawn
+   * is drawn again at the new size (3C7, #7299). Until then it is stretched
+   * to its new room, so dragging the window's edge doesn't redraw every
+   * page at every pixel.
+   */
+  pageRedrawRest: 150,
 } as const;
 
 export type TimingToken = keyof typeof timing;

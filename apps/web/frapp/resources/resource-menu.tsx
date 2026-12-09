@@ -26,6 +26,7 @@ import {
   fileMenu,
   folderMenu,
   menuFolderOf,
+  resourcePlaceOf,
   selectDownloadUrl,
   selectForcedDownloadUrl,
   useDocumentDownloadUrl,
@@ -125,6 +126,8 @@ export function useResourceMenu(
   data: ResourcesData,
   /** The place the page stands in: deleting it steps out of it. */
   standingKey: string | null,
+  /** The file the viewer has open: deleting it steps back to its folder. */
+  openFileId: string | null = null,
 ) {
   const router = useRouter();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -287,6 +290,11 @@ export function useResourceMenu(
       <DeleteResourceDialog
         target={dialog?.kind === "delete" ? dialog.target : null}
         onClose={() => setDialog(null)}
+        onDeletedFile={(doc) => {
+          if (doc.id !== openFileId) return;
+          const place = data.index ? resourcePlaceOf(data.index, doc) : null;
+          router.replace(folderPath(place?.folder?.name ?? place?.key ?? null));
+        }}
         onDeletedPlace={(place) => {
           // Deleting the folder the page stands in steps out of it.
           if (place.key === standingKey) {

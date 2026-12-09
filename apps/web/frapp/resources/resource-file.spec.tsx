@@ -1,4 +1,12 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
@@ -30,6 +38,9 @@ const state = vi.hoisted(() => ({
     refetch: vi.fn(async () => ({})),
   },
   queried: [] as { id: string; enabled: boolean }[],
+  /** A link per file, where a test needs two files' links to differ. */
+  links: {} as Record<string, string>,
+  deleteFile: vi.fn(),
 }));
 
 const pdf = vi.hoisted(() => ({
@@ -58,13 +69,22 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useResourcesData: () => state.data,
   useDocument: (id: string, options?: { enabled?: boolean }) => {
     state.queried.push({ id, enabled: options?.enabled ?? true });
-    return state.documentQuery;
+    const link = state.links[id];
+    return link
+      ? { ...state.documentQuery, data: { downloadUrl: link } }
+      : state.documentQuery;
   },
   useDocumentDownloadUrl: () => mutation(),
   useSetDocumentPin: () => mutation(),
   useUpdateDocument: () => mutation(),
   useUpdateDocumentFolder: () => mutation(),
-  useDeleteDocument: () => mutation(),
+  useDeleteDocument: () => ({
+    ...mutation(),
+    mutate: (id: string, options?: { onSuccess?: () => void }) => {
+      state.deleteFile(id);
+      options?.onSuccess?.();
+    },
+  }),
   useDeleteDocumentFolder: () => mutation(),
 }));
 
@@ -182,6 +202,7 @@ const fetchSpy = vi.fn();
 beforeEach(() => {
   state.data = data();
   state.queried = [];
+  state.links = {};
   state.documentQuery.data = { downloadUrl: "https://storage/inline" };
   state.documentQuery.isError = false;
   state.documentQuery.error = null;
@@ -281,8 +302,11 @@ describe("a PDF", () => {
 
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     expect(pdf.loadPdf).toHaveBeenCalledTimes(1);
-    // Zooming redrew the pages from the document in memory.
-    expect(pdf.drawPdfPage.mock.calls.length).toBeGreaterThan(draws);
+    // Zooming redrew the pages from the document in memory, once the size
+    // rested.
+    await waitFor(() =>
+      expect(pdf.drawPdfPage.mock.calls.length).toBeGreaterThan(draws),
+    );
   });
 
   it("says Fit until zoomed, and its word goes back to Fit", async () => {
@@ -388,5 +412,208 @@ describe("other files", () => {
     draw();
     expect(screen.getByText("Download it to open it on your device")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Open in Google Drive" })).toBeNull();
+  });
+});
+
+/** The pages' observer, driven by hand: jsdom has none. */
+class FakeObserver {
+  static last: FakeObserver | null = null;
+  observed: Element[] = [];
+  constructor(private readonly callback: IntersectionObserverCallback) {
+    FakeObserver.last = this;
+  }
+  observe(element: Element) {
+    this.observed.push(element);
+  }
+  disconnect() {}
+  unobserve() {}
+  takeRecords() {
+    return [];
+  }
+  /** Says which pages are within a screen of the view now. */
+  show(pages: readonly number[], hidden: readonly number[] = []) {
+    const entry = (element: Element, isIntersecting: boolean) =>
+      ({ target: element, isIntersecting }) as IntersectionObserverEntry;
+    const at = (page: number) =>
+      this.observed.find((element) => (element as HTMLElement).dataset.page === String(page))!;
+    act(() => {
+      this.callback(
+        [
+          ...pages.map((page) => entry(at(page), true)),
+          ...hidden.map((page) => entry(at(page), false)),
+        ],
+        this as unknown as IntersectionObserver,
+      );
+    });
+  }
+}
+
+describe("drawing only what is near", () => {
+  beforeEach(() => {
+    vi.stubGlobal("IntersectionObserver", FakeObserver);
+    // A drawn canvas has a size, which is how the page knows it was drawn.
+    pdf.drawPdfPage.mockImplementation(
+      (_doc: unknown, _page: number, canvas: HTMLCanvasElement) => {
+        canvas.width = 10;
+        return { done: Promise.resolve(), cancel: vi.fn() };
+      },
+    );
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("draws the pages near the view, and gives a far page's canvas back", async () => {
+    open("d-bylaws");
+    const view = draw();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const drawn = () =>
+      new Set(pdf.drawPdfPage.mock.calls.map((call) => call[1] as number));
+    // At first only the first two pages: none of the other 38.
+    await waitFor(() => expect(drawn()).toEqual(new Set([1, 2])));
+
+    FakeObserver.last!.show([3, 4], [1]);
+    await waitFor(() => expect(drawn()).toEqual(new Set([1, 2, 3, 4])));
+    // Page 1 left the view: its canvas went back, and the room stays.
+    const first = screen.getByRole("img", { name: `Bylaws, page 1 of ${PAGES}` });
+    expect(first.querySelector("canvas")).toBeNull();
+    expect(pdf.releaseCanvas).toHaveBeenCalled();
+    // Every page has its room: no cap on how many.
+    expect(screen.getAllByRole("img", { name: /^Bylaws, page / })).toHaveLength(PAGES);
+
+    view.unmount();
+    expect(pdf.destroyPdf).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("following the reader", () => {
+  it("counts the page under the top third of the view as it scrolls", async () => {
+    open("d-bylaws");
+    draw();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    const pages = screen.getAllByRole("img", { name: /^Bylaws, page / });
+    pages.forEach((page, at) =>
+      Object.defineProperty(page, "offsetTop", { value: at * 1000, configurable: true }),
+    );
+    const stage = pages[0]!.closest<HTMLElement>("[tabindex='0']")!;
+    Object.defineProperty(stage, "clientHeight", { value: 900, configurable: true });
+    // The top third of a 900 view at 23,800 is 24,100: inside page 25.
+    Object.defineProperty(stage, "scrollTop", { value: 23_800, configurable: true });
+    fireEvent.scroll(stage);
+    expect(screen.getByText(`Page 25 of ${PAGES}`)).toBeInTheDocument();
+  });
+
+  it("zooms the file with Control and the wheel (a pinch), and with Control and −", async () => {
+    open("d-bylaws");
+    draw();
+    const controls = await screen.findByRole("toolbar", { name: "Page and zoom" });
+    const stage = screen
+      .getAllByRole("img", { name: /^Bylaws, page / })[0]!
+      .closest<HTMLElement>("[tabindex='0']")!;
+    const pinch = new WheelEvent("wheel", { deltaY: -60, ctrlKey: true, cancelable: true });
+    act(() => {
+      stage.dispatchEvent(pinch);
+    });
+    expect(pinch.defaultPrevented).toBe(true);
+    expect(within(controls).getByRole("button", { name: "110%, Back to fit" })).toBeInTheDocument();
+    // A plain wheel scrolls, as ever.
+    const scroll = new WheelEvent("wheel", { deltaY: -60, cancelable: true });
+    act(() => {
+      stage.dispatchEvent(scroll);
+    });
+    expect(scroll.defaultPrevented).toBe(false);
+
+    for (let press = 0; press < 2; press += 1) {
+      act(() => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "-", ctrlKey: true }));
+      });
+    }
+    expect(within(controls).getByRole("button", { name: "90%, Back to fit" })).toBeInTheDocument();
+  });
+});
+
+describe("moving between files", () => {
+  it("opens the other file's pages on Back, never keeping the last one's", async () => {
+    state.links = { "d-bylaws": "https://storage/bylaws", "d-letters": "https://storage/letters" };
+    open("d-bylaws");
+    const view = draw();
+    await screen.findByText(`Page 1 of ${PAGES}`);
+    state.params = new URLSearchParams("document=d-letters");
+    view.rerender(
+      <ShellWideProvider>
+        <ResourcesPage />
+        <WideProbe />
+      </ShellWideProvider>,
+    );
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "https://storage/letters",
+        expect.anything(),
+      ),
+    );
+    state.params = new URLSearchParams("document=d-bylaws");
+    view.rerender(
+      <ShellWideProvider>
+        <ResourcesPage />
+        <WideProbe />
+      </ShellWideProvider>,
+    );
+    await waitFor(() =>
+      expect(fetchSpy).toHaveBeenLastCalledWith(
+        "https://storage/bylaws",
+        expect.anything(),
+      ),
+    );
+    expect(
+      await screen.findByRole("img", { name: `Bylaws, page 1 of ${PAGES}` }),
+    ).toBeInTheDocument();
+  });
+
+  it("keeps a photo, and its zoom, when its link is renewed", async () => {
+    state.links = { "d-photo": "https://storage/photo-1" };
+    open("d-photo");
+    const view = draw();
+    const controls = screen.getByRole("toolbar", { name: "Page and zoom" });
+    await userEvent.click(within(controls).getByRole("button", { name: "Use the full width" }));
+    state.links = { "d-photo": "https://storage/photo-2" };
+    view.rerender(
+      <ShellWideProvider>
+        <ResourcesPage />
+        <WideProbe />
+      </ShellWideProvider>,
+    );
+    expect(screen.getByRole("img", { name: "House photo" })).toHaveAttribute(
+      "src",
+      "https://storage/photo-1",
+    );
+    expect(screen.getByTestId("wide")).toHaveTextContent("true");
+  });
+
+  it("goes back to the file's folder once it is deleted from its own menu", async () => {
+    open("d-bylaws");
+    draw();
+    await userEvent.click(screen.getByRole("button", { name: "More for Bylaws" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Delete" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog")).getByRole("button", { name: "Delete" }),
+    );
+    expect(state.deleteFile).toHaveBeenCalledWith("d-bylaws");
+    expect(state.replace).toHaveBeenCalledWith("/documents?folder=House");
+  });
+
+  it("names an image it can't draw as a file, not a photo", () => {
+    state.data = data();
+    const icon = doc("d-icon", "Crest", {
+      content_type: "image/x-icon",
+      storage_path: "chapter-1/crest.ico",
+    });
+    const base = data();
+    state.data = {
+      ...base,
+      index: buildResourceIndex(base.folderRows!, [...base.index!.documents, icon]),
+    };
+    open("d-icon");
+    draw();
+    expect(screen.getByText("This file can't be previewed yet")).toBeInTheDocument();
   });
 });

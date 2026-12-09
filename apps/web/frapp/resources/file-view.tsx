@@ -11,7 +11,7 @@ import {
   type Ref,
 } from "react";
 import { RESOURCES_WORDS } from "@repo/hooks";
-import { space } from "@repo/theme/tokens";
+import { space, timing } from "@repo/theme/tokens";
 import { useShellWide } from "../shell/shell-wide";
 import { cn } from "../ui/cn";
 import { useElementWidth } from "../ui/element-width";
@@ -24,6 +24,7 @@ import {
   readPageSizes,
   releaseCanvas,
   type PdfDocument,
+  type PdfDrawing,
   type PdfPageSize,
 } from "../ui/pdf";
 import { ErrorCard } from "../ui/states";
@@ -70,7 +71,11 @@ function useFileZoom(
   const zoomTo = useCallback(
     (next: Zoom) => {
       const node = ref.current;
-      if (node && node.scrollHeight > 0) {
+      // Only a zoom that changes the size keeps the place: one that doesn't
+      // (Fit at Fit, + at 400%) draws nothing, and an anchor left behind
+      // would jump the view at the next resize.
+      const moves = Math.abs(zoomFactor(next, fit) - factor) > 0.001;
+      if (moves && node && node.scrollHeight > 0) {
         anchor.current = {
           top: (node.scrollTop + node.clientHeight / 2) / node.scrollHeight,
           left: (node.scrollLeft + node.clientWidth / 2) / node.scrollWidth,
@@ -78,7 +83,7 @@ function useFileZoom(
       }
       setZoom(next);
     },
-    [ref],
+    [ref, fit, factor],
   );
 
   // After a step, the middle of the view is where it was in the file.
@@ -493,19 +498,31 @@ function PdfPage({
     const canvas = document.createElement("canvas");
     canvas.className = PAGE_CANVAS_CLASS;
     const ratio = Math.max(window.devicePixelRatio || 1, 1);
-    const drawing = drawPdfPage(doc, number, canvas, scale * ratio);
+    let drawing: PdfDrawing | null = null;
     let swapped = false;
-    drawing.done.then(
-      () => {
-        if (!room.isConnected || canvas.width === 0) return;
-        for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
-        room.replaceChildren(canvas);
-        swapped = true;
-      },
-      () => undefined,
-    );
+    const draw = () => {
+      drawing = drawPdfPage(doc, number, canvas, scale * ratio);
+      drawing.done.then(
+        () => {
+          if (!room.isConnected || canvas.width === 0) return;
+          for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
+          room.replaceChildren(canvas);
+          swapped = true;
+        },
+        // A page that can't be drawn keeps its room (and any drawing it had,
+        // stretched); the rest of the file still reads.
+        () => undefined,
+      );
+    };
+    // A page already drawn is redrawn once the size has rested: its drawing
+    // stretches to the new room meanwhile. A page drawn for the first time
+    // draws at once.
+    const wait = room.querySelector("canvas")
+      ? window.setTimeout(draw, timing.pageRedrawRest)
+      : (draw(), undefined);
     return () => {
-      drawing.cancel();
+      window.clearTimeout(wait);
+      drawing?.cancel();
       if (!swapped) releaseCanvas(canvas);
     };
   }, [doc, number, scale, near]);
@@ -534,14 +551,24 @@ function PdfPage({
 export function ImageFile({
   url,
   title,
+  onStale,
   onRetry,
 }: {
   url: string;
   title: string;
+  onStale: () => void;
   onRetry: () => void;
 }) {
+  // The link is read once, as a PDF's is: a refetch on focus mints a new
+  // one, and following it would reload the photo and lose its zoom. When it
+  // fails and a newer link has come since, it tries that one.
+  const [src] = useState(url);
   const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
   const [failed, setFailed] = useState(false);
+  const stale = failed && url !== src;
+  useEffect(() => {
+    if (stale) onStale();
+  }, [stale, onStale]);
   const view = useFileZoom(natural?.width ?? null, true);
   if (failed) {
     return (
@@ -568,7 +595,7 @@ export function ImageFile({
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
-        src={url}
+        src={src}
         alt={title}
         onLoad={(event) =>
           setNatural({

@@ -93,25 +93,40 @@ export async function loadPdf(bytes: Uint8Array): Promise<PDFDocumentProxy> {
 /** A page's size in points (its viewport at scale 1). */
 export type PdfPageSize = { width: number; height: number };
 
-/** Every page's size, in order, read once when a document opens. */
+/**
+ * Every page's size, in order, read once when a document opens. The pages
+ * are asked for together, so a long file waits on one round of the worker,
+ * not one per page; each page is let go once measured.
+ */
 export async function readPageSizes(
   doc: PDFDocumentProxy,
 ): Promise<PdfPageSize[]> {
-  const sizes: PdfPageSize[] = [];
-  for (let number = 1; number <= doc.numPages; number += 1) {
-    const page = await doc.getPage(number);
-    const { width, height } = page.getViewport({ scale: 1 });
-    sizes.push({ width, height });
-  }
-  return sizes;
+  const numbers = Array.from({ length: doc.numPages }, (_, at) => at + 1);
+  return Promise.all(
+    numbers.map(async (number) => {
+      const page = await doc.getPage(number);
+      const { width, height } = page.getViewport({ scale: 1 });
+      page.cleanup();
+      return { width, height };
+    }),
+  );
 }
+
+/**
+ * The most pixels one page's canvas may hold: Safari's limit for a canvas
+ * (4096 × 4096), which is lower than Chrome's and Firefox's. A page asked
+ * for at more is drawn at the most this allows and stretched to its room,
+ * soft rather than blank.
+ */
+export const MAX_CANVAS_PIXELS = 4096 * 4096;
 
 /** A page being drawn: wait for it, or stop it. */
 export type PdfDrawing = { done: Promise<void>; cancel: () => void };
 
 /**
- * Draws one page into `canvas` at `scale` device pixels per point, from the
- * document already in memory: nothing is fetched. Form fields are drawn into
+ * Draws one page into `canvas` at `scale` device pixels per point (at most
+ * `MAX_CANVAS_PIXELS`), from the document already in memory: nothing is
+ * fetched. Form fields are drawn into
  * the page too (pdf.js otherwise leaves them to an HTML layer we don't
  * have). A drawing that is cancelled resolves quietly.
  */
@@ -127,9 +142,11 @@ export function drawPdfPage(
     const { AnnotationMode } = await loadPdfJs();
     const page = await doc.getPage(pageNumber);
     if (cancelled) return;
-    const viewport = page.getViewport({ scale });
-    canvas.width = Math.ceil(viewport.width);
-    canvas.height = Math.ceil(viewport.height);
+    const base = page.getViewport({ scale: 1 });
+    const most = Math.sqrt(MAX_CANVAS_PIXELS / (base.width * base.height));
+    const viewport = page.getViewport({ scale: Math.min(scale, most) });
+    canvas.width = Math.floor(viewport.width);
+    canvas.height = Math.floor(viewport.height);
     task = page.render({
       canvas,
       viewport,
@@ -140,6 +157,10 @@ export function drawPdfPage(
     } catch (error) {
       if (cancelled) return;
       throw error;
+    } finally {
+      // pdf.js keeps a drawn page's operations and decoded images until it
+      // is told to let them go; without this a long scan grows without end.
+      page.cleanup();
     }
   })();
   return {

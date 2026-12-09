@@ -58,9 +58,9 @@ export function ResourcesPage() {
   const page = shellPage(PLACE_PATHS.resources);
   const data = useResourcesData();
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
-  const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const place = data.index ? placeFromParam(data.index, folderParam) : undefined;
-  const menu = useResourceMenu(data, place?.key ?? null);
+  const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
+  const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
   const [view, setView] = useState<ResourcesView>("documents");
 

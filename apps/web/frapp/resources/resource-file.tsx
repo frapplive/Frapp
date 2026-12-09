@@ -97,7 +97,11 @@ export function ResourceFile({
       </EmptyLine>
     );
   } else {
-    body = <FilePreview doc={doc} onDownload={() => menu.download(doc)} />;
+    // Keyed by the file, so opening another (Back, Find, a link) starts its
+    // own viewer rather than keeping the last one's pages and zoom.
+    body = (
+      <FilePreview key={doc.id} doc={doc} onDownload={() => menu.download(doc)} />
+    );
   }
 
   const title = doc?.title ?? page.title;
@@ -148,6 +152,17 @@ export function ResourceFile({
 }
 
 /**
+ * The word the notice names a kind by. An image type the viewer doesn't draw
+ * (one outside chat's raster list) is still a "Photo" to the library, and
+ * "Photos can't be previewed" would be untrue beside the photos that do: it
+ * is a file, said plainly.
+ */
+function previewLabel(doc: ResourceDocumentRow): string {
+  const { label, kind } = classifyFile(doc);
+  return kind === "image" ? "File" : label;
+}
+
+/**
  * The file itself: drawn, or the notice for a kind the viewer doesn't draw.
  * Only a file that previews asks for its links; one that doesn't asks for
  * nothing until Download is pressed.
@@ -161,7 +176,8 @@ function FilePreview({
 }) {
   const kind = previewKind(doc);
   // `GET /v1/documents/{id}` refetches on focus once stale, minting a new
-  // link; a photo follows it, and a PDF keeps the file it already opened.
+  // link; a photo or a PDF already open keeps what it has, and reads the
+  // newer link only if its own failed.
   const query = useDocument(doc.id, { enabled: kind !== "none" });
   const url = selectDownloadUrl(query.data);
   // Bumped once a retry's refetch has landed, so the remounted file reads
@@ -181,7 +197,7 @@ function FilePreview({
           <Triangle aria-hidden="true" className="fr:mb-2 fr:size-icon-large fr:text-text-faint" />
         ) : null}
         <p className="fr:m-0 fr:text-body fr:font-medium fr:text-text">
-          {RESOURCES_WORDS.cantPreview(classifyFile(doc).label)}
+          {RESOURCES_WORDS.cantPreview(previewLabel(doc))}
         </p>
         {drive ? null : (
           <p className="fr:m-0 fr:text-meta fr:text-text-muted">
@@ -221,10 +237,16 @@ function FilePreview({
   }
   if (!url) return <FileSkeleton />;
   if (kind === "image") {
-    // Keyed by link and attempt, so a fresh link or a Try again starts over
-    // rather than keeping the last link's failure.
+    // Keyed by attempt, so a Try again (or a newer link after a failure)
+    // starts over rather than keeping the last link's failure.
     return (
-      <ImageFile key={`${attempt}:${url}`} url={url} title={doc.title} onRetry={retry} />
+      <ImageFile
+        key={attempt}
+        url={url}
+        title={doc.title}
+        onStale={restart}
+        onRetry={retry}
+      />
     );
   }
   return (
