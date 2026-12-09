@@ -334,7 +334,7 @@ function About({
         </section>
       ) : null}
 
-      <Group aria-label={WORDS.about}>
+      <Group aria-label={WORDS.about} className="fr:grid fr:grid-cols-2">
         {facts.map((fact) => (
           <FactLine key={fact.key} fact={fact} onAdd={onAdd} />
         ))}
@@ -353,9 +353,11 @@ function FactLine({
   let value: ReactNode;
   if (fact.value === null) {
     value = (
-      <LinkButton size="meta" onClick={() => onAdd(ADD_FOCUS[fact.key])}>
-        {WORDS.add}
-      </LinkButton>
+      <span className="fr:flex">
+        <LinkButton size="meta" onClick={() => onAdd(ADD_FOCUS[fact.key])}>
+          {WORDS.add}
+        </LinkButton>
+      </span>
     );
   } else {
     value = (
@@ -370,7 +372,10 @@ function FactLine({
   return (
     <div
       role="listitem"
-      className="fr:flex fr:min-h-row fr:flex-col fr:justify-center fr:px-control-inset fr:py-2"
+      className={cn(
+        "fr:flex fr:min-h-row fr:min-w-0 fr:flex-col fr:justify-center fr:px-control-inset fr:py-2",
+        fact.key === "email" && "fr:col-span-2",
+      )}
     >
       <span className="fr:text-meta fr:text-text-muted">{fact.label}</span>
       {value}

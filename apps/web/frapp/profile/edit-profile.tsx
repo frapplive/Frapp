@@ -231,12 +231,11 @@ export function EditProfile({
               }}
             />
           ) : null}
-          <div className="fr:relative fr:self-start">
+          <div className="fr:flex fr:items-center fr:gap-3">
             <Face size="large" name={name} src={profile.photoUrl} />
             <IconButton
               label={WORDS.changePhoto}
               size="small"
-              className="fr:absolute fr:-right-1 fr:-bottom-1"
               disabled={photo.busy}
               onClick={photo.pick}
             >
@@ -309,47 +308,46 @@ export function EditProfile({
                 onChange={(event) => set("graduationYear", event.target.value)}
               />
             </Field>
-            <Field
-              label={WORDS.birthday}
-              error={
-                problemOn("birthdayMonth") ??
-                problemOn("birthdayDay") ??
-                problemOn("birthdayYear")
-              }
-              className="fr:col-span-2"
-            >
-              <div className="fr:flex fr:gap-2">
-                <Picker
-                  label={WORDS.birthdayMonth}
-                  placeholder={WORDS.birthdayMonth}
-                  value={draft.birthdayMonth || null}
-                  options={MONTHS.map((month, index) => ({
-                    value: String(index + 1),
-                    label: month,
-                  }))}
-                  onChange={(month) => set("birthdayMonth", month)}
-                />
-                <TextField
-                  aria-label={WORDS.birthdayDay}
-                  placeholder={WORDS.birthdayDay}
-                  value={draft.birthdayDay}
-                  inputMode="numeric"
-                  maxLength={2}
-                  className="fr:min-w-0 fr:flex-1"
-                  onChange={(event) => set("birthdayDay", event.target.value)}
-                />
-                <TextField
-                  aria-label={`${WORDS.birthdayYear}, optional`}
-                  placeholder={WORDS.birthdayYear}
-                  value={draft.birthdayYear}
-                  inputMode="numeric"
-                  maxLength={4}
-                  className="fr:min-w-0 fr:flex-1"
-                  onChange={(event) => set("birthdayYear", event.target.value)}
-                />
-              </div>
-            </Field>
           </div>
+          <Field
+            label={WORDS.birthday}
+            error={
+              problemOn("birthdayMonth") ??
+              problemOn("birthdayDay") ??
+              problemOn("birthdayYear")
+            }
+          >
+            <div className="fr:flex fr:items-center fr:gap-2">
+              <Picker
+                label={WORDS.birthdayMonth}
+                placeholder={WORDS.birthdayMonth}
+                value={draft.birthdayMonth || null}
+                options={MONTHS.map((month, index) => ({
+                  value: String(index + 1),
+                  label: month,
+                }))}
+                onChange={(month) => set("birthdayMonth", month)}
+              />
+              <TextField
+                aria-label={WORDS.birthdayDay}
+                placeholder={WORDS.birthdayDay}
+                value={draft.birthdayDay}
+                inputMode="numeric"
+                maxLength={2}
+                className="fr:min-w-0 fr:flex-1"
+                onChange={(event) => set("birthdayDay", event.target.value)}
+              />
+              <TextField
+                aria-label={`${WORDS.birthdayYear}, optional`}
+                placeholder={WORDS.birthdayYear}
+                value={draft.birthdayYear}
+                inputMode="numeric"
+                maxLength={4}
+                className="fr:min-w-0 fr:flex-1"
+                onChange={(event) => set("birthdayYear", event.target.value)}
+              />
+            </div>
+          </Field>
           <label className="fr:-mt-2 fr:flex fr:items-center fr:gap-3 fr:text-label fr:text-text">
             <Switch
               label={WORDS.shareBirthday}
