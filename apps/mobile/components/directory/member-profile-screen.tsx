@@ -115,7 +115,7 @@ import {
   otherRealMemberId,
   START_DM_FAILED_BODY,
   startDmFailedTitle,
-} from "@/lib/directory/start-dm";
+} from "@repo/chat-core/message-member";
 import { leaveScreen } from "@/lib/back-target";
 import { firstParam } from "@/lib/route-params";
 import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
@@ -160,7 +160,7 @@ import { avatarRadius, typeRole, useFrappTheme } from "@/lib/theme";
  * iOS Contacts' profiles draw it the same size, as web's does). Opened from that
  * very DM, it goes back instead of stacking a second copy of the thread. Who
  * it is offered for is `spec/ui/mobile/screens.md` s13's rule, implemented in
- * `lib/directory/start-dm.ts`.
+ * `@repo/chat-core/message-member`.
  *
  * **Roles**, right under Message (Paul, 2026-11-19, the same order as web's
  * card and profile): chips in the chapter's rank order (`memberRoleChips`,

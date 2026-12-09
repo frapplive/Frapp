@@ -1,5 +1,5 @@
-import { BLOCK_LIST_WAITING_FOR_NETWORK } from "@repo/chat-core/block-copy";
-import { isBlockableSender } from "@repo/chat-core/blocks";
+import { BLOCK_LIST_WAITING_FOR_NETWORK } from "./block-copy";
+import { isBlockableSender } from "./blocks";
 import type { BlockListStatus } from "@repo/validation";
 
 /**
@@ -8,6 +8,10 @@ import type { BlockListStatus } from "@repo/validation";
  * you already have a DM with gets that thread back, and opening it again is
  * also what brings back a DM you hid (`reopenHidden` on chat home relies on
  * the same route).
+ *
+ * Both apps read it: the phone's legacy member page and Messages, and the new
+ * tree's member page on web and the phone (#6454, 3D3). It moved here from
+ * `apps/mobile/lib/directory/start-dm.ts` so the new web tree could reach it.
  */
 
 /**

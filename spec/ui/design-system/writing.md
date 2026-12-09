@@ -1214,10 +1214,10 @@ Web's member sheet has its own Message button with older failure copy; bringing 
 | State | Title | Description | Home |
 |---|---|---|---|
 | The control | — | `Message`: a row under the member's name, on another member's profile | mobile `components/directory/member-profile-screen.tsx` |
-| Start failed | `Couldn't message <name>` | `The conversation couldn't be opened. Check your connection and try again.` (an alert) | mobile `lib/directory/start-dm.ts` (`startDmFailedTitle`, `START_DM_FAILED_BODY`) |
-| Block list loading, or a read in flight (a retry included) | — | `Message` · `Checking your block list first.` (disabled) | mobile `lib/directory/start-dm.ts` (`MESSAGE_CHECKING_BLOCK_LIST`) |
-| Block list read failed, waiting for the network | — | `Message` · `Couldn't check your block list first. Retries when you're back online.` (disabled) | mobile `lib/directory/start-dm.ts` (`MESSAGE_BLOCK_LIST_UNCHECKED`), with `BLOCK_LIST_WAITING_FOR_NETWORK` from `block-copy` |
-| Block list read failed | — | `Message` · `Couldn't check your block list first. Tap to try again.` Tapping re-reads the list; it starts no DM | mobile `lib/directory/start-dm.ts` (`MESSAGE_BLOCK_LIST_UNCHECKED`) |
+| Start failed | `Couldn't message <name>` | `The conversation couldn't be opened. Check your connection and try again.` (an alert) | `@repo/chat-core/message-member` (`startDmFailedTitle`, `START_DM_FAILED_BODY`) |
+| Block list loading, or a read in flight (a retry included) | — | `Message` · `Checking your block list first.` (disabled) | `@repo/chat-core/message-member` (`MESSAGE_CHECKING_BLOCK_LIST`) |
+| Block list read failed, waiting for the network | — | `Message` · `Couldn't check your block list first. Retries when you're back online.` (disabled) | `@repo/chat-core/message-member` (`MESSAGE_BLOCK_LIST_UNCHECKED`), with `BLOCK_LIST_WAITING_FOR_NETWORK` from `block-copy` |
+| Block list read failed | — | `Message` · `Couldn't check your block list first. Tap to try again.` Tapping re-reads the list; it starts no DM | `@repo/chat-core/message-member` (`MESSAGE_BLOCK_LIST_UNCHECKED`) |
 
 **The waiting rows say why rather than removing the action.**
 The list re-reads itself on reconnect and when the app returns to the foreground, but nothing polls it, so after a server error while the member stays online and in the app, a vanished Message would give no reason and no way back.

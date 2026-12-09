@@ -20,7 +20,7 @@
  *    (get-or-create, so it also brings back a DM they hid).
  *
  * Who is offered as a member follows the member sheet's Message action (mobile
- * `start-dm.ts`, `spec/ui/mobile/screens.md` s13): never the viewer, never the
+ * `@repo/chat-core/message-member`, `spec/ui/mobile/screens.md` s13): never the viewer, never the
  * system actor, never a member the viewer blocked, and nobody at all until the
  * block list has been read, because a list that is still loading or failed to
  * load can be missing a block made earlier or on another device. Alumni are

@@ -17,7 +17,7 @@ import {
   MESSAGE_CHECKING_BLOCK_LIST,
   START_DM_FAILED_BODY,
   startDmFailedTitle,
-} from "@/lib/directory/start-dm";
+} from "@repo/chat-core/message-member";
 
 /**
  * The member profile screen (#5568), rendered: its header, the Message action
