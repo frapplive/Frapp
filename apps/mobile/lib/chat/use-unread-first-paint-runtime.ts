@@ -88,18 +88,19 @@ export function useUnreadFirstPaintRuntime(): void {
 
   // Keep the server's latest answers for the next launch. Only a fetch's
   // result: an optimistic write (a mute toggled) is not an answer, and the
-  // refetch that follows it is. The one exception is the unread counts' own
-  // in-place write after a read stamp the server accepted
-  // (`markChannelReadInCounts`, #7465), which no refetch follows.
+  // refetch that follows it is.
   useEffect(() => {
     if (!memoryKey || !levelsKey) return;
     const lastSaved = new Map<string, string>();
     return queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== "updated" || event.action.type !== "success") {
+      if (
+        event.type !== "updated" ||
+        event.action.type !== "success" ||
+        event.action.manual
+      ) {
         return;
       }
       const hash = event.query.queryHash;
-      if (event.action.manual && hash !== UNREAD_QUERY_HASH) return;
       const target =
         hash === UNREAD_QUERY_HASH
           ? { key: memoryKey, rows: asUnreadRows(event.query.state.data) }
