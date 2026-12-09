@@ -11,7 +11,8 @@ import {
   taskFormDraftFrom,
   taskFormDraftOf,
   taskFormEdit,
-  taskFormReady,
+  taskFormSave,
+  taskFormUnmet,
   taskFormSeriesLine,
   withoutTaskFormPerson,
   withTaskFormDue,
@@ -26,6 +27,7 @@ import {
   useMyPermissions,
   useUpdateTask,
   useViewerUserId,
+  useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -53,7 +55,7 @@ import { RepeatSheet } from "../calendar/repeat-sheet";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoSheet } from "../calendar/who-sheet";
 import { usePaidWriteHold } from "../chat/chapter-modules";
-import { CALENDAR_FORM_KEY } from "../events/event-form-screen";
+import { calendarFormKey } from "@repo/chat-core/event-form";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { DateField, TimeField } from "../ui/date-field";
@@ -70,6 +72,8 @@ type Problem = { field: TaskFormField; text: string } | null;
 /** Where a new task's card goes, when New task opens from a conversation. */
 export type TaskFormChat = {
   channelId: string;
+  /** The conversation's viewer, so the plus's Draft mark finds this draft. */
+  viewerId: string | null;
   post: (input: TaskInput) => Promise<DispatchResult>;
   /** The plus's own rules: a role, a module, the connection. */
   hold?: { refused: string | null; loading: boolean };
@@ -93,13 +97,15 @@ export function NewTaskScreen({
   chat?: TaskFormChat;
   onClose: () => void;
 }) {
-  const viewerId = useViewerUserId();
+  const ownViewerId = useViewerUserId();
+  const viewerId = chat ? chat.viewerId : ownViewerId;
+  const chapterId = useActiveChapterId();
   const create = useCreateTask();
   const paid = usePaidWriteHold();
   const kept = useCreateDraft<TaskFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? CALENDAR_FORM_KEY,
+      channelId: chat?.channelId ?? calendarFormKey(chapterId),
       onDone: onClose,
     },
     "task",
@@ -237,7 +243,9 @@ export function EditTaskScreen({
   const viewerId = useViewerUserId();
   const update = useUpdateTask();
   const paid = usePaidWriteHold();
-  const stored: TaskFormStored = taskFormStoredOfRow(task);
+  // The task as Edit opened it: a refetch mid-edit (someone else's rename)
+  // must not make a field this form never touched read as changed.
+  const [stored] = useState<TaskFormStored>(() => taskFormStoredOfRow(task));
   const kept = useCreateDraft<TaskFormDraft>(
     { viewerId, channelId: `edit:${task.id}`, onDone: onClose },
     "task",
@@ -264,36 +272,27 @@ export function EditTaskScreen({
   };
 
   const submit = () => {
-    const edit = taskFormEdit(stored, kept.draft, new Date());
-    if (!edit.ok) {
-      setProblem({ field: edit.field, text: edit.problem });
+    const saved = taskFormSave(
+      stored,
+      kept.draft,
+      { status: task.displayStatus ?? "TODO", series: task.series },
+      new Date(),
+    );
+    if (saved.kind === "refused") {
+      setProblem({ field: saved.field, text: saved.problem });
       return;
     }
     setProblem(null);
-    const { body, movesDay } = edit.value;
-    if (Object.keys(body).length === 0) {
+    if (saved.kind === "unchanged") {
       kept.drop();
       onClose();
       return;
     }
-    const { recurrence_rule, ...rest } = body;
-    const decided = taskSaveScope(
-      { status: task.displayStatus ?? "TODO", series: task.series },
-      {
-        ...(recurrence_rule !== undefined ? { recurrence_rule } : {}),
-        movesDay,
-        changesOther: Object.keys(rest).length > 0,
-      },
-    );
-    if (decided.kind === "refuse") {
-      setProblem({ field: "repeat", text: decided.message });
+    if (saved.scope === "ask") {
+      setAsking(saved.body);
       return;
     }
-    if (decided.kind === "ask") {
-      setAsking(body);
-      return;
-    }
-    send(body, decided.kind);
+    send(saved.body, saved.scope);
   };
 
   return (
@@ -385,13 +384,7 @@ function TaskFormFrame({
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const [finding, setFinding] = useState(false);
-  const unmet =
-    hold ??
-    (taskFormReady(draft)
-      ? null
-      : !draft.title.trim()
-        ? TASK_FORM_WORDS.needsTitle
-        : TASK_FORM_WORDS.needsPeople);
+  const unmet = hold ?? taskFormUnmet(draft);
   const problemOf = (...fields: TaskFormField[]) =>
     problem && fields.includes(problem.field) ? problem.text : null;
   const first =

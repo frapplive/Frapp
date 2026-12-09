@@ -1,4 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { canAll, EVENT_CREATE_PERMISSIONS } from "@repo/validation";
+import { FormGate } from "@/frapp/calendar/form-gate";
 import {
   handEventFormPrefill,
   handedEventFormName,
@@ -27,14 +29,19 @@ export default function NewFrappEventNew() {
     else router.replace(asRoute(TABS.calendar.path));
   };
   return (
-    <NewEventScreen
-      prefill={{ ...(day ? { date: day } : {}), ...(name ? { name } : {}) }}
-      onClose={leave}
-      onCreated={(id) => {
-        if (!id) return leave();
-        handEventFormPrefill(null);
-        router.replace(asRoute(eventPath(id)));
-      }}
-    />
+    <FormGate
+      allowed={(granted) => canAll(EVENT_CREATE_PERMISSIONS, granted)}
+      fallback={TABS.calendar.path}
+    >
+      <NewEventScreen
+        prefill={{ ...(day ? { date: day } : {}), ...(name ? { name } : {}) }}
+        onClose={leave}
+        onCreated={(id) => {
+          if (!id) return leave();
+          handEventFormPrefill(null);
+          router.replace(asRoute(eventPath(id)));
+        }}
+      />
+    </FormGate>
   );
 }

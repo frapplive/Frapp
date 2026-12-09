@@ -322,7 +322,7 @@ function ChatFormScreen({
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const { ctx } = useChatActionContext();
+  const { ctx, viewerId } = useChatActionContext();
   const hold = plusCreateHold(usePlusCreateContext(), kind);
   const close = () => router.back();
   if (kind === "event") {
@@ -331,6 +331,7 @@ function ChatFormScreen({
         onClose={close}
         chat={{
           channelId,
+          viewerId,
           hold,
           post: async (input) =>
             ctx
@@ -347,6 +348,7 @@ function ChatFormScreen({
       onClose={close}
       chat={{
         channelId,
+        viewerId,
         hold,
         post: async (input) =>
           ctx

@@ -15,7 +15,8 @@ import {
   eventFormDraftFrom,
   eventFormDraftOf,
   eventFormNoCardLine,
-  eventFormReady,
+  eventFormUnmet,
+  calendarFormKey,
   eventFormSave,
   eventFormSeriesLine,
   eventFormTiming,
@@ -41,6 +42,8 @@ import {
   useNow,
   useUpdateEvent,
   useViewerUserId,
+  EVENT_CREATE_UNCONFIRMED,
+  useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import {
@@ -88,12 +91,6 @@ import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 
-/**
- * The draft key a form opened from Calendar keeps its draft under, as web's
- * `CALENDAR_FORM_KEY`: one kept New event and one kept New task.
- */
-export const CALENDAR_FORM_KEY = "calendar";
-
 type Problem = { field: EventFormField; text: string } | null;
 
 /**
@@ -103,6 +100,8 @@ type Problem = { field: EventFormField; text: string } | null;
  */
 export type EventFormChat = {
   channelId: string;
+  /** The conversation's viewer, so the plus's Draft mark finds this draft. */
+  viewerId: string | null;
   post: (input: EventInput) => Promise<DispatchResult>;
   hold?: { refused: string | null; loading: boolean };
 };
@@ -136,13 +135,17 @@ export function NewEventScreen({
   /** After a create lands, in place of `onClose`, with the new event's id. */
   onCreated?: (eventId: string | null) => void;
 }) {
-  const viewerId = useViewerUserId();
+  const ownViewerId = useViewerUserId();
+  const viewerId = chat ? chat.viewerId : ownViewerId;
+  const chapterId = useActiveChapterId();
   const create = useCreateEvent();
   const createdId = useRef<string | null>(null);
   const kept = useCreateDraft<EventFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? CALENDAR_FORM_KEY,
+      channelId:
+        chat?.channelId ??
+        calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
       onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
     },
     "event",
@@ -197,6 +200,12 @@ export function NewEventScreen({
         createdId.current = typeof created?.id === "string" ? created.id : null;
         return null;
       } catch (error) {
+        // The answer was lost: it may exist, so the form closes and says to
+        // check, rather than inviting a second (#1717), as web's does.
+        if (error instanceof Error && error.message === EVENT_CREATE_UNCONFIRMED) {
+          toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
+          return null;
+        }
         return errorCopy(error, CREATE_CARD_WORDS.postFailed);
       }
     });
@@ -495,14 +504,7 @@ function EventFormFrame({
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
   const [finding, setFinding] = useState(false);
-  const ready = eventFormReady(draft);
-  const unmet =
-    grants.hold ??
-    (ready
-      ? null
-      : !draft.name.trim()
-        ? EVENT_FORM_WORDS.needsName
-        : EVENT_FORM_WORDS.needsTime);
+  const unmet = grants.hold ?? eventFormUnmet(draft);
   const problemOf = (...fields: EventFormField[]) =>
     problem && fields.includes(problem.field) ? problem.text : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);

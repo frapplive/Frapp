@@ -2,9 +2,14 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { handEventFormPrefill, handedEventFormName } from "@repo/chat-core/event-form";
+import { useMyPermissions } from "@repo/hooks";
 import { useTaskPage } from "@repo/hooks/use-task-page";
 import {
+  can,
+  canAll,
+  EVENT_CREATE_PERMISSIONS,
   eventWebHref,
+  TASK_CREATE_PERMISSIONS,
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   isMinutesPart,
@@ -37,6 +42,10 @@ import { TakeAttendance } from "./take-attendance";
 export function EventsPlace() {
   const router = useRouter();
   const params = useSearchParams();
+  // Each form opens only for who may save it, as its button is drawn (and
+  // as today's page let an address open its editor); anyone else, or while
+  // the grants load, gets the page underneath.
+  const granted = useMyPermissions().data?.permissions;
   const eventId = params.get(WEB_ADDRESS_PARAMS.events.event);
   const part = params.get(WEB_ADDRESS_PARAMS.events.part);
   const minutesId = params.get(WEB_ADDRESS_PARAMS.events.minutes);
@@ -55,7 +64,7 @@ export function EventsPlace() {
     if (params.get(WEB_ADDRESS_PARAMS.events.attend) !== null) {
       return <TakeAttendance key={eventId} eventId={eventId} />;
     }
-    if (editing) {
+    if (editing && can("events:update", granted)) {
       const page = eventWebHref(eventId);
       return (
         <EditEventPane
@@ -74,15 +83,21 @@ export function EventsPlace() {
     if (editing) return <EditTaskPlace key={taskId} taskId={taskId} />;
     return <TaskPage key={taskId} taskId={taskId} />;
   }
-  if (intent === NEW_TASK_INTENT) {
+  if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
     return (
       <NewTaskPane
         width="fill"
-        onClose={() => router.push(CALENDAR_TASKS_PATH)}
+        // `new` is a one-shot mark: leaving replaces it, so Back never
+        // opens the form again.
+        onClose={() => router.replace(CALENDAR_TASKS_PATH)}
       />
     );
   }
-  if (intent !== null) {
+  if (
+    intent !== null &&
+    intent !== NEW_TASK_INTENT &&
+    canAll(EVENT_CREATE_PERMISSIONS, granted)
+  ) {
     const day = params.get(WEB_ADDRESS_PARAMS.events.day);
     const name = handedEventFormName(day);
     return (
@@ -94,11 +109,11 @@ export function EventsPlace() {
         }}
         onClose={() => {
           handEventFormPrefill(null);
-          router.push(PLACE_PATHS.calendar);
+          router.replace(PLACE_PATHS.calendar);
         }}
         onCreated={(id) => {
           handEventFormPrefill(null);
-          router.push(id ? eventWebHref(id) : PLACE_PATHS.calendar);
+          router.replace(id ? eventWebHref(id) : PLACE_PATHS.calendar);
         }}
       />
     );

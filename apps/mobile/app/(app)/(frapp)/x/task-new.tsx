@@ -1,4 +1,6 @@
 import { useRouter } from "expo-router";
+import { canAll, TASK_CREATE_PERMISSIONS } from "@repo/validation";
+import { FormGate } from "@/frapp/calendar/form-gate";
 import { NewTaskScreen } from "@/frapp/tasks/task-form-screen";
 import { CALENDAR_TASKS_PATH } from "@/frapp/shell/places";
 import { asRoute } from "@/lib/href";
@@ -10,11 +12,16 @@ import { asRoute } from "@/lib/href";
 export default function NewFrappTaskNew() {
   const router = useRouter();
   return (
-    <NewTaskScreen
-      onClose={() => {
-        if (router.canGoBack()) router.back();
-        else router.replace(asRoute(CALENDAR_TASKS_PATH));
-      }}
-    />
+    <FormGate
+      allowed={(granted) => canAll(TASK_CREATE_PERMISSIONS, granted)}
+      fallback={CALENDAR_TASKS_PATH}
+    >
+      <NewTaskScreen
+        onClose={() => {
+          if (router.canGoBack()) router.back();
+          else router.replace(asRoute(CALENDAR_TASKS_PATH));
+        }}
+      />
+    </FormGate>
   );
 }

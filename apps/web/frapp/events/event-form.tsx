@@ -7,13 +7,13 @@ import type { DispatchResult, EventInput } from "@repo/chat-core/dispatch";
 import {
   checkEventForm,
   EVENT_FORM_LABELS,
-  EVENT_FORM_WORDS,
   eventFormCardFor,
   eventFormDraftFrom,
   eventFormDraftOf,
   eventFormNoCardLine,
-  eventFormReady,
   eventFormSave,
+  eventFormUnmet,
+  calendarFormKey,
   eventFormSeriesLine,
   eventFormTiming,
   eventFormWho,
@@ -32,6 +32,8 @@ import {
 } from "@repo/chat-core/event-form";
 import { localDateTimeToIso } from "@repo/chat-core/dispatch";
 import {
+  EVENT_CREATE_UNCONFIRMED,
+  useActiveChapterId,
   useCreateEvent,
   useEventTypes,
   useMyPermissions,
@@ -79,9 +81,6 @@ import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 
-/** The draft key a form opened from Calendar keeps its draft under. */
-export const CALENDAR_FORM_KEY = "calendar";
-
 type Problem = { field: EventFormField; text: string } | null;
 
 /** Where a new event's card goes, when New event opens from a conversation. */
@@ -110,6 +109,7 @@ export type EventFormPrefill = Parameters<typeof eventFormDraftFrom>[0];
 export function NewEventPane({
   chat,
   prefill,
+  viewerId: givenViewerId,
   onClose,
   onCreated,
   back,
@@ -117,6 +117,8 @@ export function NewEventPane({
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
+  /** The conversation's viewer, so the plus's Draft mark finds this draft. */
+  viewerId?: string | null;
   onClose: () => void;
   /**
    * After a create lands, in place of `onClose`, with the new event's id
@@ -126,14 +128,17 @@ export function NewEventPane({
   back?: { to: string; onBack: () => void };
   width?: "side" | "fill";
 }) {
-  const viewerId = useViewerUserId();
+  const ownViewerId = useViewerUserId();
+  const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
+  const chapterId = useActiveChapterId();
   const create = useCreateEvent();
   // The new event's id, for `onCreated` once the form is done.
   const createdId = useRef<string | null>(null);
   const kept = useCreateDraft<EventFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? CALENDAR_FORM_KEY,
+      channelId:
+        chat?.channelId ?? calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
       onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
     },
     "event",
@@ -190,6 +195,12 @@ export function NewEventPane({
         createdId.current = typeof created?.id === "string" ? created.id : null;
         return null;
       } catch (error) {
+        // The answer was lost: it may exist, so the form closes and says to
+        // check, as `postFromForm` does, rather than inviting a second (#1717).
+        if (error instanceof Error && error.message === EVENT_CREATE_UNCONFIRMED) {
+          toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
+          return null;
+        }
         return errorCopy(error, CREATE_CARD_WORDS.postFailed);
       }
     });
@@ -314,8 +325,14 @@ function EditEventForm({
   const viewerId = useViewerUserId();
   const update = useUpdateEvent();
   const grants = useEventFormGrants();
+  // A save hands its answer to `onSaved` rather than `onClose`, once.
+  const after = useRef<() => void>(onClose);
   const kept = useCreateDraft<EventFormDraft>(
-    { viewerId, channelId: `edit:${target.event.id}`, onDone: onClose },
+    {
+      viewerId,
+      channelId: `edit:${target.event.id}`,
+      onDone: () => after.current(),
+    },
     "event",
     () => eventFormDraftOf(target.event, target.seriesRule),
   );
@@ -335,13 +352,12 @@ function EditEventForm({
           >[0]["body"],
         })) as { id?: unknown } | undefined;
         toast({ line: EVENT_FORM_LABELS.saved });
-        onSaved(
-          leavesAfterSave(
-            request,
-            target,
-            typeof saved?.id === "string" ? saved.id : null,
-          ),
+        const leave = leavesAfterSave(
+          request,
+          target,
+          typeof saved?.id === "string" ? saved.id : null,
         );
+        after.current = () => onSaved(leave);
         return null;
       } catch (error) {
         return errorCopy(
@@ -474,14 +490,7 @@ function EventFormFrame({
   const titleRef = useFocusFirst();
   const types = useEventTypes().data ?? [];
   const who = useWhoChoices();
-  const ready = eventFormReady(draft);
-  const unmet =
-    grants.hold ??
-    (ready
-      ? null
-      : !draft.name.trim()
-        ? EVENT_FORM_WORDS.needsName
-        : EVENT_FORM_WORDS.needsTime);
+  const unmet = grants.hold ?? eventFormUnmet(draft);
   const problemOf = (field: EventFormField) =>
     problem?.field === field ? problem.text : null;
   const pickedType = types.find((type) => type.id === draft.eventTypeId);

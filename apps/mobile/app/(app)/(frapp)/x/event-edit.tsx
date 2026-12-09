@@ -1,5 +1,7 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { can } from "@repo/validation";
+import { FormGate } from "@/frapp/calendar/form-gate";
 import { EditEventScreen } from "@/frapp/events/event-form-screen";
 import { EVENT_ID_PARAM, TABS, eventPath } from "@/frapp/shell/places";
 import { EmptyLine } from "@/frapp/ui/states";
@@ -24,13 +26,18 @@ export default function NewFrappEventEdit() {
     else router.replace(asRoute(eventPath(eventId)));
   };
   return (
-    <EditEventScreen
-      key={eventId}
-      eventId={eventId}
-      onClose={back}
-      onSaved={(leave) =>
-        leave ? router.dismissTo(asRoute(TABS.calendar.path)) : back()
-      }
-    />
+    <FormGate
+      allowed={(granted) => can("events:update", granted)}
+      fallback={eventPath(eventId)}
+    >
+      <EditEventScreen
+        key={eventId}
+        eventId={eventId}
+        onClose={back}
+        onSaved={(leave) =>
+          leave ? router.dismissTo(asRoute(TABS.calendar.path)) : back()
+        }
+      />
+    </FormGate>
   );
 }

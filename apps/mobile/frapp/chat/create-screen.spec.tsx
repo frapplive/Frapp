@@ -35,6 +35,7 @@ vi.mock("@/frapp/face-paint", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
   useNow: () => Date.now(),
   useEventTypes: () => ({ data: [] }),
   useCreateEvent: () => ({ mutateAsync: state.createEvent }),

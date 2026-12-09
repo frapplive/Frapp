@@ -29,6 +29,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
   useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useEventTypes: () => ({ data: [] }),

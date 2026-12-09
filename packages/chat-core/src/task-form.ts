@@ -14,6 +14,7 @@ import {
   taskRepeatDraftFromRule,
   taskRepeatRuleOf,
   taskRepeatSummary,
+  taskSaveScope,
   tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
@@ -416,3 +417,49 @@ export const TASK_FORM_PROOF_CHOICES = [
   { value: "photo", label: "Photo" },
   { value: "link", label: "Link" },
 ] as const satisfies readonly { value: TaskProofKind; label: string }[];
+
+/** What saving a task's Edit does, decided before anything is sent. */
+export type TaskFormSave =
+  | { kind: "refused"; field: TaskFormField; problem: string }
+  | { kind: "unchanged" }
+  /**
+   * What to send, to this task or the series. `ask` puts This task only or
+   * All upcoming tasks first; a series write goes through `taskSeriesBody`.
+   */
+  | { kind: "save"; scope: "instance" | "series" | "ask"; body: TaskFormEdit };
+
+/**
+ * Edit's save, on web and the phone alike: only what changed against the
+ * task as it was when Edit opened (`opened`, held by the form so a refetch
+ * mid-edit can't make an untouched field read as changed), then whether it
+ * goes to this copy, the series, or asks (`taskSaveScope`).
+ */
+export function taskFormSave(
+  opened: TaskFormStored,
+  draft: TaskFormDraft,
+  task: { status: string; series?: { ended: boolean } | null },
+  now: Date,
+): TaskFormSave {
+  const edit = taskFormEdit(opened, draft, now);
+  if (!edit.ok) return { kind: "refused", field: edit.field, problem: edit.problem };
+  const { body, movesDay } = edit.value;
+  if (Object.keys(body).length === 0) return { kind: "unchanged" };
+  const { recurrence_rule, ...rest } = body;
+  const decided = taskSaveScope(task, {
+    ...(recurrence_rule !== undefined ? { recurrence_rule } : {}),
+    movesDay,
+    changesOther: Object.keys(rest).length > 0,
+  });
+  if (decided.kind === "refuse") {
+    return { kind: "refused", field: "repeat", problem: decided.message };
+  }
+  return { kind: "save", scope: decided.kind, body };
+}
+
+/** Why Give can't be pressed yet, or `null`. */
+export function taskFormUnmet(draft: TaskFormDraft): string | null {
+  if (taskFormReady(draft)) return null;
+  return draft.title.trim()
+    ? TASK_FORM_WORDS.needsPeople
+    : TASK_FORM_WORDS.needsTitle;
+}

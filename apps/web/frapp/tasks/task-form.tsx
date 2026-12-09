@@ -9,11 +9,10 @@ import {
   checkTaskForm,
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
-  TASK_FORM_WORDS,
   taskFormDraftFrom,
   taskFormDraftOf,
-  taskFormEdit,
-  taskFormReady,
+  taskFormSave,
+  taskFormUnmet,
   taskFormSeriesLine,
   withoutTaskFormPerson,
   withTaskFormDue,
@@ -24,6 +23,7 @@ import {
   type TaskFormStored,
 } from "@repo/chat-core/task-form";
 import {
+  useActiveChapterId,
   useCreateTask,
   useMemberDisplayNames,
   useMyPermissions,
@@ -40,10 +40,10 @@ import {
   TASK_SERIES_SCOPE_COPY,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
-  taskSaveScope,
   taskSeriesBody,
   type TaskProofKind,
 } from "@repo/validation";
+import { calendarFormKey } from "@repo/chat-core/event-form";
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
@@ -59,7 +59,6 @@ import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-import { CALENDAR_FORM_KEY } from "../events/event-form";
 
 type Problem = { field: TaskFormField; text: string } | null;
 
@@ -82,23 +81,28 @@ export type TaskFormChat = {
 export function NewTaskPane({
   chat,
   prefill,
+  viewerId: givenViewerId,
   onClose,
   back,
   width,
 }: {
   chat?: TaskFormChat;
   prefill?: Parameters<typeof taskFormDraftFrom>[0];
+  /** The conversation's viewer, so the plus's Draft mark finds this draft. */
+  viewerId?: string | null;
   onClose: () => void;
   back?: { to: string; onBack: () => void };
   width?: "side" | "fill";
 }) {
-  const viewerId = useViewerUserId();
+  const ownViewerId = useViewerUserId();
+  const viewerId = givenViewerId !== undefined ? givenViewerId : ownViewerId;
+  const chapterId = useActiveChapterId();
   const create = useCreateTask();
   const paid = usePaidWriteHold();
   const kept = useCreateDraft<TaskFormDraft>(
     {
       viewerId,
-      channelId: chat?.channelId ?? CALENDAR_FORM_KEY,
+      channelId: chat?.channelId ?? calendarFormKey(chapterId),
       onDone: onClose,
     },
     "task",
@@ -186,7 +190,9 @@ export function EditTaskPane({
   const viewerId = useViewerUserId();
   const update = useUpdateTask();
   const paid = usePaidWriteHold();
-  const stored: TaskFormStored = taskFormStoredOfRow(task);
+  // The task as Edit opened it: a refetch mid-edit (someone else's rename)
+  // must not make a field this form never touched read as changed.
+  const [stored] = useState<TaskFormStored>(() => taskFormStoredOfRow(task));
   const kept = useCreateDraft<TaskFormDraft>(
     { viewerId, channelId: `edit:${task.id}`, onDone: onClose },
     "task",
@@ -213,36 +219,27 @@ export function EditTaskPane({
   };
 
   const submit = () => {
-    const edit = taskFormEdit(stored, kept.draft, new Date());
-    if (!edit.ok) {
-      setProblem({ field: edit.field, text: edit.problem });
+    const saved = taskFormSave(
+      stored,
+      kept.draft,
+      { status: task.displayStatus ?? "TODO", series: task.series },
+      new Date(),
+    );
+    if (saved.kind === "refused") {
+      setProblem({ field: saved.field, text: saved.problem });
       return;
     }
     setProblem(null);
-    const { body, movesDay } = edit.value;
-    if (Object.keys(body).length === 0) {
+    if (saved.kind === "unchanged") {
       kept.drop();
       onClose();
       return;
     }
-    const { recurrence_rule, ...rest } = body;
-    const decided = taskSaveScope(
-      { status: task.displayStatus ?? "TODO", series: task.series },
-      {
-        ...(recurrence_rule !== undefined ? { recurrence_rule } : {}),
-        movesDay,
-        changesOther: Object.keys(rest).length > 0,
-      },
-    );
-    if (decided.kind === "refuse") {
-      setProblem({ field: "repeat", text: decided.message });
+    if (saved.scope === "ask") {
+      setAsking(saved.body);
       return;
     }
-    if (decided.kind === "ask") {
-      setAsking(body);
-      return;
-    }
-    send(body, decided.kind);
+    send(saved.body, saved.scope);
   };
 
   return (
@@ -337,13 +334,7 @@ function TaskFormFrame({
   const permissions = useMyPermissions().data?.permissions;
   const people = useWhoChoices({ roles: false });
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const unmet =
-    hold ??
-    (taskFormReady(draft)
-      ? null
-      : !draft.title.trim()
-        ? TASK_FORM_WORDS.needsTitle
-        : TASK_FORM_WORDS.needsPeople);
+  const unmet = hold ?? taskFormUnmet(draft);
   const problemOf = (field: TaskFormField) =>
     problem?.field === field ? problem.text : null;
   const first =

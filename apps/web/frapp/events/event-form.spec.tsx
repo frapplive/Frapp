@@ -34,6 +34,7 @@ const state = vi.hoisted(() => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
   useMyPermissions: () => ({
     data: {
       permissions: [
@@ -260,5 +261,59 @@ describe("New task", () => {
     await user.click(main(TASK_FORM_LABELS.give));
     expect(await screen.findByText(TASK_FORM_WORDS.noRepeatForMany)).toBeTruthy();
     expect(state.createTask).not.toHaveBeenCalled();
+  });
+});
+
+describe("Edit's This event", () => {
+  it("sends the change to this meeting only", async () => {
+    const user = userEvent.setup();
+    const next = new Date();
+    next.setDate(next.getDate() + 7);
+    next.setHours(18, 45, 0, 0);
+    state.target = {
+      event: {
+        id: "e1",
+        name: "Chapter",
+        start_time: next.toISOString(),
+        end_time: new Date(next.getTime() + 3_600_000).toISOString(),
+        parent_event_id: null,
+        recurrence_rule: "WEEKLY",
+        location: "Alumni Hall",
+        description: null,
+        point_value: 10,
+        event_type_id: null,
+        attendance: { is_mandatory: false, others_invited: true },
+      },
+      seriesRule: "WEEKLY",
+      parent: null,
+      seriesStarts: [],
+    };
+    const onSaved = vi.fn();
+    const onClose = vi.fn();
+    render(<EditEventPane eventId="e1" onClose={onClose} onSaved={onSaved} />);
+    const where = screen.getByRole("textbox", { name: EVENT_FORM_LABELS.where });
+    await user.clear(where);
+    await user.type(where, "Room 204");
+    await user.click(main(EVENT_FORM_LABELS.save));
+    const dialog = await screen.findByRole("dialog", {
+      name: EVENT_FORM_WORDS.seriesTitle,
+    });
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith(false));
+    expect(state.updateEvent).toHaveBeenCalledWith({
+      id: "e1",
+      body: { location: "Room 204", scope: "instance" },
+    });
+    // One way out: the save's, never the X's as well.
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("Find a time instead", () => {
+  it("is offered only from a conversation", () => {
+    render(<NewEventPane onClose={vi.fn()} onCreated={vi.fn()} />);
+    expect(
+      screen.queryByRole("button", { name: EVENT_FORM_LABELS.findTime }),
+    ).toBeNull();
   });
 });

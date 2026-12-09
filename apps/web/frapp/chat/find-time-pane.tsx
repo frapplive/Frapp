@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import * as Sentry from "@sentry/nextjs";
 import { X } from "lucide-react";
 import {
   addFindTimeRow,
@@ -94,7 +95,10 @@ export function FindTimePane({
           startsAt: checked.startsAt,
           closesAt: findTimeClosesAt(draft.closes, now.getTime()),
         }),
-      ).catch(() => ({ ok: false as const, error: FIND_TIME_FORM_WORDS.failed }));
+      ).catch((error: unknown) => {
+        Sentry.captureException(error, { tags: { plus_menu_form: "find_time" } });
+        return { ok: false as const, error: FIND_TIME_FORM_WORDS.failed };
+      });
       if (!result.ok) return result.error || FIND_TIME_FORM_WORDS.failed;
       if (result.warning) toast({ line: result.warning, lasting: true });
       return null;

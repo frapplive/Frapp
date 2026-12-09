@@ -874,3 +874,24 @@ export function handedEventFormName(date: string | null): string | undefined {
     ? handedPrefill.name
     : undefined;
 }
+
+/** Why Create can't be pressed yet, or `null`: a name first, then a time. */
+export function eventFormUnmet(draft: EventFormDraft): string | null {
+  if (eventFormReady(draft)) return null;
+  return draft.name.trim() ? EVENT_FORM_WORDS.needsTime : EVENT_FORM_WORDS.needsName;
+}
+
+/**
+ * Where a form opened from Calendar keeps its draft (`useCreateDraft`'s
+ * conversation key): one per chapter, so switching chapters on the phone,
+ * which keeps the app's memory, never opens one chapter's roles and people
+ * in another's form. Add to Calendar's prefill for a day keeps its own, so a
+ * kept blank New event never hides the day and name it hands over.
+ */
+export function calendarFormKey(
+  chapterId: string | null | undefined,
+  addedFor?: string | null,
+): string {
+  const base = `calendar:${chapterId ?? ""}`;
+  return addedFor ? `${base}:add:${addedFor}` : base;
+}

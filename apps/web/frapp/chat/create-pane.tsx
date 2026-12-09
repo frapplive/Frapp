@@ -94,6 +94,7 @@ export function CreatePane({
     return (
       <NewEventPane
         chat={{ channelId, post: posts.event, findTime: posts.findTime }}
+        viewerId={viewerId}
         onClose={onClose}
         back={back}
       />
@@ -102,6 +103,7 @@ export function CreatePane({
   return (
     <NewTaskPane
       chat={{ channelId, post: posts.task }}
+      viewerId={viewerId}
       onClose={onClose}
       back={back}
     />

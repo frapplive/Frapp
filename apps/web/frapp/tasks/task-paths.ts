@@ -14,8 +14,11 @@ export function taskPagePath(taskId: string): string {
   return `${PLACE_PATHS.calendar}?${P.task}=${encodeURIComponent(taskId)}`;
 }
 
-/** `/events?new=task`: New task, where `?new=1` is New event (3A9, #7008). */
-export const NEW_TASK_INTENT = "task";
+/**
+ * `/events?new=task`: New task, where `?new=1` is New event (3A9, #7008).
+ * The one spelling, which `preview.js` routes `/activity?new=1` to.
+ */
+export { NEW_TASK_INTENT } from "../preview";
 
 /** `/events?task=<id>&edit=1`: a task's Edit (3A9, #7008). */
 export function taskEditPath(taskId: string): string {

@@ -1,3 +1,4 @@
+import { calendarFormKey } from "@repo/chat-core/event-form";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditableEvent } from "@repo/hooks/event-edit-target";
@@ -34,6 +35,7 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
   useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
   useNow: () => Date.now(),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useEventTypes: () => ({ data: [] }),
@@ -88,7 +90,6 @@ import {
 import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import {
-  CALENDAR_FORM_KEY,
   EditEventScreen,
   NewEventScreen,
 } from "@/frapp/events/event-form-screen";
@@ -216,7 +217,7 @@ describe("New event and Edit on the phone", () => {
   });
 
   it("keeps Create greyed until there is a name and a time", async () => {
-    keepCreateDraft("u1", CALENDAR_FORM_KEY, "event", {
+    keepCreateDraft("u1", calendarFormKey("ch1"), "event", {
       ...eventFormDraftFrom(),
       startTime: "",
       endTime: "",

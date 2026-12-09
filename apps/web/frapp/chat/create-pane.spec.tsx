@@ -40,6 +40,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   // New event and New task are Calendar's forms now (3A9, #7008).
   useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
   useMyPermissions: () => ({
     data: { permissions: ["events:create", "events:update", "members:view", "tasks:manage"] },
   }),
