@@ -20,7 +20,8 @@ import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import {
   inspectDocumentFile,
   putDocumentFile,
-} from "@/lib/documents/document-upload";
+} from "@repo/hooks/document-file-upload";
+import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
 import { useToast } from "@/lib/hooks/use-toast";
 import { cn, getErrorMessage } from "@/lib/utils";
 
@@ -52,7 +53,7 @@ export function UploadedMinutes({ meetingId }: { meetingId: string }) {
   const [uploading, setUploading] = useState(false);
 
   async function upload(file: File) {
-    const inspected = inspectDocumentFile(file);
+    const inspected = inspectDocumentFile(file, ZIP_REFUSAL);
     if (!inspected.ok) {
       toast({
         title: MINUTES_FILE_COPY.uploadFailed,

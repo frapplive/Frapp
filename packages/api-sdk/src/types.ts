@@ -18011,7 +18011,7 @@ export interface components {
              */
             link: string;
             /** @description Folder to file it in; left out for the top level */
-            folder?: Record<string, never>;
+            folder?: string | null;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
         };

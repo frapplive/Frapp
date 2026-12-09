@@ -109,6 +109,10 @@ export const SHELL_PATHS = {
   eventEdit: "/x/event-edit",
   /** New task, pushed over Calendar's Tasks (#7008). */
   taskNew: "/x/task-new",
+  /** Upload over Resources (3C6, #7298): `resourceUploadPath`. */
+  resourceUpload: "/x/resource-upload",
+  /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
+  resourceAccess: "/x/resource-access",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
@@ -198,6 +202,24 @@ export function resourcesPath(key: string | null): string {
   return key
     ? `${PLACE_PATHS.resources}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(key)}`
     : PLACE_PATHS.resources;
+}
+
+/** Resources' Who can see screen's name for its folder or file (3C9). */
+export const RESOURCE_ACCESS_ID_PARAM = "id";
+
+/**
+ * Upload over Resources (3C6, #7298), preset to a folder by its full name,
+ * or the top with none.
+ */
+export function resourceUploadPath(folder: string | null): string {
+  return folder
+    ? `${SHELL_PATHS.resourceUpload}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(folder)}`
+    : SHELL_PATHS.resourceUpload;
+}
+
+/** A folder's Who can see and edit, or a file's Who can see, by its id. */
+export function resourceAccessPath(id: string): string {
+  return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /** The event screen's names for its event and Ask to be excused. */
@@ -393,6 +415,8 @@ export function isTabPath(path: string): boolean {
 export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.calendar,
   PLACE_PATHS.resources,
+  SHELL_PATHS.resourceUpload,
+  SHELL_PATHS.resourceAccess,
   PLACE_PATHS.recruitment,
 ];
 

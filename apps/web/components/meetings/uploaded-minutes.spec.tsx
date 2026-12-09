@@ -19,7 +19,7 @@ vi.mock("@repo/hooks", () => ({
   useRemoveMinutesFile: () => ({ mutateAsync: mocks.remove, isPending: false }),
 }));
 
-vi.mock("@/lib/documents/document-upload", () => ({
+vi.mock("@repo/hooks/document-file-upload", () => ({
   inspectDocumentFile: (file: File) =>
     file.name.endsWith(".pdf")
       ? { ok: true, contentType: "application/pdf" }

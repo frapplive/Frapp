@@ -54187,7 +54187,8 @@
             "example": "https://docs.google.com/document/d/1AbC.../edit"
           },
           "folder": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "Folder to file it in; left out for the top level"
           },
           "who_can_see": {

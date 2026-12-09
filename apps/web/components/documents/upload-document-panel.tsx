@@ -1,5 +1,6 @@
 "use client";
 
+import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { NO_FOLDER_LABEL } from "@repo/hooks/document-library";
 import { useNewIntent } from "@/components/layout/new-intent";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -52,7 +53,6 @@ import { cn, getErrorMessage } from "@/lib/utils";
 import {
   guessDocumentType,
   suggestFolder,
-  titleFromFilename,
 } from "@/lib/documents/upload-defaults";
 import {
   readKeptDraft,
@@ -70,7 +70,8 @@ import {
 import {
   inspectDocumentFile,
   putDocumentFile,
-} from "@/lib/documents/document-upload";
+} from "@repo/hooks/document-file-upload";
+import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
 
 type UploadDraft = {
   title: string;
@@ -324,7 +325,7 @@ export function useDocumentUpload(
     // The API refuses an empty Chosen list, and only after the file is in
     // the bucket, so the panel waits for an entry (its field says so).
     if (isEmptyChannelAccessChoice(uploadDraft.whoCanSee ?? null)) return;
-    const inspected = inspectDocumentFile(file);
+    const inspected = inspectDocumentFile(file, ZIP_REFUSAL);
     if (!inspected.ok) {
       setUploadError(inspected.description);
       return;

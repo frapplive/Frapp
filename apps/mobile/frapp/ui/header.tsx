@@ -67,6 +67,12 @@ type HeaderProps = {
    */
   search?: ReactNode;
   filter?: ReactNode;
+  /**
+   * A status symbol that opens its own words, before the action:
+   * Resources' Google Drive symbol (3C11, #7303), as web's header carries it
+   * among its pane symbols.
+   */
+  status?: ReactNode;
   /** The one worded action: a base (36) main button ("Save", "Done"). */
   action?: ReactNode;
   /** The page's menu: the same entries a long press on the thing opens. */
@@ -96,6 +102,7 @@ export function Header({
   views,
   search,
   filter,
+  status,
   action,
   more,
 }: HeaderProps) {
@@ -122,7 +129,8 @@ export function Header({
         ? "displaySmall"
         : "displayLarge";
   const titleStyle = text(titleRole);
-  const trails = search || filter || (more && more.length > 0) || action;
+  const trails =
+    search || filter || status || (more && more.length > 0) || action;
   return (
     <View>
       <View style={styles.row}>
@@ -190,6 +198,7 @@ export function Header({
           <View style={styles.actions}>
             {search}
             {filter}
+            {status}
             {action}
             {more ? (
               <MoreMenu

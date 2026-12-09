@@ -59,16 +59,7 @@ export function useAddGoogleDriveLink() {
       const result = await client.POST("/v1/google-drive-links", {
         body: {
           link,
-          // The API takes a folder's name (`@IsString()`); the contract
-          // types it as an empty object because the DTO's decorator names
-          // no type (#7306), so the name is passed through that type.
-          ...(folder
-            ? {
-                folder: folder as unknown as NonNullable<
-                  components["schemas"]["AddGoogleDriveLinkDto"]["folder"]
-                >,
-              }
-            : {}),
+          ...(folder ? { folder } : {}),
           ...(whoCanSee != null ? { who_can_see: whoCanSee } : {}),
         },
       });

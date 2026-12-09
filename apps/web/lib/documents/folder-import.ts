@@ -7,6 +7,7 @@
  * Every suggestion is a starting value the officer reviews and can change
  * before Apply; nothing here files anything.
  */
+import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import {
   DOCUMENT_FOLDER_NAME_MAX,
   inspectUploadFile,
@@ -15,7 +16,6 @@ import {
 import {
   guessDocumentType,
   suggestFolder,
-  titleFromFilename,
   typeKey,
 } from "@/lib/documents/upload-defaults";
 

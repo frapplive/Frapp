@@ -36,6 +36,16 @@ const state = vi.hoisted(() => ({
   deleteFile: vi.fn(),
   deleteFolder: vi.fn(),
   rename: vi.fn(),
+  move: vi.fn(),
+  createFolder: vi.fn(),
+  setLevels: vi.fn(),
+  setFileAccess: vi.fn(),
+  accessOptions: undefined as unknown,
+  drive: undefined as unknown,
+  sync: vi.fn(),
+  connect: vi.fn(),
+  reread: vi.fn(),
+  replaceFile: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -49,6 +59,11 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
   isPending: false,
 });
 
+vi.mock("@repo/hooks/document-file-upload", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/document-file-upload")>()),
+  putDocumentFile: vi.fn(async () => "chapter-1/new.pdf"),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useNow: () => NOW.getTime(),
@@ -60,6 +75,30 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUpdateDocumentFolder: () => mutation(state.rename),
   useDeleteDocument: () => mutation(state.deleteFile),
   useDeleteDocumentFolder: () => mutation(state.deleteFolder),
+  useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
+  useReplaceDocumentFile: () => ({
+    ...mutation(vi.fn()),
+    mutateAsync: state.replaceFile,
+  }),
+  useDocumentFolders: () => ({ refetch: state.reread }),
+  useRequestDocumentUploadUrl: () => mutation(vi.fn()),
+  useConfirmDocumentUpload: () => mutation(vi.fn()),
+  useMoveDocuments: () => mutation(state.move),
+  useCreateDocumentFolder: () => mutation(state.createFolder),
+  useSetFolderLevels: () => mutation(state.setLevels),
+  useSetDocumentAccess: () => mutation(state.setFileAccess),
+  useDocumentAccessOptions: () => ({
+    data: state.accessOptions,
+    isSuccess: state.accessOptions !== undefined,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useGoogleDriveStatus: () => ({ data: state.drive }),
+  useSyncGoogleDrive: () => mutation(state.sync),
+  useConnectGoogleDrive: () => mutation(state.connect),
+  useGoogleDriveLinkInfo: () => ({ data: { available: false } }),
+  useAddGoogleDriveLink: () => mutation(vi.fn()),
 }));
 
 let nextId = 0;
@@ -198,6 +237,18 @@ beforeEach(() => {
   state.params = new URLSearchParams();
   state.push.mockReset();
   state.replace.mockReset();
+  state.move.mockReset();
+  state.createFolder.mockReset();
+  state.setLevels.mockReset();
+  state.accessOptions = undefined;
+  state.drive = { available: true, service_account_email: "files@frapp.test", picker: null, connection: null };
+  state.sync.mockReset();
+  state.connect.mockReset();
+  state.replaceFile.mockReset();
+  state.reread.mockReset();
+  state.reread.mockImplementation(async () => ({
+    data: (state.data as ResourcesData | null)?.folderRows ?? undefined,
+  }));
   state.pin.mockReset();
   state.deleteFile.mockReset();
   state.rename.mockReset();
@@ -475,17 +526,293 @@ describe("the one menu (R4Menus)", () => {
     expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8");
   });
 
-  it("hands Who can see and Move to today's page, open on the file", async () => {
+  it("opens Who can see over the place, and Move as a folder list", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Who can see" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?access=doc-8&frapp_new=0");
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&access=doc-8");
     fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
-    expect(state.push).toHaveBeenLastCalledWith(
-      "/documents?document=doc-8&frapp_new=0",
+    const dialog = screen.getByRole("dialog", { name: "Move to folder" });
+    // Where it is already isn't offered; the top is, with what it does.
+    expect(within(dialog).queryByRole("button", { name: "House" })).toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Top of Documents" }),
     );
+    expect(state.move).toHaveBeenCalledWith(
+      { document_ids: ["doc-8"], folder: null },
+      expect.anything(),
+    );
+  });
+
+  it("shows a refused move in the API's words", async () => {
+    state.move.mockImplementation((_body, { onError }) =>
+      onError({ statusCode: 409, message: "This file is a copy from Google Drive." }),
+    );
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Move" }));
+    await userEvent.click(screen.getByRole("button", { name: "Top of Documents" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "This file is a copy from Google Drive.",
+    );
+  });
+
+  it("makes a folder inside one, named under it", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "New folder" }));
+    const dialog = screen.getByRole("dialog", { name: "New folder in House" });
+    await userEvent.type(within(dialog).getByRole("textbox"), "Flyers");
+    await userEvent.click(within(dialog).getByRole("button", { name: "New folder" }));
+    expect(state.createFolder).toHaveBeenCalledWith(
+      { name: "Flyers", inside_folder_id: expect.any(String) },
+      expect.anything(),
+    );
+  });
+
+  it("opens Upload here over the folder", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Upload here" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=House&panel=upload");
+  });
+
+  it("moves several selected files at once", async () => {
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "More for House" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Select" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Chapter bylaws" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Select Rush budget" }));
+    await userEvent.click(screen.getByRole("button", { name: "Move 2 files" }));
+    await userEvent.click(
+      within(screen.getByRole("dialog", { name: "Move 2 files" })).getByRole("button", {
+        name: "Top of Documents",
+      }),
+    );
+    expect(state.move).toHaveBeenCalledWith(
+      { document_ids: ["doc-7", "doc-8"], folder: null },
+      expect.anything(),
+    );
+  });
+});
+
+describe("Upload (3C6)", () => {
+  it("opens for a member who can edit a folder without Upload documents", () => {
+    const library = officerLibrary();
+    state.data = resources({ ...library, manages: false, uploads: false });
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.getByRole("heading", { name: "Upload to House" })).toBeInTheDocument();
+  });
+
+  it("puts a new version in the file's place", async () => {
+    state.replaceFile.mockResolvedValue({});
+    state.params = new URLSearchParams("folder=House");
+    render(<ResourcesPage />);
+    fireEvent.contextMenu(screen.getByRole("button", { name: "Rush budget" }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Upload a new version" }));
+    const input = document.querySelector(
+      "input[type=file][aria-hidden=true]",
+    ) as HTMLInputElement;
+    await userEvent.upload(input, new File(["%PDF"], "Budget v2.pdf", { type: "application/pdf" }));
+    expect(state.replaceFile).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "doc-8", content_type: "application/pdf" }),
+    );
+  });
+
+  it("lists a row per file in the folder it was opened over", async () => {
+    state.data = resources(officerLibrary());
+    state.params = new URLSearchParams("folder=House&panel=upload");
+    render(<ResourcesPage />);
+    expect(screen.getByRole("heading", { name: "Upload to House" })).toBeInTheDocument();
+    const input = document.querySelector("input[type=file]") as HTMLInputElement;
+    const file = new File(["%PDF"], "Bylaws.pdf", { type: "application/pdf" });
+    const svg = new File(["<svg/>"], "Old.svg", { type: "image/svg+xml" });
+    // The picker offers only what Documents takes; a file dropped past it
+    // is still checked before anything is sent.
+    expect(input.accept).toContain(".pdf");
+    await userEvent.setup({ applyAccept: false }).upload(input, [file, svg]);
+    expect(screen.getByText("Bylaws.pdf")).toBeInTheDocument();
+    // The type check refuses before anything is sent, in its own words.
+    expect(screen.getByText(/That file type is not allowed/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Upload 1 file" })).toBeInTheDocument();
+  });
+});
+
+describe("Who can see and edit (3C9)", () => {
+  it("draws a row per tier and role and saves the levels", async () => {
+    const library = officerLibrary();
+    state.data = resources(library);
+    const house = library.folders[3]!;
+    state.accessOptions = {
+      options: [
+        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: [] },
+        { entry: "role:treasurer", kind: "role", id: "treasurer", name: "Treasurer", color: null, tier_id: null, user_ids: [] },
+      ],
+      always: ["tier:officers"],
+      kept_tiers: ["tier:officers"],
+      outranking: [],
+    };
+    state.params = new URLSearchParams(`folder=House&access=${house.id}`);
+    render(<ResourcesPage />);
+    expect(screen.getByText("Always sees it: at or above your tier")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /^Treasurer/ }));
+    await userEvent.click(screen.getByRole("option", { name: /Can edit/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setLevels).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: house.id,
+        who_can_see: null,
+        can_edit: ["role:treasurer"],
+        can_manage: [],
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("says the lists changed meanwhile on a 409, and shows them as they are now", async () => {
+    const library = officerLibrary();
+    state.data = resources(library);
+    const house = library.folders[3]!;
+    state.accessOptions = { options: [], always: [], kept_tiers: [], outranking: [] };
+    state.setLevels.mockImplementation((_body, { onError }) => onError({ statusCode: 409 }));
+    state.params = new URLSearchParams(`folder=House&access=${house.id}`);
+    const view = render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(screen.getByRole("option", { name: /No access/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
+    // The re-read lands with someone else's lists: the rows follow them and
+    // the message stays.
+    const changed = library.folders.map((row) =>
+      row.id === house.id ? { ...row, who_can_see: ["tier:officers"] } : row,
+    );
+    state.data = resources({ folders: changed, documents: library.documents });
+    view.rerender(<ResourcesPage />);
+    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
+    expect(screen.getByRole("button", { name: /^Everyone else/ })).toHaveTextContent(
+      "No access",
+    );
+  });
+
+  it("saves nothing over lists someone changed since they were opened", async () => {
+    const library = officerLibrary();
+    state.data = resources(library);
+    const house = library.folders[3]!;
+    state.accessOptions = { options: [], always: [], kept_tiers: [], outranking: [] };
+    state.reread.mockResolvedValue({
+      data: library.folders.map((row) =>
+        row.id === house.id ? { ...row, can_edit: ["role:treasurer"] } : row,
+      ),
+    });
+    state.params = new URLSearchParams(`folder=House&access=${house.id}`);
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /^Everyone else/ }));
+    await userEvent.click(screen.getByRole("option", { name: /No access/ }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setLevels).not.toHaveBeenCalled();
+    expect(screen.getByRole("alert")).toHaveTextContent(/changed these lists/);
+  });
+
+  it("sets a file's own list, keeping the tiers it can't leave off", async () => {
+    const library = officerLibrary();
+    state.data = resources(library);
+    state.accessOptions = {
+      options: [
+        { entry: "tier:officers", kind: "tier", id: "officers", name: "Officers", color: null, tier_id: null, user_ids: [] },
+        { entry: "role:treasurer", kind: "role", id: "treasurer", name: "Treasurer", color: null, tier_id: null, user_ids: [] },
+      ],
+      always: ["tier:officers"],
+      kept_tiers: ["tier:officers"],
+      outranking: [],
+    };
+    const budget = library.documents.find((row) => row.title === "Rush budget")!;
+    state.params = new URLSearchParams(`folder=House&access=${budget.id}`);
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("radio", { name: /Only these/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Treasurer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.setFileAccess).toHaveBeenCalledWith(
+      { id: budget.id, who_can_see: ["tier:officers", "role:treasurer"] },
+      expect.anything(),
+    );
+  });
+});
+
+describe("Google Drive (3C11)", () => {
+  const connection = {
+    folder_id: "d-root",
+    folder_name: "Chapter files",
+    folder_url: "https://drive.google.com/drive/folders/d-root",
+    status: "active",
+    last_synced_at: null,
+    synced_count: 494,
+    skipped_count: 3,
+    folders_left_out: 0,
+    syncing: false,
+    who_can_see: null,
+  };
+
+  it("shows the Drive symbol to a manager, and Check again now only asks", async () => {
+    state.data = resources(officerLibrary());
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.sync.mockImplementation((_v, { onSuccess }) => onSuccess());
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Up to date with Google Drive" }));
+    expect(screen.getByText(/494 files · 3 left out/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Check again now" }));
+    expect(state.sync).toHaveBeenCalled();
+    // It asks; nothing says the folder synced.
+    expect(screen.queryByText(/^Synced /)).toBeNull();
+  });
+
+  it("says when it can't reach the folder, with no Check again now", async () => {
+    state.data = resources(officerLibrary());
+    state.drive = {
+      available: true,
+      service_account_email: "files@frapp.test",
+      picker: null,
+      connection: { ...connection, status: "no_access" },
+    };
+    render(<ResourcesPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Can't reach the folder in Google Drive" }),
+    );
+    expect(screen.queryByRole("button", { name: "Check again now" })).toBeNull();
+  });
+
+  it("shows no symbol to a member who doesn't manage documents", () => {
+    state.data = resources({ ...officerLibrary(), manages: false });
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: /Google Drive/ })).toBeNull();
+  });
+
+  it("connects by the folder's link on day one, and offers no Connect without Drive", async () => {
+    state.data = resources({ folders: [], documents: [] });
+    const view = render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Connect" }));
+    const dialog = screen.getByRole("dialog", { name: "Connect Google Drive" });
+    expect(dialog).toHaveTextContent("files@frapp.test");
+    await userEvent.type(
+      within(dialog).getByRole("textbox"),
+      "https://drive.google.com/drive/folders/abc",
+    );
+    await userEvent.click(within(dialog).getByRole("button", { name: "Connect" }));
+    expect(state.connect).toHaveBeenCalledWith(
+      { folderLink: "https://drive.google.com/drive/folders/abc", whoCanSee: null },
+      expect.anything(),
+    );
+    view.unmount();
+    state.drive = { available: false, service_account_email: null, picker: null, connection: null };
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
   });
 });
 

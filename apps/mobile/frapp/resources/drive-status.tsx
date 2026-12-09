@@ -1,0 +1,200 @@
+import { useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import {
+  DRIVE_STATUS_WORDS,
+  RESOURCES_WORDS,
+  driveFolderLine,
+  driveShortfallNote,
+  driveSyncState,
+  useConnectGoogleDrive,
+  useGoogleDriveStatus,
+  useSyncGoogleDrive,
+  type DriveSyncState,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Symbol } from "../ui/symbol";
+import { touchReach } from "../ui/touch";
+import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
+import { Sheet } from "../ui/sheet";
+import { toast, toastLine } from "../ui/toast";
+
+const STATE_TINT: Record<DriveSyncState, string> = {
+  current: color.ok,
+  copying: color.warn,
+  lost: color.bad,
+};
+
+/**
+ * The Drive symbol in Resources' header on the phone (3C11, #7303): web's
+ * `resources/drive-status.tsx`, opening a sheet with the same words. For
+ * whoever manages the chapter's Drive folder once one is connected.
+ */
+export function DriveStatusButton({ enabled }: { enabled: boolean }) {
+  const status = useGoogleDriveStatus({ enabled });
+  const sync = useSyncGoogleDrive();
+  const [open, setOpen] = useState(false);
+  const connection = status.data?.connection ?? null;
+  if (!enabled || !status.data?.available || !connection) return null;
+  const state = driveSyncState(connection, sync.isPending);
+  const shortfall = driveShortfallNote(connection);
+
+  const ask = () =>
+    sync.mutate(undefined, {
+      onSuccess: () => toast({ line: DRIVE_STATUS_WORDS.asked }),
+      onError: (error) =>
+        toast({ line: toastLine(DRIVE_STATUS_WORDS.cantAsk, errorCopy(error, undefined, { serverWritesForMembers: true })) }),
+    });
+
+  return (
+    <>
+      {/* The symbol in its state's colour; the words open with it. */}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={DRIVE_STATUS_WORDS.states[state]}
+        hitSlop={touchReach(size.control, { width: size.control })}
+        style={styles.symbol}
+        onPress={() => setOpen(true)}
+      >
+        <Symbol name="drive" tint={STATE_TINT[state]} />
+      </Pressable>
+      <Sheet open={open} onClose={() => setOpen(false)} label={DRIVE_STATUS_WORDS.label}>
+        <View style={styles.body}>
+          <Text style={[styles.state, { color: STATE_TINT[state] }]}>
+            {DRIVE_STATUS_WORDS.states[state]}
+          </Text>
+          <Text style={styles.name}>{connection.folder_name}</Text>
+          <Text style={styles.line}>
+            {state === "lost"
+              ? DRIVE_STATUS_WORDS.lostLine(status.data.service_account_email)
+              : driveFolderLine(connection)}
+          </Text>
+          {shortfall ? <Text style={styles.line}>{shortfall}</Text> : null}
+          <View style={styles.actions}>
+            {state !== "lost" ? (
+              <Button
+                variant="main"
+                size="base"
+                label={DRIVE_STATUS_WORDS.checkAgain}
+                pending={sync.isPending || connection.syncing}
+                onPress={ask}
+              />
+            ) : null}
+            <Button
+              size="base"
+              symbol="opens"
+              label={DRIVE_STATUS_WORDS.openFolder}
+              onPress={() =>
+                void WebBrowser.openBrowserAsync(connection.folder_url).catch(() =>
+                  toast({ line: RESOURCES_WORDS.cantOpen }),
+                )
+              }
+            />
+            {/* Who sees what it brings in and Disconnect stay on today's
+                Documents screen until the new look draws them (#7505). */}
+            <Button
+              size="base"
+              symbol="settings"
+              label={DRIVE_STATUS_WORDS.settings}
+              onPress={() => {
+                setOpen(false);
+                router.push({ pathname: "/documents" });
+              }}
+            />
+          </View>
+        </View>
+      </Sheet>
+    </>
+  );
+}
+
+/** Connect on day one (R4Phones3's officer twin): web's `ConnectDriveDialog`. */
+export function ConnectDriveDialog({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
+  if (!open) return null;
+  return <ConnectForm onClose={onClose} />;
+}
+
+function ConnectForm({ onClose }: { onClose: () => void }) {
+  const status = useGoogleDriveStatus();
+  const connect = useConnectGoogleDrive();
+  const [link, setLink] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const trimmed = link.trim();
+
+  const submit = () => {
+    if (!trimmed || connect.isPending) return;
+    connect.mutate(
+      { folderLink: trimmed, whoCanSee: null },
+      {
+        onSuccess: () => {
+          toast({ line: DRIVE_STATUS_WORDS.connected });
+          onClose();
+        },
+        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      title={DRIVE_STATUS_WORDS.connectTitle}
+      line={DRIVE_STATUS_WORDS.connectLine(status.data?.service_account_email ?? null)}
+      onClose={onClose}
+      actions={
+        <>
+          <Button variant="quiet" size="base" label={RESOURCES_WORDS.cancel} onPress={onClose} />
+          <Button
+            variant="main"
+            size="base"
+            label={DRIVE_STATUS_WORDS.connect}
+            pending={connect.isPending}
+            unmet={trimmed ? null : DRIVE_STATUS_WORDS.folderLink}
+            onPress={submit}
+          />
+        </>
+      }
+    >
+      <Field label={DRIVE_STATUS_WORDS.folderLink} error={error}>
+        <TextField
+          size="base"
+          autoFocus
+          value={link}
+          placeholder={DRIVE_STATUS_WORDS.folderLinkPlaceholder}
+          autoCapitalize="none"
+          autoCorrect={false}
+          onChangeText={(next) => {
+            setLink(next);
+            setError(null);
+          }}
+          onSubmitEditing={submit}
+          returnKeyType="done"
+        />
+      </Field>
+    </Dialog>
+  );
+}
+
+const styles = StyleSheet.create({
+  symbol: {
+    width: size.control,
+    height: size.control,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  body: { paddingHorizontal: size.screenInset, gap: space[1.5] },
+  state: { ...text("label") },
+  name: { ...text("body"), color: color.text },
+  line: { ...text("meta"), color: color.textMuted },
+  actions: { flexDirection: "row", flexWrap: "wrap", gap: space[2], paddingTop: space[2] },
+});
