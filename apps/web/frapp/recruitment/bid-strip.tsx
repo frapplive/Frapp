@@ -330,7 +330,9 @@ export function useProspectBid({
   const dialogs = (
     <>
       <RecordAcceptanceDialog
-        key={asking === "accept" ? "open" : "shut"}
+        // Each opening starts empty; the keys differ from the rescind's,
+        // which shares this fragment.
+        key={asking === "accept" ? "accept-open" : "accept-shut"}
         candidate={candidate}
         open={asking === "accept"}
         onOpenChange={(open) => setAsking(open ? "accept" : null)}
@@ -361,7 +363,7 @@ export function useProspectBid({
         }
       />
       <RescindDialog
-        key={asking === "rescind" ? "open" : "shut"}
+        key={asking === "rescind" ? "rescind-open" : "rescind-shut"}
         name={name}
         open={asking === "rescind"}
         onCancel={() => setAsking(null)}

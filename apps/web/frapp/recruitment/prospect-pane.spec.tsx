@@ -483,7 +483,13 @@ const OPEN_BID = {
 describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
   it("draws an open bid's strip and records an answer from the main button", async () => {
     const user = userEvent.setup();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
     renderPane(CHAIR, prospect(OPEN_BID));
+    // The bid's dialogs share one fragment, so their keys must differ.
+    expect(
+      logged.mock.calls.some((call) => String(call[0]).includes("same key")),
+    ).toBe(false);
+    logged.mockRestore();
     expect(
       screen.getByText(/^Bid extended yesterday by Adrian Soto/),
     ).toBeInTheDocument();
