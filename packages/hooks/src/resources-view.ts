@@ -158,6 +158,26 @@ export const RESOURCES_WORDS = {
   fitWidth: "Fit to width",
   fullWidth: "Use the full width",
   leaveFullWidth: "Leave full width",
+  /** New folder (3C6, #7298): one field, at the top or inside a folder. */
+  newFolderIn: (place: string) => `New folder in ${place}`,
+  folderMade: "Folder made",
+  cantMakeFolder: "Couldn't make the folder",
+  /** Move (3C6): a searchable folder list; picking one moves. */
+  moveTo: "Move to",
+  moveMany: (count: number) =>
+    `Move ${count.toLocaleString("en-US")} ${count === 1 ? "file" : "files"}`,
+  searchFolders: "Search folders",
+  noFolderMatches: "No folder matches",
+  nowhereToMove: "There's nowhere else you can put this",
+  moved: (to: string) => `Moved to ${to}`,
+  cantMove: "Couldn't move it",
+  /** Select mode on a folder's files, for a Move of several. */
+  select: "Select",
+  selected: (count: number) => `${count.toLocaleString("en-US")} selected`,
+  selectFile: (title: string) => `Select ${title}`,
+  doneSelecting: "Done",
+  /** Who can see and edit (3C9, #7301). */
+  backTo: (place: string) => place,
 } as const;
 
 /** How many Changed lately rows show before Show all (R4Docs draws three). */

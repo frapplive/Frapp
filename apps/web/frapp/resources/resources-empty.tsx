@@ -2,6 +2,7 @@
 
 import { FileText, Folder, Triangle, Upload } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   RESOURCES_WORDS,
   offersDayOne,
@@ -11,8 +12,9 @@ import {
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
-import { PLACE_PATHS } from "../shell/pages";
-import { todaysPage } from "./resource-paths";
+import { ConnectDriveDialog } from "./drive-status";
+import type { useResourceMenu } from "./resource-menu";
+import { uploadPath } from "./resource-paths";
 
 /**
  * Resources on day one (R4Empty for an officer, R4Phones3 for a member).
@@ -21,15 +23,20 @@ import { todaysPage } from "./resource-paths";
  * and a folder made in Frapp, then where minutes will go. A member is
  * offered nothing: "Nothing to do here yet, so nothing is offered."
  *
- * Each way in opens today's page for now (3C6 builds Upload and New
- * folder here, 3C11 the Drive connection).
+ * Each way in is built here: Connect asks for the folder's link (3C11,
+ * #7303), Upload opens the upload and New folder its dialog (3C6, #7298).
  */
-export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
+export function ResourcesEmpty({
+  viewer,
+  menu,
+}: {
+  viewer: ResourceViewer;
+  menu: ReturnType<typeof useResourceMenu>;
+}) {
   const router = useRouter();
   const dayOne = resourcesDayOne(viewer);
   const officer = offersDayOne(dayOne);
-  const go = (extra?: Record<string, string>) =>
-    router.push(todaysPage(PLACE_PATHS.resources, extra));
+  const [connecting, setConnecting] = useState(false);
 
   return (
     <div
@@ -60,7 +67,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 title={RESOURCES_WORDS.drive}
                 meta={RESOURCES_WORDS.driveLine}
                 trailing={
-                  <Button size="small" onClick={() => go()}>
+                  <Button size="small" onClick={() => setConnecting(true)}>
                     {RESOURCES_WORDS.connect}
                   </Button>
                 }
@@ -76,7 +83,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 title={RESOURCES_WORDS.computer}
                 meta={RESOURCES_WORDS.computerLine}
                 trailing={
-                  <Button size="small" onClick={() => go({ panel: "upload" })}>
+                  <Button size="small" onClick={() => router.push(uploadPath(null))}>
                     {RESOURCES_WORDS.upload}
                   </Button>
                 }
@@ -91,7 +98,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 }
                 title={RESOURCES_WORDS.frappFolder}
                 trailing={
-                  <Button size="small" onClick={() => go()}>
+                  <Button size="small" onClick={() => menu.newFolder(null)}>
                     {RESOURCES_WORDS.newFolder}
                   </Button>
                 }
@@ -106,6 +113,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
           </p>
         </>
       ) : null}
+      <ConnectDriveDialog open={connecting} onClose={() => setConnecting(false)} />
     </div>
   );
 }

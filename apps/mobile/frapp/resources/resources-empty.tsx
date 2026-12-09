@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
@@ -6,21 +7,32 @@ import {
   resourcesDayOne,
   type ResourceViewer,
 } from "@repo/hooks";
+import { asRoute } from "@/lib/href";
+import { resourceUploadPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
+import { ConnectDriveDialog } from "./drive-status";
+import type { useResourceMenu } from "./resource-menu";
 
 /**
  * Resources on day one (R4Phones3 for a member, R4Empty for an officer):
  * web's `resources/resources-empty.tsx`. A member is offered nothing; an
- * officer the ways files arrive, each opening today's Documents screen until
- * 3C6 and 3C11 build them in the new look.
+ * officer the ways files arrive: Connect asks for the Drive folder's link
+ * (3C11, #7303), Upload pushes the upload and New folder opens its dialog
+ * (3C6, #7298).
  */
-export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
+export function ResourcesEmpty({
+  viewer,
+  menu,
+}: {
+  viewer: ResourceViewer;
+  menu: ReturnType<typeof useResourceMenu>;
+}) {
   const dayOne = resourcesDayOne(viewer);
   const officer = offersDayOne(dayOne);
-  const go = () => router.push({ pathname: "/documents" });
+  const [connecting, setConnecting] = useState(false);
 
   return (
     <View style={[styles.wrap, !officer && styles.member]}>
@@ -41,7 +53,9 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 title={RESOURCES_WORDS.drive}
                 meta={RESOURCES_WORDS.driveLine}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.connect} onPress={go} />
+                  <Button size="base" label={RESOURCES_WORDS.connect}
+                    onPress={() => setConnecting(true)}
+                  />
                 }
               />
             ) : null}
@@ -51,7 +65,9 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 title={RESOURCES_WORDS.computer}
                 meta={RESOURCES_WORDS.computerLine}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.upload} onPress={go} />
+                  <Button size="base" label={RESOURCES_WORDS.upload}
+                    onPress={() => router.push(asRoute(resourceUploadPath(null)))}
+                  />
                 }
               />
             ) : null}
@@ -60,7 +76,9 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
                 lead={<Face name={null} shape="thing" size="medium" symbol="folder" />}
                 title={RESOURCES_WORDS.frappFolder}
                 trailing={
-                  <Button size="base" label={RESOURCES_WORDS.newFolder} onPress={go} />
+                  <Button size="base" label={RESOURCES_WORDS.newFolder}
+                    onPress={() => menu.newFolder(null)}
+                  />
                 }
               />
             ) : null}
@@ -73,6 +91,7 @@ export function ResourcesEmpty({ viewer }: { viewer: ResourceViewer }) {
           </View>
         </>
       ) : null}
+      <ConnectDriveDialog open={connecting} onClose={() => setConnecting(false)} />
     </View>
   );
 }

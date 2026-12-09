@@ -1,30 +1,34 @@
-import { putSignedUpload } from "@repo/hooks";
 import {
   MAX_UPLOAD_LABEL,
   inspectUploadFile,
   readSignedUpload,
 } from "@repo/validation";
-import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
+import { putSignedUpload } from "./put-signed-upload";
 
 /*
-  The signed-URL flow blocks SVG + executables. Kind `document` in
-  `@repo/validation` is shared with Backwork and chat so the three cannot drift.
+  A chapter document's bytes from a browser, for both of web's trees: the
+  signed-URL flow blocks SVG and executables, and kind `document` in
+  `@repo/validation` is shared with Backwork and chat so the three cannot
+  drift. Moved here from `apps/web/lib/documents/document-upload.ts` for the
+  new Resources (cutover 3C6, #7298), which may not read web's `lib/`.
 
-  Each string names the verdict, because it can be the whole inline error under
-  the file field rather than a toast body under a title that named it.
+  Each string names the verdict, because it can be the whole inline error
+  under the file field rather than a toast body under a title that named it.
 */
+
+/**
+ * Why a file was refused. `zipRefusal` is what a zip is told instead, where
+ * the screen has somewhere to send it (today's Import a folder, #5331).
+ */
 export function uploadRejectionDescription(
   reason: "type" | "size",
   filename: string,
+  zipRefusal?: string,
 ): string {
   if (reason === "size") {
     return `That file is too large. Chapter documents accept files up to ${MAX_UPLOAD_LABEL}.`;
   }
-  // A zipped folder is a way forward, not a dead end (#5331): Import a folder
-  // takes the folder once it's unzipped.
-  if (/\.zip$/i.test(filename)) {
-    return ZIP_REFUSAL;
-  }
+  if (zipRefusal && /\.zip$/i.test(filename)) return zipRefusal;
   return "That file type is not allowed. Chapter documents accept PDFs, Office files, text, CSV, and common images (no SVG).";
 }
 
@@ -33,13 +37,18 @@ export function uploadRejectionDescription(
  * link is asked for: its content type, or the words that refuse it.
  */
 export function inspectDocumentFile(
-  file: File,
+  file: { name: string; type: string; size: number },
+  zipRefusal?: string,
 ): { ok: true; contentType: string } | { ok: false; description: string } {
   const inspected = inspectUploadFile("document", file);
   if (!inspected.ok) {
     return {
       ok: false,
-      description: uploadRejectionDescription(inspected.reason, file.name),
+      description: uploadRejectionDescription(
+        inspected.reason,
+        file.name,
+        zipRefusal,
+      ),
     };
   }
   return { ok: true, contentType: inspected.contentType };
@@ -52,7 +61,7 @@ export function inspectDocumentFile(
  * confirm itself differs, so it stays with the caller.
  */
 export async function putDocumentFile(
-  file: File,
+  file: Blob,
   contentType: string,
   requestTicket: () => Promise<unknown>,
 ): Promise<string> {

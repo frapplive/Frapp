@@ -1,15 +1,20 @@
 "use client";
 
-import { Fragment } from "react";
+import { CheckSquare } from "lucide-react";
+import { Fragment, useState } from "react";
 import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
   documentChangedAt,
+  fileMenu,
+  menuFolderOf,
   resourceFolderLine,
   placeAudience,
   resourcePath,
   useNowDate,
+  type ResourceDocumentRow,
   type ResourcesData,
+  type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
@@ -17,8 +22,11 @@ import { formatChangedDay } from "@repo/formatting";
 import { moreLabel } from "@repo/validation";
 import { cn } from "../ui/cn";
 import { FOCUS_CLASS } from "../ui/focus";
-import { MoreMenu } from "../ui/menu";
-import { Group } from "../ui/row";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { Group, Row } from "../ui/row";
+import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import type { useResourceMenu } from "./resource-menu";
 import {
@@ -118,24 +126,52 @@ function PlacePath({
   );
 }
 
+/** The files in a place this member may Move, which select mode offers. */
+function movableFiles(
+  index: ResourcesIndex,
+  place: ResourcesPlace,
+  data: ResourcesData,
+): ResourceDocumentRow[] {
+  return place.files.filter((doc) =>
+    fileMenu(doc, {
+      folder: menuFolderOf(index, doc),
+      folders: data.folderRows,
+      viewer: data.viewer,
+    }).some((row) => row.action === "move"),
+  );
+}
+
 /**
  * The head of a folder (R4Folder): the path, who sees it said once, and the
- * folder's own menu. Who can see and edit opens from that menu (3C9); the
- * board's audience pill is read-only words until then. It stays while a
- * search in the folder is showing, so the place is never lost.
+ * folder's own menu, where Who can see and edit opens (3C9, #7301). Its
+ * menu also offers Select when some file here can be moved, for a Move of
+ * several (3C6, #7298), as Google Drive's and Dropbox's lists select. It
+ * stays while a search in the folder is showing, so the place is never
+ * lost.
  */
 export function ResourcesPlaceHead({
   place,
   data,
   menu,
   onOpenPlace,
+  onSelect,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string | null) => void;
+  /** Turns select mode on in this place. */
+  onSelect?: () => void;
 }) {
   const audience = placeAudience(place, data.audience);
+  const entries: MenuEntry[] = [...menu.folderEntries(place)];
+  if (onSelect && data.index && movableFiles(data.index, place, data).length > 1) {
+    entries.push("separator", {
+      label: RESOURCES_WORDS.select,
+      icon: <CheckSquare />,
+      onSelect,
+    });
+  }
   return (
     <div className="fr:flex fr:min-h-control fr:shrink-0 fr:items-center fr:gap-3">
       <PlacePath place={place} onOpenPlace={onOpenPlace} />
@@ -147,7 +183,7 @@ export function ResourcesPlaceHead({
       <MoreMenu
         size="small"
         label={moreLabel(place.label)}
-        entries={menu.folderEntries(place)}
+        entries={entries}
       />
     </div>
   );
@@ -162,14 +198,28 @@ export function ResourcesPlaceList({
   data,
   menu,
   onOpenPlace,
+  selecting = false,
+  onDoneSelecting,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
   onOpenPlace: (key: string | null) => void;
+  /** Select mode: each movable file takes a tick, and Move moves them. */
+  selecting?: boolean;
+  onDoneSelecting?: () => void;
 }) {
   const now = useNowDate();
   const index = data.index!;
+  if (selecting) {
+    return (
+      <SelectedFiles
+        files={movableFiles(index, place, data)}
+        menu={menu}
+        onDone={() => onDoneSelecting?.()}
+      />
+    );
+  }
   if (place.folders.length === 0 && place.files.length === 0) {
     return (
       <Group className="fr:shrink-0">
@@ -203,5 +253,65 @@ export function ResourcesPlaceList({
         />
       ))}
     </Group>
+  );
+}
+
+/**
+ * A folder's files in select mode (3C6, #7298): a tick on each file this
+ * member may move, and over them how many are ticked, Move and Done.
+ */
+function SelectedFiles({
+  files,
+  menu,
+  onDone,
+}: {
+  files: readonly ResourceDocumentRow[];
+  menu: ReturnType<typeof useResourceMenu>;
+  onDone: () => void;
+}) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const chosen = files.filter((doc) => picked.has(doc.id));
+  return (
+    <>
+      <div className="fr:flex fr:min-h-control fr:shrink-0 fr:items-center fr:gap-3">
+        <span className="fr:flex-1 fr:text-label fr:font-semibold">
+          {RESOURCES_WORDS.selected(chosen.length)}
+        </span>
+        <Button
+          size="small"
+          variant="main"
+          unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
+          onClick={() => menu.moveFiles(chosen, onDone)}
+        >
+          {RESOURCES_WORDS.moveMany(chosen.length)}
+        </Button>
+        <LinkButton onClick={onDone}>{RESOURCES_WORDS.doneSelecting}</LinkButton>
+      </div>
+      <Group className="fr:shrink-0">
+        {files.map((doc) => (
+          <div key={doc.id} className="fr:border-t fr:border-line fr:first:border-t-0">
+            <Row
+              lead={
+                <Checkbox
+                  checked={picked.has(doc.id)}
+                  onCheckedChange={(on) =>
+                    setPicked((current) => {
+                      const next = new Set(current);
+                      if (on) next.add(doc.id);
+                      else next.delete(doc.id);
+                      return next;
+                    })
+                  }
+                >
+                  <span className="fr:sr-only">{RESOURCES_WORDS.selectFile(doc.title)}</span>
+                </Checkbox>
+              }
+              title={doc.title}
+              meta={FILE_KIND_WORD[fileKind(doc)]}
+            />
+          </div>
+        ))}
+      </Group>
+    </>
   );
 }

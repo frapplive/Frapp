@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   data: null as unknown,
   pin: vi.fn(),
   deleteFile: vi.fn(),
+  move: vi.fn(),
+  createFolder: vi.fn(),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -22,6 +24,12 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@/lib/more/document-file", () => ({
   shareDocumentFile: vi.fn(async () => true),
+}));
+vi.mock("@/lib/more/document-upload", () => ({
+  canPickFiles: () => true,
+  pickDocumentFile: vi.fn(async () => ({ status: "cancelled" })),
+  pickDocumentPhoto: vi.fn(async () => ({ status: "cancelled" })),
+  uploadDocumentVersion: vi.fn(async () => ({ status: "uploaded" })),
 }));
 const mutation = (mutate: (...args: unknown[]) => void) => ({
   mutate,
@@ -40,6 +48,13 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useUpdateDocumentFolder: () => mutation(vi.fn()),
   useDeleteDocument: () => mutation(state.deleteFile),
   useDeleteDocumentFolder: () => mutation(vi.fn()),
+  useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
+  useReplaceDocumentFile: () => mutation(vi.fn()),
+  useMoveDocuments: () => mutation(state.move),
+  useCreateDocumentFolder: () => mutation(state.createFolder),
+  useGoogleDriveStatus: () => ({ data: undefined }),
+  useSyncGoogleDrive: () => mutation(vi.fn()),
+  useConnectGoogleDrive: () => mutation(vi.fn()),
 }));
 
 import { router } from "expo-router";
@@ -192,7 +207,7 @@ describe("the phone's Resources", () => {
   const press = async (start: string) => {
     const node = named(start);
     if (!node) throw new Error(`Nothing to press named "${start}"`);
-    await act(async () => node.props.onPress());
+    await act(async () => node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }));
   };
   const longPress = async (start: string) => {
     const node = named(start);
@@ -294,5 +309,37 @@ describe("the phone's Resources", () => {
     await press("Show all");
     expect(screenText(tree!)).toContain("Budget 6");
     expect(named("Show fewer")).toBeDefined();
+  });
+
+  it("offers Upload in the header, over the place it stands in (3C6)", async () => {
+    await draw("folder-3");
+    await press("Upload");
+    expect(router.push).toHaveBeenCalledWith("/x/resource-upload?folder=House");
+  });
+
+  it("moves a file to the folder picked in the sheet (3C6)", async () => {
+    await draw("folder-3");
+    await longPress("Rush budget");
+    await press("Move");
+    expect(screenText(tree!)).toContain("Move to folder");
+    await press("Top of Documents");
+    expect(state.move).toHaveBeenCalledWith(
+      { document_ids: ["doc-6"], folder: null },
+      expect.anything(),
+    );
+  });
+
+  it("makes a folder inside the one it stands in (3C6)", async () => {
+    await draw("folder-3");
+    await press("More");
+    await press("New folder");
+    expect(screenText(tree!)).toContain("New folder in House");
+  });
+
+  it("opens a folder's Who can see and edit on its own screen (3C9)", async () => {
+    await draw("folder-3");
+    await press("More");
+    await press("Who can see and edit");
+    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-3");
   });
 });

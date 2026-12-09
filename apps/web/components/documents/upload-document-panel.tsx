@@ -70,7 +70,8 @@ import {
 import {
   inspectDocumentFile,
   putDocumentFile,
-} from "@/lib/documents/document-upload";
+} from "@repo/hooks/document-file-upload";
+import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
 
 type UploadDraft = {
   title: string;
@@ -324,7 +325,7 @@ export function useDocumentUpload(
     // The API refuses an empty Chosen list, and only after the file is in
     // the bucket, so the panel waits for an entry (its field says so).
     if (isEmptyChannelAccessChoice(uploadDraft.whoCanSee ?? null)) return;
-    const inspected = inspectDocumentFile(file);
+    const inspected = inspectDocumentFile(file, ZIP_REFUSAL);
     if (!inspected.ok) {
       setUploadError(inspected.description);
       return;

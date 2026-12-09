@@ -5,11 +5,14 @@ import * as WebBrowser from "expo-web-browser";
 import {
   RESOURCES_WORDS,
   RESOURCE_MENU_GROUP,
+  UPLOAD_WORDS,
   driveFolderUrl,
   fileMenu,
   folderMenu,
   menuFolderOf,
   useDocumentDownloadUrl,
+  useReplaceDocumentFile,
+  useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
   type ResourceDocumentRow,
   type ResourceMenuAction,
@@ -26,17 +29,30 @@ import {
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { shareDocumentFile } from "@/lib/more/document-file";
+import {
+  canPickFiles,
+  pickDocumentFile,
+  pickDocumentPhoto,
+  uploadDocumentVersion,
+} from "@/lib/more/document-upload";
 import { asRoute } from "@/lib/href";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
-import { resourcesPath } from "../shell/places";
+import {
+  resourceAccessPath,
+  resourceUploadPath,
+  resourcesPath,
+} from "../shell/places";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
+  NewFolderDialog,
   RenameResourceDialog,
+  type NewFolderTarget,
   type ResourceTarget,
 } from "./resource-dialogs";
+import { MoveResourceSheet } from "./resource-move";
 
 /** Each row's symbol (R4Phones2). */
 const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
@@ -83,11 +99,6 @@ function openMinutes(meetingId: string) {
   router.push({ pathname: "/minutes-details", params: { id: meetingId } });
 }
 
-/** Today's Documents screen, for what the new look hasn't built yet. */
-function openTodaysScreen() {
-  router.push({ pathname: "/documents" });
-}
-
 function copyLink(path: string) {
   void Clipboard.setStringAsync(`${webAppOrigin()}${path}`).then(
     () => toast({ line: RESOURCES_WORDS.linkCopied }),
@@ -104,6 +115,8 @@ function openPage(url: string) {
 type Dialog =
   | { kind: "rename" | "delete"; target: ResourceTarget }
   | { kind: "details"; doc: ResourceDocumentRow }
+  | { kind: "move"; files: readonly ResourceDocumentRow[]; onMoved?: () => void }
+  | { kind: "new-folder"; target: NewFolderTarget }
   | null;
 
 /**
@@ -116,9 +129,10 @@ type Dialog =
  * A tap hands a file to the share sheet until the phone's viewer (3C8,
  * #7300; web's is 3C7), as today's
  * Documents screen does, and opens minutes on their meeting's screen until
- * 3B builds its own. What
- * the new look hasn't built yet (Upload a new version, New folder, Upload
- * here, Move, Who can see) opens today's Documents screen.
+ * 3B builds its own. Upload
+ * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
+ * New folder and Move open a dialog and a sheet, and Upload a new version
+ * picks the file and sends it.
  */
 export function useResourceMenu(
   data: ResourcesData,
@@ -128,6 +142,30 @@ export function useResourceMenu(
   const [dialog, setDialog] = useState<Dialog>(null);
   const fetchUrl = useDocumentDownloadUrl();
   const setPin = useSetDocumentPin();
+  const requestVersionUrl = useRequestDocumentVersionUploadUrl();
+  const replaceFile = useReplaceDocumentFile();
+
+  // A new version takes the file's place (#6055): picked, gated and sent as
+  // today's Documents screen sends one.
+  const newVersion = async (doc: ResourceDocumentRow) => {
+    const picked = canPickFiles() ? await pickDocumentFile() : await pickDocumentPhoto();
+    if (picked.status === "cancelled") return;
+    if (picked.status === "refused") {
+      toast({ line: toastLine(UPLOAD_WORDS.cantNewVersion, picked.reason) });
+      return;
+    }
+    const result = await uploadDocumentVersion(picked.image, {
+      requestUploadUrl: ({ filename, content_type, size_bytes }) =>
+        requestVersionUrl.mutateAsync({ id: doc.id, filename, content_type, size_bytes }),
+      replace: (body) => replaceFile.mutateAsync({ id: doc.id, ...body }),
+    });
+    toast({
+      line:
+        result.status === "uploaded"
+          ? UPLOAD_WORDS.newVersionDone
+          : toastLine(UPLOAD_WORDS.cantNewVersion, result.reason),
+    });
+  };
 
   // One share sheet at a time, and the latest tap wins: iOS refuses a
   // second sheet over the first, as today's Documents screen guards.
@@ -220,8 +258,17 @@ export function useResourceMenu(
           case "delete":
             setDialog({ kind: action, target: { type: "file", doc } });
             return;
+          case "move":
+            setDialog({ kind: "move", files: [doc] });
+            return;
+          case "new-version":
+            void newVersion(doc);
+            return;
+          case "access":
+            router.push(asRoute(resourceAccessPath(doc.id)));
+            return;
           default:
-            openTodaysScreen();
+            return;
         }
       },
     );
@@ -253,14 +300,43 @@ export function useResourceMenu(
             setDialog({ kind: action, target: { type: "folder", place } });
           }
           return;
+        case "new-folder":
+          setDialog({ kind: "new-folder", target: { inside: place } });
+          return;
+        case "upload-here":
+          if (folder) router.push(asRoute(resourceUploadPath(folder.name)));
+          return;
+        case "access":
+          if (folder) router.push(asRoute(resourceAccessPath(folder.id)));
+          return;
         default:
-          openTodaysScreen();
+          return;
       }
     });
   };
 
+  /** Move several files at once: a folder's selection. */
+  const moveFiles = (
+    files: readonly ResourceDocumentRow[],
+    onMoved?: () => void,
+  ) => setDialog({ kind: "move", files, onMoved });
+
+  /** New folder at the top, or inside the place. */
+  const newFolder = (inside: ResourcesPlace | null) =>
+    setDialog({ kind: "new-folder", target: { inside } });
+
   const dialogs: ReactNode = (
     <>
+      <MoveResourceSheet
+        files={dialog?.kind === "move" ? dialog.files : []}
+        data={data}
+        onClose={() => setDialog(null)}
+        onMoved={dialog?.kind === "move" ? dialog.onMoved : undefined}
+      />
+      <NewFolderDialog
+        target={dialog?.kind === "new-folder" ? dialog.target : null}
+        onClose={() => setDialog(null)}
+      />
       <RenameResourceDialog
         target={dialog?.kind === "rename" ? dialog.target : null}
         onClose={() => setDialog(null)}
@@ -284,5 +360,5 @@ export function useResourceMenu(
     </>
   );
 
-  return { fileEntries, folderEntries, openFile, dialogs };
+  return { fileEntries, folderEntries, openFile, moveFiles, newFolder, dialogs };
 }
