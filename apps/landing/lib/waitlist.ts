@@ -16,10 +16,18 @@ const TOKEN_KEY = "frapp.waitlist.token";
  * The API origin. `NEXT_PUBLIC_API_URL` is inlined at build; a production
  * build without the production API fails in `next.config.js`, so the local
  * fallback can only reach a laptop or CI build.
+ *
+ * The deployed value is Infisical's `${API_URL}`, which ends in `/v1`
+ * (`https://api.frapp.live/v1`), as the web app's SDK base URL does. A
+ * trailing `/v1` is dropped here, as `normalizeApiBaseUrl` in
+ * `@repo/api-sdk` drops it for web, so the form never posts to
+ * `/v1/v1/waitlist`: on 2026-12-09 it did, every production join 404'd, and
+ * the form said "That didn't go through".
  */
 export function waitlistApiUrl(raw = process.env.NEXT_PUBLIC_API_URL): string {
   const value = raw?.trim();
-  return (value ? value : LOCAL_API_URL).replace(/\/+$/, "");
+  const base = (value ? value : LOCAL_API_URL).replace(/\/+$/, "");
+  return base.endsWith("/v1") ? base.slice(0, -"/v1".length) : base;
 }
 
 export type JoinResult =

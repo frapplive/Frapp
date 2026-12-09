@@ -17,7 +17,7 @@ Site URL: `http://localhost:3002`
 Canonical list: [`docs/internal/environment/ENV_REFERENCE.md`](../../docs/internal/environment/ENV_REFERENCE.md) (`apps/landing` table). There is no `.env.example`.
 
 - `NEXT_PUBLIC_APP_URL` — web app origin used for the Sign in link and `/join`
-- `NEXT_PUBLIC_API_URL` — the API origin the waitlist form posts to; unset → `http://localhost:3001`, and a production build fails unless it is `https://api.frapp.live`
+- `NEXT_PUBLIC_API_URL` — the API the waitlist form posts to (Infisical's `${API_URL}`, which ends in `/v1`; the form drops it); unset → `http://localhost:3001`, and a production build fails unless it is `https://api.frapp.live`
 - `NEXT_PUBLIC_LANDING_SENTRY_DSN` — optional; unset → Sentry never inits
 - `NEXT_PUBLIC_POSTHOG_KEY` / `NEXT_PUBLIC_POSTHOG_HOST` — optional write-only PostHog ingest; unset → PostHog never inits
 
