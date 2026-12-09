@@ -24,6 +24,7 @@ const row = (id: number, over: Partial<QueueRow> = {}): QueueRow => ({
   kind: "plan",
   issue: id,
   title: `Issue ${id}`,
+  roomConfirm: null,
   message: null,
   plan: null,
   account: null,

@@ -66,3 +66,51 @@ const BUILDS = "(s.kind = 'build' or (s.kind = 'resume' and s.resumes = 'build')
  * picks up the earlier start's work, so a resumed build counts as a build.
  */
 export const STOPPED = `(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (not ${BUILDS} and g.state = 'waiting_for_review'))`;
+
+/**
+ * For a session `g`: its work is not over. The same facts `isFinished`
+ * (facts.ts) reads from `pullOf` (agent-talk.ts), as SQL: its issue is not closed, and
+ * the pull request its state is read from has not merged or closed. That is
+ * the one made from its branch when there is one (the open one of those, else
+ * the newest); else one that closes its issue, where a merged one counts
+ * only when it merged after the session started. agent-state.spec.ts runs
+ * both on the same cases.
+ */
+const BRANCH_PULL = "console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and g.branch is not null and d.head_ref = g.branch";
+export const WORK_NOT_OVER =
+  "not exists (select 1 from console.github_items w where w.number = g.working_on and not w.is_pull and w.state <> 'open') " +
+  // Its branch's pull request: over when none of them is open and one is merged or closed.
+  `and not (exists (select 1 from ${BRANCH_PULL}) and not exists (select 1 from ${BRANCH_PULL} and q.state = 'open')) ` +
+  // No pull request from its branch: over when none closing its issue is open and one merged after it started.
+  `and not (not exists (select 1 from ${BRANCH_PULL}) ` +
+  "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
+  "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
+
+
+/** A start older than this holds no slot, whatever its session says: the running count reads no further back. */
+export const RUNNING_DAYS = 3;
+
+/**
+ * A start holds a slot while it is running: Anthropic started it (not a test),
+ * made in the last RUNNING_DAYS, and either no session of it has reached the
+ * console yet and it was made in the last SILENT_SLOT_HOURS, or its newest
+ * session (the one that called last) called within that time, has not stopped
+ * (`STOPPED`), and its work is not over (`WORK_NOT_OVER`: its issue
+ * open, its pull request not merged or closed) nor waiting only for the merge
+ * queue, and nobody released it (#7353). The newest session decides alone (#7196): after a reconnect the old
+ * session's row still says working, and must not keep the slot once the new
+ * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
+ */
+export const RUNNING_STARTS =
+  "select s.id, s.kind, s.issue, i.title, s.account_github_id, s.account_label, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+  "g.id as session, g.last_seen_at, g.state, g.tied_by, l.until as limit_until " +
+  "from console.agent_starts s left join console.github_items i on i.number = s.issue " +
+  "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
+  `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
+  ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and s.released_at is null and (" +
+  "(g.id is null and s.created_at >= $1) " +
+  `or (g.id is not null and g.last_seen_at >= $1 and not ${STOPPED} and ${WORK_NOT_OVER} and not ${QUEUED_PULL})) order by s.id`;
+
+/** RUNNING_STARTS' two parameters at `at`: the silent cutoff, then the RUNNING_DAYS one. */
+export const runningCutoffs = (at: Date): [Date, Date] => [new Date(at.getTime() - SILENT_SLOT_HOURS * 3_600_000), new Date(at.getTime() - RUNNING_DAYS * 86_400_000)];
+

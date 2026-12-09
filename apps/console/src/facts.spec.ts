@@ -62,7 +62,8 @@ import {
   type StateFacts,
 } from "./facts.js";
 import { storeItems } from "./github-copy.js";
-import { notStartable, WORK_NOT_OVER } from "./starts.js";
+import { WORK_NOT_OVER } from "./session-ties.js";
+import { notStartable } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";

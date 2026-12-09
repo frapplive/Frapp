@@ -15,7 +15,7 @@ import { Notice, type Line } from "../kit/notice.js";
 
 
 
-/** One of the owner's two forms: its numbers, and Save. Everyone else reads the same numbers, and is told only the owner changes them. */
+/** One of the owner's forms: its numbers (or a switch), and Save. Everyone else reads the same numbers, and is told only the owner changes them. */
 function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; owner: boolean }) {
   const client = useQueryClient();
   const stored = Object.fromEntries(form.fields.map((field) => [field.name, String(field.value)]));
@@ -56,19 +56,35 @@ function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; ow
               {field.label}
             </label>
             <span className="fld">
-              <input
-                id={`settings-${field.name}`}
-                name={field.name}
-                type="number"
-                inputMode="numeric"
-                min={field.least}
-                max={field.most}
-                step={1}
-                required
-                disabled={!owner}
-                value={values[field.name] ?? ""}
-                onChange={(event) => setValues((was) => ({ ...was, [field.name]: event.target.value }))}
-              />
+              {field.choices ? (
+                <select
+                  id={`settings-${field.name}`}
+                  name={field.name}
+                  disabled={!owner}
+                  value={values[field.name] ?? ""}
+                  onChange={(event) => setValues((was) => ({ ...was, [field.name]: event.target.value }))}
+                >
+                  {field.choices.map((choice) => (
+                    <option key={choice.value} value={String(choice.value)}>
+                      {choice.label}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id={`settings-${field.name}`}
+                  name={field.name}
+                  type="number"
+                  inputMode="numeric"
+                  min={field.least}
+                  max={field.most}
+                  step={1}
+                  required
+                  disabled={!owner}
+                  value={values[field.name] ?? ""}
+                  onChange={(event) => setValues((was) => ({ ...was, [field.name]: event.target.value }))}
+                />
+              )}
             </span>
             <p className="note">{field.note}</p>
           </div>

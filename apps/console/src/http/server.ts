@@ -19,7 +19,7 @@ import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
-import { createFire, createStarts, NotStarted, type Fire } from "../starts.js";
+import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
@@ -39,15 +39,16 @@ import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { CARDS_PATH, messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
-import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
+import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
+import { readPacing } from "../pacing.js";
 import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
 /**
@@ -786,6 +787,7 @@ export function createApp(options: AppOptions) {
     if (await meterConnect.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
+    if (path === PACING_SETTINGS_PATH && method === "POST") return savePacingSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     if (method === "POST") {
@@ -822,15 +824,17 @@ export function createApp(options: AppOptions) {
     if (path === AGENTS_READ.url) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
-        const [accounts, line, facts, running] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now()), queue.runningStarts()]);
+        const [accounts, line, facts, running, pacing] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now()), queue.runningStarts(), readPacing(db, now(), METER_FRESH_MINUTES)]);
         // A start paused at its account's limit (#7467): the row says how many wait there for the reset.
         const paused = new Map<string, number>();
+        const runningIn = new Map<string, number>();
         for (const one of running) {
+          runningIn.set(`${one.accountGithubId}\n${one.account}`, (runningIn.get(`${one.accountGithubId}\n${one.account}`) ?? 0) + 1);
           if (!one.limitUntil || one.limitUntil.getTime() <= now().getTime()) continue;
           const key = `${one.accountGithubId}\n${one.account}`;
           paused.set(key, (paused.get(key) ?? 0) + 1);
         }
-        return agentsData(accounts, line, { ...facts, paused }, now(), person.githubId, claudeCli.installed());
+        return agentsData(accounts, line, { ...facts, paused, running: runningIn, pacing }, now(), person.githubId, claudeCli.installed());
       }, by(AGENTS_READ));
     }
     if (path === `${SPEED_PATH}.json`) {
@@ -905,17 +909,17 @@ export function createApp(options: AppOptions) {
     return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now: now() });
   }
 
-  /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule and the start queue. */
+  /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule, the start queue and pacing. */
   async function settingsRead(session: Session): Promise<SettingsData> {
-    const [connected, startable, stalls, atOnce] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db)]);
-    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, owner: personFor(config, session).owner });
+    const [connected, startable, stalls, atOnce, pacing] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db)]);
+    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, owner: personFor(config, session).owner });
   }
 
   /**
    * One of Settings' two saves, which only the owner makes (settings.ts). The React page asks in JSON and is told in
    * place; a form sent without it lands on Settings with its line, or is told why on a page of its own.
    */
-  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<void>) {
+  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<void>) {
     const form = await requireCsrf(request, session);
     const by = { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner };
     const back = `${SETTINGS_PATH}#${anchor}`;
@@ -944,6 +948,14 @@ export function createApp(options: AppOptions) {
   const saveQueueSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
     saveSettings(request, response, session, "queue", async (form, by) => {
       await setAtATime(db, by, parseAtATime(form.get("at_a_time") ?? ""), now());
+      // More room may let rows in line start now.
+      queue.nudge();
+    });
+
+  /** The owner sets pacing and the meter's stop lines (settings.ts, pacing.ts). */
+  const savePacingSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "pacing", async (form, by) => {
+      await setMeterStops(db, by, { session: Number(form.get("stop_session")), weekly: Number(form.get("stop_weekly")), keepRoom: parseKeepRoom(form.get("keep_room") ?? "") }, now());
       // More room may let rows in line start now.
       queue.nudge();
     });

@@ -286,13 +286,14 @@ export interface AgentsData {
     person: string;
     state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
     symbol: StatusSymbol;
-    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken". */
+    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken", and its 5-hour room
+     * (pacing.ts): "Room for 2 more builds", "Room for plans and fixes", "Room: its window resets in 12 min", "No room for another · next room about 3:48 PM". */
     word: string;
     /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
     about: string;
     reason: string | null;
-    /** Its starts this hour, "4 this hour". */
-    hour: string;
+    /** The agents running in it, paused ones too: "5 agents". */
+    running: string;
     /** The model its newest agent said it runs on ("Opus 5.5"), null when none has (#7129). */
     model: string | null;
     /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
@@ -307,6 +308,10 @@ export interface AgentsData {
         /** False for a 5-hour window that is not running (no use since its last reset). */
         running: boolean;
         stop: number;
+        /** What its running agents still need of it before it resets, in percent (pacing.ts); 0 for the week or when not paced. */
+        needed: number;
+        /** The room left for more under the stop line, in percent, drawn only on a paced 5-hour window; else 0. */
+        room: number;
       }[];
     };
     /** The row's one action, in a column of its own, only when something needs a press, and only for its own person. */
@@ -1210,6 +1215,8 @@ export const SETTINGS_PATH = "/settings";
 /** Where the owner saves the stuck rule's two times, and how many agents run at once. */
 export const STALL_SETTINGS_PATH = "/settings/stalls";
 export const QUEUE_SETTINGS_PATH = "/settings/queue";
+/** Settings › Pacing (#7467): keep room for running agents to finish, and the meter's stop lines. */
+export const PACING_SETTINGS_PATH = "/settings/pacing";
 
 /** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
 export interface SettingsField {
@@ -1219,6 +1226,8 @@ export interface SettingsField {
   least: number;
   most: number;
   note: string;
+  /** A switch rather than a number: each value the form may send, with its word ("On", "Off"). */
+  choices?: readonly { value: number; label: string }[];
 }
 
 /** `GET /settings.json`: the session, who can sign in, the agents' two pages, the stuck rule and the start queue. Every word is the server's. */
@@ -1228,8 +1237,8 @@ export interface SettingsData {
   people: readonly string[];
   /** The MCP gateway and Starting agents, each with how many accounts it has. */
   agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
-  /** The stuck rule's two times, and how many agents run at once. Only the owner saves them. */
-  forms: readonly { id: "stalls" | "queue"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  /** The stuck rule's two times, how many agents run at once, and pacing (#7467). Only the owner saves them. */
+  forms: readonly { id: "stalls" | "queue" | "pacing"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
   owner: boolean;
 }
 

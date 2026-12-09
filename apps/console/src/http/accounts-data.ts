@@ -20,12 +20,12 @@ import {
   promptCurrent,
   promptWords,
   silentWords,
-  STARTS_AN_HOUR,
   TASK_PROMPT,
   TASKS_URL,
   type Account,
   type StartRow,
 } from "../starts.js";
+import { STARTS_AN_HOUR } from "../settings.js";
 import { atLimit, recentNoReset, usageOf, type AccountUsage, type UsageWindow } from "../usage.js";
 import { hrefOf } from "../work.js";
 import { accountAnchor, type AccountPress, type AccountRow, type AccountsData, type StartLine } from "../../web/routes.js";

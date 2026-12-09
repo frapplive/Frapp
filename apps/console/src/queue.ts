@@ -20,7 +20,7 @@
  * makes one short session.
  */
 
-import { QUEUED_PULL, SESSION_OF, SILENT_SLOT_HOURS, STOPPED, TIED_BY } from "./session-ties.js";
+import { RUNNING_STARTS, runningCutoffs, SESSION_OF, SILENT_SLOT_HOURS } from "./session-ties.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
@@ -30,8 +30,8 @@ import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
-import { blockedRefusal, isLive, requeues, type FixJob } from "./facts.js";
+import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
+import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
 import type { MeterLimit } from "./claude-cli.js";
@@ -47,8 +47,6 @@ export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "starte
 
 /** A row left as starting this long is one the console did not live to finish starting: it goes back in line. */
 const STARTING_SECONDS = 120;
-/** A start older than this holds no slot, whatever its session says: the running count reads no further back. */
-const RUNNING_DAYS = 3;
 /** Rows are added one at a time, so two presses cannot both pass the double-press check. Any number; it names the lock. */
 const QUEUE_LOCK = 67_680_029;
 
@@ -86,6 +84,8 @@ export interface QueueRow {
   requeuedFrom: number | null;
   /** For a plan or a build, the open issues that block its issue (facts.ts `blockedBy`): it waits until they close (#7181). */
   blockedBy: number[];
+  /** While it waits because no account has room for it to finish (pacing.ts): what Start now asks first. Null otherwise. */
+  roomConfirm: string | null;
   createdAt: Date;
 }
 
@@ -133,7 +133,8 @@ export type StartedNow =
   | { started: number; issue: number | null }
   | { top: true; issue: number | null; reason: string | null }
   | { refused: "not_allowed" | "not_waiting" }
-  | { refused: "after_unmet"; row: QueueRow }
+  /** It waits on an issue, or for an account with room to finish (pacing.ts): Start now asks first (facts.ts `startNowConfirm`). */
+  | { refused: "asks_first"; row: QueueRow }
   | { refused: "not_started"; reason: string };
 
 /** What a release kept: the branch its session was on and that branch's pull request, when there are any. */
@@ -171,29 +172,6 @@ const LINE_ROWS = "('needs_yes', 'waiting', 'held', 'starting')";
 const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 
-/**
- * A start holds a slot while it is running: Anthropic started it (not a test),
- * made in the last RUNNING_DAYS, and either no session of it has reached the
- * console yet and it was made in the last SILENT_SLOT_HOURS, or its newest
- * session (the one that called last) called within that time, has not stopped
- * (`STOPPED`), and its work is not over (starts.ts `WORK_NOT_OVER`: its issue
- * open, its pull request not merged or closed) nor waiting only for the merge
- * queue, and nobody released it (#7353). The newest session decides alone (#7196): after a reconnect the old
- * session's row still says working, and must not keep the slot once the new
- * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
- */
-export const RUNNING_STARTS =
-  "select s.id, s.kind, s.issue, i.title, s.account_github_id, s.account_label, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
-  "g.id as session, g.last_seen_at, g.state, g.tied_by, l.until as limit_until " +
-  "from console.agent_starts s left join console.github_items i on i.number = s.issue " +
-  "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
-  `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +
-  ") g on true where s.outcome = 'started' and s.kind <> 'test' and s.created_at >= $2 and s.released_at is null and (" +
-  "(g.id is null and s.created_at >= $1) " +
-  `or (g.id is not null and g.last_seen_at >= $1 and not ${STOPPED} and ${WORK_NOT_OVER} and not ${QUEUED_PULL})) order by s.id`;
-
-/** RUNNING_STARTS' two parameters at `at`: the silent cutoff, then the RUNNING_DAYS one. */
-export const runningCutoffs = (at: Date): [Date, Date] => [new Date(at.getTime() - SILENT_SLOT_HOURS * 3_600_000), new Date(at.getTime() - RUNNING_DAYS * 86_400_000)];
 
 export type TiedBy = "get_start" | "link" | "account_and_issue";
 
@@ -257,6 +235,8 @@ interface QueueRecord {
   requeued_from: string | number | null;
   resume_card?: string | number | null;
   resumes_start?: string | number | null;
+  room_confirm?: string | null;
+  pace_waived?: boolean | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
@@ -291,6 +271,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   place: num(row.place),
   card: num(row.card),
   requeuedFrom: num(row.requeued_from ?? null),
+  roomConfirm: row.state === "waiting" ? (row.room_confirm ?? null) : null,
   blockedBy: [],
   createdAt: new Date(row.created_at),
 });
@@ -310,6 +291,7 @@ const askOf = (row: QueueRecord): StartAsk => ({
   ...(row.by_connection_id !== null ? { agent: { connectionId: Number(row.by_connection_id), label: row.by_label ?? "", session: row.by_session } } : {}),
   ...(row.kind === "chore" ? { job: row.job, mayQueue: row.may_queue === true } : {}),
   ...(row.kind === "resume" ? { card: num(row.resume_card ?? null), resumesStart: num(row.resumes_start ?? null) } : {}),
+  ...(row.pace_waived ? { pace: false as const } : {}),
 });
 
 export function createQueue({
@@ -554,8 +536,8 @@ export function createQueue({
     );
     const requeued = await requeueUntaken();
     if (closed.length || unasked.length || requeued) changed();
-    const { rows: line } = await db.query<{ id: string | number; named: boolean; kind: QueueKind; issue: number | null }>(
-      `select q.id, q.kind, q.issue, q.account_github_id is not null as named from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
+    const { rows: line } = await db.query<{ id: string | number; named: boolean; waived: boolean; kind: QueueKind; issue: number | null }>(
+      `select q.id, q.kind, q.issue, q.account_github_id is not null as named, q.pace_waived as waived from console.agent_queue q where q.state = 'waiting' and ${AFTER_MET} order by q.position, q.id`,
     );
     if (!line.length) return;
     // A plan or a build whose issue something still open blocks waits where it is (#7181): this pass starts it once they close.
@@ -569,17 +551,38 @@ export function createQueue({
     const full = { steps: false, any: false };
     // Why the row that found no room waits: a row passed over for the same reason says it too (#7182: "In line" says why).
     const fullWhy: { steps: string | null; any: string | null } = { steps: null, any: null };
+    // A row no account has room to finish (pacing.ts) says so to the rows of its kind after it, which would find the same: a
+    // smaller start (a plan after a build) may still fit, and a fix or an investigation chooses among fewer accounts (STEPS_ONLY),
+    // so each kind is tried once.
+    const noFinish = new Map<QueueKind, { why: string; confirm: string | null }>();
+    // A row this pass passes over for another reason no longer says it waits for room: that was an earlier pass's answer.
+    const notForRoom = (id: number | string) => db.query("update console.agent_queue set reason = null, room_confirm = null where id = $1 and state = 'waiting' and room_confirm is not null", [id]);
     for (const next of line) {
-      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) continue;
+      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) {
+        await notForRoom(next.id);
+        continue;
+      }
       const steps = STEPS_ONLY(next.kind);
+      const paced = noFinish.get(next.kind);
+      if (!next.named && !next.waived && paced) {
+        await db.query("update console.agent_queue set reason = $2, room_confirm = $3 where id = $1 and state = 'waiting' and (reason is distinct from $2 or room_confirm is distinct from $3)", [
+          next.id,
+          paced.why,
+          paced.confirm,
+        ]);
+        continue;
+      }
       if (!next.named && (full.any || (steps && full.steps))) {
         const why = full.any ? fullWhy.any : fullWhy.steps;
-        if (why) await db.query("update console.agent_queue set reason = $2 where id = $1 and state = 'waiting' and reason is distinct from $2", [next.id, why]);
+        if (why) await db.query("update console.agent_queue set reason = $2, room_confirm = null where id = $1 and state = 'waiting' and (reason is distinct from $2 or room_confirm is not null)", [next.id, why]);
         continue;
       }
       // At a time stops plans, builds, answers and investigations, never a fix (#7417): a conflicted or red pull request
       // blocks what is stacked on it or waits after it, so a fix starts at once even past the cap. It still counts as running.
-      if (running >= cap && next.kind !== "chore") continue;
+      if (running >= cap && next.kind !== "chore") {
+        await notForRoom(next.id);
+        continue;
+      }
       const { rows } = await db.query<QueueRecord>(
         "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::boolean as after_met, null::bigint as after_pull, null::bigint as place, null::bigint as card",
         [next.id, now()],
@@ -608,11 +611,13 @@ export function createQueue({
           break;
         }
         if (error.noRoom) {
-          await db.query("update console.agent_queue set state = 'waiting', reason = $2, changed_at = $3 where id = $1", [id, error.message.slice(0, 400), now()]);
+          await db.query("update console.agent_queue set state = 'waiting', reason = $2, room_confirm = $4, changed_at = $3 where id = $1", [id, error.message.slice(0, 400), now(), error.confirm?.slice(0, 400) ?? null]);
           // Anthropic's own 429: the account is marked at its limit for the hour (usage.ts, as its agent would mark it; a person's
           // mark still ahead is kept), so the next pass chooses another account, not it again.
           if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
-          if (!next.named) {
+          if (error.code === NO_ROOM_TO_FINISH) {
+            if (!next.named && !next.waived) noFinish.set(next.kind, { why: error.message.slice(0, 400), confirm: error.confirm?.slice(0, 400) ?? null });
+          } else if (!next.named) {
             full[steps ? "steps" : "any"] = true;
             fullWhy[steps ? "steps" : "any"] = error.message.slice(0, 400);
           }
@@ -907,14 +912,21 @@ export function createQueue({
       if (!who.owner) return { refused: "not_allowed" };
       const before = await one(id);
       if (before?.state !== "waiting") return { refused: "not_waiting" };
-      if (before.after !== null && !before.afterMet && !again) return { refused: "after_unmet", row: before };
       // Unlike an `after`, a blocker is not the owner's to wave through (#7181): the row starts by itself once it closes.
       if (before.blockedBy.length && before.issue !== null) return { refused: "not_started", reason: blockedRefusal(before.issue, before.blockedBy) };
+      const asked = startNowConfirm(before);
+      if (asked !== null && !again) return { refused: "asks_first", row: before };
+      // Pacing is waived only by a yes to its own question (pacing.ts): a yes to starting before an `after` closes is not one.
+      const waives = again && asked !== null && asked === before.roomConfirm;
       const moved = await db.transaction(async (tx) => {
         // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
         const position = await edge(tx, true);
-        const { rows } = await tx.query("update console.agent_queue set after_issue = null, reason = null, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id", [id, position, now()]);
+        // Start anyway to the room question waives pacing: the start goes to the account with the most room, which may fill first.
+        const { rows } = await tx.query(
+          "update console.agent_queue set after_issue = null, reason = null, room_confirm = null, pace_waived = pace_waived or $4, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id",
+          [id, position, now(), waives],
+        );
         return rows.length > 0;
       });
       if (!moved) return { refused: "not_waiting" };

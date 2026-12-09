@@ -184,7 +184,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/health.json": 10,
   "/health/uptime.json": 2,
   // Two more (#7467 step 3): `accountFacts`' models read (#7129) and the running starts, for each row's paused count.
-  "/health/agents.json": 6,
+  // Four more with pacing (#7467): the room each row says (pacing.ts `readPacing`: the fresh readings with the setting,
+  // the running starts with when each was taken, and the 7 days of history its figures are learned from, two reads kept
+  // for 10 minutes). The tab's answer is kept per person until something changes.
+  "/health/agents.json": 10,
   // Speed, Errors and Deploys became React reads too (#7184), with no sidebar. Measured, a first load: the console's own
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
