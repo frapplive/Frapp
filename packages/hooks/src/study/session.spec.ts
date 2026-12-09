@@ -11,6 +11,7 @@ import {
   selectSessions,
   settleIfEnded,
   TERMINAL_STATUSES,
+  zeroAwardNote,
 } from "./session";
 
 function session(overrides: Record<string, unknown> = {}) {
@@ -258,5 +259,20 @@ describe("isReportingStale", () => {
     const late = new Date("2026-08-18T16:00:00.000Z");
     expect(isReportingStale(paused, late)).toBe(false);
     expect(isReportingStale(done, late)).toBe(false);
+  });
+});
+
+describe("zeroAwardNote", () => {
+  it("names the two endings that credit nothing", () => {
+    expect(zeroAwardNote("EXPIRED")).toBe("Ended early · no points");
+    expect(zeroAwardNote("LOCATION_INVALID")).toBe(
+      "Location unconfirmed · no points",
+    );
+  });
+
+  it("says nothing for an ending that awards, or a live session", () => {
+    expect(zeroAwardNote("COMPLETED")).toBeNull();
+    expect(zeroAwardNote("PAUSED_EXPIRED")).toBeNull();
+    expect(zeroAwardNote("ACTIVE")).toBeNull();
   });
 });
