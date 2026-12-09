@@ -115,8 +115,8 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "The Directory's placeholder, served at /members. A link to a member or " +
     "a tab stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/rush":
-    "Recruitment's placeholder, served at /rush. A link to a prospect or a " +
-    "view stays on today's page until Stage 3G (#6457) builds this one.",
+    "Recruitment, served at /rush: it opens a prospect (3G3, #7474). Today's " +
+    "All / Follow up view and a new prospect stay on today's page.",
   "/x/profile":
     "Profile's placeholder, served at /profile. A link that opens a part of " +
     "it stays on today's page until Stage 3D (#6454) builds this one.",

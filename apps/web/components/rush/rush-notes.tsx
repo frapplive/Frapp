@@ -141,6 +141,7 @@ export function RushNotes({
                 note={note}
                 candidateId={candidate.id}
                 mine={!!viewerId && note.author_id === viewerId}
+                canWrite={access.writeNotes}
                 canManage={access.manage}
                 writable={writable}
               />
@@ -161,12 +162,15 @@ function NoteRow({
   note,
   candidateId,
   mine,
+  canWrite,
   canManage,
   writable,
 }: {
   note: RushNote;
   candidateId: string;
   mine: boolean;
+  /** `rush:notes`: an author edits or deletes their own only with it. */
+  canWrite: boolean;
   canManage: boolean;
   writable: boolean;
 }) {
@@ -215,8 +219,10 @@ function NoteRow({
     }
   }
 
+  // The API edits a note only for its author with `rush:notes`, and deletes
+  // one for its author with `rush:notes` or for `rush:manage`.
   const entries: RowMenuEntry[] = [
-    ...(mine
+    ...(mine && canWrite
       ? [
           {
             type: "item" as const,
@@ -227,7 +233,7 @@ function NoteRow({
           },
         ]
       : []),
-    ...(mine || canManage
+    ...((mine && canWrite) || canManage
       ? [
           {
             type: "item" as const,
