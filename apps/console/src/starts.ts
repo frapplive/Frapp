@@ -29,7 +29,7 @@ import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
-import { markHanded } from "./card-answers.js";
+import { markHanded, RESUME_HELD } from "./card-answers.js";
 import { sessionIdIn } from "./session-key.js";
 import { SESSION_OF } from "./session-ties.js";
 
@@ -613,9 +613,13 @@ export function notStartable(
 ): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
+  // A resume (#6887) picks up a plan's or a build's work on the same issue, which passed every other gate when it started.
+  if (kind === "resume") {
+    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
+  }
   if (item.labels.includes("incident")) {
-    // A resume (#6887) picks up an investigation's or its build's work, and changes nothing those steps would not.
-    if (kind !== "investigate" && kind !== "build" && kind !== "resume") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
+    if (kind !== "investigate" && kind !== "build") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
     if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
     return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
   }
@@ -1171,10 +1175,12 @@ export function createStarts({
       let resumes: AnyKind | null = null;
       if (ask.kind === "resume") {
         if (ask.issue === null || ask.card == null || ask.resumesStart == null) throw new NotStarted("A resume is started for one answered card on one issue, with the start it picks up.");
-        // A resume of a resume quotes the steps of the work it all began as.
-        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null }>("select kind, resumes from console.agent_starts where id = $1", [ask.resumesStart]);
-        resumes = rows[0] ? (rows[0].kind === "resume" ? rows[0].resumes : rows[0].kind) : null;
-        if (!resumes) throw new NotStarted(`There is no start ${ask.resumesStart} to resume.`);
+        // A resume of a resume quotes the steps of the work it all began as: a plan's or a build's, on the same issue.
+        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null }>("select kind, resumes, issue from console.agent_starts where id = $1", [ask.resumesStart]);
+        const earlier = rows[0];
+        resumes = earlier ? (earlier.kind === "resume" ? earlier.resumes : earlier.kind) : null;
+        if (!earlier || (resumes !== "plan" && resumes !== "build")) throw new NotStarted(`Start ${ask.resumesStart} is not a plan or a build to resume.`);
+        if (earlier.issue !== ask.issue) throw new NotStarted(`Start ${ask.resumesStart} worked on #${earlier.issue}, not #${ask.issue}.`);
       }
       if (ask.kind === "build" && ask.issue !== null && waiting) {
         // On an incident, only the plan an investigation's own session posted is built (#7059): any other plan there was never asked for.
@@ -1232,7 +1238,7 @@ export function createStarts({
       const id = Number(made[0]?.id);
       // At most one resume per card: the card names its start, and a second start for it is refused here, in the same step.
       if (resumes) {
-        const { rows: took } = await tx.query("update console.agent_cards set resume_start = $2 where id = $1 and resume_start is null returning id", [ask.card, id]);
+        const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
         if (!took.length) throw new NotStarted(`Card ${ask.card} was already resumed.`);
       }
       return { id, account, url: address.url, token, waiting };
@@ -1243,15 +1249,10 @@ export function createStarts({
     const sealing = key();
     if (!sealing) throw new NotStarted("The console cannot read a stored token until it is connected to GitHub.");
     const { id, account, url, token, waiting } = await claim(ask, sealing);
-    if (!token) {
-      if (ask.kind === "resume") await db.query("update console.agent_cards set resume_start = null where resume_start = $1", [id]);
-      throw new NotStarted(failureWords("token_unreadable"), "token_unreadable", true);
-    }
+    if (!token) throw new NotStarted(failureWords("token_unreadable"), "token_unreadable", true);
     const fired = await fire(url, token, startText({ id, kind: ask.kind, issue: ask.issue, plan: waiting?.id ?? null, account: account.label, by: ask.by.login }));
     if (!fired.ok) {
       await db.query("update console.agent_starts set outcome = 'failed', reason = $2 where id = $1", [id, fired.reason]);
-      // A resume that made no session leaves its card free for the next try (cards.ts `sweep`).
-      if (ask.kind === "resume") await db.query("update console.agent_cards set resume_start = null where resume_start = $1", [id]);
       // Anthropic's own limit for the account is room, not the start: the queue keeps it waiting and marks the account (queue.ts).
       throw new NotStarted(failureWords(fired.reason), fired.reason, true, fired.reason === "http_429", { githubId: account.githubId, label: account.label });
     }

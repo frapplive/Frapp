@@ -6,7 +6,7 @@
  */
 
 import { markHanded } from "./card-answers.js";
-import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, type Card, type Cards, type Resumed } from "./cards.js";
+import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, recommendedOf, type Card, type Cards, type Resumed } from "./cards.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { personFor } from "./home.js";
 import { NotStarted } from "./starts.js";
@@ -51,7 +51,7 @@ export function resumedWords(resumed: Resumed | null): string {
 
 /** What the session that asked is told to do meanwhile: stop, or carry on with its recommended option. */
 export const meanwhile = (card: Pick<Card, "carryOn" | "options">) => {
-  const recommended = card.options.findIndex((option) => option.recommended);
+  const recommended = recommendedOf(card);
   return card.carryOn
     ? `Carry on with option ${recommended + 1} ("${card.options[recommended]?.label ?? ""}") meanwhile, and say so in your pull request. The answer comes on your next check_in; if a person picks otherwise, undo it.`
     : 'Stop, and check_in "blocked" with a note naming this card. The answer comes on your next check_in, or read it with get_card.';

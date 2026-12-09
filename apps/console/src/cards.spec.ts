@@ -4,7 +4,7 @@ import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } fr
 import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
 import { answeredData, inboxCard } from "./http/inbox-data.js";
-import { createQueue } from "./queue.js";
+import { createQueue, RUNNING_STARTS, runningCutoffs } from "./queue.js";
 import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
@@ -104,6 +104,9 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
     (await toolNamed(name)?.run(context(sessionId, who), args))?.result as Record<string, unknown>;
   return { db, github, starts, queue, cards, fired, fire, context, run };
 }
+
+/** The starts holding a slot at `at`, as the start queue counts them. */
+const queueRunning = async (db: Db, at: Date) => (await db.query<{ id: string }>(RUNNING_STARTS, runningCutoffs(at))).rows;
 
 const THREE = [
   { label: "Build it as written", effect: "Starts the build of the whole plan.", recommended: true, builds: true },
@@ -1157,18 +1160,24 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     expect(await run("get_card", "bystander", { card: asked })).not.toHaveProperty("you_asked");
   });
 
-  it("starts nothing while the asker still calls, and the sweep resumes it once after it goes quiet", async () => {
+  it("starts nothing while the asker still runs, and the sweep resumes it once after it stops", async () => {
     const { db, cards, fired, asked } = await asking({ stop: false });
     await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "working" }, clock);
-    expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBe("hands");
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("hands");
+    // Only the Inbox asks what an answer would do.
+    expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBeUndefined();
     const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
     expect(answered.resumed).toEqual({ state: "none", why: "live" });
     expect(fired).toHaveLength(1);
     // Five minutes on: answered too lately for the sweep.
     clock = new Date(NOON.getTime() + 5 * MINUTE);
     expect(await cards.sweep()).toEqual([]);
-    // Eleven minutes on, the asker has not called since: the sweep resumes it, once.
+    // Eleven minutes of quiet is a long test run, not a stop: nothing starts.
     clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // It checks in blocked without having checked in for the answer: the next sweep resumes it, once.
+    await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 16 * MINUTE);
     expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
     expect(await cards.sweep()).toEqual([]);
     expect(await resumes(db)).toHaveLength(1);
@@ -1176,6 +1185,17 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
   });
 
   it("leaves a live asker that keeps calling to take the answer on its check_in", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await seen(db, "planner", new Date(clock.getTime() - MINUTE));
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // Two hours with no call is stopped, as the start queue reads it.
+    clock = new Date(NOON.getTime() + 11 * MINUTE + 2 * 3_600_000 + MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
+  });
+
+  it("leaves a live asker that keeps calling to take the answer on its check_in, past the sweep", async () => {
     const { db, cards, asked } = await asking({ stop: false });
     await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
     clock = new Date(NOON.getTime() + 11 * MINUTE);
@@ -1197,9 +1217,10 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
 
   it("makes none when an agent that carried on is answered with its own recommendation, and one when it is answered otherwise", async () => {
     const { db, cards, asked, run } = await asking({ carryOn: true });
+    expect((await cards.open(100, undefined, { answers: true }).then((open) => inboxCard(open[0] as never).options)).map((one) => one.leads)).toEqual(["Starts nothing", "Starts an agent on #1 to carry on"]);
     expect((await cards.answer(asked, { option: 0 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "carried_on" });
     clock = new Date(NOON.getTime() + 11 * MINUTE);
-    expect(await cards.sweep()).toEqual([{ state: "none", why: "carried_on" }]);
+    expect(await cards.sweep()).toEqual([]);
     expect(await resumes(db)).toHaveLength(0);
 
     const other = Number((await run("ask", "planner", { ...ASK, question: "Second?", carry_on: true })).card);
@@ -1211,11 +1232,12 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     await session(db, "chat", "Account A");
     const asked = Number((await run("ask", "chat", ASK)).card);
     await checkIn(db, "chat", { issue: 1, branch: null, sessionLink: null, state: "blocked" }, clock);
-    expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBe("chat");
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("chat");
     expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
     clock = new Date(NOON.getTime() + 11 * MINUTE);
     expect(await cards.sweep()).toEqual([{ state: "none", why: "chat" }]);
     expect(await resumes(db)).toHaveLength(0);
+    expect((await cards.get(asked))?.answerHandedAt).toBeNull();
     const [answered] = (await cards.answered()).cards;
     expect(answeredData({ total: 1, cards: answered ? [answered] : [] }, clock).cards[0]?.detail).toContain("Waits for the asker's next check-in");
   });
@@ -1230,7 +1252,7 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
 
   it("says in the Inbox that an answer starts an agent once the asker stopped, and on the answered row where it went", async () => {
     const { cards, asked } = await asking();
-    const [card] = await cards.open();
+    const [card] = await cards.open(100, undefined, { answers: true });
     expect(card?.onAnswer).toBe("starts");
     expect(inboxCard(card as never).options).toEqual([expect.objectContaining({ leads: "Starts an agent on #1 to carry on" }), expect.objectContaining({ leads: "Starts an agent on #1 to carry on" })]);
     await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
@@ -1243,6 +1265,7 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     expect(answered.resumed).toMatchObject({ state: "queued", row: expect.any(Number) });
     expect(fired).toHaveLength(1);
     expect((await queue.line()).map((row) => ({ kind: row.kind, state: row.state }))).toEqual([{ kind: "resume", state: "waiting" }]);
+    expect(answeredData(await cards.answered(), clock).cards[0]?.detail).toContain("Its resume waits in the start queue");
     // The sweep does not add a second row for it.
     clock = new Date(NOON.getTime() + 11 * MINUTE);
     expect(await cards.sweep()).toEqual([]);
@@ -1252,6 +1275,79 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     expect(await queue.add({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).toMatchObject({ state: "started", already: true });
     expect((await resumes(db)).filter((row) => row.outcome === "started")).toHaveLength(1);
     expect((await cards.get(asked))?.resumed).not.toBeNull();
+  });
+
+  it("makes none for a question about another issue than the asker's work, nor for a fix's session", async () => {
+    const { db, run, cards, starts } = await asking();
+    const elsewhere = Number((await run("ask", "planner", { ...ASK, issue: 2, question: "Elsewhere?" })).card);
+    expect((await cards.answer(elsewhere, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    const fix = await starts.start({ kind: "chore", issue: 2, account: A, by: owner, job: "fix_ci", mayQueue: false });
+    await session(db, "fixer", "Account A");
+    await run("get_start", "fixer", { start: fix.id, prompt_version: PROMPT_VERSION });
+    const asked = Number((await run("ask", "fixer", { ...ASK, issue: 2, question: "Fix how?" })).card);
+    await checkIn(db, "fixer", { issue: 2, branch: null, sessionLink: null, state: "blocked" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("frees the card when its resume made no session, and never brings back one a person cancelled", async () => {
+    const { db, cards, asked } = await asking();
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    // A resume start Anthropic refused holds nothing: the answer resumes again.
+    const { rows: failed } = await db.query<{ id: string }>(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at, card, resumes_start, resumes) values ($1, $2, 'Account A', 'resume', 1, $1, $2, 'failed', 'http_500', $3, $4, $5, 'plan') returning id",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    await db.query("update console.agent_cards set resume_start = $2 where id = $1", [asked, failed[0]?.id]);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+    expect((await resumes(db)).map((one) => one.outcome)).toEqual(["failed", "started"]);
+
+    // Its resume released (never checked in) and its next row cancelled by a person: the sweep leaves the card.
+    await db.query("update console.agent_starts set released_at = $1 where kind = 'resume'", [clock]);
+    await db.query(
+      "insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, created_at, changed_at, resume_card, resumes_start) values ('resume', 1, $1, $2, 1, 'removed', $3, $3, $4, $5)",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    expect((await cards.get(asked))?.resumed).toBeNull();
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+  });
+
+  it("resumes a plan that ended waiting for review, but not a build that waits for review while it watches its checks", async () => {
+    const { db, run, cards, starts, asked } = await asking({ stop: false });
+    await checkIn(db, "planner", { issue: 1, branch: null, sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+
+    // A build on #2: waiting for review it still runs, so its answer waits; once blocked, it resumes with its plan.
+    const posted = await run("post_plan", "someone", { issue: 2, plan: "Change the other line." });
+    const build = await starts.start({ kind: "build", issue: 2, account: A, by: owner, plan: Number(posted.plan) });
+    await session(db, "builder", "Account A");
+    await run("get_start", "builder", { start: build.id, prompt_version: PROMPT_VERSION });
+    const question = Number((await run("ask", "builder", { ...ASK, issue: 2, question: "Squash it?" })).card);
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(question, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    const [swept] = await cards.sweep();
+    expect(swept).toMatchObject({ state: "started" });
+    const resumed = swept?.state === "started" ? swept.start : 0;
+    await session(db, "rebuilder", "Account A");
+    expect(await run("get_start", "rebuilder", { start: resumed, prompt_version: PROMPT_VERSION })).toMatchObject({ kind: "resume", resumes: "build", plan: Number(posted.plan), branch: "claude/other", steps: resumeSteps("build") });
+
+    // The resumed build waits for review while it watches its checks: it still runs, as a build does, and holds its slot.
+    const again = Number((await run("ask", "rebuilder", { ...ASK, issue: 2, question: "Rebase it?" })).card);
+    await checkIn(db, "rebuilder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(again, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    expect((await queueRunning(db, clock)).map((one) => Number(one.id))).toContain(resumed);
+  });
+
+  it("starts a card's resume once: a second start for a card a resume holds is refused", async () => {
+    const { db, cards, starts, asked } = await asking();
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await expect(starts.start({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).rejects.toThrow(/already resumed/);
+    expect(await resumes(db)).toHaveLength(1);
   });
 
   it("refuses a resume without its card in the database", async () => {

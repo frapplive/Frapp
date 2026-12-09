@@ -8,6 +8,9 @@
 
 import { SESSION_ID } from "./session-key.js";
 
+/** A start that has run this long with no call from its session no longer holds a slot (queue.ts), nor counts as live to resume (card-answers.ts). One constant, so it can move. */
+export const SILENT_SLOT_HOURS = 2;
+
 /**
  * Which sessions a start became (#7196). Three ties, any one is enough.
  * Before, a plan, a build and a fix had the link alone (only an answer and an

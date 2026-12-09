@@ -63,17 +63,20 @@ export const CARRY_ON_WORDS = "The agent carries on with the recommended answer 
  * 2b) the answer is handed to the agent that asked, or starts one that carries on when that agent has stopped; any
  * other starts nothing.
  */
-const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer">, option: Card["options"][number]) => {
+const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn">, option: Card["options"][number]) => {
   if (option.builds && card.planId !== null) return OPTION_LEADS_WORD.build;
+  // The agent already went on with its recommended option: picking it hands nothing over and starts nothing (cards.ts `resume`).
+  if (card.planId === null && card.carryOn && option.recommended) return OPTION_LEADS_WORD.none;
   if (card.planId === null && card.onAnswer === "starts") return `Starts an agent on #${card.issue} to carry on`;
   if (card.planId === null && card.onAnswer === "hands") return "Hands the answer to the agent";
   return OPTION_LEADS_WORD.none;
 };
 
 /** What became of an answered `ask` card's answer (#6887 step 2b), or null when nothing is left to say. */
-export const resumeLine = (card: Pick<Card, "planId" | "resumed" | "answerHandedAt" | "state">): string | null => {
+export const resumeLine = (card: Pick<Card, "planId" | "resumed" | "resumeWaiting" | "answerHandedAt" | "state">): string | null => {
   if (card.planId !== null || card.state !== "answered") return null;
   if (card.resumed) return `Resumed in ${card.resumed.account}`;
+  if (card.resumeWaiting) return "Its resume waits in the start queue";
   return card.answerHandedAt === null ? "Waits for the asker's next check-in" : null;
 };
 

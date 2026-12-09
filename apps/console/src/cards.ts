@@ -20,7 +20,7 @@
  */
 
 import { audit, type Actor } from "./audit.js";
-import { jsonOf, pickedLabel, quietAnswers, resumeTarget } from "./card-answers.js";
+import { jsonOf, pickedLabel, quietAnswers, RESUME_HELD, resumeChecked, resumeTarget } from "./card-answers.js";
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
@@ -284,8 +284,10 @@ export interface Card {
   /** When the session that asked was handed the answer; null until then, and on a plan's card, whose answer is its build. */
   answerHandedAt: Date | null;
   answeredByGithubId: number | null;
-  /** The resume start an answer made after its asker stopped (#6887 step 2b), the account it went to, and the session that took it (get_start). */
+  /** The resume start an answer made after its asker stopped (#6887 step 2b), the account it went to, and the session that took it (get_start); null when none holds the card (card-answers.ts `RESUME_HELD`). */
   resumed: { start: number; account: string; session: string | null } | null;
+  /** A resume for it waits in the start queue (no slot, or no account on the current prompt yet). */
+  resumeWaiting: boolean;
   /**
    * On an open `ask` card in `open()`'s list: what an answer does now. `hands`: the asker is still calling and takes it on
    * its next check_in; `starts`: the asker stopped, so an answer starts an agent that carries on; `chat`: no console
@@ -333,8 +335,12 @@ interface Answered {
 }
 
 export interface Cards {
-  /** The cards waiting for an answer, newest first; for `person`, only the ones they may answer. */
-  open(limit?: number, person?: Pick<Answerer, "githubId" | "owner">): Promise<Card[]>;
+  /**
+   * The cards waiting for an answer, newest first; for `person`, only the ones they may answer. `answers`: also work out
+   * what an answer to each `ask` card does now (`onAnswer`), for the Inbox; it reads each asker's sessions, so only the
+   * page that draws it asks.
+   */
+  open(limit?: number, person?: Pick<Answerer, "githubId" | "owner">, options?: { answers?: boolean }): Promise<Card[]>;
   /** The cards answered lately, newest answer first, and how many there are in all. */
   answered(limit?: number): Promise<{ total: number; cards: Card[] }>;
   get(id: number): Promise<Card | null>;
@@ -428,13 +434,16 @@ interface CardRecord {
   resume_start: string | number | null;
   resume_account: string | null;
   resume_session: string | null;
+  resume_held: boolean | null;
+  resume_waiting: boolean | null;
 }
 
 const CARD_SELECT =
   "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
-  "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session " +
+  "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
+  `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting ` +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
   "left join console.agent_starts rs on rs.id = c.returned_start left join console.agent_starts ms on ms.id = c.resume_start " +
   // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
@@ -472,11 +481,12 @@ const toCard = (row: CardRecord): Card => ({
   askedFrom: row.asked_from ?? null,
   answerHandedAt: row.answer_handed_at ? new Date(row.answer_handed_at) : null,
   answeredByGithubId: row.answered_by_github_id === null || row.answered_by_github_id === undefined ? null : Number(row.answered_by_github_id),
-  resumed: row.resume_start === null || row.resume_start === undefined ? null : { start: Number(row.resume_start), account: row.resume_account ?? "", session: row.resume_session ?? null },
+  resumed: row.resume_start === null || row.resume_start === undefined || row.resume_held !== true ? null : { start: Number(row.resume_start), account: row.resume_account ?? "", session: row.resume_session ?? null },
+  resumeWaiting: row.resume_waiting === true,
 });
 
-/** The index of a card's recommended option. */
-const recommendedOf = (card: Pick<Card, "options">) => card.options.findIndex((option) => option.recommended);
+/** The index of a card's recommended option, counted from 0. */
+export const recommendedOf = (card: Pick<Card, "options">) => card.options.findIndex((option) => option.recommended);
 
 export function createCards({ db, queue, now = () => new Date(), log = () => {} }: { db: Db; queue: Pick<Queue, "add">; now?: () => Date; log?: (line: string) => void }): Cards {
   const get = async (id: number): Promise<Card | null> => {
@@ -490,7 +500,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
 
   async function resume(id: number, by?: Pick<Answerer, "githubId" | "login">): Promise<Resumed> {
     const card = await get(id);
-    if (!card || card.planId !== null || card.state !== "answered" || card.answerHandedAt !== null || card.resumed !== null) return { state: "none", why: "nothing" };
+    if (!card || card.planId !== null || card.state !== "answered" || card.answerHandedAt !== null || card.resumed !== null || card.resumeWaiting) return { state: "none", why: "nothing" };
     // The agent already went on with its recommended option: an answer that agrees with it has nothing to hand over.
     if (card.carryOn && card.answerOption !== null && card.answerOption === recommendedOf(card)) return { state: "none", why: "carried_on" };
     const target = await resumeTarget(db, id, now());
@@ -510,12 +520,12 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
   const theirs = (person?: Pick<Answerer, "githubId" | "owner">) => (person && !person.owner ? { where: " and c.by_github_id = $1", values: [person.githubId] } : { where: "", values: [] });
 
   return {
-    async open(limit = 100, person) {
+    async open(limit = 100, person, options = {}) {
       const { where, values } = theirs(person);
       const { rows } = await db.query<CardRecord>(`${CARD_SELECT}where c.state = 'open'${where} order by c.created_at desc, c.id desc limit $${values.length + 1}`, [...values, limit]);
       const cards = rows.map(toCard);
       // What an answer to an `ask` card would do now: hand it to its asker, or start an agent that carries on (#6887 step 2b).
-      for (const card of cards) if (card.planId === null) card.onAnswer = await onAnswer(card);
+      if (options.answers) for (const card of cards) if (card.planId === null) card.onAnswer = await onAnswer(card);
       return cards;
     },
     async answered(limit = 30) {
@@ -643,8 +653,12 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       const done: Resumed[] = [];
       for (const id of await quietAnswers(db, now())) {
         try {
-          done.push(await resume(id));
+          const resumed = await resume(id);
+          // Nothing started: the next sweep takes the cards it has not looked at first.
+          if (resumed.state === "none") await resumeChecked(db, id, now());
+          done.push(resumed);
         } catch (error) {
+          await resumeChecked(db, id, now()).catch(() => {});
           log(JSON.stringify({ event: "resume_not_started", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
         }
       }

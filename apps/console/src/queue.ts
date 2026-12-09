@@ -20,7 +20,7 @@
  * makes one short session.
  */
 
-import { QUEUED_PULL, SESSION_OF, STOPPED, TIED_BY } from "./session-ties.js";
+import { QUEUED_PULL, SESSION_OF, SILENT_SLOT_HOURS, STOPPED, TIED_BY } from "./session-ties.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
@@ -37,14 +37,12 @@ import { onAnnounce } from "./changes.js";
 import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
-export { SESSION_OF };
+export { SILENT_SLOT_HOURS };
 import { blockersOfNumbers, item as readItem } from "./work.js";
 
 
 export type QueueState = "needs_yes" | "waiting" | "held" | "starting" | "started" | "refused" | "removed";
 
-/** A start that has run this long with no call from its session no longer holds a slot. One constant, so it can move. */
-export const SILENT_SLOT_HOURS = 2;
 /** A row left as starting this long is one the console did not live to finish starting: it goes back in line. */
 const STARTING_SECONDS = 120;
 /** A start older than this holds no slot, whatever its session says: the running count reads no further back. */
@@ -473,8 +471,6 @@ export function createQueue({
           [one.start, now()],
         );
         if (!freed[0]) return null;
-        // A resume's card is free again for the row that takes its place (starts.ts claims it once per start).
-        if (one.kind === "resume") await tx.query("update console.agent_cards set resume_start = null where resume_start = $1", [one.start]);
         if (one.kind === "build") {
           // Its plan waits again, unless a newer plan was posted since: then that one is the plan to say yes to, and nothing goes back.
           const { rows: plans } = await tx.query(
