@@ -252,7 +252,7 @@ function createWindow(options: { hidden?: boolean } = {}): BrowserWindow {
     // -3 is ERR_ABORTED: a navigation the page or we cancelled, not a failure.
     if (!isMainFrame || code === -3 || url.startsWith("data:")) return;
     view.webContents
-      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(retryUrl(url, appOrigin), variant.appName))}`)
+      .loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(offlinePageHtml(retryUrl(url, appOrigin, code), variant.appName))}`)
       .catch(ignoreLoadFailure);
   });
 
