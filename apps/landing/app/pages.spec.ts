@@ -26,7 +26,7 @@ import EventsPage, { metadata as eventsMetadata } from "./events/page";
 import FerpaPage, { metadata as ferpaMetadata } from "./ferpa/page";
 import JoinedPage, { metadata as joinedMetadata } from "./joined/page";
 import MinutesPage, { metadata as minutesMetadata } from "./minutes/page";
-import NotFound from "./not-found";
+import NotFound, { metadata as notFoundMetadata } from "./not-found";
 import Home from "./page";
 import PrivacyPage, { metadata as privacyMetadata } from "./privacy/page";
 import sitemap from "./sitemap";
@@ -78,7 +78,7 @@ const PAGES: [string, string, Metadata | null][] = [
   ["/privacy", render(PrivacyPage), privacyMetadata],
   ["/ferpa", render(FerpaPage), ferpaMetadata],
   ["/support", render(SupportPage), supportMetadata],
-  ["(not found)", render(NotFound), null],
+  ["(not found)", render(NotFound), notFoundMetadata],
 ];
 
 /**

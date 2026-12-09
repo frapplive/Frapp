@@ -1,6 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteShell } from "../components/site/site-shell";
 import { ROUTES } from "../lib/site";
+
+export const metadata: Metadata = {
+  title: "Page not found · Frapp",
+  robots: { index: false, follow: false },
+};
 
 /** A link to a page the site does not have. */
 export default function NotFound() {

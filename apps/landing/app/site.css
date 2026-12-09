@@ -907,11 +907,6 @@ button {
   font-weight: 600;
   white-space: nowrap;
 }
-.tg.ok {
-  border-color: rgba(75, 194, 98, 0.4);
-  background: var(--color-ok-wash);
-  color: var(--color-ok);
-}
 .sf {
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02) 42%),
@@ -3104,12 +3099,15 @@ h2.d.big {
   .feature-hero {
     padding: 120px 16px 0;
   }
+  /* One row down to a 360px phone: the six names share the width. */
   .feat {
-    gap: 6px 18px;
+    gap: 6px 12px;
     flex-wrap: wrap;
+    justify-content: space-between;
+    max-width: 440px;
   }
   .feat a {
-    font-size: 15px;
+    font-size: clamp(13px, 3.6vw, 15px);
   }
   .feature-hero h1 {
     font-size: 44px;
@@ -3177,7 +3175,7 @@ h2.d.big {
 }
 .cr2 {
   display: grid;
-  grid-template-columns: 1.5fr 1.3fr 0.7fr 1fr 150px;
+  grid-template-columns: 1.5fr 1.3fr 0.7fr 1fr;
   align-items: center;
   gap: 20px;
   padding: 24px 4px;
@@ -3194,9 +3192,6 @@ h2.d.big {
 .cr2 .cd {
   font-size: 16px;
   color: rgba(255, 255, 255, 0.7);
-}
-.cr2 .ct {
-  text-align: right;
 }
 .cr2.hd2 {
   padding: 14px 4px;
@@ -3589,13 +3584,15 @@ tbody .tr:first-child {
 }
 .bc.move {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The headline keeps one line; the channels take what is left. */
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 40px;
   align-items: center;
   padding: 40px 44px;
 }
 .bc.move h2 {
   font-size: 48px;
+  white-space: nowrap;
 }
 .bc.move p {
   font-size: 17.5px;
@@ -3660,8 +3657,8 @@ tbody .tr:first-child {
     display: none;
   }
   .cr2 {
-    grid-template-columns: 1fr auto;
-    gap: 4px 12px;
+    grid-template-columns: 1fr;
+    gap: 4px;
     padding: 18px 0;
   }
   .cr2 .cn {
@@ -3675,10 +3672,6 @@ tbody .tr:first-child {
   .cr2 .cd {
     grid-column: 1;
     font-size: 14.5px;
-  }
-  .cr2 .ct {
-    grid-column: 2;
-    grid-row: 1;
   }
   .yours {
     flex-direction: column;
@@ -3785,6 +3778,7 @@ tbody .tr:first-child {
   }
   .bc.move h2 {
     font-size: 32px;
+    white-space: normal;
   }
   .chans {
     justify-content: flex-start;

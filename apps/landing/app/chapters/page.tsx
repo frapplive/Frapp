@@ -22,7 +22,6 @@ const CHAPTERS = [
     school: "Rensselaer Polytechnic Institute",
     members: 13,
     since: "2026",
-    first: true,
   },
 ];
 
@@ -44,11 +43,10 @@ export default function ChaptersPage() {
           <Glow style={{ width: 560, height: 560, left: 420, bottom: -380, background: "#8f4e3d", opacity: 0.6 }} />
           <Glow style={{ width: 640, height: 640, right: -220, top: -220, background: "#23636e", opacity: 0.85 }} />
           <div className="pop-text">
-            <span className="tg ok">The first chapter on Frapp</span>
             <h2 className="d">Where Frapp started.</h2>
             <p>
-              Our own chapter at Rensselaer Polytechnic Institute, in a former church in Troy, New York. It
-              runs on Frapp every day, and every new version goes through it first.
+              Our own chapter at Rensselaer Polytechnic Institute, in Troy, New York. It runs on Frapp
+              every day.
             </p>
           </div>
         </div>
@@ -60,7 +58,6 @@ export default function ChaptersPage() {
           <span>School</span>
           <span>Members</span>
           <span>On Frapp since</span>
-          <span />
         </div>
         <ul className="cr2-list">
           {CHAPTERS.map((c) => (
@@ -75,7 +72,6 @@ export default function ChaptersPage() {
                 <span className="only-narrow">On Frapp since </span>
                 {c.since}
               </span>
-              <span className="ct">{c.first ? <span className="tg ok">The first</span> : null}</span>
             </li>
           ))}
         </ul>
@@ -86,7 +82,6 @@ export default function ChaptersPage() {
       </section>
 
       <section className="wrap chapters-early" aria-labelledby="early-title">
-        <div className="lab">Early chapters</div>
         <h2 className="d" id="early-title">
           Get in early. Bring a chapter with you.
         </h2>
@@ -104,7 +99,7 @@ export default function ChaptersPage() {
               <div className="li">
                 <div>
                   <div className="h">New features first</div>
-                  <div className="s">Founding chapters see what we build before anyone else.</div>
+                  <div className="s">Founding chapters get new features before other chapters.</div>
                 </div>
               </div>
               <div className="li">

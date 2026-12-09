@@ -5,7 +5,7 @@ import { routeMetadata } from "../../lib/route-metadata";
 
 // A page for people who just joined, not one to find in a search.
 export const metadata: Metadata = routeMetadata({
-  title: "You are on the list · Frapp",
+  title: "Waitlist · Frapp",
   description: "Add your school and chapter, and send Frapp to your exec board.",
   path: "/joined",
   noindex: true,

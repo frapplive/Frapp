@@ -5,7 +5,7 @@ import { routeMetadata } from "../../../lib/route-metadata";
 const page = COMPARE_PAGES.groupme;
 
 export const metadata: Metadata = routeMetadata({
-  title: "Frapp and GroupMe · Frapp",
+  title: "Frapp and GroupMe",
   description: page.lead,
   path: "/compare/groupme",
 });
