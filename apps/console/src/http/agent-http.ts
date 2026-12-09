@@ -16,7 +16,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { done } from "./notice.js";
+import { done, NOTICES } from "./notice.js";
 
 import {
   accountNames,
@@ -58,7 +58,7 @@ import { cookie, parseCookies } from "./cookies.js";
 import { setAccountMarks } from "./marks.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
-import type { Read } from "../../web/routes.js";
+import { GATEWAY_PATH, type GatewayAnswer, type Read } from "../../web/routes.js";
 
 /** Where a person lands once a connection is made. */
 const CONNECTED_PATH = `${CONNECT_PATH}/made`;
@@ -380,8 +380,13 @@ export function createDoor(host: DoorHost) {
         await host.requireCsrf(request, session);
         const id = Number(ending[1]);
         // A connection is ended by the person it acts for. Anyone else's stops when its person leaves the allowlist.
-        if (await endConnection(db, id, session.githubId, now())) await audit(db, "agent_connection_ended", session, { connection: id });
-        host.redirect(response, done("/settings/gateway", "connection_ended"));
+        const ended = await endConnection(db, id, session.githubId, now());
+        if (ended) await audit(db, "agent_connection_ended", session, { connection: id });
+        // The gateway's React page (#7403) asks in JSON and is told in place; a form without it lands on the gateway with the line.
+        if ((request.headers.accept ?? "").includes("application/json")) {
+          // Accepted, with where it is: the same press received again is told it was done (once.ts), not run a second time.
+          json(response, 202, { notice: ended ? NOTICES.connection_ended.done : NOTICES.connection_ended.again } satisfies GatewayAnswer, { Location: GATEWAY_PATH });
+        } else host.redirect(response, done(GATEWAY_PATH, "connection_ended"));
         return true;
       }
       if (path === CONNECTED_PATH && !posting) {

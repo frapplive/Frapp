@@ -51,3 +51,15 @@ export function postForm(path: string, fields: Record<string, string> = {}): Pro
     body: new URLSearchParams({ ...fields, csrf: csrf(), once: newOnce() }).toString(),
   });
 }
+
+/** The session ends on the server, then the browser goes to sign in. False when the server did not end it: the person is still signed in and is told so. The sidebar's menu and Settings both sign out with it. */
+export async function signOut(): Promise<boolean> {
+  try {
+    // The answer to a sign-out is a redirect to the sign-in page, which `fetch` follows.
+    if (!(await postForm("/auth/logout")).ok) return false;
+  } catch {
+    return false;
+  }
+  leave.to("/");
+  return true;
+}

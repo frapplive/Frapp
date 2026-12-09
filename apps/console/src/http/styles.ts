@@ -1,5 +1,4 @@
 import { CHART_STYLES } from "./charts.js";
-import { USAGE_STYLES } from "./usage-pages.js";
 import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
 
 /**
@@ -433,4 +432,4 @@ form.fg .lb{margin-bottom:0}
 }
 `;
 
-export const STYLES = BASE + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";

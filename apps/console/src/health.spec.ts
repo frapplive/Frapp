@@ -37,7 +37,7 @@ describe("Health › Agents", () => {
     const accounts = [account(PAUL, "Max", { ready: false }), account(SHAWN, "Max", { ready: false })];
     const forPaul = agentsData(accounts, [], NONE, NOON, PAUL).accounts;
     expect(forPaul.map((row) => [row.person, row.setup?.href ?? null])).toEqual([
-      ["paul", "/settings/accounts/setup?label=Max"],
+      ["paul", "/settings/accounts?setup=Max"],
       ["shawn", null],
     ]);
     // Everyone still reads every account's state and why.

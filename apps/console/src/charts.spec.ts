@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { barsInline, dayWord, niceTop } from "./http/charts.js";
+import { dayWord, daysFact, niceTop } from "./http/charts.js";
 
 /**
  * The server pages' chart kit (#6949): each kind drawn from fixed rows, and the rules it
@@ -15,9 +15,8 @@ describe("the chart kit", () => {
     expect([0, 1, 3, 7, 12, 40, 51, 999].map(niceTop)).toEqual([1, 1, 5, 10, 20, 50, 100, 1000]);
   });
 
-  it("draws a row's small bars", () => {
-    const inline = barsInline(days([0, 2]), { word: "tool calls", className: "ubar" });
-    expect(inline).toContain('aria-label="2 tool calls over 2 days; most on Dec 2 (2)"');
-    expect(inline).toContain('<tr><th scope="row">Dec 2</th><td>2</td></tr>');
+  it("says a row's small bars in one sentence (an account's tool calls on Starting agents)", () => {
+    expect(daysFact(days([0, 2]), "tool calls")).toBe("2 tool calls over 2 days; most on Dec 2 (2)");
+    expect(daysFact(days([0, 0]), "tool calls")).toBe("No tool calls over 2 days");
   });
 });

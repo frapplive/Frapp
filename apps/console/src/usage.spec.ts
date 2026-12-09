@@ -7,11 +7,11 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { createStarts, NotStarted, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue } from "./testing/fake-github.js";
-import { csrfOf, OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
+import { OWNER, type Running, start, STRANGER, testDatabase, textOf } from "./testing/harness.js";
+import type { AccountsData } from "../web/routes.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
-import { limitControl, limitLine } from "./http/usage-pages.js";
-import type { Session } from "./sessions.js";
+import { accountsData, limitLine } from "./http/accounts-data.js";
 import { accountUsage, clearLimit, dayStarts, markLimit, resetTime, usageKey } from "./usage.js";
 
 /**
@@ -234,16 +234,18 @@ describe("an account at its usage limit", () => {
   });
 
   it("shows a limit with no reset time for five hours, then as last hit", async () => {
-    const { db } = await desk();
+    const { db, starts } = await desk();
     const accountA = { githubId: OWNER.id, label: "Account A" };
     await markLimit(db, accountA, { until: null, by: "Account A", byAgent: true }, NOON);
     const usage = (await accountUsage(db, NOON)).get(usageKey(accountA));
     if (!usage) throw new Error("no usage");
     expect(limitLine(usage, new Date(NOON.getTime() + 3_600_000))).toBe("Hit its usage limit 1h ago, reset time not known · reported by Account A");
     expect(limitLine(usage, new Date(NOON.getTime() + 6 * 3_600_000))).toMatch(/^Last hit its usage limit/);
-    const viewer = { csrfToken: "token" } as Session;
-    expect(limitControl(viewer, "Account A", usage, new Date(NOON.getTime() + 3_600_000))).toContain('action="/settings/accounts/limit/clear"');
-    expect(limitControl(viewer, "Account A", usage, new Date(NOON.getTime() + 6 * 3_600_000))).toContain('action="/settings/accounts/limit"');
+    // Its own person is offered "Its limit has lifted" while it was said lately, then the control that marks it again.
+    const mine = (await starts.accounts()).filter((one) => one.label === "Account A");
+    const presses = (at: Date) => accountsData({ accounts: mine, starts: [], lastTests: new Map(), canStore: true, gaps: [], reach: [], usage: new Map([[usageKey(accountA), usage]]), reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, now: at }).accounts[0]?.presses;
+    expect(presses(new Date(NOON.getTime() + 3_600_000))).toContain("clear_limit");
+    expect(presses(new Date(NOON.getTime() + 6 * 3_600_000))).toContain("mark_limit");
     // Its person can say it lifted, and a second press changes nothing.
     expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(true);
     expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(false);
@@ -292,31 +294,38 @@ describe("the usage on the pages", () => {
       return { status: response.status, html, text: textOf(html) };
     };
 
-    // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is here and on Metrics.
-    const before = await read("/settings/accounts");
-    expect(before.text).toContain("Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
-    expect(before.html).toContain('aria-label="3 tool calls over 7 days; most on Dec 4 (2)"');
+    // The Agents page shows what each agent is doing, not the accounts (#7402): their usage is on Starting agents and Metrics.
+    const accounts = async () => ((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts;
+    const lines = (rows: AccountsData["accounts"], label: string) => rows.find((row) => row.label === label)?.lines.map((line) => line.text).join(" ") ?? "";
+    const before = await accounts();
+    expect(lines(before, "Account A")).toContain("Today 1 start · 1 session · 2 calls · 1.5 h 7 days 1 start · 2 sessions · 3 calls · 1.5 h");
+    expect(before.find((row) => row.label === "Account A")?.daysWords).toBe("3 tool calls over 7 days; most on Dec 4 (2)");
     // The mark is on the person's own row only.
-    expect(before.html.match(/action="\/settings\/accounts\/limit"/g)).toHaveLength(1);
-    const csrf = csrfOf(before.html);
+    expect(before.map((row) => [row.label, row.presses.includes("mark_limit")])).toEqual([
+      ["Account A", true],
+      ["Account B", false],
+    ]);
+    const csrf = await browser.csrf();
 
     // Someone else's account is refused, and nothing is written.
     const refused = await browser.post("/settings/accounts/limit", { csrf, label: "Account B", hours: "5" });
     expect(refused.status).toBe(403);
     expect(textOf(await refused.text())).toContain("That is not one of your connected Claude accounts.");
-    expect(await browser.post("/settings/accounts/limit", { csrf, label: "Account A", hours: "4" }).then((response) => response.status)).toBe(400);
+    expect(await browser.post("/settings/accounts/limit", { csrf, label: "Account A", hours: "4" }).then((response) => response.status)).toBe(422);
     expect((await db.query("select 1 from console.account_limits")).rows).toEqual([]);
 
     expect((await browser.post("/settings/accounts/limit", { csrf, label: "Account A", hours: "5" })).status).toBe(303);
-    const marked = await read("/settings/accounts");
-    expect(marked.text).toContain("At its usage limit until Dec 4, 17:00 · marked by octo-owner just now");
-    expect(marked.html).toContain('action="/settings/accounts/limit/clear"');
+    const marked = await accounts();
+    expect(lines(marked, "Account A")).toContain("At its usage limit until Dec 4, 17:00 · marked by octo-owner just now");
+    expect(marked.find((row) => row.label === "Account A")?.presses).toContain("clear_limit");
     clock = new Date(NOON.getTime() + 60_000);
 
-    expect((await browser.post("/settings/accounts/limit/clear", { csrf, label: "Account A" })).status).toBe(303);
-    const cleared = await read("/settings/accounts");
-    expect(cleared.text).toContain("Last hit its usage limit");
-    expect(cleared.html).not.toContain('action="/settings/accounts/limit/clear"');
+    // Asked in JSON, as the React page asks, the answer says what came of it.
+    const lifted = await browser.post("/settings/accounts/limit/clear", { csrf, label: "Account A", once: "clear-limit-once-1" }, { Origin: running.origin, Accept: "application/json" });
+    expect([lifted.status, await lifted.json()]).toEqual([202, { href: "/settings/accounts", notice: "Limit cleared" }]);
+    const cleared = await accounts();
+    expect(lines(cleared, "Account A")).toContain("Last hit its usage limit");
+    expect(cleared.find((row) => row.label === "Account A")?.presses).not.toContain("clear_limit");
 
     // On an issue's page, an account at its limit is offered but cannot be pressed.
     await createStarts({ db, fire: () => Promise.resolve({ ok: false, reason: "http_500" }), key: () => KEY, now: () => clock }).setAddress({ githubId: OWNER.id, login: OWNER.login }, "Account A", URL_A, TOKEN_A);

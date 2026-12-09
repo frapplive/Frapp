@@ -11,7 +11,7 @@
  * message with its next call.
  */
 
-import type { Call } from "../call-log.js";
+import { OUTCOME_SYMBOL, OUTCOME_WORD, type Call } from "../call-log.js";
 import type { Card } from "../cards.js";
 import type { Person } from "../home.js";
 import { rowsOf, TEXT_MOST, workTitle, type AgentRow, type Message, type Note, type NoteKind, type WorkingAgent } from "../agent-talk.js";
@@ -19,7 +19,6 @@ import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { AnyKind } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
 import { agentHref, INBOX_PATH, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
-import { OUTCOME_SYMBOL, OUTCOME_WORD } from "./call-pages.js";
 import { inboxCard } from "./inbox-data.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";

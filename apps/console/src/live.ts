@@ -35,13 +35,12 @@ export interface Live {
   /**
    * Makes a response a stream of a topic's events, until the browser leaves
    * or the stream's time is up. `render` turns what is published into this
-   * page's events; `first` is what the page missed while away, read after the
-   * page is listening and sent ahead of anything published meanwhile (which
-   * may then repeat one of them: events carry ids for that).
+   * page's events. Nothing is replayed after a drop: a page that comes back
+   * reads again (web/live.ts).
    * False when the console has as many streams open as it holds: nothing was
    * sent, and the caller answers instead.
    */
-  stream<T>(request: IncomingMessage, response: ServerResponse, options: { topic: string; headers: Record<string, string>; render: Render<T>; first?: () => Promise<readonly LiveEvent[]> }): boolean;
+  stream<T>(request: IncomingMessage, response: ServerResponse, options: { topic: string; headers: Record<string, string>; render: Render<T> }): boolean;
   /** How many streams are open. */
   open(): number;
   /** Ends every stream, for a server that is stopping. */
@@ -81,19 +80,16 @@ export function createLive({ log = () => {} }: { log?: (line: string) => void } 
         }
       }
     },
-    stream(request, response, { topic, headers, render, first }) {
+    stream(request, response, { topic, headers, render }) {
       if (count >= STREAMS_MOST) return false;
       const listeners = topics.get(topic) ?? new Set();
       topics.set(topic, listeners);
       let ended = false;
-      // What is published while `first` is being read waits here, in order.
-      let held: string[] | null = first ? [] : null;
       const listener = {
         response,
         render: render as Render<never>,
         send(text: string) {
-          if (held) held.push(text);
-          else response.write(text);
+          response.write(text);
         },
         end() {
           if (ended) return;
@@ -116,18 +112,6 @@ export function createLive({ log = () => {} }: { log?: (line: string) => void } 
       response.on("error", listener.end);
       response.writeHead(200, { ...headers, "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", "X-Accel-Buffering": "no" });
       response.write(`retry: ${RETRY_MS}\n\n`);
-      if (first)
-        first().then(
-          (events) => {
-            const waiting = held ?? [];
-            held = null;
-            if (!ended) response.write(events.map(frame).join("") + waiting.join(""));
-          },
-          (error: unknown) => {
-            log(JSON.stringify({ event: "live_failed", topic, reason: (error as Error).message }));
-            listener.end();
-          },
-        );
       return true;
     },
     open: () => count,

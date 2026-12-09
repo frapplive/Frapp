@@ -33,6 +33,9 @@ const SWEEP_TURNS = 4;
 
 export type Outcome = "ok" | "refused" | "invalid" | "failed";
 export const OUTCOMES: readonly Outcome[] = ["ok", "refused", "invalid", "failed"];
+/** Each outcome in words, and the symbol it is drawn with: the gateway's (src/http/gateway-data.ts) and an agent's calls (src/http/agents-data.ts). */
+export const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
+export const OUTCOME_SYMBOL: Record<Outcome, "ok" | "bad" | "wt"> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
 
 /** The reasons a client's handshake gives by design: its first request has no token, it asks for a stream, it probes for a method. */
 const EXPECTED_REASONS: ReadonlySet<string> = new Set(["no_token", "not_post", "unknown_method"]);

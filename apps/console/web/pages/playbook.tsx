@@ -3,6 +3,7 @@ import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type Re
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
 import { postForm } from "../api.js";
+import { isOutside, useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chip } from "../kit/chip.js";
 import { Failed } from "../kit/failed.js";
@@ -53,19 +54,6 @@ function useSaid(path: string): string | null {
     if (carried) void navigate(`${location.pathname}${location.search}`, { replace: true, state: isOutside(location) ? { outside: true } : null });
   }, [carried, location, navigate]);
   return words;
-}
-
-/**
- * True when the page has nothing of the app's before it: opened from outside (a link, a new tab), or put in the place of
- * a page that was (`state.outside`), since a replaced page gets a key of its own.
- */
-const isOutside = (location: { key: string; state: unknown }) => location.key === "default" || Boolean((location.state as { outside?: boolean } | null)?.outside);
-
-/** Back: where the person came from inside the app, or `home` in the page's place when they opened it from outside. */
-function useBack(home: string) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return () => void (isOutside(location) ? navigate(home, { replace: true, state: { outside: true } }) : navigate(-1));
 }
 
 /** A JSON write's answer, or the words for none. */

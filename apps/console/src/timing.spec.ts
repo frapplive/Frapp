@@ -533,7 +533,8 @@ describe("what #6947 changed", () => {
       keptMs: 60_000,
       live,
     });
-    const queries = async () => timingOf(await browser.get("/settings")).queries;
+    // The sidebar's own read (/shell.json), which every page's sidebar is, React's and the server's alike, kept by one rule.
+    const queries = async () => timingOf(await browser.get("/shell.json")).queries;
     // The first load warms what is kept a while besides; a change then drops the sidebar for the load measured.
     await queries();
     announce(live, ["agents"]);
@@ -543,8 +544,10 @@ describe("what #6947 changed", () => {
     // A change to anything the sidebar shows drops it, so the page that fetches itself again shows it.
     announce(live, ["agents"]);
     expect(await queries()).toBe(first);
-    // A change it does not show keeps it.
+    // A change it does not show keeps it: the playbook's, and the call log's, which is announced as often as once a second (#7403).
     announce(live, ["playbook"]);
+    expect(await queries()).toBe(kept);
+    announce(live, ["calls"]);
     expect(await queries()).toBe(kept);
   });
 

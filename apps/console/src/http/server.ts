@@ -34,16 +34,16 @@ import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
+import { CARDS_PATH, messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
+import { settingsData } from "./settings-data.js";
 import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
 import { pullsData } from "./pulls-data.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
-import { healthFrame } from "./health-pages.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
@@ -80,11 +80,11 @@ import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsData, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import { createConnections, type KeySource, type Provider, type SentrySource } from "../connections.js";
-import { connectAction, connectionLines } from "./connect-pages.js";
+import { connectAction, connectionLines } from "./connect-data.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
-import { again, done, refusedFor, noticeOf } from "./notice.js";
+import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -225,8 +225,8 @@ const COMMENT_ROWS = 100;
 const COMMENTS_FRESH_MS = 60_000;
 /** The longest an item's page waits for its comments when none are kept, before it says they are loading. */
 const COMMENTS_WAIT_MS = 600;
-/** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's or Health's drops it. */
-const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health");
+/** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's, Health's or the call log's drops it. */
+const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health" && area !== "calls");
 /**
  * The sidebar is kept a few seconds at most, as before #7177: an agent's running symbol lapses with the clock alone
  * (pages.ts `SidebarAgent.until`), and the page that draws itself again at that moment must not get the old one back.
@@ -377,7 +377,7 @@ export function createApp(options: AppOptions) {
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
   /** An answer in JSON: a React page's read, or its write. */
-  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => send(response, status, JSON.stringify(body), headers, "application/json");
   /**
    * A React page's read (web/routes.ts): kept until a fact it shows is announced as changed (`read.facts`), with an ETag
    * that names the one answer kept. A browser that sends it back while that answer still stands is told 304 before
@@ -781,7 +781,10 @@ export function createApp(options: AppOptions) {
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
     if (WORK_PATH.test(path)) return work(response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
-    if (path === "/settings") return showSettings(response, session);
+    if (path === SETTINGS_READ.url) {
+      // The session's own end, and whether the reader is the owner, are in it: kept per session.
+      return keptJson(request, response, SETTINGS_READ, `${found.session.githubId}:${found.session.expiresAt.getTime()}`, () => settingsRead(found.session));
+    }
     throw new HttpError(404, "There is no such page.");
   }
 
@@ -875,50 +878,48 @@ export function createApp(options: AppOptions) {
     return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now: now() });
   }
 
-  /** Settings: the session, who can sign in, starting agents, the stuck rule and the start queue. */
-  async function settingsData(owner: boolean): Promise<SettingsData> {
-    const [connected, startable, settings, atOnce] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db)]);
-    return { connections: connected.length, startable, stalls: { settings, owner, atATime: atOnce } };
+  /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule and the start queue. */
+  async function settingsRead(session: Session): Promise<SettingsData> {
+    const [connected, startable, stalls, atOnce] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db)]);
+    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, owner: personFor(config, session).owner });
   }
 
-  async function showSettings(response: ServerResponse, session: Viewer) {
-    return send(response, 200, settingsPage(session, config, await settingsData(personFor(config, session).owner)));
-  }
-
-  /** Settings drawn again with what was stored, and the reason a save was refused in the notice line. */
-  async function settingsRefused(response: ServerResponse, session: Viewer, owner: boolean, error: NotValid | NotAllowed) {
-    return send(response, error instanceof NotAllowed ? 403 : 400, settingsPage(refusedFor(session, error.message), config, await settingsData(owner)));
-  }
-
-  /** The owner sets the stuck rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
-  async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+  /**
+   * One of Settings' two saves, which only the owner makes (settings.ts). The React page asks in JSON and is told in
+   * place; a form sent without it lands on Settings with its line, or is told why on a page of its own.
+   */
+  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<void>) {
     const form = await requireCsrf(request, session);
-    const person = personFor(config, session);
+    const by = { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner };
+    const back = `${SETTINGS_PATH}#${anchor}`;
     try {
+      await save(form, by);
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      const status = error instanceof NotAllowed ? 403 : 422;
+      if (wantsJson(request)) return json(response, status, { problem: error.message } satisfies SettingsAnswer);
+      throw new HttpError(status, error.message);
+    }
+    // Accepted, with where it is: the same form received again is told it was done (once.ts), not run a second time.
+    if (wantsJson(request)) return json(response, 202, { notice: NOTICES.settings_saved.done } satisfies SettingsAnswer, { Location: back });
+    return redirect(response, done(back, "settings_saved"));
+  }
+
+  /** The owner sets the stuck rule's two times (settings.ts). */
+  const saveStallSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "stalls", async (form, by) => {
       const flagHours = parseHours(form.get("flag_hours") ?? "", "The flag time");
       const releaseHours = parseHours(form.get("release_hours") ?? "", "The release time");
-      await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
-    } catch (error) {
-      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      return settingsRefused(response, session, person.owner, error);
-    }
-    return redirect(response, done("/settings#stalls", "settings_saved"));
-  }
+      await setStallHours(db, by, { flagHours, releaseHours }, now());
+    });
 
-  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts); a refusal comes back on Settings. */
-  async function saveQueueSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
-    const form = await requireCsrf(request, session);
-    const person = personFor(config, session);
-    try {
-      await setAtATime(db, { githubId: session.githubId, login: session.login, owner: person.owner }, parseAtATime(form.get("at_a_time") ?? ""), now());
-    } catch (error) {
-      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      return settingsRefused(response, session, person.owner, error);
-    }
-    // More room may let rows in line start now.
-    queue.nudge();
-    return redirect(response, done("/settings#queue", "settings_saved"));
-  }
+  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts). */
+  const saveQueueSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "queue", async (form, by) => {
+      await setAtATime(db, by, parseAtATime(form.get("at_a_time") ?? ""), now());
+      // More room may let rows in line start now.
+      queue.nudge();
+    });
 
   /**
    * An item's comments, which the copy does not hold: read through the App
@@ -1208,8 +1209,9 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     changed: (provider) => options.connectionsChanged?.(provider),
-    // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
-    showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
+    send,
+    json,
+    wantsJson,
   });
 
   const claudeSignIn = createClaudeSignInRoutes({

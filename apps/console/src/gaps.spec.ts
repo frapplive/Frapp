@@ -13,7 +13,7 @@ import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Browser, type Running } from "./testing/harness.js";
-import type { InboxData } from "../web/routes.js";
+import type { AccountsData, InboxData } from "../web/routes.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -240,7 +240,7 @@ describe("the connector list", () => {
     const left = await openGaps(db);
     expect(left.map((gap) => gap.kind)).toEqual(["host"]);
 
-    const page = textOf(await (await (await signedIn()).get("/settings/accounts")).text());
+    const page = await (await (await signedIn()).get("/settings/accounts.json")).text();
     expect(page).toContain("Can reach: Sentry, Supabase");
     expect(page).not.toContain(KEY);
     expect(page).toContain("Cannot reach sentry · host");
@@ -375,7 +375,7 @@ describe("start warnings", () => {
     // The account is linked to its row in Settings, which carries that id.
     const anchor = /href="\/settings\/accounts#(account-[^"]+)">Account A<\/a>/.exec(warned)?.[1];
     expect(anchor).toBe(`account-${OWNER.id}-Account-A`);
-    expect(await (await browser.get("/settings/accounts")).text()).toContain(`id="${anchor}"`);
+    expect(((await (await browser.get("/settings/accounts.json")).json()) as AccountsData).accounts.map((row) => row.anchor)).toContain(anchor);
     // An issue whose words name no connector it lacks says nothing.
     expect(textOf(await (await browser.get("/issues/12")).text())).not.toContain("Needs the Sentry");
   });

@@ -1,14 +1,15 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation } from "react-router";
 
-import { getJson, postForm } from "../api.js";
+import { postForm } from "../api.js";
 import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
+import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, HEALTH_READ, HEALTH_TABS, QUEUE_PATH, UPTIME_READ, type AgentsData, type HealthData, type HealthLine, type UptimeData } from "../routes.js";
@@ -28,7 +29,12 @@ export function useTitle(tab: string) {
   }, [tab]);
 }
 
-export const Header = () => <PageHeader title="Health" tabs={HEALTH_TABS} />;
+/** Health's tab row. The key dialogs open over Overview (#7405), whose tab stays marked under them. */
+export const Header = () => {
+  const { pathname } = useLocation();
+  const over = pathname.startsWith(`${HEALTH_PATH}/connect`) || pathname.startsWith(`${HEALTH_PATH}/disconnect`);
+  return <PageHeader title="Health" tabs={HEALTH_TABS} {...(over ? { current: HEALTH_PATH } : {})} />;
+};
 
 /** A spend against its cap, drawn as a bar under the words: every length an attribute, so no style is written into the page. */
 function Meter({ meter }: { meter: NonNullable<HealthLine["meter"]> }) {
@@ -99,17 +105,8 @@ export function HealthPage() {
   const { data, isError } = useQuery(queryOf<HealthData>(HEALTH_READ));
   const [pressing, setPressing] = useState<number | null>(null);
   const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
-  // How a server write that landed here ended (Disconnect, notice.ts): read once from the address, then taken off it.
-  const [search, setSearch] = useSearchParams();
-  const [notice, setNotice] = useState<{ kind: "ok" | "bad"; words: string } | null>(null);
-  useEffect(() => {
-    if (!search.has("done")) return;
-    const asked = search.toString();
-    setSearch({}, { replace: true });
-    void getJson<{ notice: { kind: "ok" | "bad"; words: string } | null }>(`/notice.json?${asked}`)
-      .then((body) => setNotice(body.notice))
-      .catch(() => null);
-  }, [search, setSearch]);
+  // How a server write that landed here ended (Disconnect, notice.ts).
+  const notice = useLanded();
 
   /** "Investigate" (#7059): the press is the yes to look. The console says what came of it, and the rows are read again. */
   const investigate = async (number: number) => {
