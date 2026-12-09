@@ -1296,3 +1296,17 @@ describe("what an account needs of its person (#6879, `accountNeeds`)", () => {
     }
   });
 });
+
+describe("the steps of every kind (#6887 step 2b)", () => {
+  it("has fixed steps for every kind the database takes, a resume among them", async () => {
+    const db = await testDatabase();
+    try {
+      const { rows } = await db.query<{ check: string }>("select pg_get_constraintdef(oid) as check from pg_constraint where conname = 'agent_starts_kind_check'");
+      const kinds = [...(rows[0]?.check ?? "").matchAll(/'([a-z]+)'/g)].map((match) => match[1]);
+      expect(kinds).toContain("resume");
+      for (const kind of kinds) expect(START_STEPS, kind).toHaveProperty(kind as string);
+    } finally {
+      await db.close();
+    }
+  });
+});

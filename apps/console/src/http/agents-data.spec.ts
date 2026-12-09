@@ -105,6 +105,8 @@ const card = {
   carryOn: false,
   askedFrom: null,
   answerHandedAt: null,
+  answeredByGithubId: null,
+  resumed: null,
 } as Card;
 
 const read = (over: Partial<Parameters<typeof agentData>[0]> = {}) =>

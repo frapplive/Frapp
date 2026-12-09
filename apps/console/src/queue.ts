@@ -20,7 +20,7 @@
  * makes one short session.
  */
 
-import { SESSION_ID } from "./session-key.js";
+import { QUEUED_PULL, SESSION_OF, STOPPED, TIED_BY } from "./session-ties.js";
 import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { fixRefusal, fixTarget } from "./fixes.js";
@@ -37,6 +37,7 @@ import { onAnnounce } from "./changes.js";
 import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
+export { SESSION_OF };
 import { blockersOfNumbers, item as readItem } from "./work.js";
 
 
@@ -169,57 +170,6 @@ export const rowAsker = (row: Pick<QueueRow, "by" | "byAgent">) => (row.byAgent 
 const LINE_ROWS = "('needs_yes', 'waiting', 'held', 'starting')";
 const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
-/**
- * Which sessions a start became (#7196). Three ties, any one is enough.
- * Before, a plan, a build and a fix had the link alone (only an answer and an
- * investigation were recorded at get_start), and it did not hold in
- * production: the console's own answer for start 340 carried a `cse_…` page,
- * while a session checks in with a `…/code/session_…` link, so the start's id
- * is never found in the link and the start kept its slot for two hours.
- *
- * - `get_start`: the session that called get_start for it (starts.ts `steps`
- *   records it for every kind).
- * - `link`: the checked-in link names the start's Claude session, as text, or
- *   by the `session_…` id both carry (session-key.ts `sessionKey`).
- * - `account_and_issue`: a session of the start's account, checked in on the
- *   start's issue, that began after the start was made and before the next
- *   start Anthropic took on that issue in that account. It is the tie for a
- *   session whose MCP session changed after get_start and that checks in
- *   without its link. A session whose link names another Claude session than
- *   the start's page, or than the session that called get_start, is somebody
- *   else's (a person's own chat on the issue), and is not tied. An answer has
- *   no issue, so it is never tied this way.
- */
-const BOUND = "g.id = s.bound_session";
-const KEY = (text: string) => `substring(${text} from '${SESSION_ID}')`;
-/** Both name a Claude session, and not the same one. */
-const OTHER_SESSION = (one: string, other: string) => `(${KEY(one)} is not null and ${KEY(other)} is not null and ${KEY(one)} <> ${KEY(other)})`;
-const LINKED =
-  "(g.session_link is not null and ((s.session_id is not null and strpos(g.session_link, s.session_id) > 0) " +
-  `or ${KEY("g.session_link")} = ${KEY("s.session_url")} or ${KEY("g.session_link")} = ${KEY("s.session_id")}))`;
-const SAME_ACCOUNT_AND_ISSUE =
-  "(s.issue is not null and s.kind <> 'answer' and g.working_on = s.issue and g.started_at >= s.created_at " +
-  "and exists (select 1 from console.agent_connections c where c.id = g.connection_id and c.github_id = s.account_github_id and c.label = s.account_label) " +
-  `and not ${OTHER_SESSION("g.session_link", "coalesce(s.session_url, s.session_id)")} ` +
-  `and not exists (select 1 from console.agent_sessions b where b.id = s.bound_session and ${OTHER_SESSION("g.session_link", "b.session_link")}) ` +
-  // A later start Anthropic turned away made no session, so it ends nothing; one given back for never checking in did make one.
-  "and not exists (select 1 from console.agent_starts n where n.id > s.id and n.issue = s.issue and n.kind <> 'test' and (n.outcome = 'started' or n.given_back_at is not null) " +
-  "and n.account_github_id = s.account_github_id and n.account_label = s.account_label and n.created_at <= g.started_at))";
-/** Every session of start `s`, as `g`, by the ties above: the running count and a plan's journey (journeys.ts) read it. */
-export const SESSION_OF = `(${BOUND} or ${LINKED} or ${SAME_ACCOUNT_AND_ISSUE})`;
-/** Which tie holds for a session, the surest first. */
-const TIED_BY = `case when ${BOUND} then 'get_start' when ${LINKED} then 'link' else 'account_and_issue' end`;
-/** Its branch's open pull request is in GitHub's merge queue: the work is done but for the merge. */
-const QUEUED_PULL =
-  "exists (select 1 from console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and q.state = 'open' and g.branch is not null and d.head_ref = g.branch and d.auto_merge)";
-
-/**
- * A session that has stopped: it checked in done, at its limit, or blocked;
- * or, for any start but a build, waiting for review, which is where a plan's
- * and an investigation's steps end (a build waits for review while it
- * watches its pull request's checks, so it still runs).
- */
-const STOPPED = "(coalesce(g.state, '') in ('done', 'limit_hit', 'blocked') or (s.kind <> 'build' and g.state = 'waiting_for_review'))";
 
 /**
  * A start holds a slot while it is running: Anthropic started it (not a test),
@@ -304,6 +254,8 @@ interface QueueRecord {
   place: string | number | null;
   card: string | number | null;
   requeued_from: string | number | null;
+  resume_card?: string | number | null;
+  resumes_start?: string | number | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
@@ -356,6 +308,7 @@ const askOf = (row: QueueRecord): StartAsk => ({
   by: { githubId: Number(row.by_github_id), login: row.by_login },
   ...(row.by_connection_id !== null ? { agent: { connectionId: Number(row.by_connection_id), label: row.by_label ?? "", session: row.by_session } } : {}),
   ...(row.kind === "chore" ? { job: row.job, mayQueue: row.may_queue === true } : {}),
+  ...(row.kind === "resume" ? { card: num(row.resume_card ?? null), resumesStart: num(row.resumes_start ?? null) } : {}),
 });
 
 export function createQueue({
@@ -520,6 +473,8 @@ export function createQueue({
           [one.start, now()],
         );
         if (!freed[0]) return null;
+        // A resume's card is free again for the row that takes its place (starts.ts claims it once per start).
+        if (one.kind === "resume") await tx.query("update console.agent_cards set resume_start = null where resume_start = $1", [one.start]);
         if (one.kind === "build") {
           // Its plan waits again, unless a newer plan was posted since: then that one is the plan to say yes to, and nothing goes back.
           const { rows: plans } = await tx.query(
@@ -531,8 +486,8 @@ export function createQueue({
         }
         const position = await edge(tx, true);
         const { rows } = await tx.query<{ id: string | number }>(
-          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, position, state, reason, requeued_from, created_at, changed_at) " +
-            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, $2, 'waiting', $3, $4, $5, $5 " +
+          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, position, state, reason, requeued_from, created_at, changed_at) " +
+            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, $2, 'waiting', $3, $4, $5, $5 " +
             "from console.agent_queue where id = $1 returning id",
           [one.row, position, why.slice(0, 400), one.start, now()],
         );
@@ -739,6 +694,7 @@ export function createQueue({
       if (ask.kind === "answer" && (ask.message == null || ask.issue !== null)) throw new NotStarted("An answer is started for one Hub message, and no issue.");
       if (ask.kind !== "answer" && ask.issue === null) throw new NotStarted(`A ${kindWord(ask.kind)} is started for one issue.`);
       if (ask.kind === "chore" && !ask.job) throw new NotStarted("A fix is started for one pull request, with its job.");
+      if (ask.kind === "resume" && (ask.card == null || ask.resumesStart == null)) throw new NotStarted("A resume is started for one answered card, with the start it picks up.");
       let plan: number | null = null;
       if (ask.kind === "build" && ask.issue !== null) {
         // Read in this transaction: the line's lock is held, and a test database has one connection.
@@ -765,9 +721,10 @@ export function createQueue({
         }
       }
       // A second press: the same kind on the same issue (or an answer to the same message) still in line.
+      // A resume is one per card (#6887): two answered cards on one issue each resume.
       const { rows: inLine } = await tx.query<{ id: string | number }>(
-        `select q.id from console.agent_queue q where q.state in ${IN_LINE} and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : "q.issue = $2"} order by q.id limit 1`,
-        [ask.kind, ask.kind === "answer" ? ask.message : ask.issue],
+        `select q.id from console.agent_queue q where q.state in ${IN_LINE} and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : ask.kind === "resume" ? "q.resume_card = $2" : "q.issue = $2"} order by q.id limit 1`,
+        [ask.kind, ask.kind === "answer" ? ask.message : ask.kind === "resume" ? ask.card : ask.issue],
       );
       if (ask.kind === "answer") {
         if (inLine.length) throw new NotStarted("An answer to that message is already waiting in line.");
@@ -787,7 +744,7 @@ export function createQueue({
           `select r.queue_row from (${RUNNING_STARTS}) r where r.kind = $3 and r.issue = $4 and r.queue_row is not null order by r.id desc limit 1`,
           [...runningCutoffs(now()), ask.kind, ask.issue],
         );
-        if (plan === null && holding[0]?.queue_row != null) return { id: Number(holding[0].queue_row), already: true };
+        if (plan === null && ask.kind !== "resume" && holding[0]?.queue_row != null) return { id: Number(holding[0].queue_row), already: true };
         // Asked only to be handed the work under way (fixes.ts, investigations.ts): with none open here, it is refused as before.
         if (ask.onlyIfOpen) throw new NotStarted(ask.onlyIfOpen);
       }
@@ -809,8 +766,8 @@ export function createQueue({
       // and a fix goes first (#7417), since what is stacked on its pull request waits on it.
       const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore");
       const { rows } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18) returning id",
+        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20) returning id",
         [
           ask.kind,
           ask.issue,
@@ -830,6 +787,8 @@ export function createQueue({
           ask.after ?? null,
           position,
           now(),
+          ask.kind === "resume" ? (ask.card ?? null) : null,
+          ask.kind === "resume" ? (ask.resumesStart ?? null) : null,
         ],
       );
       const id = Number(rows[0]?.id);
