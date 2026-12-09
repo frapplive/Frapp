@@ -1,8 +1,8 @@
 /**
  * The Work pages, as drawn on the concept canvas (Work, Pulls and Pull
  * boards): New issue, and the page for one issue or pull request. Issues'
- * list is the Roadmap's All issues tab (#7181), and Pull requests is a React
- * page (#7182). Everything is read from the
+ * list is the Roadmap's All issues tab (#7181), and the open pull requests are
+ * rows of the Work page (#7420). Everything is read from the
  * console's own copy of GitHub, and every row opens inside the console.
  */
 
@@ -29,7 +29,7 @@ import { fixSymbol, fixWords, type FixView } from "../fixes.js";
 import { NEW_ISSUE_PATH, PRIORITY_WORD } from "./issues-data.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
-import { issuesHref, ROADMAP_PATH } from "../../web/routes.js";
+import { issuesHref, ROADMAP_PATH, WORK_PATH } from "../../web/routes.js";
 import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
 
 
@@ -140,7 +140,7 @@ const fixForm = (session: Session, number: number, job: FixJob, back: string) =>
   post(session, `/pulls/${number}/fix`, `<input type="hidden" name="back" value="${escapeHtml(back)}"><button class="btn gh sm" type="submit">${FIX_LABEL[job]}</button>`, " data-once");
 
 /**
- * A press's status in the button's place (#7182): one chip that opens its Queue row or its agent, with the button back
+ * A press's status in the button's place (#7182): one chip that opens its row on Work or its agent, with the button back
  * beside it once the fix has ended. A second press is handed the same status (queue.ts `add`), never a second agent.
  */
 function pressControl(session: Session, number: number, fix: Extract<NonNullable<FixView>, { kind: "pressed" }>, back: string): string {
@@ -505,7 +505,7 @@ export function itemPage(
   said: { draft?: string; agents?: string; notes?: string; stall?: Stall | null; now?: NowLine | null; confirm?: Confirm | null; fixes?: Fixes } = {},
 ): string {
   const acts: ItemActs = { session, write, ...said };
-  const back = item.isPull ? { href: "/pulls", label: "Back to pull requests" } : { href: escapeHtml(issuesHref({})), label: "Back to issues" };
+  const back = item.isPull ? { href: WORK_PATH, label: "Back to Work" } : { href: escapeHtml(issuesHref({})), label: "Back to issues" };
   // Closing is rare, so it lives in the menu and not on the page.
   const ending =
     !write.can || item.isPull
@@ -528,5 +528,5 @@ export function itemPage(
     // What the page is, first: one kind mark, with its number.
     (item.isPull ? kindMark("pulls", "Pull request", item.number) : item.children.length ? kindMark("roadmap", "Epic", item.number) : kindMark("issues", "Issue", item.number)) +
     `<h1 class="two" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</h1><span class="fx"></span>${more}`;
-  return shell(item.isPull ? "/pulls" : ROADMAP_PATH, session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
+  return shell(item.isPull ? WORK_PATH : ROADMAP_PATH, session, `#${item.number} ${item.title}`, header, itemBody(item, comments, now, acts));
 }

@@ -26,6 +26,7 @@ import {
   useChannel,
   useChannels,
   usePinnedMessages,
+  RAIL_CATCH_UP_INTERVAL_MS,
   resetRailCatchUp,
 } from "./use-chat";
 import { isChannelGone, markChannelBack, markChannelGone } from "./gone-record";
@@ -162,6 +163,11 @@ describe("useMarkChannelRead", () => {
       attachments: ["channels", "chan-1", "messages", "m-1", "attachments"],
     } as const;
     for (const key of Object.values(keys)) queryClient.setQueryData(key, []);
+    // The list was read more than a minute ago, so the rail is due a
+    // catch-up; the opened channel's detail was just read by the open.
+    queryClient.setQueryData(CHANNEL_LIST_KEY, [], {
+      updatedAt: Date.now() - 2 * RAIL_CATCH_UP_INTERVAL_MS,
+    });
 
     const { result } = renderHook(() => useMarkChannelRead(), {
       wrapper: createWrapper(queryClient, mockClient),
@@ -321,6 +327,29 @@ describe("useMarkChannelRead", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("leaves the rail a page load just read: the stamp that opens the first channel re-reads nothing (#7463)", async () => {
+    const mockPost = vi.fn().mockResolvedValue({
+      data: { last_read_at: "2026-12-09T10:00:00.000Z" },
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+    // The first batch of a page load read the list and categories just now.
+    queryClient.setQueryData(CHANNEL_LIST_KEY, []);
+    queryClient.setQueryData(["channels", "categories"], []);
+    const { result } = renderHook(() => useMarkChannelRead(), {
+      wrapper: createWrapper(queryClient, { POST: mockPost }),
+    });
+
+    await result.current.mutateAsync("chan-1");
+
+    expect(queryClient.getQueryState(CHANNEL_LIST_KEY)?.isInvalidated).toBe(
+      false,
+    );
+    expect(
+      queryClient.getQueryState(["channels", "categories"])?.isInvalidated,
+    ).toBe(false);
   });
 
   it("surfaces an error without invalidating anything", async () => {

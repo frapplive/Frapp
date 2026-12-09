@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { AnsweredData, InboxCard, InboxData, QueueData, ShellData } from "../routes.js";
+import type { AnsweredData, InboxCard, InboxData, ShellData, WorkData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 3, queue: 0, pulls: 2, incident: false, agents: [], moreAgents: 0 };
-const WORDS: InboxData["words"] = { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" };
+const SHELL: ShellData = { login: "octo-owner", inbox: 3, work: 0, incident: false, agents: [], moreAgents: 0 };
+const WORDS: InboxData["words"] = { decisions: "Decisions", hands: "Only you can do", answered: "Answered" };
 
 const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
   id,
@@ -24,7 +24,7 @@ const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
   youWillSee: ["Three sections"],
   size: [{ value: "12", word: "Files" }],
   options: [
-    { value: 1, label: "Build it", effect: "Starts the build.", recommended: true, builds: true, leads: "Opens its Queue row" },
+    { value: 1, label: "Build it", effect: "Starts the build.", recommended: true, builds: true, leads: "Lines up its build on Work" },
     { value: 2, label: "Hold", effect: "Starts nothing.", recommended: false, builds: false, leads: "Starts nothing" },
   ],
   planHtml: "<h3>Steps</h3><p>Change the one line.</p>",
@@ -34,8 +34,8 @@ const card = (id: number, over: Partial<InboxCard> = {}): InboxCard => ({
 
 const INBOX: InboxData = {
   words: WORDS,
-  plans: [card(1)],
-  decisions: [card(2, { headline: "Which name?", question: "Which name?", planHtml: null, changes: [], youWillSee: [], size: [], options: [{ value: 1, label: "Short", effect: "Uses the short name.", recommended: true, builds: false, leads: "Starts nothing" }] })],
+  // A card whose answer builds: an agent's page draws one too, so the kit is proven on it here (#7420 moved plans to Work).
+  decisions: [card(1), card(2, { headline: "Which name?", question: "Which name?", planHtml: null, changes: [], youWillSee: [], size: [], options: [{ value: 1, label: "Short", effect: "Uses the short name.", recommended: true, builds: false, leads: "Starts nothing" }] })],
   hands: [
     { key: "agent-a", title: "Fix the sidebar", detail: "Frapp Devs Admin · #7001 · last call 5 min ago", symbol: "hand", word: "Blocked: needs a key", href: "/agents/a", grant: null },
     { key: "gap-4", title: "Frapp Devs Admin cannot reach Sentry", detail: "Needed for: errors", symbol: "bad", word: "Stopped by it", href: "/issues/7001", grant: 4 },
@@ -44,13 +44,13 @@ const INBOX: InboxData = {
   answered: 2,
 };
 
-const EMPTY: InboxData = { words: WORDS, plans: [], decisions: [], hands: [], answered: 0 };
-const QUEUE: QueueData = { atATime: 2, owner: true, running: [], line: [] };
+const EMPTY: InboxData = { words: WORDS, decisions: [], hands: [], answered: 0 };
+const WORK: WorkData = { atATime: 2, running: 0, owner: true, sections: [], graph: { nodes: [], edges: [] }, synced: "" };
 const ANSWERED: AnsweredData = { title: "Answered", total: 1, cards: [{ id: 9, question: "Build the plan for #7009?", answer: "Build it", detail: "octo-owner · Frapp Devs Admin asked · #7009 Issue 9", issueHref: "/issues/7009" }] };
 
 /** The Inbox at `/inbox`, with a console that answers presses with `said` and changes the next read when it should. */
 async function opened(data: InboxData = INBOX, said: (path: string) => { status: number; body: unknown } = () => ({ status: 200, body: { notice: "Answer sent" } }), at = "/inbox") {
-  const reads: Record<string, unknown> = { "/shell.json": SHELL, "/inbox.json": data, "/queue.json": QUEUE, "/inbox/answered.json": ANSWERED };
+  const reads: Record<string, unknown> = { "/shell.json": SHELL, "/inbox.json": data, "/work.json": WORK, "/inbox/answered.json": ANSWERED };
   const asked = answer(reads, 200, (path) => said(path));
   liveStream();
   const drawn = drawApp(at);
@@ -64,10 +64,10 @@ describe("the Inbox page (#7180)", () => {
   it("draws its three sections in order, each card with where each answer leads, and the answered as one quiet link", async () => {
     await opened();
     const sections = screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"));
-    expect(sections).toEqual(["Plans waiting for a yes", "Decisions", "Only you can do"]);
+    expect(sections).toEqual(["Decisions", "Only you can do"]);
     const plan = screen.getByRole("article", { name: "Outcome 1" });
     expect(within(plan).getByRole("link", { name: "#7001" }).getAttribute("href")).toBe("/issues/7001");
-    expect(within(plan).getByRole("button", { name: /Build it.*Opens its Queue row/ })).toBeTruthy();
+    expect(within(plan).getByRole("button", { name: /Build it.*Lines up its build on Work/ })).toBeTruthy();
     expect(within(plan).getByRole("button", { name: /Hold.*Starts nothing/ })).toBeTruthy();
     expect(within(plan).getByRole("img", { name: "Green" })).toBeTruthy();
     // The plan's words and the person's own answer open in place.
@@ -88,17 +88,17 @@ describe("the Inbox page (#7180)", () => {
     expect(document.body.textContent).not.toMatch(/No card is waiting|Nothing waiting|Waiting on others/);
   });
 
-  it("lands on the build's row of the Queue after a yes that starts or queues it, the button a status while it goes", async () => {
-    const { asked, router } = await opened(INBOX, () => ({ status: 200, body: { href: "/queue?row=41" } }));
+  it("lands on the build's row of Work after a yes that starts or queues it, the button a status while it goes", async () => {
+    const { asked, router } = await opened(INBOX, () => ({ status: 200, body: { href: "/work#row-41" } }));
     const plan = screen.getByRole("article", { name: "Outcome 1" });
     const press = within(plan).getByRole("button", { name: /Build it/ });
     fireEvent.click(press);
     // On its way: the answer is a status, not a button, and no other answer can be pressed.
     expect(within(plan).getByRole("status").textContent).toContain("Starting…");
     expect((within(plan).getByRole("button", { name: /Hold/ }) as HTMLButtonElement).disabled).toBe(true);
-    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/queue?row=41"));
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.hash).toBe("/work#row-41"));
     expect(posts(asked)).toEqual(["POST /inbox/1/answer option=1"]);
-    await screen.findByRole("heading", { level: 1, name: "Queue" });
+    await screen.findByRole("heading", { level: 1, name: "Work" });
   });
 
   it("says what came of any other answer, and folds the card away on the next read", async () => {
@@ -117,11 +117,11 @@ describe("the Inbox page (#7180)", () => {
       { value: 1, label: "Keep it", effect: "Keeps the old route for a week.", recommended: true, builds: false, leads: "Starts nothing" },
       { value: 2, label: "Drop it", effect: "Removes the old route now.", recommended: false, builds: false, leads: "Starts nothing" },
     ] });
-    await opened({ ...INBOX, decisions: [asked] });
+    await opened({ ...INBOX, decisions: [...INBOX.decisions.slice(0, 1), asked] });
     const article = screen.getByRole("article", { name: "Keep the old route?" });
     expect(within(article).getByRole("note").textContent).toBe("The agent carries on with the recommended answer until you pick.");
     expect(within(article).getAllByText("Starts nothing")).toHaveLength(2);
-    expect(within(article).queryByText("Opens its Queue row")).toBeNull();
+    expect(within(article).queryByText("Lines up its build on Work")).toBeNull();
     // A decision without it draws no such line.
     expect(within(screen.getByRole("article", { name: "Outcome 1" })).queryByText(/carries on/)).toBeNull();
   });
@@ -136,7 +136,7 @@ describe("the Inbox page (#7180)", () => {
 
   it("says a refusal at the top when the card it was about folds away, so the press never ends in silence", async () => {
     const { reads } = await opened(INBOX, () => {
-      reads["/inbox.json"] = { ...INBOX, plans: [] };
+      reads["/inbox.json"] = { ...INBOX, decisions: INBOX.decisions.filter((one) => one.id !== 1) };
       return { status: 409, body: { problem: "A newer plan was posted on #7001, so nothing was started." } };
     });
     fireEvent.click(within(screen.getByRole("article", { name: "Outcome 1" })).getByRole("button", { name: /Build it/ }));

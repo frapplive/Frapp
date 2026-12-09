@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { SquarePen } from "lucide-react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import {
   channelPreviewLine,
   conversationReadStatus,
@@ -51,6 +51,7 @@ import {
   CHANNEL_PARAM,
   chatAddress,
   CONVERSATION_PATHS,
+  useGoToConversation,
   useOpenChannel,
 } from "../shell/open-channel";
 import { UnreadDot } from "../shell/count";
@@ -209,7 +210,7 @@ export function MessagesPage() {
     !single && !writing,
   );
   const open = state.kind === "open" ? state.channel : null;
-  const router = useRouter();
+  const go = useGoToConversation();
 
   const previewOf = (channel: ChatChannel) => {
     const row = latestById.get(channel.id);
@@ -227,14 +228,14 @@ export function MessagesPage() {
     <NewMessagePane
       conversations={ordered}
       previewOf={previewOf}
-      onOpen={(channelId) => router.replace(chatAddress(channelId, "direct"))}
+      onOpen={(channelId) => go(chatAddress(channelId, "direct"), "replace")}
       onClose={stopNew}
       back={back}
     />
   );
   // Opening a hidden conversation is what brings it back to the list.
   const reopen = useReopenConversation(viewerId, {
-    onOpen: (channelId) => router.push(chatAddress(channelId, "direct")),
+    onOpen: (channelId) => go(chatAddress(channelId, "direct")),
     onFailed: () => toast({ line: CONVERSATION_MENU_WORDS.reopenFailed }),
   });
   const row = (channel: ChatChannel, onOpen: () => void, folded = false) => {
@@ -308,7 +309,7 @@ export function MessagesPage() {
         channel={open}
         back={{
           to: MESSAGES_PAGE_WORDS.title,
-          onBack: () => router.push(CONVERSATION_PATHS.direct),
+          onBack: () => go(CONVERSATION_PATHS.direct),
         }}
       />
     );
@@ -371,9 +372,7 @@ export function MessagesPage() {
             <>
               <ul className={LIST_CLASS}>
                 {shown.map((channel) =>
-                  row(channel, () =>
-                    router.push(chatAddress(channel.id, "direct")),
-                  ),
+                  row(channel, () => go(chatAddress(channel.id, "direct"))),
                 )}
               </ul>
               {hidden.length > 0 && !search.trim() ? (
@@ -554,7 +553,7 @@ function useNamedConversation(
   land = true,
 ): ConversationState {
   const params = useSearchParams();
-  const router = useRouter();
+  const go = useGoToConversation();
   const named = params.get(CHANNEL_PARAM);
   const viewerId = useChatViewerId();
   const chapterId = useActiveChapterId();
@@ -584,8 +583,8 @@ function useNamedConversation(
     message: params.get(CHAT_MESSAGE_PARAM),
   });
   useEffect(() => {
-    if (target) router.replace(target);
-  }, [target, router]);
+    if (target) go(target, "replace");
+  }, [target, go]);
 
   const id = state.kind === "open" ? state.channel.id : null;
   useEffect(() => {

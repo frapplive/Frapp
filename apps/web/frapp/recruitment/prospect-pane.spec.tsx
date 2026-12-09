@@ -28,6 +28,11 @@ const state = vi.hoisted(() => ({
   clearFollowUp: vi.fn(),
   editNote: vi.fn(),
   deleteNote: vi.fn(),
+  extend: vi.fn(),
+  accept: vi.fn(),
+  decline: vi.fn(),
+  confirm: vi.fn(),
+  rescind: vi.fn(),
 }));
 
 const query = (data: unknown) => ({
@@ -77,6 +82,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateRushTag: () => ({ mutate: vi.fn(), isPending: false }),
   useSetRushCandidateTags: () => ({ change: vi.fn(), isPending: false }),
+  useBidRushCandidate: () => ({ mutate: state.extend, isPending: false }),
+  useRecordRushAcceptance: () => ({ mutate: state.accept, isPending: false }),
+  useRecordRushDecline: () => ({ mutate: state.decline, isPending: false }),
+  useConfirmRushAcceptance: () => ({
+    mutate: state.confirm,
+    isPending: false,
+  }),
+  useRescindRushBid: () => ({ mutate: state.rescind, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(null),
@@ -130,6 +143,8 @@ const STAGES = [
   stage("bid_ready", "Bid ready", 3, "bid_ready"),
   stage("closed", "Closed", 4, "closed"),
 ];
+const CHAIR = [...ALL, "rush:bid", "rush:manage"];
+const RECRUITER = [...ALL, "rush:bid"];
 
 function prospect(overrides: Partial<RushPipelineCandidate> = {}) {
   return {
@@ -446,5 +461,339 @@ describe("ProspectPane", () => {
     expect(
       screen.getByRole("button", { name: "Move to Bid ready" }),
     ).toHaveAttribute("aria-disabled", "true");
+  });
+});
+
+/** An ISO time `days` from now, at noon on this device. */
+function inDays(days: number): string {
+  const at = new Date();
+  at.setHours(12, 0, 0, 0);
+  at.setDate(at.getDate() + days);
+  return at.toISOString();
+}
+
+const OPEN_BID = {
+  stage: "bid_ready",
+  bid_state: "extended" as const,
+  bid_extended_at: inDays(-1),
+  bid_extended_by_name: "Adrian Soto",
+  bid_expires_at: inDays(5),
+};
+
+describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
+  it("draws an open bid's strip and records an answer from the main button", async () => {
+    const user = userEvent.setup();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    renderPane(CHAIR, prospect(OPEN_BID));
+    // The bid's dialogs share one fragment, so their keys must differ.
+    expect(
+      logged.mock.calls.some((call) => String(call[0]).includes("same key")),
+    ).toBe(false);
+    logged.mockRestore();
+    expect(
+      screen.getByText(/^Bid extended yesterday by Adrian Soto/),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Accepted", "Declined", "Rescind the bid"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Declined" }));
+    // Declining ends the bid, so it asks first.
+    const dialog = await screen.findByRole("dialog", {
+      name: "Record that Owen Bradley declined?",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record decline" }),
+    );
+    expect(state.decline).toHaveBeenCalledWith(
+      { candidateId: "p1" },
+      expect.anything(),
+    );
+  });
+
+  it("checks the email before recording an acceptance, and sends an empty one as none", async () => {
+    const user = userEvent.setup();
+    renderPane(RECRUITER, prospect(OPEN_BID));
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    const menu = await screen.findByRole("menu");
+    // Rescinding is the chair's.
+    expect(
+      within(menu).queryByRole("menuitem", { name: "Rescind the bid" }),
+    ).toBeNull();
+    await user.click(within(menu).getByRole("menuitem", { name: "Accepted" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Record their acceptance",
+    });
+    const field = within(dialog).getByRole("textbox", { name: "Their email" });
+    await user.type(field, "owen@");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record acceptance" }),
+    );
+    expect(state.accept).not.toHaveBeenCalled();
+    expect(within(dialog).getByText("Check the email address")).toBeInTheDocument();
+    await user.clear(field);
+    await user.type(field, " owen@example.edu ");
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record acceptance" }),
+    );
+    expect(state.accept).toHaveBeenLastCalledWith(
+      { candidateId: "p1", email: "owen@example.edu" },
+      expect.anything(),
+    );
+  });
+
+  it("lets the chair confirm a recorded acceptance, and a recruiter only decline it", async () => {
+    const waiting = prospect({
+      ...OPEN_BID,
+      bid_acceptance_recorded_at: inDays(0),
+      bid_acceptance_recorded_by_name: "Cole Hartman",
+    });
+    const user = userEvent.setup();
+    renderPane(CHAIR, waiting);
+    expect(
+      screen.getByText("Recorded by Cole Hartman, waiting to be confirmed"),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.confirm).toHaveBeenCalledWith(
+      { candidateId: "p1" },
+      expect.anything(),
+    );
+    cleanup();
+    renderPane(RECRUITER, waiting);
+    expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    const menu = await screen.findByRole("menu");
+    expect(
+      within(menu)
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Declined"]);
+  });
+
+  it("asks why before rescinding, and keeps Rescind greyed until a reason is written", async () => {
+    const user = userEvent.setup();
+    renderPane(CHAIR, prospect(OPEN_BID));
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Rescind the bid" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Rescind Owen Bradley's bid?",
+    });
+    const rescind = within(dialog).getByRole("button", {
+      name: "Rescind the bid",
+    });
+    expect(rescind).toHaveAttribute("aria-disabled", "true");
+    await user.click(rescind);
+    expect(state.rescind).not.toHaveBeenCalled();
+    await user.type(
+      within(dialog).getByRole("textbox", { name: "Why" }),
+      "Grades came back",
+    );
+    expect(within(dialog).getByText("16 of 200")).toBeInTheDocument();
+    await user.click(rescind);
+    expect(state.rescind).toHaveBeenCalledWith(
+      { candidateId: "p1", reason: "Grades came back" },
+      expect.anything(),
+    );
+  });
+
+  it("offers Extend again on an expired bid, and a first bid behind More", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      RECRUITER,
+      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
+    );
+    expect(screen.getByText(/^Bid expired/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Extend again" }));
+    expect(state.extend).toHaveBeenCalledWith("p1", expect.anything());
+    cleanup();
+    renderPane(RECRUITER, prospect());
+    // The next stage keeps the main button before a bid.
+    expect(
+      screen.getByRole("button", { name: "Move to Bid ready" }),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Extend bid" }));
+    expect(state.extend).toHaveBeenLastCalledWith("p1", expect.anything());
+  });
+
+  it("offers no bid action without rush:bid, and none to a prospect who is the viewer", () => {
+    renderPane(ALL, prospect(OPEN_BID));
+    expect(screen.getByText(/^Bid extended/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
+    cleanup();
+    renderPane(CHAIR, prospect({ ...OPEN_BID, user_id: "me" }));
+    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
+  });
+
+  it("closes with a reason from More, and reopens a closed prospect to the first stage", async () => {
+    const user = userEvent.setup();
+    renderPane(ALL, prospect());
+    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
+    const menu = await screen.findByRole("menu");
+    // One Close prospect, not a Move to per closed stage.
+    expect(
+      within(menu).queryByRole("menuitem", { name: "Move to Closed" }),
+    ).toBeNull();
+    await user.click(
+      within(menu).getByRole("menuitem", { name: "Close prospect" }),
+    );
+    expect(onMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "p1" }),
+      [expect.objectContaining({ key: "closed" })],
+    );
+    cleanup();
+    renderPane(
+      ALL,
+      prospect({ stage: "closed", closed_reason: "no_response" }),
+    );
+    expect(screen.getByText("Closed · No response")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(onMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "p1" }),
+      [expect.objectContaining({ key: "new" })],
+    );
+  });
+
+  it("greys the bid's main button under a paid-write hold", () => {
+    state.hold = "Your chapter's plan has ended.";
+    renderPane(CHAIR, prospect(OPEN_BID));
+    expect(
+      screen.getByRole("button", { name: "Record an answer" }),
+    ).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("greys Confirm, Extend again and Reopen under a paid-write hold, and leaves Close out", async () => {
+    state.hold = "Your chapter's plan has ended.";
+    const user = userEvent.setup();
+    renderPane(
+      CHAIR,
+      prospect({
+        ...OPEN_BID,
+        bid_acceptance_recorded_at: inDays(0),
+        bid_acceptance_recorded_by_name: "Cole Hartman",
+      }),
+    );
+    await user.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(state.confirm).not.toHaveBeenCalled();
+    cleanup();
+    renderPane(
+      CHAIR,
+      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
+    );
+    await user.click(screen.getByRole("button", { name: "Extend again" }));
+    expect(state.extend).not.toHaveBeenCalled();
+    expect(
+      screen.queryByRole("button", { name: "More for Owen Bradley" }),
+    ).toBeNull();
+    cleanup();
+    renderPane(
+      ALL,
+      prospect({ stage: "closed", closed_reason: "no_response" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Reopen" }));
+    expect(onMove).not.toHaveBeenCalled();
+  });
+
+  it("says an accepted bid and offers no closing, reopening or bid action", async () => {
+    const user = userEvent.setup();
+    renderPane(
+      CHAIR,
+      prospect({
+        stage: "closed",
+        bid_state: "accepted",
+        bid_answered_via: "pnm",
+        bid_answered_at: inDays(0),
+      }),
+    );
+    expect(screen.getByText(/^Accepted, confirmed by them today/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
+    const more = screen.queryByRole("button", { name: "More for Owen Bradley" });
+    if (more) {
+      await user.click(more);
+      expect(
+        screen.queryByRole("menuitem", { name: "Close prospect" }),
+      ).toBeNull();
+    }
+  });
+
+  it("names a declined and a rescinded bid in the strip", () => {
+    renderPane(
+      CHAIR,
+      prospect({ bid_state: "declined", bid_answered_by_name: "Dana" }),
+    );
+    expect(screen.getByText(/^Declined, recorded by Dana/)).toBeInTheDocument();
+    cleanup();
+    renderPane(
+      CHAIR,
+      prospect({
+        bid_state: "rescinded",
+        bid_answered_by_name: "Dana",
+        bid_rescind_reason: "Grades came back",
+      }),
+    );
+    expect(screen.getByText(/^Rescinded by Dana/)).toBeInTheDocument();
+    expect(screen.getByText(/Grades came back/)).toBeInTheDocument();
+  });
+
+  it("offers no Extend again without rush:bid", () => {
+    renderPane(
+      ALL,
+      prospect({ bid_state: "expired", bid_answered_at: inDays(-2) }),
+    );
+    expect(screen.queryByRole("button", { name: "Extend again" })).toBeNull();
+  });
+
+  it("says a refused acceptance in a toast and keeps the dialog open", async () => {
+    state.accept.mockImplementation(
+      (_vars: unknown, options: { onError: (error: unknown) => void }) =>
+        options.onError(new Error("The bid expired")),
+    );
+    const user = userEvent.setup();
+    renderPane(RECRUITER, prospect(OPEN_BID));
+    await user.click(screen.getByRole("button", { name: "Record an answer" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Accepted" }));
+    const dialog = await screen.findByRole("dialog", {
+      name: "Record their acceptance",
+    });
+    await user.click(
+      within(dialog).getByRole("button", { name: "Record acceptance" }),
+    );
+    expect(state.toast).toHaveBeenCalledWith({
+      line: expect.stringMatching(/^Couldn't record the acceptance\. /),
+    });
+    expect(
+      screen.getByRole("dialog", { name: "Record their acceptance" }),
+    ).toBeInTheDocument();
+  });
+
+  it("moves a closed prospect between closed stages from More", async () => {
+    const user = userEvent.setup();
+    const stages = [...STAGES, stage("withdrew", "Withdrew", 5, "closed")];
+    render(
+      <ProspectPane
+        candidate={prospect({ stage: "closed", closed_reason: "no_response" })}
+        stages={stages}
+        tags={[]}
+        access={rushPipelineAccess(ALL)}
+        staleDays={7}
+        today={TODAY}
+        onMove={onMove}
+        onClose={vi.fn()}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Move to Withdrew" }),
+    );
+    expect(onMove).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: "p1" }),
+      [expect.objectContaining({ key: "withdrew" })],
+    );
   });
 });

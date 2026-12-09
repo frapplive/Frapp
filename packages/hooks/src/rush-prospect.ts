@@ -36,8 +36,6 @@ export const RUSH_PROSPECT_WORDS = {
   stage: RUSH_FIELD_WORDS.stage,
   owner: RUSH_FIELD_WORDS.owner,
   followUp: RUSH_FIELD_WORDS.followUp,
-  bid: "Bid",
-  noneYet: "None yet",
   none: "None",
   thinks: "What the chapter thinks",
   yourRating: "Your rating",

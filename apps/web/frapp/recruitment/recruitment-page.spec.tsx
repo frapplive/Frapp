@@ -39,6 +39,8 @@ const state = vi.hoisted(() => ({
   pushAddress: vi.fn(),
   replaceAddress: vi.fn(),
   closeAddress: vi.fn(),
+  settings: undefined as unknown,
+  updateForm: vi.fn(),
 }));
 
 vi.mock("@/lib/address/address", () => ({
@@ -85,8 +87,24 @@ vi.mock("./prospect-pane", () => ({
     </section>
   ),
 }));
+vi.mock("./code-card", () => ({
+  CodeCard: (props: { code: { name: string; path: string } }) => (
+    <section aria-label={`Code ${props.code.name}`}>{props.code.path}</section>
+  ),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useInterestFormSettings: () => ({
+    data: state.settings,
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useUpdateInterestForm: () => ({
+    mutate: state.updateForm,
+    isPending: false,
+  }),
+  useAddInterestFormLabel: () => ({ mutate: vi.fn(), isPending: false }),
   useCurrentChapter: () => ({
     data: state.vocabulary ? { vocabulary: state.vocabulary } : {},
   }),
@@ -255,6 +273,23 @@ beforeEach(() => {
   state.pushAddress = vi.fn();
   state.replaceAddress = vi.fn();
   state.closeAddress = vi.fn();
+  state.settings = {
+    offered: true,
+    form: {
+      id: "f1",
+      slug: "k3mz8qpt2a",
+      path: "/f/k3mz8qpt2a",
+      is_open: true,
+      blurb: null,
+      questions: [{ id: "q1" }, { id: "q2" }],
+      ask_referrer: false,
+      updated_at: "2026-11-01T12:00:00Z",
+    },
+    labels: [
+      { id: "l1", label: "quad-table", path: "/f/k3mz8qpt2a?src=quad-table" },
+    ],
+  };
+  state.updateForm = vi.fn();
 });
 afterEach(cleanup);
 
@@ -438,10 +473,141 @@ describe("Recruitment's board (R14Board)", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds Summary and Sign-ups for their step", async () => {
+  it("offers Sign-ups to every viewer, and its changes only to whoever manages recruitment", async () => {
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByRole("button", { name: "quad-table" })).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Take sign-ups" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New code" })).toBeNull();
+    cleanup();
+    state.permissions = [...EXEC, "rush:manage"];
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByRole("switch", { name: "Take sign-ups" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
+  });
+});
+
+describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
+  function tile(key: string) {
+    const found = document.querySelector(`[data-stat="${key}"]`);
+    if (!(found instanceof HTMLElement)) throw new Error(`No ${key} tile`);
+    return found;
+  }
+
+  it("counts the pipeline in five tiles and by stage, without search or filters", async () => {
+    const pipeline = bigPipeline();
+    pipeline.candidates[0] = prospect("bid", {
+      stage: "bid_ready",
+      bid_state: "accepted",
+    });
+    pipeline.candidates[1] = prospect("out", {
+      stage: "bid_ready",
+      bid_state: "extended",
+    });
+    state.pipeline = pipeline;
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Summary" }));
-    expect(screen.getByText("Not built yet.")).toBeInTheDocument();
+    expect(within(tile("open")).getByText("Open")).toBeInTheDocument();
+    expect(within(tile("open")).getByText("63")).toBeInTheDocument();
+    expect(within(tile("bidsOut")).getByText("1")).toBeInTheDocument();
+    expect(within(tile("accepted")).getByText("1")).toBeInTheDocument();
+    expect(screen.getByLabelText("New: 18")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Filter" })).toBeNull();
+    expect(screen.queryByRole("searchbox")).toBeNull();
+  });
+
+  it("ranks the top rated only with rush:view_results, and a row opens the prospect", async () => {
+    const pipeline = bigPipeline();
+    pipeline.candidates[0] = prospect("star", {
+      display_name: "Graham Tse",
+      rating_average: 4.7,
+      rating_count: 3,
+    });
+    state.pipeline = pipeline;
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Summary" }));
+    await userEvent.click(screen.getByRole("button", { name: "Graham Tse" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ prospect: "star" });
+    cleanup();
+    state.permissions = EXEC.filter((key) => key !== "rush:view_results");
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Summary" }));
+    expect(screen.queryByText("Top rated")).toBeNull();
+  });
+
+  it("draws the form, its codes and today's sign-ups, and opens a code beside", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const pipeline = bigPipeline();
+    pipeline.candidates.push(
+      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("old", {
+        display_name: "Old Signup",
+        origin: "pnm",
+        created_at: yesterday.toISOString(),
+      }),
+    );
+    state.pipeline = pipeline;
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByRole("switch", { name: "Take sign-ups" })).toHaveAttribute(
+      "aria-checked",
+      "true",
+    );
+    expect(screen.getByText("Questions").nextSibling).toHaveTextContent("2");
+    expect(screen.getByRole("button", { name: "Owen Tran" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Old Signup" })).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
+    expect(
+      screen.getByRole("region", { name: "Code quad-table" }),
+    ).toHaveTextContent("/f/k3mz8qpt2a?src=quad-table");
+    await userEvent.click(
+      screen.getByRole("button", { name: "Link with no code" }),
+    );
+    expect(
+      screen.getByRole("region", { name: "Code Link with no code" }),
+    ).toHaveTextContent("/f/k3mz8qpt2a");
+    await userEvent.click(screen.getByRole("switch", { name: "Take sign-ups" }));
+    expect(state.updateForm).toHaveBeenCalledWith(
+      { is_open: false },
+      expect.anything(),
+    );
+  });
+
+  it("gives today's sign-ups to recruiters through the List on no owner", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    const pipeline = bigPipeline();
+    pipeline.candidates = [
+      prospect("owen", { display_name: "Owen Tran", origin: "pnm" }),
+      prospect("taken", {
+        display_name: "Taken One",
+        owner_id: "u2",
+        owner_name: "Ravi Shah",
+      }),
+    ];
+    state.pipeline = pipeline;
+    state.setLayout = vi.fn((layout: "grid" | "list") => {
+      state.layout = layout;
+    });
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Give to recruiters" }),
+    );
+    expect(state.setLayout).toHaveBeenCalledWith("list");
+    const list = screen.getByRole("list", { name: "List stand-in" });
+    expect(within(list).getByText("Owen Tran")).toBeInTheDocument();
+    expect(within(list).queryByText("Taken One")).toBeNull();
+  });
+
+  it("says when the chapter isn't offered a form", async () => {
+    state.permissions = [...EXEC, "rush:manage"];
+    state.settings = { offered: false, form: null, labels: [] };
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
+    expect(screen.getByText(/aren't offered for NPHC chapters/)).toBeInTheDocument();
   });
 });
 

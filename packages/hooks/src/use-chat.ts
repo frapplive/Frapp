@@ -935,8 +935,15 @@ export const RAIL_CATCH_UP_INTERVAL_MS = 60_000;
 
 let lastRailCatchUp = Number.NEGATIVE_INFINITY;
 
-/** Whether a stamp should re-read the rail now; true once a minute. */
-function railCatchUpDue(now = Date.now()): boolean {
+/**
+ * Whether a stamp should re-read the rail now: at most once a minute, and
+ * never while the list itself was read inside that minute. A page load reads
+ * the list in its first batch and stamps the open channel a moment later, so
+ * a timer alone re-read on every load the list it had just read (#7463).
+ */
+function railCatchUpDue(queryClient: QueryClient, now = Date.now()): boolean {
+  const listReadAt = queryClient.getQueryState(CHANNEL_LIST_KEY)?.dataUpdatedAt;
+  if (listReadAt && now - listReadAt < RAIL_CATCH_UP_INTERVAL_MS) return false;
   if (now - lastRailCatchUp < RAIL_CATCH_UP_INTERVAL_MS) return false;
   lastRailCatchUp = now;
   return true;
@@ -1036,7 +1043,8 @@ export function useMarkChannelRead() {
       }
       // Opening a channel is also the routine moment the rail catches up
       // with channels other members created, renamed or locked, so the list
-      // and its categories are re-read, at most once a minute (#7465):
+      // and its categories are re-read, at most once a minute and not when
+      // the list was read inside that minute (#7465, #7463):
       // nothing pushes channel metadata, and the list's refetch is what moves
       // the notification preferences' fingerprint
       // (`spec/behavior/notifications.md`).
@@ -1044,7 +1052,7 @@ export function useMarkChannelRead() {
       // Exact keys, not the `["channels"]` prefix (#4709): the prefix also
       // holds every mounted attachment read, the imported-author avatars, the
       // pins and the per-channel member lists, which a read doesn't change.
-      if (railCatchUpDue()) {
+      if (railCatchUpDue(queryClient)) {
         for (const queryKey of [CHANNEL_LIST_KEY, CATEGORY_LIST_KEY]) {
           void queryClient.invalidateQueries({ queryKey, exact: true });
         }

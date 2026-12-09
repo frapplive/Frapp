@@ -34,6 +34,7 @@ import { sessionIdIn } from "./session-key.js";
 import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
 import { STARTS_AN_HOUR } from "./settings.js";
 import { hasRoom, nextRoom, noRoomWords, paceKey, paceKind, readPacing, soonWords, type NoRoom, type Pace } from "./pacing.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, replaceHref, setupHref } from "../web/routes.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -322,16 +323,10 @@ export const promptFields = (account: Pick<Account, "promptVersion">) => {
 /** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
 
-/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog. One home, read by start-pages.ts too. */
-export const ACCOUNTS_PATH = "/settings/accounts";
-export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
-export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
-/** The setup for one account, at a step when one is named. */
-export const setupHref = (label: string, step?: number) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog, and the MCP gateway (web/routes.ts, the one table of the app's addresses). */
+export { ACCOUNTS_PATH };
 /** Where a person makes the scheduled task, in their own Claude account. */
 export const TASKS_URL = "https://claude.ai/code/routines";
-/** The MCP gateway: an account's connections to the console, and the call log (call-pages.ts reads it from here). */
-export const GATEWAY_PATH = "/settings/gateway";
 
 /** What an account needs of its person: the sentence a row leads with, and the one place that puts it right. */
 export interface AccountFlag {
@@ -360,7 +355,7 @@ export function accountNeeds(account: Flagged, testing?: Testing): AccountFlag |
     return {
       kind,
       words: account.refusedFor === "http_401" ? "Anthropic did not take the token. Make a new one in this account" : failureWords(account.refusedFor ?? "").replace(/\.$/, ""),
-      fix: { label: "Replace", href: `${REPLACE_PATH}?${new URLSearchParams({ label }).toString()}`, outside: false },
+      fix: { label: "Replace", href: replaceHref(label), outside: false },
     };
   if (kind === "silent") {
     const next = testing ? nextTestWords(nextTest({ ...account, ...testing.facts }), testing.at) : "";

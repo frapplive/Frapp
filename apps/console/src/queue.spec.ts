@@ -1265,7 +1265,7 @@ describe("what happens after a press (#7182)", () => {
     // The open rows and the newest starts: a fix's pull request head times would be the third, and accounts are read only for a start not picked up.
     expect(queries).toBe(2);
     expect(said.get(1)).toMatchObject({ state: "starting", words: "Starting in Account A", open: true });
-    expect(said.get(3)).toMatchObject({ state: "in_line", href: `/queue?row=${waiting.row}`, open: true });
+    expect(said.get(3)).toMatchObject({ state: "in_line", href: `/work#row-${waiting.row}`, open: true });
     expect(said.get(3)?.words).toMatch(/^In line: Waiting for a free slot, number 1 in line\./);
     expect(said.has(4)).toBe(false);
     // Its session checks in working: Working, linking to the agent.

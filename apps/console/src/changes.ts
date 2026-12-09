@@ -22,7 +22,7 @@
 import type { Live } from "./live.js";
 
 /** The kinds of thing a page shows that change while it is open. */
-export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys"] as const;
+export const AREAS = ["agents", "plans", "cards", "gaps", "stalls", "talk", "issues", "pulls", "health", "playbook", "errors", "journeys", "calls"] as const;
 export type Area = (typeof AREAS)[number];
 
 /**
@@ -153,11 +153,8 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 const BY_PAGE: Record<string, readonly Area[]> = {
   // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
   "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
-  "/pulls": ["issues", "pulls", "agents"],
-  "/playbook": ["playbook"],
-  "/health": ["health", "errors", "issues", "pulls"],
-  "/settings": ["agents", "gaps", "plans", "stalls"],
-  "/settings/gateway": ["agents"],
+  // A pull request's own page sits under Work (#7420).
+  "/work": ["issues", "pulls", "agents"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

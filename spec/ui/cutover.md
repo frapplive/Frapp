@@ -613,8 +613,10 @@ Known limits until Stage 1:
   for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
   (`movedActivityRedirects`).
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
-  `document` since 3C7 (#7299: the file opens in the new viewer); a file's Who can see, the Minutes
-  filter, a panel and a new upload stay on today's page.
+  `document` since 3C7 (#7299: the file opens in the new viewer), and `panel` and `access` since
+  3C6 and 3C9 (#7298, #7301: Upload over a place, and a folder's or a file's Who can see, open in the
+  new page; today's `panel=import` opens plain Resources there); the type filter and a new upload
+  (`type`, `new`) stay on today's page.
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the

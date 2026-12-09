@@ -8,7 +8,7 @@ import { markLimit } from "./usage.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, type Running, signedIn as signIn, start, testDatabase, textOf } from "./testing/harness.js";
 import { holdsSecret } from "./secret-shapes.js";
-import type { AgentsData, InboxData, IssuesData } from "../web/routes.js";
+import type { AccountsData, AgentsData, InboxData, IssuesData, ShellData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 const OTHER = { id: 4243, login: "octo-other" };
@@ -315,8 +315,8 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
   it("sends each old Show all link where that kind lives now", async () => {
     const { page } = await signedIn(TRACKER);
     const expected: Record<string, string> = {
-      // Ready pull requests live on Pull requests, and account warnings on Settings (#7180).
-      merge: "/pulls",
+      // Ready pull requests live on Work's Needs you (#7420), and account warnings on Settings (#7180).
+      merge: "/work",
       agents: "/inbox",
       gaps: "/inbox",
       // Every stalled claim is a row on the Roadmap's Stuck list (#7173, #7181).
@@ -335,13 +335,13 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
       expect((await page(`/hub?show=${kind}`)).location).toBe(where);
       expect((await page(`/?show=${kind}`)).location).toBe(where);
     }
-    // The Hub's own address has no page: it goes to the Queue, which has its place in the sidebar (#7179).
-    expect((await page("/hub?show=<script>")).location).toBe("/queue");
+    // The Hub's own address has no page: it goes to Work, which has its place in the sidebar (#7179, #7420).
+    expect((await page("/hub?show=<script>")).location).toBe("/work");
     expect((await page("/?show=<script>")).location).toBe("/inbox");
   });
 
   it("holds and counts only what waits on the reader: their agents, and their by-hand issues; no merges, no accounts (#7180)", async () => {
-    const { db, page, inbox } = await signedIn(TRACKER);
+    const { db, inbox, json } = await signedIn(TRACKER);
     await accounts(db);
     await agent(db, OWNER, "a", "blocked", 5, 33);
     const read = await inbox();
@@ -355,38 +355,30 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     // The ready pull request, the incident, triage and the accounts that need setting up live elsewhere.
     const said = JSON.stringify(read);
     for (const absent of ["Pull 10", "Staging is drifting", "Something odd", "Account B", "Account C"]) expect(said).not.toContain(absent);
-    const issues = await page("/settings");
-    expect(issues.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="3">3<\/span>/);
-    // Everyone sees how many pull requests are ready to merge, the owner too: they are on Pull requests alone.
-    expect(issues.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
-    // An open incident is a red dot on Health, with its words and no number.
-    expect(issues.html).toMatch(/<span class="el">Health<\/span><span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"><\/span><\/a>/);
+    // The sidebar's counts (web/shell/sidebar.tsx): what waits on the reader, and how many pull requests are ready to merge,
+    // which everyone sees, the owner too: they are counted on Work alone (#7420). An open incident is a red dot on Health, with no number.
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ inbox: 3, work: 1, incident: true });
   });
 
-  it("holds for someone else only what is theirs, and keeps their Pull requests number", async () => {
-    const { page, inbox } = await signedIn(TRACKER, OTHER);
+  it("holds for someone else only what is theirs, and keeps their Work number", async () => {
+    const { inbox, json } = await signedIn(TRACKER, OTHER);
     expect((await inbox()).hands.map((hand) => hand.key)).toEqual(["issue-24"]);
-    const issues = await page("/settings");
-    expect(issues.html).toMatch(/<span class="el">Inbox<\/span><span class="ct" title="1">1<\/span>/);
-    expect(issues.html).toContain('<span class="el">Pull requests</span><span class="ct" title="1">1</span>');
     // The incident is the owner's, but the dot says one is open to everyone.
-    expect(issues.html).toContain('<span class="sbd bad" role="img" aria-label="Open incident"');
+    expect(await json<ShellData>("/shell.json")).toMatchObject({ inbox: 1, work: 1, incident: true });
   });
 
   it("draws no Health dot while no incident is open", async () => {
-    const { page } = await signedIn(TRACKER.filter((one) => one.number !== 20));
-    expect((await page("/settings")).html).not.toContain('class="sbd bad"');
+    const { json } = await signedIn(TRACKER.filter((one) => one.number !== 20));
+    expect((await json<ShellData>("/shell.json")).incident).toBe(false);
   });
 
   it("finds By hand and Triage on All issues, as links with their numbers and no sidebar badge (#7076, #7181)", async () => {
-    const { page, json } = await signedIn(TRACKER);
+    const { json } = await signedIn(TRACKER);
     const board = await json<IssuesData>("/roadmap/issues.json");
     expect(board.views.map((view) => [view.word, view.count, view.on, view.href])).toEqual([
       ["By hand", "3", false, "/roadmap?tab=issues&show=by_hand"],
       ["Triage", "4", false, "/roadmap?tab=issues&show=triage"],
     ]);
-    // No sidebar row of its own: the list is a tab of the Roadmap.
-    expect((await page("/settings")).html).not.toMatch(/<span class="el">Issues<\/span><\/a>/);
     // By hand: the open `[human]` issues, any state but parked, by priority then last change.
     const hand = await json<IssuesData>("/roadmap/issues.json?show=by_hand");
     expect(hand.views[0]).toMatchObject({ on: true, href: "/roadmap?tab=issues" });
@@ -396,7 +388,7 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
   });
 
   it("says an account that needs its person on Health › Agents and Starting agents, not in the Inbox (#7180, #7183)", async () => {
-    const { db, page, inbox } = await signedIn([]);
+    const { db, page, inbox, json } = await signedIn([]);
     await accounts(db);
     await account(db, OWNER, "Account E", PROMPT_VERSION, false);
     await account(db, OWNER, "Account F", PROMPT_VERSION);
@@ -404,14 +396,14 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     await account(db, OWNER, "Account G", PROMPT_VERSION);
     await started(db, "Account G", 15, "started");
     expect((await inbox()).hands).toEqual([]);
-    expect((await page("/settings")).html).toContain('<span class="el">Inbox</span></a>');
+    expect((await json<ShellData>("/shell.json")).inbox).toBe(0);
     const agents = await page("/health/agents.json");
     const rows = (JSON.parse(agents.html) as AgentsData).accounts;
     const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
     // One row each, its one state in the glossary's words, the flag's sentence, and the one place that puts it right.
     // An older saved prompt is put right on Starting agents, which holds the prompt to copy, Claude's tasks and the test start.
     expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", action: { kind: "setup", label: "Set up", href: "/settings/accounts", outside: false } });
-    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", action: { href: "/settings/accounts/setup?label=Account+C", outside: false } });
+    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", action: { href: "/settings/accounts?setup=Account+C", outside: false } });
     expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", action: { href: "/settings/gateway" } });
     expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", action: { href: "/settings/accounts/replace?label=Account+F" } });
     // Not picking up starts, with no usage meter connected: said with since when, where that came from on hover, and Test.
@@ -421,24 +413,21 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     expect(rowOf("A")).toMatchObject({ state: "ready", word: "Usage not connected", action: null });
     // No stored token reaches the read: the rows say what to do, never what is stored.
     expect(holdsSecret(agents.html)).toBe(false);
-    // Starting agents shows every account, and says it with the row's one state symbol, from the same rule.
-    const settings = await page("/settings/accounts");
-    expect(settings.text).toContain("Saved prompt has not reported a version");
-    expect(settings.text).toContain("Runs the current prompt");
-    expect(settings.html.match(/title="Out of date"/g)?.length).toBe(2);
-    expect(settings.html.match(/title="Signed out"/g)?.length).toBe(1);
-    expect(settings.html.match(/title="Start refused"/g)?.length).toBe(1);
-    expect(settings.text).toContain("Anthropic did not take the token. Make a new one in this account.");
-    expect(settings.text).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
-    // Each out-of-date row carries the copy control too: the heading's, Account B's and Account D's.
-    expect(settings.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
-    // At its limit, the limit's symbol wins (one per row), and the prompt can still be copied from the row.
+    // Starting agents shows every account, with the row's one state from the same rule (facts.ts `accountState`).
+    const settings = await json<AccountsData>("/settings/accounts.json");
+    const said = (label: string) => settings.accounts.find((row) => row.label === `Account ${label}`)?.lines.map((line) => line.text).join(" ") ?? "";
+    expect(said("B")).toContain("Saved prompt has not reported a version");
+    expect(said("A")).toContain("Runs the current prompt");
+    expect(said("F")).toContain("Anthropic did not take the token. Make a new one in this account.");
+    expect(said("E")).toContain("Sign this account in to the console again: reconnect the console's connector in Claude.");
+    expect(settings.accounts.filter((row) => row.word === "Needs setup").map((row) => row.label)).toEqual(expect.arrayContaining(["Account B", "Account C", "Account E", "Account F"]));
+    // Each out-of-date row offers the prompt to copy (beside the page's own): Account B's and Account D's.
+    expect(settings.accounts.filter((row) => row.stale).map((row) => row.label).sort()).toEqual(["Account B", "Account D"]);
+    // At its limit, the limit's state wins (one per row), and the prompt can still be copied from the row.
     await markLimit(db, { githubId: OWNER.id, label: "Account B" }, { until: new Date(NOON.getTime() + 3_600_000), by: OWNER.login, byAgent: false }, NOON);
-    const limited = await page("/settings/accounts");
-    const rowB = limited.html.slice(limited.html.indexOf('id="account-' + OWNER.id + '-Account-B"'));
-    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).toContain('title="At its limit"');
-    expect(rowB.slice(0, rowB.indexOf('id="account-', 10))).not.toContain('title="Out of date"');
-    expect(limited.html.match(/aria-label="Copy the prompt"/g)?.length).toBe(3);
+    const rowB = (await json<AccountsData>("/settings/accounts.json")).accounts.find((row) => row.label === "Account B");
+    expect(rowB).toMatchObject({ symbol: "wt", stale: true });
+    expect(rowB?.word).toMatch(/^Out of usage until /);
   });
 
   it("shows every issue done by hand on All issues, not only the first few", async () => {
@@ -450,9 +439,9 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
   });
 
   it("holds nothing for a reader with nothing of theirs, and draws no badge", async () => {
-    const { page, inbox } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
-    expect(await inbox()).toMatchObject({ plans: [], decisions: [], hands: [], answered: 0 });
-    expect((await page("/settings")).html).toContain('<span class="el">Inbox</span></a>');
+    const { inbox, json } = await signedIn([issue(33, { labelled: ["P2"] }), issue(30, { labelled: ["triage"] })], OTHER);
+    expect(await inbox()).toEqual({ words: expect.any(Object), decisions: [], hands: [], answered: 0 });
+    expect((await json<ShellData>("/shell.json")).inbox).toBe(0);
   });
 
   it("hands a title over as text, for the page to draw as text", async () => {

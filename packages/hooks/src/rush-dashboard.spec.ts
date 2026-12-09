@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { rushDashboard } from "./rush-dashboard";
+import { rushDashboard, rushSummaryStats } from "./rush-dashboard";
 import {
   rushBoardColumns,
   rushCandidatesByColumn,
@@ -183,5 +183,26 @@ describe("rushDashboard (#5973)", () => {
     expect(
       rushDashboard(STAGES, CANDIDATES, { ...options, viewerId: null }).mine,
     ).toBe(0);
+  });
+});
+
+describe("rushSummaryStats", () => {
+  it("draws R14Summary's five tiles in its order", () => {
+    const dashboard = rushDashboard(STAGES, CANDIDATES, options);
+    expect(rushSummaryStats(dashboard)).toEqual([
+      { key: "open", label: "Open", value: dashboard.open },
+      {
+        key: "needsFollowUp",
+        label: "Need a follow-up",
+        value: dashboard.needsFollowUp,
+      },
+      {
+        key: "followUpsDue",
+        label: "Follow-ups due",
+        value: dashboard.followUpsDue,
+      },
+      { key: "bidsOut", label: "Bids out", value: dashboard.bids.out },
+      { key: "accepted", label: "Accepted", value: dashboard.bids.accepted },
+    ]);
   });
 });

@@ -70,11 +70,12 @@ describe("GitHub sign-in", () => {
       "/agents.json": "Nothing waits on a person.",
       // All issues is a tab of the Roadmap, a React page (#7181): its read says it.
       "/roadmap/issues.json": "Nothing has been copied from GitHub yet",
-      // Pull requests is a React page (#7182): its read says nothing has been copied.
-      "/pulls.json": '"copied":false',
+      // Work is a React page (#7420): its read says nothing has been copied.
+      "/work.json": "Not copied from GitHub yet",
       // Health's Overview is a React page (#7183): its read carries the release.
       "/health.json": "test-release",
-      "/settings": "octo-owner",
+      // Settings is a React page (#7405): its read says who is signed in.
+      "/settings.json": "octo-owner",
     };
     for (const [path, text] of Object.entries(expected)) {
       const response = await browser.get(path);

@@ -178,3 +178,10 @@ export async function pacingSettings(db: Db): Promise<MeterStops & { keepRoom: b
 
 /** Whether pacing keeps room for running agents to finish (pacing.ts): on unless the owner turned it off. */
 export const keepsRoom = (stored: unknown) => !(stored && typeof stored === "object" && (stored as { keepRoom?: unknown }).keepRoom === false);
+
+/** The pacing switch as Settings' form sends it: 1 on, 0 off. */
+export function parseKeepRoom(text: string): boolean {
+  if (text === "1") return true;
+  if (text === "0") return false;
+  throw new NotValid("Keep room is On or Off.");
+}

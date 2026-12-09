@@ -84,7 +84,10 @@ export * from "./read-receipts";
 export * from "./record-mentions";
 // Resources in the new look (cutover 3C, #6453): the one menu, stepping into
 // folders and search, and Changed lately.
+export * from "./resource-access";
+export * from "./resource-folder-picker";
 export * from "./resource-menu";
+export * from "./resource-upload";
 export * from "./resources-browse";
 export * from "./resources-changed";
 export * from "./resources-view";

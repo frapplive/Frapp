@@ -12,6 +12,8 @@
  * such link to the app.
  */
 
+import { launchUrl } from "./app-url";
+
 const MAX_LINK_LENGTH = 512;
 /** A channel id is a UUID. */
 const CHANNEL_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -37,7 +39,7 @@ export function parseOpenLink(link: unknown, appOrigin: string, scheme: string):
   if (channel === null) return { target: null };
   // A channel that isn't an id is dropped, and the window still comes forward.
   if (!CHANNEL_PATTERN.test(channel)) return { target: null };
-  const target = new URL("/chat", appOrigin);
+  const target = new URL(launchUrl(appOrigin));
   target.searchParams.set("channel", channel);
   return { target: target.toString() };
 }

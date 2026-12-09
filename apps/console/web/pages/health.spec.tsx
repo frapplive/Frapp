@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { METER_CONNECT_PATH, type AgentsData, type HealthData, type HealthLine, type ShellData, type UptimeData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: true, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: true, agents: [], moreAgents: 0 };
 
 const line = (label: string, value: string, over: Partial<HealthLine> = {}): HealthLine => ({ symbol: "ok", word: "Current", label, value, href: null, meter: null, actions: [], ...over });
 
@@ -105,7 +105,7 @@ const AGENTS: AgentsData = {
       symbol: "bad",
       word: "Needs setup",
       reason: "Set up starting",
-      action: { kind: "setup", label: "Set up", href: "/settings/accounts/setup?label=Shawn", outside: false },
+      action: { kind: "setup", label: "Set up", href: "/settings/accounts?setup=Shawn", outside: false },
       running: "0 agents",
     }),
     account({
@@ -242,7 +242,7 @@ describe("Health › Agents", () => {
     const rows = [...document.querySelectorAll(".ar:not(.arh)")];
     expect(rows.map((row) => row.querySelectorAll(":scope > .amw, :scope > .ah, :scope > .aa, :scope > .ak").length)).toEqual([5, 5, 5, 5, 5, 5]);
     // One action, only where a press is needed: Set up, Show usage, Reconnect.
-    expect(screen.getAllByRole("link", { name: "Set up" }).map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts/setup?label=Shawn"]);
+    expect(screen.getAllByRole("link", { name: "Set up" }).map((link) => link.getAttribute("href"))).toEqual(["/settings/accounts?setup=Shawn"]);
     expect(screen.getByRole("button", { name: "Show Max's usage" }).textContent).toBe("Show usage");
     expect(screen.getByRole("button", { name: "Reconnect Ended's usage" }).textContent).toBe("Reconnect");
     expect(screen.queryByRole("link", { name: "Starting agents" })).toBeNull();
@@ -300,6 +300,26 @@ describe("Health › Agents", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Usage, last 14 days" }));
     expect(await screen.findByRole("group", { name: "Burner Account's 5-hour and weekly usage" })).toBeTruthy();
     expect(screen.getAllByRole("img", { name: /5-hour 60, Week 95$/ })).toHaveLength(1);
+    // The kit's dialog: Esc closes it, the same as every other dialog in the console.
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Burner Account's usage" })).toBeNull());
+  });
+
+  it("closes Show usage with ✕ and with Cancel, sending nothing", async () => {
+    const steps: string[] = [];
+    opened("/health/agents", {}, (path, form) => {
+      if (path !== METER_CONNECT_PATH) return undefined;
+      steps.push(String(form.get("step")));
+      return { status: 200, body: { link: "https://claude.ai/oauth/authorize?code=true&state=abc" } };
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Show Max's usage" }));
+    const dialog = await screen.findByRole("dialog", { name: "Show Max's usage" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Show Max's usage" }));
+    fireEvent.click(within(await screen.findByRole("dialog", { name: "Show Max's usage" })).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(steps).toEqual(["begin", "begin"]);
   });
 
   it("shows an account's usage: the console's link, then the pasted code, then who signed in, then the row reads again", async () => {

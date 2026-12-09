@@ -41,7 +41,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
   const chores = [...new Set(targets.filter((target) => target.kind === "chore").map((target) => target.issue))];
   const [rows, starts, heads] = await Promise.all([
     db.query<{ id: string | number; kind: string; issue: number; state: "needs_yes" | "waiting" | "held" | "starting"; after_issue: number | null; after_met: boolean | null; after_pull: string | number | null; reason: string | null; room_confirm: string | null; requeued_from: string | number | null; place: string | number | null }>(
-      // The same place and `after` as the Queue page (plan-standing.ts `PLACE`, `afterMet`), read for these targets only.
+      // The same place and `after` as the Work page (plan-standing.ts `PLACE`, `afterMet`), read for these targets only.
       `select q.id, q.kind, q.issue, q.state, q.after_issue, q.reason, q.room_confirm, q.requeued_from, ${afterMet("q")} as after_met, ` +
         "(select min(p.number) from console.github_items p where q.after_issue is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[q.after_issue])) as after_pull, " +
         `${PLACE} as place from console.agent_queue q where q.state in ('needs_yes', 'waiting', 'held', 'starting') and q.kind = any($1::text[]) and q.issue = any($2::int[]) order by q.id`,

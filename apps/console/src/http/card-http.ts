@@ -21,8 +21,9 @@ import { ACCOUNTS_PATH, NotStarted } from "../starts.js";
 import { clock } from "../day.js";
 import { outOfUsageNow, releaseOne } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
-import { ANSWERED_READ, INBOX_PATH, INBOX_READ, QUEUE_PATH, type InboxAnswer, type Read } from "../../web/routes.js";
+import { ANSWERED_READ, INBOX_PATH, INBOX_READ, workRowHref, type InboxAnswer, type Read } from "../../web/routes.js";
 import { answeredData, inboxData } from "./inbox-data.js";
+import { placedWords } from "./work-data.js";
 import { again, done, NOTICES } from "./notice.js";
 import { messagePage } from "./pages.js";
 
@@ -185,14 +186,21 @@ export function createCardRoutes(host: CardHost) {
         refuse(request, response, 409, `A newer plan was posted on #${answered.card.issue}, so nothing was started. Its card is the one to answer.`);
         return true;
       }
-      // The build the yes started or queued, now or by an earlier press: its row of the Queue, which marks it (#7179).
+      // The build the yes started or queued, now or by an earlier press: its row on the Work page (#7179, #7420), and in words
+      // where it went, which the Work page says in place without going anywhere.
       const row = answered.started?.row ?? answered.queued?.row ?? null;
       if (host.wantsJson(request)) {
-        host.json(response, 200, (row !== null ? { href: `${QUEUE_PATH}?row=${row}` } : { notice: answered.done ? NOTICES.answered.done : NOTICES.answered.again }) satisfies InboxAnswer);
+        // The same words a start pressed anywhere else says (work-data.ts `placedWords`).
+        const went = answered.started
+          ? placedWords(answered.card.issue, { state: "started", ...(answered.started.already ? { already: true as const } : {}) })
+          : answered.queued
+            ? placedWords(answered.card.issue, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) })
+            : null;
+        host.json(response, 200, (row !== null ? { href: workRowHref(row), ...(went ? { notice: went } : {}) } : { notice: answered.done ? NOTICES.answered.done : NOTICES.answered.again }) satisfies InboxAnswer);
         return true;
       }
       // A form from a page drawn before the Inbox moved to React lands where the Inbox would.
-      redirect(response, row !== null ? `${QUEUE_PATH}?row=${row}` : INBOX_PATH);
+      redirect(response, row !== null ? workRowHref(row) : INBOX_PATH);
       return true;
     },
   };
