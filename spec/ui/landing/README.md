@@ -12,7 +12,7 @@ Production has no app a chapter can join yet, so every call to action is **Join 
 | --- | --- | --- |
 | Who joins | Chapters, anyone can sign theirs up | One email field. After joining, `/joined` asks for the school and the chapter or organization, both optional |
 | Why join early | Founding chapters | The first 25 chapters (`FOUNDING_CHAPTER_COUNT` in `@repo/validation`) get their first semester free. The closing band carries it on every page but Chapters, which states it in its own section |
-| Referral | On the Chapters page only | "Refer a chapter" sits on `/chapters` and nowhere else; the amount is not set yet, so the line names free months without a number |
+| Referral | On the Chapters page only, two months each | "Refer a chapter" sits on `/chapters` and nowhere else: the chapter that refers and the chapter it brings each get two free months (Paul, 2026-12-09). Nothing on the site or in the API tracks a referral yet; it is credited by hand |
 | Testing versions | Build versions in, compare later | Every page view, call to action and sign-up carries `SITE_VERSION` ([`lib/site.ts`](../../../apps/landing/lib/site.ts)); compare once about 400 visitors have seen a version |
 | Apps page | A platforms page, no buttons | iPhone, Android, Mac, Windows and web, each drawn. No store or download link until the stores open |
 | Where sign-ups live | Our own database | `POST /v1/waitlist` stores the address and mails a confirmation through Resend ([#7520](https://github.com/frapplive/Frapp/issues/7520)); no outside list service |

@@ -120,7 +120,7 @@ export default function ChaptersPage() {
             <Glow style={{ width: 420, height: 420, left: -160, bottom: -220, background: "#4b3b86", opacity: 0.6 }} />
             <div className="early-top">
               <span className="tg">Refer a chapter</span>
-              <h3 className="d">Bring another chapter to Frapp and you both get free months.</h3>
+              <h3 className="d">Bring another chapter to Frapp and you both get two free months.</h3>
             </div>
             <div className="ob early-list">
               <div className="li">
