@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createFrappClient } from "./client";
 import {
+  CHANNEL_OPEN_HEADER,
   CHANNEL_OPEN_HOLD_MS,
   CHANNEL_OPEN_PAGE_LIMIT,
   channelOpenPartFor,
@@ -68,9 +69,11 @@ function client() {
   });
 }
 
+/** The thread's opening read, as chat-core's `readNewestPage` sends it. */
 const page = (api: ReturnType<typeof client>, id = "c-1") =>
   api.GET("/v1/channels/{id}/messages", {
     params: { path: { id }, query: { limit: CHANNEL_OPEN_PAGE_LIMIT } },
+    headers: { [CHANNEL_OPEN_HEADER]: "1" },
   });
 
 afterEach(() => {
@@ -86,6 +89,14 @@ describe("channelOpenPartFor", () => {
         path: { id: "c" },
         query: { limit: 50 },
       }),
+    ).toBeNull();
+    expect(
+      channelOpenPartFor(
+        "GET",
+        "/v1/channels/{id}/messages",
+        { path: { id: "c" }, query: { limit: 50 } },
+        true,
+      ),
     ).toEqual({ channelId: "c", part: { kind: "messages" } });
     expect(
       channelOpenPartFor("GET", "/v1/channels/mention-roles", {
@@ -155,7 +166,7 @@ describe("channel open batching (#7465)", () => {
     expect(takeChannelOpenActions("c-1", ["m-1", "m-2"])).toBeNull();
   });
 
-  it("answers the page's files and link images afterwards, for its own rows only", async () => {
+  it("answers the page's files and link images afterwards, only where the open had some", async () => {
     const fetchMock = stubFetch();
     const api = client();
     await page(api);
@@ -171,15 +182,93 @@ describe("channel open batching (#7465)", () => {
       params: { path: { id: "c-1" }, query: { message_ids: "m-9" } },
     });
 
-    expect(files.data).toEqual({ "m-1": [], "m-2": [{ id: "f-1" }] });
+    // m-1 had no files in the open, so that read goes to the route.
+    expect(files.data).toEqual({
+      route: "/v1/channels/c-1/messages/attachments?message_ids=m-1%2Cm-2",
+    });
     expect(images.data).toEqual({ "m-1": "https://signed/image" });
     expect(urlsOf(fetchMock)).toEqual([
       "/v1/channels/c-1/open",
+      "/v1/channels/c-1/messages/attachments?message_ids=m-1%2Cm-2",
       "/v1/channels/c-1/messages/attachments?message_ids=m-9",
     ]);
     expect(older.data).toEqual({
       route: "/v1/channels/c-1/messages/attachments?message_ids=m-9",
     });
+  });
+
+  it("answers a message's files and image once: a second read is a change, and goes to its route", async () => {
+    const fetchMock = stubFetch();
+    const api = client();
+    await page(api);
+    const read = () =>
+      api.GET("/v1/channels/{id}/messages/link-preview-images", {
+        params: { path: { id: "c-1" }, query: { message_ids: "m-1" } },
+      });
+    const first = await read();
+    await read();
+    const files = await api.GET("/v1/channels/{id}/messages/attachments", {
+      params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
+    });
+    expect(first.data).toEqual({ "m-1": "https://signed/image" });
+    expect(files.data).toEqual({ "m-2": [{ id: "f-1" }] });
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/channels/c-1/open",
+      "/v1/channels/c-1/messages/link-preview-images?message_ids=m-1",
+    ]);
+  });
+
+  it("treats a newest-page read without the opening mark as a catch-up, on its own route", async () => {
+    const fetchMock = stubFetch();
+    const api = client();
+    await api.GET("/v1/channels/{id}/messages", {
+      params: {
+        path: { id: "c-1" },
+        query: { limit: CHANNEL_OPEN_PAGE_LIMIT },
+      },
+    });
+    expect(urlsOf(fetchMock)).toEqual(["/v1/channels/c-1/messages?limit=50"]);
+  });
+
+  it("never sends the opening mark to the API", async () => {
+    const fetchMock = stubFetch(() => json({ message: "no" }, 404));
+    const api = client();
+    await page(api);
+    for (const call of fetchMock.mock.calls) {
+      const request =
+        call[0] instanceof Request
+          ? call[0]
+          : new Request(String(call[0]), call[1]);
+      expect(request.headers.has(CHANNEL_OPEN_HEADER)).toBe(false);
+    }
+    expect(urlsOf(fetchMock)).toEqual([
+      "/v1/channels/c-1/open",
+      "/v1/channels/c-1/messages?limit=50",
+    ]);
+  });
+
+  it("does not hold an open that lands after a write by the same session", async () => {
+    let land!: (response: Response) => void;
+    const fetchMock = stubFetch(
+      () => new Promise<Response>((resolve) => (land = resolve)),
+    );
+    const api = client();
+    const opening = page(api);
+    await vi.waitFor(() =>
+      expect(urlsOf(fetchMock)).toContain("/v1/channels/c-1/open"),
+    );
+    await api.POST("/v1/channels/messages/{messageId}/reactions", {
+      params: { path: { messageId: "m-1" } },
+      body: { emoji: "👍" } as never,
+    });
+    land(json(OPEN));
+    await opening;
+    await api.GET("/v1/channels/{id}/messages/attachments", {
+      params: { path: { id: "c-1" }, query: { message_ids: "m-2" } },
+    });
+    expect(urlsOf(fetchMock).at(-1)).toBe(
+      "/v1/channels/c-1/messages/attachments?message_ids=m-2",
+    );
   });
 
   it("sends a part read alone, with no page read to open on, to its own route", async () => {

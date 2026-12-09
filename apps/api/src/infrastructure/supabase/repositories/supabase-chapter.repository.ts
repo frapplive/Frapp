@@ -221,6 +221,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
       },
     );
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(chapterId);
     const rows = data ?? [];
     if (rows.length === 0) return null;
     const row = rows[0];

@@ -278,7 +278,7 @@ the in-app list still reads (§ The in-app list).
   the channel as fully read (`GET /v1/channels/unread` reads `unread_count: 0`):
   `useBadgeSyncRuntime` passes those channels to `clearReadChatNotifications`,
   which dismisses presented notifications whose `data.target` is that chat
-  channel. Opening a channel marks it read and refetches the counts, and the
+  channel. Opening a channel marks it read and zeroes its row of the counts in place (#7465), and the
   counts refetch on foreground, so a channel read on another device or the web
   clears the next time the app comes forward. Clearing while the app stays
   closed would need a silent (`content-available`) push and a background task,

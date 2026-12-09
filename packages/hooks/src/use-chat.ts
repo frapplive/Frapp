@@ -132,8 +132,9 @@ export const CHANNEL_LATEST_MESSAGES_KEY = ["channels", "latest"] as const;
  *
  * On the unread counts' 15s staleness and refreshed with them by
  * {@link invalidateChannelSummaries}, so a preview refreshes whenever its
- * row's badge does: the same invalidations (opening a channel marks it read)
- * and the same refetch on focus.
+ * row's badge is re-read: the same invalidations and the same refetch on
+ * focus. A read stamp moves the badge without either (#7465): a read changes
+ * no preview.
  */
 export function useChannelLatestMessages(options?: { enabled?: boolean }) {
   const client = useFrappClient();
@@ -922,6 +923,13 @@ function stampedChannelId(variables: MarkChannelReadVariables): string {
   return typeof variables === "string" ? variables : variables.id;
 }
 
+/**
+ * How fresh the opened channel's detail must be for a read stamp to leave it:
+ * the SDK's channel-open hold (`CHANNEL_OPEN_HOLD_MS`), inside which the
+ * detail came from the open itself (#7465).
+ */
+const OPEN_DETAIL_FRESH_MS = 10_000;
+
 /** How often a read stamp re-reads the channel list and categories (#7465). */
 export const RAIL_CATCH_UP_INTERVAL_MS = 60_000;
 
@@ -949,6 +957,18 @@ export function markChannelReadInCounts(
   channelId: string,
   lastReadAt: string,
 ): void {
+  // A read of the counts already on its way was taken before the stamp and
+  // would land on top of the zero: re-read them instead, which cancels it.
+  if (
+    queryClient.getQueryState(CHANNEL_UNREAD_COUNTS_KEY)?.fetchStatus ===
+    "fetching"
+  ) {
+    void queryClient.invalidateQueries({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+    return;
+  }
   queryClient.setQueryData<ChannelUnreadCount[]>(
     CHANNEL_UNREAD_COUNTS_KEY,
     (rows) => {
@@ -1004,14 +1024,22 @@ export function useMarkChannelRead() {
       // Other channels' counts move by their own paths (Realtime, focus).
       // The latest-message previews are not refetched: a read changes none.
       if (data) markChannelReadInCounts(queryClient, id, data.last_read_at);
+      // The opened channel's detail is re-read unless the open just read it
+      // (#7465): a channel locked or made read-only since it was last read
+      // must not keep its composer.
+      const detail = queryClient.getQueryState(["channels", id]);
+      if (detail && Date.now() - detail.dataUpdatedAt > OPEN_DETAIL_FRESH_MS) {
+        void queryClient.invalidateQueries({
+          queryKey: ["channels", id],
+          exact: true,
+        });
+      }
       // Opening a channel is also the routine moment the rail catches up
       // with channels other members created, renamed or locked, so the list
       // and its categories are re-read, at most once a minute (#7465):
       // nothing pushes channel metadata, and the list's refetch is what moves
       // the notification preferences' fingerprint
-      // (`spec/behavior/notifications.md`). The opened channel's own detail
-      // is not: the open read it (`GET /v1/channels/{id}/open`), and its
-      // query keeps its minute's staleness.
+      // (`spec/behavior/notifications.md`).
       //
       // Exact keys, not the `["channels"]` prefix (#4709): the prefix also
       // holds every mounted attachment read, the imported-author avatars, the

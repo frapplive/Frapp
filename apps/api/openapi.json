@@ -32632,7 +32632,7 @@
           },
           "action_type": {
             "type": "string",
-            "description": "`reaction:<emoji>`, `vote`, `signup` or `availability`."
+            "description": "One of the types `ChatMessageActionDto.action_type` names."
           },
           "payload": {
             "type": "object",

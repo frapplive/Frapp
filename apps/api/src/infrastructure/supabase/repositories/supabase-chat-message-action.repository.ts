@@ -112,26 +112,10 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
     }));
   }
 
-  async findEveryActionOnMessages(
+  findEveryActionOnMessages(
     messageIds: string[],
   ): Promise<ChatMessageAction[]> {
-    if (messageIds.length === 0) return [];
-    // Paged for the reason `findAllActionsOnMessages` is: a busy page of
-    // cards passes the server's 1000-row cap, which truncates silently.
-    const data = await fetchAllPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('chat_message_actions')
-          .select(
-            'id, message_id, user_id, action_type, payload, created_at',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .in('message_id', messageIds)
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return data.map((row) => ({ ...row, payload: row.payload ?? {} }));
+    return this.readActionsOn(messageIds);
   }
 
   async findAllActionsOnMessages(
@@ -143,30 +127,42 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
       'message_id' | 'user_id' | 'payload' | 'created_at'
     >[]
   > {
-    if (messageIds.length === 0) return [];
-    // Paged: every member's row on many cards passes the server's row cap
-    // (`max_rows`, 1000) in a busy chapter, and a capped read is a 200 with
-    // the rest silently missing (#4792: a vote count read short).
-    const data = await fetchAllPages(
-      (from, to, withCount) =>
-        this.supabase
-          .from('chat_message_actions')
-          .select(
-            'id, message_id, user_id, payload, created_at',
-            withCount ? { count: 'exact' } : undefined,
-          )
-          .in('message_id', messageIds)
-          .eq('action_type', actionType)
-          .order('id', { ascending: true })
-          .range(from, to),
-      { pageSize: 1000 },
-    );
-    return data.map((row) => ({
+    const rows = await this.readActionsOn(messageIds, actionType);
+    return rows.map((row) => ({
       message_id: row.message_id,
       user_id: row.user_id,
-      payload: row.payload ?? {},
+      payload: row.payload,
       created_at: row.created_at,
     }));
+  }
+
+  /**
+   * Every row on `messageIds`, of `actionType` or of every type. Paged: every
+   * member's row on many cards passes the server's row cap (`max_rows`, 1000)
+   * in a busy chapter, and a capped read is a 200 with the rest silently
+   * missing (#4792: a vote count read short).
+   */
+  private async readActionsOn(
+    messageIds: string[],
+    actionType?: string,
+  ): Promise<ChatMessageAction[]> {
+    if (messageIds.length === 0) return [];
+    const data = await fetchAllPages(
+      (from, to, withCount) => {
+        const query = this.supabase
+          .from('chat_message_actions')
+          .select(
+            'id, message_id, user_id, action_type, payload, created_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .in('message_id', messageIds);
+        return (actionType ? query.eq('action_type', actionType) : query)
+          .order('id', { ascending: true })
+          .range(from, to);
+      },
+      { pageSize: 1000 },
+    );
+    return data.map((row) => ({ ...row, payload: row.payload ?? {} }));
   }
 
   async claimSignupSlots(

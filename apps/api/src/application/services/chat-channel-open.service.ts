@@ -20,6 +20,7 @@ import { ChatBlockService } from './chat-block.service';
 import { ChatLinkPreviewService } from './chat-link-preview.service';
 import { ChatMentionService, toMentionRoleEntry } from './chat-mention.service';
 import { ChatService } from './chat.service';
+import { isReactionActionType } from '#domain/utils/message-action-types';
 
 /**
  * The newest page a channel opens on. The clients' `FIRST_PAGE_LIMIT`
@@ -168,7 +169,7 @@ export function visibleActions(
   return actions.filter(
     (action) =>
       !(
-        action.action_type.startsWith('reaction:') &&
+        isReactionActionType(action.action_type) &&
         blocked.has(action.user_id)
       ),
   );

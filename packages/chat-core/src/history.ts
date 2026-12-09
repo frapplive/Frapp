@@ -15,7 +15,12 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { codeOf, takeChannelOpenActions } from "@repo/api-sdk";
+import {
+  CHANNEL_OPEN_HEADER,
+  CHANNEL_OPEN_PAGE_LIMIT,
+  codeOf,
+  takeChannelOpenActions,
+} from "@repo/api-sdk";
 import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
 import {
   cacheFromPage,
@@ -31,8 +36,11 @@ import {
   type RawChatMessageAction,
 } from "./types";
 
-/** The newest page a channel opens on. */
-export const FIRST_PAGE_LIMIT = 50;
+/**
+ * The newest page a channel opens on: the size `GET /v1/channels/{id}/open`
+ * answers (#7465), from the SDK so the two cannot drift apart.
+ */
+export const FIRST_PAGE_LIMIT = CHANNEL_OPEN_PAGE_LIMIT;
 /** Each older page. Under the API's 200 cap, and small enough that the
  *  reaction read's `in (…)` list of ids stays a reasonable URL. */
 export const OLDER_PAGE_LIMIT = 100;
@@ -90,6 +98,12 @@ export class IncompleteActionsError extends Error {
 export type FetchHistoryPage = (
   channelId: string,
   query: HistoryPageQuery,
+  /**
+   * `opening`: this is the thread's first read, which opens the channel
+   * (#7465), so the SDK may answer it and the screen's other reads from
+   * one `GET /v1/channels/{id}/open`.
+   */
+  options?: { opening?: boolean },
 ) => Promise<HistoryPage>;
 
 /**
@@ -119,9 +133,13 @@ export async function readMessageRows(
   apiClient: FrappApiClient,
   channelId: string,
   query: HistoryPageQuery,
+  options?: { opening?: boolean },
 ): Promise<RawChatMessage[]> {
   const { data, error } = await apiClient.GET("/v1/channels/{id}/messages", {
     params: { path: { id: channelId }, query },
+    // Marks the read that opens the thread for the SDK's channel-open batch,
+    // which takes the header off before anything is sent.
+    ...(options?.opening ? { headers: { [CHANNEL_OPEN_HEADER]: "1" } } : {}),
   });
   if (error) {
     if (query.since && codeOf(error) === CHAT_SINCE_NOT_FOUND_CODE) {
@@ -194,8 +212,8 @@ export function createHistoryPageFetcher(
   apiClient: FrappApiClient,
   supabase: SupabaseClient | null,
 ): FetchHistoryPage {
-  return async (channelId, query) => {
-    const rows = await readMessageRows(apiClient, channelId, query);
+  return async (channelId, query, options) => {
+    const rows = await readMessageRows(apiClient, channelId, query, options);
     const messageIds = rows.map((row) => row.id).filter(Boolean);
     // Rows a channel open answered (#7465) come with their actions, read by
     // the API under the table's own rule; only other rows read them here.
@@ -232,10 +250,24 @@ export async function readNewestPage(
   queryClient: QueryClient,
   channelId: string,
   fetchPage: FetchHistoryPage,
+  /**
+   * Whether this read opens the thread (#7465). By default, when the cache
+   * holds nothing for the channel. A read-ahead passes `false`: nobody is
+   * looking at the channel yet, so its members, files and the rest would be
+   * read for nothing.
+   */
+  options?: { opening?: boolean },
 ): Promise<HistoryEdge & { cache: ChannelCache }> {
-  const { rows, actions } = await fetchPage(channelId, {
-    limit: FIRST_PAGE_LIMIT,
-  });
+  // A thread with nothing cached is being opened (#7465); a refetch of one
+  // that holds rows is a catch-up, read on its own route.
+  const opening =
+    options?.opening ??
+    !queryClient.getQueryData(chatMessagesKey(channelId));
+  const { rows, actions } = await fetchPage(
+    channelId,
+    { limit: FIRST_PAGE_LIMIT },
+    { opening },
+  );
   // Read after the await, so it is the cache as it is now: an outbox hydrate
   // or a Realtime row that landed during the read is in it (#2486).
   const cache = reconcileNewestPage(

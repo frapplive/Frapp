@@ -664,8 +664,8 @@ function ChannelThreadScreen() {
   );
 
   // Opening a channel stamps the read cursor to server `now()`; there is no
-  // mark-read-to-a-message API. It re-reads the unread counts and previews the
-  // s04 badges draw from (`useMarkChannelRead`).
+  // mark-read-to-a-message API. It zeroes this channel's row of the unread
+  // counts the s04 badges draw from (`useMarkChannelRead`, #7465).
   //
   // This is a **focus** effect, not a mount effect, and it stamps on the way out
   // as well as the way in. Both halves are load-bearing:

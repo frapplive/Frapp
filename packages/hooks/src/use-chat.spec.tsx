@@ -247,6 +247,52 @@ describe("useMarkChannelRead", () => {
     ]);
   });
 
+  it("re-reads the opened channel's detail when the open did not just read it (#7465)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-09T10:00:00.000Z"));
+      queryClient.setQueryData(["channels", "chan-1"], { id: "chan-1" });
+      vi.setSystemTime(new Date("2026-12-09T10:00:30.000Z"));
+      const mockPost = vi.fn().mockResolvedValue({
+        data: { last_read_at: "2026-12-09T10:00:30.000Z" },
+        error: undefined,
+        response: { ok: true, status: 200 },
+      });
+      const { result } = renderHook(() => useMarkChannelRead(), {
+        wrapper: createWrapper(queryClient, { POST: mockPost }),
+      });
+      await result.current.mutateAsync("chan-1");
+      expect(
+        queryClient.getQueryState(["channels", "chan-1"])?.isInvalidated,
+      ).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("re-reads the counts instead of writing them when a read of them is already on its way (#7465)", async () => {
+    let answer!: (rows: unknown) => void;
+    void queryClient.fetchQuery({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      queryFn: () => new Promise((resolve) => (answer = resolve)),
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+    const mockPost = vi.fn().mockResolvedValue({
+      data: { last_read_at: "2026-12-09T10:00:00.000Z" },
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+    const { result } = renderHook(() => useMarkChannelRead(), {
+      wrapper: createWrapper(queryClient, { POST: mockPost }),
+    });
+    await result.current.mutateAsync("chan-1");
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+      exact: true,
+    });
+    answer([]);
+  });
+
   it("re-reads the rail at most once a minute (#7465)", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     try {

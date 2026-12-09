@@ -2207,7 +2207,7 @@ export class ChannelOpenActionDto {
   user_id: string;
 
   @ApiProperty({
-    description: '`reaction:<emoji>`, `vote`, `signup` or `availability`.',
+    description: 'One of the types `ChatMessageActionDto.action_type` names.',
   })
   action_type: string;
 

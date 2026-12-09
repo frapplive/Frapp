@@ -10135,7 +10135,7 @@ export interface components {
             message_id: string;
             /** Format: uuid */
             user_id: string;
-            /** @description `reaction:<emoji>`, `vote`, `signup` or `availability`. */
+            /** @description One of the types `ChatMessageActionDto.action_type` names. */
             action_type: string;
             payload: Record<string, never> | null;
             /** Format: date-time */
