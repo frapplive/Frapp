@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
 import type { Db } from "./db.js";
-import { fullUntil, METER_EVERY_MS, METER_LOGIN, readMeters, SESSION_FULL, WEEKLY_FULL } from "./meter.js";
+import { fullUntil, METER_EVERY_MS, readMeters, sameReads, SESSION_FULL, WEEKLY_FULL } from "./meter.js";
 import { testDatabase } from "./testing/harness.js";
 import { markLimit } from "./usage.js";
 
@@ -31,12 +31,11 @@ afterEach(async () => {
   await Promise.all(open.splice(0).map((db) => db.close()));
 });
 
-const marks = async (db: Db) =>
-  (await db.query<{ label: string; until: Date | null; set_by_login: string; by_agent: boolean }>("select label, until, set_by_login, by_agent from console.account_limits order by label")).rows.map((row) => ({
+const readings = async (db: Db) =>
+  (await db.query<{ label: string; full_until: Date | null; limits: MeterLimit[] }>("select label, full_until, limits from console.account_meters order by label")).rows.map((row) => ({
     label: row.label,
-    until: row.until ? new Date(row.until).toISOString() : null,
-    by: row.set_by_login,
-    agent: row.by_agent,
+    until: row.full_until ? new Date(row.full_until).toISOString() : null,
+    kinds: row.limits.map((one) => one.kind),
   }));
 
 describe("when an account is full, by its own meter (#7467)", () => {
@@ -51,37 +50,52 @@ describe("when an account is full, by its own meter (#7467)", () => {
     expect(fullUntil([limit("session", 100, "2026-12-09T01:00:00Z")], NOW)?.getTime()).toBe(NOW.getTime() + METER_EVERY_MS);
   });
 
-  it("marks a full account until its reset, lifts an agent's mark once there is room, keeps a person's, and leaves an account with no sign-in alone", async () => {
+  it("keeps each signed-in account's reading, leaves an account with no sign-in alone, and never touches a limit someone said", async () => {
     const db = await testDatabase();
     open.push(db);
-    // Burner was marked by one of its agents, Shawn by Shawn himself; both until tomorrow.
+    // Burner was marked by one of its agents until tomorrow: the meter says it has room, and the mark still stands.
     const tomorrow = new Date("2026-12-10T00:00:00Z");
     await markLimit(db, BURNER, { until: tomorrow, by: "burner-agent", byAgent: true }, NOW);
-    await markLimit(db, SHAWN, { until: tomorrow, by: "shawn", byAgent: false }, NOW);
     const meters = new Map<string, MeterLimit[] | Error>([
       [ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)]],
       [BURNER.label, [limit("session", 10, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]],
-      [SHAWN.label, [limit("session", 1, SESSION_RESET), limit("weekly_all", 2, WEEK_RESET)]],
     ]);
-    const read = await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN, { githubId: 3, label: "Not signed in" }], NOW);
+    const read = await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN], NOW);
     expect(read).toEqual([
       { account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString() },
       { account: BURNER.label, state: "room" },
-      { account: SHAWN.label, state: "room" },
     ]);
-    expect(await marks(db)).toEqual([
-      { label: BURNER.label, until: NOW.toISOString(), by: METER_LOGIN, agent: true },
-      { label: ADMIN.label, until: new Date(WEEK_RESET).toISOString(), by: METER_LOGIN, agent: true },
-      { label: SHAWN.label, until: tomorrow.toISOString(), by: "shawn", agent: false },
+    expect(await readings(db)).toEqual([
+      { label: BURNER.label, until: null, kinds: ["session", "weekly_all"] },
+      { label: ADMIN.label, until: new Date(WEEK_RESET).toISOString(), kinds: ["session", "weekly_all"] },
     ]);
+    const { rows } = await db.query<{ label: string; until: Date; set_by_login: string }>("select label, until, set_by_login from console.account_limits");
+    expect(rows.map((row) => ({ label: row.label, until: new Date(row.until).toISOString(), by: row.set_by_login }))).toEqual([{ label: BURNER.label, until: tomorrow.toISOString(), by: "burner-agent" }]);
+
+    // A later read replaces the reading: Admin's week reset.
+    meters.set(ADMIN.label, [limit("session", 1, SESSION_RESET), limit("weekly_all", 0, WEEK_RESET)]);
+    await readMeters(db, fakeCli(meters), [ADMIN], new Date(NOW.getTime() + METER_EVERY_MS));
+    expect((await readings(db)).find((one) => one.label === ADMIN.label)?.until).toBeNull();
+    // Rounds that say the same need no word on the pages.
+    expect(sameReads(read, [...read])).toBe(true);
+    expect(sameReads(read, read.slice(1))).toBe(false);
   });
 
-  it("says an account it could not read, changes nothing for it, and reads nothing where the machine has no CLI", async () => {
+  it("says an account it could not read, keeps its last reading, goes on to the next, and reads nothing where the machine has no CLI", async () => {
     const db = await testDatabase();
     open.push(db);
-    const meters = new Map<string, MeterLimit[] | Error>([[ADMIN.label, new CliProblem("The usage meter answered HTTP 401.")]]);
-    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "unread", why: "The usage meter answered HTTP 401." }]);
-    expect(await marks(db)).toEqual([]);
+    const meters = new Map<string, MeterLimit[] | Error>([
+      [ADMIN.label, new CliProblem("The usage meter answered HTTP 401.")],
+      [BURNER.label, new Error("anything at all, Bearer secret")],
+      [SHAWN.label, [limit("session", 90, SESSION_RESET), limit("weekly_all", 2, WEEK_RESET)]],
+    ]);
+    expect(await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN], NOW)).toEqual([
+      { account: ADMIN.label, state: "unread", why: "The usage meter answered HTTP 401." },
+      // Anything else is named by its kind alone: its message could carry the token.
+      { account: BURNER.label, state: "unread", why: "Error" },
+      { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString() },
+    ]);
+    expect((await readings(db)).map((one) => one.label)).toEqual([SHAWN.label]);
     expect(await readMeters(db, fakeCli(meters, false), [ADMIN], NOW)).toEqual([]);
   });
 });

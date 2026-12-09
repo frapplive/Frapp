@@ -27,7 +27,7 @@ import { loadGithubSecrets, loadManagerKey, loadSecrets, loadSentrySecrets, load
 import { createSentry, type Sentry, type SentrySecrets } from "./sentry.js";
 import { giveBack, readAccounts, sealKey, sweepStarts } from "./starts.js";
 import { cliFromEnv } from "./claude-cli.js";
-import { METER_EVERY_MS, readMeters } from "./meter.js";
+import { METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
 import { connectionKey, createConnections, sentryLookup, vercelLookup, type KeySource, type SentrySource } from "./connections.js";
 import { sweepSessions } from "./sessions.js";
 import { oneAtATime, pruneSpeed, speedPass, WINDOW_MS } from "./speed.js";
@@ -262,18 +262,21 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       .catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
   setInterval(giveBackNow, 300_000).unref();
   // Every five minutes: each signed-in account's own usage meter says whether it has room for a new start (#7467).
-  // A change to an account's mark is drawn on the open pages; the start queue reads it on its next pass.
-  const meterNow = () =>
-    void readAccounts(db, new Date())
-      .then((accounts) => readMeters(db, cli, accounts, new Date()))
-      .then((read) => {
-        if (!read.length) return;
-        console.log(JSON.stringify({ event: "meters_read", read }));
-        announce(live, ["agents"]);
-      })
-      .catch((error: unknown) => console.error(JSON.stringify({ event: "meter_failed", reason: reason(error) })));
-  setTimeout(meterNow, 30_000).unref();
-  setInterval(meterNow, METER_EVERY_MS).unref();
+  // One round at a time; a change in what the meters say is drawn on the open pages, and the start queue reads it on its next pass.
+  let lastReads: MeterRead[] = [];
+  const meters = oneAtATime(async () => {
+    try {
+      const read = await readMeters(db, cli, await readAccounts(db, new Date()), new Date());
+      if (!read.length) return;
+      console.log(JSON.stringify({ event: "meters_read", read }));
+      if (!sameReads(read, lastReads)) announce(live, ["agents"]);
+      lastReads = read;
+    } catch (error) {
+      console.error(JSON.stringify({ event: "meter_failed", reason: reason(error) }));
+    }
+  });
+  setTimeout(() => void meters.tick(), 30_000).unref();
+  setInterval(() => void meters.tick(), METER_EVERY_MS).unref();
   // Every plan's journey (#7178): the plans without one are worked out at boot, back to the first; a change reworks its
   // issue's journeys, and every five minutes the ones that can still change are worked out again, for what no change carried.
   const journeys = keepJourneys({ db, live, log: (line) => console.error(line) });

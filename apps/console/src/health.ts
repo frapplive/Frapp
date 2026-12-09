@@ -41,6 +41,7 @@ export interface LimitSaid {
 /** Where the state came from, in words: an agent's report, a person's entry, or a start that was never picked up. Null for Ready. */
 export function sourceWords(state: AccountState, limit: LimitSaid | null): string | null {
   if (state.state === "out_of_usage") {
+    if (state.meter) return "Its usage meter is near full";
     if (!limit) return null;
     return limit.byAgent ? `Reported by an agent in ${limit.by} on ${atWords(limit.hitAt)}` : `Entered by ${limit.by} on ${atWords(limit.hitAt)}`;
   }

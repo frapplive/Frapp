@@ -110,12 +110,15 @@ export function parseStatus(text: string): SignedIn {
 export function parseMeter(body: unknown): MeterLimit[] {
   const limits = (body as { limits?: unknown } | null)?.limits;
   if (!Array.isArray(limits)) throw new CliProblem("The usage meter's answer has no limits.");
-  return limits.flatMap((entry: unknown) => {
+  const read: MeterLimit[] = limits.flatMap((entry: unknown) => {
     const one = (entry ?? {}) as Record<string, unknown>;
     if (typeof one.kind !== "string" || typeof one.percent !== "number") return [];
     const model = ((one.scope ?? {}) as Record<string, unknown>).model;
     return [{ kind: one.kind, percent: one.percent, resetsAt: typeof one.resets_at === "string" ? one.resets_at : null, model: typeof model === "string" ? model : null }];
   });
+  // An answer without the two windows that decide room is not a reading: taken as one, it would say the account has room.
+  if (!read.some((limit) => limit.kind === "session") || !read.some((limit) => limit.kind === "weekly_all")) throw new CliProblem("The usage meter's answer has no 5-hour or no weekly window.");
+  return read;
 }
 
 /** The parts of the CLI's stored sign-in the console reads: the token to read the meter with, its expiry and its scopes. */
@@ -145,6 +148,22 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
   const waiting = new Map<string, { child: ChildProcess; timer: NodeJS.Timeout; output: () => string }>();
 
   // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
+  /**
+   * One CLI run on an account's sign-in at a time: `auth status` may renew the token and write the stored sign-in, so a
+   * Check pressed while the meter reader renews the same account waits for it instead of racing it.
+   */
+  const turns = new Map<string, Promise<unknown>>();
+  const inTurn = <T>(dir: string, work: () => Promise<T>): Promise<T> => {
+    const before = turns.get(dir) ?? Promise.resolve();
+    const mine = before.then(work, work);
+    const settled = mine.catch(() => undefined);
+    turns.set(dir, settled);
+    void settled.then(() => {
+      if (turns.get(dir) === settled) turns.delete(dir);
+    });
+    return mine;
+  };
+
   const env = (dir: string) => ({ PATH: "/usr/bin:/bin", HOME: dir, CLAUDE_CONFIG_DIR: dir, NO_COLOR: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" });
 
   /** One read of the meter with the CLI's token. Any refusal is a CliProblem that names the status, never the token. */
@@ -153,7 +172,8 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
     try {
       response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
     } catch (error) {
-      throw new CliProblem(`The usage meter could not be read: ${error instanceof Error ? error.message : String(error)}`);
+      // Only the error's name: a fetch error's message can carry the request, and the request carries the token.
+      throw new CliProblem(`The usage meter could not be reached (${error instanceof Error ? error.name : "error"}).`);
     }
     if (!response.ok) throw new CliProblem(`The usage meter answered HTTP ${response.status}.`);
     return parseMeter(await response.json().catch(() => null));
@@ -276,21 +296,19 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
      */
     async meter(account: { githubId: number; label: string }): Promise<MeterLimit[] | null> {
       const dir = configDir(place, account);
-      let held = await stored(dir);
-      if (!held) return null;
-      if (held.expiresAt && new Date(held.expiresAt) <= new Date()) {
+      const held = await inTurn(dir, async () => {
+        const now = await stored(dir);
+        if (!now?.expiresAt || new Date(now.expiresAt) > new Date()) return now;
         await run(dir, ["auth", "status", "--json"]);
-        held = await stored(dir);
-        if (!held) return null;
-      }
-      return readMeter(held.token);
+        return stored(dir);
+      });
+      return held ? readMeter(held.token) : null;
     },
 
     /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
     async check(account: { githubId: number; label: string }): Promise<Check> {
       const dir = configDir(place, account);
-      const before = await stored(dir);
-      const status = await run(dir, ["auth", "status", "--json"]);
+      const { before, status } = await inTurn(dir, async () => ({ before: await stored(dir), status: await run(dir, ["auth", "status", "--json"]) }));
       let signedIn: SignedIn;
       try {
         signedIn = parseStatus(status.out);

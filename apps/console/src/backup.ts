@@ -99,6 +99,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "speed_reads",
   // Saved state (item-now.ts): worked out again in full when the console boots.
   "item_now",
+  // Each account's last usage meter reading (meter.ts): read again within five minutes, and trusted only while fresh.
+  "account_meters",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */
