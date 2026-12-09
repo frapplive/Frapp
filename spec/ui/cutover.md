@@ -613,6 +613,8 @@ Known limits until Stage 1:
   (`movedActivityRedirects`).
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder); a file, its
   Who can see, the Minutes filter, a panel and a new upload stay on today's page.
+  `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
+  list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,

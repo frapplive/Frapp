@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useElementWidth } from "./element-width";
 import { size } from "@repo/theme/tokens";
 import {
   backLabel,
@@ -56,23 +57,14 @@ import { Popover } from "./popover";
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 
 function useNarrow<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setNarrow(entry.contentRect.width < FOLD_WIDTH);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, narrow };
+  const { ref, width } = useElementWidth<T>();
+  return { ref, narrow: width !== null && width < FOLD_WIDTH };
 }
 
 export function PaneHeader({
   title,
   meta,
+  metaLink,
   lead,
   back,
   views,
@@ -90,6 +82,12 @@ export function PaneHeader({
   title: string;
   /** A quiet line about the page beside its title: "47 members". */
   meta?: string;
+  /**
+   * A link at the end of `meta`, after a dot, for a count that opens what it
+   * counts: Recruitment's "64 open · 23 closed" (R14Board). Drawn beside the
+   * title only, not under it.
+   */
+  metaLink?: ReactNode;
   /** A face before the title: a person's, in a direct conversation. */
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
@@ -223,6 +221,7 @@ export function PaneHeader({
                 </h1>
                 <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
                   <EmojiText text={meta} />
+                  {metaLink ? <> · {metaLink}</> : null}
                 </p>
               </div>
             ) : (

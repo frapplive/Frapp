@@ -326,6 +326,21 @@ export function rushCardLine(
 }
 
 /**
+ * The words a prospect's fields go by, wherever they are named: the List's
+ * columns, the Filter's rows and the prospect's property rows (#6457), so
+ * one screen never names one field two ways.
+ */
+export const RUSH_FIELD_WORDS = {
+  stage: "Stage",
+  owner: "Owner",
+  followUp: "Follow-up",
+  noOwner: "No owner",
+  you: "You",
+  /** An owner whose name the read no longer has. */
+  formerMember: "A former member",
+} as const;
+
+/**
  * Recruitment's page words in the new look (R14Board, R15Empty, #7360):
  * web's page now, and the phone's screens when 3G7 builds them, so both say
  * the same thing.
@@ -337,21 +352,26 @@ export const RUSH_BOARD_WORDS = {
   signups: "Sign-ups",
   views: "Recruitment views",
   search: "Search prospects",
-  noOwner: "No owner",
+  noOwner: RUSH_FIELD_WORDS.noOwner,
   open: "Open",
   more: "More for",
   prospect: "prospect",
   rating: (average: string) => `Rated ${average} of 5`,
-  /** The header's count: "64 open · 23 closed". */
-  counts: (open: number, closed: number) =>
-    closed > 0 ? `${open} open · ${closed} closed` : `${open} open`,
+  /** The header's count: "64 open", then a link to the rest, "23 closed". */
+  openCount: (open: number) => `${open} open`,
+  closedCount: (closed: number) => `${closed} closed`,
   none: "No prospects yet.",
   addOne: "Add a prospect",
   noMatch: "No prospects match.",
+  /** The list, when every prospect is closed. */
+  noneOpen: "No open prospects.",
+  seeClosed: (closed: number) => `See the ${closed} closed`,
   off: (term: string) => `${term} is off for this chapter.`,
   cantSee: (term: string) =>
     `Your role can't see the ${term.toLowerCase()} list.`,
   cantLoad: "Couldn't load prospects",
   cantOpen: (term: string) => `Couldn't open ${term}`,
   loading: "Loading prospects",
+  /** A `?prospect=` the list doesn't hold: removed, or never this chapter's. */
+  gone: "This prospect isn't on the list any more.",
 } as const;

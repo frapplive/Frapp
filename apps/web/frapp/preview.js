@@ -162,6 +162,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name.
   "/documents": Object.freeze(["folder"]),
+  // Recruitment opens a prospect beside its board or list (3G3, #7474).
+  // Today's `view` (All / Follow up) and `new` stay on today's page.
+  "/rush": Object.freeze(["prospect"]),
 });
 
 /**
@@ -263,7 +266,7 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   ]),
   "/documents": Object.freeze(["document", "access", "type", "panel", "new"]),
   "/members": Object.freeze(["tab", "member", "sort", "new"]),
-  "/rush": Object.freeze(["view", "prospect", "new"]),
+  "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
   "/settings": Object.freeze([
     "tab",
