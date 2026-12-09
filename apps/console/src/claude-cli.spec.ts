@@ -263,11 +263,11 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     // The meter was read at once: the row shows both windows and where new starts stop.
     expect(await row(owner, "Admin")).toMatchObject({
       menu: { reconnect: true, disconnect: true, history: true },
-      meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
+      meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 95 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
     });
     // Its usage history has the reading, for anyone who can read the tab; an account that is not connected has none.
     const history = (await (await other.get(`${USAGE_HISTORY_PATH}?label=Admin&person=${OWNER.login}`)).json()) as UsageHistory;
-    expect(history).toMatchObject({ label: "Admin", points: [{ session: 8, weekly: 93 }], stops: { session: 85, weekly: 95 } });
+    expect(history).toMatchObject({ label: "Admin", points: [{ session: 8, weekly: 93 }], stops: { session: 95, weekly: 95 } });
     expect((await other.get(`${USAGE_HISTORY_PATH}?label=Nobody&person=${OWNER.login}`)).status).toBe(404);
     // Test now is its own person's, and the console says why it could not start one (no start address here).
     expect((await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "test", label: "Admin" })).status).toBe(404);

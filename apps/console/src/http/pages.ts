@@ -6,7 +6,7 @@ import { PAGE_HEAD } from "./app-shell.js";
 import { markOf } from "./marks.js";
 import type { InvestigateView } from "../investigate-view.js";
 import type { Session } from "../sessions.js";
-import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, type StallSettings } from "../settings.js";
+import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, METER_STOP_LEAST, METER_STOP_MOST, type MeterStops, type StallSettings } from "../settings.js";
 import { newOnce } from "../once.js";
 import type { Notice } from "./notice.js";
 
@@ -464,6 +464,29 @@ function queueSettingsSection(session: Session, atATime: number, owner: boolean)
   return `<section class="st" id="queue"><div class="sec">Start queue</div><div class="grp pad">${inner}</div></section>`;
 }
 
+export const PACING_SETTINGS_PATH = "/settings/pacing";
+
+/**
+ * "Pacing" (#7467; the pacing page, picked as drawn 2026-12-09): whether a start goes only where it can finish before the
+ * 5-hour window fills (pacing.ts), and the two stop lines on each account's meter. The owner sets them; everyone reads them.
+ */
+function pacingSettingsSection(session: Session, pacing: MeterStops & { keepRoom: boolean }, owner: boolean): string {
+  const off = owner ? "" : " disabled";
+  const stop = (name: string, label: string, value: number) =>
+    `<div class="fd"><label class="lbl" for="${name}">${label}</label>` +
+    `<span class="fld"><input id="${name}" name="${name}" type="number" inputmode="numeric" min="${METER_STOP_LEAST}" max="${METER_STOP_MOST}" step="1" required value="${value}"${off}></span></div>`;
+  const fields =
+    `<div class="fd"><label class="lbl" for="keep_room">Keep room for running agents to finish</label>` +
+    `<span class="fld"><select id="keep_room" name="keep_room"${off}><option value="on"${pacing.keepRoom ? " selected" : ""}>On</option><option value="off"${pacing.keepRoom ? "" : " selected"}>Off</option></select></span>` +
+    `<p class="note">A start goes only to an account whose 5-hour window has room for it and its running agents to finish. Start now on a waiting row starts it anyway.</p></div>` +
+    stop("stop_session", "Start nothing past, 5-hour window (%)", pacing.session) +
+    stop("stop_weekly", "Start nothing past, week (%)", pacing.weekly);
+  const inner = owner
+    ? post(session, PACING_SETTINGS_PATH, `<div class="dbd">${fields}</div><div class="ft"><span class="fx"></span><button class="btn" type="submit">Save</button></div>`, " data-once")
+    : `<div class="dbd">${fields}<p class="note">Only the owner changes these.</p></div>`;
+  return `<section class="st" id="pacing"><div class="sec">Pacing</div><div class="grp pad">${inner}</div></section>`;
+}
+
 function settingsBody(session: Session, config: ConsoleConfig, connections: number, startable: number, stalls: string): string {
   return (
     `<div class="g21"><div class="stack">` +
@@ -502,11 +525,14 @@ export interface SettingsData {
   /** How many Claude accounts are connected. */
   connections: number;
   /** The stuck rule's two times, whether the reader may change them, and how many agents run at once. */
-  stalls: { settings: StallSettings; owner: boolean; atATime: number };
+  stalls: { settings: StallSettings; owner: boolean; atATime: number; pacing: MeterStops & { keepRoom: boolean } };
 }
 
 /** Settings. Health's tabs are in `health-pages.ts` and web/pages/health.tsx; Issues, Roadmap and Pull requests in `work-pages.ts`; Agents in web/pages/agents.tsx. The Playbook is React's (web/pages/playbook.tsx). */
 export function settingsPage(session: Viewer, config: ConsoleConfig, data: SettingsData): string {
-  const stalls = stallSettingsSection(session, data.stalls.settings, data.stalls.owner) + queueSettingsSection(session, data.stalls.atATime, data.stalls.owner);
+  const stalls =
+    stallSettingsSection(session, data.stalls.settings, data.stalls.owner) +
+    queueSettingsSection(session, data.stalls.atATime, data.stalls.owner) +
+    pacingSettingsSection(session, data.stalls.pacing, data.stalls.owner);
   return shell("/settings", session, "Settings", heading("Settings"), settingsBody(session, config, data.connections, data.startable, stalls));
 }

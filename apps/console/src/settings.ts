@@ -14,10 +14,16 @@ import { audit, type Actor } from "./audit.js";
 import type { Db } from "./db.js";
 import { DEFAULT_FLAG_HOURS, type FlagTimes } from "./facts.js";
 import { NotAllowed, NotValid } from "./github-act.js";
-import { STARTS_AN_HOUR } from "./starts.js";
 
 /** The stuck rule's times as stored (facts.ts `FlagTimes` says what each is). */
 export type StallSettings = FlagTimes;
+
+/**
+ * How many starts one account takes in an hour (Paul, 2026-12-06, #7018). Anthropic allows a
+ * task 30 fires an hour, shared with its Run now button and one-shot re-arms, which the console
+ * does not count: 25 leaves those 5.
+ */
+export const STARTS_AN_HOUR = 25;
 
 export const DEFAULT_RELEASE_HOURS = 12;
 /** The shortest and longest a person may set either time to. */
@@ -122,7 +128,11 @@ export interface MeterStops {
   session: number;
   weekly: number;
 }
-export const DEFAULT_METER_STOPS: Readonly<MeterStops> = { session: 85, weekly: 95 };
+/**
+ * 95% of both since pacing (#7467; Paul, 2026-12-09, the pacing page picked as drawn: "replaces today's 85% line, which held
+ * starts too early"): a start goes only where it can finish under the 5-hour line (pacing.ts), so the line itself can be high.
+ */
+export const DEFAULT_METER_STOPS: Readonly<MeterStops> = { session: 95, weekly: 95 };
 /** The lowest and highest either stop line may be set to, in percent. */
 export const METER_STOP_LEAST = 50;
 export const METER_STOP_MOST = 100;
@@ -143,15 +153,27 @@ export async function meterStops(db: Db): Promise<MeterStops> {
   return meterStopsOf(rows[0]?.value);
 }
 
-/** Sets the stop lines. Only the owner may, and the write is audited; the meter reader uses them from its next round. */
-export async function setMeterStops(db: Db, by: Actor & { owner: boolean }, value: MeterStops, now: Date): Promise<void> {
+/**
+ * Sets the stop lines, and whether pacing keeps room for running agents to finish (pacing.ts; on unless turned off). Only
+ * the owner may, and the write is audited; the meter reader uses the lines from its next round.
+ */
+export async function setMeterStops(db: Db, by: Actor & { owner: boolean }, value: MeterStops & { keepRoom?: boolean }, now: Date): Promise<void> {
   if (!by.owner) throw new NotAllowed("Only the owner changes the console's settings.");
   if (stopOf(value.session, -1) !== value.session || stopOf(value.weekly, -1) !== value.weekly)
     throw new NotValid(`Each stop line must be a whole percent from ${METER_STOP_LEAST} to ${METER_STOP_MOST}.`);
   await db.query(
     "insert into console.settings (key, value, set_by_login, set_at) values ($1, $2::jsonb, $3, $4) " +
       "on conflict (key) do update set value = excluded.value, set_by_login = excluded.set_by_login, set_at = excluded.set_at",
-    [METER_STOPS_KEY, JSON.stringify({ session: value.session, weekly: value.weekly }), by.login, now],
+    [METER_STOPS_KEY, JSON.stringify({ session: value.session, weekly: value.weekly, keepRoom: value.keepRoom !== false }), by.login, now],
   );
-  await audit(db, "settings_set", by, { meter_stop_session: value.session, meter_stop_weekly: value.weekly });
+  await audit(db, "settings_set", by, { meter_stop_session: value.session, meter_stop_weekly: value.weekly, keep_room: value.keepRoom !== false });
 }
+
+/** The stop lines and whether pacing keeps room for running agents (pacing.ts `keepsRoom`), as Settings draws them. */
+export async function pacingSettings(db: Db): Promise<MeterStops & { keepRoom: boolean }> {
+  const { rows } = await db.query<{ value: unknown }>("select value from console.settings where key = $1", [METER_STOPS_KEY]);
+  return { ...meterStopsOf(rows[0]?.value), keepRoom: keepsRoom(rows[0]?.value) };
+}
+
+/** Whether pacing keeps room for running agents to finish (pacing.ts): on unless the owner turned it off. */
+export const keepsRoom = (stored: unknown) => !(stored && typeof stored === "object" && (stored as { keepRoom?: unknown }).keepRoom === false);

@@ -44,9 +44,9 @@ const readings = async (db: Db) =>
   }));
 
 describe("when an account is full, by its own meter (#7467)", () => {
-  it("is full from the 5-hour stop line (85%) or the weekly one (95%), until the latest of those resets", () => {
+  it("is full from the 5-hour stop line or the weekly one (95% each since pacing), until the latest of those resets", () => {
     const { session: SESSION_FULL, weekly: WEEKLY_FULL } = DEFAULT_METER_STOPS;
-    expect([SESSION_FULL, WEEKLY_FULL]).toEqual([85, 95]);
+    expect([SESSION_FULL, WEEKLY_FULL]).toEqual([95, 95]);
     expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 95, WEEK_RESET), limit("weekly_scoped", 49, WEEK_RESET, "fable")], NOW)?.toISOString()).toBe(new Date(WEEK_RESET).toISOString());
     // Admin at 93% of its week still takes new starts (Paul, 2026-12-09: stop at 95% weekly, 85% of the 5 hours).
     expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)], NOW)).toBeNull();
@@ -157,7 +157,7 @@ describe("when an account is full, by its own meter (#7467)", () => {
     const meters = new Map<string, MeterLimit[] | Error>([
       [ADMIN.label, new CliProblem("The usage meter answered HTTP 401.")],
       [BURNER.label, new Error("anything at all, Bearer secret")],
-      [SHAWN.label, [limit("session", 90, SESSION_RESET), limit("weekly_all", 2, WEEK_RESET)]],
+      [SHAWN.label, [limit("session", 96, SESSION_RESET), limit("weekly_all", 2, WEEK_RESET)]],
       // No weekly window: never read as room.
       [OTHER.label, [limit("session", 3, SESSION_RESET)]],
     ]);
@@ -165,7 +165,7 @@ describe("when an account is full, by its own meter (#7467)", () => {
       { account: ADMIN.label, state: "unread", why: "The usage meter answered HTTP 401." },
       // Anything else is named by its kind alone: its message could carry the token.
       { account: BURNER.label, state: "unread", why: "Error" },
-      { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString(), session: 90, weekly: 2 },
+      { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString(), session: 96, weekly: 2 },
       { account: OTHER.label, state: "unread", why: "The usage meter's answer has no 5-hour or no weekly window (it has: session)." },
     ]);
     expect((await readings(db)).map((one) => one.label)).toEqual([SHAWN.label]);

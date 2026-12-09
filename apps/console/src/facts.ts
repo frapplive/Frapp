@@ -832,6 +832,8 @@ export interface RowFacts {
   blockedBy?: readonly number[];
   /** What it starts. A fix (`chore`) never waits for a slot (#7417), so it never says it does. */
   kind?: string;
+  /** While no account has room for it to finish (pacing.ts): what Start now asks first. */
+  roomConfirm?: string | null;
 }
 
 /**
@@ -839,7 +841,7 @@ export interface RowFacts {
  * issue's page. A row whose `after` has not happened says what it waits on;
  * "Waiting for a free slot" is only for a row a slot is all it lacks.
  */
-export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy" | "kind">): string {
+export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy" | "kind" | "roomConfirm">): string {
   const waitsOn =
     row.after !== null && !row.afterMet
       ? row.afterPull !== null
@@ -852,6 +854,8 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   if (row.state === "needs_yes" || row.state === "held") return `${row.state === "held" ? "Held" : "Needs your yes"}${waitsOn ? ` · then ${waitsOn.charAt(0).toLowerCase()}${waitsOn.slice(1)}` : ""}`;
   if (row.state === "starting") return "Starting now";
   if (waitsOn) return waitsOn;
+  // No account has room for it to finish (pacing.ts): the reason after it says when one is likely to.
+  if (row.roomConfirm) return "Waiting";
   // A fix starts past At a time (#7417): only an account with room holds it back, and the reason after it says which.
   if (row.kind === "chore") return "Waiting for an account with room.";
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
@@ -859,10 +863,12 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
 
 /**
  * The question "Start now" asks first when a row's `after` has not happened (#7353): "#7177 waits for #7175 (PR #7256),
- * which hasn't merged. Start anyway?". Null when nothing is waited on, so the press starts it at once.
+ * which hasn't merged. Start anyway?", or when no account has room for it to finish (pacing.ts). Null when nothing is
+ * waited on, so the press starts it at once.
  */
-export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afterPull"> & { issue: number | null }): string | null {
-  if (row.after === null || row.afterMet) return null;
+export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afterPull" | "roomConfirm"> & { issue: number | null }): string | null {
+  // Waiting for an account with room to finish (pacing.ts): the pacing page's "Start Build #7400 now? Burner's window may fill…".
+  if (row.after === null || row.afterMet) return row.roomConfirm ?? null;
   const who = row.issue === null ? "This row" : `#${row.issue}`;
   return row.afterPull !== null ? `${who} waits for #${row.after} (PR #${row.afterPull}), which hasn't merged. Start anyway?` : `${who} waits for #${row.after}, which is still open. Start anyway?`;
 }

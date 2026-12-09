@@ -227,8 +227,8 @@ export interface AgentsData {
     /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
     about: string;
     reason: string | null;
-    /** Its starts this hour, "4 this hour". */
-    hour: string;
+    /** The agents running in it, paused ones too: "5 agents". */
+    running: string;
     /** The model its newest agent said it runs on ("Opus 5.5"), null when none has (#7129). */
     model: string | null;
     /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
@@ -243,6 +243,10 @@ export interface AgentsData {
         /** False for a 5-hour window that is not running (no use since its last reset). */
         running: boolean;
         stop: number;
+        /** What its running agents still need of it before it resets, in percent (pacing.ts); 0 for the week or when not paced. */
+        needed: number;
+        /** The room left for more under the stop line, in percent, drawn only on a paced 5-hour window; else 0. */
+        room: number;
       }[];
     };
     /** The row's one action, in a column of its own, only when something needs a press, and only for its own person. */

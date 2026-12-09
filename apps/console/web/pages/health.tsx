@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocation, useSearchParams } from "react-router";
 
 import { getJson, leave, postForm } from "../api.js";
@@ -273,19 +273,41 @@ const AGE_SHOWN_MS = 2 * MINUTE;
 /**
  * One window of an account's meter, in its own column (#7467 step 3): the percent, a thin bar with a tick where new
  * starts stop, and under it the reset, "not running" for a 5-hour window with no use in it, or the reading's age once it
- * is more than two minutes old.
+ * is more than two minutes old. On the 5-hour window, what its running agents still need before the reset follows
+ * what is used, striped, and the room left for more under the stop line is drawn after it (pacing; the pacing page,
+ * picked as drawn 2026-12-09).
  */
 function MeterCell({ window: one, readAt, now }: { window: MeterWindow; readAt: string | null; now: number }) {
   const used = one.percent === null ? null : Math.min(100, Math.max(0, one.percent));
+  const needed = used === null ? 0 : Math.min(100 - used, Math.max(0, one.needed));
+  const room = used === null ? 0 : Math.min(100 - used - needed, Math.max(0, one.room));
+  const stripes = useId();
   const level = used === null ? "" : used >= 100 ? " full" : used >= one.stop ? " hot" : "";
   const old = readAt !== null && now - Date.parse(readAt) > AGE_SHOWN_MS;
   const under = used === null ? "\u00a0" : old && readAt ? `read ${agoWords(readAt, now)}` : one.resetsAt ? `resets ${resetWords(one.resetsAt, now)}` : one.running ? "\u00a0" : "not running";
-  const said = used === null ? `${one.name}: no reading` : `${one.name}: ${used}% used${under.trim() ? `, ${under}` : ""}; new starts stop at ${one.stop}%`;
+  const said =
+    used === null
+      ? `${one.name}: no reading`
+      : `${one.name}: ${used}% used${needed ? `, ${needed}% still needed by running agents` : ""}${under.trim() ? `, ${under}` : ""}; new starts stop at ${one.stop}%`;
   return (
     <span className={`amw${used === null ? " none" : ""}${old ? " old" : ""}`} title={said}>
-      <b className="amp">{used === null ? "–" : `${used}%`}</b>
+      <span className="amp">
+        <b>{used === null ? "–" : `${used}%`}</b>
+        {needed ? <span className="amn">+{needed}%</span> : null}
+      </span>
       <svg className={`amg${level}`} viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={said}>
         <rect className="amg0" x="0" y="0" width="100" height="6" rx="3" />
+        {room ? <rect className="amgr" x={(used ?? 0) + needed} y="0.5" width={room} height="5" rx="2.5" /> : null}
+        {needed ? (
+          <>
+            <defs>
+              <pattern id={stripes} width="2.5" height="6" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)">
+                <rect className="amgs" x="0" y="0" width="1.25" height="6" />
+              </pattern>
+            </defs>
+            <rect className="amgn" x={used ?? 0} y="0" width={needed} height="6" fill={`url(#${stripes})`} />
+          </>
+        ) : null}
         {used ? <rect className="amg1" x="0" y="0" width={used} height="6" rx="3" /> : null}
         <rect className="amgt" x={one.stop - 0.4} y="0" width="0.8" height="6" />
       </svg>
@@ -469,7 +491,7 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
         <MeterCell key={one.name} window={one} readAt={account.meter.readAt} now={now} />
       ))}
       <span className="ah">
-        <span className="ahn">{account.hour}</span>
+        <span className="ahn">{account.running}</span>
         <span className="mt el">{account.model ?? "\u00a0"}</span>
       </span>
       <span className="aa">{button}</span>
@@ -508,7 +530,7 @@ export function AgentsPage() {
               <span className="bx">Account</span>
               <span className="amw">5-hour</span>
               <span className="amw">Week</span>
-              <span className="ah">Starts</span>
+              <span className="ah">Running</span>
               <span className="aa" />
               <span className="ak" />
             </div>

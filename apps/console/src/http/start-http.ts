@@ -490,7 +490,7 @@ export function createStartRoutes(host: StartHost) {
         const form = await host.requireCsrf(request, session);
         const said = await queue.startNow(Number(startingNow[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, form.get("again") === "1");
         if (!("refused" in said)) host.json(response, 200, { ok: true, notice: startedNowWords(said) });
-        else if (said.refused === "after_unmet") host.json(response, 409, { problem: startNowConfirm(said.row) ?? START_NOW_REFUSED.not_waiting, confirm: true });
+        else if (said.refused === "asks_first") host.json(response, 409, { problem: startNowConfirm(said.row) ?? START_NOW_REFUSED.not_waiting, confirm: true });
         else if (said.refused === "not_started") host.json(response, 409, { problem: said.reason });
         else host.json(response, said.refused === "not_allowed" ? 403 : 409, { problem: START_NOW_REFUSED[said.refused] });
         return true;
