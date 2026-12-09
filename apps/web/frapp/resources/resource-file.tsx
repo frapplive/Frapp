@@ -1,0 +1,241 @@
+"use client";
+
+import { ChevronLeft, Download, Triangle, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import {
+  RESOURCES_WORDS,
+  RESOURCE_MENU_LABELS,
+  resourcePlaceOf,
+  selectDownloadUrl,
+  useDocument,
+  type ResourceDocumentRow,
+  type ResourcesData,
+} from "@repo/hooks";
+import { classifyFile, driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { backLabel, closeLabel, moreLabel } from "@repo/validation";
+import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { Button } from "../ui/button";
+import { IconButton } from "../ui/icon-button";
+import { MoreMenu } from "../ui/menu";
+import { Pane } from "../ui/pane";
+import { LinkButton } from "../ui/section-header";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
+import { previewKind } from "./preview-kind";
+import type { useResourceMenu } from "./resource-menu";
+import { folderPath, minutesPath } from "./resource-paths";
+import { DriveMark } from "./resource-rows";
+
+type ResourceMenu = ReturnType<typeof useResourceMenu>;
+
+/**
+ * A file opened (3C7, #7299; boards R4File, R4FileWide), at
+ * `/documents?document=<id>`, so a shared link, a reload and Back all land
+ * on it. The file takes the whole pane: one 56 row holds Back to its
+ * folder, the name with the Drive mark and the kind, Open in Google Drive
+ * on a Drive copy, Download, More (the file's one menu, Details in it) and
+ * Close; a control floats over the file with the page, the zoom, Fit to
+ * width and Full width (`file-view.tsx`).
+ *
+ * PDFs and photos are drawn in the browser from their bytes, never loaded
+ * as a page (`chapter-docs.md` § Two links). A file that can't be previewed
+ * (a Sheet, a Word file) says so, with Open in Google Drive as its main
+ * button on a Drive copy and Download beside it. A meeting's minutes are no
+ * file: their address opens the meeting.
+ */
+export function ResourceFile({
+  id,
+  data,
+  menu,
+}: {
+  id: string;
+  data: ResourcesData;
+  menu: ResourceMenu;
+}) {
+  const router = useRouter();
+  const page = shellPage(PLACE_PATHS.resources);
+  const index = data.index;
+  const doc = index?.documents.find((row) => row.id === id) ?? null;
+  const minutes = doc?.meeting_id ?? null;
+  useEffect(() => {
+    if (minutes) router.replace(minutesPath(minutes));
+  }, [minutes, router]);
+
+  const place = index && doc ? resourcePlaceOf(index, doc) : null;
+  const back = {
+    to: place?.label ?? RESOURCES_WORDS.documents,
+    onBack: () => router.push(folderPath(place?.folder?.name ?? place?.key ?? null)),
+  };
+  const close = page.closes ? () => router.push(CHAT_PATH) : undefined;
+
+  let body;
+  if (data.failed) {
+    body = (
+      <div className="fr:px-pane-pad fr:pt-4">
+        <ErrorCard
+          title={RESOURCES_WORDS.cantLoad}
+          error={data.error}
+          retrying={data.retrying}
+          onRetry={data.retry}
+        />
+      </div>
+    );
+  } else if (!index || minutes) {
+    body = <FileSkeleton />;
+  } else if (!doc) {
+    body = (
+      <EmptyLine
+        className="fr:px-pane-pad"
+        action={
+          <LinkButton onClick={() => router.push(folderPath(null))}>
+            {RESOURCES_WORDS.backToDocuments}
+          </LinkButton>
+        }
+      >
+        {RESOURCES_WORDS.noSuchFile}
+      </EmptyLine>
+    );
+  } else {
+    body = <FilePreview doc={doc} onDownload={() => menu.download(doc)} />;
+  }
+
+  const title = doc?.title ?? page.title;
+  const entries = doc && index && !minutes ? menu.fileEntries(index, doc, { opened: true }) : [];
+  const drive = doc ? driveLink(doc) : null;
+
+  return (
+    <Pane aria-label={title}>
+      <header className="fr:flex fr:h-pane-header-compact fr:shrink-0 fr:items-center fr:gap-2.5 fr:border-b fr:border-line fr:pr-4 fr:pl-2">
+        <IconButton label={backLabel(back.to)} onClick={back.onBack}>
+          <ChevronLeft aria-hidden="true" />
+        </IconButton>
+        <div className="fr:flex fr:min-w-16 fr:flex-1 fr:items-center fr:gap-2">
+          <h1 className="fr:m-0 fr:min-w-0 fr:truncate fr:text-title">{title}</h1>
+          {doc && isDriveCopy(doc) ? <DriveMark /> : null}
+          {doc && !minutes ? (
+            <span className="fr:shrink-0 fr:text-meta fr:text-text-muted">
+              {classifyFile(doc).label}
+            </span>
+          ) : null}
+        </div>
+        {drive ? (
+          <Button asChild size="small">
+            <a href={drive} target="_blank" rel="noopener noreferrer">
+              {RESOURCE_MENU_LABELS["open-in-drive"]}
+            </a>
+          </Button>
+        ) : null}
+        {doc && !minutes ? (
+          <IconButton
+            label={RESOURCE_MENU_LABELS.download}
+            onClick={() => menu.download(doc)}
+          >
+            <Download aria-hidden="true" />
+          </IconButton>
+        ) : null}
+        <MoreMenu label={moreLabel(title)} entries={entries} />
+        {close ? (
+          <IconButton label={closeLabel(page.title)} onClick={close}>
+            <X aria-hidden="true" />
+          </IconButton>
+        ) : null}
+      </header>
+      {body}
+      {menu.dialogs}
+    </Pane>
+  );
+}
+
+/**
+ * The file itself: drawn, or the notice for a kind the viewer doesn't draw.
+ * Only a file that previews asks for its links; one that doesn't asks for
+ * nothing until Download is pressed.
+ */
+function FilePreview({
+  doc,
+  onDownload,
+}: {
+  doc: ResourceDocumentRow;
+  onDownload: () => void;
+}) {
+  const kind = previewKind(doc);
+  // `GET /v1/documents/{id}` refetches on focus once stale, minting a new
+  // link; a photo follows it, and a PDF keeps the file it already opened.
+  const query = useDocument(doc.id, { enabled: kind !== "none" });
+  const url = selectDownloadUrl(query.data);
+  // Bumped once a retry's refetch has landed, so the remounted file reads
+  // the fresh link rather than the one that failed.
+  const [attempt, setAttempt] = useState(0);
+  const restart = useCallback(() => setAttempt((n) => n + 1), []);
+  const { refetch } = query;
+  const retry = () => {
+    void refetch().then(restart);
+  };
+
+  if (kind === "none") {
+    const drive = driveLink(doc);
+    return (
+      <div className="fr:flex fr:flex-1 fr:flex-col fr:items-center fr:justify-center fr:gap-1.5 fr:px-pane-pad fr:pb-16 fr:text-center">
+        {drive ? (
+          <Triangle aria-hidden="true" className="fr:mb-2 fr:size-icon-large fr:text-text-faint" />
+        ) : null}
+        <p className="fr:m-0 fr:text-body fr:font-medium fr:text-text">
+          {RESOURCES_WORDS.cantPreview(classifyFile(doc).label)}
+        </p>
+        {drive ? null : (
+          <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+            {RESOURCES_WORDS.downloadToOpen}
+          </p>
+        )}
+        <div className="fr:mt-3 fr:flex fr:flex-wrap fr:items-center fr:justify-center fr:gap-2">
+          {drive ? (
+            <>
+              <Button asChild variant="main">
+                <a href={drive} target="_blank" rel="noopener noreferrer">
+                  {RESOURCE_MENU_LABELS["open-in-drive"]}
+                </a>
+              </Button>
+              <Button onClick={onDownload}>{RESOURCE_MENU_LABELS.download}</Button>
+            </>
+          ) : (
+            <Button variant="main" onClick={onDownload}>
+              {RESOURCE_MENU_LABELS.download}
+            </Button>
+          )}
+        </div>
+      </div>
+    );
+  }
+  if (query.isError && !url) {
+    return (
+      <div className="fr:px-pane-pad fr:pt-4">
+        <ErrorCard
+          title={RESOURCES_WORDS.cantShowFile}
+          error={query.error}
+          retrying={query.isFetching}
+          onRetry={retry}
+        />
+      </div>
+    );
+  }
+  if (!url) return <FileSkeleton />;
+  if (kind === "image") {
+    // Keyed by link and attempt, so a fresh link or a Try again starts over
+    // rather than keeping the last link's failure.
+    return (
+      <ImageFile key={`${attempt}:${url}`} url={url} title={doc.title} onRetry={retry} />
+    );
+  }
+  return (
+    <PdfFile
+      key={attempt}
+      url={url}
+      title={doc.title}
+      // A link pinned from an old cache entry can be past its hour; when the
+      // load fails and a newer one has arrived since, try that one.
+      onStale={restart}
+      onRetry={retry}
+    />
+  );
+}

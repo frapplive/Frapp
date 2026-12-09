@@ -1,0 +1,592 @@
+"use client";
+
+import { Maximize2, Minimize2, Minus, MoveHorizontal, Plus } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
+import { RESOURCES_WORDS } from "@repo/hooks";
+import { space } from "@repo/theme/tokens";
+import { useShellWide } from "../shell/shell-wide";
+import { cn } from "../ui/cn";
+import { useElementWidth } from "../ui/element-width";
+import { FOCUS_CLASS } from "../ui/focus";
+import { IconButton } from "../ui/icon-button";
+import {
+  destroyPdf,
+  drawPdfPage,
+  loadPdf,
+  readPageSizes,
+  releaseCanvas,
+  type PdfDocument,
+  type PdfPageSize,
+} from "../ui/pdf";
+import { ErrorCard } from "../ui/states";
+import {
+  PDF_PX_PER_POINT,
+  canStep,
+  pageInView,
+  stepZoom,
+  zoomFactor,
+  zoomWord,
+  type Zoom,
+} from "./file-zoom";
+
+/**
+ * The room either side of the file at Fit: the column's `fr:px-8`, which
+ * Fit takes off the pane's width.
+ */
+const FIT_GUTTER = space[8] * 2;
+
+/** How far a pinch or a Control-wheel moves before the zoom takes a step. */
+const WHEEL_PER_STEP = 50;
+
+/**
+ * The zoom and the room for it, shared by a PDF and a photo: the pane's
+ * width (for Fit), the zoom, the keys (Control or Command with + or −, and
+ * 0 for Fit) and Control with the wheel, which is also a trackpad's pinch.
+ * Stepping keeps the part of the file being read in view.
+ */
+function useFileZoom(
+  /** CSS px across the file at 100%: the widest page, or the photo. */
+  baseWidth: number | null,
+  /** Fit never draws the file larger than 100% (a small photo). */
+  fitCap: boolean,
+) {
+  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const [zoom, setZoom] = useState<Zoom>("fit");
+  const anchor = useRef<{ top: number; left: number } | null>(null);
+  const room = width === null ? null : Math.max(width - FIT_GUTTER, 0);
+  const fitted =
+    baseWidth && room !== null && baseWidth > 0 ? room / baseWidth : 1;
+  const fit = fitCap ? Math.min(fitted, 1) : fitted;
+  const factor = zoomFactor(zoom, fit);
+
+  const zoomTo = useCallback(
+    (next: Zoom) => {
+      const node = ref.current;
+      if (node && node.scrollHeight > 0) {
+        anchor.current = {
+          top: (node.scrollTop + node.clientHeight / 2) / node.scrollHeight,
+          left: (node.scrollLeft + node.clientWidth / 2) / node.scrollWidth,
+        };
+      }
+      setZoom(next);
+    },
+    [ref],
+  );
+
+  // After a step, the middle of the view is where it was in the file.
+  useLayoutEffect(() => {
+    const node = ref.current;
+    const at = anchor.current;
+    if (!node || !at) return;
+    anchor.current = null;
+    node.scrollTop = at.top * node.scrollHeight - node.clientHeight / 2;
+    node.scrollLeft = at.left * node.scrollWidth - node.clientWidth / 2;
+  }, [factor, ref]);
+
+  const step = useCallback(
+    (direction: 1 | -1) => zoomTo(stepZoom(zoom, fit, direction)),
+    [zoom, fit, zoomTo],
+  );
+
+  // Control or Command with + or − zooms the file, not the whole page; 0
+  // goes back to Fit.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.altKey) return;
+      if (event.key === "=" || event.key === "+") step(1);
+      else if (event.key === "-") step(-1);
+      else if (event.key === "0") zoomTo("fit");
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [step, zoomTo]);
+
+  // Control with the wheel, and a trackpad's pinch, which browsers send as
+  // one. React's wheel listener is passive, so it can't keep the browser
+  // from zooming the page: this one is the element's own.
+  const wheel = useRef(0);
+  useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
+    const onWheel = (event: WheelEvent) => {
+      if (!event.ctrlKey) return;
+      event.preventDefault();
+      wheel.current += event.deltaY;
+      if (Math.abs(wheel.current) < WHEEL_PER_STEP) return;
+      step(wheel.current < 0 ? 1 : -1);
+      wheel.current = 0;
+    };
+    node.addEventListener("wheel", onWheel, { passive: false });
+    return () => node.removeEventListener("wheel", onWheel);
+  }, [ref, step]);
+
+  return { ref, zoom, fit, factor, zoomTo, step };
+}
+
+/**
+ * The floating control over the file (R4File): page, zoom, fit, full width.
+ * A solid floating layer, not glass: it sits over the file itself, mostly a
+ * white page, where glass's thin fill left its words without contrast
+ * (glass is for chrome over the wash, `ui/glass.tsx`).
+ */
+function FileControls({
+  page,
+  zoom,
+  fit,
+  onZoom,
+  onStep,
+}: {
+  /** "Page 1 of 2", for a PDF. */
+  page?: string;
+  zoom: Zoom;
+  fit: number;
+  onZoom: (zoom: Zoom) => void;
+  onStep: (direction: 1 | -1) => void;
+}) {
+  const { wide, setWide } = useShellWide();
+  const word = zoomWord(zoom, RESOURCES_WORDS.fit);
+  return (
+    <div
+      role="toolbar"
+      aria-label={RESOURCES_WORDS.fileControls}
+      className="fr:absolute fr:bottom-4 fr:left-1/2 fr:z-float fr:flex fr:h-control-large fr:-translate-x-1/2 fr:items-center fr:gap-1 fr:rounded-full fr:border fr:border-line-strong fr:bg-float fr:px-2 fr:shadow-float"
+    >
+      {page ? (
+        <>
+          <span
+            aria-live="polite"
+            className="fr:px-2 fr:text-label fr:whitespace-nowrap fr:text-text fr:tabular-nums"
+          >
+            {page}
+          </span>
+          <ControlRule />
+        </>
+      ) : null}
+      <IconButton
+        label={RESOURCES_WORDS.zoomOut}
+        size="small"
+        aria-disabled={!canStep(zoom, fit, -1)}
+        onClick={() => {
+          if (canStep(zoom, fit, -1)) onStep(-1);
+        }}
+      >
+        <Minus aria-hidden="true" />
+      </IconButton>
+      <button
+        type="button"
+        aria-label={
+          zoom === "fit"
+            ? RESOURCES_WORDS.fit
+            : `${word}, ${RESOURCES_WORDS.backToFit}`
+        }
+        onClick={() => onZoom("fit")}
+        className={cn(
+          "fr:h-control-small fr:min-w-control fr:cursor-pointer fr:rounded-button fr:border-0 fr:bg-transparent fr:px-2 fr:text-label fr:text-text fr:tabular-nums fr:hover:bg-fill-hover fr:active:bg-fill-active",
+          FOCUS_CLASS,
+        )}
+      >
+        {word}
+      </button>
+      <IconButton
+        label={RESOURCES_WORDS.zoomIn}
+        size="small"
+        aria-disabled={!canStep(zoom, fit, 1)}
+        onClick={() => {
+          if (canStep(zoom, fit, 1)) onStep(1);
+        }}
+      >
+        <Plus aria-hidden="true" />
+      </IconButton>
+      <ControlRule />
+      <IconButton
+        label={RESOURCES_WORDS.fitWidth}
+        size="small"
+        aria-pressed={zoom === "fit"}
+        onClick={() => onZoom("fit")}
+      >
+        <MoveHorizontal aria-hidden="true" />
+      </IconButton>
+      <IconButton
+        label={wide ? RESOURCES_WORDS.leaveFullWidth : RESOURCES_WORDS.fullWidth}
+        size="small"
+        aria-pressed={wide}
+        onClick={() => setWide(!wide)}
+      >
+        {wide ? <Minimize2 aria-hidden="true" /> : <Maximize2 aria-hidden="true" />}
+      </IconButton>
+    </div>
+  );
+}
+
+/** The hairline between the control's groups. */
+function ControlRule() {
+  return <span aria-hidden="true" className="fr:mx-1 fr:h-4 fr:w-px fr:bg-line" />;
+}
+
+/**
+ * The room the file is drawn in: it scrolls both ways, the file centred
+ * while it is narrower than the pane, and the control floats over its foot.
+ */
+function FileStage({
+  scrollRef,
+  onScroll,
+  controls,
+  children,
+}: {
+  scrollRef: Ref<HTMLDivElement>;
+  onScroll?: () => void;
+  controls: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="fr:relative fr:flex fr:min-h-0 fr:flex-1 fr:flex-col">
+      <div
+        ref={scrollRef}
+        onScroll={onScroll}
+        tabIndex={0}
+        className={cn("fr:min-h-0 fr:flex-1 fr:overflow-auto", FOCUS_CLASS)}
+      >
+        <div className="fr:mx-auto fr:flex fr:w-max fr:min-w-full fr:flex-col fr:items-center fr:gap-4 fr:px-8 fr:pt-4 fr:pb-16">
+          {children}
+        </div>
+      </div>
+      {controls}
+    </div>
+  );
+}
+
+/** A page-shaped placeholder while the file loads: the shape the first page takes. */
+export function FileSkeleton() {
+  return (
+    <div className="fr:flex fr:flex-1 fr:justify-center fr:overflow-hidden fr:px-8 fr:pt-4">
+      <div
+        role="status"
+        aria-label={RESOURCES_WORDS.loadingFile}
+        className="fr:aspect-17/22 fr:w-full fr:rounded-tile fr:bg-raised"
+      />
+    </div>
+  );
+}
+
+type Loaded = {
+  doc: PdfDocument;
+  sizes: PdfPageSize[];
+};
+
+type PdfState =
+  | { status: "loading" }
+  /**
+   * `fetched` false: the bytes never arrived (a dropped connection, or a
+   * link past its hour), which a fresh link can fix. True: they arrived and
+   * pdf.js couldn't read them, which trying again won't.
+   */
+  | { status: "error"; error: unknown; fetched: boolean }
+  | { status: "ready"; pdf: Loaded };
+
+/**
+ * A PDF, every page in one column (R4File). The file is fetched once and
+ * opened once with pdf.js, and kept in memory while the viewer is open:
+ * scrolling, zooming, Fit and Full width all draw from that, never fetching
+ * it again. Each page has its room from the start, sized from its own
+ * page, and only the pages near the view are drawn, at the zoom times the
+ * screen's density; a page that scrolls far away gives its canvas back.
+ *
+ * The link is read once: a refetch that mints a new one doesn't reload a
+ * file already open. When the load fails and a newer link has come since,
+ * it tries that one (`onStale`).
+ */
+export function PdfFile({
+  url,
+  title,
+  onStale,
+  onRetry,
+}: {
+  url: string;
+  title: string;
+  onStale: () => void;
+  onRetry: () => void;
+}) {
+  const [src] = useState(url);
+  const [state, setState] = useState<PdfState>({ status: "loading" });
+  const stale = state.status === "error" && url !== src;
+  useEffect(() => {
+    if (stale) onStale();
+  }, [stale, onStale]);
+
+  useEffect(() => {
+    let cancelled = false;
+    let opened: PdfDocument | null = null;
+    let fetched = false;
+    // Leaving the file while it downloads stops the download.
+    const abort = new AbortController();
+    (async () => {
+      try {
+        const response = await fetch(src, { signal: abort.signal });
+        if (!response.ok) throw new Error(`The file didn't load (${response.status}).`);
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (cancelled) return;
+        fetched = true;
+        const doc = await loadPdf(bytes);
+        // Torn down here when the viewer moved on while pdf.js parsed: the
+        // cleanup below ran before there was anything to destroy.
+        if (cancelled) {
+          void destroyPdf(doc);
+          return;
+        }
+        opened = doc;
+        const sizes = await readPageSizes(doc);
+        if (!cancelled) setState({ status: "ready", pdf: { doc, sizes } });
+      } catch (error) {
+        if (!cancelled) setState({ status: "error", error, fetched });
+      }
+    })();
+    return () => {
+      cancelled = true;
+      abort.abort();
+      if (opened) void destroyPdf(opened);
+    };
+  }, [src]);
+
+  if (state.status === "error") {
+    return (
+      <div className="fr:px-pane-pad fr:pt-4">
+        {state.fetched ? (
+          <ErrorCard title={RESOURCES_WORDS.cantShowFile} error={state.error} />
+        ) : (
+          <ErrorCard
+            title={RESOURCES_WORDS.cantShowFile}
+            body={RESOURCES_WORDS.fileDidntArrive}
+            onRetry={onRetry}
+          />
+        )}
+      </div>
+    );
+  }
+  if (state.status === "loading") return <FileSkeleton />;
+  return <PdfPages pdf={state.pdf} title={title} />;
+}
+
+function PdfPages({ pdf, title }: { pdf: Loaded; title: string }) {
+  const { sizes } = pdf;
+  const widest = Math.max(...sizes.map((size) => size.width)) * PDF_PX_PER_POINT;
+  const view = useFileZoom(widest, false);
+  const scale = view.factor * PDF_PX_PER_POINT;
+  const pageRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const [page, setPage] = useState(1);
+  // The pages within a screen of the view are drawn; the rest wait as
+  // their placeholders. Without an IntersectionObserver (jsdom), every page
+  // counts as near.
+  const [near, setNear] = useState<ReadonlySet<number>>(() =>
+    typeof IntersectionObserver === "undefined"
+      ? new Set(sizes.map((_, at) => at + 1))
+      : new Set([1, 2]),
+  );
+
+  const onScroll = () => {
+    const node = view.ref.current;
+    if (!node) return;
+    const tops = pageRefs.current.map((element) => element?.offsetTop ?? 0);
+    setPage(pageInView(tops, node.scrollTop, node.clientHeight));
+  };
+
+  useEffect(() => {
+    const root = view.ref.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        setNear((before) => {
+          const next = new Set(before);
+          for (const entry of entries) {
+            const number = Number((entry.target as HTMLElement).dataset.page);
+            if (entry.isIntersecting) next.add(number);
+            else next.delete(number);
+          }
+          return next;
+        });
+      },
+      { root, rootMargin: "100% 0px" },
+    );
+    for (const element of pageRefs.current) {
+      if (element) observer.observe(element);
+    }
+    return () => observer.disconnect();
+  }, [sizes, view.ref]);
+
+  return (
+    <FileStage
+      scrollRef={view.ref}
+      onScroll={onScroll}
+      controls={
+        <FileControls
+          page={RESOURCES_WORDS.pageOf(page, sizes.length)}
+          zoom={view.zoom}
+          fit={view.fit}
+          onZoom={view.zoomTo}
+          onStep={view.step}
+        />
+      }
+    >
+      {sizes.map((size, at) => (
+        <PdfPage
+          key={at}
+          ref={(element) => {
+            pageRefs.current[at] = element;
+          }}
+          doc={pdf.doc}
+          number={at + 1}
+          size={size}
+          scale={scale}
+          near={near.has(at + 1)}
+          label={RESOURCES_WORDS.pageAlt(title, at + 1, sizes.length)}
+        />
+      ))}
+    </FileStage>
+  );
+}
+
+/** The class each page's canvas is drawn with: it fills the page's room. */
+const PAGE_CANVAS_CLASS = "fr:block fr:size-full";
+
+/**
+ * One page: its room, sized from its own page at the zoom, and, while it
+ * is near the view, its drawing. A new zoom draws into a fresh canvas and
+ * swaps it in when done, so the page never flashes blank; the old one is
+ * released.
+ */
+function PdfPage({
+  ref,
+  doc,
+  number,
+  size,
+  scale,
+  near,
+  label,
+}: {
+  ref: (element: HTMLDivElement | null) => void;
+  doc: PdfDocument;
+  number: number;
+  size: PdfPageSize;
+  /** CSS px a point. */
+  scale: number;
+  near: boolean;
+  label: string;
+}) {
+  const holder = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const room = holder.current;
+    if (!room) return;
+    if (!near) {
+      for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
+      room.replaceChildren();
+      return;
+    }
+    const canvas = document.createElement("canvas");
+    canvas.className = PAGE_CANVAS_CLASS;
+    const ratio = Math.max(window.devicePixelRatio || 1, 1);
+    const drawing = drawPdfPage(doc, number, canvas, scale * ratio);
+    let swapped = false;
+    drawing.done.then(
+      () => {
+        if (!room.isConnected || canvas.width === 0) return;
+        for (const old of room.querySelectorAll("canvas")) releaseCanvas(old);
+        room.replaceChildren(canvas);
+        swapped = true;
+      },
+      () => undefined,
+    );
+    return () => {
+      drawing.cancel();
+      if (!swapped) releaseCanvas(canvas);
+    };
+  }, [doc, number, scale, near]);
+
+  return (
+    <div
+      ref={(element) => {
+        holder.current = element;
+        ref(element);
+      }}
+      data-page={number}
+      role="img"
+      aria-label={label}
+      style={{ width: size.width * scale, height: size.height * scale }}
+      className="fr:shrink-0 fr:overflow-hidden fr:rounded-mark fr:bg-raised fr:shadow-float"
+    />
+  );
+}
+
+/**
+ * A photo (an image the viewer draws: chat's raster list), with the same
+ * zoom and no page count. A plain `<img>`, never the Next image loader,
+ * which would strip the signed link's query string. An image whose bytes
+ * don't decode, or whose link failed, says so.
+ */
+export function ImageFile({
+  url,
+  title,
+  onRetry,
+}: {
+  url: string;
+  title: string;
+  onRetry: () => void;
+}) {
+  const [natural, setNatural] = useState<{ width: number; height: number } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const view = useFileZoom(natural?.width ?? null, true);
+  if (failed) {
+    return (
+      <div className="fr:px-pane-pad fr:pt-4">
+        <ErrorCard
+          title={RESOURCES_WORDS.cantShowFile}
+          body={RESOURCES_WORDS.fileDidntArrive}
+          onRetry={onRetry}
+        />
+      </div>
+    );
+  }
+  return (
+    <FileStage
+      scrollRef={view.ref}
+      controls={
+        <FileControls
+          zoom={view.zoom}
+          fit={view.fit}
+          onZoom={view.zoomTo}
+          onStep={view.step}
+        />
+      }
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={url}
+        alt={title}
+        onLoad={(event) =>
+          setNatural({
+            width: event.currentTarget.naturalWidth,
+            height: event.currentTarget.naturalHeight,
+          })
+        }
+        onError={() => setFailed(true)}
+        style={
+          natural
+            ? {
+                width: natural.width * view.factor,
+                height: natural.height * view.factor,
+              }
+            : undefined
+        }
+        className="fr:block fr:max-w-none fr:shrink-0 fr:rounded-mark"
+      />
+    </FileStage>
+  );
+}

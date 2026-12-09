@@ -18,6 +18,7 @@ import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
+import { ResourceFile } from "./resource-file";
 import { folderPath, todaysPage } from "./resource-paths";
 import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
@@ -46,6 +47,10 @@ const UPLOAD_PATH = todaysPage(PLACE_PATHS.resources, { panel: "upload" });
  * files that match. Stepping in pushes `?folder=<key>`, so Back steps out.
  * What each part lists is worked out once for web and the phone
  * (`@repo/hooks/resources-view`).
+ *
+ * `?document=<id>` opens that file in the pane instead (3C7, #7299;
+ * `resource-file.tsx`), the address a file's Copy link and a Frapp link to
+ * it already name.
  */
 export function ResourcesPage() {
   const router = useRouter();
@@ -53,6 +58,7 @@ export function ResourcesPage() {
   const page = shellPage(PLACE_PATHS.resources);
   const data = useResourcesData();
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
+  const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const place = data.index ? placeFromParam(data.index, folderParam) : undefined;
   const menu = useResourceMenu(data, place?.key ?? null);
   const library = useResourceSearchLibrary(data.index);
@@ -77,6 +83,10 @@ export function ResourcesPage() {
     const folder = key ? data.index?.byKey.get(key)?.folder : null;
     router.push(folderPath(folder?.name ?? key));
   };
+
+  if (fileParam) {
+    return <ResourceFile id={fileParam} data={data} menu={menu} />;
+  }
 
   let body;
   if (view === "backwork") {

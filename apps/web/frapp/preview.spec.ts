@@ -135,6 +135,8 @@ describe("new Frapp preview routing", () => {
       ["/recruitment/confirm", "/x/recruitment/confirm"],
       // Recruitment opens a prospect beside its board (3G3, #7474).
       ["/rush?prospect=x", "/x/rush"],
+      // Resources opens a file in its viewer (3C7, #7299).
+      ["/documents?document=x", "/x/documents"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -144,7 +146,7 @@ describe("new Frapp preview routing", () => {
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
       "/events?event=x&edit=1",
-      "/documents?document=x",
+      "/documents?access=x",
       "/members?member=x",
       "/rush?view=follow-up",
       "/settings?page=roles",
@@ -266,7 +268,7 @@ describe("new Frapp preview routing", () => {
         "view",
         "whose",
       ],
-      "/documents": ["folder"],
+      "/documents": ["folder", "document"],
       "/rush": ["prospect"],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");

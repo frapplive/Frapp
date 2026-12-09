@@ -146,7 +146,7 @@ describe("the search dialog", () => {
     expect(screen.queryByText(/Banquet seating chart/)).toBeNull();
   });
 
-  it("finds a file in Resources' library, and opens its folder (3C4)", async () => {
+  it("finds a file in Resources' library, and opens it in the viewer (3C4, 3C7)", async () => {
     state.resources = library();
     const { user, field, onNavigate } = draw();
     await user.type(field, "banquet");
@@ -155,7 +155,7 @@ describe("the search dialog", () => {
     });
     expect(option).toHaveTextContent("PDF · Rush · October 25");
     await user.click(option);
-    expect(onNavigate).toHaveBeenCalledWith("/documents?folder=f1");
+    expect(onNavigate).toHaveBeenCalledWith("/documents?document=d1");
   });
 
   it("never calls a miss before the typed words have gone out", async () => {

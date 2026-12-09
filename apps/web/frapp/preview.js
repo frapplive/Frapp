@@ -160,8 +160,9 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
     "whose",
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
-  // place's key, or, on a link from before, by its full name.
-  "/documents": Object.freeze(["folder"]),
+  // place's key, or, on a link from before, by its full name; and opens a
+  // file in its viewer (3C7, #7299) by `document`.
+  "/documents": Object.freeze(["folder", "document"]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
@@ -264,7 +265,7 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
     "new",
     ...RETURN_ADDRESS_PARAMS["/events"],
   ]),
-  "/documents": Object.freeze(["document", "access", "type", "panel", "new"]),
+  "/documents": Object.freeze(["access", "type", "panel", "new"]),
   "/members": Object.freeze(["tab", "member", "sort", "new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),

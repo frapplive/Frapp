@@ -44,12 +44,11 @@ afterAll(() => {
   Object.defineProperty(window, "location", { value: realLocation, configurable: true });
 });
 
-const { fileKind } = await import("@repo/hooks/document-library");
-const { DocumentViewer, previewKind, MAX_PREVIEW_PAGES, OPEN_DOCUMENT_ATTRIBUTE } =
+const { DocumentViewer, MAX_PREVIEW_PAGES, OPEN_DOCUMENT_ATTRIBUTE } =
   await import("./document-viewer");
 const { VIEWER_BACKDROP_ATTRIBUTE } = await import("@/components/shared/media-viewer");
 
-type Doc = Parameters<typeof previewKind>[0] & Record<string, unknown>;
+type Doc = Record<string, unknown>;
 
 function doc(id: string, title: string, content_type: string | null, storage_path = `c/documents/${id}/file`): Doc {
   return {
@@ -107,42 +106,6 @@ beforeEach(() => {
   pdf.renderPagePreview.mockImplementation((_doc: unknown, n: number) =>
     Promise.resolve({ url: `blob:page-${n}`, width: 612, height: 792 }),
   );
-});
-
-describe("previewKind", () => {
-  it("previews PDFs and chat's raster images, and nothing else", () => {
-    expect(previewKind(BYLAWS)).toBe("pdf");
-    expect(previewKind(PHOTO)).toBe("image");
-    expect(previewKind(doc("x", "x", "image/png; charset=binary"))).toBe("image");
-    expect(previewKind(BUDGET)).toBe("none");
-    expect(previewKind(doc("x", "x", "text/plain"))).toBe("none");
-    // SVG isn't uploadable, and wouldn't preview if it were: chat's list.
-    expect(previewKind(doc("x", "x", "image/svg+xml"))).toBe("none");
-  });
-
-  it("falls back to the stored extension only when no useful type was recorded", () => {
-    expect(previewKind(doc("x", "x", null, "c/documents/x/minutes.pdf"))).toBe("pdf");
-    expect(previewKind(doc("x", "x", null, "c/documents/x/minutes.docx"))).toBe("none");
-    // The declared type wins over the name, even an unrecognised one the
-    // filter groups by its extension.
-    expect(previewKind(doc("x", "x", "text/plain", "c/documents/x/minutes.pdf"))).toBe("none");
-    const legacy = doc("x", "x", "application/x-pdf", "c/documents/x/minutes.pdf");
-    expect(fileKind(legacy)).toBe("pdf");
-    expect(previewKind(legacy)).toBe("none");
-  });
-
-  // #3959: the File type filter called this an Image while the viewer showed
-  // a bare "File" card. Both now read `classifyFile`.
-  it("previews an older row's photo the File type filter calls an Image", () => {
-    const old = doc("x", "x", null, "c/documents/x/rush.JPG");
-    expect(fileKind(old)).toBe("image");
-    expect(previewKind(old)).toBe("image");
-    const generic = doc("x", "x", "application/octet-stream", "c/documents/x/rush.png");
-    expect(fileKind(generic)).toBe("image");
-    expect(previewKind(generic)).toBe("image");
-    // Grouped as an image, but not one a browser draws.
-    expect(previewKind(doc("x", "x", null, "c/documents/x/logo.svg"))).toBe("none");
-  });
 });
 
 describe("DocumentViewer", () => {

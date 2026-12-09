@@ -118,8 +118,8 @@ type Dialog =
  *
  * What the new look hasn't built yet opens today's page at the thing:
  * Upload a new version, New folder, Upload here and Move (3C6), Who can see
- * (3C9). A file opens in today's viewer until the new one (3C7), and
- * minutes their meeting's page until 3B builds its own.
+ * (3C9). A file opens in the new look's viewer (3C7, #7299), and minutes
+ * their meeting's page until 3B builds its own.
  */
 export function useResourceMenu(
   data: ResourcesData,
@@ -138,14 +138,12 @@ export function useResourceMenu(
     return selectForcedDownloadUrl(read) ?? selectDownloadUrl(read);
   };
 
-  // A file opens in today's viewer until the new one (3C7): it reads the
-  // file through its inline link and never loads that link as a page
-  // (`chapter-docs.md` § Two links), which a bare new tab would.
+  // A file opens in the viewer at its own address (3C7, `resource-file.tsx`):
+  // it reads the file through its inline link and never loads that link as
+  // a page (`chapter-docs.md` § Two links), which a bare new tab would.
   const openFile = (doc: ResourceDocumentRow) => {
     router.push(
-      doc.meeting_id
-        ? minutesPath(doc.meeting_id)
-        : todaysPage(documentWebHref(doc.id)),
+      doc.meeting_id ? minutesPath(doc.meeting_id) : documentWebHref(doc.id),
     );
   };
 
@@ -187,12 +185,14 @@ export function useResourceMenu(
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
+    /** The file is open already: its menu leaves Open out (R4File). */
+    options?: { opened?: boolean },
   ): MenuEntry[] => {
     const rows = fileMenu(doc, {
       folder: menuFolderOf(index, doc),
       folders: data.folderRows,
       viewer: data.viewer,
-    });
+    }).filter((row) => !(options?.opened && row.action === "open"));
     return menuEntries(rows, (action) => {
       switch (action) {
         case "open":
@@ -304,5 +304,5 @@ export function useResourceMenu(
     </>
   );
 
-  return { fileEntries, folderEntries, openFile, dialogs };
+  return { fileEntries, folderEntries, openFile, download, dialogs };
 }
