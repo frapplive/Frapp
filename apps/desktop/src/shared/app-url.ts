@@ -58,3 +58,22 @@ export function resolveAppOrigin(input: {
   }
   return { origin: own, rejected: requested };
 }
+
+/**
+ * What the window opens on launch: chat, not `/`. `/` is only a redirect, so
+ * opening it cost every launch a hop before chat (#7463). Signed out, the
+ * web app's proxy sends `/chat` to `/sign-in?redirectTo=/chat`, which comes
+ * back to chat after sign-in.
+ */
+export function launchUrl(appOrigin: string): string {
+  return new URL("/chat", appOrigin).toString();
+}
+
+/**
+ * What the offline page's Try again loads: the address that failed when it
+ * is on the web app, so a member offline on a channel comes back to it; else
+ * the launch address.
+ */
+export function retryUrl(failedUrl: string, appOrigin: string): string {
+  return originOf(failedUrl) === appOrigin ? failedUrl : launchUrl(appOrigin);
+}

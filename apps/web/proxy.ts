@@ -3,6 +3,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { extractInviteTokenFromQuery } from "@repo/validation";
 import { createRefreshRefusalLogger } from "@repo/observability";
 import { assignResolvedRedirect } from "./lib/auth/redirect";
+import { authLinkTarget, rootTarget } from "./lib/auth/root-redirect";
 import { reportServerAuthFailure } from "./lib/sentry/auth-failures";
 
 export const AUTH_ROUTES = ["/sign-in", "/sign-up"];
@@ -197,10 +198,29 @@ export async function proxy(request: NextRequest) {
     return responseHolder.current;
   }
 
+  // `/` is only a redirect (`lib/auth/root-redirect.ts`), answered here so
+  // it costs no page function of its own (#7463).
+  const atRoot = pathname === "/";
+  if (atRoot) {
+    const link = authLinkTarget(request.nextUrl.searchParams);
+    if (link) return NextResponse.redirect(new URL(link, request.url));
+  }
+
   const supabase = createSupabaseProxyClient(env, request, responseHolder);
   const {
     data: { session },
   } = await supabase.auth.getSession();
+
+  if (atRoot) {
+    // The headers carry any cookies a refresh just set.
+    return NextResponse.redirect(
+      new URL(
+        rootTarget(request.nextUrl.searchParams, session !== null),
+        request.url,
+      ),
+      { headers: responseHolder.current.headers },
+    );
+  }
 
   if (needsAuth(pathname) && !session && !isInviteVisit(request)) {
     const signInUrl = buildSignInRedirectUrl(request.nextUrl);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_URL_ENV, resolveAppOrigin } from "./app-url";
+import { APP_URL_ENV, launchUrl, resolveAppOrigin, retryUrl } from "./app-url";
 import { VARIANTS, type Variant } from "./variant";
 
 const PRODUCTION = VARIANTS.production.origin;
@@ -67,5 +67,26 @@ describe("resolveAppOrigin", () => {
     expect(resolve([`--app-url=${LOCAL}`], {}, false).origin).toBe(LOCAL);
     expect(resolve([`--app-url=${LOCAL}`], {}, false, VARIANTS.staging).origin).toBe(LOCAL);
     expect(resolve([`--app-url=${LOCAL}`], {}, true).origin).toBe(PRODUCTION);
+  });
+});
+
+describe("launchUrl", () => {
+  it("opens chat, not the redirect at / (#7463)", () => {
+    expect(launchUrl("https://app.frapp.live")).toBe("https://app.frapp.live/chat");
+    expect(launchUrl("http://localhost:3000")).toBe("http://localhost:3000/chat");
+  });
+});
+
+describe("retryUrl", () => {
+  const ORIGIN = "https://app.frapp.live";
+
+  it("retries the web app's address that failed", () => {
+    expect(retryUrl(`${ORIGIN}/chat?channel=c1`, ORIGIN)).toBe(`${ORIGIN}/chat?channel=c1`);
+  });
+
+  it("opens chat when what failed was somewhere else, or nothing it can parse", () => {
+    expect(retryUrl("https://example.com/page", ORIGIN)).toBe(`${ORIGIN}/chat`);
+    expect(retryUrl("https://app.staging.frapp.live/chat", ORIGIN)).toBe(`${ORIGIN}/chat`);
+    expect(retryUrl("not a url", ORIGIN)).toBe(`${ORIGIN}/chat`);
   });
 });
