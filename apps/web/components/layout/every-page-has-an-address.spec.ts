@@ -105,8 +105,8 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   "/x/events":
     "Calendar, served at /events, opens an event and its Ask to be excused " +
     "since 3A6 (#7005), lands on a day (`day`) since 3A3 (#7002), and opens " +
-    "a task and the Tasks view since 3A5 and 3A8 (#7004, #7007). A new " +
-    "event and an edit stay on today's page until 3A9 builds their form. " +
+    "a task and the Tasks view since 3A5 and 3A8 (#7004, #7007), and New " +
+    "event, New task and Edit since 3A9 (#7008). " +
     "Logging hours (`hours`) has no page in the new tree, and Google " +
     "Calendar's return (`gcal…`) is today's page's to spend " +
     "(RETURN_ADDRESS_PARAMS), so both stay on today's page (3A10, #7009).",
