@@ -150,9 +150,8 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
       { kind: "weekly_all", percent: 100, resetsAt: "2026-12-11T22:59:00Z", model: null },
     ]);
     expect(() => parseMeter({})).toThrow("no limits");
-    // An answer missing a window that decides room is no reading, so it can never say an account has room.
-    expect(() => parseMeter({ limits: [] })).toThrow("no 5-hour or no weekly window");
-    expect(() => parseMeter({ limits: [{ kind: "weekly_all", percent: 93, resets_at: null }] })).toThrow(CliProblem);
+    // Every entry is kept, so Check shows what the meter said even when a window is missing (meter.ts judges that).
+    expect(parseMeter({ limits: [{ kind: "weekly_all", percent: 93, resets_at: null }] })).toEqual([{ kind: "weekly_all", percent: 93, resetsAt: null, model: null }]);
   });
 });
 

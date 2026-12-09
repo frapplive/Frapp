@@ -768,6 +768,9 @@ describe("the glossary's words, one meaning each (#7175)", () => {
       [{ meterFullUntil: later }, { state: "out_of_usage", until: later, meter: true }, false],
       [{ limitUntil: later, meterFullUntil: hoursAgo(1) }, { state: "out_of_usage", until: later, meter: false }, false],
       [{ meterFullUntil: hoursAgo(1) }, { state: "ready" }, true],
+      // The meter's hold can last the week, so a step its person can take now still shows.
+      [{ meterFullUntil: later, refusedFor: "http_401" }, { state: "needs_setup", step: "start_refused" }, false],
+      [{ meterFullUntil: later, silentSince: hoursAgo(1) }, { state: "not_picking_up", since: hoursAgo(1) }, false],
       // A limit that has lifted, or one with no reset time, holds nothing.
       [{ limitUntil: hoursAgo(1) }, { state: "ready" }, true],
       [{ silentSince: hoursAgo(1) }, { state: "not_picking_up", since: hoursAgo(1) }, false],

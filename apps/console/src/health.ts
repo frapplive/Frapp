@@ -5,10 +5,10 @@
  * the starts lost to it this week. Every word the tab shows is written here,
  * so the page types none.
  *
- * The console cannot read an account's real usage: "Out of usage" is what an
- * agent reported with `limit_hit` or what a person entered, and "Not picking
- * up" is a start that went untaken (starts.ts `silentSince`). The source line
- * says which.
+ * "Out of usage" is what an agent reported with `limit_hit`, what a person
+ * entered, or, for an account signed in to the machine's Claude CLI, its own
+ * usage meter reading near full (meter.ts); "Not picking up" is a start that
+ * went untaken (starts.ts `silentSince`). The source line says which.
  */
 
 import type { Db } from "./db.js";

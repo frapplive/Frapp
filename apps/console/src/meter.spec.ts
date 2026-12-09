@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
 import type { Db } from "./db.js";
-import { fullUntil, METER_EVERY_MS, readMeters, sameReads, SESSION_FULL, WEEKLY_FULL } from "./meter.js";
+import { fullUntil, METER_EVERY_MS, readMeters, sameReads, SESSION_FULL, WEEKLY_FULL, type MeterRead } from "./meter.js";
 import { testDatabase } from "./testing/harness.js";
 import { markLimit } from "./usage.js";
 
@@ -10,6 +10,7 @@ const NOW = new Date("2026-12-09T02:40:00Z");
 const ADMIN = { githubId: 1, label: "Frapp Devs Admin" };
 const BURNER = { githubId: 1, label: "Burner Account" };
 const SHAWN = { githubId: 2, label: "Shawn" };
+const OTHER = { githubId: 3, label: "Other" };
 const WEEK_RESET = "2026-12-11T22:59:59.974913+00:00";
 const SESSION_RESET = "2026-12-09T07:09:59.974896+00:00";
 
@@ -79,6 +80,10 @@ describe("when an account is full, by its own meter (#7467)", () => {
     // Rounds that say the same need no word on the pages.
     expect(sameReads(read, [...read])).toBe(true);
     expect(sameReads(read, read.slice(1))).toBe(false);
+    // A hold with no reset time moves to the next read every round: that is no change either.
+    const held = (at: Date): MeterRead[] => [{ account: ADMIN.label, state: "full", until: new Date(at.getTime() + METER_EVERY_MS).toISOString() }];
+    expect(sameReads(held(NOW), held(new Date(NOW.getTime() + METER_EVERY_MS)))).toBe(true);
+    expect(sameReads(held(NOW), [{ account: ADMIN.label, state: "full", until: WEEK_RESET }])).toBe(false);
   });
 
   it("says an account it could not read, keeps its last reading, goes on to the next, and reads nothing where the machine has no CLI", async () => {
@@ -88,12 +93,15 @@ describe("when an account is full, by its own meter (#7467)", () => {
       [ADMIN.label, new CliProblem("The usage meter answered HTTP 401.")],
       [BURNER.label, new Error("anything at all, Bearer secret")],
       [SHAWN.label, [limit("session", 90, SESSION_RESET), limit("weekly_all", 2, WEEK_RESET)]],
+      // No weekly window: never read as room.
+      [OTHER.label, [limit("session", 3, SESSION_RESET)]],
     ]);
-    expect(await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN], NOW)).toEqual([
+    expect(await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN, OTHER], NOW)).toEqual([
       { account: ADMIN.label, state: "unread", why: "The usage meter answered HTTP 401." },
       // Anything else is named by its kind alone: its message could carry the token.
       { account: BURNER.label, state: "unread", why: "Error" },
       { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString() },
+      { account: OTHER.label, state: "unread", why: "The usage meter's answer has no 5-hour or no weekly window (it has: session)." },
     ]);
     expect((await readings(db)).map((one) => one.label)).toEqual([SHAWN.label]);
     expect(await readMeters(db, fakeCli(meters, false), [ADMIN], NOW)).toEqual([]);

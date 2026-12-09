@@ -63,6 +63,11 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
     try {
       const limits = await cli.meter(account);
       if (!limits) continue;
+      // An answer without the two windows that decide room is no reading: taken as one, it would say the account has room.
+      if (!limits.some((one) => one.kind === "session") || !limits.some((one) => one.kind === "weekly_all")) {
+        read.push({ account: account.label, state: "unread", why: `The usage meter's answer has no 5-hour or no weekly window (it has: ${limits.map((one) => one.kind).join(", ") || "none"}).` });
+        continue;
+      }
       const until = fullUntil(limits, now);
       await db.query(
         "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) " +
@@ -78,6 +83,10 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
   return read;
 }
 
+/** Two holds this close are the same: a full window with no reset time is held to the next read, which moves every round. */
+const SAME_UNTIL_MS = 2 * METER_EVERY_MS;
+const sameUntil = (a?: string, b?: string) => a === b || (a !== undefined && b !== undefined && Math.abs(Date.parse(a) - Date.parse(b)) <= SAME_UNTIL_MS);
+
 /** True when two rounds of readings say the same of every account: the pages need no word of it. */
 export const sameReads = (a: readonly MeterRead[], b: readonly MeterRead[]) =>
-  a.length === b.length && a.every((one, i) => one.account === b[i]?.account && one.state === b[i]?.state && one.until === b[i]?.until);
+  a.length === b.length && a.every((one, i) => one.account === b[i]?.account && one.state === b[i]?.state && sameUntil(one.until, b[i]?.until));
