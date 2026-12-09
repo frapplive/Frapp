@@ -494,6 +494,11 @@ export const size = {
   photo: 132,
   /** A message's only photo, at its longest edge. */
   photoAlone: 320,
+  /**
+   * A sign-up code's QR beside Recruitment's Sign-ups (R14Signups): big
+   * enough for a phone across a table to read.
+   */
+  qrCode: 264,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */

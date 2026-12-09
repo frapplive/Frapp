@@ -3,6 +3,7 @@ import {
   RUSH_BID_WAITING_TO_CONFIRM,
   canExtendRushBid,
   formatRushDay,
+  isInviteEmail,
 } from "@repo/validation";
 import type { RushPipelineAccess } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
@@ -221,4 +222,93 @@ export const RUSH_BID_WORDS = {
   acceptanceLinkedHint: "Leave it empty to use their Frapp account's email.",
   rescindTitle: "Rescind the bid",
   rescindReasonLabel: "Why",
+  /** The acceptance dialog's line, today's built wording (#5932 is Paul's). */
+  acceptanceLine: (name: string) =>
+    `It waits until ${name} confirms it from the email, or someone who manages recruitment does.`,
+  declineQuestion: (name: string) => `Record that ${name} declined?`,
+  declineLine:
+    "This ends the bid. If they change their mind, extend a new one once it's answered.",
+  rescindQuestion: (name: string) => `Rescind ${name}'s bid?`,
+  rescindLine: "The bid ends, and the reason stays on their record.",
+  rescindReasonMissing: "Say why the bid is rescinded",
+  recorded: "Acceptance recorded",
+  recordedEmailed: (name: string) => `${name} was emailed a link to confirm.`,
+  recordedNotEmailed: "Someone who manages recruitment confirms it.",
+  confirmed: (name: string) => `${name} accepted`,
+  confirmedInvited: "They were emailed an invite to join.",
+  confirmedNotInvited: "No invite went out. Invite them from Members.",
+  failed: {
+    extend: "Couldn't extend the bid",
+    accept: "Couldn't record the acceptance",
+    decline: "Couldn't record the decline",
+    confirm: "Couldn't confirm the acceptance",
+    rescind: "Couldn't rescind the bid",
+  },
 } as const;
+
+/**
+ * The new look's words for the bid on a prospect (R15Recruit): the header's
+ * one main button and its menu. The dialogs keep `RUSH_BID_WORDS`, today's
+ * built wording.
+ */
+export const RUSH_BID_STRIP_WORDS = {
+  recordAnswer: "Record an answer",
+  accepted: "Accepted",
+  declined: "Declined",
+  extendAgain: "Extend again",
+  confirm: "Confirm",
+  reopen: "Reopen",
+  close: "Close prospect",
+} as const;
+
+/**
+ * The symbol a bid's strip wears (R15Recruit): a yellow clock while it is
+ * out or waiting to be confirmed, the green check once accepted, a grey dash
+ * once it ended any other way. `null` before a bid.
+ */
+export function rushBidStatus(
+  candidate: Pick<BidCandidate, "bid_state">,
+): "waiting" | "done" | "excused" | null {
+  switch (candidate.bid_state) {
+    case "extended":
+      return "waiting";
+    case "accepted":
+      return "done";
+    case "declined":
+    case "expired":
+    case "rescinded":
+      return "excused";
+    default:
+      return null;
+  }
+}
+
+/**
+ * The header's one main bid action (R15Recruit), or `null` when the bid has
+ * none for this viewer and the header keeps its stage move:
+ * - `confirm` once an acceptance waits for it (`rush:manage`);
+ * - `answer`, "Record an answer" with Accepted and Declined, on an open bid;
+ * - `extendAgain` on an expired bid.
+ * Extending a first bid stays in "..." (it is rarer than the next stage).
+ */
+export function rushBidMain(
+  candidate: Pick<BidCandidate, "bid_state">,
+  actions: RushBidActions,
+): "confirm" | "answer" | "extendAgain" | null {
+  if (actions.confirm) return "confirm";
+  if (actions.recordAcceptance || actions.recordDecline) return "answer";
+  if (actions.extend && candidate.bid_state === "expired") return "extendAgain";
+  return null;
+}
+
+/**
+ * What is wrong with the email typed into Record their acceptance, or `null`
+ * when it can be sent: empty is fine (a linked member's account email, or a
+ * chair, confirms it), anything else must be an address the API's
+ * `@IsEmail()` takes (the same zod check `isInviteEmail` makes).
+ */
+export function rushAcceptanceEmailProblem(value: string): string | null {
+  const typed = value.trim();
+  if (!typed) return null;
+  return isInviteEmail(typed) ? null : "Check the email address";
+}

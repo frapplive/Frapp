@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { rushBidActions, rushBidBadge, rushBidLines } from "./rush-bids";
+import {
+  rushAcceptanceEmailProblem,
+  rushBidActions,
+  rushBidBadge,
+  rushBidLines,
+  rushBidMain,
+  rushBidStatus,
+} from "./rush-bids";
 
 const NONE = {
   user_id: null,
@@ -138,5 +145,49 @@ describe("rush bids in words (#5973)", () => {
     expect(
       Object.values(rushBidActions({ ...NONE, user_id: "me" }, ALL, "me", NOW)),
     ).toEqual([false, false, false, false, false]);
+  });
+});
+
+describe("the new look's bid strip (3G5)", () => {
+  const none = {
+    extend: false,
+    recordAcceptance: false,
+    recordDecline: false,
+    confirm: false,
+    rescind: false,
+  };
+
+  it("puts Confirm first, then Record an answer, then Extend again on an expired bid", () => {
+    expect(
+      rushBidMain(
+        { bid_state: "extended" },
+        { ...none, confirm: true, recordDecline: true },
+      ),
+    ).toBe("confirm");
+    expect(
+      rushBidMain({ bid_state: "extended" }, { ...none, recordDecline: true }),
+    ).toBe("answer");
+    expect(
+      rushBidMain({ bid_state: "expired" }, { ...none, extend: true }),
+    ).toBe("extendAgain");
+    // A first bid stays behind "...": the next stage keeps the button.
+    expect(rushBidMain({ bid_state: "none" }, { ...none, extend: true })).toBe(
+      null,
+    );
+  });
+
+  it("gives each state its symbol", () => {
+    expect(rushBidStatus({ bid_state: "extended" })).toBe("waiting");
+    expect(rushBidStatus({ bid_state: "accepted" })).toBe("done");
+    expect(rushBidStatus({ bid_state: "rescinded" })).toBe("excused");
+    expect(rushBidStatus({ bid_state: "none" })).toBe(null);
+  });
+
+  it("takes an empty email or a real one, and says a mistyped one", () => {
+    expect(rushAcceptanceEmailProblem("  ")).toBe(null);
+    expect(rushAcceptanceEmailProblem(" owen@example.edu ")).toBe(null);
+    expect(rushAcceptanceEmailProblem("owen@")).toBe(
+      "Check the email address",
+    );
   });
 });
