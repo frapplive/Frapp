@@ -100,6 +100,8 @@ export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 export * from "./service-points-preview";
 export * from "./service-totals";
+// The new Settings' Notifications and Chat pages (3F2, #7444).
+export * from "./settings-notifications";
 // The new Settings' nineteen pages and who has which (3F, #6456).
 export * from "./settings-pages";
 export * from "./settings-search";
@@ -140,6 +142,7 @@ export * from "./use-attendance";
 export * from "./use-backwork";
 export * from "./use-billing";
 export * from "./use-calendar-feed";
+export * from "./use-changed-conversations";
 export * from "./use-channel-jump";
 export * from "./use-channel-member-groups";
 export * from "./use-chapter-accent";

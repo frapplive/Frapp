@@ -161,6 +161,7 @@ export async function createChatServiceFixture() {
     updateForVote: jest.fn(),
     findActionsOnMessages: jest.fn(),
     findAllActionsOnMessages: jest.fn(),
+    findEveryActionOnMessages: jest.fn().mockResolvedValue([]),
     claimSignupSlots: jest.fn(),
   };
 

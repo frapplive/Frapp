@@ -19,7 +19,7 @@ import { taskPath } from "../shell/places";
 import { size, space } from "../theme";
 import { Button } from "../ui/button";
 import { TaskCircle } from "../ui/day-list";
-import { Face } from "../ui/face";
+import { Face, FaceStack } from "../ui/face";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice } from "../ui/segments";
@@ -149,13 +149,7 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
         meta={row.meta}
         onOpen={() => openTask(row.taskId)}
         trailing={
-          <View style={styles.stack}>
-            {row.faces.map((userId, index) => (
-              <View key={userId} style={index > 0 && styles.stacked}>
-                {face(userId, "small")}
-              </View>
-            ))}
-          </View>
+          <FaceStack>{row.faces.map((userId) => face(userId, "small"))}</FaceStack>
         }
       />
     );
@@ -237,6 +231,4 @@ function OpenRow({ row }: { row: Extract<TaskViewRow, { kind: "open" }> }) {
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
-  stack: { flexDirection: "row" },
-  stacked: { marginLeft: -space[1.5] },
 });

@@ -44,7 +44,11 @@ vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 
 import { openSetting } from "@/lib/settings/settings-search";
 import { SettingsListScreen } from "@/frapp/settings/settings-list";
-import { SettingsPageScreen } from "@/frapp/settings/settings-page-screen";
+import {
+  BUILT_PAGE_SCREENS,
+  SettingsPageScreen,
+} from "@/frapp/settings/settings-page-screen";
+import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -186,6 +190,31 @@ describe("the phone's Settings lists", () => {
       router,
       expect.objectContaining({ id: "service-rules" }),
       expect.objectContaining({ chapterFeatures: true }),
+    );
+  });
+
+  it("opens a match on a built page there, not where it is today (3F2, #7444)", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    await type("quiet");
+    await press("Quiet hours");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=notifications",
+    );
+    expect(vi.mocked(openSetting)).not.toHaveBeenCalled();
+  });
+
+  it("has a screen for every page built in the new look, and only those", () => {
+    expect(Object.keys(BUILT_PAGE_SCREENS).sort()).toEqual(
+      [...BUILT_SETTINGS_PAGES].sort(),
+    );
+  });
+
+  it("opens a search for a page's list on the list", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    await type("unblock");
+    await press("Blocked members");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=chat&view=blocked",
     );
   });
 

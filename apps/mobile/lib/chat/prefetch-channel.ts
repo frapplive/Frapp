@@ -74,6 +74,8 @@ export function prefetchChannelMessages(
           queryClient,
           channelId,
           fetchPage,
+          // A read-ahead opens nothing (#7465): only the page is read.
+          { opening: false },
         );
         readAhead.add(channelId);
         return cache;

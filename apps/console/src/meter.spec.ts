@@ -18,9 +18,10 @@ const SESSION_RESET = "2026-12-09T07:09:59.974896+00:00";
 const limit = (kind: string, percent: number, resetsAt: string | null = null, model: string | null = null): MeterLimit => ({ kind, percent, resetsAt, model });
 
 /** A CLI whose meter answers what each account is given; an account given nothing has no sign-in. */
-const fakeCli = (meters: Map<string, MeterLimit[] | Error>, installed = true) =>
+const fakeCli = (meters: Map<string, MeterLimit[] | Error>, installed = true, signedOut: ReadonlySet<string> = new Set()) =>
   ({
     installed: () => installed,
+    signedIn: (account: { label: string }) => Promise.resolve(meters.has(account.label) && !signedOut.has(account.label)),
     async meter(account: { label: string }) {
       const said = meters.get(account.label);
       if (said instanceof Error) throw said;
@@ -70,8 +71,8 @@ describe("when an account is full, by its own meter (#7467)", () => {
     ]);
     const read = await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN], NOW);
     expect(read).toEqual([
-      { account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString() },
-      { account: BURNER.label, state: "room" },
+      { account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString(), session: 8, weekly: 96 },
+      { account: BURNER.label, state: "room", session: 10, weekly: 20 },
     ]);
     expect(await readings(db)).toEqual([
       { label: BURNER.label, until: null, kinds: ["session", "weekly_all"] },
@@ -91,15 +92,29 @@ describe("when an account is full, by its own meter (#7467)", () => {
     const held = (at: Date): MeterRead[] => [{ account: ADMIN.label, state: "full", until: new Date(at.getTime() + METER_EVERY_MS).toISOString() }];
     expect(sameReads(held(NOW), held(new Date(NOW.getTime() + METER_EVERY_MS)))).toBe(true);
     expect(sameReads(held(NOW), [{ account: ADMIN.label, state: "full", until: WEEK_RESET }])).toBe(false);
+    // A percent that moved is news to the rows, and so is any round with an account it could not read: that reading goes stale.
+    expect(sameReads([{ account: ADMIN.label, state: "room", session: 8, weekly: 20 }], [{ account: ADMIN.label, state: "room", session: 40, weekly: 20 }])).toBe(false);
+    const unread: MeterRead[] = [{ account: ADMIN.label, state: "unread", why: "403" }];
+    expect(sameReads(unread, [...unread])).toBe(false);
+  });
+
+  it("drops a reading whose sign-in was removed while its meter was asked (Disconnect during a round)", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const meters = new Map<string, MeterLimit[] | Error>([[ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]]]);
+    await readMeters(db, fakeCli(meters), [ADMIN], NOW);
+    expect(await readings(db)).toHaveLength(1);
+    expect(await readMeters(db, fakeCli(meters, true, new Set([ADMIN.label])), [ADMIN], NOW)).toEqual([]);
+    expect(await readings(db)).toEqual([]);
   });
 
   it("reads each round with the stop lines the owner stored", async () => {
     const db = await testDatabase();
     open.push(db);
     const meters = new Map<string, MeterLimit[] | Error>([[ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)]]]);
-    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "room" }]);
+    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "room", session: 8, weekly: 93 }]);
     await setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { session: 85, weekly: 90 }, NOW);
-    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString() }]);
+    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString(), session: 8, weekly: 93 }]);
     // Only the owner sets them, and only to whole percents from 50 to 100.
     await expect(setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: false }, { session: 80, weekly: 90 }, NOW)).rejects.toThrow(/owner/);
     await expect(setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { session: 40, weekly: 90 }, NOW)).rejects.toThrow(/50 to 100/);
@@ -120,7 +135,7 @@ describe("when an account is full, by its own meter (#7467)", () => {
       { account: ADMIN.label, state: "unread", why: "The usage meter answered HTTP 401." },
       // Anything else is named by its kind alone: its message could carry the token.
       { account: BURNER.label, state: "unread", why: "Error" },
-      { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString() },
+      { account: SHAWN.label, state: "full", until: new Date(SESSION_RESET).toISOString(), session: 90, weekly: 2 },
       { account: OTHER.label, state: "unread", why: "The usage meter's answer has no 5-hour or no weekly window (it has: session)." },
     ]);
     expect((await readings(db)).map((one) => one.label)).toEqual([SHAWN.label]);

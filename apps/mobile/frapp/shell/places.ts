@@ -1,3 +1,4 @@
+import type { SettingsPageView } from "@repo/hooks/settings-search";
 import { PLUS_MENU_CREATE_ROWS } from "@repo/chat-core/plus-menu";
 import type { NotificationPlace } from "@repo/hooks/notification-rows";
 import type { CreateKind } from "@repo/hooks/create-drafts";
@@ -438,9 +439,12 @@ export function plusSheetActions<T extends string>(
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean } = {},
+  options: { straight?: boolean; view?: SettingsPageView } = {},
 ): string {
-  const route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
+  // A list a page opens as its own screen (3F2, #7444): Notifications'
+  // Conversations you changed, Chat's Blocked members.
+  if (options.view) route = `${route}&view=${options.view}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

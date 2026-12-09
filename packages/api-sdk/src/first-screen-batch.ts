@@ -80,7 +80,7 @@ export function bootstrapSectionFor(
 }
 
 /** How long a batch waits for more reads after its first. */
-const FIRST_SCREEN_BATCH_WINDOW_MS = 12;
+export const FIRST_SCREEN_BATCH_WINDOW_MS = 12;
 
 /**
  * A batch needs this many different sections to be worth one bootstrap call;
@@ -235,13 +235,19 @@ function forgetSession(session: string): void {
   }
 }
 
-function sessionOf(request: Request): string {
+/**
+ * The session a read belongs to: its credentials and the API's origin. Reads
+ * share a batched answer only within one session (this batch and the
+ * channel open's, `channel-open-batch.ts`).
+ */
+export function sessionOf(request: Request): string {
   return `${request.headers.get("authorization") ?? ""}|${
     new URL(request.url).origin
   }`;
 }
 
-function jsonResponse(value: unknown): Response {
+/** A batched part as the 200 its own route would have answered. */
+export function jsonResponse(value: unknown): Response {
   return new Response(JSON.stringify(value), {
     status: 200,
     headers: { "content-type": "application/json" },

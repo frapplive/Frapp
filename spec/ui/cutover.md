@@ -239,7 +239,7 @@ the gate's baseline can't record one.
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
-  thread pane), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
+  thread pane), and the member's chat density on this browser (2026-12-09, #7444: Settings › Chat in the new window sets the one today's chat draws), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
   (added 2026-12-03), and the desktop app's runtime: the icon's count and dot, system notifications,
   update-failure reports and the install record, with where a notification opens (`deepLinkFor`, moved
   out of today's bell) and the address helpers it names (moved out of `components/` whole; added
@@ -469,7 +469,7 @@ Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/p
 #7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
-settings, each opening today's page) is a placeholder that
+settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -533,7 +533,8 @@ in Messages' header and the plus's Message tile, #6720 adds Appearance
 attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
-`/x/settings-page?page=<id>`); every other page (the other places behind the chapter's page,
+`/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
+changed and Blocked members, 3F2, #7444); every other page (the other places behind the chapter's page,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them

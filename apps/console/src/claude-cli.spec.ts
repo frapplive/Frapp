@@ -4,9 +4,10 @@ import { join } from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
-import { checkLines, CLAUDE_SIGN_IN_PATH } from "./http/claude-sign-in-http.js";
+import { METER_CONNECT_PATH } from "./http/meter-connect-http.js";
+import { AGENTS_READ, type AgentsData } from "../web/routes.js";
 import { OWNER, start, STRANGER, type Running } from "./testing/harness.js";
-import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, parseStatus, USAGE_BETA, USAGE_URL } from "./claude-cli.js";
+import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, USAGE_BETA, USAGE_URL } from "./claude-cli.js";
 
 // A stand-in for the official CLI, as it behaves without a terminal (tried on 2.1.339): `auth login` prints its link and
 // reads the code from standard input; `auth status --json` says who is signed in. A good code stores a sign-in.
@@ -54,34 +55,22 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
       return new Response(JSON.stringify({ limits: [{ kind: "session", percent: 40, resets_at: "2026-12-08T22:50:00Z", is_active: true }, { kind: "weekly_all", percent: 24, resets_at: "2026-12-11T22:59:00Z" }, { kind: "weekly_scoped", percent: 39, scope: { model: "fable" } }] }), { status: 200 });
     }) as unknown as typeof fetch;
 
-  it("signs an account in with the pasted code, then reads who it is, its token's expiry before and after, and the meter", async () => {
+  it("signs an account in with the pasted code, keeps it in the account's own directory, then reads its meter", async () => {
     const seen: { auth?: string; beta?: string }[] = [];
     const claude = createCli({ cli, home }, meterFetch(seen));
     const link = await claude.begin(ACCOUNT);
     expect(link).toBe("https://claude.ai/oauth/authorize?code=true&state=abc");
     await claude.finish(ACCOUNT, "  good-code \n");
-    const check = await claude.check(ACCOUNT);
-    expect(check).toEqual({
-      signedIn: { loggedIn: true, email: "admin@example.com", subscription: "max" },
-      expiresBefore: new Date(1765300000000).toISOString(),
-      expiresAfter: new Date(1765300000000).toISOString(),
-      scopes: ["user:inference", "user:profile"],
-      meter: {
-        limits: [
-          { kind: "session", percent: 40, resetsAt: "2026-12-08T22:50:00Z", model: null },
-          { kind: "weekly_all", percent: 24, resetsAt: "2026-12-11T22:59:00Z", model: null },
-          { kind: "weekly_scoped", percent: 39, resetsAt: null, model: "fable" },
-        ],
-      },
-    });
+    expect(await claude.meter(ACCOUNT)).toEqual([
+      { kind: "session", percent: 40, resetsAt: "2026-12-08T22:50:00Z", model: null },
+      { kind: "weekly_all", percent: 24, resetsAt: "2026-12-11T22:59:00Z", model: null },
+      { kind: "weekly_scoped", percent: 39, resetsAt: null, model: "fable" },
+    ]);
     expect(seen).toEqual([{ auth: "Bearer secret-token", beta: USAGE_BETA }]);
-    // The page's lines name the account and the meter, never the token.
-    const lines = checkLines(check).join("\n");
-    expect(lines).toContain("Signed in as admin@example.com (max)");
-    expect(lines).toContain("Meter session: 40%, resets 2026-12-08T22:50:00Z");
-    expect(lines).not.toContain("secret-token");
-    // Each account keeps its sign-in in its own directory.
+    // Each account keeps its sign-in in its own directory, and forgetting it leaves nothing to read.
     expect(JSON.parse(await readFile(join(configDir({ home }, ACCOUNT), ".credentials.json"), "utf8")).claudeAiOauth.accessToken).toBe("secret-token");
+    await claude.forget(ACCOUNT);
+    expect(await claude.meter(ACCOUNT)).toBeNull();
   });
 
   it("says a refused code, and a code with no sign-in waiting, without storing anything", async () => {
@@ -91,16 +80,14 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     await expect(claude.finish(ACCOUNT, "bad-code")).rejects.toBeInstanceOf(CliProblem);
     // The refused sign-in is over: a second Finish finds none waiting, and writes to no ended pipe.
     await expect(claude.finish(ACCOUNT, "good-code")).rejects.toThrow("No sign-in is waiting");
-    const check = await claude.check(ACCOUNT);
-    expect(check.signedIn.loggedIn).toBe(false);
-    expect(check.meter).toEqual({ problem: "No sign-in is stored for this account." });
+    expect(await claude.meter(ACCOUNT)).toBeNull();
   });
 
   it("says the meter's refusal as its status, and that the CLI is missing where the machine has none", async () => {
     const claude = createCli({ cli, home }, (async () => new Response("no", { status: 403 })) as unknown as typeof fetch);
     await claude.begin(ACCOUNT);
     await claude.finish(ACCOUNT, "good-code");
-    expect((await claude.check(ACCOUNT)).meter).toEqual({ problem: "The usage meter answered HTTP 403." });
+    await expect(claude.meter(ACCOUNT)).rejects.toThrow("The usage meter answered HTTP 403.");
     const none = cliFromEnv({});
     expect(none.installed()).toBe(false);
     await expect(none.begin(ACCOUNT)).rejects.toThrow("not installed");
@@ -137,14 +124,12 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     const claude = createCli({ cli, home }, meterFetch([]));
     await mkdir(configDir({ home }, ACCOUNT), { recursive: true });
     await writeFile(join(configDir({ home }, ACCOUNT), ".credentials.json"), '{"claudeAiOauth":{"accessToken":"secret-tok');
-    const failed = await claude.check(ACCOUNT).then(() => null, (error: unknown) => error);
+    const failed = await claude.meter(ACCOUNT).then(() => null, (error: unknown) => error);
     expect(failed).toBeInstanceOf(CliProblem);
     expect(String((failed as Error).message)).not.toContain("secret");
   });
 
-  it("reads only what it needs from the status and the meter", () => {
-    expect(parseStatus('{"loggedIn":true,"email":"a@b.c","subscriptionType":"pro","orgId":"x"}')).toEqual({ loggedIn: true, email: "a@b.c", subscription: "pro" });
-    expect(() => parseStatus("not json")).toThrow(CliProblem);
+  it("reads only what it needs from the meter", () => {
     expect(parseMeter({ limits: [{ kind: "session", percent: 8, resets_at: null }, { kind: "weekly_all", percent: 100, resets_at: "2026-12-11T22:59:00Z" }, { kind: "odd" }] })).toEqual([
       { kind: "session", percent: 8, resetsAt: null, model: null },
       { kind: "weekly_all", percent: 100, resetsAt: "2026-12-11T22:59:00Z", model: null },
@@ -155,44 +140,91 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
   });
 });
 
-describe("the Claude sign-in page (#7467 step 0)", () => {
+describe("Connect on Health › Agents (#7467 step 2)", () => {
+  let home: string;
+  let cli: string;
   let running: Running | null = null;
+  beforeEach(async () => {
+    home = await mkdtemp(join(tmpdir(), "claude-connect-"));
+    cli = join(home, "claude");
+    await writeFile(cli, FAKE, { mode: 0o755 });
+  });
   afterEach(async () => {
     await running?.stop();
     running = null;
+    await rm(home, { recursive: true, force: true });
   });
 
-  it("shows each person their own accounts and the owner every one, and says when the machine has no CLI yet", async () => {
-    running = await start({ allowlist: [OWNER, STRANGER], cli: cliFromEnv({}) });
+  const meterAnswer = (async () =>
+    new Response(JSON.stringify({ limits: [{ kind: "session", percent: 8, resets_at: "2026-12-09T07:09:59Z" }, { kind: "weekly_all", percent: 93, resets_at: "2026-12-11T22:59:59Z" }] }), { status: 200 })) as unknown as typeof fetch;
+
+  it("lets each person connect, read and disconnect their own account's meter, and no one else's", async () => {
+    running = await start({ allowlist: [OWNER, STRANGER], cli: createCli({ cli, home }, meterAnswer) });
     const db = running.db;
     const connect = async (person: { id: number; login: string }, label: string) =>
-      db.query(
-        "insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, $3, $4, now())",
-        [person.id, person.login, label, `client-${label}`],
-      );
+      db.query("insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, $3, $4, now())", [person.id, person.login, label, `client-${label}`]);
     await connect(OWNER, "Admin");
     await connect(STRANGER, "Shawn");
-
     const owner = running.browser();
     await owner.signIn(OWNER);
-    const page = await owner.get(CLAUDE_SIGN_IN_PATH);
-    expect(page.status).toBe(200);
-    const text = await page.text();
-    expect(text).toContain("The Claude CLI is not on this machine yet");
-    expect(text).toContain("<h2>Admin</h2>");
-    expect(text).toContain("<h2>Shawn</h2>");
-
     const other = running.browser();
     await other.signIn(STRANGER);
-    const theirs = await (await other.get(CLAUDE_SIGN_IN_PATH)).text();
-    expect(theirs).toContain("<h2>Shawn</h2>");
-    expect(theirs).not.toContain("<h2>Admin</h2>");
-    // A press naming someone else's account changes nothing and comes back to the page.
-    const pressed = await other.post(`${CLAUDE_SIGN_IN_PATH}/begin`, { csrf: await other.csrf(), github_id: String(OWNER.id), label: "Admin" });
-    expect(pressed.status).toBe(303);
-    expect(pressed.headers.get("location")).toBe(CLAUDE_SIGN_IN_PATH);
-    expect(await (await other.get(CLAUDE_SIGN_IN_PATH)).text()).not.toContain("Admin");
-    // The press never reached the CLI: had it, the owner's page would carry its problem under Admin.
-    expect(await (await owner.get(CLAUDE_SIGN_IN_PATH)).text()).not.toContain("not installed");
+    const rows = async (who: typeof owner) => ((await (await who.get(AGENTS_READ.url)).json()) as AgentsData).accounts;
+    const row = async (who: typeof owner, label: string) => (await rows(who)).find((one) => one.label === label);
+
+    // Not connected: its own person is offered Connect, and the owner sees the other's row with nothing to press.
+    expect(await row(owner, "Admin")).toMatchObject({ connect: "connect", disconnect: false, meter: { state: "none" } });
+    expect(await row(owner, "Shawn")).toMatchObject({ connect: null, disconnect: false });
+
+    // A press on someone else's account is refused and never reaches the CLI.
+    const refused = await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "begin", label: "Admin" });
+    expect(refused.status).toBe(404);
+    // Nor may the owner act on another person's account: its row shows, but its sign-in stays that person's.
+    const notOwners = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Shawn" });
+    expect(notOwners.status).toBe(404);
+
+    const begun = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Admin" });
+    expect(await begun.json()).toEqual({ link: "https://claude.ai/oauth/authorize?code=true&state=abc" });
+    const finished = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "finish", label: "Admin", code: "good-code" });
+    expect(await finished.json()).toEqual({ done: true, email: "admin@example.com" });
+    // The meter was read at once: the row shows both windows and where new starts stop.
+    expect(await row(owner, "Admin")).toMatchObject({
+      connect: null,
+      disconnect: true,
+      meter: { state: "on", windows: [{ name: "5 h", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
+    });
+    expect(JSON.stringify(await rows(owner))).not.toContain("secret-token");
+
+    const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
+    expect(await gone.json()).toEqual({ done: true });
+    expect(await row(owner, "Admin")).toMatchObject({ connect: "connect", meter: { state: "none" } });
+    await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
+  });
+
+  it("keeps Disconnect for a sign-in whose meter does not answer, and draws the owner's stop lines", async () => {
+    running = await start({ allowlist: [OWNER], cli: createCli({ cli, home }, (async () => new Response("no", { status: 403 })) as unknown as typeof fetch) });
+    const db = running.db;
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, 'Admin', 'c', now())", [OWNER.id, OWNER.login]);
+    await db.query("insert into console.settings (key, value, set_by_login, set_at) values ('meter_stops', '{\"session\": 80, \"weekly\": 90}'::jsonb, 'octo-owner', now())");
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Admin" });
+    const finished = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "finish", label: "Admin", code: "good-code" });
+    expect(await finished.json()).toMatchObject({ done: true, problem: expect.stringContaining("Connected, but the meter did not answer") });
+    // The sign-in is kept on the machine, so the row offers Reconnect and Disconnect; its stale mark is never read for starting.
+    const data = (await (await owner.get(AGENTS_READ.url)).json()) as AgentsData;
+    expect(data.accounts[0]).toMatchObject({ connect: "reconnect", disconnect: true, meter: { state: "stale", windows: [{ stop: 80 }, { stop: 90 }] } });
+    const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
+    expect(await gone.json()).toEqual({ done: true });
+    await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
+  });
+
+  it("offers nothing to connect where the machine has no CLI", async () => {
+    running = await start({ allowlist: [OWNER], cli: cliFromEnv({}) });
+    await running.db.query("insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, 'Admin', 'c', now())", [OWNER.id, OWNER.login]);
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    const data = (await (await owner.get(AGENTS_READ.url)).json()) as AgentsData;
+    expect(data.accounts[0]).toMatchObject({ connect: null, disconnect: false, meter: { state: "none" } });
   });
 });

@@ -143,3 +143,11 @@ export function Face({
     </span>
   );
 }
+
+/**
+ * Faces side by side, each over the last: who has a task for several, at a
+ * row's end (R2Tasks, R3EventPast). Pass small `Face`s.
+ */
+export function FaceStack({ children }: { children: ReactNode }) {
+  return <span className="fr:flex fr:-space-x-1.5">{children}</span>;
+}

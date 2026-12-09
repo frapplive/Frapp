@@ -81,6 +81,8 @@ The system does NOT reject unknown permission strings. It stores and evaluates t
 
 Permissions are never cached across requests. Each request resolves the user's permission set, so a role change takes effect on the next request. The one exception is a burst of reads: `GET` and `HEAD` requests that arrive together may join a membership or role read that another such request started at most 250 ms earlier (`IN_FLIGHT_JOIN_WINDOW_MS`). So a role change committed inside that window can be missed by the reads that joined, and every request arriving after it sees the change. A request that may write never joins one, so a role change stops it at once. Paul decided this on 2026-11-13 (#3752, reversing his 2026-11-08 call), after a single app open of about 70 requests filled PostgREST's 10-connection pool and stalled production for up to 15 seconds.
 
+Changed in #7465 by shawnatomklein-eng, 2026-12-09, at Paul's ask in #7465: the membership and roles a read resolves come from the caller's request context (`get_request_context`), which the API instance now holds for up to 5 seconds per user and chapter (`REQUEST_CONTEXT_HOLD_MS`) and shares with that user's later `GET` and `HEAD` requests in the chapter. A role change or a removal therefore reaches every read within 5 seconds, and at once on the instance that made it, which drops the chapter's held contexts on any membership, role or chapter write (`forgetRequestContext`). A request that may write still resolves its own, so a role change stops a write at once.
+
 The same resolution backs `GET /v1/users/me/permissions` (the effective-permission set clients use to render permission-aware UI), so the chapter filter applies there too.
 
 ### Lifecycle rules are separate from permissions

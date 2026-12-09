@@ -14,7 +14,9 @@
 import type { Db } from "./db.js";
 import { ACCOUNT_WORD, accountState, type AccountState } from "./facts.js";
 import type { QueueRow } from "./queue.js";
-import { accountNeeds, ACCOUNTS_PATH, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, STARTS_AN_HOUR, type Account } from "./starts.js";
+import type { MeterLimit } from "./claude-cli.js";
+import { DEFAULT_METER_STOPS, METER_STOPS_KEY, meterStopsOf, type MeterStops } from "./settings.js";
+import { accountNeeds, ACCOUNTS_PATH, METER_FRESH_MINUTES, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, STARTS_AN_HOUR, type Account } from "./starts.js";
 import type { AgentsData, LineAction, StatusSymbol } from "../web/routes.js";
 import { plural } from "./http/text.js";
 
@@ -63,7 +65,7 @@ function fixOf(state: AccountState, needs: ReturnType<typeof accountNeeds>): Lin
  * The tab's rows from what starting already reads (starts.ts `accounts`), the line (queue.ts), and what `accountFacts`
  * read: in the accounts' own order.
  */
-export function agentsData(accounts: readonly Account[], line: readonly QueueRow[], facts: AccountFacts, now: Date, viewer: number | null = null): AgentsData {
+export function agentsData(accounts: readonly Account[], line: readonly QueueRow[], facts: AccountFacts, now: Date, viewer: number | null = null, cliInstalled = false): AgentsData {
   return {
     accounts: accounts.map((account) => {
       const state = accountState(account, now);
@@ -76,6 +78,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
       const waiting = line.filter((row) => row.accountGithubId === account.githubId && row.account === account.label && row.state === "waiting").length;
       const lost = facts.lost.get(key) ?? 0;
       const next = nextTestWords(nextTest(account), now);
+      const meter = meterOf(facts.meters?.get(key) ?? null, now, facts.stops);
       return {
         label: account.label,
         person: account.login,
@@ -87,37 +90,74 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
         setup,
         hour: `${account.startedLastHour} of ${STARTS_AN_HOUR}`,
         hourWords: "Starts this hour",
-        resetsAt: state.state === "out_of_usage" ? state.until.toISOString() : null,
-        resetLead: "Comes back in",
         nextTest: state.state === "out_of_usage" ? null : next || null,
         waiting: waiting ? plural(waiting, "start waits on it in the queue", "starts wait on it in the queue") : null,
         lost: lost ? `${plural(lost, "start", "starts")} lost to it in the last ${LOST_DAYS} days: never picked up` : null,
+        meter,
+        // Connecting acts on a sign-in kept for its own person (#7467): only they are offered it, and only where the machine has the CLI.
+        connect: mine && cliInstalled && meter.state !== "on" ? (meter.state === "none" ? "connect" : "reconnect") : null,
+        disconnect: mine && cliInstalled && meter.state !== "none",
       };
     }),
   };
 }
 
+/** An account's last meter reading (meter.ts), as the row draws it. */
+export interface MeterSaid {
+  readAt: Date;
+  limits: readonly MeterLimit[];
+}
+
+/**
+ * The row's two meters: the 5-hour window and the week, each with where new starts stop (meter.ts). "on" while the
+ * reading is fresh enough for starting to trust it (starts.ts METER_FRESH_MINUTES); "stale" when the reader has stopped
+ * hearing from the account, which is its sign-in ending or the meter refusing; "none" when it was never connected.
+ */
+export function meterOf(said: MeterSaid | null, now: Date, stops: MeterStops = DEFAULT_METER_STOPS): AgentsData["accounts"][number]["meter"] {
+  const state = !said ? "none" : now.getTime() - said.readAt.getTime() <= METER_FRESH_MINUTES * 60_000 ? "on" : "stale";
+  const window = (kind: string, name: string, stop: number) => {
+    const one = state === "on" ? said?.limits.find((limit) => limit.kind === kind) : undefined;
+    // A reset the page cannot read as a time is left out: drawing it would throw (Intl) and take the whole tab down.
+    const resetsAt = one?.resetsAt && Number.isFinite(Date.parse(one.resetsAt)) ? one.resetsAt : null;
+    // Down, never up: 84.6% is below an 85% stop line, and starting still sends agents there (meter.ts compares the exact value).
+    return { name, percent: one ? Math.floor(one.percent) : null, resetsAt, stop };
+  };
+  return { state, windows: [window("session", "5 h", stops.session), window("weekly_all", "Week", stops.weekly)] };
+}
+
 export interface AccountFacts {
+  /** Where new starts stop on the meter (settings.ts `meterStops`); the defaults where the caller read none. */
+  stops?: MeterStops;
+  /** Each account's last meter reading, by `githubId\nlabel` (#7467); absent where the caller read none. */
+  meters?: ReadonlyMap<string, MeterSaid>;
   /** What the console was last told about each account's usage limit, by `githubId\nlabel`. */
   limits: ReadonlyMap<string, LimitSaid>;
   /** Starts given back as never picked up in the last LOST_DAYS days, by `githubId\nlabel`. */
   lost: ReadonlyMap<string, number>;
 }
 
-/** The two facts the tab adds to starting's own read, in one query: each account's limit report and its lost starts this week. */
+/** The facts the tab adds to starting's own read, in one query: each account's limit report, its lost starts this week and its last meter reading, and the meter's stop lines. */
 export async function accountFacts(db: Db, now: Date): Promise<AccountFacts> {
-  const { rows } = await db.query<{ kind: "l" | "s"; github_id: string | number; label: string; hit_at: Date | null; by: string | null; by_agent: boolean | null; lost: string | number | null }>(
-    "select 'l' as kind, github_id, label, hit_at, set_by_login as by, by_agent, null::bigint as lost from console.account_limits " +
+  const { rows } = await db.query<{ kind: "l" | "s" | "m" | "c"; github_id: string | number; label: string; hit_at: Date | null; by: string | null; by_agent: boolean | null; lost: string | number | null; limits: unknown }>(
+    "select 'l' as kind, github_id, label, hit_at, set_by_login as by, by_agent, null::bigint as lost, null::jsonb as limits from console.account_limits " +
       "union all " +
-      "select 's', account_github_id, account_label, null, null, null, count(*) from console.agent_starts where reason = $1 and created_at > $2 group by account_github_id, account_label",
-    [NEVER_PICKED_UP, new Date(now.getTime() - LOST_DAYS * 86_400_000)],
+      "select 's', account_github_id, account_label, null, null, null, count(*), null from console.agent_starts where reason = $1 and created_at > $2 group by account_github_id, account_label " +
+      "union all " +
+      "select 'm', github_id, label, read_at, null, null, null, limits from console.account_meters " +
+      "union all " +
+      "select 'c', 0, key, null, null, null, null, value from console.settings where key = $3",
+    [NEVER_PICKED_UP, new Date(now.getTime() - LOST_DAYS * 86_400_000), METER_STOPS_KEY],
   );
   const limits = new Map<string, LimitSaid>();
   const lost = new Map<string, number>();
+  const meters = new Map<string, MeterSaid>();
+  let stops: MeterStops = { ...DEFAULT_METER_STOPS };
   for (const row of rows) {
+    if (row.kind === "c") stops = meterStopsOf(row.limits);
     const key = `${Number(row.github_id)}\n${row.label}`;
     if (row.kind === "l" && row.hit_at) limits.set(key, { hitAt: new Date(row.hit_at), by: row.by ?? "", byAgent: Boolean(row.by_agent) });
     if (row.kind === "s") lost.set(key, Number(row.lost));
+    if (row.kind === "m" && row.hit_at) meters.set(key, { readAt: new Date(row.hit_at), limits: Array.isArray(row.limits) ? (row.limits as MeterLimit[]) : [] });
   }
-  return { limits, lost };
+  return { limits, lost, meters, stops };
 }

@@ -9,6 +9,10 @@ import {
   createFirstScreenBatchMiddleware,
   FIRST_SCREEN_BATCH_TIMEOUT_MS,
 } from "./first-screen-batch";
+import {
+  CHANNEL_OPEN_TIMEOUT_MS,
+  createChannelOpenMiddleware,
+} from "./channel-open-batch";
 import { mintRequestId, REQUEST_ID_HEADER } from "./request-id";
 
 // Re-exported: callers have always imported these from the client.
@@ -57,8 +61,9 @@ export interface FrappClientConfig {
   /**
    * Answer the reads a screen fires together from `GET /v1/bootstrap`, the
    * shell's and the page's as two calls at once (#4709, #5049): see
-   * `createFirstScreenBatchMiddleware`. The web dashboard and
-   * the phone app turn it on; off by default, so a client that doesn't ask
+   * `createFirstScreenBatchMiddleware`, and a channel screen's from
+   * `GET /v1/channels/{id}/open` (#7465, `createChannelOpenMiddleware`).
+   * The web dashboard and the phone app turn it on; off by default, so a client that doesn't ask
    * sends every read on its own route as before.
    */
   batchFirstScreenReads?: boolean;
@@ -393,6 +398,13 @@ export const createFrappClient = (config: FrappClientConfig) => {
     client.use(
       createFirstScreenBatchMiddleware({
         send: fetchWithTimeout(() => FIRST_SCREEN_BATCH_TIMEOUT_MS),
+      }),
+    );
+    // A channel screen's reads, from one `GET /v1/channels/{id}/open`
+    // (#7465). After the first-screen batch, which never takes these.
+    client.use(
+      createChannelOpenMiddleware({
+        send: fetchWithTimeout(() => CHANNEL_OPEN_TIMEOUT_MS),
       }),
     );
   }

@@ -6,6 +6,7 @@ import { TASK_REPOSITORY } from '#domain/repositories/task.repository.interface'
 import { SupabaseTaskRepository } from '../../infrastructure/supabase/repositories/supabase-task.repository';
 import { AuthModule } from '../auth/auth.module';
 import { ChatService } from '../../application/services/chat.service';
+import { ChatChannelOpenService } from '../../application/services/chat-channel-open.service';
 import { ChatAttachmentService } from '../../application/services/chat-attachment.service';
 import { ChatLinkPreviewService } from '../../application/services/chat-link-preview.service';
 import { LinkPreviewSweepService } from '../../application/workers/link-preview-sweep.service';
@@ -150,6 +151,7 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     ChatScheduledMessageController,
   ],
   providers: [
+    ChatChannelOpenService,
     // Provided directly rather than by importing `ChatPushWorkerModule`, which
     // would pull the worker's Realtime subscription lifecycle into the request
     // path for a stateless query helper. The class is the single home for

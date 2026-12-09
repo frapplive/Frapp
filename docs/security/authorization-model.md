@@ -34,12 +34,16 @@ lookups are shared only between `GET` and `HEAD` requests (`sharesBurstLookups`)
 checks itself, so a revocation stops it at once. A request joins a lookup only within
 `IN_FLIGHT_JOIN_WINDOW_MS` (250 ms) of its start, so its answer can predate the request by at most that. Paul accepted
 that bound for the session, membership and roles on 2026-11-13 (#3752; [`rbac.md`](../../spec/behavior/rbac.md),
-[`multi-tenancy.md`](../../spec/behavior/multi-tenancy.md)). What is shared, and under which key:
+[`multi-tenancy.md`](../../spec/behavior/multi-tenancy.md)). One lookup is held longer: `get_request_context`'s answer
+is kept for `REQUEST_CONTEXT_HOLD_MS` (5 s) and reused by that user's later `GET` and `HEAD` requests in the chapter on
+the same instance (`HeldLookups` in `infrastructure/supabase/held-lookups.ts`, #7465, Paul's ask). A membership, role,
+chapter or account write on the instance drops the chapter's held answers at once (`forgetRequestContext`); another
+instance keeps its own until the 5 s pass. What is shared, and under which key:
 
 | Lookup                                                                             | Key                                | Where                                                                                                                              |
 | ---------------------------------------------------------------------------------- | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
 | Session check (`auth.getUser`; a read marked `@VerifySessionLocally()` makes none) | SHA-256 of the bearer token        | `SupabaseAuthGuard` (`sessionLookups`)                                                                                             |
-| `get_request_context` (user, chapter, membership, roles)                           | Auth user id and chapter id        | `ChapterGuard` prefetch (`requestContextLookups`)                                                                                  |
+| `get_request_context` (user, chapter, membership, roles), held 5 s                 | Auth user id and chapter id        | `ChapterGuard` prefetch (`requestContextLookups`, `request-context-cache.ts`)                                                      |
 | The caller's `users` row id                                                        | Auth user id                       | `ChapterGuard`, and `SupabaseAuthGuard` on a route with `AuthSyncInterceptor` and no `ChapterGuard` (`appUserLookups`, any method) |
 | The chapter's subscription and module state                                        | Chapter id                         | `ChapterGuard` (`chapterLookups`)                                                                                                  |
 | Membership row                                                                     | App user id and chapter id         | `readMemberByUserAndChapter` (`readSharedInBurst`)                                                                                 |

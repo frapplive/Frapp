@@ -212,9 +212,9 @@ describe("the search dialog", () => {
     const option = await screen.findByRole("option", { name: /Quiet hours/ });
     expect(option).toHaveTextContent("Notifications");
     await user.click(option);
-    // Today's page, lit at it, until Notifications is built in the window.
+    // Its page in Settings, built in 3F2 (#7444).
     expect(onNavigate).toHaveBeenCalledWith(
-      "/preferences?section=notifications&setting=quiet-hours",
+      "/settings/notifications",
     );
   });
 

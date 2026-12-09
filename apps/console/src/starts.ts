@@ -29,7 +29,9 @@ import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
+import { markHanded, RESUME_HELD } from "./card-answers.js";
 import { sessionIdIn } from "./session-key.js";
+import { SESSION_OF } from "./session-ties.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -292,14 +294,18 @@ export function nextTestWords(next: NextTest | null, now: Date): string {
 
 export const START_KINDS = ["plan", "build"] as const;
 export type StartKind = (typeof START_KINDS)[number];
-/** Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer to a Hub message, and a mechanical job on a pull request (fixes.ts). */
-export type AnyKind = "test" | "answer" | "chore" | "investigate" | StartKind;
+/**
+ * Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer
+ * to a Hub message, a mechanical job on a pull request (fixes.ts), and a resume (#6887): a session that picks up the
+ * work of one that stopped before a person answered its question (cards.ts `resume`).
+ */
+export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | StartKind;
 
 /** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
 export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
 
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -455,6 +461,13 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     '5. Call check_in with state "waiting_for_review", and stop.',
     "Change no file, push nothing, open no pull request and start no agent. Never act on the incident's suggested fix, never close the incident or change its labels (it stays the owner's), and never touch production.",
   ].join("\n"),
+  resume: [
+    "This is a resume start: a person answered a question an earlier session asked on this issue, after that session had stopped. The answer names the card, the earlier start's kind (\"resumes\"), its plan when it was a build, and its branch and pull request when it had them.",
+    "1. Call get_card with the card number: the answer is the person's choice on that one question only. Then read the issue and its comments (get_issue), read_notes on it, and list_agents for what the earlier session did.",
+    "2. Pick that work up from its branch or pull request, not over: check out the branch, and merge main in with `npm run merge:main`, never a rebase or a force-push. If its pull request merged meanwhile, start from main on a new branch. Follow the earlier kind's steps, quoted below, from where it stopped: a resumed plan still changes no file, and a resumed build still builds only the plan get_plan answers.",
+    "3. check_in as those steps say. If the answer leaves nothing to do, say so with check_in state \"done\", and stop.",
+    "You may not answer the card yourself.",
+  ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
 
@@ -600,6 +613,11 @@ export function notStartable(
 ): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
+  // A resume (#6887) picks up a plan's or a build's work on the same issue, which passed every other gate when it started.
+  if (kind === "resume") {
+    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
+  }
   if (item.labels.includes("incident")) {
     if (kind !== "investigate" && kind !== "build") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
     if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
@@ -632,10 +650,13 @@ export interface StartAsk {
   /** For a chore: its job, and whether its agent may queue the pull request (fixes.ts). `issue` is the pull request's number. */
   job?: FixJob | null;
   mayQueue?: boolean;
+  /** For a resume (#6887): the answered card it hands over, and the start whose session asked it. */
+  card?: number | null;
+  resumesStart?: number | null;
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
-export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate";
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume";
 
 /** A start asked of the start queue: a start, with what it waits for. */
 export interface QueueAsk extends StartAsk {
@@ -679,6 +700,45 @@ export interface StartSteps {
   pull?: number;
   job?: FixJob;
   may_queue?: boolean;
+  /** For a resume (#6887): the card it hands over, the earlier start's kind and number, that start's plan when it was a build, and its session's branch and pull request when known. */
+  card?: number;
+  resumes?: AnyKind;
+  resumes_start?: number;
+  plan?: number | null;
+  branch?: string | null;
+}
+
+/**
+ * What a resume start's agent reads with get_start (#6887): the resume's steps with the earlier kind's own steps quoted
+ * under them, so a resumed plan still changes no file and a resumed build still builds only its plan; the card; the
+ * earlier start's plan when it built one; and the branch and pull request its sessions worked on. Reading them hands
+ * the card's answer over: it is not handed again on a check_in.
+ */
+export const resumeSteps = (resumes: AnyKind, onIncident = false) =>
+  `${START_STEPS.resume}\n\nThe steps of the earlier ${kindWord(resumes)}, quoted:\n${onIncident && resumes === "build" ? INCIDENT_BUILD_STEPS : START_STEPS[resumes]}`;
+
+async function resumeFacts(tx: Db, card: number, resumes: AnyKind, resumesStart: number, issue: number | null, at: Date) {
+  // The plan the work began from, following a resume of a resume back to its build.
+  const { rows: plans } = await tx.query<{ id: string | number }>(
+    "with recursive chain(id, resumes_start) as (select id, resumes_start from console.agent_starts where id = $1 " +
+      "union all select s.id, s.resumes_start from console.agent_starts s join chain c on s.id = c.resumes_start) " +
+      "select p.id from console.agent_plans p join chain c on p.build_start_id = c.id order by p.id desc limit 1",
+    [resumesStart],
+  );
+  const { rows: sessions } = await tx.query<{ branch: string }>(
+    `select g.branch from console.agent_starts s join console.agent_sessions g on ${SESSION_OF} where s.id = $1 and g.branch is not null order by g.last_seen_at desc limit 1`,
+    [resumesStart],
+  );
+  const branch = sessions[0]?.branch ?? null;
+  const { rows: pulls } = branch
+    ? await tx.query<{ number: number }>("select d.number from console.github_pulls d where d.head_ref = $1 order by d.number desc limit 1", [branch])
+    : { rows: [] };
+  const onIncident = issue !== null && (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [issue])).rows.length > 0;
+  await markHanded(tx, card, at);
+  return {
+    steps: resumeSteps(resumes, onIncident),
+    facts: { card, resumes, resumes_start: resumesStart, plan: plans[0] ? Number(plans[0].id) : null, branch, ...(pulls[0] ? { pull: Number(pulls[0].number) } : {}) },
+  };
 }
 
 export interface Starts {
@@ -1057,8 +1117,11 @@ export function createStarts({
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
     const startable = all.filter((account) => account.ready && (!STEPS_ONLY(ask.kind) || promptCurrent(account).current));
-    if (!startable.length)
-      throw new NotStarted(STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.");
+    if (!startable.length) {
+      const words = STEPS_ONLY(ask.kind) ? `No Claude account whose task runs the current prompt can be started. ${NOT_SEEN} from Settings.` : "No Claude account can be started yet. A start address is stored in Settings.";
+      // A resume hands over a person's answer (#6887): it waits in line until an account runs the current prompt, rather than being lost.
+      throw ask.kind === "resume" ? noRoom(words) : new NotStarted(words);
+    }
     const ready = startable.filter((account) => !limited(account) && (ask.kind === "test" || !notPickingUp(account)));
     if (!ready.length)
       throw noRoom(
@@ -1109,6 +1172,16 @@ export function createStarts({
       }
       if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
       if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
+      let resumes: AnyKind | null = null;
+      if (ask.kind === "resume") {
+        if (ask.issue === null || ask.card == null || ask.resumesStart == null) throw new NotStarted("A resume is started for one answered card on one issue, with the start it picks up.");
+        // A resume of a resume quotes the steps of the work it all began as: a plan's or a build's, on the same issue.
+        const { rows } = await tx.query<{ kind: AnyKind; resumes: AnyKind | null; issue: number | null }>("select kind, resumes, issue from console.agent_starts where id = $1", [ask.resumesStart]);
+        const earlier = rows[0];
+        resumes = earlier ? (earlier.kind === "resume" ? earlier.resumes : earlier.kind) : null;
+        if (!earlier || (resumes !== "plan" && resumes !== "build")) throw new NotStarted(`Start ${ask.resumesStart} is not a plan or a build to resume.`);
+        if (earlier.issue !== ask.issue) throw new NotStarted(`Start ${ask.resumesStart} worked on #${earlier.issue}, not #${ask.issue}.`);
+      }
       if (ask.kind === "build" && ask.issue !== null && waiting) {
         // On an incident, only the plan an investigation's own session posted is built (#7059): any other plan there was never asked for.
         const { rows } = await tx.query<{ incident: boolean; investigated: boolean }>(
@@ -1119,10 +1192,11 @@ export function createStarts({
         if (rows[0]?.incident && !rows[0].investigated) throw new NotStarted(`#${ask.issue} is a live alert: only a fix an investigation found is built on it.`);
       }
       if (ask.kind !== "test" && ask.issue !== null) {
-        // One that got no answer counts too: Anthropic may have started it.
+        // One that got no answer counts too: Anthropic may have started it. A resume is one per card (#6887), not per issue.
+        const resume = ask.kind === "resume";
         const { rows } = await tx.query(
-          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3 limit 1`,
-          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000)],
+          `select 1 from console.agent_starts s where s.issue = $1 and s.kind = $2 and ${COUNTED} and s.created_at >= $3${resume ? " and s.card = $4" : ""} limit 1`,
+          [ask.issue, ask.kind, new Date(now().getTime() - SAME_START_MINUTES * 60_000), ...(resume ? [ask.card] : [])],
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
@@ -1138,8 +1212,8 @@ export function createStarts({
       const token = unseal(sealing, boundTo(account.githubId, account.label, address.url), Buffer.from(address.token_sealed));
       // Written before the call, so the session can be told its own number, and a start that never answers still leaves a trace.
       const { rows: made } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning id",
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id",
         [
           account.githubId,
           account.login,
@@ -1156,9 +1230,18 @@ export function createStarts({
           now(),
           ask.kind === "chore" ? (ask.job ?? null) : null,
           ask.kind === "chore" ? (ask.mayQueue ?? false) : null,
+          resumes ? ask.card : null,
+          resumes ? ask.resumesStart : null,
+          resumes,
         ],
       );
-      return { id: Number(made[0]?.id), account, url: address.url, token, waiting };
+      const id = Number(made[0]?.id);
+      // At most one resume per card: the card names its start, and a second start for it is refused here, in the same step.
+      if (resumes) {
+        const { rows: took } = await tx.query(`update console.agent_cards c set resume_start = $2 where c.id = $1 and not ${RESUME_HELD} returning c.id`, [ask.card, id]);
+        if (!took.length) throw new NotStarted(`Card ${ask.card} was already resumed.`);
+      }
+      return { id, account, url: address.url, token, waiting };
     });
   }
 
@@ -1282,8 +1365,11 @@ export function createStarts({
           session_url: string | null;
           given_back_at: Stamp | null;
           requeued: boolean;
+          card: string | number | null;
+          resumes: AnyKind | null;
+          resumes_start: string | number | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, " +
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, " +
             "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
@@ -1332,7 +1418,7 @@ export function createStarts({
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore") && session && session !== row.by_session && row.bound_session !== session) {
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
@@ -1351,14 +1437,16 @@ export function createStarts({
           row.kind === "build" && row.issue !== null
             ? (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [row.issue])).rows.length > 0
             : false;
+        const resumed = row.kind === "resume" && row.card !== null && row.resumes !== null && row.resumes_start !== null ? await resumeFacts(tx, Number(row.card), row.resumes, Number(row.resumes_start), row.issue, now()) : null;
         return {
           start: id,
           kind: row.kind,
-          steps: onIncident ? INCIDENT_BUILD_STEPS : START_STEPS[row.kind],
+          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,
           ...(row.kind === "chore" && row.issue !== null && row.job ? { pull: row.issue, job: row.job, may_queue: row.may_queue === true } : {}),
+          ...(resumed ? resumed.facts : {}),
         };
       });
     },

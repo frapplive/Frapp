@@ -101,6 +101,7 @@ import {
   ListLinkPreviewImagesQueryDto,
   ListMessagesAttachmentsQueryDto,
   GetChannelMessagesQueryDto,
+  ChannelOpenDto,
   ChatMessageDto,
   ForwardMessageDto,
   ForwardResultDto,
@@ -111,6 +112,10 @@ import type {
   ChatChannel,
   ChatMessage,
 } from '#domain/entities/chat.entity';
+import {
+  ChatChannelOpenService,
+  type ChannelOpenView,
+} from '../../application/services/chat-channel-open.service';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { parseBooleanQueryParam } from '../utils/query-boolean';
 
@@ -143,6 +148,7 @@ export class ChatController {
     private readonly gifs: GifService,
     private readonly linkPreviews: ChatLinkPreviewService,
     private readonly findTimes: ChatFindTimeService,
+    private readonly channelOpen: ChatChannelOpenService,
   ) {}
 
   // ── Channels ─────────────────────────────────────────────────────────
@@ -662,6 +668,28 @@ export class ChatController {
       before: query.before,
       since: query.since,
     });
+  }
+
+  /**
+   * Everything the channel screen reads when it opens, in one request
+   * (#7465): the channel, its newest page with reactions, files and link
+   * images, the member list, the mention picker and the background. Each
+   * part is what its own route answers and is decided by the same service
+   * method, so the old routes stay for shipped builds and for every later
+   * read. No `@VerifySessionLocally`: it returns signed URLs to files.
+   */
+  @Get(':id/open')
+  @ApiOperation({
+    summary:
+      'What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background',
+  })
+  @ApiOkResponse({ type: ChannelOpenDto })
+  async openChannel(
+    @Param('id', ParseUUIDPipe) channelId: string,
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+  ): Promise<ChannelOpenView> {
+    return this.channelOpen.open(channelId, chapterId, userId);
   }
 
   @Post(':id/messages')

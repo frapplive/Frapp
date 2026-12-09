@@ -37,7 +37,21 @@ export class SupabaseChatChannelRepository implements IChatChannelRepository {
     private readonly supabase: FrappSupabaseClient,
   ) {}
 
-  async findById(id: string, chapterId: string): Promise<ChatChannel | null> {
+  /**
+   * Shared inside a read-only scope (`readOnceShared`): the channel open read
+   * (#7465) runs several route handlers' access checks on one channel, and
+   * each would read its row again. Outside a scope it reads every time.
+   */
+  findById(id: string, chapterId: string): Promise<ChatChannel | null> {
+    return readOnceShared(`chat_channels:id:${chapterId}:${id}`, () =>
+      this.findByIdQuery(id, chapterId),
+    );
+  }
+
+  private async findByIdQuery(
+    id: string,
+    chapterId: string,
+  ): Promise<ChatChannel | null> {
     const { data, error } = await this.supabase
       .from('chat_channels')
       .select('*')

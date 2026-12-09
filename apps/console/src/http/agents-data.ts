@@ -38,6 +38,7 @@ const KIND_WORD: Record<AnyKind, string> = {
   answer: "Answer session",
   chore: "Fix session",
   investigate: "Investigate session",
+  resume: "Resume session",
 };
 const GROUP_TITLE: Record<SessionState, string> = {
   waiting_on_you: START_WORD.waiting_on_you,

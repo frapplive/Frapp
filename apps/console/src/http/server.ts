@@ -22,6 +22,9 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
+
+/** How often answered `ask` cards nobody took are swept for a resume (cards.ts `sweep`). */
+const RESUME_SWEEP_MS = 300_000;
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type Person, type WaitingKind } from "../home.js";
@@ -71,7 +74,7 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
-import { createClaudeSignInRoutes } from "./claude-sign-in-http.js";
+import { createMeterConnectRoutes } from "./meter-connect-http.js";
 import { cliFromEnv, type Cli } from "../claude-cli.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf } from "../stalls.js";
@@ -764,7 +767,7 @@ export function createApp(options: AppOptions) {
     if (await roadmapRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
-    if (await claudeSignIn.signedIn(request, response, url, session)) return;
+    if (await meterConnect.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
@@ -801,7 +804,7 @@ export function createApp(options: AppOptions) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
         const [accounts, line, facts] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now())]);
-        return agentsData(accounts, line, facts, now(), person.githubId);
+        return agentsData(accounts, line, facts, now(), person.githubId, claudeCli.installed());
       }, by(AGENTS_READ));
     }
     if (path === `${SPEED_PATH}.json`) {
@@ -1096,9 +1099,21 @@ export function createApp(options: AppOptions) {
   onAnnounce(live, (change) => cache.heard(change));
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
   const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
-  const cards = createCards({ db, queue, now });
+  const cards = createCards({ db, queue, now, log });
   if (options.runQueue) {
     runQueueOn(queue, live);
+    // Every five minutes: an `ask` answer its asking session never took, and that session has stopped, starts a resume that
+    // picks the work up (#6887 step 2b, cards.ts `sweep`). An answer pressed after the asker stopped resumes at once.
+    setInterval(
+      () =>
+        void cards
+          .sweep()
+          .then((done) => {
+            if (done.some((one) => one.state !== "none")) announce(live, ["cards", "agents"]);
+          })
+          .catch((error: unknown) => log(JSON.stringify({ event: "resume_sweep_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
+      RESUME_SWEEP_MS,
+    ).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(
@@ -1212,14 +1227,15 @@ export function createApp(options: AppOptions) {
     showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
   });
 
-  const claudeSignIn = createClaudeSignInRoutes({
+  // The official Claude CLI on this machine, which keeps each account's meter sign-in (#7467).
+  const claudeCli = options.cli ?? cliFromEnv();
+  const meterConnect = createMeterConnectRoutes({
     db,
-    cli: options.cli ?? cliFromEnv(),
+    cli: claudeCli,
     accounts: () => starts.accounts(),
-    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     requireCsrf,
-    redirect,
-    page: (response, status, html) => send(response, status, html),
+    json,
+    changed: () => announce(live, ["agents"]),
     now,
   });
 
