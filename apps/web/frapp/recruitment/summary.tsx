@@ -89,7 +89,7 @@ export function RecruitmentSummary({
               aria-label={`${row.label}: ${row.count}`}
               className="fr:flex fr:min-h-row-compact fr:items-center fr:gap-4 fr:border-b fr:border-line fr:px-4 fr:py-2 fr:last:border-b-0"
             >
-              <span className="fr:w-32 fr:shrink-0 fr:truncate fr:text-label fr:text-text">
+              <span className="fr:w-board-column fr:shrink-0 fr:truncate fr:text-label fr:text-text">
                 {row.label}
               </span>
               <span
