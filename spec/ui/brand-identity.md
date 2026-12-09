@@ -125,7 +125,7 @@ Link it, never restate it.
 | Voice and every string | [`design-system/writing.md`](design-system/writing.md) |
 | The mark's files and how they reach each app | [`assets.md`](assets.md) |
 | Where the new UI lives, the preview switch, the fence, the flip | [`cutover.md`](cutover.md) |
-| The marketing site | [`landing/README.md`](landing/README.md) and its own boards |
+| The marketing site | [`landing/README.md`](landing/README.md) |
 
 ---
 
@@ -148,8 +148,8 @@ The flip PR moves everyone over at once, and the sweep after it ([#6461](https:/
 | The Signet name in code | `--signet-*` variables, `Signet*` identifiers, the mark's files (`signet-emblem-B*` in `packages/brand-assets/assets/`, [`assets.md`](assets.md)) | Frapp's own names; the mark's files become `frapp-mark-*`. The mark itself does not change. |
 
 **The marketing site is not part of the cutover.**
-`apps/landing` draws from the Signet theme through the shared preset and keeps its own boards ([`landing/README.md`](landing/README.md)); its look is the marketing track's to change ([#6138](https://github.com/frapplive/Frapp/issues/6138)).
-So the Signet theme, and the legacy token page a test holds it to, outlive the sweep until the landing is off them ([`cutover.md` § The sweep PR](cutover.md#the-sweep-pr)).
+`apps/landing` moved off the Signet theme onto the new look's `@repo/theme/frapp.css` on 2026-12-09, ahead of the app ([`landing/README.md`](landing/README.md)); its look is the marketing track's to change ([#6138](https://github.com/frapplive/Frapp/issues/6138)).
+So nothing on the site holds the Signet theme past the sweep ([`cutover.md` § The sweep PR](cutover.md#the-sweep-pr)).
 
 **Two golds until the flip.**
 The legacy UI's house gold is `#EFB63B` ([§ 2](#2-the-mark)), which is also what the push notification icon and the billing provider's branding use.

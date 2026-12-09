@@ -379,8 +379,11 @@ Nothing else is written; anything not listed here has a working default or is no
 | `apps/web/.env.local` | `npm run build -w apps/web`, `npm run dev -w apps/web` | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_API_URL=http://127.0.0.1:3001` |
 | `apps/mobile/.env.local` | The phone app's web build, which the capture scripts drive (`npx expo start --web --port 3002` in `apps/mobile`; [`demo-data.md` § Mobile setup](../../guides/demo-data.md#mobile-setup)) | `EXPO_PUBLIC_SUPABASE_URL`, `EXPO_PUBLIC_SUPABASE_ANON_KEY`, `EXPO_PUBLIC_API_URL=http://localhost:3001`, `EXPO_PUBLIC_WEB_SECURE_STORE=1` (sandbox only: it keeps the session in `localStorage`, and must never be set for a hosted build) |
 
-`apps/landing` gets **nothing, deliberately**: its only `NEXT_PUBLIC_*` var defaults to the
-production origin in `apps/landing/lib/auth-urls.ts`, so it is fine unconfigured. `apps/mobile` got
+`apps/landing` gets **nothing, deliberately**: its two required `NEXT_PUBLIC_*` vars both have
+defaults that suit the sandbox. `NEXT_PUBLIC_APP_URL` falls back to the production origin in
+`apps/landing/lib/auth-urls.ts` (only Sign in and `/join` read it), and `NEXT_PUBLIC_API_URL` falls
+back to `http://localhost:3001` in `apps/landing/lib/waitlist.ts`, the sandbox's own API, so the
+waitlist form posts there. A production build refuses an unset API URL. `apps/mobile` got
 nothing until 2026-11-24, on the ground that it has no build script and reads its Supabase vars with
 `?? ""`. That was true of building it and false of running it: its web build, which the capture
 scripts drive, drew a sign-in screen that could never sign in.

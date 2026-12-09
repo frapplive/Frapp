@@ -3,12 +3,14 @@ import { SENTRY_ERROR_CORRELATED_EVENT } from "@repo/observability";
 import {
   bindPostHogAdapterForTests,
   captureLandingCta,
+  captureWaitlistJoined,
   captureLandingPageview,
   captureSentryErrorCorrelated,
   createMemoryPostHogAdapter,
   initLandingPostHog,
 } from "./client";
-import { LANDING_CTA_EVENT } from "./events";
+import { LANDING_CTA_EVENT, LANDING_WAITLIST_EVENT } from "./events";
+import { SITE_VERSION } from "../site";
 
 const EMAIL = "treasurer@chapter.example.edu";
 const ANON_UUID = "3f2a1b4c-5d6e-4f70-8a9b-0c1d2e3f4a5b";
@@ -66,7 +68,10 @@ describe("initLandingPostHog", () => {
     vi.stubEnv("NEXT_PUBLIC_SENTRY_ENVIRONMENT", "staging");
     vi.stubGlobal("window", {});
     initLandingPostHog();
-    expect(posthogRegister).toHaveBeenCalledWith({ environment: "staging" });
+    expect(posthogRegister).toHaveBeenCalledWith({
+      environment: "staging",
+      site_version: SITE_VERSION,
+    });
   });
 });
 
@@ -83,7 +88,11 @@ describe("anonymous capture", () => {
       {
         type: "capture",
         event: "$pageview",
-        properties: { $pathname: "/privacy", $current_url: "/privacy" },
+        properties: {
+          $pathname: "/privacy",
+          $current_url: "/privacy",
+          site_version: SITE_VERSION,
+        },
       },
     ]);
     expect(JSON.stringify(memory.calls)).not.toContain("token=");
@@ -93,7 +102,7 @@ describe("anonymous capture", () => {
     const memory = createMemoryPostHogAdapter();
     bindPostHogAdapterForTests(memory.adapter);
 
-    captureLandingCta("get-started", "header");
+    captureLandingCta("join-waitlist", "header");
     captureLandingCta("not-a-cta", "header");
     captureLandingCta("log-in", "not-a-surface");
 
@@ -101,11 +110,31 @@ describe("anonymous capture", () => {
       {
         type: "capture",
         event: LANDING_CTA_EVENT,
-        properties: { cta: "get-started", surface: "header" },
+        properties: {
+          cta: "join-waitlist",
+          surface: "header",
+          site_version: SITE_VERSION,
+        },
       },
     ]);
     expect(JSON.stringify(memory.calls)).not.toContain(EMAIL);
     expect(JSON.stringify(memory.calls)).not.toContain("href");
+  });
+
+  it("records a sign-up with its surface and version, never the email", () => {
+    const memory = createMemoryPostHogAdapter();
+    bindPostHogAdapterForTests(memory.adapter);
+
+    captureWaitlistJoined("hero");
+    captureWaitlistJoined("not-a-surface");
+
+    expect(memory.calls).toEqual([
+      {
+        type: "capture",
+        event: LANDING_WAITLIST_EVENT,
+        properties: { surface: "hero", site_version: SITE_VERSION },
+      },
+    ]);
   });
 
   it("does not expose identify, alias, or group on the adapter", () => {

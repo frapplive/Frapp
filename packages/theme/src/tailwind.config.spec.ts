@@ -10,11 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 
 import { isCompleteColor, SIMPLE_COLOR } from "./complete-color";
-import {
-  LANDING_TAILWIND,
-  readConfigCode,
-  WEB_TAILWIND,
-} from "./config-sources";
+import { readConfigCode, WEB_TAILWIND } from "./config-sources";
 import { signetDarkTokens } from "./signet";
 import config from "./tailwind.config";
 
@@ -645,12 +641,11 @@ describe("the surface-specific keys stay out of the shared preset (#2371)", () =
     expect(colors).not.toHaveProperty("gold");
   });
 
-  it("leaves each remainder in the app config that owns it", () => {
+  it("leaves the web remainder in the app config that owns it", () => {
     // The other half of the boundary: a key deleted from an app config without
     // landing anywhere is #1145's silent no-colour failure, which reads
     // identically to a successful move.
     const web = readConfigCode(WEB_TAILWIND);
-    const landing = readConfigCode(LANDING_TAILWIND);
 
     // Matched as the BINDING, not as the bare token name. Both configs are
     // comment-heavy and each discusses the other's remainder in prose, so
@@ -668,31 +663,15 @@ describe("the surface-specific keys stay out of the shared preset (#2371)", () =
         `colorVar("${token}")`,
       );
     }
-    expect(landing).not.toContain("colorVar(");
 
+    // The three marketing roles were the landing config's alone, and that
+    // config went with the site's move to the new look (#6138). They must
+    // still never reach the app.
     for (const token of ["--text-hero", "--text-display-lg", "--text-lead"]) {
-      expect(landing, `apps/landing must still bind ${token}`).toContain(
-        `var(${token})`,
-      );
-      expect(web, `${token} is landing-only and must not reach apps/web`).not.toContain(
+      expect(web, `${token} is a marketing role and must not reach apps/web`).not.toContain(
         `var(${token})`,
       );
     }
-  });
-
-  it("keeps a colour key out of the landing config, where the scan is now blind", () => {
-    // `signet.css.spec.ts`'s per-app scan greps for the literal
-    // `colorVar("--x")`. #2371 took the last colour out of this config and its
-    // `colorVar` import with it, so the next colour added here would most
-    // likely be written as a bare `var(--x)` — invisible to that scan, never
-    // checked against `signet.css`, and #1145's silent no-fill if the token is
-    // undefined. That is the defect #1423 fixed twice; it must not become
-    // reachable again behind a green suite.
-    const landing = readConfigCode(LANDING_TAILWIND);
-    expect(
-      landing,
-      "a colour key here needs `colorVar` so signet.css.spec.ts can see it",
-    ).not.toMatch(/^\s*colors\s*:/m);
   });
 });
 
