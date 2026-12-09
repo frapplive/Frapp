@@ -39,6 +39,12 @@ function desk(context: ToolContext) {
   return context.starts;
 }
 
+/**
+ * get_start's line asking for the agent's model (#7129). The saved prompt never asked for it, and changing the prompt
+ * would flag every account as out of date, so it is asked here instead.
+ */
+export const MODEL_ASK = 'If your first check_in did not carry "model", call check_in again with it: the model you run on, as your system prompt names it ("claude-opus-5-5").';
+
 export const HUB_TOOLS: Tool[] = [
   tool({
     name: "read_channel",
@@ -136,6 +142,7 @@ export const HUB_TOOLS: Tool[] = [
         start: found.start,
         kind: found.kind,
         steps: found.steps,
+        model: MODEL_ASK,
         issue: found.issue,
         channel: found.channel,
         message: found.message,

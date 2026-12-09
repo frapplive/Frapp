@@ -445,6 +445,9 @@ export async function sessionFor(db: Db, caller: Caller, id: string | undefined,
 
 /** The most a check-in's note holds (migrations/0010). */
 export const NOTE_MOST = 200;
+/** The longest model name a check-in keeps, and its shape (#7129): "claude-opus-5-5". */
+export const MODEL_MOST = 80;
+export const MODEL_SHAPE = /^[A-Za-z0-9][\w.\-:@ [\]]{0,79}$/;
 
 export interface CheckIn {
   issue: number | null;
@@ -453,6 +456,8 @@ export interface CheckIn {
   state: CheckInState;
   /** One line on what it waits for, shown after "Blocked". */
   note?: string | null;
+  /** The model it says it runs on (#7129); a check-in without one keeps the one said before. */
+  model?: string | null;
 }
 
 export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = new Date()): Promise<void> {
@@ -464,7 +469,7 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
   await db.query(
     `update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from ${on} then branch else $3::text end, ` +
       `session_link = case when $4::text is null and working_on is not distinct from ${on} then session_link else $4::text end, ` +
-      `working_on = ${on}, state = $5, checked_in_at = $6, note = $7 where id = $1`,
+      `working_on = ${on}, state = $5, checked_in_at = $6, note = $7, model = coalesce($8::text, model) where id = $1`,
     [
     sessionId,
     said.issue,
@@ -473,6 +478,7 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     said.state,
     now,
     said.note ?? null,
+    said.model ?? null,
     ],
   );
   // A session done with its work has no question left for a person (#6887).

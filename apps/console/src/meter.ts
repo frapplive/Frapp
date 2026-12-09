@@ -66,7 +66,41 @@ export interface MeterRead {
   weekly?: number;
 }
 
-const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.round(limits.find((one) => one.kind === kind)?.percent ?? 0);
+// Down, never up, like the rows' bars: 94.6% is under a 95% stop line in both.
+const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.floor(limits.find((one) => one.kind === kind)?.percent ?? 0);
+
+/** A reading is kept in the usage history when a percent moved, and at least this often when none did. */
+export const HISTORY_EVERY_MS = 30 * 60_000;
+/** How long the usage history keeps a reading. */
+export const HISTORY_DAYS = 14;
+
+const clampPercent = (value: number) => Math.min(100, Math.max(0, value));
+
+/**
+ * Keeps the reading in the account's usage history (console.account_meter_readings), which the rows' Usage dialog
+ * draws, and drops what is older than HISTORY_DAYS. Only a move, or HISTORY_EVERY_MS with none, adds a row.
+ */
+async function keepReading(db: Db, account: { githubId: number; label: string }, used: { session: number; weekly: number }, now: Date): Promise<void> {
+  const session = clampPercent(used.session);
+  const weekly = clampPercent(used.weekly);
+  await db.query(
+    "insert into console.account_meter_readings (github_id, label, read_at, session_percent, weekly_percent) select $1, $2, $3, $4, $5 " +
+      "where not exists (select 1 from (select session_percent, weekly_percent, read_at from console.account_meter_readings where github_id = $1 and label = $2 order by read_at desc limit 1) l " +
+      "where l.session_percent = $4 and l.weekly_percent = $5 and l.read_at > $6) on conflict do nothing",
+    [account.githubId, account.label, now, session, weekly, new Date(now.getTime() - HISTORY_EVERY_MS)],
+  );
+  // Every account's, so one that stopped reading loses its old readings too.
+  await db.query("delete from console.account_meter_readings where read_at < $1", [new Date(now.getTime() - HISTORY_DAYS * 86_400_000)]);
+}
+
+/** An account's usage history, oldest first: what the rows' Usage dialog draws. */
+export async function meterHistory(db: Db, account: { githubId: number; label: string }, now: Date): Promise<{ at: Date; session: number; weekly: number }[]> {
+  const { rows } = await db.query<{ read_at: Date | string; session_percent: number; weekly_percent: number }>(
+    "select read_at, session_percent, weekly_percent from console.account_meter_readings where github_id = $1 and label = $2 and read_at > $3 order by read_at",
+    [account.githubId, account.label, new Date(now.getTime() - HISTORY_DAYS * 86_400_000)],
+  );
+  return rows.map((row) => ({ at: new Date(row.read_at), session: Number(row.session_percent), weekly: Number(row.weekly_percent) }));
+}
 
 /** Accounts whose meter said "too many requests", and when each is read again. */
 const backedOff = new Map<string, number>();
@@ -116,6 +150,7 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
         continue;
       }
       const used = { session: percentOf(limits, "session"), weekly: percentOf(limits, "weekly_all") };
+      await keepReading(db, account, used, now);
       read.push(until ? { account: account.label, state: "full", until: until.toISOString(), ...used } : { account: account.label, state: "room", ...used });
     } catch (error) {
       if (error instanceof CliProblem && error.message.includes("HTTP 429")) backedOff.set(key, now.getTime() + BACK_OFF_MS);

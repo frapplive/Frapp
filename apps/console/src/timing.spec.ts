@@ -176,9 +176,12 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // draws no sidebar. Measured, a JSON read's first load: Overview reads the session, the round trip, the sessions, the
   // backups, the accounts, the uptime, the keys, the speed reads and the copied incidents (some kept from the pages
   // above); Uptime the session and its one query; Agents the session, the accounts, the line and `accountFacts`' one query.
-  "/health.json": 8,
+  // Two more for Overview's account lines (#7467 step 3): `accountFacts`' meter read and its models read, the same reads
+  // as Agents, kept under "meters" so a second load reads neither.
+  "/health.json": 10,
   "/health/uptime.json": 2,
-  "/health/agents.json": 4,
+  // Two more (#7467 step 3): `accountFacts`' models read (#7129) and the running starts, for each row's paused count.
+  "/health/agents.json": 6,
   // Speed, Errors and Deploys became React reads too (#7184), with no sidebar. Measured, a first load: the console's own
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's

@@ -198,6 +198,7 @@ describe("migrations", () => {
       expect(rows.map((row) => row.name)).toEqual([
         "console.access_gaps",
         "console.account_limits",
+        "console.account_meter_readings",
         "console.account_meters",
         "console.account_reach",
         "console.agent_call_details",

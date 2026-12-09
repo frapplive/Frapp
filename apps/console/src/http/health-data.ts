@@ -7,7 +7,7 @@
 import { accountState, type AccountFacts } from "../facts.js";
 import { commitUrl, githubUrl, type Deploy, type DeployState, type Loaded, type RepoHealth } from "../github.js";
 import type { InvestigateView } from "../investigate-view.js";
-import { ACCOUNT_SYMBOL, stateWords } from "../health.js";
+import { ACCOUNT_SYMBOL, meterOf, rowWords, type AccountFacts as RowFacts } from "../health.js";
 import { stripDays, type ChipState, type UptimeRow } from "../uptime.js";
 import { UPTIME_PATH, type DeploysData, type HealthData, type HealthLine, type IncidentAction, type LineAction, type StatusSymbol, type UptimeData } from "../../web/routes.js";
 import { dayWord, upClass, upShare } from "./charts.js";
@@ -86,12 +86,14 @@ export interface OverviewFacts {
   incidentsCopied: ReadonlySet<number>;
   investigations: ReadonlyMap<number, NonNullable<InvestigateView>>;
   lines: readonly HealthLine[];
-  accounts: readonly (AccountFacts & { label: string; login: string })[];
+  accounts: readonly (AccountFacts & { label: string; login: string; githubId: number })[];
+  /** Each account's usage meter (health.ts `accountFacts`), so a row says what Health › Agents says (#7467 step 3). */
+  meters?: Pick<RowFacts, "meters" | "stops">;
   now: Date;
 }
 
 /** `GET /health.json` from what the server read. */
-export function overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now }: OverviewFacts): HealthData {
+export function overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now }: OverviewFacts): HealthData {
   const data = repo.data;
   const checks = data?.checks ? healthLine(CHECKS[data.checks.state].symbol, CHECKS[data.checks.state].word, "Checks on main", `${shortSha(data.checks.sha)} · ${ago(data.checks.at, now)}`) : null;
   return {
@@ -115,10 +117,15 @@ export function overviewOf({ uptime, repo, incidentsCopied, investigations, line
       : null,
     console: { ...worstOf(lines), lines },
     checks,
+    // In Health › Agents' words, and listed when it is not Ready or its usage sign-in ended: both need a look.
     accounts: accounts
-      .map((account) => ({ account, state: accountState(account, now) }))
-      .filter(({ state }) => state.state !== "ready")
-      .map(({ account, state }) => ({ label: account.label, person: account.login, symbol: ACCOUNT_SYMBOL[state.state], word: stateWords(state) })),
+      .map((account) => {
+        const state = accountState(account, now);
+        const meter = meterOf(meters?.meters?.get(`${account.githubId}\n${account.label}`) ?? null, now, meters?.stops);
+        return { account, state, meter, word: rowWords(state, meter, 0, now) };
+      })
+      .filter(({ state, meter }) => state.state !== "ready" || meter.state === "stale")
+      .map(({ account, state, meter, word }) => ({ label: account.label, person: account.login, symbol: meter.state === "stale" && state.state === "ready" ? "wt" : ACCOUNT_SYMBOL[state.state], word })),
     synced: syncedWords(repo),
     unread: data ? null : "The open incidents and the checks on main are not loaded yet: GitHub has not been read.",
   };
