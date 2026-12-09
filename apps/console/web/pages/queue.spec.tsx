@@ -29,8 +29,8 @@ const QUEUE: QueueData = {
   atATime: 5,
   owner: true,
   running: [
-    { start: 1, row: 7, kind: "Build", issue: 7179, title: "The Queue page", issueHref: "/issues/7179", account: "Frapp Devs Admin", words: "Working", symbol: "run", reason: null, actions: [], lastSeenAt: "2026-12-07T20:44:00.000Z", agentHref: "/agents/abc" },
-    { start: 2, row: 8, kind: "Plan", issue: 7180, title: "Agents page", issueHref: "/issues/7180", account: "Paul Personal", words: "Starting", symbol: "run", reason: null, actions: [], lastSeenAt: null, agentHref: null },
+    { start: 1, row: 7, kind: "Build", issue: 7179, title: "The Queue page", issueHref: "/issues/7179", account: "Frapp Devs Admin", words: "Working", symbol: "run", reason: null, actions: [], lastSeenAt: "2026-12-07T20:44:00.000Z", agentHref: "/agents/abc", holdsSlot: true },
+    { start: 2, row: 8, kind: "Plan", issue: 7180, title: "Agents page", issueHref: "/issues/7180", account: "Paul Personal", words: "Starting", symbol: "run", reason: null, actions: [], lastSeenAt: null, agentHref: null, holdsSlot: true },
   ],
   line: [waiting(11, 6), waiting(12, 7), waiting(13, 8)],
 };
@@ -120,6 +120,16 @@ describe("the Queue page", () => {
     await opened({ ...QUEUE, atATime: 1 });
     expect(document.querySelectorAll(".tile")).toHaveLength(2);
     expect(screen.queryByText("Free slot")).toBeNull();
+  });
+
+  it("leaves a paused tile's slot free (#7467)", async () => {
+    const [working, starting] = QUEUE.running;
+    await opened({ ...QUEUE, atATime: 2, running: [working!, { ...starting!, words: "Paused by usage limit, carries on at 6:00 PM", symbol: "wt", holdsSlot: false }] });
+    expect([...document.querySelectorAll(".tile")].map((tile) => tile.textContent)).toEqual([
+      "#7179 The Queue pageBuild · Frapp Devs AdminWorking",
+      "#7180 Agents pagePlan · Paul PersonalPaused by usage limit, carries on at 6:00 PM",
+      "Free slot",
+    ]);
   });
 
   it("lists the line in order, each row naming its issue, kind and account, and linking to its issue", async () => {
@@ -388,6 +398,7 @@ describe("the Queue page", () => {
       actions: ["release"],
       lastSeenAt: null,
       agentHref: null,
+      holdsSlot: true,
     };
     await opened({ ...QUEUE, running: [...QUEUE.running, stuck] });
     const tiles = [...document.querySelectorAll(".tile")];

@@ -240,6 +240,8 @@ export const BUILD_HOLD_MINUTES = GIVE_BACK_MINUTES + 6;
  * holds nothing back, so a meter reader that stops, or a sign-in that lapses, never keeps an account from starting.
  */
 export const METER_FRESH_MINUTES = 10;
+/** Untaken starts in a row it takes for an account whose fresh meter says it has room to count as not picking up (`SILENT_SINCE`). */
+export const UNTAKEN_WITH_ROOM = 3;
 
 /** When the console tests a silent account next: a time (one at or before now is due), or "waiting" while a test it sent may yet check in. */
 export type NextTest = Date | "waiting";
@@ -885,10 +887,27 @@ export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
  * `c` (the account's person and name), `a` (its start address) and `ci` (`LAST_CHECK_IN`); the parameters are named by the caller.
  */
 /** Not picking up starts (#7087): the oldest start no session has taken, made SILENT_MINUTES ago or more (`since`) and within SILENT_HOURS (`oldest`), with nothing from the account checked in since it. A build given back for never checking in (`giveBack`) still says so, though it no longer counts against the hour. */
-const SILENT_SINCE = (since: string, oldest: string) =>
-  "(select min(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
-  `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
-  `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)) as silent_since`;
+/*
+ * An account whose own usage meter was read within METER_FRESH_MINUTES (`fresh`; it reads `m`, the account's
+ * console.account_meters row) is judged by that reading instead (#7467; Paul, 2026-12-09: "You can't check if it's picking up
+ * if it's not picking up"): out by its meter (a window at 100%), an untaken start is the pause the meter already says, never silence; with
+ * room, silence takes UNTAKEN_WITH_ROOM untaken starts in a row, since one may only be slow and several mean its task is broken.
+ */
+/** The account's meter `m` has a 5-hour or weekly window at 100% that has not reset by `now` (meter.ts `outUntil`). */
+const METER_OUT = (now: string) =>
+  "exists (select 1 from jsonb_array_elements(m.limits) e where e->>'kind' in ('session', 'weekly_all') and (e->>'percent')::numeric >= 100 " +
+  `and (e->>'resetsAt' is null or (e->>'resetsAt')::timestamptz > ${now}))`;
+const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string) => {
+  const untaken =
+    "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
+    `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
+    `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)`;
+  return (
+    `(case when m.read_at > ${fresh} and ${METER_OUT(now)} then null ` +
+    `when m.read_at > ${fresh} then (select case when count(*) >= ${UNTAKEN_WITH_ROOM} then min(s.created_at) end ${untaken}) ` +
+    `else (select min(s.created_at) ${untaken}) end) as silent_since`
+  );
+};
 /** The newest test start in the account since `oldest` (SILENT_HOURS ago: an older one cannot change `nextTest`), whatever came of it. */
 const LAST_TEST = (oldest: string) =>
   `(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.kind = 'test' and s.created_at > ${oldest}) as last_test`;
@@ -945,7 +964,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
     "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, coalesce(m.read_at > $8, false) as meter_read, ci.at as last_check_in, " +
-      `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
+      `${SILENT_SINCE("$3", "$4", "$8", "$5")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
       "(select array_agg(distinct g.working_on) from console.agent_sessions g join console.agent_connections k on k.id = g.connection_id " +
@@ -1014,7 +1033,7 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
     signed_in: boolean;
     last_reason: string | null;
   }>(
-    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3", "$7", "$4")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
       "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +

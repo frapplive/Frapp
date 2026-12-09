@@ -121,7 +121,8 @@ export function QueuePage() {
   const busy = releasing !== null || pressing !== null;
   const line = data?.line ?? [];
   const running = data?.running ?? [];
-  const free = Math.max(0, (data?.atATime ?? 0) - running.length);
+  // A paused tile frees its slot (#7467), so only the tiles that hold one take from the free ones.
+  const free = Math.max(0, (data?.atATime ?? 0) - running.filter((one) => one.holdsSlot).length);
 
   /** Draws the change, sends it, and reads the line again. A refusal puts the line back as it was. */
   const send = async (path: string, fields: Record<string, string>, drawn: (line: readonly Waiting[]) => Waiting[], refused: string, focus: number | null = null) => {

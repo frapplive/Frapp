@@ -135,6 +135,7 @@ describe("the Queue's read", () => {
           actions: [],
           lastSeenAt: null,
           agentHref: null,
+          holdsSlot: true,
         },
       ],
       line: [
@@ -291,7 +292,7 @@ describe("the Queue's tiles and rows say what is true (#7353)", () => {
     // Its account at its usage limit: paused, and nothing to release.
     await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $2, $3, 'octo')", [OWNER.id, NOON, new Date(NOON.getTime() + 3_600_000)]);
     const paused = (await owner.queue()).running.find((one) => one.issue === 2);
-    expect(paused).toMatchObject({ symbol: "wt", actions: [] });
+    expect(paused).toMatchObject({ symbol: "wt", actions: [], holdsSlot: false });
     expect(paused?.words).toMatch(/^Paused by usage limit, carries on at /);
 
     // The asker sees Release on their own stuck start only, and it frees the slot.

@@ -85,6 +85,8 @@ export interface QueueData {
     lastSeenAt: string | null;
     /** Its agent's page, once a session is tied to it; null until then. */
     agentHref: string | null;
+    /** False while it is paused at its account's usage limit: it keeps its tile but frees its slot (#7467). */
+    holdsSlot: boolean;
   }[];
   line: readonly {
     id: number;
