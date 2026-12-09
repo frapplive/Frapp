@@ -14,6 +14,16 @@ import { useRoles } from "./use-roles";
  * search (`matchesWordStarts`). A task's People lists only people.
  */
 
+/** The finder's words, the same on web's popover and the phone's sheet. */
+export const WHO_FINDER_WORDS = {
+  search: "Find a name or a role",
+  searchPeople: "Find a name",
+  done: "Done",
+  none: "No name or role starts that way",
+  nonePeople: "No name starts that way",
+  loading: "Loading the chapter",
+} as const;
+
 /** One thing the finder offers: a tier or role (its draft key), or a person. */
 export type WhoChoice =
   | {

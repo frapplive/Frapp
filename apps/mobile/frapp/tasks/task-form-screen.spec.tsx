@@ -1,0 +1,223 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * New task and Edit on the phone (R15Calendar, "New task on the phone: a
+ * row opens its own picker"; 3A9, #7008), web's `tasks/task-form.tsx` as a
+ * pushed screen. What the draft does is `@repo/chat-core/task-form`'s,
+ * specified where it lives; these pin what the screen draws and sends.
+ */
+const state = vi.hoisted(() => ({
+  permissions: ["tasks:create", "tasks:manage", "members:view"] as string[],
+  createTask: vi.fn(),
+  updateTask: vi.fn(),
+  toasts: [] as { line: string; lasting?: boolean }[],
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@sentry/react-native", () => ({ captureException: vi.fn() }));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("@repo/hooks", () => ({
+  useChapterAccent: () => null,
+  useViewerUserId: () => "u1",
+  useNow: () => Date.now(),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useEventTypes: () => ({ data: [] }),
+  useCreateEvent: () => ({ mutateAsync: vi.fn() }),
+  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+  useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
+  const members = [
+    { user_id: "u2", display_name: "Sam Ortiz" },
+    { user_id: "u1", display_name: "Alex Rivera" },
+  ];
+  return {
+    ...real,
+    useWhoChoices: () => ({
+      ...real.whoChoicesFrom([], [], members, {
+        people: true,
+        roles: false,
+        rolesLoaded: true,
+        tiersLoaded: true,
+      }),
+      loading: false,
+      failed: false,
+    }),
+  };
+});
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string; lasting?: boolean }) =>
+    state.toasts.push(message),
+}));
+
+import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
+import { REPEAT_PANEL_WORDS } from "@repo/chat-core/repeat-panel";
+import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import { toTaskRow } from "@repo/hooks/task-page";
+import { EditTaskScreen, NewTaskScreen } from "@/frapp/tasks/task-form-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+describe("New task and Edit on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  const onClose = vi.fn();
+  beforeEach(() => {
+    vi.clearAllMocks();
+    forgetCreateDrafts();
+    state.permissions = ["tasks:create", "tasks:manage", "members:view"];
+    state.createTask.mockImplementation(async () => ({ id: "t1" }));
+    state.updateTask.mockImplementation(async () => ({ id: "t1" }));
+    state.toasts = [];
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (node: React.ReactElement) => {
+    await act(async () => {
+      tree = create(<FrappUi>{node}</FrappUi>);
+    });
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const named = (label: string) =>
+    pressables().find((node) => node.props.accessibilityLabel === label);
+  const press = async (label: string) => {
+    const node = named(label);
+    if (!node) throw new Error(`No button "${label}"`);
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+  const pressRow = async (start: string) => {
+    const node = pressables().find((each) =>
+      (each.props.accessibilityLabel as string | undefined)?.startsWith(
+        `${start}, `,
+      ),
+    );
+    if (!node) throw new Error(`No row "${start}"`);
+    await act(async () => node.props.onPress());
+  };
+  const type = async (label: string, words: string) => {
+    const node = tree!.root
+      .findAll((each) => (each.type as unknown) === "TextInput")
+      .find((each) => each.props.accessibilityLabel === label);
+    if (!node) throw new Error(`No field "${label}"`);
+    await act(async () => node.props.onChangeText(words));
+  };
+  const give = () => named(TASK_FORM_LABELS.give)!;
+
+  it("draws the board's rows in its order, under Cancel, the title and Give", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    const text = screenText(tree!);
+    expect(text).toContain(TASK_FORM_LABELS.newTitle);
+    expect(named("Cancel")).toBeDefined();
+    const order = [
+      TASK_FORM_LABELS.people,
+      TASK_FORM_LABELS.due,
+      TASK_FORM_LABELS.repeats,
+      TASK_FORM_LABELS.proof,
+      TASK_FORM_LABELS.points,
+      TASK_FORM_LABELS.details,
+    ].map((words) => text.indexOf(words));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("keeps Give greyed until there is a name and someone it's for", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsTitle);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsPeople);
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).not.toHaveBeenCalled();
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    expect(give().props.accessibilityHint).toBeUndefined();
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).toHaveBeenCalledWith({
+      title: "Take out the recycling",
+      assignee_id: "u2",
+    });
+    expect(state.toasts).toEqual([
+      { line: TASK_FORM_LABELS.given("Take out the recycling") },
+    ]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("says under Repeats that a task for several people can't repeat", async () => {
+    await draw(<NewTaskScreen onClose={onClose} />);
+    await type(TASK_FORM_LABELS.name, "Take out the recycling");
+    await pressRow(TASK_FORM_LABELS.people);
+    await press("Sam Ortiz");
+    await press("Alex Rivera");
+    expect(
+      pressables().find((node) =>
+        (node.props.accessibilityLabel as string | undefined)?.startsWith(
+          `${TASK_FORM_LABELS.people}, `,
+        ),
+      )?.props.accessibilityLabel,
+    ).toBe(`${TASK_FORM_LABELS.people}, Sam Ortiz, Alex Rivera`);
+    await pressRow(TASK_FORM_LABELS.repeats);
+    const unit = tree!.root.find(
+      (node) =>
+        node.props.label === REPEAT_PANEL_WORDS.unit &&
+        typeof node.props.onChange === "function",
+    );
+    await act(async () => unit.props.onChange("WEEKLY"));
+    await press(TASK_FORM_LABELS.give);
+    expect(state.createTask).not.toHaveBeenCalled();
+    const text = screenText(tree!);
+    expect(text).toContain(TASK_FORM_WORDS.noRepeatForMany);
+    // Said under the group Repeats is in, before Proof's.
+    expect(text.indexOf(TASK_FORM_WORDS.noRepeatForMany)).toBeGreaterThan(
+      text.indexOf(TASK_FORM_LABELS.repeats),
+    );
+    expect(text.indexOf(TASK_FORM_WORDS.noRepeatForMany)).toBeLessThan(
+      text.indexOf(TASK_FORM_LABELS.proof),
+    );
+  });
+
+  it("saves only what an edit changed, to the one task", async () => {
+    const task = toTaskRow({
+      id: "t-1",
+      title: "Take out the recycling",
+      status: "TODO",
+      stored_status: "TODO",
+      due_date: null,
+      assignee_id: "u2",
+      created_by: "u1",
+      points_awarded: false,
+      point_reward: null,
+      proof_kind: "none",
+    })!;
+    await draw(<EditTaskScreen task={task} onClose={onClose} />);
+    expect(screenText(tree!)).toContain(TASK_FORM_LABELS.editTitle);
+    // A one-off task starts no series on an edit.
+    expect(screenText(tree!)).not.toContain(TASK_FORM_LABELS.repeats);
+    await type(TASK_FORM_LABELS.name, "Take out the trash");
+    await press(TASK_FORM_LABELS.save);
+    expect(state.updateTask).toHaveBeenCalledWith({
+      id: "t-1",
+      body: { title: "Take out the trash" },
+    });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

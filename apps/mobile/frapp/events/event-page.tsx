@@ -16,9 +16,16 @@ import {
   eventTypeColorKeyOrNull,
   type MinutesPart,
 } from "@repo/validation";
-import { attendancePath, minutesPartPath, minutesPath } from "../shell/places";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import {
+  attendancePath,
+  eventEditPath,
+  minutesPartPath,
+  minutesPath,
+} from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
+import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -59,9 +66,9 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
  * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
  * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
- * start card and not yet stored make the way back ask first. Edit comes with
- * the new event form
- * (3A9): the phone draws none until then.
+ * start card and not yet stored make the way back ask first. Edit, for
+ * whoever may change the event, pushes its form (`eventEditPath`, 3A9,
+ * #7008), greyed while the chapter's plan holds writes, as web's.
  */
 export function EventScreen({
   eventId,
@@ -76,6 +83,7 @@ export function EventScreen({
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
+  const hold = usePaidWriteHold();
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
   // from previous renders" does, so it opens in the same paint).
@@ -91,7 +99,9 @@ export function EventScreen({
   }
 
   // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
-  const minutesBar = useMinutesBarElement(page.status === "ready" ? page : null);
+  const minutesBar = useMinutesBarElement(
+    page.status === "ready" ? page : null,
+  );
 
   const attend =
     page.status === "ready" && page.attendanceAction
@@ -125,6 +135,16 @@ export function EventScreen({
           backTo={EVENT_PAGE_WORDS.back}
           onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
+          action={
+            page.status === "ready" && page.canEdit ? (
+              <Button
+                size="base"
+                label={EVENT_PAGE_WORDS.edit}
+                unmet={hold.hold}
+                onPress={() => router.push(eventEditPath(eventId))}
+              />
+            ) : undefined
+          }
           more={
             page.status === "ready" &&
             minutes.status === "posted" &&

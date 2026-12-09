@@ -1,11 +1,13 @@
 import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { useRouter } from "expo-router";
 import { localIsoDate, parseBareDateLocalNoon } from "@repo/formatting";
 import {
   CALENDAR_WORDS,
   calendarFilterCount,
   useCalendarData,
   useCalendarSchedule,
+  useMyPermissions,
   useNow,
   type CalendarData,
   type CalendarScope,
@@ -15,8 +17,16 @@ import {
   useCalendarTaskView,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
-import { SHELL_PLACE_NAMES } from "@repo/validation";
+import {
+  EVENT_CREATE_PERMISSIONS,
+  SHELL_PLACE_NAMES,
+  TASK_CREATE_PERMISSIONS,
+  canAll,
+} from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { SHELL_PATHS, newEventPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
+import { NewButton } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Chip, EventDot } from "../ui/chip";
 import { FilterButton } from "../ui/filter-button";
@@ -109,6 +119,11 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  * chip under the views that clears it. What each view lists is worked out
  * once for both apps (`@repo/hooks/calendar-view`); Tasks (3A5, #7004) is
  * its own reads (`TasksView`, `@repo/hooks/calendar-task-view`).
+ *
+ * New event pushes its form (`/x/event-new`, 3A9 #7008), drawn only for who
+ * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
+ * plan holds writes; on Tasks it is New task (`/x/task-new`,
+ * `TASK_CREATE_PERMISSIONS`), as web's.
  */
 export function CalendarScreen({
   initialView = "schedule",
@@ -118,7 +133,12 @@ export function CalendarScreen({
   /** The day Month opens on, `YYYY-MM-DD` (an old day's link); today if none. */
   initialDay?: string;
 } = {}) {
+  const router = useRouter();
   const now = new Date(useNow());
+  const permissions = useMyPermissions().data?.permissions;
+  const canCreate = canAll(EVENT_CREATE_PERMISSIONS, permissions);
+  const canGive = canAll(TASK_CREATE_PERMISSIONS, permissions);
+  const hold = usePaidWriteHold();
   const [view, setView] = useState<CalendarViewKey>(initialView);
   const [taskScope, setTaskScope] = useState<TaskViewScope>("mine");
   const taskView = useCalendarTaskView(taskScope, {
@@ -179,6 +199,25 @@ export function CalendarScreen({
       header={
         <Header
           title={SHELL_PLACE_NAMES.calendar}
+          action={
+            view === "tasks" ? (
+              canGive ? (
+                <NewButton
+                  size="base"
+                  thing={CALENDAR_WORDS.task}
+                  unmet={hold.hold}
+                  onPress={() => router.push(SHELL_PATHS.taskNew)}
+                />
+              ) : undefined
+            ) : canCreate ? (
+              <NewButton
+                size="base"
+                thing={CALENDAR_WORDS.event}
+                unmet={hold.hold}
+                onPress={() => router.push(newEventPath())}
+              />
+            ) : undefined
+          }
           filter={
             <FilterButton
               title={CALENDAR_WORDS.shown}

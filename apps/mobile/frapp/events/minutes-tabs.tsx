@@ -17,7 +17,9 @@ import {
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
-import { eventPath } from "../shell/places";
+import { handEventFormPrefill } from "@repo/chat-core/event-form";
+import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
+import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -66,8 +68,12 @@ export function MinutesTabs({
   );
 }
 
+/** No dates are read for the create check: only who may make an event. */
+const NO_DATES: readonly { date: string; text: string }[] = [];
+
 /** Summary (R7Phones 2): yours, In short, Coming up. */
 function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
+  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -101,7 +107,11 @@ function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
           />
           <Group>
             {summary.comingUp.map((row, index) => (
-              <ComingUpRow key={`${row.date}-${index}`} row={row} />
+              <ComingUpRow
+                key={`${row.date}-${index}`}
+                row={row}
+                canAdd={canAddEvents}
+              />
             ))}
           </Group>
         </View>
@@ -123,8 +133,7 @@ function Bullet({ line }: { line: string }) {
 
 /**
  * One of the reader's action items: done or not as its symbol, and the task
- * it became opened in today's task screen until the new tree's task row
- * (3A5) lands.
+ * it became opened on its screen (3A8, #7007), as web's.
  */
 function YoursRow({ row }: { row: MinutesYoursRow }) {
   const router = useRouter();
@@ -135,18 +144,24 @@ function YoursRow({ row }: { row: MinutesYoursRow }) {
       lead={<StatusSymbol status={status} word={word} />}
       title={row.title}
       meta={row.meta ?? undefined}
-      onOpen={
-        taskId
-          ? () =>
-              router.push({ pathname: "/task-details", params: { id: taskId } })
-          : undefined
-      }
+      onOpen={taskId ? () => router.push(taskPath(taskId)) : undefined}
     />
   );
 }
 
-/** A date the meeting named: its day, what it is, and its event when it has one. */
-function ComingUpRow({ row }: { row: MinutesComingUpRow }) {
+/**
+ * A date the meeting named: its day, what it is, and its event when it has
+ * one. One with none offers Add to Calendar (R7Meeting) to whoever may make
+ * an event, which opens New event on that day with its words as the name
+ * (3A9, #7008), as web's.
+ */
+function ComingUpRow({
+  row,
+  canAdd,
+}: {
+  row: MinutesComingUpRow;
+  canAdd: boolean;
+}) {
   const router = useRouter();
   const eventId = row.eventId;
   return (
@@ -157,7 +172,17 @@ function ComingUpRow({ row }: { row: MinutesComingUpRow }) {
       }
       onOpen={eventId ? () => router.push(eventPath(eventId)) : undefined}
       trailing={
-        eventId ? <Symbol name="open" tint={color.textFaint} /> : undefined
+        eventId ? (
+          <Symbol name="open" tint={color.textFaint} />
+        ) : canAdd ? (
+          <LinkButton
+            label={MINUTES_PAGE_COPY.addToCalendar}
+            onPress={() => {
+              handEventFormPrefill({ name: row.text, date: row.date });
+              router.push(newEventPath(row.date));
+            }}
+          />
+        ) : undefined
       }
     />
   );
@@ -208,13 +233,7 @@ function MinutesNotes({
   );
 }
 
-function PartRow({
-  row,
-  onOpen,
-}: {
-  row: MinutesPartRow;
-  onOpen: () => void;
-}) {
+function PartRow({ row, onOpen }: { row: MinutesPartRow; onOpen: () => void }) {
   return (
     <Row
       size="base"
@@ -236,9 +255,7 @@ function PartRow({
  * (R7Phones 3).
  */
 function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
-  const [opened, setOpened] = useState<ReadonlySet<number>>(
-    () => new Set([0]),
-  );
+  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([0]));
   const [all, setAll] = useState(false);
   const cuts = minutesDecisionsCut(decisions.length);
   const shown =
@@ -314,7 +331,9 @@ function DecisionRow({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={
-            decision.vote ? `${decision.title}, ${decision.vote}` : decision.title
+            decision.vote
+              ? `${decision.title}, ${decision.vote}`
+              : decision.title
           }
           accessibilityState={{ expanded: open }}
           onPress={onToggle}

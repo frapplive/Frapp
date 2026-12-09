@@ -102,6 +102,14 @@ export const SHELL_PATHS = {
   minutes: "/x/minutes",
   /** One task, pushed over Calendar or a chat card (#7007): `taskPath`. */
   task: "/x/task",
+  /** New event, pushed over Calendar or a posted meeting (#7008): `newEventPath`. */
+  eventNew: "/x/event-new",
+  /** An event's Edit, pushed over its screen (#7008): `eventEditPath`. */
+  eventEdit: "/x/event-edit",
+  /** New task, pushed over Calendar's Tasks (#7008). */
+  taskNew: "/x/task-new",
+  /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
+  taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
   attendance: "/x/attendance",
   /** A plus form (a new poll), pushed over its conversation (#7037). */
@@ -281,6 +289,29 @@ export const TASK_ID_PARAM = "id";
 /** The path of one task's screen, `/x/task?id=<id>` (#7007). */
 export function taskPath(taskId: string): string {
   return `${SHELL_PATHS.task}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
+}
+
+/** New event's name for the day it opens on (`/x/event-new?day=`). */
+export const EVENT_DAY_PARAM = "day";
+
+/**
+ * New event, `/x/event-new`, or `/x/event-new?day=<YYYY-MM-DD>` on a day
+ * (3A9, #7008): web's `/events?new=1&day=`.
+ */
+export function newEventPath(day?: string): string {
+  return day
+    ? `${SHELL_PATHS.eventNew}?${EVENT_DAY_PARAM}=${encodeURIComponent(day)}`
+    : SHELL_PATHS.eventNew;
+}
+
+/** An event's Edit, `/x/event-edit?id=<id>` (3A9, #7008). */
+export function eventEditPath(eventId: string): string {
+  return `${SHELL_PATHS.eventEdit}?${EVENT_ID_PARAM}=${encodeURIComponent(eventId)}`;
+}
+
+/** A task's Edit, `/x/task-edit?id=<id>` (3A9, #7008). */
+export function taskEditPath(taskId: string): string {
+  return `${SHELL_PATHS.taskEdit}?${TASK_ID_PARAM}=${encodeURIComponent(taskId)}`;
 }
 
 /**

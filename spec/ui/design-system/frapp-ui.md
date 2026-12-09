@@ -428,6 +428,7 @@ A tab's own screen opens on its large title.
 Every pushed screen draws its way back as well as swiping back (P7.1).
 A title that opens something is a button with a chevron after it, named for where it leads (the chapter's name atop Chat opens the chapter's page); with nothing behind it, it is a plain title.
 A screen that is a search draws its `SearchField` in the title's place, beside the way back.
+A form whose commit sits on top (New event, New task: R15Calendar's "Cancel and the main button on top") leads with a worded Cancel (`lead="cancel"`) and puts its main button in the action slot; Cancel asks first when work would be lost, as the X does.
 
 ### GlassTabBar
 

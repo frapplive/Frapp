@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import {
+  WHO_FINDER_WORDS,
   whoChoicesMatching,
   type WhoChoice,
 } from "@repo/hooks/event-who-choices";
@@ -10,16 +11,6 @@ import { Checkbox } from "../ui/checkbox";
 import { SearchField } from "../ui/field";
 import { Popover } from "../ui/popover";
 import { EmptyLine } from "../ui/states";
-
-/** The finder's words, the same on the phone. */
-export const WHO_FINDER_WORDS = {
-  search: "Find a name or a role",
-  searchPeople: "Find a name",
-  done: "Done",
-  none: "No name or role starts that way",
-  nonePeople: "No name starts that way",
-  loading: "Loading the chapter",
-} as const;
 
 /**
  * The people and roles finder (R15Calendar, "Finding a name"): a search
