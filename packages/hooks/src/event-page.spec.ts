@@ -33,6 +33,7 @@ const person = (
   name: userId,
   avatarUrl: null,
   came,
+  late: false,
   excused,
 });
 

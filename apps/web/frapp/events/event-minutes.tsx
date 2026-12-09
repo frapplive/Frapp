@@ -1,7 +1,10 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import type { EventMinutes as EventMinutesData } from "@repo/hooks/event-minutes";
+import type {
+  EventMinutes as EventMinutesData,
+  MinutesPeople,
+} from "@repo/hooks/event-minutes";
 import {
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
@@ -31,9 +34,14 @@ const PART_PARAM = WEB_ADDRESS_PARAMS.events.part;
 export function EventMinutes({
   minutes,
   event,
+  people,
+  onAttend,
 }: {
   minutes: EventMinutesData;
   event: MinutesEvent;
+  /** The People tab's (`useMinutesPeople`), once the minutes are posted. */
+  people: MinutesPeople | null;
+  onAttend: () => void;
 }) {
   const params = useSearchParams();
   if (minutes.status === "error") {
@@ -52,6 +60,8 @@ export function EventMinutes({
   return (
     <MinutesTabs
       minutes={minutes}
+      people={people}
+      onAttend={onAttend}
       tab={tab}
       onTab={(next) =>
         replaceAddress({

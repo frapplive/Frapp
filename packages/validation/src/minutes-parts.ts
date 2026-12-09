@@ -44,6 +44,45 @@ export const MINUTES_PAGE_COPY = {
   cantLoad: "Couldn't load the minutes",
   /** A part's address that names nothing these minutes hold. */
   partGone: "This part of the minutes isn't here.",
+  /** The Tasks tab (3B3, #7286; R3EventPast, R7Phones 4). */
+  tasks: {
+    open: "Open",
+    overdue: (count: number) => `${count} overdue`,
+    done: "Done",
+    /** Items the minutes hold that never became a task. */
+    notTasks: "Not tasks",
+    notATask: "Not a task",
+    /**
+     * Whose tasks the tab lists, under the section's Filter button (Paul,
+     * 2026-11-24 and 12-01: no switcher over a list; the board's
+     * "Mine | All" predates the ruling).
+     */
+    whose: "Whose tasks",
+    everyones: "Everyone's",
+    mine: "Mine",
+    /** The line over the list while Mine is on, before its Show all. */
+    mineOnly: "Only yours",
+    /** Minutes with no action items. */
+    none: "These minutes have no action items.",
+    /** What a status symbol says on a task row. */
+    status: {
+      done: "Done",
+      todo: "Not done yet",
+      overdue: "Overdue",
+    },
+  },
+  /** The People tab (3B3, #7286; R7Phones 4): who came, and who didn't. */
+  people: {
+    didntCome: "Didn't come",
+    came: "Came",
+    status: {
+      here: "Here",
+      late: "Late",
+      excused: "Excused",
+      absent: "Absent",
+    },
+    nobody: "Nobody was marked at this meeting.",
+  },
   transcript: {
     title: MINUTES_TAB_COPY.transcript,
     find: "Search the transcript",
@@ -65,6 +104,23 @@ export const MINUTES_YOURS_STATUS = {
   overdue: { status: "late", word: MINUTES_PAGE_COPY.overdue },
 } as const satisfies Record<
   "done" | "todo" | "overdue",
+  { status: StatusSymbolName; word: string }
+>;
+
+/** How many rows of a Tasks section show before "Show all" (R3EventPast: three). */
+export const MINUTES_TASKS_SHOWN = 3;
+
+/** How many rows of a People section show before "Show all" (R7Phones 4: eight). */
+export const MINUTES_PEOPLE_SHOWN = 8;
+
+/** A People row's symbol, by how the member was marked (the MANIFEST's four). */
+export const MINUTES_PERSON_STATUS = {
+  here: { status: "done", word: MINUTES_PAGE_COPY.people.status.here },
+  late: { status: "late", word: MINUTES_PAGE_COPY.people.status.late },
+  excused: { status: "excused", word: MINUTES_PAGE_COPY.people.status.excused },
+  absent: { status: "absent", word: MINUTES_PAGE_COPY.people.status.absent },
+} as const satisfies Record<
+  "here" | "late" | "excused" | "absent",
   { status: StatusSymbolName; word: string }
 >;
 
@@ -96,9 +152,6 @@ export function minutesVoteOutcome(vote: MeetingVote | null | undefined): string
   }
   return `Didn't pass, ${vote.for} to ${vote.against}${abstaining}`;
 }
-
-/** The tabs this build draws: Tasks and People come with 3B3 (#7286). */
-export const MINUTES_BUILT_TABS: readonly MinutesTab[] = ["summary", "notes"];
 
 /**
  * The tab an address names (`&tab=notes`), when it is one the page shows;

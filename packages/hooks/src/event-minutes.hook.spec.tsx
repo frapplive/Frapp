@@ -141,10 +141,19 @@ describe("useEventMinutes", () => {
   });
 
   it("lays out posted minutes for the page", () => {
-    state.marks = [{ index: 1, status: "overdue", task: { id: "t1" } }];
+    state.marks = [
+      {
+        index: 1,
+        done: false,
+        group: null,
+        status: "overdue",
+        who: { audience: null, audience_name: null, assignee_ids: [] },
+        task: { id: "t1" },
+      },
+    ];
     const answer = renderHook(() => useEventMinutes("e1")).result.current;
     if (answer.status !== "posted") throw new Error(answer.status);
-    expect(answer.tabs).toEqual(["summary", "notes"]);
+    expect(answer.tabs).toEqual(["summary", "notes", "tasks", "people"]);
     expect(answer.postedLine).toMatch(/^Minutes posted by Elias Brandt at \d/);
     // Only the reader's own, with where its task stands.
     expect(answer.summary.yours).toEqual([
