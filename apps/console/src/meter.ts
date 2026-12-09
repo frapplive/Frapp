@@ -19,11 +19,18 @@
  */
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
+import { audit } from "./audit.js";
 import type { Db } from "./db.js";
 import { DEFAULT_METER_STOPS, meterStops, type MeterStops } from "./settings.js";
 
-/** How often every account's meter is read. */
-export const METER_EVERY_MS = 5 * 60_000;
+/**
+ * How often every account's meter is read: each minute (Paul, 2026-12-09: "every 1 minute, if it's really cheap"). A
+ * read is one small HTTPS request, no model call. An account whose meter answers 429 is left for `BACK_OFF_MS`.
+ */
+export const METER_EVERY_MS = 60_000;
+
+/** How long an account whose meter said "too many requests" is left before it is read again. */
+export const BACK_OFF_MS = 5 * 60_000;
 
 /** When the account has room again, or null when it has room now. */
 export function fullUntil(limits: readonly MeterLimit[], now: Date, stops: MeterStops = DEFAULT_METER_STOPS): Date | null {
@@ -58,13 +65,23 @@ const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.round(li
  * whose meter cannot be read keeps its last reading, which starting stops
  * trusting once it is old.
  */
+/** Accounts whose meter said "too many requests", and when each is read again. */
+const backedOff = new Map<string, number>();
+
 export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId: number; label: string }[], now: Date): Promise<MeterRead[]> {
   if (!cli.installed()) return [];
   const stops = await meterStops(db);
   const read: MeterRead[] = [];
   for (const account of accounts) {
+    const key = `${account.githubId}:${account.label}`;
+    const resting = backedOff.get(key);
+    if (resting && resting > now.getTime()) continue;
+    backedOff.delete(key);
     try {
-      const limits = await cli.meter(account);
+      // A renewal is kept in the audit log: whether the CLI renewed the sign-in, and how, is read there (#7467).
+      let renewed: string | null = null;
+      const limits = await cli.meter(account, (how) => (renewed = how));
+      if (renewed) await audit(db, "claude_renewed", null, { account: account.label, how: renewed });
       if (!limits) {
         // No sign-in kept. A reading left from one that is gone is removed, and the pages told, so the row offers Connect.
         const { rows: gone } = await db.query("delete from console.account_meters where github_id = $1 and label = $2 returning 1", [account.githubId, account.label]);
@@ -91,6 +108,7 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
       const used = { session: percentOf(limits, "session"), weekly: percentOf(limits, "weekly_all") };
       read.push(until ? { account: account.label, state: "full", until: until.toISOString(), ...used } : { account: account.label, state: "room", ...used });
     } catch (error) {
+      if (error instanceof CliProblem && error.message.includes("HTTP 429")) backedOff.set(key, now.getTime() + BACK_OFF_MS);
       // A CliProblem never carries the token; anything else is named by its kind alone for the same reason.
       read.push({ account: account.label, state: "unread", why: error instanceof CliProblem ? error.message : error instanceof Error ? error.name : "error" });
     }
