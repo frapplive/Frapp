@@ -1,11 +1,16 @@
-import { localIsoDate } from "@repo/formatting";
+import { localClock, localIsoDate } from "@repo/formatting";
 import {
+  addEventDays,
   attendanceFromEvent,
   attendanceInvitesNobody,
   attendanceOnCalendarOnly,
   attendanceToWire,
   emptyAttendanceDraft,
+  EVENT_DESCRIPTION_MAX_LENGTH,
+  EVENT_LOCATION_MAX_LENGTH,
+  EVENT_NAME_MAX_LENGTH,
   eventDatesProblem,
+  eventDayNumber,
   eventIsDated,
   eventLastDay,
   eventRequiresAnyone,
@@ -14,11 +19,11 @@ import {
   noRepeatDraft,
   othersInvitedForCreate,
   peopleForCreate,
-  POINTS_ADJUSTMENT_MAX,
   repeatDraftFromRule,
   repeatRuleForEdit,
   repeatRuleOf,
   repeatSummary,
+  tooLongRefusal,
   withEveryone,
   type EventAttendanceDraft,
   type EventAttendanceStatus,
@@ -31,11 +36,13 @@ import {
 } from "@repo/validation";
 import { localDateTimeToIso } from "./dispatch";
 import {
+  EVENT_QUICK_PROBLEMS,
   eventEndFollowing,
   eventQuickDraftFrom,
   type EventQuickDraft,
 } from "./event-quick-draft";
 import type { EventFormPrefill } from "./integrations";
+import { pointsFromInput, POINTS_INPUT_PROBLEM } from "./points-input";
 
 /**
  * The new app's New event form, and Edit, which is the same form (R15Calendar,
@@ -55,13 +62,18 @@ export interface EventFormDraft extends Omit<
   "location" | "pointValue"
 > {
   /**
+   * The day a timed event ends (`YYYY-MM-DD`): `date` unless it runs past
+   * midnight or over several days, as today's editor allows.
+   */
+  endDate: string;
+  /**
    * The chapter's event type (`event_type_id`), or `null`. Picking one fills
    * the rest ({@link withEventFormType}) and colours the form.
    */
   eventTypeId: string | null;
   /**
    * The name the last picked type wrote, so another pick replaces it but
-   * never a name someone typed.
+   * never a name someone typed, as today's phone form does.
    */
   typeFilledName: string | null;
   /** All day: `date` to `lastDay`, no times. */
@@ -71,6 +83,11 @@ export interface EventFormDraft extends Omit<
   location: string;
   /** Who is invited and who must come: Who and Required draw it. */
   attendance: EventAttendanceDraft;
+  /**
+   * Required, as the switch shows it: what each pick added to Who gets. Kept
+   * apart from `attendance`, so it holds while Who is emptied and refilled.
+   */
+  required: boolean;
   repeat: RepeatDraft;
   /** Points for coming, as typed. Blank reads as none. */
   pointsInput: string;
@@ -100,12 +117,14 @@ export function eventFormDraftFrom(
     date: quick.date,
     startTime: quick.startTime,
     endTime: quick.endTime,
+    endDate: quick.date,
     eventTypeId: null,
     typeFilledName: null,
     allDay: false,
     lastDay: null,
     location: quick.location ?? "",
     attendance: emptyAttendanceDraft(),
+    required: false,
     repeat: noRepeatDraft(),
     pointsInput: String(quick.pointValue ?? EVENT_FORM_DEFAULT_POINTS),
     description: prefill.description ?? "",
@@ -114,14 +133,28 @@ export function eventFormDraftFrom(
   };
 }
 
-const pad = (value: number) => String(value).padStart(2, "0");
-const wallTime = (at: Date) => `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+const invited = (status: EventAttendanceStatus) => status !== "not_invited";
+
+/**
+ * Whether everyone a stored rule invites must come: what Required reads
+ * when Edit opens. An event that requires some and not others (made in
+ * today's form) reads as off.
+ */
+function requiresAllInvited(attendance: EventAttendanceDraft): boolean {
+  if (attendance.calendarOnly) return false;
+  const statuses = [
+    attendance.everyone,
+    ...Object.values(attendance.roles),
+    ...Object.values(attendance.people ?? {}),
+  ].filter(invited);
+  return statuses.length > 0 && statuses.every((s) => s === "required");
+}
 
 /**
  * An event as stored, read back into the form for Edit. Its times are read
- * on this device's clock, as the form shows them. `seriesRule` is the
- * series' rule (`seriesRuleOf` in `@repo/validation`), so a meeting of a
- * series shows how the series repeats.
+ * on this device's clock, as the form shows them, with the day it ends.
+ * `seriesRule` is the series' rule (`seriesRuleOf` in `@repo/validation`),
+ * so a meeting of a series shows how the series repeats.
  */
 export function eventFormDraftOf(
   event: EventEditStored,
@@ -133,17 +166,20 @@ export function eventFormDraftOf(
   const date =
     dated && event.start_date ? event.start_date : localIsoDate(start);
   const last = dated ? eventLastDay(event) : null;
+  const attendance = attendanceFromEvent(event.attendance);
   return {
     name: event.name,
     date,
-    startTime: dated ? "" : wallTime(start),
-    endTime: dated ? "" : wallTime(end),
+    startTime: dated ? "" : localClock(start),
+    endTime: dated ? "" : localClock(end),
+    endDate: dated ? date : localIsoDate(end),
     eventTypeId: event.event_type_id,
     typeFilledName: null,
     allDay: eventTiming(event) === "all_day",
     lastDay: last && last !== date ? last : null,
     location: event.location ?? "",
-    attendance: attendanceFromEvent(event.attendance),
+    attendance,
+    required: requiresAllInvited(attendance),
     repeat: repeatDraftFromRule(seriesRule),
     pointsInput: String(event.point_value ?? 0),
     description: event.description ?? "",
@@ -162,19 +198,56 @@ export function eventFormTiming(
   return draft.allDay ? "all_day" : "timed";
 }
 
+/** The draft after its day moves: the end moves by as many days. */
+export function withEventFormDate(
+  draft: EventFormDraft,
+  date: string,
+): EventFormDraft {
+  const from = eventDayNumber(draft.date);
+  const to = eventDayNumber(date);
+  const endDate =
+    from !== null && to !== null
+      ? (addEventDays(draft.endDate, to - from) ?? date)
+      : date;
+  return { ...draft, date, endDate };
+}
+
 /**
- * The draft after its start moves: the end keeps the event's length, as the
- * quick form's does (rulebook § 4).
+ * The draft after its start moves: an event that ends the day it starts
+ * keeps its length, as the quick form's does (rulebook § 4); a longer one
+ * keeps its end as set.
  */
 export function withEventFormStart(
   draft: EventFormDraft,
   startTime: string,
 ): EventFormDraft {
+  if (draft.endDate !== draft.date) return { ...draft, startTime };
   return {
     ...draft,
     startTime,
     endTime: eventEndFollowing(draft, startTime),
   };
+}
+
+/**
+ * The draft after its end time is picked. On a one-day event an end at or
+ * before the start is the next morning, as a calendar's end picker rolls
+ * past midnight; an end after the start brings it back to the same day.
+ */
+export function withEventFormEnd(
+  draft: EventFormDraft,
+  endTime: string,
+): EventFormDraft {
+  const nextDay = addEventDays(draft.date, 1);
+  const overnight = nextDay !== null && draft.endDate === nextDay;
+  if (draft.endDate !== draft.date && !overnight) {
+    return { ...draft, endTime };
+  }
+  const endDate =
+    draft.startTime && endTime <= draft.startTime && nextDay
+      ? nextDay
+      : draft.date;
+  return { ...draft, endTime, endDate };
 }
 
 /** What a type chip carries into the form (`EventTypeDto`). */
@@ -188,10 +261,11 @@ export interface EventFormType {
 /**
  * The draft after a type chip is pressed (`spec/behavior/events.md`
  * § Event types). Pressing the held one lets it go and changes nothing
- * else. Picking one sets its points and whether everyone must come, and its
- * name when the name is blank or still the last pick's. For someone who
- * can't make anyone required or attach points (`setsRequirements` false,
- * #3709) it only names the event.
+ * else. Picking one sets its points and whether everyone must come (roles
+ * and people already set apart stay, and an event for only some keeps its
+ * list), and its name when the name is blank or still the last pick's. For
+ * someone who can't make anyone required or attach points
+ * (`setsRequirements` false, #3709) it only names the event.
  */
 export function withEventFormType(
   draft: EventFormDraft,
@@ -202,10 +276,14 @@ export function withEventFormType(
   const next: EventFormDraft = { ...draft, eventTypeId: type.id };
   if (setsRequirements) {
     next.pointsInput = String(type.point_value);
-    next.attendance = withEventFormRequired(
-      draft.attendance,
-      type.is_mandatory,
-    );
+    const { attendance } = draft;
+    if (!attendance.calendarOnly && invited(attendance.everyone)) {
+      next.attendance = withEveryone(
+        attendance,
+        type.is_mandatory ? "required" : "optional",
+      );
+      next.required = type.is_mandatory;
+    }
   }
   if (draft.name.trim() === "" || draft.name === draft.typeFilledName) {
     next.name = type.name;
@@ -223,12 +301,11 @@ export interface EventFormWho {
   people: string[];
 }
 
-const invited = (status: EventAttendanceStatus) => status !== "not_invited";
-
 /**
  * The Who row's chips: Everyone while the chapter is invited, then each role
  * and person invited apart from it. One left out (Not invited) isn't a chip;
- * a stored event that leaves someone out keeps it through the form.
+ * a stored event that leaves someone out keeps it through the form. On the
+ * calendar only it reads Everyone, since the event shows to the chapter.
  */
 export function eventFormWho(attendance: EventAttendanceDraft): EventFormWho {
   return {
@@ -242,121 +319,142 @@ export function eventFormWho(attendance: EventAttendanceDraft): EventFormWho {
   };
 }
 
-/**
- * Required: on when everyone the event invites must come. An event that
- * requires some and not others (made in today's form) reads as off; turning
- * it on makes them all required.
- */
-export function eventFormRequired(attendance: EventAttendanceDraft): boolean {
-  if (attendance.calendarOnly) return false;
-  const statuses = [
-    attendance.everyone,
-    ...Object.values(attendance.roles),
-    ...Object.values(attendance.people ?? {}),
-  ].filter(invited);
-  return statuses.length > 0 && statuses.every((s) => s === "required");
-}
+/** The status Required gives a pick. */
+const statusOf = (draft: Pick<EventFormDraft, "required">) =>
+  draft.required ? ("required" as const) : ("optional" as const);
 
-/** The status a new pick gets: Required's. */
-const statusFor = (attendance: EventAttendanceDraft): EventAttendanceStatus =>
-  eventFormRequired(attendance) ? "required" : "optional";
+/**
+ * Whether Who can be changed: not on the calendar only, where nobody comes
+ * and the API takes no list of who is invited (only who is left out).
+ */
+export function eventFormWhoEditable(draft: EventFormDraft): boolean {
+  return draft.attendance.calendarOnly !== true;
+}
 
 /** Required turned on or off: every invited entry follows it. */
 export function withEventFormRequired(
-  attendance: EventAttendanceDraft,
+  draft: EventFormDraft,
   required: boolean,
-): EventAttendanceDraft {
-  if (attendance.calendarOnly) return attendance;
+): EventFormDraft {
+  if (draft.attendance.calendarOnly) return draft;
   const status: EventAttendanceStatus = required ? "required" : "optional";
   const follow = (entries: Record<string, EventAttendanceStatus>) =>
     Object.fromEntries(
       Object.entries(entries).map(([id, s]) => [id, invited(s) ? status : s]),
     );
-  const everyone = invited(attendance.everyone) ? status : "not_invited";
-  return withEveryone(
-    {
-      ...attendance,
-      roles: follow(attendance.roles),
-      people: follow(attendance.people ?? {}),
-    },
-    everyone,
-  );
+  const { attendance } = draft;
+  return {
+    ...draft,
+    required,
+    attendance: withEveryone(
+      {
+        ...attendance,
+        roles: follow(attendance.roles),
+        people: follow(attendance.people ?? {}),
+      },
+      invited(attendance.everyone) ? status : "not_invited",
+    ),
+  };
 }
 
 /**
- * A role or person added from Add people or roles. Naming someone narrows
- * the event to who is named, so Everyone goes, as a guest list does; adding
- * Everyone back invites the chapter again.
+ * A role or person added from Add people or roles, as Required says. Naming
+ * someone narrows the event to who is named, so Everyone goes, as a guest
+ * list does; adding Everyone back invites the chapter again.
  */
 export function withEventFormWhoAdded(
-  attendance: EventAttendanceDraft,
+  draft: EventFormDraft,
   kind: "role" | "person",
   id: string,
-): EventAttendanceDraft {
-  const status = attendance.calendarOnly ? "optional" : statusFor(attendance);
+): EventFormDraft {
+  if (!eventFormWhoEditable(draft)) return draft;
+  const { attendance } = draft;
   // The chapter's default leaves; each entry already named keeps its answer.
   const narrowed: EventAttendanceDraft = {
     ...attendance,
     everyone: "not_invited",
   };
-  if (kind === "role") {
-    return { ...narrowed, roles: { ...attendance.roles, [id]: status } };
-  }
+  const status = statusOf(draft);
   return {
-    ...narrowed,
-    people: { ...(attendance.people ?? {}), [id]: status },
+    ...draft,
+    attendance:
+      kind === "role"
+        ? { ...narrowed, roles: { ...attendance.roles, [id]: status } }
+        : {
+            ...narrowed,
+            people: { ...(attendance.people ?? {}), [id]: status },
+          },
   };
 }
 
 /** Everyone's chip added back: the chapter is invited, as Required says. */
-export function withEventFormEveryone(
-  attendance: EventAttendanceDraft,
-): EventAttendanceDraft {
-  if (invited(attendance.everyone)) return attendance;
-  return withEveryone(attendance, statusFor(attendance));
+export function withEventFormEveryone(draft: EventFormDraft): EventFormDraft {
+  if (!eventFormWhoEditable(draft) || invited(draft.attendance.everyone)) {
+    return draft;
+  }
+  return {
+    ...draft,
+    attendance: withEveryone(draft.attendance, statusOf(draft)),
+  };
 }
 
 /** A chip's ×: Everyone, a role or a person comes off Who. */
 export function withEventFormWhoRemoved(
-  attendance: EventAttendanceDraft,
+  draft: EventFormDraft,
   kind: "everyone" | "role" | "person",
   id?: string,
-): EventAttendanceDraft {
+): EventFormDraft {
+  if (!eventFormWhoEditable(draft)) return draft;
+  const { attendance } = draft;
   if (kind === "everyone") {
-    return { ...attendance, everyone: "not_invited" };
+    return { ...draft, attendance: { ...attendance, everyone: "not_invited" } };
   }
-  if (kind === "role" && id) {
+  if (!id) return draft;
+  if (kind === "role") {
     const roles = { ...attendance.roles };
     delete roles[id];
-    return { ...attendance, roles };
+    return { ...draft, attendance: { ...attendance, roles } };
   }
-  if (kind === "person" && id) {
-    const people = { ...(attendance.people ?? {}) };
-    delete people[id];
-    return { ...attendance, people };
-  }
-  return attendance;
+  const people = { ...(attendance.people ?? {}) };
+  delete people[id];
+  return { ...draft, attendance: { ...attendance, people } };
 }
 
-/** More options' On the calendar only: nobody comes, so nobody is marked. */
+/**
+ * More options' On the calendar only: nobody comes, so nobody is marked,
+ * and Who reads Everyone. Turned off, the chapter is invited again as
+ * Required says, and whoever was left out stays left out.
+ */
 export function withEventFormCalendarOnly(
-  attendance: EventAttendanceDraft,
+  draft: EventFormDraft,
   on: boolean,
-): EventAttendanceDraft {
-  if (on) return attendanceOnCalendarOnly(attendance);
-  if (!attendance.calendarOnly) return attendance;
-  return { ...attendance, calendarOnly: false };
+): EventFormDraft {
+  const { attendance } = draft;
+  if (on) {
+    return { ...draft, attendance: attendanceOnCalendarOnly(attendance) };
+  }
+  if (!attendance.calendarOnly) return draft;
+  return {
+    ...draft,
+    attendance: withEveryone(
+      { ...attendance, calendarOnly: false },
+      statusOf(draft),
+    ),
+  };
 }
 
 /** The form's words for what it still needs, and the series question. */
 export const EVENT_FORM_WORDS = {
-  needsName: "Name the event first",
-  needsTime: "Set when it starts and ends",
-  endsFirst: "End it after it starts",
+  needsName: EVENT_QUICK_PROBLEMS.name,
+  needsTime: EVENT_QUICK_PROBLEMS.time,
+  endsFirst: EVENT_QUICK_PROBLEMS.endsFirst,
+  nameTooLong: tooLongRefusal("the event's name", EVENT_NAME_MAX_LENGTH),
+  whereTooLong: tooLongRefusal("where it is", EVENT_LOCATION_MAX_LENGTH),
+  detailsTooLong: tooLongRefusal("the details", EVENT_DESCRIPTION_MAX_LENGTH),
   startPassed: "That start has already passed",
   needsWho: "Choose who it's for",
   onlyOfficersRequire: "Only officers who manage events can make one required",
-  points: `Points must be a whole number, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}`,
+  points: POINTS_INPUT_PROBLEM,
   seriesTitle: "Change which events?",
   seriesThis: "This event",
   seriesUpcoming: "All upcoming events",
@@ -400,7 +498,8 @@ export interface EventFormBody {
 }
 
 /** Which row a problem belongs under. */
-export type EventFormField = "name" | "when" | "repeat" | "who" | "points";
+export type EventFormField =
+  "name" | "when" | "repeat" | "where" | "who" | "points" | "details";
 
 export type EventFormCheck<T> =
   | { ok: true; value: T }
@@ -428,7 +527,7 @@ function timesOf(
     ? localDateTimeToIso(draft.date, draft.startTime)
     : null;
   const end = draft.endTime
-    ? localDateTimeToIso(draft.date, draft.endTime)
+    ? localDateTimeToIso(draft.endDate || draft.date, draft.endTime)
     : null;
   if (!start || !end) {
     return { ok: false, field: "when", problem: EVENT_FORM_WORDS.needsTime };
@@ -437,15 +536,6 @@ function timesOf(
     return { ok: false, field: "when", problem: EVENT_FORM_WORDS.endsFirst };
   }
   return { ok: true, value: { start: new Date(start), end: new Date(end) } };
-}
-
-/** Points for coming, as typed: blank is none. */
-function pointsOf(input: string): number | null {
-  const text = input.trim();
-  if (!text) return 0;
-  if (!/^\d{1,6}$/.test(text)) return null;
-  const points = Number(text);
-  return points <= POINTS_ADJUSTMENT_MAX ? points : null;
 }
 
 /** The checks a create and an edit share, in the board's order. */
@@ -464,6 +554,9 @@ function checkShared(
   if (!name) {
     return { ok: false, field: "name", problem: EVENT_FORM_WORDS.needsName };
   }
+  if (name.length > EVENT_NAME_MAX_LENGTH) {
+    return { ok: false, field: "name", problem: EVENT_FORM_WORDS.nameTooLong };
+  }
   const times = timesOf(draft);
   if (!times.ok) return times;
   const { start, end } = times.value;
@@ -476,6 +569,13 @@ function checkShared(
     ? ({ ok: true, rule: null } as const)
     : repeatOf(start);
   if (!repeat.ok) return { ok: false, field: "repeat", problem: repeat.error };
+  if (draft.location.trim().length > EVENT_LOCATION_MAX_LENGTH) {
+    return {
+      ok: false,
+      field: "where",
+      problem: EVENT_FORM_WORDS.whereTooLong,
+    };
+  }
   const wire = attendanceToWire(draft.attendance);
   if (attendanceInvitesNobody(wire)) {
     return { ok: false, field: "who", problem: EVENT_FORM_WORDS.needsWho };
@@ -495,10 +595,17 @@ function checkShared(
   });
   let points: number | null = null;
   if (takes && setsRequirements) {
-    points = pointsOf(draft.pointsInput);
+    points = pointsFromInput(draft.pointsInput);
     if (points === null) {
       return { ok: false, field: "points", problem: EVENT_FORM_WORDS.points };
     }
+  }
+  if (draft.description.trim().length > EVENT_DESCRIPTION_MAX_LENGTH) {
+    return {
+      ok: false,
+      field: "details",
+      problem: EVENT_FORM_WORDS.detailsTooLong,
+    };
   }
   return { ok: true, value: { name, start, end, rule: repeat.rule, points } };
 }
@@ -507,7 +614,7 @@ function checkShared(
  * The draft as a create body, or the first thing wrong with it, with the row
  * to say it under. A new event can't start in the past: one made after it
  * ended would drop off Calendar on save, and a required one would mark the
- * chapter absent.
+ * chapter absent. An all-day event made today is fine all day.
  */
 export function checkEventForm(
   draft: EventFormDraft,
@@ -518,9 +625,10 @@ export function checkEventForm(
   );
   if (!checked.ok) return checked;
   const { name, start, end, rule, points } = checked.value;
-  if (
-    draft.allDay ? draft.date < localIsoDate(options.now) : start < options.now
-  ) {
+  const passed = draft.allDay
+    ? draft.date < localIsoDate(options.now)
+    : start < options.now;
+  if (passed) {
     return { ok: false, field: "when", problem: EVENT_FORM_WORDS.startPassed };
   }
   const wire = attendanceToWire(draft.attendance);
@@ -569,17 +677,17 @@ export function checkEventForm(
  * to turn into only what changed: a field the board doesn't draw (the
  * check-in zone, when check-in opens, the agenda, notes) is never sent, so
  * an edit can't wipe it. `series` is the series a Repeat change applies to
- * (`repeatEditSeriesOf`), on a meeting of one. An edit may keep a start
- * that has passed; the server decides what a started event takes.
+ * (`repeatEditSeriesOf`), for every event, a one-time one included: it is
+ * what refuses a started event beginning a series, and anchors a change on
+ * a later meeting to the series. An edit may keep a start that has passed;
+ * the server decides what a started event takes.
  */
 export function eventFormEditValues(
   draft: EventFormDraft,
-  options: CheckOptions & { series?: RepeatEditSeries },
+  options: CheckOptions & { series: RepeatEditSeries },
 ): EventFormCheck<EventEditValues> {
-  const checked = checkShared(draft, options, (start) =>
-    options.series
-      ? repeatRuleForEdit(draft.repeat, options.series)
-      : repeatRuleOf(draft.repeat, start),
+  const checked = checkShared(draft, options, () =>
+    repeatRuleForEdit(draft.repeat, options.series),
   );
   if (!checked.ok) return checked;
   const { name, start, end, rule, points } = checked.value;
@@ -611,9 +719,9 @@ export function eventFormEditValues(
  * (R15Calendar), from the series as the form shows it.
  */
 export function eventFormSeriesLine(draft: EventFormDraft): string {
-  const start = timesOf(draft);
   const name = draft.name.trim() || "This event";
-  if (!start.ok || draft.repeat.preset === "NONE") return `${name} repeats.`;
-  const summary = repeatSummary(draft.repeat, start.value.start);
+  const start = localDateTimeToIso(draft.date, draft.startTime || "00:00");
+  if (!start || draft.repeat.preset === "NONE") return `${name} repeats.`;
+  const summary = repeatSummary(draft.repeat, new Date(start));
   return `${name} repeats ${summary.charAt(0).toLowerCase()}${summary.slice(1)}.`;
 }

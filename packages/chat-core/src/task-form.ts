@@ -7,14 +7,17 @@ import {
 } from "@repo/formatting";
 import {
   noTaskRepeatDraft,
-  POINTS_ADJUSTMENT_MAX,
   TASK_PEOPLE_MAX,
+  TASK_REPEAT_NEEDS_DUE_DATE,
+  TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskRepeatDraftFromRule,
   taskRepeatRuleOf,
+  tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
 } from "@repo/validation";
+import { pointsFromInput, POINTS_INPUT_PROBLEM } from "./points-input";
 
 /**
  * The new app's New task form, and Edit, which is the same form (R15Calendar,
@@ -68,7 +71,11 @@ export interface TaskFormStored {
   due_at?: string | null;
   point_reward: number | null;
   proof_kind?: TaskProofKind | null;
-  /** The series' rule, on a copy of a live series; `null` otherwise. */
+  /**
+   * The series' rule, on a copy of a series that still makes copies
+   * (`taskSeriesLive`); `null` otherwise, an ended series included. Only
+   * such a copy's Repeat can change: a one-off task starts no series.
+   */
   recurrence_rule: string | null;
 }
 
@@ -114,26 +121,32 @@ export function withoutTaskFormPerson(
 }
 
 /**
- * The day moved: a day taken off takes its time and its repeat with it,
- * since a repeat steps from the due day.
+ * The day moved. A day taken off takes its time with it; Repeat stays as
+ * set, and the form asks for a day again ({@link TASK_FORM_WORDS}.dueFirst)
+ * rather than quietly stopping a series.
  */
 export function withTaskFormDue(
   draft: TaskFormDraft,
   due: string | null,
 ): TaskFormDraft {
   if (due) return { ...draft, due };
-  return { ...draft, due: null, dueTime: null, repeat: noTaskRepeatDraft() };
+  return { ...draft, due: null, dueTime: null };
 }
 
 /** The form's words for what it still needs. */
 export const TASK_FORM_WORDS = {
   needsTitle: "Name the task first",
+  titleTooLong: tooLongRefusal("the task's name", TASK_TITLE_MAX_LENGTH),
   needsPeople: "Add who it's for",
   tooManyPeople: `A task can go to up to ${TASK_PEOPLE_MAX} people at once`,
-  dueFirst: "Pick a due day before it repeats",
+  dueFirst: TASK_REPEAT_NEEDS_DUE_DATE,
+  /** The API makes several people's copies one time only, for now. */
+  noRepeatForMany: "A task for several people can't repeat yet",
+  /** Edit of a task that doesn't repeat: a new task repeats from the start. */
+  repeatOnlyNew: "Only a new task can start repeating",
   duePassed: "That day has already passed",
   timePassed: "That time has already passed",
-  points: `Points must be a whole number, up to ${POINTS_ADJUSTMENT_MAX.toLocaleString("en-US")}`,
+  points: POINTS_INPUT_PROBLEM,
   /** Edit changes one person's task; several are given out from New task. */
   editOnePerson: "An edit can give the task to one person",
 } as const;
@@ -167,15 +180,6 @@ export interface TaskFormBody {
   description?: string;
 }
 
-/** Points, as typed: blank is none. */
-function pointsOf(input: string): number | null {
-  const text = input.trim();
-  if (!text) return 0;
-  if (!/^\d{1,6}$/.test(text)) return null;
-  const points = Number(text);
-  return points <= POINTS_ADJUSTMENT_MAX ? points : null;
-}
-
 interface Checked {
   title: string;
   dueFields: { due_date?: string; due_at?: string };
@@ -196,6 +200,13 @@ function checkShared(
   const title = draft.title.trim();
   if (!title) {
     return { ok: false, field: "title", problem: TASK_FORM_WORDS.needsTitle };
+  }
+  if (title.length > TASK_TITLE_MAX_LENGTH) {
+    return {
+      ok: false,
+      field: "title",
+      problem: TASK_FORM_WORDS.titleTooLong,
+    };
   }
   if (draft.assigneeIds.length === 0) {
     return {
@@ -228,6 +239,13 @@ function checkShared(
   const entry = dueEntryOf(draft);
   let rule: string | null = null;
   if (draft.repeat.preset !== "NONE") {
+    if (draft.assigneeIds.length > 1) {
+      return {
+        ok: false,
+        field: "repeat",
+        problem: TASK_FORM_WORDS.noRepeatForMany,
+      };
+    }
     const first = entry ? taskFirstDue(entry, draft.repeat.timeZone) : null;
     if (!first) {
       return { ok: false, field: "repeat", problem: TASK_FORM_WORDS.dueFirst };
@@ -238,7 +256,7 @@ function checkShared(
     }
     rule = repeat.rule;
   }
-  const points = pointsOf(draft.pointsInput);
+  const points = pointsFromInput(draft.pointsInput);
   if (points === null) {
     return { ok: false, field: "points", problem: TASK_FORM_WORDS.points };
   }
@@ -299,6 +317,20 @@ export function taskFormEdit(
   now: Date,
 ): TaskFormCheck<{ body: TaskFormEdit; movesDay: boolean }> {
   const was = taskFormDraftOf(stored);
+  const series = stored.recurrence_rule !== null;
+  // A copy of a series keeps a day (the series steps from it), and a
+  // one-off task starts no series: each said as itself, before the Repeat
+  // check would say something else.
+  if (series && !draft.due) {
+    return { ok: false, field: "due", problem: TASK_REPEAT_NEEDS_DUE_DATE };
+  }
+  if (!series && draft.repeat.preset !== "NONE") {
+    return {
+      ok: false,
+      field: "repeat",
+      problem: TASK_FORM_WORDS.repeatOnlyNew,
+    };
+  }
   if (draft.assigneeIds.length > 1) {
     return {
       ok: false,
@@ -329,6 +361,6 @@ export function taskFormEdit(
   if (draft.proof !== (stored.proof_kind ?? "none")) {
     body.proof_kind = draft.proof;
   }
-  if (rule !== stored.recurrence_rule) body.recurrence_rule = rule;
+  if (series && rule !== stored.recurrence_rule) body.recurrence_rule = rule;
   return { ok: true, value: { body, movesDay } };
 }

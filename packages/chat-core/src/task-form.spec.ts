@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { pickRepeatPreset } from "@repo/validation";
+import {
+  pickRepeatPreset,
+  TASK_REPEAT_NEEDS_DUE_DATE,
+  TASK_TITLE_MAX_LENGTH,
+} from "@repo/validation";
 import {
   checkTaskForm,
   TASK_FORM_WORDS,
@@ -45,7 +49,7 @@ describe("People", () => {
 });
 
 describe("withTaskFormDue", () => {
-  it("takes the time and the repeat off with the day", () => {
+  it("takes the time off with the day, and asks for a day before it repeats", () => {
     const repeating = draft({
       due: "2026-12-13",
       dueTime: "09:00",
@@ -53,7 +57,11 @@ describe("withTaskFormDue", () => {
     });
     const none = withTaskFormDue(repeating, null);
     expect(none).toMatchObject({ due: null, dueTime: null });
-    expect(none.repeat.preset).toBe("NONE");
+    expect(none.repeat.preset).toBe("WEEKLY");
+    expect(checkTaskForm(none, now)).toMatchObject({
+      field: "repeat",
+      problem: TASK_FORM_WORDS.dueFirst,
+    });
   });
 });
 
@@ -72,7 +80,6 @@ describe("checkTaskForm", () => {
         assigneeIds: ["user-jordan", "user-tess"],
         due: "2026-12-13",
         dueTime: "18:00",
-        repeat: pickRepeatPreset(taskFormDraftFrom().repeat, "WEEKLY"),
         proof: "photo",
         pointsInput: "5",
         description: " Bins by the back door ",
@@ -84,7 +91,6 @@ describe("checkTaskForm", () => {
       assignee_ids: ["user-jordan", "user-tess"],
       due_date: "2026-12-13",
       due_at: new Date(2026, 11, 13, 18, 0).toISOString(),
-      recurrence_rule: expect.any(String),
       proof_kind: "photo",
       point_reward: 5,
       description: "Bins by the back door",
@@ -92,11 +98,40 @@ describe("checkTaskForm", () => {
     expect(checked.value.assignee_id).toBeUndefined();
   });
 
+  it("repeats one person's task, but not several people's", () => {
+    const weekly = pickRepeatPreset(taskFormDraftFrom().repeat, "WEEKLY");
+    const one = checkTaskForm(
+      draft({ due: "2026-12-13", repeat: weekly }),
+      now,
+    );
+    if (!one.ok) throw new Error(one.problem);
+    expect(one.value.recurrence_rule).toEqual(expect.any(String));
+    expect(
+      checkTaskForm(
+        draft({
+          assigneeIds: ["user-jordan", "user-tess"],
+          due: "2026-12-13",
+          repeat: weekly,
+        }),
+        now,
+      ),
+    ).toMatchObject({
+      field: "repeat",
+      problem: TASK_FORM_WORDS.noRepeatForMany,
+    });
+  });
+
   it("says what is wrong, under its row", () => {
     expect(checkTaskForm(draft({ title: " " }), now)).toMatchObject({
       field: "title",
       problem: TASK_FORM_WORDS.needsTitle,
     });
+    expect(
+      checkTaskForm(
+        draft({ title: "x".repeat(TASK_TITLE_MAX_LENGTH + 1) }),
+        now,
+      ),
+    ).toMatchObject({ field: "title", problem: TASK_FORM_WORDS.titleTooLong });
     expect(checkTaskForm(draft({ assigneeIds: [] }), now)).toMatchObject({
       field: "people",
       problem: TASK_FORM_WORDS.needsPeople,
@@ -199,6 +234,46 @@ describe("Edit", () => {
     ).toMatchObject({
       field: "people",
       problem: TASK_FORM_WORDS.editOnePerson,
+    });
+  });
+
+  it("starts no series on a one-off task's edit", () => {
+    const edited = {
+      ...taskFormDraftOf(stored),
+      due: "2026-12-06",
+      repeat: pickRepeatPreset(taskFormDraftFrom().repeat, "WEEKLY"),
+    };
+    expect(taskFormEdit(stored, edited, now)).toMatchObject({
+      field: "repeat",
+      problem: TASK_FORM_WORDS.repeatOnlyNew,
+    });
+  });
+
+  describe("a copy of a repeating task", () => {
+    const copy: TaskFormStored = {
+      ...stored,
+      due_date: "2026-12-07",
+      recurrence_rule: "FREQ=WEEKLY;BYDAY=MO;TZID=America/Chicago",
+    };
+
+    it("saves untouched with nothing, and sends a stopped repeat", () => {
+      expect(taskFormEdit(copy, taskFormDraftOf(copy), now)).toEqual({
+        ok: true,
+        value: { body: {}, movesDay: false },
+      });
+      const stopped = {
+        ...taskFormDraftOf(copy),
+        repeat: pickRepeatPreset(taskFormDraftOf(copy).repeat, "NONE"),
+      };
+      const result = taskFormEdit(copy, stopped, now);
+      if (!result.ok) throw new Error(result.problem);
+      expect(result.value.body).toEqual({ recurrence_rule: null });
+    });
+
+    it("keeps its day: taking it off says why", () => {
+      expect(
+        taskFormEdit(copy, withTaskFormDue(taskFormDraftOf(copy), null), now),
+      ).toMatchObject({ field: "due", problem: TASK_REPEAT_NEEDS_DUE_DATE });
     });
   });
 });
