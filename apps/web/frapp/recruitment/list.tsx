@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
@@ -20,6 +20,7 @@ import {
   type RushTag,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { RUSH_FILTER_WORDS } from "@repo/hooks/rush-filter-rows";
 import {
   RUSH_LIST_DEFAULT_SORT,
   RUSH_LIST_WORDS,
@@ -47,6 +48,7 @@ import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { ContextMenu, MoreMenu, type MenuEntry } from "../ui/menu";
+import { useElementWidth } from "../ui/element-width";
 import { toast } from "../ui/toast";
 
 export type ProspectListProps = {
@@ -69,6 +71,13 @@ export type ProspectListProps = {
     candidate: RushPipelineCandidate,
     stages: readonly RushStage[],
   ) => void;
+  /**
+   * The sort, when the page holds it (so it outlives the list, which a
+   * narrow window unmounts to open a prospect). Left out, the list keeps
+   * its own, newest first.
+   */
+  sort?: RushListSort;
+  onSortChange?: (sort: RushListSort) => void;
 };
 
 /** A column a narrow list can leave out. */
@@ -87,22 +96,6 @@ const FOLDS: Readonly<Record<Foldable, number>> = {
   owner: size.paneNarrow,
   followUp: size.paneNarrow - size.row,
 };
-
-/** The list's width, `null` until it is measured (and in a test). */
-function useWidth<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [width, setWidth] = useState<number | null>(null);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(entry.contentRect.width);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, width };
-}
 
 /**
  * Recruitment's List (R14List, step 3G2 of #6457): the board's prospects as
@@ -130,14 +123,24 @@ export function ProspectList({
   today,
   onOpen,
   onMove,
+  sort: heldSort,
+  onSortChange,
 }: ProspectListProps) {
-  const [sort, setSort] = useState<RushListSort>(RUSH_LIST_DEFAULT_SORT);
+  const [ownSort, setOwnSort] = useState<RushListSort>(RUSH_LIST_DEFAULT_SORT);
+  const sort = heldSort ?? ownSort;
+  const pickSort = (key: RushListSortKey) => {
+    const next = rushListNextSort(sort, key);
+    if (onSortChange) onSortChange(next);
+    if (heldSort === undefined) setOwnSort(next);
+  };
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
-  const { ref, width } = useWidth<HTMLDivElement>();
+  const { ref, width } = useElementWidth<HTMLDivElement>();
   const faces = useMemberDisplayNames();
   const viewerId = useViewerUserId();
   const canMove = access.move && hold === null;
-  const canGive = access.add && hold === null;
+  // The owner write takes either: `rush:add` claims or lets go, and
+  // `rush:manage` gives to anyone (`rushGiveToChoices`).
+  const canGive = (access.add || access.manage) && hold === null;
   const roster = useChapterRoster({ enabled: canGive });
   const members = rushMemberOptions(roster.data, viewerId);
   const setOwner = useSetRushOwner();
@@ -207,7 +210,7 @@ export function ProspectList({
     <SortHeader
       label={label}
       sort={sort.key === key ? sort.dir : null}
-      onSort={() => setSort((current) => rushListNextSort(current, key))}
+      onSort={() => pickSort(key)}
     />
   );
 
@@ -308,12 +311,16 @@ export function ProspectList({
                         <>
                           <Face
                             size="small"
-                            name={candidate.owner_name}
+                            name={
+                              candidate.owner_name ??
+                              RUSH_FILTER_WORDS.formerMember
+                            }
                             src={faces.avatarFor(candidate.owner_id)}
                             tint={faces.avatarTintFor(candidate.owner_id)}
                           />
                           <span className="fr:truncate fr:text-text">
-                            {candidate.owner_name}
+                            {candidate.owner_name ??
+                              RUSH_FILTER_WORDS.formerMember}
                           </span>
                         </>
                       ) : (

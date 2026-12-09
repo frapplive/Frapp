@@ -26,6 +26,10 @@ import {
   type RushTag,
 } from "@repo/hooks";
 import { useCandidateForm } from "@repo/hooks/use-interest-form";
+import {
+  rushGiveToChoices,
+  type RushGiveToChoice,
+} from "@repo/hooks/rush-list";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import {
@@ -147,7 +151,6 @@ export function ProspectSide({
             viewerId={viewerId}
             members={members}
             writable={writable}
-            self={self}
           />
         </PropertyRow>
         {closed ? null : (
@@ -257,10 +260,11 @@ function Problem({ children }: { children: ReactNode }) {
 }
 
 /**
- * The owner: a picker of the chapter's members for `rush:manage`, as
- * Pipedrive's and HubSpot's owner field is; for `rush:add`, Claim on an
- * unowned prospect and Let go on your own. A refusal is said under the row
- * in `rushOwnerProblem`'s words.
+ * The owner, by the owner rule `rushGiveToChoices` holds for the List's Give
+ * to too, so the two can't drift: `rush:manage` picks any member (the
+ * current owner leads the list) or nobody, as Pipedrive's and HubSpot's
+ * owner field does; `rush:add` claims an unowned prospect or lets go of
+ * their own. A refusal is said under the row in `rushOwnerProblem`'s words.
  */
 function OwnerValue({
   candidate,
@@ -268,24 +272,31 @@ function OwnerValue({
   viewerId,
   members,
   writable,
-  self,
 }: {
   candidate: RushPipelineCandidate;
   access: RushPipelineAccess;
   viewerId: string | null;
   members: readonly ProspectMember[];
   writable: boolean;
-  self: boolean;
 }) {
   const setOwner = useSetRushOwner();
   const faces = useMemberDisplayNames();
   const [problem, setProblem] = useState<string | null>(null);
   const mine = viewerId !== null && candidate.owner_id === viewerId;
+  const choices = writable
+    ? rushGiveToChoices(candidate, members, access, viewerId, {
+        withCurrent: true,
+      })
+    : [];
 
-  const save = (ownerId: string | null, ownerName: string | null) => {
+  const save = (choice: RushGiveToChoice) => {
     setProblem(null);
     setOwner.mutate(
-      { candidateId: candidate.id, ownerId, ownerName },
+      {
+        candidateId: candidate.id,
+        ownerId: choice.ownerId,
+        ownerName: choice.ownerName,
+      },
       {
         onError: (error) =>
           setProblem(rushOwnerProblem(error) ?? errorCopy(error)),
@@ -303,45 +314,30 @@ function OwnerValue({
   );
 
   let control: ReactNode;
-  if (access.manage && writable) {
-    const options: PickerOption<string>[] = [
-      { value: "", label: WORDS.noOwner },
-      ...members
-        .filter((member) => member.user_id !== candidate.user_id)
-        .map((member) => ({
-          value: member.user_id,
-          label:
-            member.user_id === viewerId ? WORDS.you : member.display_name,
-          lead: faceOf(member.user_id, member.display_name),
-        })),
-    ];
-    // A former member who still owns them: their row, so the pill names them.
-    if (
-      candidate.owner_id &&
-      !options.some((option) => option.value === candidate.owner_id)
-    ) {
-      options.push({
-        value: candidate.owner_id,
-        label: candidate.owner_name ?? WORDS.noOwner,
-      });
-    }
+  if (access.manage && choices.length > 0) {
+    const options: PickerOption<string>[] = choices.map((choice) => ({
+      value: choice.ownerId ?? "",
+      label: choice.label,
+      lead: choice.ownerId
+        ? faceOf(choice.ownerId, choice.ownerName ?? "")
+        : undefined,
+    }));
     control = (
       <Picker
         label={WORDS.ownerOf(candidate.display_name)}
-        value={candidate.owner_id ?? ""}
+        value={candidate.owner_id ?? null}
+        placeholder={WORDS.noOwner}
         options={options}
-        onChange={(id) =>
-          save(
-            id || null,
-            id
-              ? (members.find((member) => member.user_id === id)
-                  ?.display_name ?? null)
-              : null,
-          )
-        }
+        onChange={(id) => {
+          const choice = choices.find((c) => (c.ownerId ?? "") === id);
+          if (choice) save(choice);
+        }}
       />
     );
   } else {
+    // `rush:add` alone: one choice at most, the viewer (Claim) or nobody
+    // (Let go).
+    const only = access.manage ? undefined : choices[0];
     control = (
       <span className="fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-2">
         {candidate.owner_id ? (
@@ -352,28 +348,13 @@ function OwnerValue({
         ) : (
           <Value muted>{WORDS.noOwner}</Value>
         )}
-        {writable && access.add && !candidate.owner_id && !self && viewerId ? (
+        {only ? (
           <Button
             size="small"
             pending={setOwner.isPending}
-            onClick={() =>
-              save(
-                viewerId,
-                members.find((member) => member.user_id === viewerId)
-                  ?.display_name ?? null,
-              )
-            }
+            onClick={() => save(only)}
           >
-            {WORDS.claim}
-          </Button>
-        ) : null}
-        {writable && access.add && mine ? (
-          <Button
-            size="small"
-            pending={setOwner.isPending}
-            onClick={() => save(null, null)}
-          >
-            {WORDS.letGo}
+            {only.ownerId ? WORDS.claim : WORDS.letGo}
           </Button>
         ) : null}
       </span>

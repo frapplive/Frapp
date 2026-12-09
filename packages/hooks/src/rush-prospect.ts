@@ -1,5 +1,6 @@
-import { localIsoDate } from "@repo/formatting";
+import { localIsoDate, parseBareDateLocalMidnight } from "@repo/formatting";
 import {
+  RUSH_CONTACT_KIND_PAST,
   RUSH_CONTACT_KINDS,
   isRushFollowUpDue,
   sortRushStages,
@@ -129,13 +130,18 @@ export const RUSH_MORE_CONTACT_KINDS: readonly RushContactKind[] =
       !(RUSH_QUICK_CONTACT_KINDS as readonly RushContactKind[]).includes(kind),
   );
 
-/** What a thread line says a member did, after their name: "Cole texted". */
+/**
+ * What a thread line says a member did, after their name: "Cole texted".
+ * The history's past tense (`RUSH_CONTACT_KIND_PAST`) in lower case, but for
+ * an event, which needs its object after a name ("saw them at an event").
+ */
 const CONTACT_THREAD_VERBS: Record<RushContactKind, string> = {
-  text: "texted",
-  call: "called",
-  in_person: "met in person",
-  social_dm: "messaged on social",
-  email: "emailed",
+  ...(Object.fromEntries(
+    RUSH_CONTACT_KINDS.map((kind) => [
+      kind,
+      RUSH_CONTACT_KIND_PAST[kind].toLowerCase(),
+    ]),
+  ) as Record<RushContactKind, string>),
   event: "saw them at an event",
 };
 
@@ -190,12 +196,6 @@ export type RushThreadDay = {
 
 const KIND_ORDER = { origin: 0, contact: 1, note: 2 } as const;
 
-/** A `YYYY-MM-DD` day's first moment on this device. */
-function startOfDay(day: string): number {
-  const [y, m, d] = day.split("-").map(Number);
-  return new Date(y!, m! - 1, d!).getTime();
-}
-
 /**
  * A prospect's thread (R14Prospect), oldest first so the newest sits by the
  * composer, as a conversation reads, and split by day on this device:
@@ -232,20 +232,21 @@ export function rushProspectThread({
       return {
         kind: "contact",
         id: contact.id,
-        at: timed ? logged.getTime() : startOfDay(contact.contacted_on),
+        at: timed
+          ? logged.getTime()
+          : (parseBareDateLocalMidnight(contact.contacted_on)?.getTime() ??
+            logged.getTime()),
         timed,
         contact,
       };
     }),
-    ...notes.map(
-      (note): RushThreadItem => ({
-        kind: "note",
-        id: note.id,
-        at: new Date(note.created_at).getTime(),
-        timed: true,
-        note,
-      }),
-    ),
+    ...notes.map((note): RushThreadItem => ({
+      kind: "note",
+      id: note.id,
+      at: new Date(note.created_at).getTime(),
+      timed: true,
+      note,
+    })),
   ];
   items.sort((a, b) => a.at - b.at || KIND_ORDER[a.kind] - KIND_ORDER[b.kind]);
   const days: RushThreadDay[] = [];

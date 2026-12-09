@@ -21,7 +21,10 @@ const state = vi.hoisted(() => ({
   notes: [] as unknown[],
   notesEnabled: [] as boolean[],
   log: vi.fn(),
+  logAsync: vi.fn(),
   addNote: vi.fn(),
+  toast: vi.fn(),
+  kept: { hold: vi.fn(), drop: vi.fn(), release: vi.fn(), rebase: vi.fn() },
   clearFollowUp: vi.fn(),
   editNote: vi.fn(),
   deleteNote: vi.fn(),
@@ -56,8 +59,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       ? { ...query(undefined), isPending: true }
       : query(state.notes);
   },
-  useLogRushContact: () => ({ mutate: state.log, isPending: false }),
-  useAddRushNote: () => ({ mutate: state.addNote, isPending: false }),
+  useLogRushContact: () => ({
+    mutate: state.log,
+    mutateAsync: state.logAsync,
+    isPending: false,
+  }),
+  useAddRushNote: () => ({ mutateAsync: state.addNote, isPending: false }),
   useEditRushNote: () => ({ mutate: state.editNote, isPending: false }),
   useDeleteRushNote: () => ({ mutate: state.deleteNote, isPending: false }),
   useClearRushFollowUp: () => ({
@@ -77,13 +84,9 @@ vi.mock("@repo/hooks/use-interest-form", () => ({
 vi.mock("@repo/hooks/kept-drafts", () => ({
   readKeptDraft: () => undefined,
   useKeptDraftKeys: () => ({ draft: (form: string) => form }),
-  useKeptFormDraft: () => ({
-    hold: vi.fn(),
-    drop: vi.fn(),
-    release: vi.fn(),
-    rebase: vi.fn(),
-  }),
+  useKeptFormDraft: () => state.kept,
 }));
+vi.mock("../ui/toast", () => ({ toast: state.toast }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -221,6 +224,8 @@ beforeEach(() => {
   state.notes = [];
   state.notesEnabled = [];
   vi.clearAllMocks();
+  state.addNote.mockResolvedValue({});
+  state.logAsync.mockResolvedValue({});
 });
 afterEach(cleanup);
 
@@ -282,10 +287,10 @@ describe("ProspectPane", () => {
     await user.type(field, "Met his roommate{Shift>}{Enter}{/Shift}nice");
     expect(state.addNote).not.toHaveBeenCalled();
     await user.keyboard("{Enter}");
-    expect(state.addNote).toHaveBeenCalledWith(
-      { candidateId: "p1", body: "Met his roommate\nnice" },
-      expect.anything(),
-    );
+    expect(state.addNote).toHaveBeenCalledWith({
+      candidateId: "p1",
+      body: "Met his roommate\nnice",
+    });
   });
 
   it("follows the notes modes: read and write, write only, read only, none", () => {
@@ -330,6 +335,72 @@ describe("ProspectPane", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     expect(state.editNote).toHaveBeenCalledWith(
       { candidateId: "p1", noteId: "n1", body: "Second take" },
+      expect.anything(),
+    );
+  });
+
+  it("says a refused log from the dialog after it has closed, and keeps the draft", async () => {
+    const user = userEvent.setup();
+    let refuse: (error: unknown) => void = () => undefined;
+    state.logAsync.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        refuse = reject;
+      }),
+    );
+    renderPane();
+    const log = screen.getByRole("group", { name: "Log a contact" });
+    await user.click(within(log).getByRole("button", { name: "More ways" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Another day or a note" }),
+    );
+    await user.click(screen.getByRole("button", { name: "Log contact" }));
+    expect(state.kept.hold).toHaveBeenCalled();
+    // Closed before the answer comes back.
+    expect(screen.queryByRole("dialog")).toBeNull();
+    refuse({ status: 500 });
+    await vi.waitFor(() =>
+      expect(state.toast).toHaveBeenCalledWith({
+        line: expect.stringMatching(/^Couldn't log that contact\./),
+      }),
+    );
+    expect(state.kept.release).toHaveBeenCalled();
+    expect(state.kept.drop).not.toHaveBeenCalled();
+  });
+
+  it("offers no Edit or Delete on another member's note without rush:manage", () => {
+    state.notes = [note("n1", daysAgo(2, 10), "u2")];
+    renderPane();
+    expect(
+      screen.queryByRole("button", { name: "More for Adrian Soto's note" }),
+    ).toBeNull();
+  });
+
+  it("offers an author without rush:notes neither Edit nor Delete", () => {
+    state.notes = [note("n1", daysAgo(2, 10), "me")];
+    renderPane(ALL.filter((key) => key !== "rush:notes"));
+    expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "More for Finn Gallagher's note" }),
+    ).toBeNull();
+  });
+
+  it("asks before deleting a note, then deletes it", async () => {
+    const user = userEvent.setup();
+    state.notes = [note("n1", daysAgo(2, 10), "me")];
+    renderPane();
+    await user.click(
+      screen.getByRole("button", { name: "More for Finn Gallagher's note" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Delete note" }),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Delete this note?",
+    });
+    expect(state.deleteNote).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole("button", { name: "Delete note" }));
+    expect(state.deleteNote).toHaveBeenCalledWith(
+      { candidateId: "p1", noteId: "n1" },
       expect.anything(),
     );
   });

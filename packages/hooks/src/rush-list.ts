@@ -127,10 +127,20 @@ export type RushGiveToChoice = {
  * there is nothing to offer, so the menu draws no Give to.
  */
 export function rushGiveToChoices(
-  candidate: Pick<RushPipelineCandidate, "owner_id" | "user_id">,
+  candidate: Pick<RushPipelineCandidate, "owner_id" | "user_id"> & {
+    owner_name?: string | null;
+  },
   members: readonly { user_id: string; display_name: string }[],
   access: Pick<RushPipelineAccess, "add" | "manage">,
   viewerId: string | null,
+  options?: {
+    /**
+     * For a picker that shows the value it holds (the prospect's Owner
+     * row): with `rush:manage`, the current owner leads the list, a former
+     * member by the name the prospect still carries. Off, as Give to asks.
+     */
+    withCurrent?: boolean;
+  },
 ): RushGiveToChoice[] {
   const nobody: RushGiveToChoice = {
     ownerId: null,
@@ -152,7 +162,17 @@ export function rushGiveToChoices(
           m.user_id !== candidate.owner_id && m.user_id !== candidate.user_id,
       )
       .map(choice);
-    return candidate.owner_id ? [...others, nobody] : others;
+    if (!candidate.owner_id) return others;
+    if (!options?.withCurrent) return [...others, nobody];
+    const owner = members.find((m) => m.user_id === candidate.owner_id);
+    const current = owner
+      ? choice(owner)
+      : {
+          ownerId: candidate.owner_id,
+          ownerName: candidate.owner_name ?? null,
+          label: candidate.owner_name ?? "A former member",
+        };
+    return [current, ...others, nobody];
   }
   if (!access.add || viewerId === null) return [];
   if (candidate.owner_id === viewerId) return [nobody];

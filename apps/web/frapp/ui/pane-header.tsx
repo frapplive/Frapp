@@ -2,6 +2,7 @@
 
 import { ChevronLeft, ListFilter, Search, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useElementWidth } from "./element-width";
 import { size } from "@repo/theme/tokens";
 import {
   backLabel,
@@ -56,18 +57,8 @@ import { Popover } from "./popover";
 const FOLD_WIDTH = size.paneNarrow + size.row * 2;
 
 function useNarrow<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [narrow, setNarrow] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setNarrow(entry.contentRect.width < FOLD_WIDTH);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, narrow };
+  const { ref, width } = useElementWidth<T>();
+  return { ref, narrow: width !== null && width < FOLD_WIDTH };
 }
 
 export function PaneHeader({

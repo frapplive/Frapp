@@ -306,6 +306,50 @@ describe("Recruitment's List (R14List)", () => {
     );
   });
 
+  it("offers Give to a role that manages recruitment without working prospects", async () => {
+    draw({
+      access: rushPipelineAccess(EXEC.filter((p) => p !== "rush:add")),
+    });
+    const user = await openMenu("Ada Lin");
+    const giveTo = await screen.findByRole("menuitem", { name: "Give to" });
+    expect(screen.queryByRole("menuitem", { name: /^Move to/ })).toBeNull();
+    act(() => giveTo.focus());
+    await user.keyboard("{ArrowRight}");
+    await waitFor(() => expect(screen.getAllByRole("menu")).toHaveLength(2));
+    await user.click(
+      within(screen.getAllByRole("menu")[1]!).getByRole("menuitem", {
+        name: "Adrian Soto",
+      }),
+    );
+    expect(state.setOwner).toHaveBeenCalledWith(
+      { candidateId: "ada", ownerId: "u2", ownerName: "Adrian Soto" },
+      expect.anything(),
+    );
+  });
+
+  it("takes its sort from the page when the page holds it", async () => {
+    const onSortChange = vi.fn();
+    draw({ sort: { key: "name", dir: "asc" }, onSortChange });
+    expect(names()).toEqual(["Ada Lin", "Blake Farrow", "Owen Tran"]);
+    await userEvent
+      .setup()
+      .click(
+        within(screen.getByRole("columnheader", { name: "Name" })).getByRole(
+          "button",
+        ),
+      );
+    expect(onSortChange).toHaveBeenCalledWith({ key: "name", dir: "desc" });
+    // Held by the page: unchanged until the page passes the new one.
+    expect(names()).toEqual(["Ada Lin", "Blake Farrow", "Owen Tran"]);
+  });
+
+  it("names an owner the roster no longer has", () => {
+    draw({
+      candidates: [prospect("gone", { owner_id: "u9", owner_name: null })],
+    });
+    expect(screen.getByText("A former member")).toBeInTheDocument();
+  });
+
   it("offers no Move to or Give to under the paid-write hold", async () => {
     draw({ hold: "The chapter's plan has lapsed" });
     await openMenu("Ada Lin");

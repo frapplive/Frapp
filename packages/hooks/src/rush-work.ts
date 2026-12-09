@@ -348,6 +348,9 @@ export const RUSH_BOARD_WORDS = {
   none: "No prospects yet.",
   addOne: "Add a prospect",
   noMatch: "No prospects match.",
+  /** The list, when every prospect is closed. */
+  noneOpen: "No open prospects.",
+  seeClosed: (closed: number) => `See the ${closed} closed`,
   off: (term: string) => `${term} is off for this chapter.`,
   cantSee: (term: string) =>
     `Your role can't see the ${term.toLowerCase()} list.`,

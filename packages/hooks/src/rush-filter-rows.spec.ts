@@ -7,6 +7,7 @@ import {
   rushFilter,
   rushFilterCount,
   rushFilterRows,
+  rushLivePicks,
 } from "./rush-filter-rows";
 
 const stages = [
@@ -177,5 +178,31 @@ describe("rushFilterRows", () => {
     expect(
       filtersOn(rows({ picks: { ...RUSH_NO_FILTERS, followUp: true, owner: "me" } })),
     ).toHaveLength(2);
+  });
+});
+
+describe("rushLivePicks", () => {
+  const context = {
+    candidates: [{ owner_id: "u2" }, { owner_id: null }],
+    tags: [{ id: "t1" }],
+    viewerId: "me",
+  };
+
+  it("keeps picks the read still holds", () => {
+    const picks = { ...RUSH_NO_FILTERS, tag: "t1", owner: "u2" };
+    expect(rushLivePicks(picks, context)).toBe(picks);
+    const mine = { ...RUSH_NO_FILTERS, owner: "me" };
+    expect(rushLivePicks(mine, context)).toBe(mine);
+    const nobody = { ...RUSH_NO_FILTERS, owner: RUSH_NO_OWNER };
+    expect(rushLivePicks(nobody, context)).toBe(nobody);
+  });
+
+  it("drops a deleted tag and an owner who owns nobody now", () => {
+    expect(
+      rushLivePicks(
+        { ...RUSH_NO_FILTERS, tag: "gone", owner: "u9", followUp: true },
+        context,
+      ),
+    ).toEqual({ ...RUSH_NO_FILTERS, followUp: true });
   });
 });

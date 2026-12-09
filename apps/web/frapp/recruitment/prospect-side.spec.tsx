@@ -208,6 +208,53 @@ describe("ProspectSide", () => {
     );
   });
 
+  it("offers no Claim when the viewer isn't a member the roster names", () => {
+    render(
+      <ProspectSide
+        candidate={prospect()}
+        stages={STAGES}
+        tags={TAGS}
+        access={rushPipelineAccess(MEMBER)}
+        staleDays={7}
+        today={TODAY}
+        viewerId="me"
+        members={MEMBERS.filter((member) => member.user_id !== "me")}
+        writable
+        onMove={onMove}
+      />,
+    );
+    expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
+  });
+
+  it("names a former member who still owns them in the chair's picker", () => {
+    renderSide({
+      permissions: CHAIR,
+      candidate: prospect({ owner_id: "gone", owner_name: "Sam Reyes" }),
+    });
+    expect(
+      screen.getByRole("button", { name: /Owner of Owen Bradley/ }),
+    ).toHaveTextContent("Sam Reyes");
+  });
+
+  it("offers no Claim and no follow-up editing on a prospect linked to the viewer", () => {
+    renderSide({ candidate: prospect({ user_id: "me" }) });
+    expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Follow-up/ })).toBeNull();
+    expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
+  });
+
+  it("draws no Stage picker without rush:add, and no tag Add without rush:notes", () => {
+    renderSide({
+      permissions: MEMBER.filter(
+        (key) => key !== "rush:add" && key !== "rush:notes",
+      ),
+    });
+    expect(screen.queryByRole("button", { name: /Stage of/ })).toBeNull();
+    expect(screen.getByText("Engaged")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add a tag/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
+  });
+
   it("says a refused claim in plain words under the row", async () => {
     const user = userEvent.setup();
     state.setOwner.mockImplementation(

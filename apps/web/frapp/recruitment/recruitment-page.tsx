@@ -1,6 +1,11 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
+import {
+  closeAddress,
+  pushAddress,
+  replaceAddress,
+} from "@/lib/address/address";
 import { useState } from "react";
 import { localIsoDate } from "@repo/formatting";
 import {
@@ -22,8 +27,14 @@ import {
   rushFilter,
   rushFilterCount,
   rushFilterRows,
+  rushLivePicks,
   type RushFilterPicks,
 } from "@repo/hooks/rush-filter-rows";
+import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
+import {
+  RUSH_LIST_DEFAULT_SORT,
+  type RushListSort,
+} from "@repo/hooks/rush-list";
 import { useListLayout } from "@repo/hooks/list-layout";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
@@ -59,8 +70,8 @@ const VIEWS = [
 /**
  * Recruitment in the new look (#6457, step 3G1 #7360): under More on web,
  * named in the chapter's own word (Rush, Recruitment, Intake), with Board,
- * List, Summary and Sign-ups in the header (R14Board). Board is built here;
- * the others come in 3G2 and 3G6.
+ * List, Summary and Sign-ups in the header (R14Board). Board (3G1) and List
+ * (3G2, #7473) are built; Summary and Sign-ups come in 3G6.
  *
  * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
  * Follow-up, and Stage on the List (`@repo/hooks/rush-filter-rows`, which
@@ -72,7 +83,10 @@ const VIEWS = [
  *
  * A prospect opens beside the board or list at `?prospect=<id>` (3G3 and
  * 3G4, #7474 and #7475), as today's page addresses it, so a link opens it
- * and Back closes it. Beside it the board or list holds the width every pane
+ * and Back closes it: opening pushes the address and closing goes Back over
+ * it (`@/lib/address/address`, as the new chat's thread does), so Back never
+ * reopens what was closed. An address the read in hand doesn't hold is read
+ * again once before it is called gone (#4084's rule, `useGoneAfterRecheck`). Beside it the board or list holds the width every pane
  * must work at (576), where its header folds, and the prospect takes the
  * rest; in a narrow window it takes the page, with a back crumb to the list
  * (R15Shell's one column).
@@ -106,6 +120,11 @@ export function RecruitmentPage() {
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [query, setQuery] = useState("");
   const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
+  // Held here, not in the list, so it outlives the list while a narrow
+  // window shows a prospect in its place.
+  const [listSort, setListSort] = useState<RushListSort>(
+    RUSH_LIST_DEFAULT_SORT,
+  );
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
@@ -118,14 +137,13 @@ export function RecruitmentPage() {
   const onClose = () => router.push(CHAT_PATH);
   const openId = params.get(PROSPECT_PARAM);
   const openProspect = (candidate: RushPipelineCandidate) => {
-    const to = `${PLACE_PATHS.recruitment}?${PROSPECT_PARAM}=${encodeURIComponent(candidate.id)}`;
     // Opening one over another replaces it, so Back closes the pane rather
     // than walking through every prospect looked at.
-    if (openId) router.replace(to, { scroll: false });
-    else router.push(to, { scroll: false });
+    const changes = { [PROSPECT_PARAM]: candidate.id };
+    if (openId) replaceAddress(changes);
+    else pushAddress(changes);
   };
-  const closeProspect = () =>
-    router.push(PLACE_PATHS.recruitment, { scroll: false });
+  const closeProspect = () => closeAddress([PROSPECT_PARAM]);
   const setView = (next: View) => {
     if (next === "board" || next === "list") {
       setLook(null);
@@ -178,8 +196,12 @@ export function RecruitmentPage() {
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
   const typed = query.trim();
   const byStage = view === "list";
+  // What the read can still honour: a deleted tag's pick drops out.
+  const live = data
+    ? rushLivePicks(picks, { candidates, tags: data.tags, viewerId })
+    : picks;
   const filtered = data
-    ? rushFilter(candidates, picks, {
+    ? rushFilter(candidates, live, {
         stages: data.stages,
         viewerId,
         staleDays: data.stale_days,
@@ -196,7 +218,7 @@ export function RecruitmentPage() {
   const filters =
     working && data
       ? rushFilterRows({
-          picks,
+          picks: live,
           onChange: (patch) =>
             setPicks((current) => ({ ...current, ...patch })),
           candidates,
@@ -206,7 +228,7 @@ export function RecruitmentPage() {
           byStage,
         })
       : [];
-  const filterCount = rushFilterCount(picks, byStage);
+  const filterCount = rushFilterCount(live, byStage);
   const showClosed = () => {
     setView("list");
     setPicks((current) => ({ ...current, stage: RUSH_CLOSED_STAGES }));
@@ -214,7 +236,28 @@ export function RecruitmentPage() {
   const opened = openId
     ? (candidates.find((c) => c.id === openId) ?? null)
     : null;
+  const gone = useGoneAfterRecheck(openId, pipeline, (read, id) =>
+    read.candidates.some((c) => c.id === id),
+  );
   const writable = hold.hold === null;
+  // Before the first prospect, on the board (in New) and on the list.
+  const noneYet = (
+    <EmptyLine
+      action={
+        access.add ? (
+          <Button
+            size="small"
+            unmet={hold.hold}
+            onClick={() => setAdding(true)}
+          >
+            {RUSH_BOARD_WORDS.addOne}
+          </Button>
+        ) : undefined
+      }
+    >
+      {RUSH_BOARD_WORDS.none}
+    </EmptyLine>
+  );
 
   // The prospect, once the read can say whether the list holds them.
   const prospect =
@@ -241,7 +284,13 @@ export function RecruitmentPage() {
             onClose={single ? undefined : closeProspect}
           />
           <PaneBody>
-            <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
+            {gone ? (
+              <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
+            ) : (
+              <Skeleton label={RUSH_BOARD_WORDS.loading}>
+                <SkeletonRow lead="person" />
+              </Skeleton>
+            )}
           </PaneBody>
         </Pane>
       )
@@ -339,8 +388,19 @@ export function RecruitmentPage() {
                   : rushOpenProspectCount(data.stages, shown) === 0) ? (
                   <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
                 ) : view === "list" ? (
-                  shown.length === 0 ? (
-                    <EmptyLine>{RUSH_BOARD_WORDS.none}</EmptyLine>
+                  candidates.length === 0 ? (
+                    noneYet
+                  ) : shown.length === 0 ? (
+                    // Everyone is closed: the list holds the open ones.
+                    <EmptyLine
+                      action={
+                        <LinkButton onClick={showClosed}>
+                          {RUSH_BOARD_WORDS.seeClosed(closed)}
+                        </LinkButton>
+                      }
+                    >
+                      {RUSH_BOARD_WORDS.noneOpen}
+                    </EmptyLine>
                   ) : (
                     <ProspectList
                       stages={data.stages}
@@ -348,7 +408,9 @@ export function RecruitmentPage() {
                       candidates={shown}
                       access={access}
                       hold={hold.hold}
-                      closed={picks.stage === RUSH_CLOSED_STAGES}
+                      closed={live.stage === RUSH_CLOSED_STAGES}
+                      sort={listSort}
+                      onSortChange={setListSort}
                       openId={openId}
                       staleDays={data.stale_days}
                       today={today}
@@ -367,25 +429,7 @@ export function RecruitmentPage() {
                     today={today}
                     onOpen={openProspect}
                     onMove={mover.request}
-                    empty={
-                      candidates.length === 0 ? (
-                        <EmptyLine
-                          action={
-                            access.add ? (
-                              <Button
-                                size="small"
-                                unmet={hold.hold}
-                                onClick={() => setAdding(true)}
-                              >
-                                {RUSH_BOARD_WORDS.addOne}
-                              </Button>
-                            ) : undefined
-                          }
-                        >
-                          {RUSH_BOARD_WORDS.none}
-                        </EmptyLine>
-                      ) : undefined
-                    }
+                    empty={candidates.length === 0 ? noneYet : undefined}
                   />
                 )}
               </>

@@ -12,7 +12,7 @@ import type { RushPipelineCandidate } from "./use-rush-pipeline";
  * with the same words: Owner, Tag, Follow-up, then Stage on the list.
  *
  * R14Board draws them as a row of chips under the header, and R14List draws
- * the stages as tabs there. The rulebook (§ 2, "Filtering a list") keeps
+ * the stages as tabs there. The rulebook (§ 2, and § 9's "Filtering a list") keeps
  * nothing between the header and the first row at rest, so they are rows of
  * the one Filter button, and the filters that are on show as removable chips
  * under the header. Today's All / Follow up switch is the Follow-up row: the
@@ -134,6 +134,36 @@ export function rushFilter<C extends Candidate>(
     }
     return true;
   });
+}
+
+/**
+ * The picks the read in hand can still honour: a tag the chapter has since
+ * deleted, or an owner who no longer owns anyone (and isn't the viewer), is
+ * dropped. Its row would offer no such option, so its chip couldn't name it
+ * and Clear all couldn't reach it, while the filter went on hiding everyone.
+ * The page filters, counts and draws rows from these, never the raw picks.
+ */
+export function rushLivePicks(
+  picks: RushFilterPicks,
+  context: {
+    candidates: readonly Pick<Candidate, "owner_id">[];
+    tags: readonly { id: string }[];
+    viewerId: string | null;
+  },
+): RushFilterPicks {
+  const tagGone =
+    picks.tag !== null && !context.tags.some((tag) => tag.id === picks.tag);
+  const ownerGone =
+    picks.owner !== null &&
+    picks.owner !== RUSH_NO_OWNER &&
+    picks.owner !== context.viewerId &&
+    !context.candidates.some((c) => c.owner_id === picks.owner);
+  if (!tagGone && !ownerGone) return picks;
+  return {
+    ...picks,
+    tag: tagGone ? null : picks.tag,
+    owner: ownerGone ? null : picks.owner,
+  };
 }
 
 /** How many filters are on, for the Filter button's count. */

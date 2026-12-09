@@ -89,6 +89,7 @@ import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, TextArea } from "../ui/field";
+import { useElementWidth } from "../ui/element-width";
 import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { Menu, MoreMenu, type MenuEntry } from "../ui/menu";
@@ -115,25 +116,6 @@ function failed(title: string) {
   return (error: unknown) => toast({ line: `${title}. ${errorCopy(error)}` });
 }
 
-/**
- * The pane's own width, as a container query would read it. Tailwind's
- * container variants read `--container-*`, which the new tree's tokens
- * don't define, so the pane measures itself as `PaneHeader` does.
- */
-function useStacked<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [stacked, setStacked] = useState(false);
-  useEffect(() => {
-    const node = ref.current;
-    if (!node || typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(([entry]) => {
-      if (entry) setStacked(entry.contentRect.width < STACK_WIDTH);
-    });
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, []);
-  return { ref, stacked };
-}
 
 /**
  * One prospect opened beside Recruitment's list (R14Prospect, #6457 steps
@@ -184,7 +166,8 @@ export function ProspectPane({
   const viewerName =
     members.find((member) => member.user_id === viewerId)?.display_name ??
     null;
-  const { ref, stacked } = useStacked<HTMLDivElement>();
+  const { ref, width } = useElementWidth<HTMLDivElement>();
+  const stacked = width !== null && width < STACK_WIDTH;
   const name = candidate.display_name;
   const meta = rushProspectMeta(candidate, stages, today);
 
@@ -451,6 +434,7 @@ function ThreadItems({
                   candidate={candidate}
                   origin={origin}
                   viewerId={viewerId}
+                  canWrite={access.writeNotes}
                   canManage={access.manage}
                   writable={writable}
                   faces={faces}
@@ -469,6 +453,7 @@ function ThreadLine({
   candidate,
   origin,
   viewerId,
+  canWrite,
   canManage,
   writable,
   faces,
@@ -477,6 +462,7 @@ function ThreadLine({
   candidate: RushPipelineCandidate;
   origin: string;
   viewerId: string | null;
+  canWrite: boolean;
   canManage: boolean;
   writable: boolean;
   faces: ReturnType<typeof useMemberDisplayNames>;
@@ -487,6 +473,7 @@ function ThreadLine({
         note={item.note}
         candidateId={candidate.id}
         mine={viewerId !== null && item.note.author_id === viewerId}
+        canWrite={canWrite}
         canManage={canManage}
         writable={writable}
         face={
@@ -556,12 +543,14 @@ function EventLine({
 
 /**
  * A note: its author's face, name and time, then what they wrote. Its
- * author edits it in place or deletes it, and `rush:manage` deletes anyone's.
+ * author edits it in place or deletes it while their role writes notes
+ * (`rush:notes`), and `rush:manage` deletes anyone's, as the API allows.
  */
 function NoteLine({
   note,
   candidateId,
   mine,
+  canWrite,
   canManage,
   writable,
   face,
@@ -569,6 +558,8 @@ function NoteLine({
   note: RushNote;
   candidateId: string;
   mine: boolean;
+  /** `rush:notes`. */
+  canWrite: boolean;
   canManage: boolean;
   writable: boolean;
   face: ReactNode;
@@ -597,7 +588,7 @@ function NoteLine({
 
   const entries: MenuEntry[] = writable
     ? [
-        ...(mine
+        ...(mine && canWrite
           ? [
               {
                 label: WORDS.editNote,
@@ -606,7 +597,7 @@ function NoteLine({
               },
             ]
           : []),
-        ...(mine || canManage
+        ...((mine && canWrite) || canManage
           ? [
               {
                 label: WORDS.deleteNote,
@@ -719,8 +710,10 @@ function NoteLine({
  * Log a contact (`rush:add`): Texted, Called and Met in person log that
  * kind today with one press, as HubSpot's Log call and Pipedrive's quick
  * activity do; More holds the other kinds, and another day or a note in a
- * short dialog. The thread and the prospect's last contact show it at once
- * (`useLogRushContact` is optimistic), so no toast says it worked.
+ * short dialog. The prospect's last contact shows it at once
+ * (`useLogRushContact` patches the pipeline's prospect), and the thread
+ * once its contacts are read again as the log settles; no toast says it
+ * worked, only a refusal does.
  */
 function LogContact({
   candidate,
@@ -826,23 +819,25 @@ function LogContactDialog({
 
   const submit = () => {
     kept.hold();
-    log.mutate(
-      {
+    // `mutateAsync`'s promise, not `mutate`'s callbacks: the dialog closes
+    // at once, and TanStack drops a call's callbacks once the component
+    // that made it has gone, which would lose a refusal and the held draft.
+    log
+      .mutateAsync({
         candidateId: candidate.id,
         kind: draft.kind,
         contactedOn: draft.day,
         note: draft.note,
         byName: viewerName ?? undefined,
-      },
-      {
-        onSuccess: () => kept.drop(),
-        onError: (error) => {
+      })
+      .then(
+        () => kept.drop(),
+        (error: unknown) => {
+          // Writes the draft back even after the dialog has gone.
           kept.release();
           failed(WORDS.failed.contact)(error);
         },
-      },
-    );
-    // Optimistic: the thread shows it at once.
+      );
     onClose();
   };
 
@@ -926,19 +921,18 @@ function NoteComposer({
   const submit = () => {
     if (!body || add.isPending) return;
     kept.hold();
-    add.mutate(
-      { candidateId: candidate.id, body },
-      {
-        onSuccess: () => {
-          kept.drop();
-          setDraft("");
-          // The empty box it is left showing is not a draft.
-          kept.rebase();
-        },
-        onError: (error) => {
-          kept.release();
-          failed(WORDS.failed.note)(error);
-        },
+    // A promise rather than `mutate`'s callbacks, which TanStack drops if
+    // the pane turns to another prospect (it is keyed by one) mid-save.
+    add.mutateAsync({ candidateId: candidate.id, body }).then(
+      () => {
+        kept.drop();
+        setDraft("");
+        // The empty box it is left showing is not a draft.
+        kept.rebase();
+      },
+      (error: unknown) => {
+        kept.release();
+        failed(WORDS.failed.note)(error);
       },
     );
   };
