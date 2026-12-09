@@ -1,0 +1,180 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  blocked: new Set<string>(),
+  status: "ready" as "ready" | "loading" | "unavailable",
+  gifs: { enabled: true, ready: true, pending: false, failed: false },
+  receipts: { enabled: false, ready: true, pending: false, failed: false },
+  setGifs: vi.fn(),
+  setReceipts: vi.fn(),
+  unblock: vi.fn(),
+  retry: vi.fn(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+const refreshMaskedCopies = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@repo/chat-core/blocks", () => ({ refreshMaskedCopies }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    useAutoplayGifsSetting: () => ({
+      ...state.gifs,
+      setEnabled: state.setGifs,
+    }),
+    useReadReceiptsSetting: () => ({
+      ...state.receipts,
+      setEnabled: state.setReceipts,
+    }),
+    useBlockedUserIds: () => ({
+      ids: state.blocked,
+      unblocked: new Set(),
+      status: state.status,
+      retry: state.retry,
+      isRetrying: false,
+    }),
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) => ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id],
+    }),
+    useUnblockMember: () => ({
+      mutateAsync: state.unblock,
+      isPending: false,
+    }),
+    useFrappClient: () => ({}),
+  };
+});
+
+import { CHAT_DENSITY_STORAGE_KEY } from "@repo/chat-core/density";
+import { resetChatDensityForTests } from "@/lib/chat/chat-density";
+import { ChatPage } from "./chat-page";
+
+/** Settings › Chat in the new look (3F2, #7444; R12You). */
+describe("Chat", () => {
+  beforeEach(() => {
+    state.blocked = new Set(["u2", "u1"]);
+    state.status = "ready";
+    state.gifs = { enabled: true, ready: true, pending: false, failed: false };
+    state.receipts = {
+      enabled: false,
+      ready: true,
+      pending: false,
+      failed: false,
+    };
+    for (const fn of [
+      state.setGifs,
+      state.setReceipts,
+      state.unblock,
+      toast,
+      refreshMaskedCopies,
+    ]) {
+      fn.mockReset();
+    }
+    state.unblock.mockResolvedValue(undefined);
+    window.localStorage.clear();
+    resetChatDensityForTests();
+  });
+
+  it("draws each row with what it is set to", () => {
+    render(<ChatPage />);
+    expect(
+      screen.getByRole("button", { name: /Chat density, Cozy/ }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Play GIFs automatically" }),
+    ).toHaveAttribute("aria-checked", "true");
+    expect(
+      screen.getByRole("switch", { name: "Read receipts" }),
+    ).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("2 members")).toBeInTheDocument();
+  });
+
+  it("saves a switch at once", async () => {
+    render(<ChatPage />);
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Read receipts" }),
+    );
+    expect(state.setReceipts).toHaveBeenCalledWith(true);
+  });
+
+  it("keeps density on this browser", async () => {
+    render(<ChatPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Chat density, Cozy/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: /Bubbles/ }),
+    );
+    expect(window.localStorage.getItem(CHAT_DENSITY_STORAGE_KEY)).toBe(
+      "bubbles",
+    );
+  });
+
+  it("draws no switch until settings answer", () => {
+    state.gifs = { ...state.gifs, ready: false };
+    render(<ChatPage />);
+    expect(
+      screen.queryByRole("switch", { name: "Play GIFs automatically" }),
+    ).toBeNull();
+  });
+
+  it("says a failed save", () => {
+    state.receipts = { ...state.receipts, failed: true };
+    render(<ChatPage />);
+    expect(toast).toHaveBeenCalledWith({
+      line: "Couldn't change read receipts. Try again.",
+    });
+  });
+
+  it("lists blocked members by name inside the window, and unblocks after asking", async () => {
+    render(<ChatPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Blocked members" }),
+    );
+    const names = screen.getAllByRole("listitem").map((row) => row.textContent);
+    expect(names[0]).toMatch(/^Devin Okafor/);
+    expect(names[1]).toMatch(/^Sam Whitlock/);
+    await userEvent.click(
+      screen.getAllByRole("button", { name: "Unblock" })[0]!,
+    );
+    expect(state.unblock).not.toHaveBeenCalled();
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.click(
+      Array.from(dialog.querySelectorAll("button")).find(
+        (button) => button.textContent === "Unblock",
+      )!,
+    );
+    expect(state.unblock).toHaveBeenCalledWith("u1");
+  });
+
+  it("says so with nobody blocked", async () => {
+    state.blocked = new Set();
+    render(<ChatPage />);
+    expect(screen.getByText("None")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Blocked members" }),
+    );
+    expect(
+      screen.getByText("You haven't blocked anyone in this chapter"),
+    ).toBeInTheDocument();
+  });
+
+  it("offers Try again when the list didn't load", async () => {
+    state.blocked = new Set();
+    state.status = "unavailable";
+    render(<ChatPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Blocked members" }),
+    );
+    expect(
+      screen.getByText("Couldn't load your blocked members"),
+    ).toBeInTheDocument();
+  });
+});

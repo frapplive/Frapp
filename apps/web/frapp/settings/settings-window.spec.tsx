@@ -36,6 +36,13 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+// The built pages read the API; their own specs draw them. Here each is a
+// stand-in that says which page is open.
+vi.mock("./notifications-page", () => ({
+  NotificationsPage: () => <p>notifications page</p>,
+}));
+vi.mock("./chat-page", () => ({ ChatPage: () => <p>chat page</p> }));
+
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
 
@@ -78,22 +85,30 @@ describe("the Settings window", () => {
   });
 
   it("lists an unbuilt page's settings, each opening today's page lit at it", () => {
-    render(<SettingsWindow area="personal" slug="chat" />);
-    expect(screen.getByRole("link", { name: "Read receipts" })).toHaveAttribute(
+    render(<SettingsWindow area="personal" slug="linked-apps" />);
+    expect(screen.getByRole("link", { name: "Linked apps" })).toHaveAttribute(
       "href",
-      "/preferences?section=chat&setting=read-receipts",
+      "/preferences?section=apps&setting=linked-apps",
     );
   });
 
-  it("lists only what web can open: no phone-only rows", () => {
+  it("draws a built page in its new look (3F2, #7444)", () => {
+    render(<SettingsWindow area="personal" slug="chat" />);
+    expect(screen.getByText("chat page")).toBeInTheDocument();
+    expect(screen.queryByText(/Each of these opens/)).toBeNull();
+  });
+
+  it("opens a match on a built page there, and others where they are today", async () => {
     render(<SettingsWindow area="personal" />);
-    expect(
-      screen.getByRole("link", { name: "Quiet hours" }),
-    ).toBeInTheDocument();
+    await userEvent.type(
+      screen.getByPlaceholderText("Search settings"),
+      "quiet",
+    );
+    expect(screen.getByRole("link", { name: /Quiet hours/ })).toHaveAttribute(
+      "href",
+      "/settings/notifications",
+    );
     expect(screen.queryByText("Push notifications")).toBeNull();
-    for (const link of screen.getAllByRole("link")) {
-      expect(link.getAttribute("href")).not.toBe("/chat");
-    }
   });
 
   it("gives a council no Chapter group (#5933)", () => {

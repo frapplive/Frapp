@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { NOTIFICATION_CATEGORIES } from "@repo/validation";
+import {
+  blockedMembersValue,
+  conversationsChangedSummary,
+  conversationsYouChanged,
+  notificationCategoryRows,
+  quietHoursValue,
+} from "./settings-notifications";
+import { BUILT_SETTINGS_PAGES, settingNewWebPath } from "./settings-pages";
+import { settingEntryById } from "./settings-search";
+
+describe("quietHoursValue", () => {
+  it("reads a window as a clock writes it", () => {
+    expect(quietHoursValue("23:00", "08:00")).toBe("11:00 PM to 8:00 AM");
+    expect(quietHoursValue("22:30:00", "07:15:00")).toBe("10:30 PM to 7:15 AM");
+  });
+
+  it("reads Off with no window", () => {
+    expect(quietHoursValue(null, "08:00")).toBe("Off");
+    expect(quietHoursValue(undefined, undefined)).toBe("Off");
+  });
+});
+
+describe("notificationCategoryRows", () => {
+  it("names every category in the catalog", () => {
+    const rows = notificationCategoryRows(["*"]);
+    for (const row of rows) expect(row.label).toBeTruthy();
+    expect(rows.length).toBeLessThanOrEqual(NOTIFICATION_CATEGORIES.length);
+  });
+
+  it("keeps the board's order and words", () => {
+    const labels = notificationCategoryRows(["*"]).map((row) => row.label);
+    expect(labels.slice(0, 4)).toEqual([
+      "Event reminders and changes",
+      "Tasks given to you and due soon",
+      "Points you earn or lose",
+      "Service hours approved or sent back",
+    ]);
+    expect(labels).toContain("Weekly recap on Sunday morning");
+  });
+
+  it("leaves out an audience-gated switch for a member", () => {
+    const member = notificationCategoryRows([]).map((row) => row.key);
+    const exec = notificationCategoryRows(["*"]).map((row) => row.key);
+    expect(exec).toContain("members");
+    expect(member).not.toContain("members");
+  });
+
+  it("narrows to what a tenant has", () => {
+    expect(
+      notificationCategoryRows(["*"], { only: new Set(["members"]) }).map(
+        (row) => row.key,
+      ),
+    ).toEqual(["members"]);
+  });
+});
+
+describe("conversationsYouChanged", () => {
+  const channels = [
+    { id: "a", name: "house", type: "PUBLIC" },
+    { id: "b", name: "cabinet", type: "PUBLIC" },
+    { id: "c", name: "dm", type: "DM" },
+    { id: "d", name: "brotherhood", type: "PUBLIC" },
+  ];
+  const titleOf = (channel: { name: string }) => channel.name;
+
+  it("lists only the levels set on a conversation, by name", () => {
+    const changed = conversationsYouChanged(
+      [
+        { channel_id: "a", level: "off", set_on_channel: true },
+        { channel_id: "b", level: "mentions", set_on_channel: true },
+        {
+          channel_id: "c",
+          level: "all",
+          from_chapter_level: true,
+          set_on_channel: false,
+        },
+        // An older server that doesn't say where a level came from.
+        { channel_id: "d", level: "off" },
+      ],
+      channels,
+      titleOf,
+    );
+    expect(changed).toEqual([
+      { channelId: "b", title: "cabinet", level: "mentions" },
+      { channelId: "a", title: "house", level: "off" },
+    ]);
+  });
+
+  it("leaves out a conversation the list no longer has", () => {
+    expect(
+      conversationsYouChanged(
+        [{ channel_id: "gone", level: "off", set_on_channel: true }],
+        channels,
+        titleOf,
+      ),
+    ).toEqual([]);
+  });
+
+  it("is empty until both reads answer", () => {
+    expect(conversationsYouChanged(undefined, channels, titleOf)).toEqual([]);
+    expect(conversationsYouChanged([], undefined, titleOf)).toEqual([]);
+  });
+});
+
+describe("conversationsChangedSummary", () => {
+  const row = (level: "all" | "mentions" | "off") => ({
+    channelId: level,
+    title: level,
+    level,
+  });
+
+  it("counts the quietest first", () => {
+    expect(
+      conversationsChangedSummary([row("mentions"), row("off"), row("off")]),
+    ).toBe("2 muted, 1 only @mentions");
+    expect(conversationsChangedSummary([row("all")])).toBe("1 every message");
+  });
+
+  it("says None with nothing changed", () => {
+    expect(conversationsChangedSummary([])).toBe("None");
+  });
+});
+
+describe("blockedMembersValue", () => {
+  it("counts members", () => {
+    expect(blockedMembersValue(0)).toBe("None");
+    expect(blockedMembersValue(1)).toBe("1 member");
+    expect(blockedMembersValue(3)).toBe("3 members");
+  });
+});
+
+describe("settingNewWebPath", () => {
+  it("opens a built page's setting on its new page", () => {
+    expect(BUILT_SETTINGS_PAGES).toContain("notifications");
+    expect(settingNewWebPath(settingEntryById("quiet-hours")!)).toBe(
+      "/settings/notifications",
+    );
+    expect(settingNewWebPath(settingEntryById("read-receipts")!)).toBe(
+      "/settings/chat",
+    );
+  });
+
+  it("opens a pending page's setting where it lives today", () => {
+    expect(settingNewWebPath(settingEntryById("linked-apps")!)).toMatch(
+      /^\/preferences\?section=apps/,
+    );
+  });
+});

@@ -3,6 +3,7 @@ import {
   SETTINGS_SEARCH_COPY,
   isSettingListed,
   searchSettings,
+  settingWebPath,
   type SettingEntry,
   type SettingMatch,
   type SettingsArea,
@@ -251,10 +252,26 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
  * phone's page screen both read it, and the registry test holds it and its
  * pending list to the nineteen.
  */
-export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [];
+export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
+  // 3F2 (#7444): Notifications and Chat, under User.
+  "notifications",
+  "chat",
+];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {
   return BUILT_SETTINGS_PAGES.includes(id);
+}
+
+/**
+ * Where a setting opens from the new tree on web: its page in Settings once
+ * that page is built, else today's page lit at it (`settingWebPath`). The
+ * window's search, its pending pages and Find all open a setting here.
+ */
+export function settingNewWebPath(entry: SettingEntry): string | null {
+  if (isSettingsPageBuilt(entry.home.page)) {
+    return settingsPagePath(settingsPageById(entry.home.page));
+  }
+  return settingWebPath(entry);
 }
 
 /** The settings on a page this viewer can change, in the index's order. */

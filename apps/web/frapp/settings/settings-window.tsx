@@ -8,7 +8,7 @@ import {
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   searchSettingsPages,
-  settingWebPath,
+  settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
   settingsPageSections,
@@ -30,10 +30,12 @@ import { SCRIM_CLASS } from "../ui/dialog";
 import { SearchField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { IconButton } from "../ui/icon-button";
-import { useLayerHost } from "../ui/layer-host";
+import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { ChatPage } from "./chat-page";
+import { NotificationsPage } from "./notifications-page";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -48,7 +50,7 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
  * would be, under the two groups' names, each with where it lives.
  *
  * A page whose new look isn't built yet lists its settings, each opening
- * today's page lit at it (`settingWebPath`), as the shell treats every place
+ * today's page lit at it (`settingNewWebPath`), as the shell treats every place
  * it doesn't have yet; each step of 3F swaps its pages in.
  */
 
@@ -59,15 +61,19 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
  */
 export const BUILT_PAGE_VIEWS: Partial<
   Record<SettingsPageId, ComponentType<{ context: SettingsPagesContext }>>
-> = {};
+> = {
+  // 3F2 (#7444).
+  notifications: NotificationsPage,
+  chat: ChatPage,
+};
 
 /**
- * Where a setting opens: today's page, lit at it, until its page is built
- * here. The window lists only what web can open (`platform: "web"`), so
- * every entry it draws has one.
+ * Where a setting opens: its page here once built, else today's page, lit
+ * at it (`settingNewWebPath`). The window lists only what web can open
+ * (`platform: "web"`), so every entry it draws has one.
  */
 function settingHref(entry: SettingEntry): string | undefined {
-  return settingWebPath(entry) ?? undefined;
+  return settingNewWebPath(entry) ?? undefined;
 }
 
 const LIST_ROW_CLASSES = {
@@ -130,58 +136,63 @@ export function SettingsWindow({
           aria-describedby={undefined}
           className="fr:fixed fr:inset-10 fr:z-dialog fr:flex fr:overflow-hidden fr:rounded-pane fr:border fr:border-line-strong fr:bg-pane fr:font-sans fr:text-body fr:text-text fr:shadow-dialog fr:outline-none"
         >
-          <RadixDialog.Title className="fr:sr-only">
-            {SHELL_WORDS.settings}
-          </RadixDialog.Title>
-          <nav
-            aria-label={SHELL_WORDS.settings}
-            className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
-          >
-            <SearchField
-              value={typed}
-              onChange={setTyped}
-              placeholder={SETTINGS_WINDOW_WORDS.search}
-              size="base"
-              className="fr:mb-2"
-            />
-            <PageList
-              pages={pages}
-              current={typed ? undefined : page}
-              userName={userName}
-              chapterName={chapterName}
-              onOpen={(next) => {
-                setTyped("");
-                router.push(settingsPagePath(next));
-              }}
-            />
-          </nav>
-          <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
-            <div className="fr:flex fr:items-start fr:gap-3">
-              <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
-                {title}
-              </h1>
-              <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
-                <X aria-hidden="true" />
-              </IconButton>
-            </div>
-            <div className="fr:mt-4 fr:max-w-settings-page">
-              {found ? (
-                <SearchResults found={found} />
-              ) : loading ? (
-                <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
-                  <Group>
-                    <SkeletonRow lead="none" />
-                    <SkeletonRow lead="none" />
-                    <SkeletonRow lead="none" />
-                  </Group>
-                </Skeleton>
-              ) : page ? (
-                <OpenPage page={page} context={context} />
-              ) : (
-                <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
-              )}
-            </div>
-          </section>
+          {/* The window's own host: a popover or a picker on a page floats
+              inside the window, above it, not under it at the shell's
+              float layer (#7444). */}
+          <LayerHost>
+            <RadixDialog.Title className="fr:sr-only">
+              {SHELL_WORDS.settings}
+            </RadixDialog.Title>
+            <nav
+              aria-label={SHELL_WORDS.settings}
+              className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
+            >
+              <SearchField
+                value={typed}
+                onChange={setTyped}
+                placeholder={SETTINGS_WINDOW_WORDS.search}
+                size="base"
+                className="fr:mb-2"
+              />
+              <PageList
+                pages={pages}
+                current={typed ? undefined : page}
+                userName={userName}
+                chapterName={chapterName}
+                onOpen={(next) => {
+                  setTyped("");
+                  router.push(settingsPagePath(next));
+                }}
+              />
+            </nav>
+            <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
+              <div className="fr:flex fr:items-start fr:gap-3">
+                <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
+                  {title}
+                </h1>
+                <IconButton label={SETTINGS_WINDOW_WORDS.close} onClick={close}>
+                  <X aria-hidden="true" />
+                </IconButton>
+              </div>
+              <div className="fr:mt-4 fr:max-w-settings-page">
+                {found ? (
+                  <SearchResults found={found} />
+                ) : loading ? (
+                  <Skeleton label={SETTINGS_WINDOW_WORDS.loading}>
+                    <Group>
+                      <SkeletonRow lead="none" />
+                      <SkeletonRow lead="none" />
+                      <SkeletonRow lead="none" />
+                    </Group>
+                  </Skeleton>
+                ) : page ? (
+                  <OpenPage page={page} context={context} />
+                ) : (
+                  <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
+                )}
+              </div>
+            </section>
+          </LayerHost>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

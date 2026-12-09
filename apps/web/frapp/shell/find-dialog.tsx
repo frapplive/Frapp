@@ -27,7 +27,7 @@ import {
   recentChannelsStorageKey,
   searchSettings,
   settingEntryById,
-  settingWebPath,
+  settingNewWebPath,
   useActiveChapterId,
   useChannelJump,
   useCurrentChapter,
@@ -296,9 +296,9 @@ export function FindDialog({
     }
     close();
     if (target.type === "setting") {
-      // Today's page, lit at the setting, until its page is built (#6456).
+      // Its page in Settings once built, else today's page lit at it (#6456).
       const entry = settingEntryById(target.settingId);
-      const path = entry ? settingWebPath(entry) : null;
+      const path = entry ? settingNewWebPath(entry) : null;
       if (path) onNavigate(path);
     } else if (target.type === "member") onNavigate(PLACE_PATHS.directory);
     else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);

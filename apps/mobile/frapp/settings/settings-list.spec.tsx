@@ -189,6 +189,16 @@ describe("the phone's Settings lists", () => {
     );
   });
 
+  it("opens a match on a built page there, not where it is today (3F2, #7444)", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    await type("quiet");
+    await press("Quiet hours");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=notifications",
+    );
+    expect(vi.mocked(openSetting)).not.toHaveBeenCalled();
+  });
+
   it("says a page only the web dashboard changes is changed there", async () => {
     state.permissions = ["*"];
     await draw(<SettingsPageScreen id="billing" />);

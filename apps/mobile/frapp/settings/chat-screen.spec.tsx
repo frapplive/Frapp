@@ -1,0 +1,177 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRouter } from "expo-router";
+
+const state = vi.hoisted(() => ({
+  blocked: new Set<string>(),
+  status: "ready" as "ready" | "loading" | "unavailable",
+  receipts: { enabled: false, ready: true, pending: false, failed: false },
+  setReceipts: vi.fn(),
+  unblock: vi.fn(),
+  confirm: vi.fn(),
+  density: "cozy",
+  setDensity: vi.fn(),
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual = await vi.importActual<
+    typeof import("@repo/hooks/settings-notifications")
+  >("@repo/hooks/settings-notifications");
+  const gifs = await vi.importActual<
+    typeof import("@repo/hooks/autoplay-gifs")
+  >("@repo/hooks/autoplay-gifs");
+  const receipts = await vi.importActual<
+    typeof import("@repo/hooks/read-receipts")
+  >("@repo/hooks/read-receipts");
+  return {
+    ...actual,
+    AUTOPLAY_GIFS_COPY: gifs.AUTOPLAY_GIFS_COPY,
+    READ_RECEIPTS_COPY: receipts.READ_RECEIPTS_COPY,
+    useChapterAccent: () => null,
+    useAutoplayGifsSetting: () => ({
+      enabled: true,
+      ready: true,
+      pending: false,
+      failed: false,
+      setEnabled: vi.fn(),
+    }),
+    useReadReceiptsSetting: () => ({
+      ...state.receipts,
+      setEnabled: state.setReceipts,
+    }),
+    useBlockedUserIds: () => ({
+      ids: state.blocked,
+      status: state.status,
+      retry: vi.fn(),
+      isRetrying: false,
+    }),
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) => ({ u1: "Devin Okafor", u2: "Sam Whitlock" })[id],
+    }),
+  };
+});
+vi.mock("@/lib/chat/block-actions", () => ({
+  useBlockActions: () => ({ unblock: state.unblock, isPending: false }),
+  confirmUnblockMember: state.confirm,
+}));
+vi.mock("@/lib/chat/chat-density", () => ({
+  useChatDensity: () => state.density,
+  setChatDensity: state.setDensity,
+}));
+
+import { BlockedMembersScreen, ChatScreen } from "@/frapp/settings/chat-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+/** Settings › Chat on the phone (3F2, #7444; R12Phones). */
+describe("the phone's Chat settings", () => {
+  const router = vi.mocked(useRouter)();
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.blocked = new Set(["u2", "u1"]);
+    state.status = "ready";
+    state.receipts = {
+      enabled: false,
+      ready: true,
+      pending: false,
+      failed: false,
+    };
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async (screen: React.ReactNode) => {
+    await act(async () => {
+      tree = create(<FrappUi>{screen}</FrappUi>);
+    });
+    return tree!;
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const press = async (label: string) => {
+    const node = pressables().find((each) => {
+      const name = each.props.accessibilityLabel as string | undefined;
+      return name === label || name?.startsWith(`${label}, `);
+    });
+    if (!node) throw new Error(`Nothing to press named "${label}"`);
+    await act(async () => node.props.onPress());
+  };
+
+  it("draws web's rows in web's order, each with what it is set to", async () => {
+    await draw(<ChatScreen />);
+    const said = screenText(tree!);
+    const order = [
+      "Chat density",
+      "Cozy",
+      "Applies on this phone.",
+      "Play GIFs automatically",
+      "Read receipts",
+      "Blocked members",
+      "2 members",
+    ].map((word) => said.indexOf(word));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("saves read receipts at once", async () => {
+    await draw(<ChatScreen />);
+    const toggle = tree!.root.find(
+      (node) =>
+        node.props.accessibilityLabel === "Read receipts" &&
+        typeof node.props.onValueChange === "function",
+    );
+    await act(async () => toggle.props.onValueChange(true));
+    expect(state.setReceipts).toHaveBeenCalledWith(true);
+  });
+
+  it("draws no switch until settings answer", async () => {
+    state.receipts = { ...state.receipts, ready: false };
+    await draw(<ChatScreen />);
+    expect(screenText(tree!)).not.toContain("Read receipts");
+  });
+
+  it("opens Blocked members as its own screen", async () => {
+    await draw(<ChatScreen />);
+    await press("Blocked members");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=chat&view=blocked",
+    );
+  });
+
+  it("lists blocked members by name and asks before unblocking", async () => {
+    await draw(<BlockedMembersScreen />);
+    const said = screenText(tree!);
+    expect(said.indexOf("Devin Okafor")).toBeLessThan(
+      said.indexOf("Sam Whitlock"),
+    );
+    await press("Unblock Sam Whitlock");
+    expect(state.confirm).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "Sam Whitlock" }),
+    );
+    expect(state.unblock).not.toHaveBeenCalled();
+    await act(async () => state.confirm.mock.calls[0]![0].run());
+    expect(state.unblock).toHaveBeenCalledWith("u2");
+  });
+
+  it("says so with nobody blocked", async () => {
+    state.blocked = new Set();
+    await draw(<BlockedMembersScreen />);
+    expect(screenText(tree!)).toContain(
+      "You haven't blocked anyone in this chapter",
+    );
+  });
+
+  it("offers Try again when the list didn't load", async () => {
+    state.blocked = new Set();
+    state.status = "unavailable";
+    await draw(<BlockedMembersScreen />);
+    expect(screenText(tree!)).toContain("Couldn't load your blocked members");
+  });
+});
