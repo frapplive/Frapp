@@ -211,9 +211,16 @@ export const WAKE_TEST_MINUTES = 30;
  * How long a test that went out and has not checked in is still waited on. A start fired into an account at its limit opens a
  * session that pauses and carries on at the reset (starts 360 and 361, 2026-12-07), so a second test would only pile up another.
  * As long as SILENT_HOURS: the untaken test keeps the account silent that long and no longer, so at most one test a day waits in
- * an account that never comes back, and the silence still lapses a day after the last start, as it did before #7347.
+ * an account that never comes back, and the silence still lapses a day after the last start, as it did before #7347. An account
+ * whose own meter, read lately, says it has room waits ROOM_RETEST_HOURS instead (#7467): nothing of it is paused at a limit.
  */
 export const WAKE_TEST_HOURS = 24;
+/**
+ * How long a test that went out and was not taken is waited on when the account's own meter, read lately, says it has room
+ * (`nextTest`): no session of it is paused at a limit, so the test was lost. Short enough that an account fixed overnight is
+ * found within hours, long enough that one whose task is broken gets a dozen tests a day, not one every WAKE_TEST_MINUTES.
+ */
+export const ROOM_RETEST_HOURS = 2;
 /** How long after a known reset (`limitUntil`) the test goes, so the account has come back by then. */
 export const AFTER_RESET_MINUTES = 2;
 /** How often the console looks for an account to test (wake-tests.ts). */
@@ -243,14 +250,18 @@ export function nextTest(
 ): NextTest | null {
   // A start refused until the address or token is stored again: a test would only be refused too, so the account's own flag says what to do.
   if (!account.ready || !notPickingUp(account) || account.refusedFor) return null;
-  // The account's own meter, read lately, decides (#7467; Paul, 2026-12-08: "Read the real meter"). While it is near full,
-  // the test goes once it resets. While it has room, a test still untaken was lost, not paused at a limit (a paused session
-  // carries on as soon as there is room), so the next goes WAKE_TEST_MINUTES after it instead of waiting out WAKE_TEST_HOURS
-  // (Shawn, 2026-12-08: test 506 sat untaken all night with nothing to clear it).
-  if (account.testOut && !account.meterRead) return "waiting";
-  const meterUntil = account.meterRead && account.meterFullUntil ? account.meterFullUntil : null;
-  const lifts = account.limitUntil && (!meterUntil || account.limitUntil > meterUntil) ? account.limitUntil : meterUntil;
-  const reset = lifts ? new Date(lifts.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
+  if (account.testOut) {
+    // The account's own meter, read lately, says what became of an untaken test (#7467; Paul, 2026-12-08: "Read the real
+    // meter"). While it is near full, the test may be paused at the limit and carry on at the reset, so the next waits until
+    // WAKE_TEST_MINUTES after the reset, time for the paused one to check in first. Otherwise a paused session would already
+    // have carried on, so the test was lost: the next goes ROOM_RETEST_HOURS after it, not a day after (Shawn, 2026-12-08:
+    // test 506 went at 22:37Z and sat untaken all night with nothing to try him again).
+    if (!account.meterRead || !account.lastTestAt) return "waiting";
+    const retest = account.lastTestAt.getTime() + ROOM_RETEST_HOURS * 3_600_000;
+    const afterHold = account.meterFullUntil ? account.meterFullUntil.getTime() + WAKE_TEST_MINUTES * 60_000 : 0;
+    return new Date(Math.max(retest, afterHold));
+  }
+  const reset = account.limitUntil ? new Date(account.limitUntil.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
   const at =
     reset && (!account.lastTestAt || account.lastTestAt.getTime() < reset.getTime())
       ? reset
@@ -343,7 +354,7 @@ export interface AccountFlag {
 
 type Flagged = Pick<Account, "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion">;
 /** What the silent flag adds to say when the console tests the account again (`nextTest`); a caller without it leaves it out. */
-type Testing = { at: Date; facts: Pick<Account, "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt"> };
+type Testing = { at: Date; facts: Pick<Account, "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt"> & Partial<Pick<Account, "meterRead" | "meterFullUntil">> };
 
 /**
  * What an account needs of its person, in words, and the one place that puts
@@ -916,7 +927,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
 }
 
 /** What `accountNeeds` reads of an account, and no more. */
-export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt">;
+export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn" | "refusedFor" | "silentSince" | "promptVersion" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt" | "meterRead" | "meterFullUntil">;
 
 /**
  * One person's accounts that need them (`accountNeeds`), each with its flag:
@@ -932,18 +943,21 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
     prompt_version: number | null;
     silent_since: Stamp | null;
     limit_until: Stamp | null;
+    meter_full_until: Stamp | null;
+    meter_read: boolean;
     last_test: Stamp | null;
     test_out: boolean;
     build_untaken: Stamp | null;
     signed_in: boolean;
     last_reason: string | null;
   }>(
-    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
+    `select c.github_id, c.label, a.set_at, a.prompt_version, l.until as limit_until, case when m.read_at > $7 then m.full_until end as meter_full_until, coalesce(m.read_at > $7, false) as meter_read, ${SILENT_SINCE("$2", "$3")}, ${LAST_TEST("$3")}, ${TEST_OUT("$5")}, ${BUILD_UNTAKEN("$6")}, ${SIGNED_IN("$4")}, ${LAST_REASON} ` +
       "from (select distinct github_id, label from console.agent_connections where revoked_at is null and github_id = $1) c " +
       "left join console.agent_start_addresses a on a.github_id = c.github_id and a.label = c.label " +
       "left join console.account_limits l on l.github_id = c.github_id and l.label = c.label " +
+      "left join console.account_meters m on m.github_id = c.github_id and m.label = c.label " +
       `${LAST_CHECK_IN} order by c.label`,
-    [githubId, new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000)],
+    [githubId, new Date(now.getTime() - SILENT_MINUTES * 60_000), new Date(now.getTime() - SILENT_HOURS * 3_600_000), now, new Date(now.getTime() - WAKE_TEST_HOURS * 3_600_000), new Date(now.getTime() - BUILD_HOLD_MINUTES * 60_000), new Date(now.getTime() - METER_FRESH_MINUTES * 60_000)],
   );
   return rows.flatMap((row) => {
     const facts: FlagFacts = {
@@ -953,6 +967,8 @@ export async function flaggedAccounts(from: Db, githubId: number, now: Date): Pr
       promptVersion: row.prompt_version ?? null,
       silentSince: row.silent_since ? date(row.silent_since) : null,
       limitUntil: row.limit_until ? date(row.limit_until) : null,
+      meterFullUntil: row.meter_full_until ? date(row.meter_full_until) : null,
+      meterRead: row.meter_read,
       lastTestAt: row.last_test ? date(row.last_test) : null,
       testOut: row.test_out,
       buildUntakenAt: row.build_untaken ? date(row.build_untaken) : null,

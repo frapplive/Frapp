@@ -6,7 +6,7 @@
  * `meterFull`): an account whose 5-hour use or weekly use is at its stop line
  * or more (settings.ts `meterStops`: 85% and 95% unless the owner set others) takes no new start
  * until the latest reset among its full windows, so what already runs in it has
- * the rest (Paul, 2026-12-09: Admin at 93% weekly gets no new agents).
+ * the rest (Paul, 2026-12-09: "prevent new agents on an account when within a certain range 95% for weekly and 85% for 5 hour").
  *
  * The reading is its own fact. `console.account_limits` keeps what an agent, a
  * 429 or a person said, and the meter never writes or lifts it: those marks

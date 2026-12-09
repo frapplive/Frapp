@@ -2,7 +2,8 @@
  * The console's own settings: what the owner may tighten from the Settings
  * page without a deploy (#6884): the two times of the
  * stuck rule (facts.ts `stuckOf`, stalls.ts) and when the rule arrived, and how many
- * agents the start queue runs at once (queue.ts, #7018).
+ * agents the start queue runs at once (queue.ts, #7018). Also the usage meter's
+ * stop lines (meter.ts, #7467), which no page edits yet.
  *
  * A key with no row reads as its default here, so a fresh database, or one a
  * test made, behaves the same as the seeded one. Only the owner writes one,
