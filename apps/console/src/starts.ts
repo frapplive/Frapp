@@ -211,8 +211,8 @@ export const WAKE_TEST_MINUTES = 30;
  * How long a test that went out and has not checked in is still waited on. A start fired into an account at its limit opens a
  * session that pauses and carries on at the reset (starts 360 and 361, 2026-12-07), so a second test would only pile up another.
  * As long as SILENT_HOURS: the untaken test keeps the account silent that long and no longer, so at most one test a day waits in
- * an account that never comes back, and the silence still lapses a day after the last start, as it did before #7347. An account
- * whose own meter, read lately, says it has room waits ROOM_RETEST_HOURS instead (#7467): nothing of it is paused at a limit.
+ * an account that never comes back, and the silence still lapses a day after the last start, as it did before #7347. The next
+ * test goes RETEST_HOURS after an untaken one, or ROOM_RETEST_HOURS while the account's own meter says it has room (`nextTest`).
  */
 export const WAKE_TEST_HOURS = 24;
 /**
@@ -221,6 +221,8 @@ export const WAKE_TEST_HOURS = 24;
  * found within hours, long enough that one whose task is broken gets a dozen tests a day, not one every WAKE_TEST_MINUTES.
  */
 export const ROOM_RETEST_HOURS = 2;
+/** How long an untaken test is waited on without a fresh meter reading: longer than a 5-hour window, so a paused one has carried on by then. */
+export const RETEST_HOURS = 6;
 /** How long after a known reset (`limitUntil`) the test goes, so the account has come back by then. */
 export const AFTER_RESET_MINUTES = 2;
 /** How often the console looks for an account to test (wake-tests.ts). */
@@ -251,15 +253,16 @@ export function nextTest(
   // A start refused until the address or token is stored again: a test would only be refused too, so the account's own flag says what to do.
   if (!account.ready || !notPickingUp(account) || account.refusedFor) return null;
   if (account.testOut) {
-    // The account's own meter, read lately, says what became of an untaken test (#7467; Paul, 2026-12-08: "Read the real
-    // meter"). While it is near full, the test may be paused at the limit and carry on at the reset, so the next waits until
-    // WAKE_TEST_MINUTES after the reset, time for the paused one to check in first. Otherwise a paused session would already
-    // have carried on, so the test was lost: the next goes ROOM_RETEST_HOURS after it, not a day after (Shawn, 2026-12-08:
-    // test 506 went at 22:37Z and sat untaken all night with nothing to try him again).
-    if (!account.meterRead || !account.lastTestAt) return "waiting";
-    const retest = account.lastTestAt.getTime() + ROOM_RETEST_HOURS * 3_600_000;
-    const afterHold = account.meterFullUntil ? account.meterFullUntil.getTime() + WAKE_TEST_MINUTES * 60_000 : 0;
-    return new Date(Math.max(retest, afterHold));
+    // A test start fired into an account at its limit opens a session that pauses and carries on at the reset, so an untaken
+    // test is first waited on. But no 5-hour window outlasts RETEST_HOURS, so a test still untaken after that was lost
+    // (Shawn, 2026-12-08: test 506 went at 22:37Z, his window reset, and the account sat flagged all night). The account's own
+    // meter, read lately, says more (#7467; Paul, 2026-12-08: "Read the real meter"): with room, nothing of it is paused, so the
+    // next goes ROOM_RETEST_HOURS after the last; near full, or at a limit someone said, not before WAKE_TEST_MINUTES past the
+    // reset, time for the paused one to check in first.
+    if (!account.lastTestAt) return "waiting";
+    const retest = account.lastTestAt.getTime() + (account.meterRead ? ROOM_RETEST_HOURS : RETEST_HOURS) * 3_600_000;
+    const holds = [account.meterRead ? account.meterFullUntil : null, account.limitUntil].map((until) => (until ? until.getTime() + WAKE_TEST_MINUTES * 60_000 : 0));
+    return new Date(Math.max(retest, ...holds));
   }
   const reset = account.limitUntil ? new Date(account.limitUntil.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
   const at =

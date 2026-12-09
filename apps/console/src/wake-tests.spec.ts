@@ -4,7 +4,7 @@ import { checkIn } from "./agent-door.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue } from "./queue.js";
-import { accountNeeds, AFTER_RESET_MINUTES, BUILD_HOLD_MINUTES, createStarts, flaggedAccounts, nextTest, nextTestWords, PROMPT_VERSION, ROOM_RETEST_HOURS, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_HOURS, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
+import { accountNeeds, AFTER_RESET_MINUTES, BUILD_HOLD_MINUTES, createStarts, flaggedAccounts, nextTest, nextTestWords, PROMPT_VERSION, RETEST_HOURS, ROOM_RETEST_HOURS, sealKey, SILENT_MINUTES, testDue, WAKE_TEST_HOURS, WAKE_TEST_MINUTES, type Fire, type Fired } from "./starts.js";
 import { issue } from "./testing/fake-github.js";
 import { OWNER, signedIn, testDatabase } from "./testing/harness.js";
 import { dueTests, sendDueTests } from "./wake-tests.js";
@@ -30,17 +30,19 @@ describe("when the console tests an account (`nextTest`)", () => {
     expect(testDue(tried, minutes(WAKE_TEST_MINUTES - 10))).toBe(true);
   });
 
-  it("waits on a test that may still check in", () => {
+  it("waits on a test that may still check in, as long as a 5-hour window can hold it paused (RETEST_HOURS)", () => {
     const out = { ...silent, lastTestAt: minutes(-60), testOut: true };
-    expect(nextTest(out)).toBe("waiting");
-    expect(testDue(out, minutes(5 * 60))).toBe(false);
+    expect(nextTest(out)).toEqual(minutes(RETEST_HOURS * 60 - 60));
+    expect(testDue(out, minutes(4 * 60))).toBe(false);
+    expect(testDue(out, minutes(RETEST_HOURS * 60 - 60))).toBe(true);
+    // A known limit that lifts later holds it past that, for the paused test to check in first.
+    expect(nextTest({ ...out, limitUntil: minutes(8 * 60) })).toEqual(minutes(8 * 60 + WAKE_TEST_MINUTES));
   });
 
   it("lets the account's own meter say what became of an untaken test (#7467)", () => {
     // Shawn, 2026-12-08: test 506 went at 22:37Z and sat untaken; without a reading the console waits on it WAKE_TEST_HOURS.
     const out = { ...silent, lastTestAt: minutes(-60), testOut: true };
-    expect(nextTest({ ...out, meterRead: false })).toBe("waiting");
-    expect(nextTest(out)).toBe("waiting");
+    expect(nextTest({ ...out, meterRead: false })).toEqual(minutes(RETEST_HOURS * 60 - 60));
     // A fresh reading with room: nothing is paused at a limit, so the test was lost and the next goes ROOM_RETEST_HOURS after it.
     expect(nextTest({ ...out, meterRead: true, meterFullUntil: null })).toEqual(minutes(ROOM_RETEST_HOURS * 60 - 60));
     expect(testDue({ ...out, meterRead: true, meterFullUntil: null }, minutes(ROOM_RETEST_HOURS * 60 - 60))).toBe(true);
@@ -154,7 +156,7 @@ describe("the console's test of a silent account (#7347)", () => {
     const { rows: audited } = await db.query<{ actor_login: string; detail: { by_console: boolean } }>("select actor_login, detail from console.audit_log where action = 'agent_started'");
     expect(audited).toEqual([{ actor_login: OWNER.login, detail: expect.objectContaining({ start: test, kind: "test", by_console: true }) }]);
 
-    // While that test may still check in, later ticks send no other, however long the account stays out.
+    // While that test may still check in, later ticks send no other, until RETEST_HOURS after it.
     later(WAKE_TEST_MINUTES + 1);
     expect(await tick()).toEqual([]);
     expect((await starts.accounts())[0]?.testOut).toBe(true);
@@ -164,7 +166,7 @@ describe("the console's test of a silent account (#7347)", () => {
 
     // The account comes back: the test's session reads its steps and checks in. The account is no longer silent.
     // The Inbox's flag says a test is out, and the account is still silent while its session has not checked in.
-    expect((await flaggedAccounts(db, OWNER.id, now()))[0]?.flag.words).toContain("A test start went to it, and checks in once the account is back.");
+    expect((await flaggedAccounts(db, OWNER.id, now()))[0]?.flag.words).toContain("The console tests it again on");
     await db.query("insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at) values ('mcp-test', $1, 'claude', $2, $2)", [connection, now()]);
     expect((await starts.accounts())[0]?.silentSince).not.toBeNull();
     await starts.steps(test ?? 0, { githubId: OWNER.id, label: LABEL }, "mcp-test", PROMPT_VERSION);
@@ -199,11 +201,13 @@ describe("the console's test of a silent account (#7347)", () => {
     await read(null);
     expect(await tick()).toHaveLength(1);
     expect(fired).toHaveLength(2);
-    // A reading that is no longer fresh says nothing: the second test is waited on as before.
+    // A reading that is no longer fresh says nothing: the second test is waited on RETEST_HOURS.
     later(ROOM_RETEST_HOURS * 60);
     expect((await starts.accounts())[0]).toMatchObject({ meterRead: false });
     expect(await tick()).toEqual([]);
-    expect((await flaggedAccounts(db, OWNER.id, now()))[0]?.flag.words).toContain("A test start went to it");
+    later((RETEST_HOURS - ROOM_RETEST_HOURS) * 60);
+    expect(await tick()).toHaveLength(1);
+    expect(fired).toHaveLength(3);
   });
 
   it("tries again WAKE_TEST_MINUTES after a test Anthropic refused", async () => {
@@ -219,16 +223,25 @@ describe("the console's test of a silent account (#7347)", () => {
     expect(fired).toHaveLength(2);
   });
 
-  it("waits on an untaken test for WAKE_TEST_HOURS, when the silence lapses with it and no further test goes", async () => {
+  it("tests again RETEST_HOURS after an untaken test (Shawn, 2026-12-08), and the silence lapses a day after the last", async () => {
     const { starts, fired, tick, later } = await setUp();
     expect(await tick()).toHaveLength(1);
-    later(WAKE_TEST_HOURS * 60 - 1);
+    later(RETEST_HOURS * 60 - 1);
     expect(await tick()).toEqual([]);
     expect((await starts.accounts())[0]).toMatchObject({ testOut: true });
-    later(2);
+    later(1);
+    expect(await tick()).toHaveLength(1);
+    expect(fired).toHaveLength(2);
+    // Every RETEST_HOURS while nothing checks in; a day after the last test, the silence lapses and none goes.
+    for (let i = 0; i < 3; i++) {
+      later(RETEST_HOURS * 60);
+      await tick();
+    }
+    expect(fired).toHaveLength(5);
+    later(WAKE_TEST_HOURS * 60 + 1);
     expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, testOut: false });
     expect(await tick()).toEqual([]);
-    expect(fired).toHaveLength(1);
+    expect(fired).toHaveLength(5);
   });
 
   it("skips a person no longer on the allowlist", async () => {
