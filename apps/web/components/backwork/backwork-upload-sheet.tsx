@@ -57,7 +57,7 @@ import type {
   BackworkCourse,
   BackworkDepartment,
   BackworkResource,
-} from "@/components/backwork/backwork-library";
+} from "@repo/hooks/backwork-library";
 import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,

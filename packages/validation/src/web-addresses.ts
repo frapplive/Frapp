@@ -45,6 +45,8 @@ export const WEB_ADDRESS_PARAMS = {
     access: "access",
     type: DOCUMENTS_TYPE_PARAM,
     panel: "panel",
+    /** Resources' Backwork view in the new look (3C12, #7304): `view=backwork`. */
+    view: "view",
   },
   backwork: { panel: "panel" },
   events: {

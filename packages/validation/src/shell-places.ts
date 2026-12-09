@@ -58,6 +58,8 @@ export const SHELL_WORDS = {
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
   ask: ASK_COPY.name,
+  /** Backwork's bulk upload (3C13, #7305; board P3HBackworkUpload). */
+  uploadBackwork: "Upload backwork",
 } as const;
 
 /**

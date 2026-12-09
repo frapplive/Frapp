@@ -9,11 +9,11 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  * The chapter's whole backwork list, unfiltered, newest first. The API reads
  * it in pages, so a library past PostgREST's 1,000-row `max_rows` comes back
  * complete (#3525). `/backwork` searches and
- * filters it in memory (`apps/web/components/backwork/backwork-library.ts`), so
+ * filters it in memory (`packages/hooks/src/backwork-library.ts`), so
  * this takes no filters: a server-filtered subset here would silently shrink
  * the search, the filter options and the file count built on it.
  */
-export function useBackworkResources() {
+export function useBackworkResources(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
@@ -24,7 +24,7 @@ export function useBackworkResources() {
       return data;
     },
     staleTime: 60_000,
-    enabled: !!chapterId,
+    enabled: !!chapterId && (options.enabled ?? true),
   });
 }
 
@@ -166,7 +166,7 @@ export function useSaveBackworkCourse() {
   });
 }
 
-export function useProfessors() {
+export function useProfessors(options: { enabled?: boolean } = {}) {
   const client = useFrappClient();
   return useQuery({
     queryKey: ["backwork", "professors"],
@@ -178,6 +178,7 @@ export function useProfessors() {
       return data;
     },
     staleTime: 60_000,
+    enabled: options.enabled ?? true,
   });
 }
 
