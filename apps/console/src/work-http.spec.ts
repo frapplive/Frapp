@@ -174,6 +174,8 @@ describe("the Work read of the line", () => {
         row: rowIn(first.location),
         start: expect.any(Number),
         pull: null,
+        // No session has reached the console yet, so there is no agent page to open.
+        agentHref: null,
         menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
         parent: null,
         chips: [],
@@ -200,7 +202,7 @@ describe("the Work read of the line", () => {
     );
     await db.query("insert into console.agent_calls (at, session_id, method, tool, outcome) values ($1, 'qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq', 'tools/call', 'check_in', 'ok')", [NOON]);
     const [tile] = runningOf(await owner.work());
-    expect(tile).toMatchObject({ number: 1, symbol: "agent", menu: { release: false } });
+    expect(tile).toMatchObject({ number: 1, symbol: "agent", agentHref: "/agents/qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq", menu: { release: false } });
     expect(tile?.word).toMatch(/^Working · last call /);
   });
 
