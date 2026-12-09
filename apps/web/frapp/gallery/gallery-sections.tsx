@@ -22,6 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { useState, type ReactNode } from "react";
+import { anyFilterRow, filtersOn } from "@repo/hooks/filter-rows";
 import { moreLabel, STATUS_SYMBOLS } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
@@ -35,6 +36,7 @@ import { Viewer, ViewerClose } from "../ui/viewer";
 import { IconButton, IconLink } from "../ui/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -784,7 +786,47 @@ function Popovers() {
           </div>
         </FilterButton>
       </Sample>
+      <Sample stack label="Filters: the Filter button's rows, and the chips under the header while two are on">
+        <GalleryFilters />
+      </Sample>
     </Samples>
+  );
+}
+
+function GalleryFilters() {
+  const [owner, setOwner] = useState<string | null>("ravi");
+  const [type, setType] = useState<string | null>("required");
+  const filters = [
+    anyFilterRow({
+      key: "owner",
+      label: "Owner",
+      anyLabel: "Anyone",
+      options: [
+        { value: "you", label: "You" },
+        { value: "ravi", label: "Ravi Shah" },
+      ],
+      value: owner,
+      onChange: setOwner,
+    }),
+    anyFilterRow({
+      key: "type",
+      label: "Type",
+      anyLabel: "Any type",
+      options: [
+        { value: "required", label: "Required" },
+        { value: "brotherhood", label: "Brotherhood" },
+      ],
+      value: type,
+      onChange: setType,
+    }),
+  ];
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-3">
+      <FilterButton count={filtersOn(filters).length}>
+        <FilterRowsBody filters={filters} />
+      </FilterButton>
+      <ActiveFilterChips filters={filters} />
+    </div>
   );
 }
 

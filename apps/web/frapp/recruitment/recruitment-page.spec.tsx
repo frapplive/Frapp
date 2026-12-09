@@ -15,7 +15,11 @@ import { RecruitmentPage } from "./recruitment-page";
  * Recruitment's page in the new look, step 3G1 (#7360): the header, the
  * Board (R14Board) from the pipeline read, its search, a drag that moves a
  * stage, a move to Closed that asks why, and the lines a member without the
- * module, the role or any prospects sees.
+ * module, the role or any prospects sees. Then 3G1b to 3G4 (#7472 to #7475):
+ * the Filter button and its chips, the List and the closed list behind the
+ * header's count, and the prospect `?prospect=` opens beside them. The List
+ * and the prospect's pane have specs of their own; here they are stand-ins
+ * that say what they were given.
  */
 
 const state = vi.hoisted(() => ({
@@ -27,10 +31,50 @@ const state = vi.hoisted(() => ({
   move: vi.fn(),
   layout: "grid" as "grid" | "list",
   vocabulary: undefined as Record<string, string> | undefined,
+  params: new URLSearchParams(),
+  push: vi.fn(),
+  replace: vi.fn(),
+  setLayout: vi.fn(),
+  windowForm: "wide" as "wide" | "narrow" | "rail",
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: vi.fn() }),
+  useRouter: () => ({ push: state.push, replace: state.replace }),
+  useSearchParams: () => state.params,
+}));
+vi.mock("../shell/use-window-form", () => ({
+  useWindowForm: () => state.windowForm,
+}));
+vi.mock("./list", () => ({
+  ProspectList: (props: {
+    candidates: { id: string; display_name: string }[];
+    closed: boolean;
+    onOpen: (candidate: unknown) => void;
+  }) => (
+    <ul aria-label="List stand-in" data-closed={String(props.closed)}>
+      {props.candidates.map((c) => (
+        <li key={c.id}>
+          <button type="button" onClick={() => props.onOpen(c)}>
+            {c.display_name}
+          </button>
+        </li>
+      ))}
+    </ul>
+  ),
+}));
+vi.mock("./prospect-pane", () => ({
+  ProspectPane: (props: {
+    candidate: { display_name: string };
+    onClose: () => void;
+    back?: { to: string; onBack: () => void };
+  }) => (
+    <section aria-label={`Pane for ${props.candidate.display_name}`}>
+      {props.back ? <span>Back to {props.back.to}</span> : null}
+      <button type="button" onClick={props.onClose}>
+        Close prospect
+      </button>
+    </section>
+  ),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -64,7 +108,7 @@ vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
   useAddRushProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
 vi.mock("@repo/hooks/list-layout", () => ({
-  useListLayout: () => [state.layout, vi.fn()],
+  useListLayout: () => [state.layout, state.setLayout],
 }));
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({
@@ -193,6 +237,11 @@ beforeEach(() => {
   state.move = vi.fn();
   state.layout = "grid";
   state.vocabulary = undefined;
+  state.params = new URLSearchParams();
+  state.push = vi.fn();
+  state.replace = vi.fn();
+  state.setLayout = vi.fn();
+  state.windowForm = "wide";
 });
 afterEach(cleanup);
 
@@ -201,7 +250,10 @@ describe("Recruitment's board (R14Board)", () => {
     render(<RecruitmentPage />);
     // The IFC default word, without a chapter vocabulary.
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Rush");
-    expect(screen.getByText("64 open · 3 closed")).toBeInTheDocument();
+    expect(screen.getByText(/64 open/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "3 closed" }),
+    ).toBeInTheDocument();
     const counts = ["New", "Contacted", "Met", "Engaged", "Bid ready"].map(
       (label) => within(column(label)).getAllByRole("listitem").length,
     );
@@ -369,9 +421,127 @@ describe("Recruitment's board (R14Board)", () => {
     ).toBeInTheDocument();
   });
 
-  it("holds List, Summary and Sign-ups for their steps", () => {
+  it("holds Summary and Sign-ups for their step", async () => {
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Summary" }));
+    expect(screen.getByText("Not built yet.")).toBeInTheDocument();
+  });
+});
+
+describe("Recruitment's filters (3G1b, #7472)", () => {
+  it("draws one Filter button and no chips at rest", () => {
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByRole("button", { name: "Filter" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("group", { name: "Filters on" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("narrows the board to the viewer's own, and counts and chips the filter", async () => {
+    state.pipeline = {
+      ...bigPipeline(),
+      candidates: [
+        prospect("mine", { owner_id: "me", owner_name: "Me" }),
+        prospect("theirs", { owner_id: "u2", owner_name: "Ravi Shah" }),
+      ],
+    };
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Filter" }));
+    await userEvent.click(screen.getByRole("button", { name: /^Owner/ }));
+    await userEvent.click(screen.getByRole("option", { name: "You" }));
+    expect(
+      screen.getByRole("button", { name: "Filter, 1 on" }),
+    ).toBeInTheDocument();
+    expect(within(column("New")).getAllByRole("listitem")).toHaveLength(1);
+    const chips = screen.getByRole("group", { name: "Filters on" });
+    await userEvent.click(
+      within(chips).getByRole("button", { name: "Remove filter Owner: You" }),
+    );
+    expect(within(column("New")).getAllByRole("listitem")).toHaveLength(2);
+  });
+});
+
+describe("Recruitment's List (3G2, #7473)", () => {
+  it("lists only the open prospects", () => {
     state.layout = "list";
     render(<RecruitmentPage />);
-    expect(screen.getByText("Not built yet.")).toBeInTheDocument();
+    const list = screen.getByRole("list", { name: "List stand-in" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(64);
+    expect(list).toHaveAttribute("data-closed", "false");
+  });
+
+  it("opens the closed prospects as a list from the header's count", async () => {
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("button", { name: "3 closed" }));
+    expect(state.setLayout).toHaveBeenCalledWith("list");
+  });
+
+  it("shows the closed list with its reasons once Stage is Closed", async () => {
+    state.layout = "list";
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("button", { name: "3 closed" }));
+    const list = screen.getByRole("list", { name: "List stand-in" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(list).toHaveAttribute("data-closed", "true");
+    expect(
+      screen.getByRole("button", { name: "Remove filter Stage: Closed" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
+  it("opens from a row by its address, and replaces one already open", async () => {
+    state.layout = "list";
+    const { rerender } = render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Prospect new-0" }));
+    expect(state.push).toHaveBeenCalledWith("/rush?prospect=new-0", {
+      scroll: false,
+    });
+    state.params = new URLSearchParams("prospect=new-0");
+    rerender(<RecruitmentPage />);
+    expect(
+      screen.getByRole("region", { name: "Pane for Prospect new-0" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Prospect new-1" }));
+    expect(state.replace).toHaveBeenCalledWith("/rush?prospect=new-1", {
+      scroll: false,
+    });
+  });
+
+  it("opens from a board card's name", async () => {
+    render(<RecruitmentPage />);
+    await userEvent.click(
+      within(column("Met")).getByRole("button", { name: "Prospect met-0" }),
+    );
+    expect(state.push).toHaveBeenCalledWith("/rush?prospect=met-0", {
+      scroll: false,
+    });
+  });
+
+  it("closes back to the bare page", async () => {
+    state.params = new URLSearchParams("prospect=new-0");
+    render(<RecruitmentPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Close prospect" }));
+    expect(state.push).toHaveBeenCalledWith("/rush", { scroll: false });
+  });
+
+  it("takes the page in a narrow window, with a way back to the list", () => {
+    state.windowForm = "narrow";
+    state.params = new URLSearchParams("prospect=new-0");
+    render(<RecruitmentPage />);
+    expect(screen.getByText("Back to Rush")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: /^New/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says so when the address names someone the list doesn't hold", () => {
+    state.params = new URLSearchParams("prospect=nobody");
+    render(<RecruitmentPage />);
+    expect(
+      screen.getByText("This prospect isn't on the list any more."),
+    ).toBeInTheDocument();
   });
 });

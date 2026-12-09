@@ -73,6 +73,7 @@ function useNarrow<T extends HTMLElement>() {
 export function PaneHeader({
   title,
   meta,
+  metaLink,
   lead,
   back,
   views,
@@ -90,6 +91,12 @@ export function PaneHeader({
   title: string;
   /** A quiet line about the page beside its title: "47 members". */
   meta?: string;
+  /**
+   * A link at the end of `meta`, after a dot, for a count that opens what it
+   * counts: Recruitment's "64 open · 23 closed" (R14Board). Drawn beside the
+   * title only, not under it.
+   */
+  metaLink?: ReactNode;
   /** A face before the title: a person's, in a direct conversation. */
   lead?: ReactNode;
   /** For a page under another: where back goes. Replaces the big title. */
@@ -223,6 +230,7 @@ export function PaneHeader({
                 </h1>
                 <p className="fr:m-0 fr:shrink-0 fr:text-meta fr:text-text-muted">
                   <EmojiText text={meta} />
+                  {metaLink ? <> · {metaLink}</> : null}
                 </p>
               </div>
             ) : (

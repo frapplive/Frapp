@@ -342,9 +342,9 @@ export const RUSH_BOARD_WORDS = {
   more: "More for",
   prospect: "prospect",
   rating: (average: string) => `Rated ${average} of 5`,
-  /** The header's count: "64 open · 23 closed". */
-  counts: (open: number, closed: number) =>
-    closed > 0 ? `${open} open · ${closed} closed` : `${open} open`,
+  /** The header's count: "64 open", then a link to the rest, "23 closed". */
+  openCount: (open: number) => `${open} open`,
+  closedCount: (closed: number) => `${closed} closed`,
   none: "No prospects yet.",
   addOne: "Add a prospect",
   noMatch: "No prospects match.",
@@ -354,4 +354,6 @@ export const RUSH_BOARD_WORDS = {
   cantLoad: "Couldn't load prospects",
   cantOpen: (term: string) => `Couldn't open ${term}`,
   loading: "Loading prospects",
+  /** A `?prospect=` the list doesn't hold: removed, or never this chapter's. */
+  gone: "This prospect isn't on the list any more.",
 } as const;

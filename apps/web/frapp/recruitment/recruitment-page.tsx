@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { localIsoDate } from "@repo/formatting";
 import {
@@ -12,24 +12,40 @@ import {
   useMyPermissions,
   useRushMoveRequest,
   useRushPipeline,
+  useViewerUserId,
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import {
+  RUSH_CLOSED_STAGES,
+  RUSH_NO_FILTERS,
+  rushFilter,
+  rushFilterCount,
+  rushFilterRows,
+  type RushFilterPicks,
+} from "@repo/hooks/rush-filter-rows";
 import { useListLayout } from "@repo/hooks/list-layout";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import { PLACEHOLDER_LINE } from "@repo/validation";
+import { PLACEHOLDER_LINE, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useWindowForm } from "../shell/use-window-form";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
-import { NewButton, PaneHeader } from "../ui/pane-header";
+import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
+import { LinkButton } from "../ui/section-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Board } from "./board";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
+import { ProspectList } from "./list";
+import { ProspectPane } from "./prospect-pane";
+
+const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 
 type View = "board" | "list" | "summary" | "signups";
 
@@ -46,6 +62,19 @@ const VIEWS = [
  * List, Summary and Sign-ups in the header (R14Board). Board is built here;
  * the others come in 3G2 and 3G6.
  *
+ * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
+ * Follow-up, and Stage on the List (`@repo/hooks/rush-filter-rows`, which
+ * the phone's 3G7 reads too), with the ones that are on as removable chips
+ * under the header (rulebook § 2 and "Filtering a list"). R14Board draws
+ * them as a chip row and R14List the stages as tabs; the rulebook keeps
+ * nothing under the header at rest. The header's "N closed" opens the List
+ * on Closed (3G2, #7473).
+ *
+ * A prospect opens beside the board or list at `?prospect=<id>` (3G3 and
+ * 3G4, #7474 and #7475), as today's page addresses it, so a link opens it
+ * and Back closes it; in a narrow window it takes the page, with a back
+ * crumb to the list (R15Shell's one column).
+ *
  * Board and List are remembered on each device, as today
  * (`@repo/hooks/list-layout`), and Board is where a member lands the first
  * time: Paul left "what a member sees first" open on 11-30 and said he would
@@ -58,6 +87,9 @@ const VIEWS = [
  */
 export function RecruitmentPage() {
   const router = useRouter();
+  const params = useSearchParams();
+  const single = useWindowForm() !== "wide";
+  const viewerId = useViewerUserId();
   const page = shellPage(PLACE_PATHS.recruitment);
   const chapter = useCurrentChapter();
   const term = vocab("recruitment", memberViewVocabulary(chapter.data));
@@ -71,6 +103,7 @@ export function RecruitmentPage() {
   const [look, setLook] = useState<"summary" | "signups" | null>(null);
   const view: View = look ?? (layout === "grid" ? "board" : "list");
   const [query, setQuery] = useState("");
+  const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
   const [adding, setAdding] = useState(false);
   const mover = useRushMoveRequest<RushStage>({
     onError: (candidate, error) =>
@@ -81,6 +114,16 @@ export function RecruitmentPage() {
   const today = localIsoDate(new Date());
 
   const onClose = () => router.push(CHAT_PATH);
+  const openId = params.get(PROSPECT_PARAM);
+  const openProspect = (candidate: RushPipelineCandidate) => {
+    const to = `${PLACE_PATHS.recruitment}?${PROSPECT_PARAM}=${encodeURIComponent(candidate.id)}`;
+    // Opening one over another replaces it, so Back closes the pane rather
+    // than walking through every prospect looked at.
+    if (openId) router.replace(to, { scroll: false });
+    else router.push(to, { scroll: false });
+  };
+  const closeProspect = () =>
+    router.push(PLACE_PATHS.recruitment, { scroll: false });
   const setView = (next: View) => {
     if (next === "board" || next === "list") {
       setLook(null);
@@ -126,95 +169,84 @@ export function RecruitmentPage() {
     ) : (
       <BoardSkeleton />
     );
-  } else if (view !== "board") {
+  } else if (view !== "board" && view !== "list") {
     body = <EmptyLine>{PLACEHOLDER_LINE}</EmptyLine>;
   }
 
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
   const typed = query.trim();
+  const byStage = view === "list";
+  const filtered = data
+    ? rushFilter(candidates, picks, {
+        stages: data.stages,
+        viewerId,
+        staleDays: data.stale_days,
+        today,
+        byStage,
+      })
+    : [];
   const shown = typed
-    ? candidates.filter((c) => matchesWordStarts(c.display_name, typed))
-    : candidates;
+    ? filtered.filter((c) => matchesWordStarts(c.display_name, typed))
+    : filtered;
   const open = data ? rushOpenProspectCount(data.stages, candidates) : 0;
+  const closed = candidates.length - open;
   const working = data !== undefined && body === undefined;
+  const filters =
+    working && data
+      ? rushFilterRows({
+          picks,
+          onChange: (patch) =>
+            setPicks((current) => ({ ...current, ...patch })),
+          candidates,
+          stages: data.stages,
+          tags: data.tags,
+          viewerId,
+          byStage,
+        })
+      : [];
+  const filterCount = rushFilterCount(picks, byStage);
+  const showClosed = () => {
+    setView("list");
+    setPicks((current) => ({ ...current, stage: RUSH_CLOSED_STAGES }));
+  };
+  const opened = openId
+    ? (candidates.find((c) => c.id === openId) ?? null)
+    : null;
+  const writable = hold.hold === null;
 
-  return (
-    <Pane>
-      <PaneHeader
-        title={term}
-        meta={data ? RUSH_BOARD_WORDS.counts(open, candidates.length - open) : undefined}
-        views={
-          access.view && moduleOn ? (
-            <ViewSwitch
-              label={RUSH_BOARD_WORDS.views}
-              views={VIEWS}
-              value={view}
-              onChange={setView}
-            />
-          ) : undefined
-        }
-        search={
-          working && candidates.length > 0
-            ? {
-                value: query,
-                onChange: setQuery,
-                placeholder: RUSH_BOARD_WORDS.search,
-              }
-            : undefined
-        }
-        action={
-          access.add && moduleOn ? (
-            <NewButton
-              thing={RUSH_BOARD_WORDS.prospect}
-              unmet={hold.hold}
-              onClick={() => setAdding(true)}
-            />
-          ) : undefined
-        }
-        onClose={page.closes ? onClose : undefined}
-      />
-      <PaneBody>
-        {body ??
-          (data ? (
-            <>
-              {/* Closed prospects aren't on the board, so a search that
-                  finds only them finds nobody here. */}
-              {typed && rushOpenProspectCount(data.stages, shown) === 0 ? (
-                <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
-              ) : (
-                <Board
-                  stages={data.stages}
-                  all={candidates}
-                  shown={shown}
-                  canMove={access.move && hold.hold === null}
-                  viewResults={access.viewResults}
-                  staleDays={data.stale_days}
-                  today={today}
-                  onMove={mover.request}
-                  empty={
-                    candidates.length === 0 ? (
-                      <EmptyLine
-                        action={
-                          access.add ? (
-                            <Button
-                              size="small"
-                              unmet={hold.hold}
-                              onClick={() => setAdding(true)}
-                            >
-                              {RUSH_BOARD_WORDS.addOne}
-                            </Button>
-                          ) : undefined
-                        }
-                      >
-                        {RUSH_BOARD_WORDS.none}
-                      </EmptyLine>
-                    ) : undefined
-                  }
-                />
-              )}
-            </>
-          ) : null)}
-      </PaneBody>
+  // The prospect, once the read can say whether the list holds them.
+  const prospect =
+    openId && data && access.view && moduleOn ? (
+      opened ? (
+        <ProspectPane
+          key={opened.id}
+          candidate={opened}
+          stages={data.stages}
+          tags={data.tags}
+          access={access}
+          staleDays={data.stale_days}
+          today={today}
+          onMove={mover.request}
+          onClose={closeProspect}
+          back={single ? { to: term, onBack: closeProspect } : undefined}
+        />
+      ) : (
+        <Pane width={single ? "fill" : "side"}>
+          <PaneHeader
+            title={term}
+            compact
+            back={single ? { to: term, onBack: closeProspect } : undefined}
+            onClose={single ? undefined : closeProspect}
+          />
+          <PaneBody>
+            <EmptyLine>{RUSH_BOARD_WORDS.gone}</EmptyLine>
+          </PaneBody>
+        </Pane>
+      )
+    ) : null;
+
+  const dialogs = (
+    <>
       {access.add ? (
         <AddProspectDialog open={adding} onOpenChange={setAdding} />
       ) : null}
@@ -229,7 +261,138 @@ export function RecruitmentPage() {
         onCancel={mover.cancel}
         onConfirm={mover.confirm}
       />
-    </Pane>
+    </>
+  );
+
+  // A narrow window has room for one column: the prospect takes it.
+  if (single && prospect) {
+    return (
+      <>
+        {prospect}
+        {dialogs}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <Pane width={prospect ? "list" : "fill"}>
+        <PaneHeader
+          title={term}
+          meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}
+          metaLink={
+            data && closed > 0 ? (
+              <LinkButton size="meta" onClick={showClosed}>
+                {RUSH_BOARD_WORDS.closedCount(closed)}
+              </LinkButton>
+            ) : undefined
+          }
+          views={
+            access.view && moduleOn ? (
+              <ViewSwitch
+                label={RUSH_BOARD_WORDS.views}
+                views={VIEWS}
+                value={view}
+                onChange={setView}
+              />
+            ) : undefined
+          }
+          search={
+            working && candidates.length > 0
+              ? {
+                  value: query,
+                  onChange: setQuery,
+                  placeholder: RUSH_BOARD_WORDS.search,
+                }
+              : undefined
+          }
+          filter={
+            working && candidates.length > 0 ? (
+              <FilterButton count={filterCount}>
+                <FilterRowsBody filters={filters} />
+              </FilterButton>
+            ) : undefined
+          }
+          action={
+            access.add && moduleOn ? (
+              <NewButton
+                thing={RUSH_BOARD_WORDS.prospect}
+                unmet={hold.hold}
+                onClick={() => setAdding(true)}
+              />
+            ) : undefined
+          }
+          onClose={page.closes ? onClose : undefined}
+        />
+        <PaneBody>
+          {working ? <ActiveFilterChips filters={filters} /> : null}
+          {body ??
+            (data ? (
+              <>
+                {/* Closed prospects aren't on the board, so a search or a
+                  filter that finds only them finds nobody here. */}
+                {(typed || filterCount > 0) &&
+                (view === "list"
+                  ? shown.length === 0
+                  : rushOpenProspectCount(data.stages, shown) === 0) ? (
+                  <EmptyLine>{RUSH_BOARD_WORDS.noMatch}</EmptyLine>
+                ) : view === "list" ? (
+                  shown.length === 0 ? (
+                    <EmptyLine>{RUSH_BOARD_WORDS.none}</EmptyLine>
+                  ) : (
+                    <ProspectList
+                      stages={data.stages}
+                      tags={data.tags}
+                      candidates={shown}
+                      access={access}
+                      hold={hold.hold}
+                      closed={picks.stage === RUSH_CLOSED_STAGES}
+                      openId={openId}
+                      staleDays={data.stale_days}
+                      today={today}
+                      onOpen={openProspect}
+                      onMove={mover.request}
+                    />
+                  )
+                ) : (
+                  <Board
+                    stages={data.stages}
+                    all={candidates}
+                    shown={shown}
+                    canMove={access.move && writable}
+                    viewResults={access.viewResults}
+                    staleDays={data.stale_days}
+                    today={today}
+                    onOpen={openProspect}
+                    onMove={mover.request}
+                    empty={
+                      candidates.length === 0 ? (
+                        <EmptyLine
+                          action={
+                            access.add ? (
+                              <Button
+                                size="small"
+                                unmet={hold.hold}
+                                onClick={() => setAdding(true)}
+                              >
+                                {RUSH_BOARD_WORDS.addOne}
+                              </Button>
+                            ) : undefined
+                          }
+                        >
+                          {RUSH_BOARD_WORDS.none}
+                        </EmptyLine>
+                      ) : undefined
+                    }
+                  />
+                )}
+              </>
+            ) : null)}
+        </PaneBody>
+      </Pane>
+      {prospect}
+      {dialogs}
+    </>
   );
 }
 
