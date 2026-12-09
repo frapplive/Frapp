@@ -16,6 +16,7 @@ import {
   minutesSummarySections,
   minutesTabSectionLabel,
   minutesTabs,
+  minutesTasksCount,
   minutesTopics,
   minutesActionMeta,
   minutesActionOwner,
@@ -34,6 +35,7 @@ import {
   type MinutesTopic,
   type TranscriptTurn,
   memberLabel,
+  TASK_AUDIENCE_COPY,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
 import type { EventPage } from "./event-page";
@@ -130,6 +132,8 @@ export interface MinutesTasks {
   notTasks: MinutesTaskRow[];
   /** How many rows are the reader's own, for the Filter's Mine. */
   mine: number;
+  /** Every action item, whatever its task (`minutesTasksCount`). */
+  total: number;
 }
 
 export type MinutesTasksFilter = "all" | "mine";
@@ -152,8 +156,15 @@ export interface PostedMinutes {
     tabled: { text: string; from: string }[];
     parts: MinutesPartRow[];
   };
-  /** Every action item and where its task stands (3B3). */
-  tasks: MinutesTasks;
+  /**
+   * Every action item and where its task stands (3B3). `loading` until the
+   * marks are read: before then any item may already be a task, so none is
+   * called "Not a task" (`minutesActionMakeable`'s rule).
+   */
+  tasks:
+    | { status: "loading" }
+    | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
+    | ({ status: "ready" } & MinutesTasks);
 }
 
 export type EventMinutes =
@@ -209,7 +220,8 @@ function postedWhen(postedAt: string, eventStart: string, now: Date): string {
  */
 export function minutesTasksOf(parts: {
   items: readonly MeetingActionItem[];
-  marks: ReadonlyMap<number, MeetingActionItemTask> | undefined;
+  /** Read: an item with none never became a task. */
+  marks: ReadonlyMap<number, MeetingActionItemTask>;
   viewerId: string | null;
   nameOf: (userId: string) => string;
   now: Date;
@@ -219,23 +231,35 @@ export function minutesTasksOf(parts: {
     (row): MinutesTaskRow => {
       const mark = marks?.get(row.index) ?? null;
       const item = row.item;
+      const dueLabel = item.due_date ? meetingDueLabel(item.due_date, now) : null;
       if (!mark) {
-        const owner = minutesActionOwner({
-          ownerId: item.owner_user_id,
-          task: null,
-          group: null,
-          nameOf,
-        });
+        // Not a task (yet): whoever the minutes named, as the item names
+        // them (one member, several, or everyone invited), and its day.
+        const named = item.assignee_ids ?? [];
+        const owner = item.audience
+          ? TASK_AUDIENCE_COPY.everyone
+          : named.length > 0
+            ? TASK_AUDIENCE_COPY.peopleNames(named.map(nameOf))
+            : minutesActionOwner({
+                ownerId: item.owner_user_id,
+                task: null,
+                group: null,
+                nameOf,
+              });
         return {
           index: row.index,
           title: item.text,
-          meta: [owner, MINUTES_PAGE_COPY.tasks.notATask].join(" · "),
+          meta: [
+            minutesActionMeta({ owner, dueLabel, group: null, done: false }),
+            MINUTES_PAGE_COPY.tasks.notATask,
+          ].join(" · "),
           status: null,
-          faces: item.assignee_ids?.length
-            ? [...item.assignee_ids]
-            : item.owner_user_id
-              ? [item.owner_user_id]
-              : [],
+          faces:
+            named.length > 0
+              ? [...named]
+              : item.owner_user_id
+                ? [item.owner_user_id]
+                : [],
           mine: row.mine,
           taskId: null,
         };
@@ -251,7 +275,7 @@ export function minutesTasksOf(parts: {
         title: item.text,
         meta: minutesActionMeta({
           owner,
-          dueLabel: item.due_date ? meetingDueLabel(item.due_date, now) : null,
+          dueLabel,
           group: mark.group,
           done: mark.done,
           overdue: mark.status === "overdue",
@@ -276,6 +300,7 @@ export function minutesTasksOf(parts: {
     done: rows.filter((row) => row.status === "done"),
     notTasks: rows.filter((row) => row.status === null),
     mine: rows.filter((row) => row.mine).length,
+    total: minutesTasksCount({ action_items: items }),
   };
 }
 
@@ -292,6 +317,7 @@ export function filterMinutesTasks(
     done: tasks.done.filter((row) => row.mine),
     notTasks: tasks.notTasks.filter((row) => row.mine),
     mine: tasks.mine,
+    total: tasks.total,
   };
 }
 
@@ -304,17 +330,26 @@ export interface MinutesPerson {
 }
 
 /** The People tab (3B3, #7286; R7Phones 4). */
-export interface MinutesPeople {
-  /** Absent and excused, on the attendance taker's list; excused only, otherwise. */
-  missed: MinutesPerson[];
-  /** Here and Late. */
-  came: MinutesPerson[];
-  /**
-   * For whoever takes attendance: "9 of 11 came" and Edit attendance, at the
-   * tab's foot. `null` for everyone else.
-   */
-  edit: { came: string | null; action: string } | null;
-}
+export type MinutesPeople =
+  | {
+      /**
+       * The attendance taker's roster is still on its way, or failed: the
+       * tab draws the page's own People list, its skeleton and its retry.
+       */
+      status: "waiting";
+    }
+  | {
+      status: "ready";
+      /** Absent and excused, on the attendance taker's list; excused only, otherwise. */
+      missed: MinutesPerson[];
+      /** Here and Late. */
+      came: MinutesPerson[];
+      /**
+       * For whoever takes attendance: "9 of 11 came" and Edit attendance, at
+       * the tab's foot. `null` for everyone else.
+       */
+      edit: { came: string | null; action: string } | null;
+    };
 
 type ReadyEventPage = Extract<EventPage, { status: "ready" }>;
 
@@ -323,20 +358,22 @@ type ReadyEventPage = Extract<EventPage, { status: "ready" }>;
  * attendance (so Edit attendance changes what the tab shows), and for every
  * other reader the minutes' own check-ins (`MeetingDto.attendees`, the
  * event's check-ins as the server reads them), which name who came and who
- * was excused but not who stayed away.
+ * was excused but not who stayed away. `null` when there is no People tab:
+ * a chapter whose minutes template leaves Attendees out gets `attendees:
+ * null`, having chosen not to show readers who came, and the page keeps its
+ * own Who's coming.
  */
 export function minutesPeopleOf(parts: {
   page: ReadyEventPage;
   attendees: MeetingMinutes["attendees"];
   nameOf: (userId: string) => string;
   avatarOf: (userId: string) => string | null;
-}): MinutesPeople {
+}): MinutesPeople | null {
   const { page, attendees, nameOf, avatarOf } = parts;
-  const edit =
-    page.attendanceAction && page.phase === "past"
-      ? { came: page.cameLine, action: page.attendanceAction }
-      : null;
-  if (page.people?.kind === "roster") {
+  // `attendanceAction` is the roster's own gate: whoever takes attendance,
+  // once check-in has opened.
+  if (page.attendanceAction) {
+    if (page.people?.kind !== "roster") return { status: "waiting" };
     const people = page.people.rows.map(
       (row): MinutesPerson => ({
         userId: row.userId,
@@ -352,15 +389,20 @@ export function minutesPeopleOf(parts: {
       }),
     );
     return {
+      status: "ready",
       missed: people.filter(
         (person) => person.status === "absent" || person.status === "excused",
       ),
       came: people.filter(
         (person) => person.status === "here" || person.status === "late",
       ),
-      edit,
+      edit:
+        page.phase === "past"
+          ? { came: page.cameLine, action: page.attendanceAction }
+          : null,
     };
   }
+  if (!attendees) return null;
   const person = (
     userId: string,
     status: MinutesPerson["status"],
@@ -371,18 +413,20 @@ export function minutesPeopleOf(parts: {
     status,
   });
   return {
-    missed: (attendees?.excused ?? []).map((id) => person(id, "excused")),
+    status: "ready",
+    missed: attendees.excused.map((id) => person(id, "excused")),
     came: [
-      ...(attendees?.present ?? []).map((id) => person(id, "here")),
-      ...(attendees?.late ?? []).map((id) => person(id, "late")),
+      ...attendees.present.map((id) => person(id, "here")),
+      ...attendees.late.map((id) => person(id, "late")),
     ].sort((a, b) => a.name.localeCompare(b.name)),
-    edit,
+    edit: null,
   };
 }
 
 /**
  * The People tab for an event page and its posted minutes; `null` with no
- * posted minutes, or before the page is read.
+ * posted minutes, before the page is read, or when the chapter shows readers
+ * no attendance (the tab is left out and the page keeps its own People).
  */
 export function useMinutesPeople(
   page: EventPage,
@@ -436,6 +480,12 @@ export function useEventMinutes(
     enabled:
       withSummary && !!posted && posted.content.action_items.length > 0,
   });
+  const {
+    isError: marksFailed,
+    error: marksError,
+    isFetching: marksFetching,
+    refetch: refetchMarks,
+  } = marks;
   const dates =
     withSummary && posted ? posted.content.dates : NO_DATES;
   const { tracking } = useComingUpTracking(dates);
@@ -526,15 +576,39 @@ export function useEventMinutes(
           : [],
         parts,
       },
-      tasks: minutesTasksOf({
-        items: content.action_items,
-        marks: marks.data ? byIndex : undefined,
-        viewerId,
-        nameOf: (userId) => memberLabel(nameFor(userId), userId),
-        now,
-      }),
+      tasks:
+        marks.data || content.action_items.length === 0
+          ? {
+              status: "ready",
+              ...minutesTasksOf({
+                items: content.action_items,
+                marks: byIndex,
+                viewerId,
+                nameOf: (userId) => memberLabel(nameFor(userId), userId),
+                now,
+              }),
+            }
+          : marksFailed
+            ? {
+                status: "error",
+                error: marksError,
+                retrying: marksFetching,
+                retry: () => void refetchMarks(),
+              }
+            : { status: "loading" },
     };
-  }, [posted, marks.data, viewerId, tracking, nameFor, nowMs]);
+  }, [
+    posted,
+    marks.data,
+    marksFailed,
+    marksError,
+    marksFetching,
+    refetchMarks,
+    viewerId,
+    tracking,
+    nameFor,
+    nowMs,
+  ]);
 
   // Off, or the chapter not read yet: the page goes on with no minutes.
   if (!on) return { status: "none" };

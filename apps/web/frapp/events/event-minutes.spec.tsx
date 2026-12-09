@@ -194,6 +194,8 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       ],
     },
     tasks: {
+      status: "ready",
+      total: 7,
       open: [
         task(3, "Send the budget", "overdue", "Cy · Overdue", true),
         task(4, "Book the hall", "todo", "Ben · Due Friday, December 11"),
@@ -213,7 +215,7 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
 beforeEach(() => {
   state.page = page;
   state.minutes = { status: "none" };
-  state.people = null;
+  state.people = { status: "ready", missed: [], came: [], edit: null };
   state.part = { status: "loading" };
   state.params = new URLSearchParams("event=e1");
   for (const fn of [
@@ -478,6 +480,7 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
       cameLine: "2 of 4 came",
     };
     state.people = {
+      status: "ready",
       missed: [
         { userId: "u3", name: "Sam Whitlock", avatarUrl: null, status: "excused" },
         { userId: "u4", name: "Ben Carver", avatarUrl: null, status: "absent" },
@@ -496,8 +499,69 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByRole("button", { name: "Excused" })).toBeTruthy();
     // The past card and the page's own People moved into the tab.
     expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
-    expect(screen.queryByText("People")).not.toBeNull();
+    expect(screen.queryByText("Who's coming")).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "Edit attendance" }));
     expect(state.push).toHaveBeenCalledWith({ attend: "1" });
+  });
+
+  it("says nothing about tasks until their marks are read", () => {
+    state.minutes = posted({ tasks: { status: "loading" } });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByLabelText("Loading the tasks")).toBeTruthy();
+    expect(screen.queryByText(/Not a task/)).toBeNull();
+  });
+
+  it("says the tasks couldn't load, with a retry", async () => {
+    const retry = vi.fn();
+    state.minutes = posted({
+      tasks: { status: "error", error: undefined, retrying: false, retry },
+    });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Couldn't load these tasks")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(retry).toHaveBeenCalled();
+  });
+
+  it("cuts People at eight, then Show all", async () => {
+    state.minutes = posted();
+    state.people = {
+      status: "ready",
+      missed: [],
+      came: Array.from({ length: 10 }, (_, n) => ({
+        userId: `u${n}`,
+        name: `Member ${n}`,
+        avatarUrl: null,
+        status: "here",
+      })),
+      edit: null,
+    };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Member 7")).toBeTruthy();
+    expect(screen.queryByText("Member 8")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 10" }));
+    expect(screen.getByText("Member 9")).toBeTruthy();
+  });
+
+  it("shows the page's own list in People while the taker's roster is on its way", () => {
+    state.minutes = posted();
+    state.page = { ...page, attendanceAction: "Edit attendance", people: null };
+    state.people = { status: "waiting" };
+    state.params = new URLSearchParams("event=e1&tab=people");
+    render(<EventPage eventId="e1" />);
+    // EventPeople's skeleton, in the tab; the past card keeps Edit attendance.
+    expect(screen.getByLabelText("Who's coming")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
+  });
+
+  it("has no People tab where the chapter shows readers no attendance", () => {
+    state.minutes = posted();
+    state.people = null;
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("tab", { name: "People" })).toBeNull();
+    // The page keeps its own list.
+    expect(screen.getByText("Who's coming")).toBeTruthy();
   });
 });

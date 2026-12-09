@@ -8,7 +8,6 @@ import {
   type MinutesDecisionRow,
   type MinutesPartRow,
   type MinutesPeople,
-  type MinutesPerson,
   type MinutesTaskRow,
   type MinutesTasksFilter,
   type MinutesYoursRow,
@@ -31,12 +30,17 @@ import { asRoute } from "@/lib/href";
 import { eventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { TaskCircle } from "../ui/day-list";
-import { Face } from "../ui/face";
+import { Face, FaceStack } from "../ui/face";
 import { FilterButton } from "../ui/filter-button";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
-import { EmptyLine } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonRow,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
 
@@ -56,13 +60,16 @@ import { Symbol } from "../ui/symbol";
 export function MinutesTabs({
   minutes,
   people,
+  peopleWaiting,
   tab,
   onTab,
   onOpenPart,
 }: {
   minutes: PostedMinutes;
-  /** `null` while the event's people are still on their way. */
+  /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
+  /** What People draws while the taker's roster is on its way, or failed. */
+  peopleWaiting: ReactNode;
   tab: MinutesTab;
   onTab: (tab: MinutesTab) => void;
   onOpenPart: (part: MinutesPart) => void;
@@ -71,20 +78,30 @@ export function MinutesTabs({
     summary: <MinutesSummary summary={minutes.summary} />,
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
     tasks: <MinutesTasksTab tasks={minutes.tasks} />,
-    people: people ? <MinutesPeopleTab people={people} /> : null,
+    people: people ? (
+      <MinutesPeopleTab people={people} waiting={peopleWaiting} />
+    ) : null,
   } satisfies Record<MinutesTab, ReactNode>;
   return (
     <Tabs<MinutesTab>
       label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
       value={tab}
       onChange={onTab}
-      tabs={minutes.tabs.map((value) => ({
+      tabs={minutesTabsShown(minutes.tabs, people).map((value) => ({
         value,
         label: MINUTES_TAB_COPY.tabs[value],
         content: <View style={styles.tab}>{content[value]}</View>,
       }))}
     />
   );
+}
+
+/** The tabs drawn: People only where the chapter shows readers attendance. */
+export function minutesTabsShown(
+  tabs: readonly MinutesTab[],
+  people: MinutesPeople | null,
+): readonly MinutesTab[] {
+  return people ? tabs : tabs.filter((tab) => tab !== "people");
 }
 
 /** Summary (R7Phones 2): yours, In short, Coming up. */
@@ -354,27 +371,67 @@ function DecisionRow({
  * Tasks (R7Phones 4, R3EventPast): Open with how many are overdue, Done,
  * then what never became a task. Whose tasks is the Filter button's (Paul,
  * 2026-11-24 and 12-01: no switcher over a list); while Mine is on, a line
- * over the list says so with its Show all. As web's `MinutesTasksTab`.
+ * over the list says so with its Show all. Until the marks are read none of
+ * it shows: any item may already be a task. As web's `MinutesTasksTab`.
  */
 function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
   const [filter, setFilter] = useState<MinutesTasksFilter>("all");
-  const shown = filterMinutesTasks(tasks, filter);
   const copy = MINUTES_PAGE_COPY.tasks;
-  const total = tasks.open.length + tasks.done.length + tasks.notTasks.length;
+  if (tasks.status === "loading") {
+    return (
+      <Skeleton label={copy.loading}>
+        <SkeletonRow />
+        <SkeletonRow />
+      </Skeleton>
+    );
+  }
+  if (tasks.status === "error") {
+    return (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={copy.cantLoad}
+          error={tasks.error}
+          retrying={tasks.retrying}
+          onRetry={tasks.retry}
+        />
+      </View>
+    );
+  }
+  const shown = filterMinutesTasks(tasks, filter);
   const filterButton =
     tasks.mine > 0 ? (
       <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
         <Choice<MinutesTasksFilter>
           label={copy.whose}
           options={[
-            { value: "all", label: copy.everyones, count: total },
+            { value: "all", label: copy.everyones, count: tasks.total },
             { value: "mine", label: copy.mine, count: tasks.mine },
           ]}
           value={filter}
           onChange={setFilter}
         />
       </FilterButton>
-    ) : null;
+    ) : undefined;
+  const sections = [
+    {
+      key: "open",
+      title: copy.open,
+      count:
+        shown.overdue > 0
+          ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
+          : shown.open.length,
+      rows: shown.open,
+      // Open always heads the list while there is a Filter to hold.
+      action: filterButton,
+    },
+    { key: "done", title: copy.done, count: shown.done.length, rows: shown.done },
+    {
+      key: "not-tasks",
+      title: copy.notTasks,
+      count: shown.notTasks.length,
+      rows: shown.notTasks,
+    },
+  ];
   return (
     <>
       {filter === "mine" ? (
@@ -382,67 +439,55 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
           <Text style={styles.filterWords}>{copy.mineOnly}</Text>
           <LinkButton
             size="meta"
-            label={MINUTES_PAGE_COPY.showAll(total)}
+            label={MINUTES_PAGE_COPY.showAll(tasks.total)}
             onPress={() => setFilter("all")}
           />
         </View>
       ) : null}
-      {total === 0 ? <EmptyLine line={copy.none} /> : null}
-      {/* Open always heads the list while there is a Filter to hold. */}
-      {shown.open.length > 0 || (total > 0 && filterButton) ? (
-        <TasksSection
-          title={copy.open}
-          count={
-            shown.overdue > 0
-              ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
-              : shown.open.length
-          }
-          rows={shown.open}
-          action={filterButton}
-        />
-      ) : null}
-      {shown.done.length > 0 ? (
-        <TasksSection
-          title={copy.done}
-          count={shown.done.length}
-          rows={shown.done}
-        />
-      ) : null}
-      {shown.notTasks.length > 0 ? (
-        <TasksSection
-          title={copy.notTasks}
-          count={shown.notTasks.length}
-          rows={shown.notTasks}
-        />
-      ) : null}
+      {tasks.total === 0 ? <EmptyLine line={copy.none} /> : null}
+      {sections.map((section) =>
+        section.rows.length > 0 || section.action ? (
+          <CutSection
+            key={`${section.key}-${filter}`}
+            title={section.title}
+            count={section.count}
+            action={section.action}
+            rows={section.rows}
+            shown={MINUTES_TASKS_SHOWN}
+            render={(row) => <TaskRow key={row.index} row={row} />}
+          />
+        ) : null,
+      )}
     </>
   );
 }
 
-function TasksSection({
+/**
+ * A section of rows that shows its first few, then Show all (the minutes'
+ * preview rule, `minutesPreviewCuts`): Tasks' and People's sections.
+ */
+function CutSection<T>({
   title,
   count,
-  rows,
   action,
+  rows,
+  shown,
+  render,
 }: {
   title: string;
   count: string | number;
-  rows: MinutesTaskRow[];
   action?: ReactNode;
+  rows: readonly T[];
+  shown: number;
+  render: (row: T) => ReactNode;
 }) {
   const [all, setAll] = useState(false);
-  const cuts = minutesPreviewCuts(rows.length, MINUTES_TASKS_SHOWN);
-  const visible = all || !cuts ? rows : rows.slice(0, MINUTES_TASKS_SHOWN);
+  const cuts = minutesPreviewCuts(rows.length, shown);
+  const visible = all || !cuts ? rows : rows.slice(0, shown);
   return (
     <View>
-      <SectionHeader title={title} count={count} action={action ?? undefined} />
-      {rows.length > 0 ? (
-        <Group>
-          {visible.map((row) => (
-            <TaskRow key={row.index} row={row} />
-          ))}
-        </Group>
-      ) : null}
+      <SectionHeader title={title} count={count} action={action} />
+      {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
           <LinkButton
@@ -477,10 +522,7 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
       size="base"
       lead={
         row.status ? (
-          <StatusSymbol
-            status={MINUTES_YOURS_STATUS[row.status].status}
-            word={MINUTES_PAGE_COPY.tasks.status[row.status]}
-          />
+          <StatusSymbol {...MINUTES_YOURS_STATUS[row.status]} />
         ) : (
           <TaskCircle overdue={false} />
         )
@@ -490,18 +532,17 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
       onOpen={taskId ? () => router.push(asRoute(taskPath(taskId))) : undefined}
       trailing={
         row.faces.length > 0 ? (
-          <View style={styles.stack}>
-            {row.faces.slice(0, FACES_SHOWN).map((userId, index) => (
-              <View key={userId} style={index > 0 && styles.stacked}>
-                <Face
-                  size="small"
-                  name={nameFor(userId) ?? null}
-                  src={avatarFor(userId)}
-                  tint={avatarTintFor(userId)}
-                />
-              </View>
+          <FaceStack>
+            {row.faces.slice(0, FACES_SHOWN).map((userId) => (
+              <Face
+                key={userId}
+                size="small"
+                name={nameFor(userId) ?? null}
+                src={avatarFor(userId)}
+                tint={avatarTintFor(userId)}
+              />
             ))}
-          </View>
+          </FaceStack>
         ) : undefined
       }
     />
@@ -510,73 +551,58 @@ function TaskRow({ row }: { row: MinutesTaskRow }) {
 
 /**
  * People (R7Phones 4): Didn't come, then Came, each symbol the way they were
- * marked; eight show, then Show all.
+ * marked; eight show, then Show all. While the taker's roster is on its way,
+ * or failed, the screen's own People list stands in, with its skeleton and
+ * its retry.
  */
-function MinutesPeopleTab({ people }: { people: MinutesPeople }) {
+function MinutesPeopleTab({
+  people,
+  waiting,
+}: {
+  people: MinutesPeople;
+  waiting: ReactNode;
+}) {
+  const { avatarTintFor } = useMemberDisplayNames();
+  if (people.status === "waiting") return <>{waiting}</>;
   const copy = MINUTES_PAGE_COPY.people;
+  const sections = [
+    { key: "missed", title: copy.didntCome, rows: people.missed },
+    { key: "came", title: copy.came, rows: people.came },
+  ];
   return (
     <>
       {people.missed.length + people.came.length === 0 ? (
         <EmptyLine line={copy.nobody} />
       ) : null}
-      {people.missed.length > 0 ? (
-        <PeopleSection title={copy.didntCome} people={people.missed} />
-      ) : null}
-      {people.came.length > 0 ? (
-        <PeopleSection title={copy.came} people={people.came} />
-      ) : null}
-    </>
-  );
-}
-
-function PeopleSection({
-  title,
-  people,
-}: {
-  title: string;
-  people: MinutesPerson[];
-}) {
-  const { avatarTintFor } = useMemberDisplayNames();
-  const [all, setAll] = useState(false);
-  const cuts = minutesPreviewCuts(people.length, MINUTES_PEOPLE_SHOWN);
-  const visible =
-    all || !cuts ? people : people.slice(0, MINUTES_PEOPLE_SHOWN);
-  return (
-    <View>
-      <SectionHeader title={title} count={people.length} />
-      <Group>
-        {visible.map((person) => {
-          const { status, word } = MINUTES_PERSON_STATUS[person.status];
-          return (
-            <Row
-              key={person.userId}
-              size="base"
-              lead={
-                <Face
-                  name={person.name}
-                  src={person.avatarUrl}
-                  tint={avatarTintFor(person.userId)}
-                />
-              }
-              title={person.name}
-              trailing={<StatusSymbol status={status} word={word} />}
-            />
-          );
-        })}
-      </Group>
-      {cuts ? (
-        <View style={styles.more}>
-          <LinkButton
-            label={
-              all
-                ? MINUTES_PAGE_COPY.showFewer
-                : MINUTES_PAGE_COPY.showAll(people.length)
-            }
-            onPress={() => setAll(!all)}
+      {sections.map((section) =>
+        section.rows.length > 0 ? (
+          <CutSection
+            key={section.key}
+            title={section.title}
+            count={section.rows.length}
+            rows={section.rows}
+            shown={MINUTES_PEOPLE_SHOWN}
+            render={(person) => (
+              <Row
+                key={person.userId}
+                size="base"
+                lead={
+                  <Face
+                    name={person.name}
+                    src={person.avatarUrl}
+                    tint={avatarTintFor(person.userId)}
+                  />
+                }
+                title={person.name}
+                trailing={
+                  <StatusSymbol {...MINUTES_PERSON_STATUS[person.status]} />
+                }
+              />
+            )}
           />
-        </View>
-      ) : null}
-    </View>
+        ) : null,
+      )}
+    </>
   );
 }
 
@@ -614,8 +640,7 @@ const styles = StyleSheet.create({
   decisionTitle: { ...text("body", "semibold"), color: color.text },
   decisionVote: { ...text("meta"), color: color.textMuted },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
-  stack: { flexDirection: "row" },
-  stacked: { marginLeft: -space[1.5] },
+  inset: { paddingHorizontal: size.screenInset },
   filterLine: {
     flexDirection: "row",
     alignItems: "center",

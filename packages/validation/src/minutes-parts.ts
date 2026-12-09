@@ -64,12 +64,8 @@ export const MINUTES_PAGE_COPY = {
     mineOnly: "Only yours",
     /** Minutes with no action items. */
     none: "These minutes have no action items.",
-    /** What a status symbol says on a task row. */
-    status: {
-      done: "Done",
-      todo: "Not done yet",
-      overdue: "Overdue",
-    },
+    loading: "Loading the tasks",
+    cantLoad: "Couldn't load these tasks",
   },
   /** The People tab (3B3, #7286; R7Phones 4): who came, and who didn't. */
   people: {

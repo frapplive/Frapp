@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type {
   EventMinutes as EventMinutesData,
@@ -13,7 +13,7 @@ import {
 import { size } from "../theme";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet } from "./minutes-not-yet";
-import { MinutesTabs } from "./minutes-tabs";
+import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
 
 /**
  * The minutes' place on an event's screen, web's `EventMinutes`
@@ -32,10 +32,13 @@ export function EventMinutes({
   minutes,
   event,
   people,
+  peopleWaiting,
   onOpenPart,
   onUnsavedNotes,
 }: {
   minutes: EventMinutesData;
+  /** What People draws while the taker's roster is on its way, or failed. */
+  peopleWaiting: ReactNode;
   /** The People tab's (`useMinutesPeople`), once the minutes are posted. */
   people: MinutesPeople | null;
   /** The event, for the start card's minutes and their day. */
@@ -66,12 +69,16 @@ export function EventMinutes({
       />
     );
   }
-  const tab = minutesTabFromAddress(picked, minutes.tabs);
+  const tab = minutesTabFromAddress(
+    picked,
+    minutesTabsShown(minutes.tabs, people),
+  );
   if (!tab) return null;
   return (
     <MinutesTabs
       minutes={minutes}
       people={people}
+      peopleWaiting={peopleWaiting}
       tab={tab}
       onTab={setPicked}
       onOpenPart={onOpenPart}

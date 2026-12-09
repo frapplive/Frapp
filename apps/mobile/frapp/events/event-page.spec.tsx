@@ -187,6 +187,8 @@ function posted(overrides: Partial<Posted>): Posted {
       ],
     },
     tasks: {
+      status: "ready",
+      total: 7,
       open: [
         task(3, "Send the budget", "overdue", "Cy · Overdue", true, "t3"),
         task(4, "Book the hall", "todo", "Ben · Due Friday, December 11"),
@@ -233,7 +235,7 @@ describe("an event's screen on the phone", () => {
     vi.clearAllMocks();
     state.page = { status: "loading" };
     state.minutes = { status: "none" };
-    state.people = null;
+    state.people = { status: "ready", missed: [], came: [], edit: null };
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -587,6 +589,7 @@ describe("an event's screen on the phone", () => {
     });
     state.minutes = posted({});
     state.people = {
+      status: "ready",
       missed: [
         { userId: "c", name: "Name c", avatarUrl: null, status: "excused" },
       ],
@@ -605,5 +608,31 @@ describe("an event's screen on the phone", () => {
       lines.indexOf(MINUTES_PAGE_COPY.people.came),
     );
     expect(lines).toContain("Name b");
+  });
+
+  it("shows nothing about tasks until their marks are read (3B3)", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({ tasks: { status: "loading" } });
+    await draw();
+    await pickTab("Tasks");
+    expect(screenText(tree!)).not.toContain("Not a task");
+  });
+
+  it("keeps the screen's own list, and no People tab, where attendance is hidden (3B3)", async () => {
+    state.page = ready({
+      phase: "past",
+      people: { kind: "invitees", rows: [person("a")], count: "1 people" },
+    });
+    state.minutes = posted({});
+    state.people = null;
+    await draw();
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "tab" &&
+          String(node.props.accessibilityLabel ?? "").startsWith("People"),
+      ),
+    ).toHaveLength(0);
+    expect(screenText(tree!)).toContain("1 people");
   });
 });

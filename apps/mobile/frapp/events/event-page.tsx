@@ -227,6 +227,7 @@ function EventScreenBody({
               start: page.event.start_time,
             }}
             people={minutesPeople}
+            peopleWaiting={<EventPeople page={page} />}
             onOpenPart={onOpenPart}
             onUnsavedNotes={onUnsavedNotes}
           />
@@ -240,8 +241,11 @@ function EventScreenBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          {/* Posted minutes hold who came in their People tab (3B3). */}
-          {minutes.status === "posted" ? null : <EventPeople page={page} />}
+          {/* Posted minutes hold who came in their People tab (3B3); a
+              chapter that shows readers no attendance has none. */}
+          {minutes.status === "posted" && minutesPeople !== null ? null : (
+            <EventPeople page={page} />
+          )}
         </>
       );
   }

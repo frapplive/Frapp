@@ -98,9 +98,59 @@ describe("minutesTasksOf", () => {
     expect(group.open[0]!.meta).toBe("Everyone · 1 of 4 done");
   });
 
-  it("calls every item no task before the marks are read", () => {
-    const unread = minutesTasksOf({ items, marks: undefined, viewerId: ME, nameOf, now });
-    expect(unread.notTasks).toHaveLength(4);
+  it("names whoever an item that isn't a task names, and its day", () => {
+    const loose = minutesTasksOf({
+      items: [
+        item("Book the band", { assignee_ids: [YOU, THEM], due_date: "2026-12-12" }),
+        item("Bring a chair", { audience: "invited" }),
+      ],
+      marks: new Map(),
+      viewerId: YOU,
+      nameOf,
+      now,
+    });
+    expect(loose.notTasks[0]!.meta).toMatch(/^Ben and Cy · Due .* · Not a task$/);
+    expect(loose.notTasks[0]!.faces).toEqual([YOU, THEM]);
+    expect(loose.notTasks[1]!.meta).toBe("Everyone · Not a task");
+    expect(loose.total).toBe(2);
+  });
+});
+
+describe("minutesTasksOf's order and faces", () => {
+  it("puts overdue first even when its day is later, and draws the task's people", () => {
+    const tasks = minutesTasksOf({
+      items: [
+        item("Early to-do", { owner_user_id: ME, due_date: "2026-12-10" }),
+        item("Late overdue", { owner_user_id: ME, due_date: "2026-12-20" }),
+      ],
+      marks: new Map([
+        [0, mark(0, "todo", { assignee_ids: [ME] })],
+        // Reassigned since the minutes: the faces are the task's, not the owner's.
+        [1, mark(1, "overdue", { assignee_ids: [YOU, THEM] })],
+      ]),
+      viewerId: null,
+      nameOf,
+      now,
+    });
+    expect(tasks.open.map((row) => row.title)).toEqual(["Late overdue", "Early to-do"]);
+    expect(tasks.open[0]!.faces).toEqual([YOU, THEM]);
+  });
+});
+
+describe("filterMinutesTasks' recount", () => {
+  it("counts only the reader's own overdue under Mine", () => {
+    const tasks = minutesTasksOf({
+      items: [item("Theirs late"), item("Mine on time", { owner_user_id: ME })],
+      marks: new Map([
+        [0, mark(0, "overdue", { assignee_ids: [YOU] })],
+        [1, mark(1, "todo", { assignee_ids: [ME] })],
+      ]),
+      viewerId: ME,
+      nameOf,
+      now,
+    });
+    expect(tasks.overdue).toBe(1);
+    expect(filterMinutesTasks(tasks, "mine").overdue).toBe(0);
   });
 });
 
@@ -179,6 +229,7 @@ describe("minutesPeopleOf", () => {
       nameOf,
       avatarOf: () => null,
     });
+    if (people?.status !== "ready") throw new Error("not ready");
     expect(people.came.map((p) => [p.name, p.status])).toEqual([
       ["Ada", "here"],
       ["Ben", "late"],
@@ -199,6 +250,7 @@ describe("minutesPeopleOf", () => {
       nameOf,
       avatarOf: () => null,
     });
+    if (people?.status !== "ready") throw new Error("not ready");
     expect(people.came.map((p) => [p.name, p.status])).toEqual([
       ["Ada", "late"],
       ["Ben", "here"],
@@ -207,5 +259,27 @@ describe("minutesPeopleOf", () => {
       ["Cy", "excused"],
     ]);
     expect(people.edit).toBeNull();
+  });
+
+  it("waits for the taker's roster rather than show the check-ins", () => {
+    expect(
+      minutesPeopleOf({
+        page: page({ attendanceAction: "Edit attendance", people: null }),
+        attendees: { present: [ME], late: [], excused: [] },
+        nameOf,
+        avatarOf: () => null,
+      }),
+    ).toEqual({ status: "waiting" });
+  });
+
+  it("has no People tab where the chapter shows readers no attendance", () => {
+    expect(
+      minutesPeopleOf({
+        page: page({}),
+        attendees: null,
+        nameOf,
+        avatarOf: () => null,
+      }),
+    ).toBeNull();
   });
 });

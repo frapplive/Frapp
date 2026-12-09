@@ -188,8 +188,10 @@ function EventPageBody({
       );
     default: {
       // Posted minutes hold who came in their People tab, Edit attendance
-      // with it, so the page doesn't say it twice (3B3).
-      const posted = minutes.status === "posted";
+      // with it, so the page doesn't say it twice (3B3). A chapter that
+      // shows readers no attendance has no People tab, and keeps the page's.
+      const peopleInTab = minutes.status === "posted" && minutesPeople !== null;
+      const editInTab = peopleInTab && minutesPeople?.status === "ready";
       return (
         <>
           <EventHead
@@ -202,7 +204,7 @@ function EventPageBody({
               action={page.attendanceAction}
               onAttend={onAttend}
             />
-          ) : page.phase === "past" && page.attendanceAction && !posted ? (
+          ) : page.phase === "past" && page.attendanceAction && !editInTab ? (
             <PastCard
               came={page.cameLine}
               action={page.attendanceAction}
@@ -217,6 +219,7 @@ function EventPageBody({
               start: page.event.start_time,
             }}
             people={minutesPeople}
+            peopleWaiting={<EventPeople page={page} />}
             onAttend={onAttend}
           />
           {/* Keyed by meeting: a half-typed item, or a change still waiting
@@ -230,7 +233,7 @@ function EventPageBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          {posted ? null : <EventPeople page={page} />}
+          {peopleInTab ? null : <EventPeople page={page} />}
         </>
       );
     }
