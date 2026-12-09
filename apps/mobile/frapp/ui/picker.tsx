@@ -5,7 +5,7 @@ import { nothingMatchesLine } from "@repo/validation";
 import { selectionHaptic } from "@/lib/haptics";
 import { color, opacity, radius, scrollbar, size, space, text } from "../theme";
 import type { ControlSize } from "./control-size";
-import { SearchField } from "./field";
+import { SearchField, useFieldControl } from "./field";
 import { Sheet } from "./sheet";
 import { EmptyLine } from "./states";
 import { Symbol } from "./symbol";
@@ -25,7 +25,7 @@ type PickerPillProps = {
   shown: string | null;
   /** What the dashed pill says while nothing is picked: "Add a time". */
   placeholder?: string;
-  /** What is being picked, for a screen reader: "Sort by". */
+  /** What is being picked, for a screen reader: "Sort by". Inside a `Field`, its label. */
   label?: string;
   /** `small` is 32 tall, `chip` 26. Either way the touch area is 44. */
   size?: PickerSize;
@@ -42,6 +42,11 @@ type PickerPillProps = {
  * nothing is picked it is the same pill, dashed, with its placeholder in
  * muted words and the chevron kept (the boards' `.chip.pk` and
  * `.chip.pk.mty`; R9bPhones' status, "Online"), as on web (#6681).
+ *
+ * Inside a `Field` it takes the field's label and its error, as a text
+ * field does (`useControl` in `./field`): a screen reader hears "Ends,
+ * Friday, December 11, Pick a date after the start", and the edge takes the
+ * error's colour.
  */
 export function PickerPill({
   shown,
@@ -53,12 +58,15 @@ export function PickerPill({
   disabled = false,
   onPress,
 }: PickerPillProps) {
+  const field = useFieldControl();
   const empty = shown === null;
   const words = shown ?? placeholder ?? "";
+  const name = label ?? field?.label;
+  const spoken = name ? `${name}, ${words}` : words;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label ? `${label}, ${words}` : words}
+      accessibilityLabel={field?.error ? `${spoken}, ${field.error}` : spoken}
       accessibilityState={{ expanded: held, disabled }}
       disabled={disabled}
       hitSlop={PILL_REACH[step]}
@@ -67,6 +75,7 @@ export function PickerPill({
         styles.pill,
         step === "chip" && styles.pillChip,
         empty && styles.pillEmpty,
+        field?.invalid && styles.pillInvalid,
         (pressed || held) && styles.pillHeld,
         disabled && styles.disabled,
       ]}
@@ -274,6 +283,8 @@ const styles = StyleSheet.create({
     borderColor: color.fieldEdge,
     backgroundColor: color.fillField,
   },
+  // The softer edge, as a text field's (#6681): the line under it carries the alarm.
+  pillInvalid: { borderColor: color.badEdge },
   pillChip: {
     height: size.chip,
     paddingLeft: space[2.5],

@@ -141,7 +141,7 @@ describe("Appearance", () => {
   it("draws one check, on the member's pick", () => {
     state.shape = "balanced";
     const { container } = render(<AppearanceSettings />);
-    const checks = container.querySelectorAll("[data-picked]");
+    const checks = container.querySelectorAll("[data-checked]");
     expect(checks).toHaveLength(1);
     expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
       "Balanced",

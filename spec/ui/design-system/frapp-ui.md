@@ -282,6 +282,14 @@ Two to four short choices that stay visible in a form or a row (attendance: Here
 Every choice is named, so no control's result is a guess (principle 17).
 It never changes a page's view.
 
+### RadioGroup
+
+`RadioGroup` and `RadioRow`: one of a few, each with a line under it, as rows in one `Group` (Appearance's corners and spacing; "This event" or "All upcoming events") ([#6987](https://github.com/frapplive/Frapp/issues/6987)).
+A row is a lead, a title and one meta line; the picked one sits on the held grey with a check at its trailing edge, and the whole row takes the press.
+- A screen reader hears one named radio group, and each row as a radio, checked or not, with its line; on the phone a press on a row not yet picked gives the selection tick.
+- On web it is one Tab stop: the arrow keys, Home and End move between the rows, and an arrow picks the row it lands on, as a radio group does. Where a pick saves and redraws as it lands (Appearance), the arrows only move and Space or Enter picks (`arrowsPick={false}`).
+- Short answers that fit one line beside each other are a `Choice`; a long list is a `Picker`.
+
 ### Menu
 
 `Menu` and `ContextMenu` draw one list of entries, so a right click on web and a long press on the phone open the same menu as the "..." button (P7.4), a row's second list included.
@@ -331,7 +339,7 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 
 `Field` gives a control its label and its error; `TextField`, `TextArea`, `SearchField`, `DateField` and `TimeField` are the controls.
 - An error shows on leaving the field or on submit, never while typing (P4.5).
-- A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). On the phone only a `TextField` and a `TextArea` say it on landing so far; the date, the time and the search field there don't read their `Field` yet ([#6906](https://github.com/frapplive/Frapp/issues/6906)).
+- A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
 
@@ -451,7 +459,3 @@ The phone has no other menu, and never the system's action sheet.
 ### Symbol
 
 The phone's line symbols, asked for by meaning (`back`, `close`, `done`, `waiting`), never by drawing, so one meaning is one symbol on every screen.
-
-## Not built yet
-
-A radio is drawn on the boards and belongs to the first screen family that needs one. (The checkbox and the switch are built: § Checkbox, § Switch.)

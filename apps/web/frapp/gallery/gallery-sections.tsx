@@ -38,7 +38,7 @@ import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Popover } from "../ui/popover";
-import { Group, Row } from "../ui/row";
+import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { AddLine, Sortable, type SortableRow } from "../ui/sortable";
 import { Choice, Tabs, ViewSwitch } from "../ui/segments";
@@ -551,6 +551,7 @@ function Switches() {
   const [tab, setTab] = useState<"about" | "points" | "hours">("points");
   const [proof, setProof] = useState<"none" | "photo" | "link">("none");
   const [here, setHere] = useState<"here" | "late" | "excused" | null>(null);
+  const [which, setWhich] = useState<"this" | "upcoming">("this");
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       <Samples>
@@ -603,6 +604,16 @@ function Switches() {
           />
         </Sample>
       </Samples>
+      <Sample stack label="Radio rows: one of a few, each with its line; the arrows move and pick">
+        <RadioGroup label="Change which events?" value={which} onChange={setWhich}>
+          <RadioRow value="this" title="This event" meta="Thursday, December 10" />
+          <RadioRow
+            value="upcoming"
+            title="All upcoming events"
+            meta="Events already past stay as they were"
+          />
+        </RadioGroup>
+      </Sample>
       <Sample stack label="Tabs: sections inside one page, across the body">
         <Tabs
           label="Maya Kim"
@@ -1140,7 +1151,7 @@ export const GALLERY_SECTIONS: readonly GallerySection[] = [
   { name: "Row and Group", body: <Rows /> },
   { name: "Section header", body: <SectionHeaders /> },
   { name: "Sortable and Add line", body: <Sortables /> },
-  { name: "View switch, Tabs and Choice", body: <Switches /> },
+  { name: "View switch, Tabs, Choice and radio rows", body: <Switches /> },
   { name: "Menu", body: <Menus /> },
   { name: "Dialog", body: <Dialogs /> },
   { name: "Viewer", body: <Viewers /> },
