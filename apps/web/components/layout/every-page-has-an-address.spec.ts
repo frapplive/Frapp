@@ -109,8 +109,9 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "Stage 3A (#6451) builds them.",
   "/x/documents":
     "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
-    "(#7294). A file, its Who can see, the Minutes filter, a panel and a new " +
-    "upload stay on today's page until the rest of Stage 3C (#6453) builds them.",
+    "(#7294) and a file in its viewer (`document`) since 3C7 (#7299). A " +
+    "file's Who can see, the Minutes filter, a panel and a new upload stay on " +
+    "today's page until the rest of Stage 3C (#6453) builds them.",
   "/x/members":
     "The Directory's placeholder, served at /members. A link to a member or " +
     "a tab stays on today's page until Stage 3D (#6454) builds this one.",

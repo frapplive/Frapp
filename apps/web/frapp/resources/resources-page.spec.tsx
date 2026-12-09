@@ -468,11 +468,11 @@ describe("the one menu (R4Menus)", () => {
     expect(state.replace).toHaveBeenCalledWith("/documents");
   });
 
-  it("opens a file in today's viewer, never as a page of its own", async () => {
+  it("opens a file in the new viewer at its own address (3C7)", async () => {
     state.params = new URLSearchParams("folder=House");
     render(<ResourcesPage />);
     await userEvent.click(screen.getByRole("button", { name: "Rush budget" }));
-    expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8&frapp_new=0");
+    expect(state.push).toHaveBeenCalledWith("/documents?document=doc-8");
   });
 
   it("hands Who can see and Move to today's page, open on the file", async () => {

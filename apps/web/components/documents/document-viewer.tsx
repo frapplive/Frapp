@@ -14,7 +14,6 @@ import {
   uploadedLine,
 } from "@repo/hooks/document-library";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
-import { isViewableImage } from "@repo/chat-core/attachments";
 import { formatDay } from "@repo/formatting";
 import {
   MediaViewer,
@@ -26,32 +25,11 @@ import { useDocumentDownload } from "@/components/documents/use-document-downloa
 import { DriveGlyph } from "@/components/documents/resources-glyphs";
 import type { ChapterDocument } from "@/components/documents/document-types";
 import { destroyPdf, loadPdf, renderPagePreview } from "@/lib/backwork-bulk/pdf";
+import { previewKind, type PreviewKind } from "@/frapp/resources/preview-kind";
 import { cn } from "@/lib/utils";
 
 /** The attribute each row's open control carries, for focus to find it on close. */
 export const OPEN_DOCUMENT_ATTRIBUTE = "data-document-open";
-
-/** How a file is shown: drawn in place, or a card that offers the download. */
-export type PreviewKind = "pdf" | "image" | "none";
-
-/**
- * Photos (chat's raster list: JPEG, PNG, GIF, WebP, BMP) and PDFs preview.
- * Everything else, Office files included, gets the download card: rendering
- * those needs a converter or an outside viewer, a privacy call tracked in
- * #3889. The type is `classifyFile`'s, the same one the File type filter
- * groups by (#3959): the declared type, or the stored extension's when none
- * useful was recorded. Guessing from a name is safe here because neither path
- * loads the file as a page: pdf.js parses bytes, and an `<img>` decodes or
- * fails.
- */
-export function previewKind(doc: Pick<ChapterDocument, "content_type" | "storage_path">): PreviewKind {
-  // By `type`, never `kind`: a declared type the classifier doesn't know is
-  // grouped by its extension, but previews only as what was declared.
-  const file = classifyFile(doc);
-  if (file.type === "application/pdf") return "pdf";
-  if (isViewableImage(file.type)) return "image";
-  return "none";
-}
 
 /** Pages drawn at most; a longer file says so and offers the download. */
 export const MAX_PREVIEW_PAGES = 50;

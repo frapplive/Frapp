@@ -10,7 +10,11 @@ import {
   standingHref,
 } from "@/lib/standing/standing-doors";
 
-/** `/documents?document=<id>` opens that file in the viewer (`documents-page.tsx`). */
+/**
+ * `/documents?document=<id>` opens that file in the viewer: today's
+ * (`documents-page.tsx`), or the new look's (`frapp/resources/resource-file.tsx`)
+ * with the preview switch on.
+ */
 const DOCUMENT_LINK_PARAM = WEB_ADDRESS_PARAMS.documents.document;
 
 /**

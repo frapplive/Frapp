@@ -591,7 +591,7 @@ Known limits until Stage 1:
 - The phone opens on Chat home for a moment before the new Frapp, while it reads the switch.
 - Links and notifications open today's screens wherever the new screen can't yet open what they name. On
   web an address that names a thing (a conversation, an event, a folder, a member, a settings page,
-  or a "new" intent: `/events?edit=...`, `/documents?document=...`, `?new=1`) stays on today's page
+  or a "new" intent: `/events?edit=...`, `/documents?access=...`, `?new=1`) stays on today's page
   even with the switch on (`LEGACY_ADDRESS_PARAMS` in `apps/web/frapp/preview.js`); only the bare
   address opens the new page. A parameter a new page has learned leaves that list
   (`LEARNED_ADDRESS_PARAMS`): `channel`, `thread` and `message` on `/chat` and `/messages` since
@@ -612,8 +612,9 @@ Known limits until Stage 1:
   a feed item and New task (`?posting=`, `?item=`, `?new=1`) stay on Activity; without it, or marked
   for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
   (`movedActivityRedirects`).
-  `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder); a file, its
-  Who can see, the Minutes filter, a panel and a new upload stay on today's page.
+  `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
+  `document` since 3C7 (#7299: the file opens in the new viewer); a file's Who can see, the Minutes
+  filter, a panel and a new upload stay on today's page.
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
   What still stays on today's chat: `/chat?new=1` and the
