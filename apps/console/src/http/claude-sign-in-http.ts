@@ -1,5 +1,5 @@
 /**
- * Step 0 of #7467: the owner signs a Claude account in to the official CLI on
+ * Step 0 of #7467: a person signs a Claude account in to the official CLI on
  * the console's machine, from the console, and checks what that gives: who is
  * signed in, whether the token renews without spending usage, and the usage
  * meter (src/claude-cli.ts). Each person signs in their own accounts, the
@@ -102,7 +102,7 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
         } else if (step === "finish") {
           await host.cli.finish(account, form.get("code") ?? "");
           // Recorded once the CLI has the sign-in, whatever the check after it finds.
-          await audit(host.db, "claude_signed_in", { githubId: session.githubId, login: session.login }, { account: account.label });
+          await audit(host.db, "claude_signed_in", { githubId: session.githubId, login: session.login }, { account: account.label, accountGithubId: account.githubId });
           shown.set(key(account), { check: await host.cli.check(account), at });
         } else if (step === "check") {
           shown.set(key(account), { check: await host.cli.check(account), at });

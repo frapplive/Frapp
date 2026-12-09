@@ -162,5 +162,7 @@ describe("the Claude sign-in page (#7467 step 0)", () => {
     expect(pressed.status).toBe(303);
     expect(pressed.headers.get("location")).toBe(CLAUDE_SIGN_IN_PATH);
     expect(await (await other.get(CLAUDE_SIGN_IN_PATH)).text()).not.toContain("Admin");
+    // The press never reached the CLI: had it, the owner's page would carry its problem under Admin.
+    expect(await (await owner.get(CLAUDE_SIGN_IN_PATH)).text()).not.toContain("not installed");
   });
 });
