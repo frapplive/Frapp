@@ -1,0 +1,62 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const require = createRequire(import.meta.url);
+const MOBILE = path.resolve(__dirname, "../..");
+const { buildPdfViewerHtml, CSP } = require(
+  path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
+) as { buildPdfViewerHtml: () => string; CSP: string };
+
+/**
+ * The page the phone draws PDFs in (3C8, #7300), as
+ * `scripts/build-pdf-viewer.cjs` builds it. That it really draws a PDF was
+ * shown in Chromium for #7300 (named in its PR); these hold what keeps it
+ * safe and in step with web.
+ */
+describe("the PDF viewer page", () => {
+  const html = buildPdfViewerHtml();
+  const page = readFileSync(path.join(MOBILE, "scripts/pdf-viewer/page.js"), "utf8");
+
+  it("fetches nothing: its policy names no host and no self", () => {
+    expect(html).toContain(`<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+    expect(CSP).toContain("default-src 'none'");
+    expect(CSP).not.toMatch(/https?:|'self'|\*/);
+    expect(CSP).not.toContain("connect-src");
+  });
+
+  it("has no input, link, form or frame of its own (#6430's FileProvider rule)", () => {
+    const shell = html.replace(/<script>[\s\S]*?<\/script>/g, "");
+    expect(shell).not.toMatch(/<(input|a|form|iframe)\b/i);
+    expect(page).not.toMatch(/createElement\("(input|a|form|iframe)"\)/);
+    expect(page).not.toMatch(/\b(fetch|XMLHttpRequest)\s*\(/);
+    expect(page).not.toMatch(/location\s*=|window\.open\(/);
+  });
+
+  it("carries the pdf.js web pins, with the decoders a copier scan needs", () => {
+    const web = JSON.parse(
+      readFileSync(path.join(MOBILE, "../web/package.json"), "utf8"),
+    ) as { dependencies: Record<string, string> };
+    expect(html).toContain(
+      `<meta name="pdfjs-version" content="${web.dependencies["pdfjs-dist"]}">`,
+    );
+    expect(html).toContain('\\"openjpeg.wasm\\"');
+    expect(html).toContain('\\"jbig2.wasm\\"');
+  });
+
+  it("closes no script early: every inlined source is escaped", () => {
+    const scripts = html.match(/<script>/g) ?? [];
+    const ends = html.match(/<\/script>/g) ?? [];
+    expect(scripts).toHaveLength(2);
+    expect(ends).toHaveLength(2);
+  });
+
+  it("is ASCII alone, so Hermes stores it at one byte a character", () => {
+    expect(/[^\x00-\x7f]/.test(html)).toBe(false);
+  });
+
+  it("leaves the app a place to set its colours", () => {
+    expect(html).toContain("/*FRAPP_THEME*/");
+  });
+});

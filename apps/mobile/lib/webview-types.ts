@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, Ref } from "react";
 import type { StyleProp, ViewStyle } from "react-native";
 
 /**
@@ -12,8 +12,34 @@ export interface WebViewNavigation {
   isTopFrame?: boolean;
 }
 
+/** What `onMessage` hands back: the page's `postMessage` string. */
+export interface WebViewMessageEvent {
+  nativeEvent: { data: string };
+}
+
+/** The handle a ref gets: the PDF viewer hands its page the file's bytes. */
+export interface WebViewHandle {
+  injectJavaScript: (script: string) => void;
+}
+
 export interface WebViewProps {
-  source: { uri: string; headers?: Record<string, string> };
+  ref?: Ref<WebViewHandle>;
+  /**
+   * A page by its address (a video's player), or our own page as a string
+   * with the origin it runs under (the PDF viewer, `lib/pdf-viewer`).
+   */
+  source:
+    | { uri: string; headers?: Record<string, string> }
+    | { html: string; baseUrl?: string };
+  onMessage?: (event: WebViewMessageEvent) => void;
+  /** iOS: the page's process was killed (memory); the page is blank. */
+  onContentProcessDidTerminate?: () => void;
+  /** Android: the same, for the renderer process. */
+  onRenderProcessGone?: () => void;
+  javaScriptEnabled?: boolean;
+  showsVerticalScrollIndicator?: boolean;
+  setBuiltInZoomControls?: boolean;
+  setDisplayZoomControls?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   originWhitelist?: string[];

@@ -1,0 +1,330 @@
+import { forwardRef, useImperativeHandle } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  ResourceDocumentRow,
+  ResourceFolderRow,
+  ResourcesData,
+} from "@repo/hooks";
+
+const state = vi.hoisted(() => ({
+  data: null as unknown,
+  document: { data: undefined as unknown, isError: false, error: null as unknown },
+  refetch: vi.fn(async () => ({})),
+  inject: vi.fn(),
+  html: null as string | null,
+  base64: "JVBERi0xLjQ=" as string | null,
+  props: null as Record<string, unknown> | null,
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/lib/more/document-file", () => ({
+  shareDocumentFile: vi.fn(async () => true),
+}));
+vi.mock("@/lib/pdf-viewer/viewer-html", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pdf-viewer/viewer-html")>()),
+  viewerHtml: () => state.html,
+}));
+vi.mock("@/lib/pdf-viewer/read-file", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/pdf-viewer/read-file")>()),
+  readPdfBase64: vi.fn(async () => state.base64),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const mutation = () => ({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn(async () => ({ downloadUrl: "https://signed/forced" })),
+    isPending: false,
+  });
+  return {
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useResourcesData: () => state.data,
+  useDocument: () => ({
+    ...state.document,
+    isFetching: false,
+    refetch: state.refetch,
+  }),
+  useDocumentDownloadUrl: mutation,
+  useSetDocumentPin: mutation,
+  useUpdateDocument: mutation,
+  useUpdateDocumentFolder: mutation,
+  useDeleteDocument: mutation,
+  useDeleteDocumentFolder: mutation,
+  useRequestDocumentVersionUploadUrl: mutation,
+  useReplaceDocumentFile: mutation,
+  useMoveDocuments: mutation,
+  useCreateDocumentFolder: mutation,
+  useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
+  };
+});
+
+import { router } from "expo-router";
+import * as WebBrowser from "expo-web-browser";
+import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
+import { shareDocumentFile } from "@/lib/more/document-file";
+import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
+import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
+import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
+import { ResourceFileScreen } from "@/frapp/resources/resource-file-screen";
+import { stayOnViewer } from "@/frapp/resources/pdf-file";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const FakeWebView = forwardRef<{ injectJavaScript: (s: string) => void }, WebViewProps>(
+  function FakeWebView(props, ref) {
+    state.props = props as unknown as Record<string, unknown>;
+    useImperativeHandle(ref, () => ({ injectJavaScript: state.inject }));
+    return null;
+  },
+);
+
+function folder(name: string): ResourceFolderRow {
+  return {
+    id: `folder-${name}`,
+    chapter_id: "chapter-1",
+    name,
+    sort_order: 0,
+    created_at: "2026-11-01T00:00:00Z",
+    pinned_at: null,
+    who_can_see: null,
+    can_edit: [],
+    can_manage: [],
+    my_level: "view",
+    my_can_add: false,
+    drive_folder_id: null,
+    minutes_series_key: null,
+  };
+}
+
+function doc(
+  id: string,
+  title: string,
+  over: Partial<ResourceDocumentRow> = {},
+): ResourceDocumentRow {
+  return {
+    id,
+    chapter_id: "chapter-1",
+    title,
+    description: null,
+    folder: "House",
+    storage_path: `chapter-1/${id}.pdf`,
+    uploaded_by: "user-uploader",
+    created_at: "2026-11-01T00:00:00Z",
+    content_type: "application/pdf",
+    byte_size: 1024,
+    document_type: null,
+    effective_date: null,
+    pinned_at: null,
+    drive_file_id: null,
+    drive_modified_at: null,
+    drive_url: null,
+    drive_held_folder_id: null,
+    drive_link_status: null,
+    drive_synced_at: null,
+    who_can_see: null,
+    meeting_id: null,
+    ...over,
+  };
+}
+
+const DOCS = [
+  doc("bylaws", "Chapter bylaws"),
+  doc("photo", "Formal photo", {
+    content_type: "image/jpeg",
+    storage_path: "chapter-1/photo.jpg",
+  }),
+  doc("budget", "Rush budget", {
+    content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    storage_path: "chapter-1/budget.xlsx",
+    drive_file_id: "drive-1",
+    drive_url: "https://docs.google.com/spreadsheets/d/drive-1",
+  }),
+  doc("notes", "Rush notes", {
+    content_type: "text/plain",
+    storage_path: "chapter-1/notes.txt",
+  }),
+  doc("minutes", "Committee meeting", {
+    meeting_id: "meeting-1",
+    content_type: null,
+    storage_path: null,
+  }),
+];
+
+function resources(over: Partial<ResourcesData> = {}): ResourcesData {
+  const folders = [folder("House")];
+  return {
+    index: buildResourceIndex(folders, DOCS),
+    folderRows: folders,
+    viewer: { userId: "user-me", manages: true, uploads: true },
+    audience: (list) => resourceAudienceLabel(list, []),
+    loading: false,
+    failed: false,
+    error: undefined,
+    retrying: false,
+    retry: vi.fn(),
+    ...over,
+  };
+}
+
+/** A file opened on the phone (3C8, #7300; R4Phones2). */
+describe("the phone's file viewer", () => {
+  let tree: ReactTestRenderer | undefined;
+  const onBack = vi.fn();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.data = resources();
+    state.document = {
+      data: { downloadUrl: "https://signed/inline" },
+      isError: false,
+      error: null,
+    };
+    state.html = "<html>/*FRAPP_THEME*/</html>";
+    state.base64 = "JVBERi0xLjQ=";
+    state.props = null;
+    setWebViewLoaderForTests(() => ({ WebView: FakeWebView }));
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+    setWebViewLoaderForTests(null);
+  });
+
+  const draw = async (id: string) => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <ResourceFileScreen id={id} onBack={onBack} />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const named = (start: string) =>
+    tree!.root
+      .findAll((node) => (node.type as unknown) === "Pressable")
+      .find((node) =>
+        (node.props.accessibilityLabel as string | undefined)?.startsWith(start),
+      );
+  const press = async (start: string) => {
+    const node = named(start);
+    if (!node) throw new Error(`Nothing to press named "${start}"`);
+    await act(async () => node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }));
+  };
+  const say = async (message: unknown) => {
+    const onMessage = state.props!.onMessage as (event: {
+      nativeEvent: { data: string };
+    }) => void;
+    await act(async () => onMessage({ nativeEvent: { data: JSON.stringify(message) } }));
+  };
+
+  it("draws a PDF in the viewer page, handing it the bytes once it is ready", async () => {
+    await draw("bylaws");
+    expect(screenText(tree!)).toContain("Chapter bylaws");
+    expect(readPdfBase64).toHaveBeenCalledWith({
+      key: "bylaws",
+      url: "https://signed/inline",
+    });
+    const source = state.props!.source as { html: string; baseUrl: string };
+    expect(source.baseUrl).toBe(VIEWER_BASE_URL);
+    expect(source.html).toContain("--page-bg:#0b0a0d");
+    expect(source.html).not.toContain("signed");
+    expect(state.props!.allowFileAccess).toBe(false);
+    expect(state.props!.setSupportMultipleWindows).toBe(false);
+    expect(state.inject).not.toHaveBeenCalled();
+
+    await say({ type: "ready" });
+    expect(state.inject.mock.calls.map(([script]) => script)).toEqual([
+      'window.frappPdf.chunk("JVBERi0xLjQ=");true;',
+      "window.frappPdf.end();true;",
+    ]);
+    await say({ type: "pages", pages: 40 });
+    expect(screenText(tree!)).toContain("Page 1 of 40");
+    await say({ type: "page", page: 12 });
+    expect(screenText(tree!)).toContain("Page 12 of 40");
+  });
+
+  it("keeps the frame on its own page: every navigation is refused", () => {
+    expect(stayOnViewer({ url: VIEWER_BASE_URL })).toBe(true);
+    expect(stayOnViewer({ url: "about:blank" })).toBe(true);
+    expect(stayOnViewer({ url: "https://signed/inline" })).toBe(false);
+    expect(stayOnViewer({ url: `${VIEWER_BASE_URL}other` })).toBe(false);
+    expect(stayOnViewer({ url: "file:///cache/documents/x.pdf" })).toBe(false);
+  });
+
+  it("says the file didn't load when the page can't draw it, and tries again with fresh links", async () => {
+    await draw("bylaws");
+    await say({ type: "error", reason: "InvalidPDFException" });
+    expect(screenText(tree!)).toContain("The file didn't load");
+    await press("Try again");
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("says so when the download fails", async () => {
+    state.base64 = null;
+    await draw("bylaws");
+    await say({ type: "ready" });
+    expect(screenText(tree!)).toContain("The file didn't load");
+    expect(state.inject).not.toHaveBeenCalled();
+  });
+
+  it("gives a PDF the card on a build without the WebView", async () => {
+    setWebViewLoaderForTests(() => null);
+    await draw("bylaws");
+    expect(state.props).toBeNull();
+    expect(screenText(tree!)).toContain("PDFs can't be previewed yet");
+    await press("Save or share");
+    expect(shareDocumentFile).toHaveBeenCalled();
+  });
+
+  it("draws a photo natively, never in the WebView", async () => {
+    await draw("photo");
+    expect(state.props).toBeNull();
+    const image = tree!.root.findAllByType("ExpoImage" as never)[0];
+    expect(image?.props.source).toEqual({ uri: "https://signed/inline" });
+  });
+
+  it("offers Open in Google Drive first on a Drive copy it can't preview", async () => {
+    await draw("budget");
+    const text = screenText(tree!);
+    expect(text).toContain("can't be previewed yet");
+    // The Drive mark after the name, read as words.
+    expect(
+      tree!.root.findAll(
+        (node) => node.props.accessibilityLabel === "From Google Drive",
+      ).length,
+    ).toBeGreaterThan(0);
+    await press("Open in Google Drive");
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+      "https://docs.google.com/spreadsheets/d/drive-1",
+    );
+  });
+
+  it("asks for no link for a file it doesn't draw", async () => {
+    await draw("notes");
+    expect(screenText(tree!)).toContain("Text files can't be previewed yet");
+    expect(readPdfBase64).not.toHaveBeenCalled();
+  });
+
+  it("goes back to the file's folder", async () => {
+    await draw("bylaws");
+    await press("Back to House");
+    expect(onBack).toHaveBeenCalled();
+  });
+
+  it("opens minutes on their meeting", async () => {
+    await draw("minutes");
+    expect(router.replace).toHaveBeenCalledWith({
+      pathname: "/minutes-details",
+      params: { id: "meeting-1" },
+    });
+  });
+
+  it("says a file isn't there", async () => {
+    await draw("gone");
+    expect(screenText(tree!)).toContain("This file isn't here, or you can't see it");
+  });
+});

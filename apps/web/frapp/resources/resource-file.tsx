@@ -22,7 +22,7 @@ import { Pane } from "../ui/pane";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
-import { previewKind } from "./preview-kind";
+import { previewKind } from "@repo/hooks/preview-kind";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath, minutesPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";

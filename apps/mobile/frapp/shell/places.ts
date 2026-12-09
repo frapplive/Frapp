@@ -113,6 +113,8 @@ export const SHELL_PATHS = {
   resourceUpload: "/x/resource-upload",
   /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/x/resource-access",
+  /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
+  resourceFile: "/x/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
@@ -220,6 +222,14 @@ export function resourceUploadPath(folder: string | null): string {
 /** A folder's Who can see and edit, or a file's Who can see, by its id. */
 export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Resources' file viewer's name for its file (3C8). */
+export const RESOURCE_FILE_ID_PARAM = "id";
+
+/** A file opened in the phone's viewer, by its id. */
+export function resourceFilePath(id: string): string {
+  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /** The event screen's names for its event and Ask to be excused. */
@@ -417,6 +427,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,
+  SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
 ];
 

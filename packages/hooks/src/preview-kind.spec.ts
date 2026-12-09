@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { fileKind } from "@repo/hooks/document-library";
+import { fileKind } from "./document-library";
 import { previewKind } from "./preview-kind";
 
-/** Which files the viewers on web draw in place (moved from today's viewer's spec, #7299). */
+/** Which files the viewers on web and the phone draw in place (moved from today's viewer's spec, #7299). */
 
 function doc(content_type: string | null, storage_path = "c/documents/x/file") {
   return { content_type, storage_path, meeting_id: null };
