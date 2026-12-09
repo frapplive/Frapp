@@ -30,7 +30,7 @@ import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, kindWord, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
+import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
 import { blockedRefusal, isLive, requeues, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { onAnnounce } from "./changes.js";
@@ -211,7 +211,7 @@ export interface RunningStart {
   row: number | null;
   /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
   session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
-  /** While this is ahead, its account is at its usage limit (usage.ts): a tile with a session says it is paused. */
+  /** While this is ahead, its account is at its usage limit (usage.ts) or full by its own fresh meter reading (meter.ts): a tile with a session says it is paused, and it holds no slot. */
   limitUntil: Date | null;
   /** When a start with no session yet stops holding its slot. */
   until: Date;
@@ -220,6 +220,7 @@ export interface RunningStart {
 }
 
 const clock = (at: Date) => `${at.toISOString().slice(11, 16)}Z`;
+const laterOf = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : (a ?? b));
 
 /** A row's `after` has happened: the issue is closed, or a pull request that closes it merged. */
 const AFTER_MET = afterMet("q");
@@ -348,6 +349,15 @@ export function createQueue({
       state: string | null;
       tied_by: TiedBy | null;
     }>(RUNNING_STARTS, runningCutoffs(now()));
+    // An account full by its own fresh meter reading pauses what runs in it, as a limit someone said does (#7467).
+    const at = now();
+    const { rows: full } = rows.length
+      ? await db.query<{ github_id: string | number; label: string; full_until: Date | string }>(
+          "select github_id, label, full_until from console.account_meters where read_at > $1 and full_until > $2",
+          [new Date(at.getTime() - METER_FRESH_MINUTES * 60_000), at],
+        )
+      : { rows: [] };
+    const meterHeld = new Map(full.map((one) => [`${Number(one.github_id)}:${one.label}`, new Date(one.full_until)]));
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
@@ -361,7 +371,7 @@ export function createQueue({
         accountGithubId: Number(row.account_github_id),
         byGithubId: Number(row.by_github_id),
         startedAt,
-        limitUntil: row.limit_until === null ? null : new Date(row.limit_until),
+        limitUntil: laterOf(row.limit_until === null ? null : new Date(row.limit_until), meterHeld.get(`${Number(row.account_github_id)}:${row.account_label}`) ?? null),
         row: num(row.queue_row),
         session,
         until,
@@ -371,7 +381,9 @@ export function createQueue({
       };
     });
   };
-  const runningCount = async () => (await runningStarts()).length;
+  // A paused start (its account out of usage, said or by its meter) keeps its tile but frees its slot (#7467; Paul, 2026-12-08:
+  // "paused starts free slots"): it carries on by itself at the reset, and the line goes on in another account meanwhile.
+  const runningCount = async () => (await runningStarts()).filter((one) => !one.limitUntil || one.limitUntil.getTime() <= now().getTime()).length;
   const logged = (event: string, row: number, error: unknown) => log(JSON.stringify({ event, row, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
 
   /** Records what a started row did, where the asker reads it. */

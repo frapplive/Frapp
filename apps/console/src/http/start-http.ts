@@ -201,6 +201,7 @@ export function createStartRoutes(host: StartHost) {
           actions: owner || start.byGithubId === session.githubId ? said.actions : [],
           lastSeenAt: start.session ? start.session.lastSeenAt.toISOString() : null,
           agentHref: start.session ? `/agents/${start.session.id}` : null,
+          holdsSlot: !start.limitUntil || start.limitUntil.getTime() <= at.getTime(),
         };
       }),
       line: line.map((row) => {

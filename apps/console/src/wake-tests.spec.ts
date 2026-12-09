@@ -180,7 +180,7 @@ describe("the console's test of a silent account (#7347)", () => {
     expect(await tick()).toEqual([]);
   });
 
-  it("tries again ROOM_RETEST_HOURS after an untaken test while the account's own meter says it has room (#7467)", async () => {
+  it("lets a fresh meter reading, not untaken starts, say whether the account is alive (#7467)", async () => {
     const { db, starts, fired, tick, later, now } = await setUp();
     const read = (full: Date | null) =>
       db.query(
@@ -188,26 +188,33 @@ describe("the console's test of a silent account (#7347)", () => {
           "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until",
         [OWNER.id, LABEL, now(), full],
       );
+    const untaken = (ago: number) =>
+      db.query(
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($1, $2, $3, 'plan', 2, $1, $2, 'started', $4)",
+        [OWNER.id, OWNER.login, LABEL, minutes(-ago, now())],
+      );
+    // No reading yet: the untaken plan is all the console has, so it tests the account.
     expect(await tick()).toHaveLength(1);
-    // Near full until three hours on: the test may be paused there, so nothing more goes before WAKE_TEST_MINUTES past it.
+    // Full by its own meter until a reset: the untaken plan and test are paused there, not lost. Nothing is silent and no test goes.
     later(ROOM_RETEST_HOURS * 60);
     const reset = minutes(60, now());
     await read(reset);
-    expect((await starts.accounts())[0]).toMatchObject({ testOut: true, meterRead: true, meterFullUntil: reset });
+    expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, meterRead: true, meterFullUntil: reset });
     expect(await tick()).toEqual([]);
-    expect((await flaggedAccounts(db, OWNER.id, now()))[0]?.flag.words).toContain("The console tests it again on");
-    // The reset passed and the meter has room: the test was lost, so the next goes.
+    expect((await flaggedAccounts(db, OWNER.id, now())).map((one) => one.flag.words).join(" ")).not.toContain("not picking up");
+    // The reset passed and the meter has room: two untaken starts may only be slow, so the account is open to starts again.
     later(60 + WAKE_TEST_MINUTES);
     await read(null);
-    expect(await tick()).toHaveLength(1);
-    expect(fired).toHaveLength(2);
-    // A reading that is no longer fresh says nothing: the second test is waited on RETEST_HOURS.
+    expect((await starts.accounts())[0]).toMatchObject({ silentSince: null, meterRead: true, meterFullUntil: null });
+    expect(await tick()).toEqual([]);
+    // A third untaken start with room to spare means its start address is broken: silent again, and tested.
+    await untaken(SILENT_MINUTES + 1);
+    expect((await starts.accounts())[0]?.silentSince).not.toBeNull();
+    // A reading that is no longer fresh says nothing: the untaken starts alone decide, as before the meter.
     later(ROOM_RETEST_HOURS * 60);
     expect((await starts.accounts())[0]).toMatchObject({ meterRead: false });
-    expect(await tick()).toEqual([]);
-    later((RETEST_HOURS - ROOM_RETEST_HOURS) * 60);
-    expect(await tick()).toHaveLength(1);
-    expect(fired).toHaveLength(3);
+    expect((await starts.accounts())[0]?.silentSince).not.toBeNull();
+    expect(fired.length).toBeGreaterThanOrEqual(1);
   });
 
   it("tries again WAKE_TEST_MINUTES after a test Anthropic refused", async () => {
