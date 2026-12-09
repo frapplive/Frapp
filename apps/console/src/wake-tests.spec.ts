@@ -36,6 +36,21 @@ describe("when the console tests an account (`nextTest`)", () => {
     expect(testDue(out, minutes(5 * 60))).toBe(false);
   });
 
+  it("lets the account's own meter decide: room means an untaken test was lost, near full means test at the reset (#7467)", () => {
+    // Shawn, 2026-12-08: test 506 went at 22:37Z and sat untaken; without a meter the console waits on it WAKE_TEST_HOURS.
+    const out = { ...silent, lastTestAt: minutes(-60), testOut: true };
+    expect(nextTest({ ...out, meterRead: false })).toBe("waiting");
+    // A fresh reading with room: a session paused at a limit would have carried on, so the next test goes WAKE_TEST_MINUTES after it.
+    expect(nextTest({ ...out, meterRead: true, meterFullUntil: null })).toEqual(minutes(WAKE_TEST_MINUTES - 60));
+    expect(testDue({ ...out, meterRead: true, meterFullUntil: null }, NOON)).toBe(true);
+    // Near full until a reset: the test goes once it resets, as for a limit someone said; the later of the two decides.
+    expect(nextTest({ ...out, meterRead: true, meterFullUntil: minutes(300) })).toEqual(minutes(300 + AFTER_RESET_MINUTES));
+    expect(nextTest({ ...out, meterRead: true, meterFullUntil: minutes(300), limitUntil: minutes(400) })).toEqual(minutes(400 + AFTER_RESET_MINUTES));
+    expect(nextTest({ ...out, meterRead: true, meterFullUntil: minutes(300), limitUntil: minutes(100) })).toEqual(minutes(300 + AFTER_RESET_MINUTES));
+    // A hold from a reading no longer fresh is not read.
+    expect(nextTest({ ...silent, meterRead: false, meterFullUntil: minutes(300) })).toEqual(minutes(-15));
+  });
+
   it("tests a limited account once, AFTER_RESET_MINUTES after its known reset, and not before", () => {
     const limited = { ...silent, limitUntil: minutes(90) };
     expect(nextTest(limited)).toEqual(minutes(90 + AFTER_RESET_MINUTES));

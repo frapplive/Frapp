@@ -2,8 +2,9 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
 import type { Db } from "./db.js";
-import { fullUntil, METER_EVERY_MS, readMeters, sameReads, SESSION_FULL, WEEKLY_FULL, type MeterRead } from "./meter.js";
-import { testDatabase } from "./testing/harness.js";
+import { fullUntil, METER_EVERY_MS, readMeters, sameReads, type MeterRead } from "./meter.js";
+import { DEFAULT_METER_STOPS, setMeterStops } from "./settings.js";
+import { OWNER, testDatabase } from "./testing/harness.js";
 import { markLimit } from "./usage.js";
 
 const NOW = new Date("2026-12-09T02:40:00Z");
@@ -40,8 +41,14 @@ const readings = async (db: Db) =>
   }));
 
 describe("when an account is full, by its own meter (#7467)", () => {
-  it("is full from SESSION_FULL of the 5-hour window or WEEKLY_FULL of the week, until the latest of those resets", () => {
-    expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET), limit("weekly_scoped", 49, WEEK_RESET, "fable")], NOW)?.toISOString()).toBe(new Date(WEEK_RESET).toISOString());
+  it("is full from the 5-hour stop line (85%) or the weekly one (95%), until the latest of those resets", () => {
+    const { session: SESSION_FULL, weekly: WEEKLY_FULL } = DEFAULT_METER_STOPS;
+    expect([SESSION_FULL, WEEKLY_FULL]).toEqual([85, 95]);
+    expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 95, WEEK_RESET), limit("weekly_scoped", 49, WEEK_RESET, "fable")], NOW)?.toISOString()).toBe(new Date(WEEK_RESET).toISOString());
+    // Admin at 93% of its week still takes new starts (Paul, 2026-12-09: stop at 95% weekly, 85% of the 5 hours).
+    expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)], NOW)).toBeNull();
+    // Other stop lines, as the owner may set them.
+    expect(fullUntil([limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)], NOW, { session: 85, weekly: 90 })?.toISOString()).toBe(new Date(WEEK_RESET).toISOString());
     expect(fullUntil([limit("session", SESSION_FULL, SESSION_RESET), limit("weekly_all", WEEKLY_FULL - 1, WEEK_RESET)], NOW)?.toISOString()).toBe(new Date(SESSION_RESET).toISOString());
     expect(fullUntil([limit("session", SESSION_FULL - 1, SESSION_RESET), limit("weekly_all", WEEKLY_FULL - 1, WEEK_RESET)], NOW)).toBeNull();
     // A model's own weekly limit never blocks: starts run on the default model.
@@ -58,7 +65,7 @@ describe("when an account is full, by its own meter (#7467)", () => {
     const tomorrow = new Date("2026-12-10T00:00:00Z");
     await markLimit(db, BURNER, { until: tomorrow, by: "burner-agent", byAgent: true }, NOW);
     const meters = new Map<string, MeterLimit[] | Error>([
-      [ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)]],
+      [ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 96, WEEK_RESET)]],
       [BURNER.label, [limit("session", 10, SESSION_RESET), limit("weekly_all", 20, WEEK_RESET)]],
     ]);
     const read = await readMeters(db, fakeCli(meters), [ADMIN, BURNER, SHAWN], NOW);
@@ -84,6 +91,19 @@ describe("when an account is full, by its own meter (#7467)", () => {
     const held = (at: Date): MeterRead[] => [{ account: ADMIN.label, state: "full", until: new Date(at.getTime() + METER_EVERY_MS).toISOString() }];
     expect(sameReads(held(NOW), held(new Date(NOW.getTime() + METER_EVERY_MS)))).toBe(true);
     expect(sameReads(held(NOW), [{ account: ADMIN.label, state: "full", until: WEEK_RESET }])).toBe(false);
+  });
+
+  it("reads each round with the stop lines the owner stored", async () => {
+    const db = await testDatabase();
+    open.push(db);
+    const meters = new Map<string, MeterLimit[] | Error>([[ADMIN.label, [limit("session", 8, SESSION_RESET), limit("weekly_all", 93, WEEK_RESET)]]]);
+    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "room" }]);
+    await setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { session: 85, weekly: 90 }, NOW);
+    expect(await readMeters(db, fakeCli(meters), [ADMIN], NOW)).toEqual([{ account: ADMIN.label, state: "full", until: new Date(WEEK_RESET).toISOString() }]);
+    // Only the owner sets them, and only to whole percents from 50 to 100.
+    await expect(setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: false }, { session: 80, weekly: 90 }, NOW)).rejects.toThrow(/owner/);
+    await expect(setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { session: 40, weekly: 90 }, NOW)).rejects.toThrow(/50 to 100/);
+    await expect(setMeterStops(db, { githubId: OWNER.id, login: OWNER.login, owner: true }, { session: 85, weekly: 90.5 }, NOW)).rejects.toThrow(/50 to 100/);
   });
 
   it("says an account it could not read, keeps its last reading, goes on to the next, and reads nothing where the machine has no CLI", async () => {

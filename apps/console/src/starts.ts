@@ -238,11 +238,19 @@ export type NextTest = Date | "waiting";
  * two cannot disagree. Null when it sends none: the account has no address, or is not silent. A known reset decides the time while
  * no test has gone since it; after that, WAKE_TEST_MINUTES after the last test, or at once when none was made.
  */
-export function nextTest(account: Pick<Account, "ready" | "silentSince" | "refusedFor" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt">): NextTest | null {
+export function nextTest(
+  account: Pick<Account, "ready" | "silentSince" | "refusedFor" | "limitUntil" | "lastTestAt" | "testOut" | "buildUntakenAt"> & Partial<Pick<Account, "meterRead" | "meterFullUntil">>,
+): NextTest | null {
   // A start refused until the address or token is stored again: a test would only be refused too, so the account's own flag says what to do.
   if (!account.ready || !notPickingUp(account) || account.refusedFor) return null;
-  if (account.testOut) return "waiting";
-  const reset = account.limitUntil ? new Date(account.limitUntil.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
+  // The account's own meter, read lately, decides (#7467; Paul, 2026-12-08: "Read the real meter"). While it is near full,
+  // the test goes once it resets. While it has room, a test still untaken was lost, not paused at a limit (a paused session
+  // carries on as soon as there is room), so the next goes WAKE_TEST_MINUTES after it instead of waiting out WAKE_TEST_HOURS
+  // (Shawn, 2026-12-08: test 506 sat untaken all night with nothing to clear it).
+  if (account.testOut && !account.meterRead) return "waiting";
+  const meterUntil = account.meterRead && account.meterFullUntil ? account.meterFullUntil : null;
+  const lifts = account.limitUntil && (!meterUntil || account.limitUntil > meterUntil) ? account.limitUntil : meterUntil;
+  const reset = lifts ? new Date(lifts.getTime() + AFTER_RESET_MINUTES * 60_000) : null;
   const at =
     reset && (!account.lastTestAt || account.lastTestAt.getTime() < reset.getTime())
       ? reset
@@ -456,6 +464,8 @@ export interface Account {
   limitUntil: Date | null;
   /** While this is ahead, the account's own usage meter, read within METER_FRESH_MINUTES, says it is near full, and no agent is started in it (meter.ts). */
   meterFullUntil?: Date | null;
+  /** True when the account's own usage meter was read within METER_FRESH_MINUTES (`nextTest`); absent where it was not looked at. */
+  meterRead?: boolean;
   /** When a start's agent last proved the task runs a prompt that calls get_start; null until then. */
   promptSeenAt: Date | null;
   /** The newest prompt version a start made since the address was stored reported on get_start; null until then. */
@@ -850,6 +860,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     working: (number | null)[] | null;
     limit_until: Stamp | null;
     meter_full_until: Stamp | null;
+    meter_read: boolean;
     last_check_in: Stamp | null;
     silent_since: Stamp | null;
     last_test: Stamp | null;
@@ -859,7 +870,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
     last_reason: string | null;
   }>(
     // One row for each person and name among the open connections; a name connected twice is still one account.
-    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, ci.at as last_check_in, " +
+    "select c.github_id, c.github_login, c.label, a.set_at, a.prompt_seen_at, a.prompt_version, l.until as limit_until, case when m.read_at > $8 then m.full_until end as meter_full_until, coalesce(m.read_at > $8, false) as meter_read, ci.at as last_check_in, " +
       `${SILENT_SINCE("$3", "$4")}, ${LAST_TEST("$4")}, ${TEST_OUT("$6")}, ${BUILD_UNTAKEN("$7")}, ` +
       `(select count(*) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.created_at >= $1 and ${COUNTED}) as started, ` +
       "(select max(s.created_at) from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label) as last_start, " +
@@ -890,6 +901,7 @@ export async function readAccounts(from: Db, now: Date, reserve = ANSWER_RESERVE
       working: (row.working ?? []).filter((number): number is number => number !== null).sort((a, b) => a - b),
       limitUntil: row.limit_until ? date(row.limit_until) : null,
       meterFullUntil: row.meter_full_until ? date(row.meter_full_until) : null,
+      meterRead: row.meter_read,
       promptSeenAt: row.prompt_seen_at ? date(row.prompt_seen_at) : null,
       promptVersion: row.prompt_version ?? null,
       lastCheckInAt: row.last_check_in ? date(row.last_check_in) : null,

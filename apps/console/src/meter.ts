@@ -3,8 +3,8 @@
  * minutes it reads each signed-in Claude account's own usage meter through the
  * CLI (claude-cli.ts) and keeps the reading in `console.account_meters`
  * (migrations/0039). Starting reads it (starts.ts `readAccounts`, facts.ts
- * `meterFull`): an account whose 5-hour use is at `SESSION_FULL` percent or
- * more, or whose weekly use is at `WEEKLY_FULL` or more, takes no new start
+ * `meterFull`): an account whose 5-hour use or weekly use is at its stop line
+ * or more (settings.ts `meterStops`: 85% and 95% unless the owner set others) takes no new start
  * until the latest reset among its full windows, so what already runs in it has
  * the rest (Paul, 2026-12-09: Admin at 93% weekly gets no new agents).
  *
@@ -20,19 +20,16 @@
 
 import { CliProblem, type Cli, type MeterLimit } from "./claude-cli.js";
 import type { Db } from "./db.js";
+import { DEFAULT_METER_STOPS, meterStops, type MeterStops } from "./settings.js";
 
-/** From this much of the 5-hour window, an account takes no new start: what runs needs the rest. */
-export const SESSION_FULL = 85;
-/** From this much of the week, likewise. */
-export const WEEKLY_FULL = 90;
 /** How often every account's meter is read. */
 export const METER_EVERY_MS = 5 * 60_000;
 
 /** When the account has room again, or null when it has room now. */
-export function fullUntil(limits: readonly MeterLimit[], now: Date): Date | null {
+export function fullUntil(limits: readonly MeterLimit[], now: Date, stops: MeterStops = DEFAULT_METER_STOPS): Date | null {
   let until: Date | null = null;
   for (const limit of limits) {
-    const full = (limit.kind === "session" && limit.percent >= SESSION_FULL) || (limit.kind === "weekly_all" && limit.percent >= WEEKLY_FULL);
+    const full = (limit.kind === "session" && limit.percent >= stops.session) || (limit.kind === "weekly_all" && limit.percent >= stops.weekly);
     if (!full) continue;
     const reset = limit.resetsAt ? new Date(limit.resetsAt) : null;
     // A full window with no reset time, or one already past, holds until the next read.
@@ -58,6 +55,7 @@ export interface MeterRead {
  */
 export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId: number; label: string }[], now: Date): Promise<MeterRead[]> {
   if (!cli.installed()) return [];
+  const stops = await meterStops(db);
   const read: MeterRead[] = [];
   for (const account of accounts) {
     try {
@@ -68,7 +66,7 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
         read.push({ account: account.label, state: "unread", why: `The usage meter's answer has no 5-hour or no weekly window (it has: ${limits.map((one) => one.kind).join(", ") || "none"}).` });
         continue;
       }
-      const until = fullUntil(limits, now);
+      const until = fullUntil(limits, now, stops);
       await db.query(
         "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) " +
           "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until, limits = excluded.limits",

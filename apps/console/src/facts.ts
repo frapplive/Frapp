@@ -1070,8 +1070,9 @@ export type AccountState =
 
 /**
  * An account's one state. Out of usage first when someone said so, and not
- * picking up second: no agent is started in either, whatever else is true of
- * it, and both pass by themselves or with one look at its task. Then what its
+ * picking up second (or out of usage when its own meter says it is near full,
+ * which says why it went quiet): no agent is started in either, whatever else
+ * is true of it, and both pass by themselves or with one look at its task. Then what its
  * person has to set up, then out of usage by its own meter (#7467), whose
  * hold can last days and so never hides a step its person can take now.
  */
@@ -1080,7 +1081,8 @@ export function accountState(account: AccountFacts, now: Date): AccountState {
   const metered = meterFull(account, now) ? (account.meterFullUntil ?? null) : null;
   // A limit said lasts hours; the meter's hold can last the rest of the week, so it never hides a step its person can take now.
   if (said) return { state: "out_of_usage", until: metered && metered.getTime() > said.getTime() ? metered : said, meter: metered !== null && metered.getTime() > said.getTime() };
-  if (notPickingUp(account) && account.silentSince) return { state: "not_picking_up", since: account.silentSince };
+  // A silent account whose own meter says it is near full is out of usage, not lost: the meter says why, and when it comes back.
+  if (notPickingUp(account) && account.silentSince) return metered ? { state: "out_of_usage", until: metered, meter: true } : { state: "not_picking_up", since: account.silentSince };
   const flag = accountFlag(account);
   if (flag && flag !== "silent") return { state: "needs_setup", step: flag };
   return metered ? { state: "out_of_usage", until: metered, meter: true } : { state: "ready" };

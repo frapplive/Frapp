@@ -109,3 +109,43 @@ export async function setAtATime(db: Db, by: Actor & { owner: boolean }, value: 
   );
   await audit(db, "settings_set", by, { queue_at_a_time: value });
 }
+
+// ── The usage meter's stop lines ─────────────────────────────────────────────
+
+/**
+ * From how much of an account's 5-hour window and of its week no new agent starts in it (meter.ts `fullUntil`, #7467):
+ * what already runs there keeps the rest. Paul, 2026-12-09: "we should probably prevent new agents on an account when within
+ * a certain range 95% for weekly and 85% for 5 hour", and "this is a setting we should codify too".
+ */
+export interface MeterStops {
+  session: number;
+  weekly: number;
+}
+export const DEFAULT_METER_STOPS: Readonly<MeterStops> = { session: 85, weekly: 95 };
+/** The lowest and highest either stop line may be set to, in percent. */
+export const METER_STOP_LEAST = 50;
+export const METER_STOP_MOST = 100;
+const METER_STOPS_KEY = "meter_stops";
+
+const stopOf = (value: unknown, fallback: number) =>
+  typeof value === "number" && Number.isInteger(value) && value >= METER_STOP_LEAST && value <= METER_STOP_MOST ? value : fallback;
+
+/** The stop lines as stored, each its default where no usable value is. */
+export async function meterStops(db: Db): Promise<MeterStops> {
+  const { rows } = await db.query<{ value: { session?: unknown; weekly?: unknown } | null }>("select value from console.settings where key = $1", [METER_STOPS_KEY]);
+  const value = rows[0]?.value ?? {};
+  return { session: stopOf(value.session, DEFAULT_METER_STOPS.session), weekly: stopOf(value.weekly, DEFAULT_METER_STOPS.weekly) };
+}
+
+/** Sets the stop lines. Only the owner may, and the write is audited; the meter reader uses them from its next round. */
+export async function setMeterStops(db: Db, by: Actor & { owner: boolean }, value: MeterStops, now: Date): Promise<void> {
+  if (!by.owner) throw new NotAllowed("Only the owner changes the console's settings.");
+  if (stopOf(value.session, -1) !== value.session || stopOf(value.weekly, -1) !== value.weekly)
+    throw new NotValid(`Each stop line must be a whole percent from ${METER_STOP_LEAST} to ${METER_STOP_MOST}.`);
+  await db.query(
+    "insert into console.settings (key, value, set_by_login, set_at) values ($1, $2::jsonb, $3, $4) " +
+      "on conflict (key) do update set value = excluded.value, set_by_login = excluded.set_by_login, set_at = excluded.set_at",
+    [METER_STOPS_KEY, JSON.stringify({ session: value.session, weekly: value.weekly }), by.login, now],
+  );
+  await audit(db, "settings_set", by, { meter_stop_session: value.session, meter_stop_weekly: value.weekly });
+}
