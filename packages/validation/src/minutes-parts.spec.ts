@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { transcriptTurns } from "./meeting-recording";
 import {
-  MINUTES_BUILT_TABS,
   MINUTES_PAGE_COPY,
   isMinutesPart,
   isNumberedSpeaker,
@@ -14,6 +13,9 @@ import {
   transcriptPieces,
   transcriptVoiceCount,
 } from "./minutes-parts";
+import { MINUTES_TABS, type MinutesTab } from "./minutes-tabs";
+
+const TWO: readonly MinutesTab[] = ["summary", "notes"];
 
 const turns = transcriptTurns(
   [
@@ -55,18 +57,15 @@ describe("minutesVoteOutcome", () => {
 
 describe("the tab in the address", () => {
   it("opens the tab a link names, when the page shows it", () => {
-    expect(minutesTabFromAddress("notes", MINUTES_BUILT_TABS)).toBe("notes");
+    expect(minutesTabFromAddress("notes", MINUTES_TABS)).toBe("notes");
+    expect(minutesTabFromAddress("people", MINUTES_TABS)).toBe("people");
   });
 
-  it("lands on the first tab for a missing, stale or unbuilt one", () => {
-    expect(minutesTabFromAddress(null, MINUTES_BUILT_TABS)).toBe("summary");
-    expect(minutesTabFromAddress("nonsense", MINUTES_BUILT_TABS)).toBe(
-      "summary",
-    );
-    // People is a real tab, but not one this page draws yet (3B3).
-    expect(minutesTabFromAddress("people", MINUTES_BUILT_TABS)).toBe(
-      "summary",
-    );
+  it("lands on the first tab for a missing, stale or unshown one", () => {
+    expect(minutesTabFromAddress(null, MINUTES_TABS)).toBe("summary");
+    expect(minutesTabFromAddress("nonsense", MINUTES_TABS)).toBe("summary");
+    // People is a real tab, but not one this page shows.
+    expect(minutesTabFromAddress("people", TWO)).toBe("summary");
   });
 
   it("has no tab at all when there are none", () => {
@@ -74,8 +73,8 @@ describe("the tab in the address", () => {
   });
 
   it("keeps the first tab out of the address", () => {
-    expect(minutesTabAddressValue("summary", MINUTES_BUILT_TABS)).toBeNull();
-    expect(minutesTabAddressValue("notes", MINUTES_BUILT_TABS)).toBe("notes");
+    expect(minutesTabAddressValue("summary", MINUTES_TABS)).toBeNull();
+    expect(minutesTabAddressValue("notes", MINUTES_TABS)).toBe("notes");
   });
 });
 

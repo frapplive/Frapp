@@ -13,7 +13,13 @@ import {
   rushRowMark,
 } from "@repo/hooks";
 import { formatDay } from "@repo/formatting";
-import { sortRushStages } from "@repo/validation";
+import {
+  RUSH_LIST_DEFAULT_SORT,
+  rushListNextSort,
+  rushListSorted,
+  type RushListSort,
+  type RushListSortKey,
+} from "@repo/hooks/rush-list";
 import {
   Table,
   TableBody,
@@ -28,8 +34,7 @@ import { cn } from "@/lib/utils";
 import { rushMoveEntries } from "./rush-board";
 import { RushBidBadge, RushFollowUpFact, RushTagChips } from "./rush-facts";
 
-type SortKey = "name" | "stage" | "owner" | "follow_up" | "rating" | "added";
-type Sort = { key: SortKey; dir: "asc" | "desc" };
+type SortKey = RushListSortKey;
 
 /**
  * The list (#5924): the board's prospects as one table, the way Linear's
@@ -70,7 +75,7 @@ export function RushList({
     stages: readonly RushStage[],
   ) => void;
 }) {
-  const [sort, setSort] = useState<Sort>({ key: "added", dir: "desc" });
+  const [sort, setSort] = useState<RushListSort>(RUSH_LIST_DEFAULT_SORT);
   const movable = rushMovableStages(stages);
   const canMove = access.move && writable;
   const showRating = access.viewResults;
@@ -83,60 +88,17 @@ export function RushList({
   const workOf = (candidate: RushPipelineCandidate) =>
     rushRowMark(candidate, staleDays, today, closedKeys.has(candidate.stage));
 
-  const rows = useMemo(() => {
-    const order = new Map(
-      sortRushStages(stages).map((stage, index) => [stage.key, index]),
-    );
-    // Needs follow-up first, then follow-ups by day, then nothing due.
-    const followUpKey = (candidate: RushPipelineCandidate) => {
-      const work = rushRowMark(
-        candidate,
-        staleDays,
-        today,
-        closedKeys.has(candidate.stage),
-      );
-      if (work?.tone === "stale") return "0";
-      if (work) return `1${candidate.follow_up_on}`;
-      return "2";
-    };
-    const compare = (a: RushPipelineCandidate, b: RushPipelineCandidate) => {
-      switch (sort.key) {
-        case "name":
-          return a.display_name.localeCompare(b.display_name);
-        case "stage":
-          return (order.get(a.stage) ?? 0) - (order.get(b.stage) ?? 0);
-        case "rating":
-          return (a.rating_average ?? 0) - (b.rating_average ?? 0);
-        case "owner":
-          // Unowned last when ascending.
-          return (a.owner_name ?? "\uffff").localeCompare(
-            b.owner_name ?? "\uffff",
-          );
-        case "follow_up":
-          return followUpKey(a).localeCompare(followUpKey(b));
-        case "added":
-          return a.created_at.localeCompare(b.created_at);
-      }
-    };
-    const sorted = [...candidates].sort(compare);
-    return sort.dir === "desc" ? sorted.reverse() : sorted;
-  }, [candidates, stages, sort, staleDays, today, closedKeys]);
+  const rows = useMemo(
+    () => rushListSorted(candidates, stages, sort, staleDays, today),
+    [candidates, stages, sort, staleDays, today],
+  );
 
   const header = (key: SortKey, label: string, className?: string) => (
     <SortHeader
       label={label}
       className={className}
       sort={sort.key === key ? sort.dir : null}
-      onSort={() =>
-        setSort((current) =>
-          current.key === key
-            ? { key, dir: current.dir === "asc" ? "desc" : "asc" }
-            : {
-                key,
-                dir: key === "added" || key === "rating" ? "desc" : "asc",
-              },
-        )
-      }
+      onSort={() => setSort((current) => rushListNextSort(current, key))}
     />
   );
 

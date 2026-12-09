@@ -1,3 +1,5 @@
+import { HeldLookups } from './held-lookups';
+
 /**
  * How long after a lookup starts a later request may still join it. A mobile
  * resume's requests leave the phone together but can reach the API spread over
@@ -37,38 +39,23 @@ export const IN_FLIGHT_JOIN_WINDOW_MS = 250;
  * one failed read fails every request that joined it.
  */
 export class InFlightLookups<T> {
-  private readonly pending = new Map<
-    string,
-    { call: Promise<T>; startedAt: number }
-  >();
-  private readonly joinWindowMs: number;
-  private readonly now: () => number;
+  // A held lookup that keeps no answer past its call (#7465): one
+  // implementation of the join, the takeover and the clean-up.
+  private readonly lookups: HeldLookups<T>;
 
   constructor(options: { joinWindowMs?: number; now?: () => number } = {}) {
-    this.joinWindowMs = options.joinWindowMs ?? IN_FLIGHT_JOIN_WINDOW_MS;
-    this.now = options.now ?? (() => performance.now());
+    this.lookups = new HeldLookups<T>(() => false, {
+      holdMs: options.joinWindowMs ?? IN_FLIGHT_JOIN_WINDOW_MS,
+      ...(options.now ? { now: options.now } : {}),
+    });
   }
 
   run(key: string, load: () => PromiseLike<T>): Promise<T> {
-    const now = this.now();
-    const existing = this.pending.get(key);
-    if (existing && now - existing.startedAt <= this.joinWindowMs) {
-      return existing.call;
-    }
-
-    const entry = { startedAt: now } as { call: Promise<T>; startedAt: number };
-    entry.call = Promise.resolve()
-      .then(load)
-      .finally(() => {
-        // A newer call may have taken the key over; leave that one alone.
-        if (this.pending.get(key) === entry) this.pending.delete(key);
-      });
-    this.pending.set(key, entry);
-    return entry.call;
+    return this.lookups.run(key, '', load);
   }
 
   /** How many lookups are in flight; for tests. */
   get size(): number {
-    return this.pending.size;
+    return this.lookups.size;
   }
 }

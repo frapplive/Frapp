@@ -133,6 +133,14 @@ describe("new Frapp preview routing", () => {
       ["/f/sigma-spring?src=quad", "/x/f/sigma-spring"],
       ["/withdraw", "/x/withdraw"],
       ["/recruitment/confirm", "/x/recruitment/confirm"],
+      // Recruitment opens a prospect beside its board (3G3, #7474).
+      ["/rush?prospect=x", "/x/rush"],
+      // New event, New task and Edit are Calendar's own (3A9, #7008).
+      ["/events?new=1", "/x/events"],
+      ["/events?new=task", "/x/events"],
+      ["/events?event=x&edit=1", "/x/events"],
+      // Resources opens a file in its viewer (3C7, #7299).
+      ["/documents?document=x", "/x/documents"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -141,10 +149,10 @@ describe("new Frapp preview routing", () => {
       "/chat?new=1",
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
-      "/events?event=x&edit=1",
-      "/documents?document=x",
+      "/events?hours=1",
+      "/documents?access=x",
       "/members?member=x",
-      "/rush?prospect=x",
+      "/rush?view=follow-up",
       "/settings?page=roles",
       // Pages the new tree doesn't serve.
       "/activity",
@@ -263,9 +271,13 @@ describe("new Frapp preview routing", () => {
         "task",
         "view",
         "whose",
+        "new",
+        "edit",
       ],
-      "/documents": ["folder"],
+      "/documents": ["folder", "document"],
+      "/rush": ["prospect"],
     });
+    expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");
@@ -337,7 +349,7 @@ describe("new Frapp preview routing", () => {
     const own =
       MOVED_TASK_PARAMS.length +
       CHAPTER_TASK_PARAMS.length +
-      5 +
+      8 +
       Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
@@ -465,13 +477,18 @@ describe("Activity's addresses in the new Calendar", () => {
     for (const key of [
       ...MOVED_TASK_PARAMS,
       ...CHAPTER_TASK_PARAMS,
-      ...ACTIVITY_KEPT_PARAMS.filter((key) => key !== "new"),
+      ...ACTIVITY_KEPT_PARAMS,
     ]) {
       expect(Object.values(WEB_ADDRESS_PARAMS.activity)).toContain(key);
     }
-    expect(ACTIVITY_KEPT_PARAMS).toContain(ONE_SHOT_ADDRESS_PARAMS.new);
+    expect(ACTIVITY_KEPT_PARAMS).not.toContain(ONE_SHOT_ADDRESS_PARAMS.new);
     expect(WEB_ADDRESS_PARAMS.events.task).toBe("task");
     expect(WEB_ADDRESS_PARAMS.events.view).toBe("view");
+  });
+
+  it("with the cookie on, New task opens Calendar's, and off it opens today's", () => {
+    expect(redirectedTo("/activity?new=1", ON)).toBe("/events?new=task");
+    expect(redirectedTo("/events?new=task", "")).toBe("/activity?new=1");
   });
 
   it.each([
@@ -508,8 +525,6 @@ describe("Activity's addresses in the new Calendar", () => {
   it.each([
     ["/activity?posting=p1", ON],
     ["/activity?item=i1", ON],
-    // New task: the new form is 3A9's, so today's Activity writes it.
-    ["/activity?new=1", ON],
     [`/activity?task=t1&${CURRENT_APP_PARAM}=0`, ON],
     ["/activity?task=t1", ""],
     ["/activity", ""],

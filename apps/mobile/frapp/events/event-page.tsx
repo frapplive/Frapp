@@ -3,7 +3,9 @@ import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
+  useMinutesPeople,
   type EventMinutes as EventMinutesData,
+  type MinutesPeople,
 } from "@repo/hooks/event-minutes";
 import {
   EVENT_PAGE_WORDS,
@@ -16,9 +18,16 @@ import {
   eventTypeColorKeyOrNull,
   type MinutesPart,
 } from "@repo/validation";
-import { attendancePath, minutesPartPath, minutesPath } from "../shell/places";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import {
+  attendancePath,
+  eventEditPath,
+  minutesPartPath,
+  minutesPath,
+} from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
+import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -55,13 +64,14 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * `/x/attendance` (`attendancePath`). While the meeting is on, a note-taker
  * gets the Minutes bar instead (`minutes-bar.tsx`, #7282; R7Phones: "Minutes
  * have one bar"). Posted minutes add their tabs under the head
- * (`event-minutes.tsx`, #7280), then the agenda (`event-agenda.tsx`,
+ * (`event-minutes.tsx`, #7280), whose People tab then holds who came in
+ * place of the screen's own People (3B3, #7286), then the agenda (`event-agenda.tsx`,
  * #7283), and "Edit minutes" to the ⋯ for whoever may edit them, as web's,
  * which opens the one-page editor (`minutesPath`, #7288). Minutes not posted
  * yet take the same slot (`minutes-not-yet.tsx`, #7281); notes typed in its
- * start card and not yet stored make the way back ask first. Edit comes with
- * the new event form
- * (3A9): the phone draws none until then.
+ * start card and not yet stored make the way back ask first. Edit, for
+ * whoever may change the event, pushes its form (`eventEditPath`, 3A9,
+ * #7008), greyed while the chapter's plan holds writes, as web's.
  */
 export function EventScreen({
   eventId,
@@ -73,9 +83,14 @@ export function EventScreen({
   const router = useRouter();
   const page = useEventPage(eventId);
   const minutes = useEventMinutes(eventId);
+  const minutesPeople = useMinutesPeople(
+    page,
+    minutes.status === "posted" ? minutes.meeting : null,
+  );
   const [asking, setAsking] = useState(false);
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
+  const hold = usePaidWriteHold();
   // The link's ask waits until the page knows whether one can be asked, then
   // opens once (state set while rendering, as React's "storing information
   // from previous renders" does, so it opens in the same paint).
@@ -91,7 +106,9 @@ export function EventScreen({
   }
 
   // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
-  const minutesBar = useMinutesBarElement(page.status === "ready" ? page : null);
+  const minutesBar = useMinutesBarElement(
+    page.status === "ready" ? page : null,
+  );
 
   const attend =
     page.status === "ready" && page.attendanceAction
@@ -125,6 +142,16 @@ export function EventScreen({
           backTo={EVENT_PAGE_WORDS.back}
           onLead={() => guard.attempt(() => router.back())}
           thing={page.status === "ready" ? page.event.name : undefined}
+          action={
+            page.status === "ready" && page.canEdit ? (
+              <Button
+                size="base"
+                label={EVENT_PAGE_WORDS.edit}
+                unmet={hold.hold}
+                onPress={() => router.push(eventEditPath(eventId))}
+              />
+            ) : undefined
+          }
           more={
             page.status === "ready" &&
             minutes.status === "posted" &&
@@ -146,6 +173,7 @@ export function EventScreen({
         <EventScreenBody
           page={page}
           minutes={minutes}
+          minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
           onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
           onUnsavedNotes={setNotesUnsaved}
@@ -168,12 +196,14 @@ export function EventScreen({
 function EventScreenBody({
   page,
   minutes,
+  minutesPeople,
   onAsk,
   onOpenPart,
   onUnsavedNotes,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
+  minutesPeople: MinutesPeople | null;
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes: (unsaved: boolean) => void;
@@ -216,6 +246,8 @@ function EventScreenBody({
               name: page.event.name,
               start: page.event.start_time,
             }}
+            people={minutesPeople}
+            peopleWaiting={<EventPeople page={page} />}
             onOpenPart={onOpenPart}
             onUnsavedNotes={onUnsavedNotes}
           />
@@ -229,7 +261,11 @@ function EventScreenBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          <EventPeople page={page} />
+          {/* Posted minutes hold who came in their People tab (3B3); a
+              chapter that shows readers no attendance has none. */}
+          {minutes.status === "posted" && minutesPeople !== null ? null : (
+            <EventPeople page={page} />
+          )}
         </>
       );
   }

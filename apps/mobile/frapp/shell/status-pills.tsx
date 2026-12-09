@@ -18,11 +18,7 @@ import { useMeetingRecorder } from "@/lib/minutes/recorder/session";
 import { useRestartToUpdate } from "@/lib/updates/update-ready";
 import { color, layer, opacity, radius, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
-import {
-  RECORDING_MEETING_PARAM,
-  recordingPath,
-  SHELL_PATHS,
-} from "./places";
+import { RECORDING_MEETING_PARAM, recordingPath, SHELL_PATHS } from "./places";
 import { useAccent } from "../ui/provider";
 import { Symbol } from "../ui/symbol";
 
@@ -164,7 +160,10 @@ export function StatusPills() {
             // asks the Frapp Intelligence question; one under way opens the
             // new recording screen.
             state.phase === "kept" || state.phase === "uploading"
-              ? router.push({ pathname: MINUTES_PATH, params: { id: meetingId } })
+              ? router.push({
+                  pathname: MINUTES_PATH,
+                  params: { id: meetingId },
+                })
               : router.push(recordingPath(meetingId, null))
           }
           style={({ pressed }) => [styles.pill, pressed && styles.pressed]}

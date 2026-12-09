@@ -1,10 +1,30 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { WEB_ADDRESS_PARAMS, isMinutesPart } from "@repo/validation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { handEventFormPrefill, handedEventFormName } from "@repo/chat-core/event-form";
+import { useMyPermissions } from "@repo/hooks";
+import { useTaskPage } from "@repo/hooks/use-task-page";
+import {
+  can,
+  canAll,
+  EVENT_CREATE_PERMISSIONS,
+  eventWebHref,
+  TASK_CREATE_PERMISSIONS,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+  isMinutesPart,
+} from "@repo/validation";
 import { CalendarPage } from "../calendar/calendar-page";
 import { MinutesEditorPage } from "../minutes/minutes-editor";
+import { PLACE_PATHS } from "../shell/pages";
+import { EditTaskPane, NewTaskPane } from "../tasks/task-form";
+import {
+  CALENDAR_TASKS_PATH,
+  NEW_TASK_INTENT,
+  taskPagePath,
+} from "../tasks/task-paths";
 import { TaskPage } from "../tasks/task-page";
+import { EditEventPane, NewEventPane } from "./event-form";
 import { EventPage } from "./event-page";
 import { MinutesPartPage } from "./minutes-part";
 import { TakeAttendance } from "./take-attendance";
@@ -13,16 +33,25 @@ import { TakeAttendance } from "./take-attendance";
  * What `/events` shows in the new look: minutes in the one-page editor
  * (`?minutes=<id>`, #7288), a part of an event's minutes on its own page
  * (`&part=transcript`, #7287), an event's Take / Edit attendance
- * (`&attend=1`, #7006), the event its address names (`?event=<id>`), the
- * task it names (`?task=<id>`, 3A8 #7007), or Calendar (Schedule #7002,
- * Month #7003, Tasks #7004).
+ * (`&attend=1`, #7006), an event's or a task's Edit (`&edit=1`, 3A9
+ * #7008), the event its address names (`?event=<id>`), the task it names
+ * (`?task=<id>`, 3A8 #7007), New event (`?new=1`, with `&day=` for its
+ * day) or New task (`?new=task`), or Calendar (Schedule #7002, Month
+ * #7003, Tasks #7004).
  */
 export function EventsPlace() {
+  const router = useRouter();
   const params = useSearchParams();
+  // Each form opens only for who may save it, as its button is drawn (and
+  // as today's page let an address open its editor); anyone else, or while
+  // the grants load, gets the page underneath.
+  const granted = useMyPermissions().data?.permissions;
   const eventId = params.get(WEB_ADDRESS_PARAMS.events.event);
   const part = params.get(WEB_ADDRESS_PARAMS.events.part);
   const minutesId = params.get(WEB_ADDRESS_PARAMS.events.minutes);
   const taskId = params.get(WEB_ADDRESS_PARAMS.events.task);
+  const editing = params.get(WEB_ADDRESS_PARAMS.events.edit) !== null;
+  const intent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
   if (minutesId) {
     // Other minutes start the page afresh: no typing carries over.
     return <MinutesEditorPage key={minutesId} meetingId={minutesId} />;
@@ -35,9 +64,69 @@ export function EventsPlace() {
     if (params.get(WEB_ADDRESS_PARAMS.events.attend) !== null) {
       return <TakeAttendance key={eventId} eventId={eventId} />;
     }
+    if (editing && can("events:update", granted)) {
+      const page = eventWebHref(eventId);
+      return (
+        <EditEventPane
+          key={eventId}
+          eventId={eventId}
+          onClose={() => router.push(page)}
+          // A series save can rebuild the meeting on screen with a new id.
+          onSaved={(leave) => router.push(leave ? PLACE_PATHS.calendar : page)}
+        />
+      );
+    }
     // A new event or task starts its page afresh: no dialog carries over.
     return <EventPage key={eventId} eventId={eventId} />;
   }
-  if (taskId) return <TaskPage key={taskId} taskId={taskId} />;
+  if (taskId) {
+    if (editing) return <EditTaskPlace key={taskId} taskId={taskId} />;
+    return <TaskPage key={taskId} taskId={taskId} />;
+  }
+  if (intent === NEW_TASK_INTENT && canAll(TASK_CREATE_PERMISSIONS, granted)) {
+    return (
+      <NewTaskPane
+        width="fill"
+        // `new` is a one-shot mark: leaving replaces it, so Back never
+        // opens the form again.
+        onClose={() => router.replace(CALENDAR_TASKS_PATH)}
+      />
+    );
+  }
+  if (
+    intent !== null &&
+    intent !== NEW_TASK_INTENT &&
+    canAll(EVENT_CREATE_PERMISSIONS, granted)
+  ) {
+    const day = params.get(WEB_ADDRESS_PARAMS.events.day);
+    const name = handedEventFormName(day);
+    return (
+      <NewEventPane
+        width="fill"
+        prefill={{
+          ...(day ? { date: day } : {}),
+          ...(name ? { name } : {}),
+        }}
+        onClose={() => {
+          handEventFormPrefill(null);
+          router.replace(PLACE_PATHS.calendar);
+        }}
+        onCreated={(id) => {
+          handEventFormPrefill(null);
+          router.replace(id ? eventWebHref(id) : PLACE_PATHS.calendar);
+        }}
+      />
+    );
+  }
   return <CalendarPage />;
+}
+
+/** A task's Edit, once its page has read it; back to the page after. */
+function EditTaskPlace({ taskId }: { taskId: string }) {
+  const router = useRouter();
+  const page = useTaskPage(taskId);
+  const back = () => router.push(taskPagePath(taskId));
+  if (page.status !== "ready") return <TaskPage taskId={taskId} />;
+  if (!page.controls.edit) return <TaskPage taskId={taskId} />;
+  return <EditTaskPane task={page.task} onClose={back} />;
 }

@@ -91,6 +91,17 @@ export function filterButtonLabel(count: number): string {
     : CONTROL_WORDS.filter;
 }
 
+/**
+ * The filters that are on, as removable chips under a page's header
+ * (rulebook § 9, "Filtering a list"): each says its row and its value, and
+ * Clear all comes once two or more are on.
+ */
+export const FILTER_CHIP_WORDS = {
+  group: "Filters on",
+  clearAll: "Clear all",
+  remove: (row: string, value: string) => `Remove filter ${row}: ${value}`,
+} as const;
+
 /** A search that matched nothing: one line where the rows would be. */
 export function nothingMatchesLine(query: string): string {
   return `Nothing for "${query.trim()}"`;

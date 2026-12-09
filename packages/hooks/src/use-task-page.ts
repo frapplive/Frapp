@@ -65,6 +65,7 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
 export const TASK_PAGE_WORDS = {
   back: "Calendar",
   eyebrow: "Task",
+  edit: "Edit",
   loading: "Loading the task",
   cantLoad: "Couldn't load this task",
   gone: "This task isn't available. It may have been deleted, or it isn't for you.",

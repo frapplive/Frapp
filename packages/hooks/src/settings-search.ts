@@ -87,8 +87,19 @@ export type SettingsTabId =
   | "documents"
   | "backwork";
 
-/** Where a setting lives: its page, and its tab on a feature page. */
-export type SettingHome = { page: SettingsPageId; tab?: SettingsTabId };
+/**
+ * A list a built page opens of its own (3F2, #7444): Notifications'
+ * Conversations you changed, Chat's Blocked members. A setting that is the
+ * list opens it, not the page around it.
+ */
+export type SettingsPageView = "conversations" | "blocked";
+
+/** Where a setting lives: its page, its tab on a feature page, and its list. */
+export type SettingHome = {
+  page: SettingsPageId;
+  tab?: SettingsTabId;
+  view?: SettingsPageView;
+};
 
 export type SettingPhoneScreen =
   | "/chapter-settings"
@@ -1242,7 +1253,7 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     label: "Blocked members",
     area: "personal",
     section: "Blocked members",
-    home: { page: "chat" },
+    home: { page: "chat", view: "blocked" },
     keywords: ["block", "unblock", "blocked users"],
     web: { page: "blocked", anchor: "blocked-members" },
     phone: { screen: "/preferences", anchor: "blocked" },

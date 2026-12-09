@@ -1,0 +1,124 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useState } from "react";
+import { describe, expect, it, vi } from "vitest";
+import { RadioGroup, RadioRow } from "./row";
+
+type Which = "this" | "upcoming";
+
+function Which({
+  initial = "this",
+  arrowsPick,
+  onChange = () => {},
+}: {
+  initial?: Which;
+  arrowsPick?: boolean;
+  onChange?: (value: Which) => void;
+}) {
+  const [value, setValue] = useState<Which>(initial);
+  return (
+    <RadioGroup
+      label="Change which events?"
+      value={value}
+      arrowsPick={arrowsPick}
+      onChange={(next) => {
+        onChange(next);
+        setValue(next);
+      }}
+    >
+      <RadioRow value="this" title="This event" meta="Thursday, December 10" />
+      <RadioRow
+        value="upcoming"
+        title="All upcoming events"
+        meta="Past ones stay as they were"
+      />
+    </RadioGroup>
+  );
+}
+
+const checked = () =>
+  screen
+    .getAllByRole("radio")
+    .map((radio) => radio.getAttribute("aria-checked"));
+
+/** The radio row (#6987): a row whose title is a radio, in a radio group. */
+describe("RadioGroup and RadioRow", () => {
+  it("is one named radio group of rows, each radio named by its title and described by its line", () => {
+    render(<Which />);
+    const group = screen.getByRole("radiogroup", {
+      name: "Change which events?",
+    });
+    const radios = within(group).getAllByRole("radio");
+    expect(radios.map((radio) => radio.textContent)).toEqual([
+      "This event",
+      "All upcoming events",
+    ]);
+    expect(
+      screen.getByRole("radio", { name: "All upcoming events" }),
+    ).toHaveAccessibleDescription("Past ones stay as they were");
+    expect(checked()).toEqual(["true", "false"]);
+    // Only the checked one is a Tab stop.
+    expect(radios.map((radio) => radio.tabIndex)).toEqual([0, -1]);
+  });
+
+  it("draws one check, on the checked row", () => {
+    const { container } = render(<Which initial="upcoming" />);
+    const checks = container.querySelectorAll("[data-checked]");
+    expect(checks).toHaveLength(1);
+    expect(checks[0]!.closest('[role="listitem"]')!.textContent).toContain(
+      "All upcoming events",
+    );
+  });
+
+  it("picks on a press, and a press on the checked row picks nothing", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Which onChange={onChange} />);
+    await user.click(screen.getByRole("radio", { name: "This event" }));
+    expect(onChange).not.toHaveBeenCalled();
+    await user.click(screen.getByText("All upcoming events"));
+    expect(onChange).toHaveBeenCalledWith("upcoming");
+    expect(checked()).toEqual(["false", "true"]);
+  });
+
+  it("moves and picks with the arrows, round the ends, as a radio group does", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Which onChange={onChange} />);
+    await user.tab();
+    expect(screen.getByRole("radio", { name: "This event" })).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(
+      screen.getByRole("radio", { name: "All upcoming events" }),
+    ).toHaveFocus();
+    expect(checked()).toEqual(["false", "true"]);
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("radio", { name: "This event" })).toHaveFocus();
+    await user.keyboard("{End}");
+    expect(onChange.mock.calls).toEqual([["upcoming"], ["this"], ["upcoming"]]);
+  });
+
+  it("with arrowsPick off, the arrows only move and Space or Enter picks", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Which arrowsPick={false} onChange={onChange} />);
+    await user.tab();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("radio", { name: "All upcoming events" }),
+    ).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+    await user.keyboard(" ");
+    expect(onChange).toHaveBeenCalledWith("upcoming");
+  });
+
+  it("leaves a key held with a modifier to the browser", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Which onChange={onChange} />);
+    await user.tab();
+    await user.keyboard("{Alt>}{ArrowDown}{/Alt}");
+    expect(screen.getByRole("radio", { name: "This event" })).toHaveFocus();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});

@@ -27,7 +27,7 @@ import {
   recentChannelsStorageKey,
   searchSettings,
   settingEntryById,
-  settingWebPath,
+  settingNewWebPath,
   useActiveChapterId,
   useChannelJump,
   useCurrentChapter,
@@ -47,6 +47,7 @@ import {
   SEARCH_WORDS,
   askAboutLabel,
   can,
+  documentWebHref,
   hasShellPlace,
   isTenantKind,
   lookedInLine,
@@ -61,7 +62,6 @@ import { useLayerHost } from "../ui/layer-host";
 import { OPTION_ROW_CLASS } from "../ui/picker";
 import { FLOAT_ENTER_CLASS } from "../ui/popover";
 import { ErrorCard } from "../ui/states";
-import { folderPath } from "../resources/resource-paths";
 import { PAGE_PATHS, PLACE_PATHS } from "./pages";
 
 /** The kinds search finds, in the order its chips and its results show. */
@@ -156,7 +156,7 @@ function ResultRow({
  * Documents (3C4, #7296) are matched here, over the library Resources
  * reads (`searchResources`), not by the search endpoint, which doesn't
  * return files: the library is read once Find has three letters to look
- * for, and a result opens the folder the file is in. Named in the PR as not
+ * for, and a result opens the file in Resources' viewer (3C7, #7299). Named in the PR as not
  * built: counts on the chips.
  */
 export function FindDialog({
@@ -296,13 +296,15 @@ export function FindDialog({
     }
     close();
     if (target.type === "setting") {
-      // Today's page, lit at the setting, until its page is built (#6456).
+      // Its page in Settings once built, else today's page lit at it (#6456).
       const entry = settingEntryById(target.settingId);
-      const path = entry ? settingWebPath(entry) : null;
+      const path = entry ? settingNewWebPath(entry) : null;
       if (path) onNavigate(path);
     } else if (target.type === "member") onNavigate(PLACE_PATHS.directory);
     else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
-    else if (target.type === "document") onNavigate(folderPath(target.placeKey));
+    else if (target.type === "document") {
+      onNavigate(documentWebHref(target.documentId));
+    }
   };
 
   const mayAsk = !council && can("ai:use", permissions);

@@ -58,8 +58,27 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
 /** On an `ask` card whose agent did not stop to wait (#6887). */
 export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
-/** Where a press on an option leads: a building option's yes opens its row of the Queue, and any other starts nothing. */
-const optionLeads = (card: Pick<Card, "planId">, option: Card["options"][number]) => (option.builds && card.planId !== null ? OPTION_LEADS_WORD.build : OPTION_LEADS_WORD.none);
+/**
+ * Where a press on an option leads: a building option's yes opens its row of the Queue; on an `ask` card (#6887 step
+ * 2b) the answer is handed to the agent that asked, or starts one that carries on when that agent has stopped; any
+ * other starts nothing.
+ */
+const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn">, option: Card["options"][number]) => {
+  if (option.builds && card.planId !== null) return OPTION_LEADS_WORD.build;
+  // The agent already went on with its recommended option: picking it hands nothing over and starts nothing (cards.ts `resume`).
+  if (card.planId === null && card.carryOn && option.recommended) return OPTION_LEADS_WORD.none;
+  if (card.planId === null && card.onAnswer === "starts") return `Starts an agent on #${card.issue} to carry on`;
+  if (card.planId === null && card.onAnswer === "hands") return "Hands the answer to the agent";
+  return OPTION_LEADS_WORD.none;
+};
+
+/** What became of an answered `ask` card's answer (#6887 step 2b), or null when nothing is left to say. */
+export const resumeLine = (card: Pick<Card, "planId" | "resumed" | "resumeWaiting" | "answerHandedAt" | "state">): string | null => {
+  if (card.planId !== null || card.state !== "answered") return null;
+  if (card.resumed) return `Resumed in ${card.resumed.account}`;
+  if (card.resumeWaiting) return "Its resume waits in the start queue";
+  return card.answerHandedAt === null ? "Waits for the asker's next check-in" : null;
+};
 
 const changeSide = (label: string, state: ChangeState | null) => ({ label, mark: state ? CHANGE_SYMBOL[state] : null });
 
@@ -156,6 +175,7 @@ export function answeredData(answered: { total: number; cards: readonly Card[] }
       detail: [
         ...(card.answeredBy ? [card.answeredBy] : []),
         `${card.byLabel} asked`,
+        ...(resumeLine(card) ? [resumeLine(card) as string] : []),
         `#${card.issue}${card.title ? ` ${card.title}` : ""}`,
         ...(card.answeredAt ? [agoInline(card.answeredAt, now)] : []),
       ].join(" · "),

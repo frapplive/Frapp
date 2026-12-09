@@ -104,19 +104,23 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
   // LEGACY_ADDRESS_PARAMS entry and removes its line.
   "/x/events":
     "Calendar, served at /events, opens an event and its Ask to be excused " +
-    "since 3A6 (#7005), and lands on a day (`day`) since 3A3 (#7002). The " +
-    "hours, a new event and an edit stay on today's page until the rest of " +
-    "Stage 3A (#6451) builds them.",
+    "since 3A6 (#7005), lands on a day (`day`) since 3A3 (#7002), and opens " +
+    "a task and the Tasks view since 3A5 and 3A8 (#7004, #7007), and New " +
+    "event, New task and Edit since 3A9 (#7008). " +
+    "Logging hours (`hours`) has no page in the new tree, and Google " +
+    "Calendar's return (`gcal…`) is today's page's to spend " +
+    "(RETURN_ADDRESS_PARAMS), so both stay on today's page (3A10, #7009).",
   "/x/documents":
     "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
-    "(#7294). A file, its Who can see, the Minutes filter, a panel and a new " +
-    "upload stay on today's page until the rest of Stage 3C (#6453) builds them.",
+    "(#7294) and a file in its viewer (`document`) since 3C7 (#7299). A " +
+    "file's Who can see, the Minutes filter, a panel and a new upload stay on " +
+    "today's page until the rest of Stage 3C (#6453) builds them.",
   "/x/members":
     "The Directory's placeholder, served at /members. A link to a member or " +
     "a tab stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/rush":
-    "Recruitment's placeholder, served at /rush. A link to a prospect or a " +
-    "view stays on today's page until Stage 3G (#6457) builds this one.",
+    "Recruitment, served at /rush: it opens a prospect (3G3, #7474). Today's " +
+    "All / Follow up view and a new prospect stay on today's page.",
   "/x/profile":
     "Profile's placeholder, served at /profile. A link that opens a part of " +
     "it stays on today's page until Stage 3D (#6454) builds this one.",

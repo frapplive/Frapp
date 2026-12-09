@@ -763,12 +763,19 @@ describe("the glossary's words, one meaning each (#7175)", () => {
     const later = new Date(NOON.getTime() + 3_600_000);
     const cases: [Partial<AccountFacts>, ReturnType<typeof accountState>, boolean][] = [
       [{}, { state: "ready" }, true],
-      [{ limitUntil: later }, { state: "out_of_usage", until: later }, false],
+      [{ limitUntil: later }, { state: "out_of_usage", until: later, meter: false }, false],
+      // The account's own meter, near full, holds it back too (#7467); the later of the two times is said.
+      [{ meterFullUntil: later }, { state: "out_of_usage", until: later, meter: true }, false],
+      [{ limitUntil: later, meterFullUntil: hoursAgo(1) }, { state: "out_of_usage", until: later, meter: false }, false],
+      [{ meterFullUntil: hoursAgo(1) }, { state: "ready" }, true],
+      // The meter's hold can last the week, so a step its person can take now still shows.
+      [{ meterFullUntil: later, refusedFor: "http_401" }, { state: "needs_setup", step: "start_refused" }, false],
+      [{ meterFullUntil: later, silentSince: hoursAgo(1) }, { state: "not_picking_up", since: hoursAgo(1) }, false],
       // A limit that has lifted, or one with no reset time, holds nothing.
       [{ limitUntil: hoursAgo(1) }, { state: "ready" }, true],
       [{ silentSince: hoursAgo(1) }, { state: "not_picking_up", since: hoursAgo(1) }, false],
       // Out of usage leads: nothing is started in it whatever else is true.
-      [{ limitUntil: later, silentSince: hoursAgo(1) }, { state: "out_of_usage", until: later }, false],
+      [{ limitUntil: later, silentSince: hoursAgo(1) }, { state: "out_of_usage", until: later, meter: false }, false],
       [{ ready: false }, { state: "needs_setup", step: "no_address" }, false],
       [{ signedIn: false }, { state: "needs_setup", step: "signed_out" }, true],
       [{ refusedFor: "http_401" }, { state: "needs_setup", step: "start_refused" }, true],
@@ -1056,5 +1063,7 @@ describe("which untaken starts go back in line (#7182)", () => {
     expect(requeues(account({ silentSince: sent }), AT, sent)).toBe(false);
     expect(requeues(account({ signedIn: false }), AT, sent)).toBe(false);
     expect(requeues(account({}), AT, sent)).toBe(false);
+    // A meter near full is no reason: the account still runs what it took, and a slow start would run twice (#7467).
+    expect(requeues(account({ meterFullUntil: new Date(AT.getTime() + 3_600_000) }), AT, sent)).toBe(false);
   });
 });

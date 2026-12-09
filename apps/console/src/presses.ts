@@ -9,7 +9,8 @@ import type { Db } from "./db.js";
 import { clock } from "./day.js";
 import { isLive, pressNow, requeues, type PressFacts, type PressNow } from "./facts.js";
 import { afterMet, PLACE } from "./plan-standing.js";
-import { RUNNING_STARTS, runningCutoffs, SESSION_OF, type QueueKind } from "./queue.js";
+import { RUNNING_STARTS, runningCutoffs, type QueueKind } from "./queue.js";
+import { SESSION_OF } from "./session-ties.js";
 import { accountWhy, type Account } from "./starts.js";
 
 /** One press target: a kind (queue.ts `QueueKind`, "chore" being a fix) on an issue or pull request. */
@@ -63,7 +64,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
       note: string | null;
       has_pull: boolean;
     }>(
-      // The newest start of each target, with its newest session as the running count reads it (queue.ts `SESSION_OF`).
+      // The newest start of each target, with its newest session as the running count reads it (session-ties.ts `SESSION_OF`).
       `with running as (${RUNNING_STARTS}) ` +
         "select distinct on (s.kind, s.issue) s.id, s.kind, s.issue, s.account_label, s.account_github_id, s.created_at, s.released_at, " +
         "exists (select 1 from running r where r.id = s.id) as holds, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, l.until as limit_until, " +

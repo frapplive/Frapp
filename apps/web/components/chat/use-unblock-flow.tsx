@@ -36,9 +36,12 @@ export interface UnblockFlow {
 }
 
 /**
- * Unblock for every web surface that offers it — the timeline's tombstone and
- * Settings' Blocked members list — so the question, the copy and the cache
- * choreography exist once (#2313). Block from a message is `useBlockFlow`
+ * Unblock for every surface of today's web app that offers it — the
+ * timeline's tombstone and Settings' Blocked members list — so the question,
+ * the copy and the cache choreography exist once there (#2313). The new
+ * Frapp can't import this file, so its Settings › Chat
+ * (`frapp/settings/chat-page.tsx`, #7444) runs the same three steps until the
+ * cutover deletes this one. Block from a message is `useBlockFlow`
  * (#2687).
  *
  * The one refresh `@repo/hooks` cannot do itself is here: the chat caches'

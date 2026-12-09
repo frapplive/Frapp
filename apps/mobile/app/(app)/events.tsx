@@ -1,7 +1,7 @@
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { localIsoDate, startOfMonth } from "@repo/formatting";
 import { EVENTS_COPY, SECTION_NAMES } from "@repo/validation";
@@ -40,6 +40,8 @@ import { isCurrentOrUpcoming } from "@/lib/events/format";
 import { selectAllEventRows } from "@/lib/events/select";
 import { useFrappTheme } from "@/lib/theme";
 import { useKeptEvents } from "@/lib/launch/kept-shell-provider";
+import { arrivedByLink, eventsHandoff } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
 
 /**
  * s06, the Calendar (`canvas-screens.dc.html:195`): the chapter's month and
@@ -76,7 +78,22 @@ import { useKeptEvents } from "@/lib/launch/kept-shell-provider";
  * the endpoint (#1035), as on s07.
  */
 
-export default function EventsScreen() {
+export default function EventsRoute() {
+  // An events push naming no event, or a link to Events, from outside the
+  // app opens the new Calendar for an account whose preview switch answers
+  // on (3A10, #7009; `lib/links/link-handoff.ts`).
+  const params = useLocalSearchParams<{
+    view?: string | string[];
+    from?: string | string[];
+  }>();
+  const held = useLinkHandoff(
+    eventsHandoff(params.view),
+    arrivedByLink(params.from),
+  );
+  return held ? null : <EventsScreen />;
+}
+
+function EventsScreen() {
   const chapterId = useActiveChapterId();
   const router = useRouter();
   const eventsQuery = useEvents();

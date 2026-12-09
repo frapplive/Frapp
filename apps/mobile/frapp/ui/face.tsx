@@ -1,5 +1,5 @@
 import { Image } from "expo-image";
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { faceInitials, faceLabel } from "@repo/validation";
 import { color, opacity, radius, size, space, text } from "../theme";
@@ -135,7 +135,26 @@ export function Face({
   );
 }
 
+/**
+ * Faces side by side, each over the last: who has a task for several, at a
+ * row's end (R2Tasks, R3EventPast), as web's `FaceStack`. Pass small
+ * `Face`s.
+ */
+export function FaceStack({ children }: { children: ReactNode }) {
+  return (
+    <View style={styles.stack}>
+      {Children.toArray(children).map((face, index) => (
+        <View key={index} style={index > 0 && styles.stacked}>
+          {face}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  stack: { flexDirection: "row" },
+  stacked: { marginLeft: -space[1.5] },
   face: {
     flexShrink: 0,
     alignItems: "center",

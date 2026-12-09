@@ -55,7 +55,7 @@ import {
   TaskPhoto,
   type ProofDraft,
 } from "./task-proof";
-import { CALENDAR_TASKS_PATH, taskPagePath } from "./task-paths";
+import { CALENDAR_TASKS_PATH, taskEditPath, taskPagePath } from "./task-paths";
 
 type Ready = Extract<TaskPageData, { status: "ready" }>;
 
@@ -78,7 +78,8 @@ type Open =
  * and the history. What it says, and for whom, is `useTaskPage`
  * (`@repo/hooks/use-task-page`), which the phone's screen reads too.
  *
- * Editing the task is the new form's (3A9, #7008).
+ * Edit, for whoever may change it, opens the task's form (`&edit=1`, 3A9,
+ * #7008).
  */
 export function TaskPage({ taskId }: { taskId: string }) {
   const router = useRouter();
@@ -91,6 +92,7 @@ export function TaskPage({ taskId }: { taskId: string }) {
   const del = useDeleteTask();
   const moves = useTaskStatusMoves();
   const back = () => router.push(CALENDAR_TASKS_PATH);
+  const hold = usePaidWriteHold();
 
   const ready = page.status === "ready" ? page : null;
   const more: MenuEntry[] = [];
@@ -148,6 +150,16 @@ export function TaskPage({ taskId }: { taskId: string }) {
       <PaneHeader
         title={ready ? ready.task.title : calendar.title}
         back={{ to: TASK_PAGE_WORDS.back, onBack: back }}
+        action={
+          ready?.controls.edit ? (
+            <Button
+              unmet={hold.hold}
+              onClick={() => router.push(taskEditPath(ready.task.id))}
+            >
+              {TASK_PAGE_WORDS.edit}
+            </Button>
+          ) : undefined
+        }
         more={more}
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />

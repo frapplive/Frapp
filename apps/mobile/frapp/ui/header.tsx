@@ -9,7 +9,7 @@ import {
   moreLabel,
 } from "@repo/validation";
 import { color, opacity, size, space, text } from "../theme";
-import { IconButton } from "./button";
+import { Button, IconButton } from "./button";
 import { emojiText } from "./emoji";
 import { type MenuEntry, MoreMenu } from "./menu";
 import { Symbol } from "./symbol";
@@ -28,9 +28,12 @@ type HeaderProps = {
   thing?: string;
   /**
    * What sits before the title. `none` on a tab's own screen, which has
-   * nothing under it; `back` on a pushed screen; `close` on a form.
+   * nothing under it; `back` on a pushed screen; `close` on a form;
+   * `cancel`, the worded Cancel, on a form whose commit is the header's
+   * `action` (R15Calendar's New event and New task: "Cancel and the main
+   * button on top").
    */
-  lead?: "none" | "back" | "close";
+  lead?: "none" | "back" | "close" | "cancel";
   /** Where back goes, when the screen knows: "Calendar" reads "Back to Calendar". */
   backTo?: string;
   /** What the lead does. Back by default, so the arrow and the swipe agree. */
@@ -115,7 +118,7 @@ export function Header({
   const titleRole =
     lead === "back"
       ? "display"
-      : lead === "close"
+      : lead === "close" || lead === "cancel"
         ? "displaySmall"
         : "displayLarge";
   const titleStyle = text(titleRole);
@@ -123,7 +126,13 @@ export function Header({
   return (
     <View>
       <View style={styles.row}>
-        {lead === "none" ? null : (
+        {lead === "none" ? null : lead === "cancel" ? (
+          <Button
+            size="base"
+            label={CONTROL_WORDS.cancel}
+            onPress={onLead ?? (() => router.back())}
+          />
+        ) : (
           <IconButton
             surface="glass"
             symbol={lead}

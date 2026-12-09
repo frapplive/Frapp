@@ -402,15 +402,15 @@ describe("the old Hub landing (#6948), and the Inbox (#7180)", () => {
     const rowOf = (label: string) => rows.find((row) => row.label === `Account ${label}`);
     // One row each, its one state in the glossary's words, the flag's sentence, and the one place that puts it right.
     // An older saved prompt is put right on Starting agents, which holds the prompt to copy, Claude's tasks and the test start.
-    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", setup: { label: "Set up", href: "/settings/accounts", outside: false } });
-    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", setup: { href: "/settings/accounts?setup=Account+C", outside: false } });
-    expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", setup: { href: "/settings/gateway" } });
-    expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", setup: { href: "/settings/accounts/replace?label=Account+F" } });
-    // Not picking up starts: its own state with since when and where that fact came from; no setup to do.
-    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", setup: { label: "Starting agents", href: "/settings/accounts" } });
-    expect(rowOf("G")?.word).toMatch(/^Not picking up since /);
-    expect(rowOf("G")?.source).toMatch(/^A start made on .+ was never picked up/);
-    expect(rowOf("A")).toMatchObject({ state: "ready", word: "Ready", setup: null, source: null });
+    expect(rowOf("B")).toMatchObject({ state: "needs_setup", word: "Needs setup", reason: "Saved prompt is out of date", action: { kind: "setup", label: "Set up", href: "/settings/accounts", outside: false } });
+    expect(rowOf("C")).toMatchObject({ state: "needs_setup", reason: "Set up starting", action: { href: "/settings/accounts?setup=Account+C", outside: false } });
+    expect(rowOf("E")).toMatchObject({ reason: "Sign this account in to the console again: reconnect the console's connector in Claude", action: { href: "/settings/gateway" } });
+    expect(rowOf("F")).toMatchObject({ reason: "Anthropic did not take the token. Make a new one in this account", action: { href: "/settings/accounts/replace?label=Account+F" } });
+    // Not picking up starts, with no usage meter connected: said with since when, where that came from on hover, and Test.
+    expect(rowOf("G")).toMatchObject({ state: "not_picking_up", action: { kind: "test" } });
+    expect(rowOf("G")?.word).toMatch(/^Usage not connected · no start taken since /);
+    expect(rowOf("G")?.about).toMatch(/A start made on .+ was never picked up/);
+    expect(rowOf("A")).toMatchObject({ state: "ready", word: "Usage not connected", action: null });
     // No stored token reaches the read: the rows say what to do, never what is stored.
     expect(holdsSecret(agents.html)).toBe(false);
     // Starting agents shows every account, with the row's one state from the same rule (facts.ts `accountState`).

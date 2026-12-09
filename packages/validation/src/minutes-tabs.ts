@@ -156,7 +156,9 @@ export function minutesNotesLayout(
  * not it has become a task yet (the boards count 18 for a meeting whose 18
  * items had no name on them).
  */
-export function minutesTasksCount(content: MeetingContent): number {
+export function minutesTasksCount(
+  content: { action_items: readonly unknown[] },
+): number {
   return content.action_items.length;
 }
 

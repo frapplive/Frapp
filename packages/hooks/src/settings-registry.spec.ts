@@ -114,8 +114,6 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
  * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
  */
 const PENDING_PAGES: readonly SettingsPageId[] = [
-  "notifications",
-  "chat",
   "linked-apps",
   "intelligence",
   "account",

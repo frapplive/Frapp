@@ -12,6 +12,7 @@ import {
 } from "@repo/hooks";
 import {
   EVENT_CREATE_PERMISSIONS,
+  TASK_CREATE_PERMISSIONS,
   WEB_ADDRESS_PARAMS,
   canAll,
 } from "@repo/validation";
@@ -31,7 +32,7 @@ import {
   useCalendarTaskView,
   type TaskViewScope,
 } from "@repo/hooks/calendar-task-view";
-import { CALENDAR_TASKS_VIEW } from "../tasks/task-paths";
+import { CALENDAR_TASKS_VIEW, NEW_TASK_INTENT } from "../tasks/task-paths";
 import { CalendarFilters } from "./calendar-filters";
 import { MonthView } from "./month-view";
 import { ScheduleView } from "./schedule-view";
@@ -43,8 +44,9 @@ const VIEWS = [
   { value: "tasks", label: CALENDAR_WORDS.tasks },
 ] as const satisfies readonly { value: CalendarViewKey; label: string }[];
 
-/** Today's form for a new event, until the new one is built (3A9, #7008). */
+/** New event and New task (3A9, #7008): Calendar's own forms. */
 const NEW_EVENT_PATH = newIntentPath(PLACE_PATHS.calendar);
+const NEW_TASK_PATH = newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT);
 
 /** `/events?day=2026-12-14`: that day in Schedule. */
 function dayPath(day: string): string {
@@ -68,9 +70,9 @@ function dayParam(value: string | null): string | undefined {
  *
  * `?day=` lands on that day in Schedule (the Month's day numbers link
  * there). An event opens its new page (`?event=`, 3A6 #7005), and New
- * event today's form (3A9, #7008), drawn only for who
- * may make one (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's
- * plan holds writes. Tasks (3A5, #7004) is its own view and its own reads
+ * event its form (`?new=1`, 3A9 #7008), drawn only for who may make one
+ * (`EVENT_CREATE_PERMISSIONS`) and greyed while the chapter's plan holds
+ * writes; on Tasks it is New task (`?new=task`, `TASK_CREATE_PERMISSIONS`). Tasks (3A5, #7004) is its own view and its own reads
  * (`TasksView`); `?view=tasks` opens on it.
  */
 export function CalendarPage() {
@@ -98,6 +100,10 @@ export function CalendarPage() {
   const permissions = useMyPermissions();
   const canCreate = canAll(
     EVENT_CREATE_PERMISSIONS,
+    permissions.data?.permissions,
+  );
+  const canGive = canAll(
+    TASK_CREATE_PERMISSIONS,
     permissions.data?.permissions,
   );
   const hold = usePaidWriteHold();
@@ -167,7 +173,15 @@ export function CalendarPage() {
           />
         }
         action={
-          canCreate ? (
+          view === "tasks" ? (
+            canGive ? (
+              <NewButton
+                thing={CALENDAR_WORDS.task}
+                unmet={hold.hold}
+                onClick={() => router.push(NEW_TASK_PATH)}
+              />
+            ) : undefined
+          ) : canCreate ? (
             <NewButton
               thing={CALENDAR_WORDS.event}
               unmet={hold.hold}

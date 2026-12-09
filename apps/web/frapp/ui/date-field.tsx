@@ -14,6 +14,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { cn } from "./cn";
 import { FOCUS_CLASS } from "./focus";
+import { useFieldControl } from "./field";
 import { IconButton } from "./icon-button";
 import { PickerPill, type PickerSize } from "./picker";
 import { Popover } from "./popover";
@@ -67,7 +68,7 @@ export function DateField({
   /** The picked day, `YYYY-MM-DD`, or `null`. */
   value: string | null;
   onChange: (day: string) => void;
-  /** What the date is, for a screen reader: "Due". */
+  /** What the date is, for a screen reader: "Due". Inside a `Field`, its label. */
   label?: string;
   /** What the dashed pill says while no day is picked: "Add a date". */
   placeholder?: string;
@@ -81,20 +82,24 @@ export function DateField({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Inside a `Field`, its label names the pill (`PickerPill` reads it) and
+  // what the pill opens; its error marks the pill and is read with it.
+  const field = useFieldControl();
+  const name = label ?? field?.label;
   const today = now ?? new Date();
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       width="content"
-      label={label}
+      label={name}
       padded={false}
       className="fr:grid fr:gap-2 fr:p-3"
       trigger={
         <PickerPill
           shown={value ? formatWeekdayDay(value, today) : null}
           placeholder={placeholder}
-          label={label}
+          label={name}
           size={size}
           disabled={disabled}
           aria-haspopup="dialog"

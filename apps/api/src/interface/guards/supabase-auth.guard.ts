@@ -240,9 +240,10 @@ export class SupabaseAuthGuard implements CanActivate {
   /**
    * Whether this request may skip `getUser` (`@VerifySessionLocally()`): a
    * `GET` or `HEAD` to a handler that carries the marker, on a route
-   * `ChapterGuard` also guards (it re-reads the `users` row and the
-   * membership on every request, so a deleted user or removed member is still
-   * refused at once), with a token signed by an asymmetric key that the
+   * `ChapterGuard` also guards (it reads the `users` row and the membership
+   * for the request, at most `REQUEST_CONTEXT_HOLD_MS` old on a read (#7465)
+   * and dropped at once on this instance when either changes, so a deleted
+   * user or removed member is refused within that), with a token signed by an asymmetric key that the
    * throttler has already verified. That last condition keeps the throttler's
    * bound on unknown signing keys: a token whose `kid` it would not send to
    * the JWKS verifier never reaches one from here either.

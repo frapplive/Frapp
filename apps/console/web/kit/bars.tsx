@@ -1,5 +1,6 @@
 import { useState } from "react";
 
+import { Chip } from "./chip.js";
 import { BAR_ROW, BARS_EDGE, barsHeight, BARS_SHOWN } from "./chart-size.js";
 import { fit, TIP_LINE, tipWidth } from "./svg-text.js";
 import { useWidth } from "./use-width.js";
@@ -13,10 +14,14 @@ export interface Bar {
   /** Drawn in the bad colour. */
   bad: boolean;
   tip: string;
+  /** The slowest 5% (p95), drawn as a paler bar behind the median one, when known. */
+  slowMs?: number | null;
 }
 
 const BAR_HEIGHT = 16;
 const EDGE = { top: BARS_EDGE.top, bottom: BARS_EDGE.bottom, right: 64 };
+/** Room at the right for two numbers ("3.8 s · 7.4 s") when the bars carry their slowest 5%. */
+const TWO_RIGHT = 104;
 /** The names on the left, 12px mono: about this many pixels a letter, and at most this share of the width. */
 const NAME_EM = 7.2;
 const NAME_SHARE = 0.4;
@@ -27,10 +32,11 @@ const NAME_MOST = 240;
  * scaled viewBox), with every length an attribute (the content security
  * policy allows no style written into a page). A dashed line marks the goal;
  * a bar past `bad` is drawn in the bad colour. Pointing at a row, or tabbing
- * to it, shows its name, its number and its `tip` in a tooltip. With no bars
- * it is not drawn.
+ * to it, shows its name, its number and its `tip` in a tooltip. A bar with
+ * `slowMs` has its slowest 5% drawn as a paler bar behind it, so both are
+ * seen without pointing; `legend` names the two. With no bars it is not drawn.
  */
-export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bars: readonly Bar[]; goal: number; goalLabel: string }) {
+export function Bars({ title, bars: all, goal, goalLabel, legend }: { title: string; bars: readonly Bar[]; goal: number; goalLabel: string; legend?: readonly [string, string] | null }) {
   const [at, setAt] = useState<number | null>(null);
   const [box, width] = useWidth<SVGSVGElement>();
   const bars = all.slice(0, BARS_SHOWN);
@@ -39,8 +45,9 @@ export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bar
   const longest = Math.max(...bars.map((one) => one.label.length));
   const nameRoom = Math.min(NAME_MOST, Math.max(80, Math.floor(width * NAME_SHARE)), Math.ceil(longest * NAME_EM) + 12);
   const left = nameRoom;
-  const room = Math.max(40, width - left - EDGE.right);
-  const most = Math.max(goal * 1.25, ...bars.map((one) => one.ms));
+  const two = bars.some((one) => typeof one.slowMs === "number");
+  const room = Math.max(40, width - left - (two ? TWO_RIGHT : EDGE.right));
+  const most = Math.max(goal * 1.25, ...bars.map((one) => Math.max(one.ms, one.slowMs ?? 0)));
   const x = (ms: number) => left + (room * ms) / most;
   const height = barsHeight(bars.length);
   const top = (index: number) => EDGE.top + index * BAR_ROW;
@@ -56,6 +63,18 @@ export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bar
 
   return (
     <figure className="chart bars">
+      {legend ? (
+        <div className="chips" role="group" aria-label="Key">
+          <Chip on={false}>
+            <span className="key k2" aria-hidden="true" />
+            {legend[0]}
+          </Chip>
+          <Chip on={false}>
+            <span className="key k2 slow" aria-hidden="true" />
+            {legend[1]}
+          </Chip>
+        </div>
+      ) : null}
       <svg ref={box} className={`r${bars.length}`} width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="group" aria-label={title} onMouseLeave={() => setAt(null)}>
         <line className="goal" x1={goalX} x2={goalX} y1={EDGE.top - 6} y2={height - EDGE.bottom} />
         <text className="gl" x={goalX} y={EDGE.top - 10} textAnchor="middle">
@@ -64,14 +83,16 @@ export function Bars({ title, bars: all, goal, goalLabel }: { title: string; bar
         {bars.map((one, index) => {
           const name = fit(one.label, nameRoom - 12, NAME_EM);
           const end = x(one.ms);
+          const slowEnd = typeof one.slowMs === "number" ? x(one.slowMs) : null;
           return (
             <g key={one.key} className={`${one.bad ? "bad" : "k2"}${index === at ? " on" : ""}`}>
               <text className="bn" x={0} y={top(index) + BAR_HEIGHT - 3}>
                 {name !== one.label ? <title>{one.label}</title> : null}
                 {name}
               </text>
+              {slowEnd !== null ? <rect className="br slow" x={left} y={top(index)} width={Math.max(2, slowEnd - left)} height={BAR_HEIGHT} rx={3} /> : null}
               <rect className="br" x={left} y={top(index)} width={Math.max(2, end - left)} height={BAR_HEIGHT} rx={3} />
-              <text className="bv" x={end + 6} y={top(index) + BAR_HEIGHT - 3}>
+              <text className="bv" x={Math.max(end, slowEnd ?? 0) + 6} y={top(index) + BAR_HEIGHT - 3}>
                 {one.said}
               </text>
             </g>

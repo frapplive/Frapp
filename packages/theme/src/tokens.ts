@@ -903,6 +903,19 @@ export const timing = {
    * #6990).
    */
   sheetSettle: 400,
+  /**
+   * The phone: how long an iPhone's time wheels rest before the time is
+   * saved. They report every time they pass, and a save per tick would race
+   * (quiet hours, 3F2 #7444; today's page waits the same).
+   */
+  wheelRest: 700,
+  /**
+   * Web: how long a file's width or zoom rests before a page already drawn
+   * is drawn again at the new size (3C7, #7299). Until then it is stretched
+   * to its new room, so dragging the window's edge doesn't redraw every
+   * page at every pixel.
+   */
+  pageRedrawRest: 150,
 } as const;
 
 export type TimingToken = keyof typeof timing;

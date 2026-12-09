@@ -37,10 +37,7 @@ export type BoardProps = {
   staleDays: number;
   /** `YYYY-MM-DD` on this device. */
   today: string;
-  /**
-   * Opens a prospect beside the board. Left out until the prospect's pane
-   * is built (3G3), when a card is not a button.
-   */
+  /** Opens a prospect beside the board. Left out, a card is not a button. */
   onOpen?: (candidate: RushPipelineCandidate) => void;
   /** Move into one of `stages` (`useRushMoveRequest().request`). */
   onMove: (
@@ -55,9 +52,8 @@ export type BoardProps = {
  * Recruitment's board (R14Board, #7360): a column per working stage, in
  * order, each with its count, then Bid extended while anyone has a bid out.
  * Closed prospects are behind the header's "N closed", not a column (R14's
- * picked board); that count opens them as a list from 3G2, and until then
- * the legacy page reaches them, and a stage with nobody in it keeps its column with a zero
- * (R15Empty).
+ * picked board), which opens them as a list (3G2); a stage with nobody in
+ * it keeps its column with a zero (R15Empty).
  *
  * A card drags to another column to move its stage, as a Pipedrive or Linear
  * card does, and the column it would land in lights while it is held over
@@ -183,9 +179,9 @@ export function Board({
                 const card = (
                     <li
                       key={candidate.id}
-                      // With no name button (3G3 builds the prospect's pane),
-                      // the card itself takes the focus, so a keyboard
-                      // reaches its "..." and Move to.
+                      // With no name button (no `onOpen`), the card itself
+                      // takes the focus, so a keyboard reaches its "..." and
+                      // Move to.
                       tabIndex={hasMenu && !onOpen ? 0 : undefined}
                       aria-label={
                         hasMenu && !onOpen ? candidate.display_name : undefined

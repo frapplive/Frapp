@@ -156,12 +156,19 @@ describe("the table of moved routes", () => {
   });
 
   it("reads Speed by its source and environment, and Errors by whether all are asked for", () => {
-    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", facts: ["health"] });
+    // No source is the web in staging (#7464): Speed opens on what members wait for.
+    expect(speedRead(new URLSearchParams(""))).toEqual({ key: ["health", "speed", "web", "staging"], url: "/health/speed.json?source=web&env=staging", facts: ["health"] });
+    expect(speedRead(new URLSearchParams("source=console"))).toEqual({ key: ["health", "speed", "console", ""], url: "/health/speed.json?source=console", facts: ["health"] });
     expect(speedRead(new URLSearchParams("source=api&env=production"))).toMatchObject({ key: ["health", "speed", "api", "production"], url: "/health/speed.json?source=api&env=production" });
-    // An unknown source is the console's pages; an unknown environment is Staging.
-    expect(speedRead(new URLSearchParams("source=nope&env=nope")).url).toBe("/health/speed.json?source=console");
+    // An unknown source is the web; an unknown environment is Staging.
+    expect(speedRead(new URLSearchParams("source=nope&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
     expect(speedRead(new URLSearchParams("source=web&env=nope")).url).toBe("/health/speed.json?source=web&env=staging");
-    expect([speedHref("console", "production"), speedHref("web"), speedHref("api", "production")]).toEqual(["/health/speed", "/health/speed?source=web", "/health/speed?source=api&env=production"]);
+    expect([speedHref("console", "production"), speedHref("web"), speedHref("web", "production"), speedHref("api", "production")]).toEqual([
+      "/health/speed?source=console",
+      "/health/speed",
+      "/health/speed?env=production",
+      "/health/speed?source=api&env=production",
+    ]);
     expect(errorsRead(new URLSearchParams("errors=all"))).toEqual({ key: ["health", "errors", "all"], url: "/health/errors.json?errors=all", facts: ["errors"] });
     expect(errorsRead(new URLSearchParams("")).url).toBe("/health/errors.json");
   });

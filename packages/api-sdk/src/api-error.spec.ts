@@ -108,9 +108,12 @@ describe("throwUnlessOk", () => {
   });
 
   // openapi-fetch's two shapes for an empty error body, both falsy.
-  it.each([undefined, ""])("throws an empty error body (%j) with its status", (error) => {
-    expect(statusOf(thrown({ error, response: failed(504) }))).toBe(504);
-  });
+  it.each([undefined, ""])(
+    "throws an empty error body (%j) with its status",
+    (error) => {
+      expect(statusOf(thrown({ error, response: failed(504) }))).toBe(504);
+    },
+  );
 
   it("keeps a Nest body as it is", () => {
     const body = { statusCode: 403, message: "Forbidden", error: "Forbidden" };
@@ -119,7 +122,10 @@ describe("throwUnlessOk", () => {
 
   it("stamps the response status on an object body that names none", () => {
     // An edge's JSON refusal, not Nest's shape.
-    const error = thrown({ error: { message: "Forbidden" }, response: failed(403) });
+    const error = thrown({
+      error: { message: "Forbidden" },
+      response: failed(403),
+    });
     expect(statusOf(error)).toBe(403);
     expect(serverMessageOf(error)).toBe("Forbidden");
   });
@@ -228,8 +234,8 @@ describe("readRetryDelayMs", () => {
   });
 
   it("keeps the ordinary 1, 2, 4 s backoff for anything else", () => {
-    expect([0, 1, 2].map((n) => readRetryDelayMs(n, { statusCode: 500 }))).toEqual([
-      1000, 2000, 4000,
-    ]);
+    expect(
+      [0, 1, 2].map((n) => readRetryDelayMs(n, { statusCode: 500 })),
+    ).toEqual([1000, 2000, 4000]);
   });
 });

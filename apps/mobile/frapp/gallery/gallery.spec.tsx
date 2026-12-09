@@ -62,6 +62,7 @@ describe("the gallery", () => {
         "Pickers",
         "Date and time",
         "Choice",
+        "Radio rows",
         "Filter",
         "What the system draws",
       ],

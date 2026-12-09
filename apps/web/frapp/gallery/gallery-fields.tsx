@@ -105,6 +105,8 @@ function Pickers() {
   const [due, setDue] = useState<string | null>(null);
   const [start, setStart] = useState<string | null>("18:30");
   const [time, setTime] = useState<string | null>(null);
+  const [endDay, setEndDay] = useState<string | null>("2026-12-11");
+  const [endTime, setEndTime] = useState<string | null>("17:00");
   const [excuse, setExcuse] = useState(false);
   const [reason, setReason] = useState("");
   return (
@@ -149,6 +151,14 @@ function Pickers() {
       <Sample label="DateField: a date written out, and none yet">
         <DateField label="When" value={day} onChange={setDay} />
         <DateField label="Due" value={due} onChange={setDue} placeholder="Add a date" />
+      </Sample>
+      <Sample stack label="DateField and TimeField in a Field: its label names them, its error marks them">
+        <Field label="Ends" error="Pick a date after the start">
+          <DateField value={endDay} onChange={setEndDay} />
+        </Field>
+        <Field label="Ends at" error="Pick a time after the start">
+          <TimeField value={endTime} onChange={setEndTime} />
+        </Field>
       </Sample>
       <Sample label="TimeField: type any time, such as 6:48 pm">
         <TimeField label="Starts" value={start} onChange={setStart} />

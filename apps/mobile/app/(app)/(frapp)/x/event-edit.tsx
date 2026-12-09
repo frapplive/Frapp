@@ -1,0 +1,43 @@
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { can } from "@repo/validation";
+import { FormGate } from "@/frapp/calendar/form-gate";
+import { EditEventScreen } from "@/frapp/events/event-form-screen";
+import { EVENT_ID_PARAM, TABS, eventPath } from "@/frapp/shell/places";
+import { EmptyLine } from "@/frapp/ui/states";
+import { asRoute } from "@/lib/href";
+import { firstParam } from "@/lib/route-params";
+
+/**
+ * An event's Edit (3A9, #7008): `/x/event-edit?id=<id>`, pushed over the
+ * event's screen, as web's `/events?event=<id>&edit=1`. A save that may
+ * have taken the event on screen away (a series rebuilt with new ids) goes
+ * down to Calendar, as web's does.
+ */
+export default function NewFrappEventEdit() {
+  const router = useRouter();
+  const params = useLocalSearchParams<{
+    [EVENT_ID_PARAM]?: string | string[];
+  }>();
+  const eventId = firstParam(params[EVENT_ID_PARAM]);
+  if (!eventId) return <EmptyLine line={EVENT_PAGE_WORDS.gone} />;
+  const back = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace(asRoute(eventPath(eventId)));
+  };
+  return (
+    <FormGate
+      allowed={(granted) => can("events:update", granted)}
+      fallback={eventPath(eventId)}
+    >
+      <EditEventScreen
+        key={eventId}
+        eventId={eventId}
+        onClose={back}
+        onSaved={(leave) =>
+          leave ? router.dismissTo(asRoute(TABS.calendar.path)) : back()
+        }
+      />
+    </FormGate>
+  );
+}

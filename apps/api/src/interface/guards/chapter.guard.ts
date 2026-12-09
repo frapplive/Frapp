@@ -9,7 +9,6 @@ import {
 import { Reflector } from '@nestjs/core';
 import * as Sentry from '@sentry/nestjs';
 import type {
-  PostgrestError,
   JwtPayload,
   PostgrestMaybeSingleResponse,
 } from '@supabase/supabase-js';
@@ -42,6 +41,7 @@ import { isWithinSubscriptionGrace } from '#domain/constants/subscription-grace'
 import { SupabaseQueryError } from '../../infrastructure/supabase/supabase-query-error';
 import { lookupUnavailable } from './guard-lookup';
 import { InFlightLookups } from '../../infrastructure/supabase/in-flight-lookups';
+import { requestContextLookups } from '../../infrastructure/supabase/request-context-cache';
 import {
   memberReadKey,
   readMemberByUserAndChapter,
@@ -98,11 +98,12 @@ function notAMember(): ForbiddenException {
  * routes. These two share the user's own row id, and the chapter's
  * subscription state and module toggles, on the guard's own reads. With a
  * chapter named, the prefetch gets both rows, the membership and the roles
- * from `get_request_context` (#3583), and that call is shared the same way
- * (`requestContextLookups`), for read requests only. A joiner's answer can
- * predate its request by up to `IN_FLIGHT_JOIN_WINDOW_MS`, the bound Paul
- * accepted for membership and roles on 2026-11-13 (#3752;
- * spec/behavior/multi-tenancy.md and rbac.md).
+ * from `get_request_context` (#3583), and that call is held for read requests
+ * only (`requestContextLookups`): a joiner's answer can predate its request by
+ * up to `IN_FLIGHT_JOIN_WINDOW_MS`, the bound Paul accepted on 2026-11-13
+ * (#3752), and `get_request_context`'s by up to `REQUEST_CONTEXT_HOLD_MS`
+ * (5 s, #7465), dropped early on this instance by the writes that change it
+ * (`forgetRequestContext`; spec/behavior/multi-tenancy.md and rbac.md).
  */
 const appUserLookups = new InFlightLookups<
   PostgrestMaybeSingleResponse<{ id: string }>
@@ -110,10 +111,6 @@ const appUserLookups = new InFlightLookups<
 const chapterLookups = new InFlightLookups<
   PostgrestMaybeSingleResponse<ChapterRow>
 >();
-const requestContextLookups = new InFlightLookups<{
-  data: unknown;
-  error: PostgrestError | null;
-}>();
 
 /** Carries a failed PostgREST answer out of `readOncePerRequest` as a rejection. */
 class FailedLookup<T> extends Error {
@@ -235,8 +232,9 @@ function readRequestContext(
   supabaseAuthId: string,
   chapterId: string,
 ): Promise<RequestContextAnswer | null> {
-  // Shared by the read requests of one burst with this user and chapter
-  // (#3752); a request that may write makes its own call. Each request still
+  // Held for this instance's read requests with this user and chapter for up
+  // to `REQUEST_CONTEXT_HOLD_MS` (#7465; a burst's join before it, #3752); a
+  // request that may write makes its own call. Each request still
   // records the answer in its own store below, and every reader gets its own
   // copy from there (`readOncePerRequest`). The call runs inside a promise
   // either way, so a client that throws instead of answering an error still
@@ -248,7 +246,11 @@ function readRequestContext(
     });
   return (
     sharesBurstLookups()
-      ? requestContextLookups.run(`${supabaseAuthId}:${chapterId}`, call)
+      ? requestContextLookups.run(
+          `${supabaseAuthId}:${chapterId}`,
+          chapterId,
+          call,
+        )
       : Promise.resolve().then(call)
   )
     .then(({ data, error }) => {

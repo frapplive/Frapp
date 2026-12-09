@@ -356,6 +356,15 @@ describe("the phone's search", () => {
     expect(said).toContain("Notifications");
   });
 
+  it("opens a setting on a built page there (3F2, #7444)", async () => {
+    await draw();
+    await type("quiet hours");
+    await press("Quiet hours");
+    expect(router.push).toHaveBeenCalledWith(
+      "/x/settings-page?page=notifications",
+    );
+  });
+
   it("finds no setting for a council, whose few are on the web", async () => {
     state.chapter = { ...state.chapter, kind: "council" };
     await draw();

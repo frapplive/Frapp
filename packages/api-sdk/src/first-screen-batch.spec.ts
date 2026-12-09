@@ -50,9 +50,7 @@ function urlsOf(fetchMock: ReturnType<typeof stubFetch>): string[] {
 
 /** The headers a fetch call sent, from its `Request` or its `init`. */
 function headersOf([input, init]: [RequestInfo | URL, RequestInit?]): Headers {
-  return input instanceof Request
-    ? input.headers
-    : new Headers(init?.headers);
+  return input instanceof Request ? input.headers : new Headers(init?.headers);
 }
 
 function client(overrides: { token?: string; chapter?: string } = {}) {
@@ -267,11 +265,11 @@ describe("first-screen batching", () => {
     await Promise.all([
       api.GET("/v1/users/me"),
       api.GET("/v1/settings"),
-      api.GET("/v1/channels/{id}", { params: { path: { id: "c-1" } } }),
+      api.GET("/v1/channels/{id}/pins", { params: { path: { id: "c-1" } } }),
     ]);
 
     expect(urlsOf(fetchMock)).toEqual([
-      "/v1/channels/c-1",
+      "/v1/channels/c-1/pins",
       "/v1/bootstrap?include=user,settings,whats_new",
     ]);
   });

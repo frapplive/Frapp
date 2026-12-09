@@ -3,6 +3,8 @@ import { Linking, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useIsFocused, useLocalSearchParams, useRouter } from "expo-router";
 import { useScreenBelow } from "@/lib/back-target";
+import { arrivedByLink, eventHandoff } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
 import { goBackTo } from "@/lib/href";
 import QRCode from "react-native-qrcode-svg";
 import {
@@ -238,7 +240,26 @@ function useNow(active: boolean): DeviceInstant {
   return now;
 }
 
-export default function HostCheckInScreen() {
+/**
+ * The new Frapp shows no codes (Paul, 2026-12-06, #7005): attendance is the
+ * officer's Take attendance on the event's screen. So this screen opened
+ * from outside the app (`lib/links/link-handoff.ts`) by an account whose
+ * preview switch answers on lands on the event's page (3A10, #7009). The
+ * app's own Host check-in never carries the mark.
+ */
+export default function HostCheckInRoute() {
+  const params = useLocalSearchParams<{
+    eventId?: string | string[];
+    from?: string | string[];
+  }>();
+  const held = useLinkHandoff(
+    eventHandoff(params.eventId),
+    arrivedByLink(params.from),
+  );
+  return held ? null : <HostCheckInScreen />;
+}
+
+function HostCheckInScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const router = useRouter();

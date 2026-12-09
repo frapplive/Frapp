@@ -6,7 +6,7 @@
  */
 
 import { madeBy, rowsOf, type WorkingAgent } from "../agent-talk.js";
-import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, outOfUsage, pastFlagTime, queueRowLine, queueRowWords } from "../facts.js";
+import { blockersRest, isLive, LIVE_MINUTES, notPickingUp, pastFlagTime, startsHeld, queueRowLine, queueRowWords } from "../facts.js";
 import { warningLead, warningParts, type WarningLine } from "../gaps.js";
 import type { Session } from "../sessions.js";
 import { failureWords, NEVER_PICKED_UP, type Account, type Plan, type StartRow } from "../starts.js";
@@ -18,7 +18,7 @@ import { agentRow } from "./issue-agents.js";
 import { agoInline, emptyRow, escapeHtml, icon, post, startLead, status, type Symbol } from "./pages.js";
 
 /** Each kind of start in a word: on a start's row, here and on Starting agents (accounts-data.ts). */
-export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate" };
+export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume" };
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic
@@ -136,8 +136,8 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
   const kind = data.plan ? "build" : "plan";
   const ready = data.accounts.filter((account) => account.ready);
   // An account with no room this hour for a plan or build (while the Hub is on, its last starts are kept for Hub answers: starts.ts ANSWER_RESERVE),
-  // at its usage limit, or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
-  const full = (account: Account) => !account.planRoom || outOfUsage(account, now) || notPickingUp(account);
+  // at its usage limit or near full by its own meter (#7467), or not picking up starts (#7087), is offered but cannot be pressed: the start would be refused.
+  const full = (account: Account) => !account.planRoom || startsHeld(account, now) || notPickingUp(account);
   const action = `/issues/${number}/start`;
   const choice = (value: string, words: string, full: boolean) =>
     `<button class="mi${full ? " off" : ""}" type="submit" name="account" value="${escapeHtml(value)}"${full ? " disabled" : ""}>${escapeHtml(words)}</button>`;
@@ -156,7 +156,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
             (data.plan ? `<input type="hidden" name="plan" value="${data.plan.id}">` : "") +
             // With no account free now, the start waits in the start queue (#7018) instead of being refused, so it can always be pressed.
             choice("", `${verb}, any free account${ready.every(full) ? " (waits in line)" : asks}`, false) +
-            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${outOfUsage(account, now) ? " (at its limit)" : notPickingUp(account) ? " (not picking up)" : asks}`, full(account))).join(""),
+            ready.map((account) => choice(`${account.githubId}:${account.label}`, `${verb} in ${account.label}${startsHeld(account, now) ? " (at its limit)" : notPickingUp(account) ? " (not picking up)" : asks}`, full(account))).join(""),
           " data-once",
         ) +
         // A plan can be asked for again while one waits: the new one replaces it.

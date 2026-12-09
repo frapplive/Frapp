@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { CONTROL_WORDS } from "@repo/validation";
 import { DateField } from "./date-field";
+import { Field } from "./field";
 
 /** Thursday, December 3, 2026, as R2Month's "today". */
 const NOW = new Date(2026, 11, 3, 10, 0);
@@ -219,5 +220,21 @@ describe("DateField", () => {
     await user.click(previous);
     expect(previous).toHaveFocus();
     expect(screen.getByText("December 2026")).toBeInTheDocument();
+  });
+
+  it("inside a Field, takes its label and its error, and names its month by the label (#6906)", async () => {
+    const user = userEvent.setup();
+    render(
+      <Field label="Ends" error="Pick a date after the start">
+        <DateField value="2026-12-12" now={NOW} onChange={() => {}} />
+      </Field>,
+    );
+    const pill = screen.getByRole("button", {
+      name: "Ends Saturday, December 12",
+    });
+    expect(pill).toHaveAttribute("aria-invalid", "true");
+    expect(pill).toHaveAccessibleDescription("Pick a date after the start");
+    await user.click(pill);
+    expect(screen.getByRole("dialog", { name: "Ends" })).toBeInTheDocument();
   });
 });

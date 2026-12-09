@@ -1,8 +1,8 @@
 "use client";
 
+import { rushStageChoices } from "@repo/hooks/rush-prospect";
 import { Plus, X } from "lucide-react";
 import {
-  rushMovableStages,
   rushRatingSummary,
   useChapterRoster,
   useRateRushCandidate,
@@ -19,7 +19,7 @@ import {
   rushMemberOptions,
 } from "@repo/hooks";
 import { formatDay } from "@repo/formatting";
-import { RUSH_CLOSED_REASON_LABELS, sortRushStages } from "@repo/validation";
+import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
 import {
   Panel,
   PanelBody,
@@ -124,11 +124,7 @@ function ProspectBody({
   const current = stages.find((stage) => stage.key === candidate.stage);
   // Every visible stage, plus the prospect's own if the chapter hid it, so
   // the picker always shows where they are.
-  const options = sortRushStages(
-    current && current.hidden
-      ? [...rushMovableStages(stages), current]
-      : rushMovableStages(stages),
-  );
+  const options = rushStageChoices(candidate, stages);
   const applied = tags.filter((tag) => candidate.tag_ids.includes(tag.id));
   const addable = tags.filter((tag) => !candidate.tag_ids.includes(tag.id));
   const canTag = access.writeNotes && writable;

@@ -921,6 +921,7 @@ export function Conversation({
           poll: (poll) => chat.sendPoll(channelId, poll),
           event: (input) => chat.postEvent(channelId, input),
           task: (input) => chat.postTask(channelId, input),
+          findTime: (card) => chat.sendFindTime(channelId, card),
         }}
         onClose={() => setAsked(null)}
         back={backToConversation}

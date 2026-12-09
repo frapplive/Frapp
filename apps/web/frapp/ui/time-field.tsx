@@ -9,6 +9,7 @@ import {
   TIME_OF_DAY,
 } from "@repo/formatting";
 import { nothingMatchesLine } from "@repo/validation";
+import { useFieldControl } from "./field";
 import { PickerPill, type PickerSize } from "./picker";
 import {
   OPTION_EMPTY_CLASS,
@@ -99,7 +100,7 @@ export function TimeField({
   /** The picked time, `HH:mm` on the 24-hour clock, or `null`. */
   value: string | null;
   onChange: (time: string) => void;
-  /** What the time is, for a screen reader: "Starts". */
+  /** What the time is, for a screen reader: "Starts". Inside a `Field`, its label. */
   label?: string;
   /** What the dashed pill says while no time is picked: "Add a time". */
   placeholder?: string;
@@ -113,19 +114,23 @@ export function TimeField({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Inside a `Field`, its label names the pill (`PickerPill` reads it) and
+  // what the pill opens; its error marks the pill and is read with it.
+  const field = useFieldControl();
+  const name = label ?? field?.label;
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       width="content"
       padded={false}
-      label={label}
+      label={name}
       className="fr:w-menu"
       trigger={
         <PickerPill
           shown={value ? formatTimeLabel(value) : null}
           placeholder={placeholder}
-          label={label}
+          label={name}
           size={size}
           disabled={disabled}
           aria-haspopup="listbox"
@@ -136,7 +141,7 @@ export function TimeField({
       <TimeList
         value={value}
         anchor={anchor ?? value ?? "19:00"}
-        label={label}
+        label={name}
         placeholder={placeholder}
         onPick={(time) => {
           setOpen(false);

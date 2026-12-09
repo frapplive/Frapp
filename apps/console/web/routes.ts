@@ -85,6 +85,8 @@ export interface QueueData {
     lastSeenAt: string | null;
     /** Its agent's page, once a session is tied to it; null until then. */
     agentHref: string | null;
+    /** False while it is paused at its account's usage limit: it keeps its tile but frees its slot (#7467). */
+    holdsSlot: boolean;
   }[];
   line: readonly {
     id: number;
@@ -122,6 +124,12 @@ export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
 export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
 /** Health › Agents: the one home of the Claude accounts' rows (#7183). */
 export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
+/** Connect, Reconnect and Disconnect an account's usage meter (#7467): one POST with its step (src/http/meter-connect-http.ts). */
+export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
+/** One account's usage history (src/http/server.ts, `UsageHistory`). */
+export const USAGE_HISTORY_PATH = `${AGENTS_PATH}/usage.json`;
+/** Its answers: the sign-in link, done (with who signed in, and a problem when the meter did not answer), or why not. */
+export type MeterConnectAnswer = { link: string } | { done: true; email?: string | null; problem?: string } | { problem: string };
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Overview", to: HEALTH_PATH },
   { label: "Uptime", to: UPTIME_PATH },
@@ -214,33 +222,67 @@ export interface AgentsData {
     person: string;
     state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
     symbol: StatusSymbol;
+    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken". */
     word: string;
-    source: string | null;
+    /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
+    about: string;
     reason: string | null;
-    setup: LineAction | null;
+    /** Its starts this hour, "4 this hour". */
     hour: string;
-    hourWords: string;
-    /** When an account out of usage comes back, as ISO 8601: the row counts down to it, after `resetLead`. */
-    resetsAt: string | null;
-    resetLead: string;
-    nextTest: string | null;
-    waiting: string | null;
-    lost: string | null;
+    /** The model its newest agent said it runs on ("Opus 5.5"), null when none has (#7129). */
+    model: string | null;
+    /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
+    meter: {
+      state: "on" | "stale" | "none";
+      /** When it was read, ISO 8601; null when never. */
+      readAt: string | null;
+      windows: readonly {
+        name: string;
+        percent: number | null;
+        resetsAt: string | null;
+        /** False for a 5-hour window that is not running (no use since its last reset). */
+        running: boolean;
+        stop: number;
+      }[];
+    };
+    /** The row's one action, in a column of its own, only when something needs a press, and only for its own person. */
+    action: { kind: "setup"; label: string; href: string; outside: boolean } | { kind: "connect" } | { kind: "reconnect" } | { kind: "test" } | null;
+    /** What its ⋯ holds: Test now, the usage sign-in, its usage history, and the pages it leads to (marked as leaving). */
+    menu: {
+      test: boolean;
+      /** Show usage, when a setup step is the row's action. */
+      connect: boolean;
+      reconnect: boolean;
+      disconnect: boolean;
+      history: boolean;
+      /** Starting agents' address, for its own person; null for anyone else. */
+      starting: string | null;
+      /** "2 starts waiting in Queue" and the Queue's address; null when none. */
+      waiting: { words: string; href: string } | null;
+    };
   }[];
 }
 
+/** `GET /health/agents/usage.json?label=…&person=…`: one account's usage over the last 14 days, oldest first (#7467). */
+export interface UsageHistory {
+  label: string;
+  points: readonly { at: string; session: number; weekly: number }[];
+  stops: { session: number; weekly: number };
+}
+
 /** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
-export const SPEED_SOURCES = ["console", "api", "web"] as const;
+/** Web first and the default (#7464): Speed opens on what members wait for, not on the console's own pages. */
+export const SPEED_SOURCES = ["web", "api", "console"] as const;
 export type SpeedSource = (typeof SPEED_SOURCES)[number];
 export const SPEED_ENVS = ["staging", "production"] as const;
 export type SpeedEnv = (typeof SPEED_ENVS)[number];
-export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "console";
+export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "web";
 export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
 
 /** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
 export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
   const query = new URLSearchParams();
-  if (source !== "console") query.set("source", source);
+  if (source !== "web") query.set("source", source);
   if (source !== "console" && env !== "staging") query.set("env", env);
   const search = query.toString();
   return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;
@@ -264,6 +306,18 @@ export interface SpeedBar {
   bad: boolean;
   /** What the tooltip says under the label ("worst 1,204 ms · 12 reads a load · 40 loads"). */
   tip: string;
+  /** The slowest 5%, drawn behind the median as a paler bar; null where it is not known or not drawn (the console's pages). */
+  slowMs: number | null;
+}
+
+/** A chart of bars with its title, what it times, and the key's words when each bar also has its slowest 5%. */
+export interface SpeedBars {
+  title: string;
+  /** What the bars time, in the glossary's words; null for the console's own pages. */
+  note: string | null;
+  /** ["Median", "Slowest 5%"] when the bars carry both. */
+  legend: readonly [string, string] | null;
+  bars: readonly SpeedBar[];
 }
 
 /** `GET /health/speed.json`: one source's bars against the goal, and its median over time. Every word is the server's. */
@@ -276,9 +330,18 @@ export interface SpeedData {
   goalMs: number;
   /** "Goal 300 ms". */
   goal: string;
-  bars: readonly SpeedBar[];
-  /** The median over time, one point a window, oldest first, with what it covers ("Since the console last started"). */
-  line: { title: string; points: readonly { label: string; ms: number }[] };
+  /**
+   * What members wait for (#7464), first on the tab for the app's sources: web page load and screen change, phone app
+   * open and screen change, from Sentry. `empty` says why there is nothing. Null for the console's own pages.
+   */
+  members: (SpeedBars & { empty: string | null }) | null;
+  /** The pages' or routes' bars. */
+  routes: SpeedBars;
+  /**
+   * The median over time, one point a window or bucket, oldest first, with what it covers. `note` says why there is
+   * no line when too few windows had enough calls to mean anything.
+   */
+  line: { title: string; points: readonly { label: string; ms: number }[]; note: string | null };
   /** Why there are no bars, when there are none; or, over the last figures read, that the source is not reading for want of a key. */
   empty: string | null;
   /** The owner's press under `empty` when the source's key is missing ("Connect Vercel", #7401); null otherwise. */

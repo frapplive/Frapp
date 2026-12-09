@@ -915,7 +915,7 @@ export interface PressFacts {
     goesBack: boolean;
     /** While this is ahead, its account is at its usage limit. */
     limitUntil: Date | null;
-    /** Its newest session (queue.ts `SESSION_OF`), or null while none has reached the console. */
+    /** Its newest session (session-ties.ts `SESSION_OF`), or null while none has reached the console. */
     session: { id: string; startedAt: Date; lastSeenAt: Date; state: string | null; note: string | null } | null;
     /** For a build: a pull request came of it (its session's branch, or one that closes its issue opened after it). */
     pull: boolean;
@@ -1015,6 +1015,8 @@ export interface AccountFacts {
   promptVersion: number | null;
   /** While this is ahead, the account is at its usage limit (usage.ts). */
   limitUntil: Date | null;
+  /** While this is ahead, the account's own usage meter, read lately, says it is near full (meter.ts); null or absent when it has room or no recent reading. */
+  meterFullUntil?: Date | null;
 }
 
 /** Every way an account can need its person (#6879), in the order setting one up meets them. */
@@ -1044,6 +1046,12 @@ export function accountFlag(account: Omit<AccountFacts, "limitUntil">): AccountF
 /** Out of usage: someone has said the account is at its usage limit and when that lifts, and it has not yet (usage.ts). A limit with no reset time holds nothing. */
 export const outOfUsage = (account: Pick<AccountFacts, "limitUntil">, now: Date) => account.limitUntil !== null && account.limitUntil.getTime() > now.getTime();
 
+/** Near full: the account's own usage meter, read lately, says its 5-hour or weekly window is nearly used up, and that has not reset (#7467, meter.ts). */
+export const meterFull = (account: Pick<AccountFacts, "meterFullUntil">, now: Date) => account.meterFullUntil != null && account.meterFullUntil.getTime() > now.getTime();
+
+/** No new agent goes to the account: someone said it is at its limit, or its own meter says it is near full. */
+export const startsHeld = (account: Pick<AccountFacts, "limitUntil" | "meterFullUntil">, now: Date) => outOfUsage(account, now) || meterFull(account, now);
+
 /** Not picking up: a start made in the account has gone untaken, with nothing from it checking in since (#7087; starts.ts reads `silentSince`). */
 export const notPickingUp = (account: Pick<AccountFacts, "silentSince">) => account.silentSince !== null;
 
@@ -1053,24 +1061,29 @@ export const ACCOUNT_WORD: Record<(typeof ACCOUNT_STATES)[number], string> = { r
 
 export type AccountState =
   | { state: "ready" }
-  /** Someone said it is at its usage limit and when that lifts, and it has not yet. */
-  | { state: "out_of_usage"; until: Date }
+  /** Someone said it is at its usage limit and when that lifts, or its own meter says it is near full; `meter` when the meter's time is the later. */
+  | { state: "out_of_usage"; until: Date; meter: boolean }
   /** A start made in it has gone untaken, with nothing from it checking in since (#7087). */
   | { state: "not_picking_up"; since: Date }
   /** Its person has a step of setting it up to do: which one. */
   | { state: "needs_setup"; step: Exclude<AccountFlagKind, "silent"> };
 
 /**
- * An account's one state. Out of usage first and not picking up second: no
- * agent is started in either, whatever else is true of it, and both pass by
- * themselves or with one look at its task. Then what its person has to set
- * up.
+ * An account's one state. Out of usage first when someone said so, and not
+ * picking up second: no agent is started in either, whatever else is true of
+ * it, and both pass by themselves or with one look at its task. Then what its
+ * person has to set up, then out of usage by its own meter (#7467), whose
+ * hold can last days and so never hides a step its person can take now.
  */
 export function accountState(account: AccountFacts, now: Date): AccountState {
-  if (outOfUsage(account, now) && account.limitUntil) return { state: "out_of_usage", until: account.limitUntil };
+  const said = outOfUsage(account, now) ? account.limitUntil : null;
+  const metered = meterFull(account, now) ? (account.meterFullUntil ?? null) : null;
+  // A limit said lasts hours; the meter's hold can last the rest of the week, so it never hides a step its person can take now.
+  if (said) return { state: "out_of_usage", until: metered && metered.getTime() > said.getTime() ? metered : said, meter: metered !== null && metered.getTime() > said.getTime() };
   if (notPickingUp(account) && account.silentSince) return { state: "not_picking_up", since: account.silentSince };
   const flag = accountFlag(account);
-  return flag && flag !== "silent" ? { state: "needs_setup", step: flag } : { state: "ready" };
+  if (flag && flag !== "silent") return { state: "needs_setup", step: flag };
+  return metered ? { state: "out_of_usage", until: metered, meter: true } : { state: "ready" };
 }
 
 /**
@@ -1079,14 +1092,16 @@ export function accountState(account: AccountFacts, now: Date): AccountState {
  * start keeps its stuck tile and Release.
  */
 export const requeues = (account: AccountFacts, now: Date, sentAt: Date) => {
-  const state = accountState(account, now).state;
+  // Only what was said counts here, never the meter: an account near full still runs what it took, and a start of it
+  // that is only slow would be put back and run twice.
+  const state = accountState({ ...account, meterFullUntil: null }, now).state;
   // Not picking up is worked out from untaken starts (starts.ts `SILENT_SINCE`), this one included: it counts only when the
   // account was already silent before this start was sent, else a session that is only slow would be put back and run twice.
   return state === "out_of_usage" || (state === "not_picking_up" && account.silentSince !== null && account.silentSince.getTime() < sentAt.getTime());
 };
 
-/** True when an agent can be started in the account now: it has an address, is not out of usage and picks its starts up. */
-export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "silentSince">, now: Date) => account.ready && !outOfUsage(account, now) && !notPickingUp(account);
+/** True when an agent can be started in the account now: it has an address, is not out of usage or near full by its meter, and picks its starts up. */
+export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" | "meterFullUntil" | "silentSince">, now: Date) => account.ready && !startsHeld(account, now) && !notPickingUp(account);
 
 // ── Inbox ────────────────────────────────────────────────────────────────────
 
@@ -1098,3 +1113,29 @@ export const INBOX_WORD = { plans: "Plans waiting for a yes", decisions: "Decisi
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
 export const OPTION_LEADS_WORD = { build: "Opens its Queue row", none: "Starts nothing" } as const;
+
+// ── Speed (#7464) ────────────────────────────────────────────────────────────
+
+/** The two numbers every speed bar shows: the middle wait, and the wait the slowest one in twenty gets or worse. */
+export const SPEED_WORD = { median: "Median", slowest: "Slowest 5%" } as const;
+
+/**
+ * What a member waits for, by where Sentry keeps it (`members-web` / `members-mobile`) and its op: the words Health ›
+ * Speed puts on each bar. speed.ts `MEMBER_PROJECTS` says which are read; an op added there needs its words here.
+ */
+export const MEMBER_WAIT_WORD: Readonly<Record<string, string>> = {
+  "members-web/pageload": "Web page load",
+  "members-web/navigation": "Web screen change",
+  "members-mobile/ui.load": "Phone app open",
+  "members-mobile/navigation": "Phone screen change",
+};
+
+/** What each of Speed's words times, said once under the chart that uses it. */
+export const SPEED_MEANS = {
+  members:
+    "Page load: from opening the web app until the page is drawn. Screen change: from a tap to the next screen drawn. App open: from opening the phone app until its first screen is drawn. Timed in members' own browsers and phones (Sentry).",
+  median: "Median: half the waits were shorter.",
+  slowest: "Slowest 5%: one wait in twenty was this long or longer.",
+  firstByte: "Server first byte: how long the web server took to start answering. A member's page still has to load after it.",
+  serverTime: "Server time: how long the API took to answer a request. A member's screen still has to draw after it.",
+} as const;

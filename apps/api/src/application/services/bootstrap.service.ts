@@ -198,8 +198,8 @@ export type BootstrapSections = {
  * JWT check, `get_request_context`), so one open queued hundreds of PostgREST
  * and GoTrue calls behind PostgREST's 10-connection pool and stalled every
  * other client for seconds. Here the guard chain runs once and the sections
- * share its per-request reads. The guards are not cached across requests
- * (#3752); this only makes an open one request, or two when web splits it
+ * share its per-request reads. Across requests the guards share only the
+ * caller's request context, held 5 s (#3752, #7465); this only makes an open one request, or two when web splits it
  * into the shell's sections and the page's (#5049, `first-screen-batch.ts`).
  *
  * The sections are read at once: one that fails is `null` and reported, and

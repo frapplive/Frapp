@@ -82,6 +82,12 @@ describe("a web address opens its phone screen (#6050)", () => {
         ORIGIN,
       ]),
     ).toBe("/event-details?id=e1");
+    // Calendar's Tasks view is today's Activity, which hands it on (#7008).
+    expect(
+      systemPathForWebLink(`${ORIGIN}/events?view=tasks&whose=chapter`, [
+        ORIGIN,
+      ]),
+    ).toBe("/activity");
   });
 
   it("opens a role, a tier and bare Chapter settings, and leaves its other pages in the browser (#6049)", () => {

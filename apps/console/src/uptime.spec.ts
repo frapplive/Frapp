@@ -40,6 +40,11 @@ describe("what counts as up", () => {
     expect(judged("ready", 503, '{"status":"ok"}')).toBe(false);
   });
 
+  it("judges staging web as any 2xx now it has no wall, and keeps the wall's rule for the staging landing site", () => {
+    expect(TARGETS.find((one) => one.key === "web-staging")).toMatchObject({ rule: "answers", url: "https://app.staging.frapp.live/", every: 15 });
+    expect(TARGETS.find((one) => one.key === "landing-staging")?.rule).toBe("behind-wall");
+  });
+
   it("counts Vercel's sign-in wall as up only for a target behind it", () => {
     expect(judged("behind-wall", 401, "")).toBe(true);
     expect(judged("behind-wall", 200, "")).toBe(true);
@@ -75,17 +80,18 @@ describe("one check", () => {
   });
 
   it("asks Cloud Run as the console for a serving target, and nobody's token for any other", async () => {
-    const asked: { url: string; authorization: string | null }[] = [];
+    const asked: { url: string; authorization: string | null; redirect?: RequestRedirect }[] = [];
     const fetchImpl = (async (url: string, init?: RequestInit) => {
-      asked.push({ url, authorization: new Headers(init?.headers).get("authorization") });
+      asked.push({ url, authorization: new Headers(init?.headers).get("authorization"), redirect: init?.redirect });
       return new Response(JSON.stringify({ terminalCondition: { state: "CONDITION_SUCCEEDED" }, latestReadyRevision: "r1", latestCreatedRevision: "r1" }), { status: 200 });
     }) as unknown as typeof fetch;
     const staging = TARGETS.find((one) => one.rule === "serving") as Target;
     expect(await probe(staging, { fetchImpl, now: () => NOON, token: async () => "console-token" })).toMatchObject({ target: "api-staging", up: true, status: 200 });
     await probe(target("answers"), { fetchImpl, now: () => NOON, token: async () => "console-token" });
+    // A site's redirect is followed to the page a member lands on; Cloud Run's, with the console's token, never.
     expect(asked).toEqual([
-      { url: STAGING_API_SERVICE, authorization: "Bearer console-token" },
-      { url: "https://t.example/", authorization: null },
+      { url: STAGING_API_SERVICE, authorization: "Bearer console-token", redirect: "error" },
+      { url: "https://t.example/", authorization: null, redirect: "follow" },
     ]);
   });
 
@@ -258,12 +264,12 @@ describe("the strip", () => {
 
   it("says each day's share and checks, with a target's note, and where a row that needs access is put right", () => {
     const rows = [
-      { target: TARGETS.find((one) => one.key === "web-staging") as Target, chip: "up" as const, latest: null, days: [{ day: "2026-12-04", checks: 1440, ups: 1440 }, { day: "2026-12-05", checks: 0, ups: 0 }], share: 1 },
+      { target: TARGETS.find((one) => one.key === "landing-staging") as Target, chip: "up" as const, latest: null, days: [{ day: "2026-12-04", checks: 1440, ups: 1440 }, { day: "2026-12-05", checks: 0, ups: 0 }], share: 1 },
       { target: TARGETS.find((one) => one.key === "api-staging") as Target, chip: "access" as const, latest: { target: "api-staging", at: NOON, up: false, ms: 80, status: REFUSED }, days: [], share: null },
     ];
     const data = uptimeData(rows, NOON, GRANT_ISSUE);
     expect(data.rows[0]?.days.map((day) => day.said)).toEqual(["Dec 4: 100% up, 1,440 checks. Vercel's sign-in wall answering counts as up", "Dec 5: no data. Vercel's sign-in wall answering counts as up"]);
-    expect(data.rows[0]).toMatchObject({ name: "app.staging.frapp.live", cadence: "Every 15 minutes", share: "100%", fix: null });
+    expect(data.rows[0]).toMatchObject({ name: "staging.frapp.live", cadence: "Every 15 minutes", share: "100%", fix: null });
     expect(data.rows[1]).toMatchObject({ symbol: "hand", word: "Needs access", share: "No data", ms: null, fix: { label: "Set up", href: `https://github.com/frapplive/Frapp/issues/${GRANT_ISSUE}`, outside: true } });
   });
 });
@@ -282,12 +288,14 @@ describe("Health", () => {
     expect(uptime.rows.map((row) => row.name)).toEqual(TARGETS.map((one) => one.name));
     expect(uptime.rows.find((row) => row.key === "api")).toMatchObject({ symbol: "ok", word: "Up", share: "100%", ms: "140 ms", cadence: "Every minute" });
     expect(uptime.rows.find((row) => row.key === "web")).toMatchObject({ symbol: "wt", share: "0.0%" });
-    const staging = uptime.rows.find((row) => row.key === "web-staging");
+    const staging = uptime.rows.find((row) => row.key === "landing-staging");
     expect(staging?.days).toHaveLength(30);
     expect(staging?.days.at(-1)?.said).toBe("Dec 6: 100% up, 1 check. Vercel's sign-in wall answering counts as up");
     expect(staging?.days.at(-2)?.said).toContain("Dec 5: no data");
-    // Only the targets behind the wall say so.
+    // Only the targets behind the wall say so: staging web has none now (#7464).
     expect(uptime.rows.find((row) => row.key === "api")?.note).toBeNull();
+    expect(uptime.rows.find((row) => row.key === "web-staging")?.note).toBeNull();
+    expect(uptime.rows.find((row) => row.key === "web-staging")?.days.at(-1)?.said).toBe("Dec 6: 100% up, 1 check");
 
     const overview = (await (await browser.get("/health.json")).json()) as HealthData;
     expect(overview.domains.map((domain) => [domain.name, domain.symbol, domain.href])).toContainEqual(["app.frapp.live", "wt", "/health/uptime#uptime-web"]);

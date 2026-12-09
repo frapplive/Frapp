@@ -2,10 +2,11 @@ import {
   DEFAULT_FIND_TIME_CLOSE,
   DEFAULT_FIND_TIME_DURATION,
   FIND_TIME_OPTIONS_MIN,
+  findTimeDraftErrors,
   nextFindTimeStart,
   type FindTimeCloseChoice,
-} from "@repo/chat-core/find-times";
-import { localDateTimeToIso } from "@repo/chat-core/dispatch";
+} from "./find-times";
+import { localDateTimeToIso } from "./dispatch";
 import { localClock, localIsoDate } from "@repo/formatting";
 
 /**
@@ -77,5 +78,52 @@ export function addFindTimeRow(
   return {
     ...draft,
     times: [...draft.times, rowAt(nextFindTimeStart(starts, now.getTime()))],
+  };
+}
+
+/**
+ * Find a time inside New event (Paul, 12-07; R15Calendar, #7008): its
+ * first row offers it from a conversation, since the vote posts there. The
+ * new app's words, the same on web and the phone.
+ */
+export const FIND_TIME_FORM_WORDS = {
+  title: "Find a time",
+  send: "Post",
+  name: "What it's for",
+  times: "Times",
+  time: (n: number) => `Time ${n}`,
+  removeTime: (n: number) => `Remove time ${n}`,
+  addTime: "Add a time",
+  atMost: (max: number) => `Find a time can propose up to ${max} times.`,
+  length: "Length",
+  closes: "Answers close in",
+  details: "Details",
+  detailsPlaceholder: "Add details",
+  backToEvent: "New event",
+  failed: "Couldn't post Find a time. Try again.",
+} as const;
+
+/**
+ * What Post would send, or the first thing wrong and where: the checks
+ * `findTimeDraftErrors` makes, read in the form's order.
+ */
+export function checkFindTimeForm(
+  draft: FindTimeFormDraft,
+  now: Date,
+):
+  | { ok: true; startsAt: string[] }
+  | {
+      ok: false;
+      problems: ReturnType<typeof findTimeDraftErrors>;
+    } {
+  const startsAt = draft.times.map(findTimeRowInstant);
+  const problems = findTimeDraftErrors(
+    { title: draft.title, note: draft.note, startsAt },
+    now.getTime(),
+  );
+  if (Object.keys(problems).length > 0) return { ok: false, problems };
+  return {
+    ok: true,
+    startsAt: startsAt.filter((value): value is string => value !== null),
   };
 }

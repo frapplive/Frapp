@@ -1,26 +1,11 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, type ReactNode } from "react";
-import * as Sentry from "@sentry/nextjs";
 import { X } from "lucide-react";
 import type {
   DispatchResult,
   EventInput,
   TaskInput,
 } from "@repo/chat-core/dispatch";
-import {
-  checkTaskDraft,
-  emptyTaskDraft,
-  postFromForm,
-  type CreateFormSinks,
-  type TaskDraft,
-} from "@repo/chat-core/create-form";
-import {
-  checkEventQuickDraft,
-  eventEndFollowing,
-  eventQuickDraftFrom,
-  type EventQuickDraft,
-} from "@repo/chat-core/event-quick-draft";
 import {
   addPollOption,
   canAddPollOption,
@@ -36,31 +21,23 @@ import {
   type PollDraft,
 } from "@repo/chat-core/poll-draft";
 import { buildPollMessage, type PollPayload } from "@repo/chat-core/polls";
-import { useMemberDisplayNames } from "@repo/hooks";
+import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
 import {
   CREATE_CARD_WORDS,
-  EVENT_NAME_MAX_LENGTH,
   POLL_OPTION_MAX_LENGTH,
   POLL_QUESTION_MAX_LENGTH,
-  TASK_TITLE_MAX_LENGTH,
 } from "@repo/validation";
-import { Button } from "../ui/button";
-import { cn } from "../ui/cn";
-import { DateField } from "../ui/date-field";
-import { Face } from "../ui/face";
+import { NewEventPane } from "../events/event-form";
+import type { PostFindTime } from "./find-time-pane";
+import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
+import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
-import { Pane, PaneBody } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
-import { Picker, type PickerOption } from "../ui/picker";
-import { Group } from "../ui/row";
+import { Picker } from "../ui/picker";
 import { LinkButton } from "../ui/section-header";
 import { Switch } from "../ui/switch";
-import { TimeField } from "../ui/time-field";
 import { toast } from "../ui/toast";
-import { usePaidWriteHold } from "./chapter-modules";
-import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
-import { useCreateDraft, type CreateKind } from "@repo/hooks/create-drafts";
+import { useUnsavedGuard } from "../ui/unsaved-guard";
 
 /** What each form posts through: `useChatChannel`'s writes, for this conversation. */
 export type CreatePosts = {
@@ -70,42 +47,9 @@ export type CreatePosts = {
   }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
+  /** Find a time, inside New event. */
+  findTime: PostFindTime;
 };
-
-const TITLE_CLASS =
-  "fr:w-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-semibold fr:text-text fr:outline-none fr:placeholder:text-text-faint";
-/** A row's name on the left and its value on the right, as the details pane draws a setting. */
-const ROW_CLASS =
-  "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:border-t fr:border-line fr:px-4 fr:py-2 fr:first:border-t-0";
-/** A row whose value is a list (a poll's options) puts it under its name. */
-const ROW_STACKED_CLASS =
-  "fr:flex fr:flex-col fr:gap-2 fr:border-t fr:border-line fr:px-4 fr:py-3 fr:first:border-t-0";
-const ROW_LABEL_CLASS = "fr:shrink-0 fr:text-label fr:text-text-muted";
-
-/** One property row: its name, then its value's control (rulebook § 2). */
-function PropertyRow({
-  label,
-  stacked = false,
-  children,
-}: {
-  label: string;
-  stacked?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className={stacked ? ROW_STACKED_CLASS : ROW_CLASS}>
-      <span className={ROW_LABEL_CLASS}>{label}</span>
-      <div
-        className={cn(
-          "fr:flex fr:min-w-0 fr:items-center fr:gap-1.5",
-          stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
-        )}
-      >
-        {children}
-      </div>
-    </div>
-  );
-}
 
 /**
  * The plus's Poll, Event and Task (R6Composer, #6450 step 3c), each in the
@@ -144,8 +88,26 @@ export function CreatePane({
   if (kind === "poll") {
     return <PollForm {...props} post={posts.poll} />;
   }
-  if (kind === "event") return <EventForm {...props} post={posts.event} />;
-  return <TaskForm {...props} post={posts.task} />;
+  // Event and Task are Calendar's own forms (3A9, #7008), posting their
+  // card here when the thing can carry one.
+  if (kind === "event") {
+    return (
+      <NewEventPane
+        chat={{ channelId, post: posts.event, findTime: posts.findTime }}
+        viewerId={viewerId}
+        onClose={onClose}
+        back={back}
+      />
+    );
+  }
+  return (
+    <NewTaskPane
+      chat={{ channelId, post: posts.task }}
+      viewerId={viewerId}
+      onClose={onClose}
+      back={back}
+    />
+  );
 }
 
 type FormProps = {
@@ -154,91 +116,6 @@ type FormProps = {
   onClose: () => void;
   back?: { to: string; onBack: () => void };
 };
-
-/**
- * The frame every form shares: the header with its title, its main button
- * and its X, then the borderless title and the rows, with what went wrong
- * on the last press under the title.
- */
-function CreateFrame({
-  heading,
-  actionLabel,
-  unmet,
-  pending,
-  onAction,
-  onClose,
-  back,
-  restored,
-  onDiscard,
-  failure,
-  title,
-  children,
-  guard,
-}: {
-  heading: string;
-  /** The main button's words: "Create poll". */
-  actionLabel: string;
-  /** Why it can't be pressed yet, or `null`. */
-  unmet: string | null;
-  pending: boolean;
-  onAction: () => void;
-  onClose: () => void;
-  back?: { to: string; onBack: () => void };
-  restored: boolean;
-  onDiscard: () => void;
-  failure: string | null;
-  title: ReactNode;
-  children: ReactNode;
-  guard: ReturnType<typeof useUnsavedGuard>;
-}) {
-  const reasonId = useId();
-  return (
-    <Pane width={back ? "fill" : "side"} aria-label={heading}>
-      <PaneHeader
-        title={heading}
-        back={back}
-        action={
-          <Button
-            variant="main"
-            size="small"
-            unmet={unmet}
-            pending={pending}
-            aria-describedby={unmet ? reasonId : undefined}
-            onClick={onAction}
-          >
-            {actionLabel}
-          </Button>
-        }
-        onClose={() => guard.attempt(onClose)}
-        compact
-      />
-      <PaneBody className="fr:gap-4">
-        {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
-        {title}
-        {failure ? (
-          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
-            {failure}
-          </p>
-        ) : null}
-        <Group>{children}</Group>
-      </PaneBody>
-      {/* The main button's reason, read with it whether or not its word shows. */}
-      <span id={reasonId} hidden>
-        {unmet}
-      </span>
-      {guard.dialog}
-    </Pane>
-  );
-}
-
-/** Puts the cursor in the form's title as it opens. */
-function useFocusFirst() {
-  const ref = useRef<HTMLInputElement | null>(null);
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-  return ref;
-}
 
 function PollForm({
   post,
@@ -276,7 +153,7 @@ function PollForm({
   };
 
   return (
-    <CreateFrame
+    <FormPane
       heading={CREATE_CARD_WORDS.pollTitle}
       actionLabel={CREATE_CARD_WORDS.createPoll}
       unmet={unmet}
@@ -292,7 +169,7 @@ function PollForm({
       failure={kept.failure}
       guard={guard}
       title={
-        <input
+        <FormTitle
           ref={titleRef}
           value={draft.question}
           maxLength={POLL_QUESTION_MAX_LENGTH}
@@ -301,7 +178,6 @@ function PollForm({
           onChange={(event) =>
             kept.update({ ...draft, question: event.target.value })
           }
-          className={TITLE_CLASS}
         />
       }
     >
@@ -363,219 +239,6 @@ function PollForm({
           onCheckedChange={(multiple) => kept.update({ ...draft, multiple })}
         />
       </PropertyRow>
-    </CreateFrame>
-  );
-}
-
-/**
- * Where a form's post reports a throw and says what stays until closed:
- * Sentry, and a lasting toast. `postFromForm` (chat-core, shared with the
- * phone) reads the answer.
- */
-function formSinks(form: "event" | "task"): CreateFormSinks {
-  return {
-    report: (error) =>
-      Sentry.captureException(error, { tags: { plus_menu_form: form } }),
-    lasting: (line) => toast({ line, lasting: true }),
-  };
-}
-
-function EventForm({
-  post,
-  ...form
-}: FormProps & { post: CreatePosts["event"] }) {
-  const kept = useCreateDraft<EventQuickDraft>(
-    { ...form, onDone: form.onClose },
-    "event",
-    () => eventQuickDraftFrom(),
-  );
-  const { draft } = kept;
-  const guard = useUnsavedGuard({ changed: kept.changed });
-  const titleRef = useFocusFirst();
-  const paid = usePaidWriteHold();
-  const checked = checkEventQuickDraft(draft);
-  // An event is a paid write (#841): a lapsed chapter or a dropped
-  // connection says so before anything is pressed, as today's form does.
-  const unmet = paid.hold ?? (checked.ok ? null : checked.problem);
-
-  const submit = () => {
-    if (!checked.ok || unmet || paid.loading) return;
-    void kept.send(() =>
-      postFromForm(
-        () => post(checked.input),
-        CREATE_CARD_WORDS.eventUnconfirmed,
-        formSinks("event"),
-      ),
-    );
-  };
-
-  return (
-    <CreateFrame
-      heading={CREATE_CARD_WORDS.eventTitle}
-      actionLabel={CREATE_CARD_WORDS.createEvent}
-      unmet={unmet}
-      pending={kept.posting || paid.loading}
-      onAction={submit}
-      onClose={() => {
-        kept.drop();
-        form.onClose();
-      }}
-      back={form.back}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      guard={guard}
-      title={
-        <input
-          ref={titleRef}
-          value={draft.name}
-          maxLength={EVENT_NAME_MAX_LENGTH}
-          aria-label={CREATE_CARD_WORDS.eventName}
-          placeholder={CREATE_CARD_WORDS.eventName}
-          onChange={(event) =>
-            kept.update({ ...draft, name: event.target.value })
-          }
-          className={TITLE_CLASS}
-        />
-      }
-    >
-      <PropertyRow label={CREATE_CARD_WORDS.day}>
-        <DateField
-          label={CREATE_CARD_WORDS.day}
-          value={draft.date || null}
-          onChange={(date) => kept.update({ ...draft, date })}
-        />
-      </PropertyRow>
-      <PropertyRow label={CREATE_CARD_WORDS.starts}>
-        <TimeField
-          label={CREATE_CARD_WORDS.starts}
-          value={draft.startTime || null}
-          onChange={(startTime) =>
-            kept.update({
-              ...draft,
-              startTime,
-              endTime: eventEndFollowing(draft, startTime),
-            })
-          }
-        />
-      </PropertyRow>
-      <PropertyRow label={CREATE_CARD_WORDS.ends}>
-        <TimeField
-          label={CREATE_CARD_WORDS.ends}
-          value={draft.endTime || null}
-          anchor={draft.startTime || undefined}
-          onChange={(endTime) => kept.update({ ...draft, endTime })}
-        />
-      </PropertyRow>
-    </CreateFrame>
-  );
-}
-
-function TaskForm({
-  post,
-  ...form
-}: FormProps & { post: CreatePosts["task"] }) {
-  const kept = useCreateDraft<TaskDraft>(
-    { ...form, onDone: form.onClose },
-    "task",
-    emptyTaskDraft,
-  );
-  const { draft } = kept;
-  const guard = useUnsavedGuard({ changed: kept.changed });
-  const titleRef = useFocusFirst();
-  // The hook answers a fresh object each render; its fields are stable.
-  const { byId, avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const people = useMemo(
-    (): PickerOption<string>[] =>
-      Object.entries(byId)
-        .map(([id, name]) => ({ id, name }))
-        .sort((a, b) => a.name.localeCompare(b.name))
-        .map(({ id, name }) => ({
-          value: id,
-          label: id === form.viewerId ? CREATE_CARD_WORDS.you(name) : name,
-          lead: (
-            <Face
-              name={name}
-              src={avatarFor(id)}
-              tint={avatarTintFor(id)}
-              size="small"
-            />
-          ),
-        })),
-    [byId, avatarFor, avatarTintFor, form.viewerId],
-  );
-  const paid = usePaidWriteHold();
-  const checked = checkTaskDraft(draft);
-  // A task is a paid write (#841), as an event is.
-  const unmet = paid.hold ?? (checked.ok ? null : checked.problem);
-
-  const submit = () => {
-    if (!checked.ok || unmet || paid.loading) return;
-    void kept.send(() =>
-      postFromForm(
-        () => post(checked.input),
-        CREATE_CARD_WORDS.taskUnconfirmed,
-        formSinks("task"),
-      ),
-    );
-  };
-
-  return (
-    <CreateFrame
-      heading={CREATE_CARD_WORDS.taskTitle}
-      actionLabel={CREATE_CARD_WORDS.createTask}
-      unmet={unmet}
-      pending={kept.posting || paid.loading}
-      onAction={submit}
-      onClose={() => {
-        kept.drop();
-        form.onClose();
-      }}
-      back={form.back}
-      restored={kept.restored}
-      onDiscard={kept.discard}
-      failure={kept.failure}
-      guard={guard}
-      title={
-        <input
-          ref={titleRef}
-          value={draft.title}
-          maxLength={TASK_TITLE_MAX_LENGTH}
-          aria-label={CREATE_CARD_WORDS.taskName}
-          placeholder={CREATE_CARD_WORDS.taskName}
-          onChange={(event) =>
-            kept.update({ ...draft, title: event.target.value })
-          }
-          className={TITLE_CLASS}
-        />
-      }
-    >
-      <PropertyRow label={CREATE_CARD_WORDS.assignee}>
-        <Picker<string>
-          label={CREATE_CARD_WORDS.assignee}
-          placeholder={CREATE_CARD_WORDS.pickAssignee}
-          value={draft.assigneeId}
-          options={people}
-          onChange={(assigneeId) => kept.update({ ...draft, assigneeId })}
-        />
-      </PropertyRow>
-      <PropertyRow label={CREATE_CARD_WORDS.due}>
-        <DateField
-          label={CREATE_CARD_WORDS.due}
-          placeholder={CREATE_CARD_WORDS.addDue}
-          value={draft.due}
-          onChange={(due) => kept.update({ ...draft, due })}
-        />
-        {draft.due ? (
-          <IconButton
-            size="small"
-            label={CREATE_CARD_WORDS.clearDue}
-            onClick={() => kept.update({ ...draft, due: null })}
-          >
-            <X aria-hidden="true" />
-          </IconButton>
-        ) : null}
-      </PropertyRow>
-    </CreateFrame>
+    </FormPane>
   );
 }

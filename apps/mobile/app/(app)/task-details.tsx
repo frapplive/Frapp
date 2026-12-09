@@ -77,6 +77,8 @@ import { useDropKeptSheetDraft } from "@/lib/kept-sheet-draft";
 import { openItemMenu, pressAt } from "@/components/item-actions-menu";
 import { goBackTo } from "@/lib/href";
 import { leaveScreen } from "@/lib/back-target";
+import { arrivedByLink, taskHandoff } from "@/lib/links/link-arrival";
+import { useTaskLinkHandoff } from "@/lib/links/link-handoff";
 import {
   rowIsSentBack,
   toTaskRow,
@@ -116,7 +118,10 @@ import { useMemberLabel } from "@/lib/tasks/use-member-label";
 import { MarkDoneHost, useTaskToggle } from "@/lib/tasks/use-task-toggle";
 import { useTaskReview } from "@/lib/tasks/use-task-review";
 import { useAskForMoreTime } from "@/lib/tasks/use-ask-for-more-time";
-import { extensionLines, rowDueUrgentForViewer } from "@repo/hooks/task-more-time";
+import {
+  extensionLines,
+  rowDueUrgentForViewer,
+} from "@repo/hooks/task-more-time";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { FrappLinksEditor } from "@/components/frapp-links";
 import { ListPanel } from "@/components/list-section";
@@ -207,8 +212,21 @@ const FOLLOWER_DELETED =
 export default function TaskDetailsRoute() {
   // `posting=<id>`: a task up for grabs (#5570), which is a posting and not
   // yet a task, so it reads off its own list and has its own controls.
-  const { posting } = useLocalSearchParams<{ posting?: string | string[] }>();
+  const { posting, id, from } = useLocalSearchParams<{
+    posting?: string | string[];
+    id?: string | string[];
+    from?: string | string[];
+  }>();
   const postingId = Array.isArray(posting) ? posting[0] : posting;
+  // A task push or link from outside the app (`lib/links/link-handoff.ts`)
+  // opens the new Frapp's task screen for an account whose preview switch
+  // answers on (3A10, #7461). Today's own pushes (Activity, the Calendar, a
+  // chat card) never carry the mark. A posting is nothing Calendar opens.
+  const held = useTaskLinkHandoff(
+    postingId ? null : taskHandoff(id),
+    arrivedByLink(from),
+  );
+  if (held) return null;
   return postingId ? (
     <OpenTaskScreen postingId={postingId} />
   ) : (

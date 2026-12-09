@@ -1,0 +1,181 @@
+"use client";
+
+import {
+  useEffect,
+  useId,
+  useRef,
+  type ComponentPropsWithRef,
+  type ReactNode,
+} from "react";
+import { Button } from "./button";
+import { cn } from "./cn";
+import { Pane, PaneBody } from "./pane";
+import { PaneHeader } from "./pane-header";
+import { Group } from "./row";
+import { DraftRestored, type useUnsavedGuard } from "./unsaved-guard";
+
+/**
+ * A create form in a pane (rulebook § "Create forms are a borderless title
+ * plus property rows"): the header with its title, its one main button and
+ * its X, then the borderless title and the rows, each opening its picker in
+ * place. Chat's plus docks it beside the conversation; Calendar opens New
+ * event, Edit and New task in its own place (R15Calendar, #7008).
+ */
+
+/** The borderless title: the form's first and largest field. */
+export function FormTitle({
+  className,
+  ...props
+}: Omit<ComponentPropsWithRef<"input">, "size">) {
+  return (
+    <input
+      {...props}
+      className={cn(
+        "fr:w-full fr:border-0 fr:bg-transparent fr:p-0 fr:font-sans fr:text-title fr:font-semibold fr:text-text fr:outline-none fr:placeholder:text-text-faint",
+        className,
+      )}
+    />
+  );
+}
+
+/** Puts the cursor in the form's title as it opens. */
+export function useFocusFirst<T extends HTMLElement = HTMLInputElement>() {
+  const ref = useRef<T | null>(null);
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+  return ref;
+}
+
+/**
+ * One property row: its name, then its value's control (rulebook § 2), with
+ * what is wrong with it under, when something is.
+ */
+export function PropertyRow({
+  label,
+  stacked = false,
+  problem,
+  labelId,
+  children,
+}: {
+  label: string;
+  /** A row whose value is a list (a poll's options) puts it under its name. */
+  stacked?: boolean;
+  problem?: string | null;
+  /** For a control that names itself by the row's name. */
+  labelId?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="fr:border-t fr:border-line fr:first:border-t-0">
+      <div
+        className={
+          stacked
+            ? "fr:flex fr:flex-col fr:gap-2 fr:px-4 fr:py-3"
+            : "fr:flex fr:min-h-row fr:items-center fr:justify-between fr:gap-3 fr:px-4 fr:py-2"
+        }
+      >
+        <span
+          id={labelId}
+          className="fr:shrink-0 fr:text-label fr:text-text-muted"
+        >
+          {label}
+        </span>
+        <div
+          className={cn(
+            "fr:flex fr:min-w-0 fr:flex-wrap fr:items-center fr:gap-1.5",
+            stacked ? "fr:flex-col fr:items-stretch" : "fr:justify-end",
+          )}
+        >
+          {children}
+        </div>
+      </div>
+      {problem ? (
+        <p role="alert" className="fr:m-0 fr:px-4 fr:pb-2 fr:text-meta fr:text-bad">
+          {problem}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The frame every form shares. `children` are its rows, in one group;
+ * `after` sits under the group (details, More options).
+ */
+export function FormPane({
+  heading,
+  actionLabel,
+  unmet,
+  pending,
+  onAction,
+  onClose,
+  back,
+  restored,
+  onDiscard,
+  failure,
+  title,
+  children,
+  after,
+  guard,
+  width,
+}: {
+  heading: string;
+  /** The main button's words: "Create poll", "Give", "Save". */
+  actionLabel: string;
+  /** Why it can't be pressed yet, or `null`. */
+  unmet: string | null;
+  pending: boolean;
+  onAction: () => void;
+  onClose: () => void;
+  back?: { to: string; onBack: () => void };
+  restored: boolean;
+  onDiscard: () => void;
+  failure: string | null;
+  title: ReactNode;
+  children: ReactNode;
+  after?: ReactNode;
+  guard: ReturnType<typeof useUnsavedGuard>;
+  /** Beside a conversation it is the side pane; in Calendar, the page. */
+  width?: "side" | "fill";
+}) {
+  const reasonId = useId();
+  return (
+    <Pane width={width ?? (back ? "fill" : "side")} aria-label={heading}>
+      <PaneHeader
+        title={heading}
+        back={back}
+        action={
+          <Button
+            variant="main"
+            size="small"
+            unmet={unmet}
+            pending={pending}
+            aria-describedby={unmet ? reasonId : undefined}
+            onClick={onAction}
+          >
+            {actionLabel}
+          </Button>
+        }
+        onClose={() => guard.attempt(onClose)}
+        compact
+      />
+      <PaneBody className="fr:gap-4">
+        {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
+        {title}
+        {failure ? (
+          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+            {failure}
+          </p>
+        ) : null}
+        <Group>{children}</Group>
+        {after}
+      </PaneBody>
+      {/* The main button's reason, read with it whether or not its word shows. */}
+      <span id={reasonId} hidden>
+        {unmet}
+      </span>
+      {guard.dialog}
+    </Pane>
+  );
+}

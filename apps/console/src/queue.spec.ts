@@ -6,7 +6,7 @@ import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
 import { DEFAULT_AT_A_TIME, setAtATime } from "./settings.js";
-import { createStarts, giveBack, GIVE_BACK_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
+import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
 import { queueRowWords } from "./facts.js";
 import { pressesOn } from "./presses.js";
@@ -942,6 +942,36 @@ describe("the start queue", () => {
       const first = startedId(await plan(1));
       await db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, 'Account A', $3, $2, 'octo')", [OWNER.id, new Date(NOON.getTime() + 3_600_000), NOON]);
       expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: new Date(NOON.getTime() + 3_600_000), accountGithubId: OWNER.id, byGithubId: OWNER.id });
+    });
+
+    it("pauses a start whose account its own fresh meter calls out, and frees its slot for another account (#7467)", async () => {
+      const { db, queue, plan, fired } = await desk({ labels: ["Account A", "Account B"] });
+      await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+      const first = startedId(await plan(1));
+      const firstAccount = JSON.parse(fired[0]?.text ?? "{}").account as string;
+      expect(await plan(2)).toMatchObject({ state: "waiting" });
+      const reset = new Date(NOON.getTime() + 2 * 3_600_000);
+      const read = (at: Date, weekly = 100) =>
+        db.query(
+          "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+          [OWNER.id, firstAccount, at, reset, JSON.stringify([{ kind: "weekly_all", percent: weekly, resetsAt: reset.toISOString(), model: null }])],
+        );
+      // A stale reading says nothing: the start holds its slot.
+      await read(new Date(NOON.getTime() - (METER_FRESH_MINUTES + 1) * 60_000));
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      // Past its stop line but not out, what runs there still works: it keeps its slot.
+      await read(NOON, 97);
+      expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: null });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      // Out by a fresh reading, it is paused until the reset, and the line goes on in the other account.
+      await read(NOON);
+      expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: reset });
+      await queue.runOnce();
+      expect(fired).toHaveLength(2);
+      expect(JSON.parse(fired[1]?.text ?? "{}")).toMatchObject({ issue: 2 });
+      expect(JSON.parse(fired[1]?.text ?? "{}").account).not.toBe(firstAccount);
     });
 
     it("frees a released start's slot so the next row starts, keeps its branch and pull request, and writes it down", async () => {

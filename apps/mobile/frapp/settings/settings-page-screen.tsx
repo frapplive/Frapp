@@ -1,8 +1,12 @@
+import type { ComponentType } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
   settingsPageSections,
+  settingsPageView,
+  type SettingsPageId,
+  type SettingsPageView,
   useSettingsPages,
 } from "@repo/hooks";
 import { color, space, text } from "../theme";
@@ -11,6 +15,11 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
+import {
+  ConversationsYouChangedScreen,
+  NotificationsScreen,
+} from "./notifications-screen";
 import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
 
 /**
@@ -18,15 +27,55 @@ import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
  * web's window draws beside its list (`PendingPage` in
  * `apps/web/frapp/settings/settings-window.tsx`). Until a page's new look
  * is built, it lists its settings under its tabs, each opening where it
- * lives today, lit at it; each step of 3F swaps its pages in.
+ * lives today, lit at it; each step of 3F swaps its pages in (3F2, #7444:
+ * Notifications and Chat).
  */
 export function SettingsPageScreen({
   id,
   straight = false,
+  view,
 }: {
   id: string | undefined;
   /** Opened in its list's place (a chair's one area): back is the chapter's page. */
   straight?: boolean;
+  /** A list the page opens as its own screen. */
+  view?: string;
+}) {
+  const Built = id ? BUILT_PAGE_SCREENS[id as SettingsPageId] : undefined;
+  if (Built) return <Built view={settingsPageView(view)} />;
+  return <PendingPageScreen id={id} straight={straight} />;
+}
+
+/**
+ * The pages built in the new look, by their id, each with the lists it
+ * opens as screens of their own: one per id in `BUILT_SETTINGS_PAGES`
+ * (`@repo/hooks`), which the spec holds this to, as web's window holds
+ * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
+ */
+export const BUILT_PAGE_SCREENS: Partial<
+  Record<SettingsPageId, ComponentType<{ view?: SettingsPageView }>>
+> = {
+  // 3F2 (#7444).
+  notifications: ({ view }) =>
+    view === "conversations" ? (
+      <ConversationsYouChangedScreen />
+    ) : (
+      <NotificationsScreen />
+    ),
+  chat: ({ view }) =>
+    view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+};
+
+/**
+ * A page whose new look isn't built yet: its settings under its tabs, each
+ * opening where it lives today, lit at it.
+ */
+function PendingPageScreen({
+  id,
+  straight,
+}: {
+  id: string | undefined;
+  straight: boolean;
 }) {
   const { context, ready } = useSettingsPages("phone");
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);

@@ -342,15 +342,9 @@ export const GIF_PICKER_WORDS = {
  */
 export const CREATE_CARD_WORDS = {
   pollTitle: "New poll",
-  eventTitle: "New event",
-  taskTitle: "New task",
   createPoll: "Create poll",
-  createEvent: "Create event",
-  createTask: "Create task",
   /** The borderless title line of each form. */
   question: "Ask a question",
-  eventName: "Event name",
-  taskName: "Task name",
   /** The property rows. */
   options: "Options",
   option: (n: number) => `Option ${n}`,
@@ -358,21 +352,9 @@ export const CREATE_CARD_WORDS = {
   removeOption: (n: number) => `Remove option ${n}`,
   closes: "Closes",
   multiple: "More than one answer",
-  day: "Day",
-  starts: "Starts",
-  ends: "Ends",
-  assignee: "Assigned to",
-  pickAssignee: "Pick someone",
-  due: "Due",
-  addDue: "Add a date",
-  clearDue: "No due date",
-  /** You, among the people a task can be for. */
-  you: (name: string) => `${name} (you)`,
   /** Main, greyed until the form is ready, says why (principle 13). */
   needsQuestion: "Ask a question first",
   needsOptions: "Add two options first",
-  needsTaskName: "Name the task first",
-  needsAssignee: "Pick who it's for first",
   /** Beside a plus row whose form holds a kept draft. */
   draft: "Draft",
   postFailed: "That didn't post. Try again.",

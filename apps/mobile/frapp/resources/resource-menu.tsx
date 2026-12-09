@@ -113,7 +113,8 @@ type Dialog =
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *
- * A tap hands a file to the share sheet until the viewer (3C7), as today's
+ * A tap hands a file to the share sheet until the phone's viewer (3C8,
+ * #7300; web's is 3C7), as today's
  * Documents screen does, and opens minutes on their meeting's screen until
  * 3B builds its own. What
  * the new look hasn't built yet (Upload a new version, New folder, Upload

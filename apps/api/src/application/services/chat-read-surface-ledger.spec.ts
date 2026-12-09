@@ -303,6 +303,17 @@ const HTTP_LEDGER: Record<string, Entry> = {
       test: 'withholds the files of a sender the caller has blocked, and signs nothing for them',
     },
   },
+  // The channel open (#7465): every part is the masked route's own service
+  // method (messages, files, link images, as their entries prove), and the
+  // one part with no route, the page's reactions, leaves out a blocked
+  // member's as `chat_message_actions_select` does.
+  ChatController_openChannel_v1: {
+    status: 'masked',
+    proof: {
+      spec: 'application/services/chat-channel-open.service.spec.ts',
+      test: "leaves out a blocked member's reactions and keeps their votes, as the table's read policy does",
+    },
+  },
   ChatController_listLinkPreviewImages_v1: {
     status: 'masked',
     proof: {
