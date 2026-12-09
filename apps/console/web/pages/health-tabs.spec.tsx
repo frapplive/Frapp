@@ -126,7 +126,8 @@ describe("Health › Speed", () => {
     expect(within(screen.getByRole("navigation", { name: "Health views" })).getByRole("link", { name: "Speed" }).getAttribute("aria-current")).toBe("page");
     expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Console pages" }).getAttribute("aria-current")).toBe("page");
     expect(screen.queryByRole("navigation", { name: "Environment" })).toBeNull();
-    expect(document.title).toBe("Speed · Health · Frapp Console");
+    // The title is set in an effect, after the bars are drawn: wait for it rather than read it in the same tick.
+    await waitFor(() => expect(document.title).toBe("Speed · Health · Frapp Console"));
   });
 
   it("reads another source and environment from the address, and says why it has nothing", async () => {
