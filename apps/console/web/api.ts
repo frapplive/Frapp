@@ -63,3 +63,9 @@ export async function signOut(): Promise<boolean> {
   leave.to("/");
   return true;
 }
+
+/** A write's JSON answer, or, when it sent none, the refusal that says what the console answered. */
+export async function answerOf<T>(response: Response): Promise<T | { problem: string }> {
+  const body = (await response.json().catch(() => null)) as T | null;
+  return body ?? { problem: `The console answered ${response.status}.` };
+}

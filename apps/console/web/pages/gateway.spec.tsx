@@ -174,6 +174,19 @@ describe("the MCP gateway (#7403)", () => {
     await waitFor(() => expect(asked.filter((one) => one === "/settings/gateway.json").length).toBe(before + 1));
   });
 
+  it("holds the newest rows still on Pause, and says how many came in on Resume", async () => {
+    const { reads, stream } = await opened("/settings/gateway");
+    const log = await screen.findByRole("region", { name: "Calls" });
+    fireEvent.click(within(log).getByRole("button", { name: "Pause" }));
+    reads["/settings/gateway.json"] = { ...GATEWAY, calls: { ...GATEWAY.calls, rows: [row(14, "add_comment"), row(13, "check_in"), ...GATEWAY.calls.rows] } };
+    act(() => stream.send("changed", { facts: ["calls"] }));
+    const resume = await within(log).findByRole("button", { name: "Resume · 2 new" });
+    expect(within(log).queryByText("add_comment")).toBeNull();
+    fireEvent.click(resume);
+    expect(await within(log).findByText("add_comment")).toBeTruthy();
+    expect(within(log).getByRole("button", { name: "Pause" })).toBeTruthy();
+  });
+
   it("draws an older page with Newest and no Older", async () => {
     await opened("/settings/gateway?before=11");
     const log = await screen.findByRole("region", { name: "Calls" });

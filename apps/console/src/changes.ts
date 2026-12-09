@@ -154,10 +154,6 @@ const BY_PAGE: Record<string, readonly Area[]> = {
   // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
   "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
   "/pulls": ["issues", "pulls", "agents"],
-  "/playbook": ["playbook"],
-  "/health": ["health", "errors", "issues", "pulls"],
-  "/settings": ["agents", "gaps", "plans", "stalls"],
-  "/settings/gateway": ["agents"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

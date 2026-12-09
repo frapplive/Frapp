@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 
-import { postForm, signOut } from "../api.js";
+import { answerOf, postForm, signOut } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Face } from "../kit/face.js";
 import { Failed } from "../kit/failed.js";
@@ -11,22 +11,23 @@ import { useLanded } from "../landed.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import { SETTINGS_READ, SHELL_READ, type SettingsAnswer, type SettingsData } from "../routes.js";
+import { Notice, type Line } from "../kit/notice.js";
 
-type Line = { bad: boolean; words: string } | null;
 
-function Notice({ line }: { line: Line }) {
-  if (!line) return null;
-  return (
-    <p className={`note${line.bad ? " bad" : ""}`} role={line.bad ? "alert" : "status"}>
-      {line.words}
-    </p>
-  );
-}
 
 /** One of the owner's two forms: its numbers, and Save. Everyone else reads the same numbers, and is told only the owner changes them. */
 function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; owner: boolean }) {
   const client = useQueryClient();
-  const [values, setValues] = useState(() => Object.fromEntries(form.fields.map((field) => [field.name, String(field.value)])));
+  const stored = Object.fromEntries(form.fields.map((field) => [field.name, String(field.value)]));
+  const storedKey = JSON.stringify(stored);
+  const [values, setValues] = useState(stored);
+  // What the fields were last filled from. A value saved elsewhere (another tab, another person) reaches the fields when
+  // nothing has been typed over them here, so the page never shows, or saves back, a value no longer in force.
+  const [from, setFrom] = useState(storedKey);
+  if (from !== storedKey) {
+    setFrom(storedKey);
+    if (JSON.stringify(values) === from) setValues(stored);
+  }
   const [line, setLine] = useState<Line>(null);
   const [busy, setBusy] = useState(false);
   const save = async (event: FormEvent) => {
@@ -36,8 +37,8 @@ function SettingsForm({ form, owner }: { form: SettingsData["forms"][number]; ow
     setLine(null);
     try {
       const response = await postForm(form.path, values);
-      const answer = (await response.json().catch(() => null)) as SettingsAnswer | null;
-      setLine(answer === null ? { bad: true, words: `The console answered ${response.status}.` } : "problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
+      const answer = await answerOf<SettingsAnswer>(response);
+      setLine("problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
     } catch {
       setLine({ bad: true, words: "Nothing was saved. The console did not answer." });
     }

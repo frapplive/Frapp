@@ -117,7 +117,7 @@ export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, fac
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
-/** Health's tabs, in order, with where each lives. One list, so the server's frame for the key dialogs (src/http/health-pages.ts) and the React pages draw the same row. */
+/** Health's tabs, in order, with where each lives. */
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
@@ -1318,7 +1318,6 @@ export const CONNECT_TEST_PATH = `${CONNECT_PATH}/test`;
 export const DISCONNECT_PATH = `${HEALTH_PATH}/disconnect`;
 export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
 export type ProviderName = (typeof PROVIDERS)[number];
-export const providerOf = (asked: string | null): ProviderName | null => PROVIDERS.find((one) => one === asked) ?? null;
 export const CONNECT_STEPS = ["Make a key", "Paste it", "Test"] as const;
 export type ConnectStep = 1 | 2 | 3;
 export const connectStepOf = (asked: string | null): ConnectStep | null => (asked === "1" || asked === "2" || asked === "3" ? (Number(asked) as ConnectStep) : null);
@@ -1351,8 +1350,10 @@ export type ConnectRead = ConnectData | { problem: string };
 
 /** A connect read, by its provider. Health's keys announce "health". */
 export function connectRead(search: URLSearchParams): Read {
-  const provider = providerOf(search.get("provider")) ?? "sentry";
-  return { key: ["health", "connect", provider], url: `${CONNECT_PATH}.json?provider=${provider}`, facts: ["health"] };
+  // The provider is passed as asked: one the console does not connect is the server's 404, which the dialog says, never
+  // another provider's dialog whose presses would act on that provider's key.
+  const asked = search.get("provider") ?? "";
+  return { key: ["health", "connect", asked], url: `${CONNECT_PATH}.json?${new URLSearchParams({ provider: asked }).toString()}`, facts: ["health"] };
 }
 
 /** What a connect write tells the dialog: where to go next with its line, what a test found, or why it was not done. */

@@ -968,9 +968,9 @@ describe("what an agent is working on", () => {
     ]);
     const csrf = await browser.csrf();
     expect((await browser.post("/settings/connections/3/end", { csrf })).status).toBe(303);
-    // Asked in JSON, as the React page asks, the answer says what came of it.
+    // Asked in JSON, as the React page asks, someone else's live connection is refused, not said to be ended.
     const asked = await browser.post("/settings/connections/3/end", { csrf, once: "end-theirs-once-1" }, { Origin: (running as Running).origin, Accept: "application/json" });
-    expect([asked.status, await asked.json()]).toEqual([202, { notice: "Connection already ended" }]);
+    expect([asked.status, await asked.json()]).toEqual([403, { problem: "This connection acts for someone else. It ends when they end it, or when they leave the allowlist." }]);
     expect((await call(theirs.client, "whoami")).value).toMatchObject({ connection: "Theirs" });
     expect((await db.query("select 1 from console.audit_log where action = 'agent_connection_ended'")).rows).toEqual([]);
   });

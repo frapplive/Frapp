@@ -347,7 +347,7 @@ export const promptFields = (account: Pick<Account, "promptVersion">) => {
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
 
 /** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog, and the MCP gateway (web/routes.ts, the one table of the app's addresses). */
-export { ACCOUNTS_PATH, GATEWAY_PATH, setupHref };
+export { ACCOUNTS_PATH };
 /** Where a person makes the scheduled task, in their own Claude account. */
 export const TASKS_URL = "https://claude.ai/code/routines";
 

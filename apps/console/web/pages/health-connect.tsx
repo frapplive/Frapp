@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router";
 
-import { postForm, ReadFailed } from "../api.js";
+import { answerOf, postForm, ReadFailed } from "../api.js";
 import { Button } from "../kit/button.js";
 import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { carryLine, useDialogHistory } from "../kit/dialog-history.js";
@@ -33,10 +33,6 @@ const KEY_UNSAVED = "The key typed is kept nowhere until it passes its test. Lea
 /** Every read of Health starts with this key: a key kept or removed changes Overview's lines too. */
 const HEALTH_KEY = ["health"];
 
-async function answerOf(response: Response): Promise<ConnectAnswer> {
-  const body = (await response.json().catch(() => null)) as ConnectAnswer | null;
-  return body ?? { problem: `The console answered ${response.status}.` };
-}
 
 /** The dialog's read; while it is not there yet the dialog waits, and a read refused says why (only the owner connects). */
 function useConnect() {
@@ -83,7 +79,7 @@ function ConnectDialog({ data, step }: { data: ConnectData; step: ConnectStep })
     setProblem(null);
     let answer: ConnectAnswer;
     try {
-      answer = await answerOf(await postForm(path, { provider: data.provider, ...fields }));
+      answer = await answerOf<ConnectAnswer>(await postForm(path, { provider: data.provider, ...fields }));
     } catch {
       answer = { problem: "Nothing was kept. The console did not answer." };
     }
@@ -290,7 +286,7 @@ export function HealthDisconnectPage() {
     setBusy(true);
     setProblem(null);
     try {
-      const answer = await answerOf(await postForm(DISCONNECT_PATH, { provider: data.provider }));
+      const answer = await answerOf<ConnectAnswer>(await postForm(DISCONNECT_PATH, { provider: data.provider }));
       if ("problem" in answer) setProblem(answer.problem);
       else {
         // Overview says how it ended as the dialog steps back to it.

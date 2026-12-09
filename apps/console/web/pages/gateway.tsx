@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 
-import { postForm, ReadFailed } from "../api.js";
+import { answerOf, postForm, ReadFailed } from "../api.js";
 import { useBack } from "../back.js";
 import { CopyButton } from "../kit/copy.js";
 import { Face } from "../kit/face.js";
@@ -29,18 +29,11 @@ import {
   type GatewayAnswer,
   type GatewayData,
 } from "../routes.js";
+import { Notice } from "../kit/notice.js";
 
 /** Every read of the gateway starts with this key, so ending a connection refetches the page and any call opened on it. */
 const GATEWAY_KEY = ["gateway"];
 
-function Notice({ line }: { line: { bad: boolean; words: string } | null }) {
-  if (!line) return null;
-  return (
-    <p className={`note${line.bad ? " bad" : ""}`} role={line.bad ? "alert" : "status"}>
-      {line.words}
-    </p>
-  );
-}
 
 // ── The gateway ──────────────────────────────────────────────────────────────
 
@@ -138,6 +131,13 @@ export function GatewayPage() {
   const [busy, setBusy] = useState(false);
   // A form sent without the app (End this connection) lands here with its line.
   const landed = useLanded();
+  // Pause holds the newest page's rows still while a busy log keeps moving (#7403); Resume shows the newest again. A new
+  // filter or page lets go of what was held.
+  const [held, setHeld] = useState<{ at: string; rows: GatewayData["calls"]["rows"] } | null>(null);
+  const at = search.toString();
+  const holding = held?.at === at ? held : null;
+  // How many calls came in since the rows were held: those on the newest page above the first one held.
+  const fresh = holding && data ? data.calls.rows.filter((row) => row.id > (holding.rows[0]?.id ?? 0)).length : 0;
 
   useEffect(() => {
     document.title = "MCP gateway · Frapp Console";
@@ -149,8 +149,8 @@ export function GatewayPage() {
     setLine(null);
     try {
       const response = await postForm(`/settings/connections/${id}/end`);
-      const answer = (await response.json().catch(() => null)) as GatewayAnswer | null;
-      setLine(answer === null ? { bad: true, words: `The console answered ${response.status}.` } : "problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
+      const answer = await answerOf<GatewayAnswer>(response);
+      setLine("problem" in answer ? { bad: true, words: answer.problem } : { bad: false, words: answer.notice });
     } catch {
       setLine({ bad: true, words: "Nothing was changed. The console did not answer." });
     }
@@ -238,6 +238,15 @@ export function GatewayPage() {
                 <span className="tail gwst">
                   {data.calls.tail ? <span className="fa sm">{data.calls.tail}</span> : null}
                   {data.calls.newestHref ? <Link to={data.calls.newestHref}>Newest</Link> : null}
+                  {data.calls.newestHref ? null : holding ? (
+                    <button type="button" className="btn gh" onClick={() => setHeld(null)}>
+                      {fresh ? `Resume · ${fresh === data.calls.rows.length ? `${fresh}+` : fresh} new` : "Resume"}
+                    </button>
+                  ) : (
+                    <button type="button" className="btn gh" onClick={() => setHeld({ at, rows: data.calls.rows })}>
+                      Pause
+                    </button>
+                  )}
                   <button type="button" className={`btn gh${filter.open ? " on" : ""}`} aria-expanded={filter.open} aria-controls={filter.id} onClick={filter.toggle}>
                     <Icon name="filter" />
                     Filter
@@ -267,8 +276,8 @@ export function GatewayPage() {
                   <span className="gwm">Took</span>
                 </div>
                 <div className="grp">
-                  {data.calls.rows.length ? (
-                    data.calls.rows.map((row) => <CallRowView key={row.id} row={row} />)
+                  {(holding?.rows ?? data.calls.rows).length ? (
+                    (holding?.rows ?? data.calls.rows).map((row) => <CallRowView key={row.id} row={row} />)
                   ) : (
                     <div className="r">
                       <span className="mt">{data.calls.empty}</span>

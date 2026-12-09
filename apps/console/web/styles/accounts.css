@@ -13,9 +13,9 @@
 .acb .z{fill:var(--line2)}
 .aca{display:inline-flex;align-items:center;gap:6px;flex:none}
 .aca .btn{height:32px;padding:0 14px;font-size:13.5px}
-.acl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:13px}
-.acl select{height:30px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#f5f5f5;font:inherit;font-size:13px;padding:0 6px}
-.acl .btn{height:30px;padding:0 12px;font-size:13px}
+.alim{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:13px}
+.alim select{height:30px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#f5f5f5;font:inherit;font-size:13px;padding:0 6px}
+.alim .btn{height:30px;padding:0 12px;font-size:13px}
 .acs .btn{height:30px;padding:0 12px;font-size:13px}
 .acp{font-family:var(--mono);font-size:12.5px;line-height:20px;margin:0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;color:rgba(255,255,255,.84);max-height:520px;overflow:auto}
 @media (max-width:820px){

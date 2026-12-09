@@ -18,6 +18,7 @@ import {
   agentsRead,
   agentsView,
   AGENTS_AT_WORK_PATH,
+  GATEWAY_PATH,
   SHELL_READ,
   type AgentData,
   type AgentsAtWorkData,
@@ -28,9 +29,6 @@ import {
 
 /** How often an open Agents page reads itself again with nothing announced: an agent that stops calling goes from Working to quiet by the clock alone (facts.ts `LIVE_MINUTES`), as the sidebar's read does. */
 const QUIET_CHECK_MS = 60_000;
-
-/** The MCP gateway: the connections and the call log, still a server page. */
-const GATEWAY_PATH = "/settings/gateway";
 
 function AgentRowView({ row }: { row: AgentsRow }) {
   return (

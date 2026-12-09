@@ -18,7 +18,7 @@ import { rowsOf, TEXT_MOST, workTitle, type AgentRow, type Message, type Note, t
 import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { AnyKind } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
-import { agentHref, INBOX_PATH, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
+import { agentHref, gatewayHref, INBOX_PATH, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
 import { inboxCard } from "./inbox-data.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";
@@ -52,7 +52,7 @@ const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = {
 };
 
 /** Where an agent's calls are read in the log. */
-export const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?session=${agent.id}#calls`;
+export const callsHref = (agent: Pick<WorkingAgent, "id">) => gatewayHref({}, { session: agent.id });
 
 /** Where a row opens: a plan waiting for a yes opens its card in the Inbox, which is where it is answered; anything else the agent's page. */
 export const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${INBOX_PATH}#card-${agent.planWaiting.card}` : agentHref(agent.id));

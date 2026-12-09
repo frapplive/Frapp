@@ -740,12 +740,11 @@ export function createApp(options: AppOptions) {
     const healthRead = reading ? healthJson(request, response, found.session, url) : null;
     if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
-    // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
+    // A redirect draws no sidebar either, so it does not read it.
     // The Hub has no pages (#7179): its address and every path under it only redirect (below).
     const hubIsGone = path === "/hub" || path.startsWith("/hub/");
-    const drawsNoSidebar = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
-    // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
-    // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
+    const drawsNoSidebar = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json");
+    // What draws a page also draws accounts' marks: the connected accounts' names are read for it (marks.ts).
     const drawsNoMarks = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json");
     const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
     // How the last write ended, when the address says (notice.ts): drawn by the frame of the page it landed on.
@@ -1168,6 +1167,7 @@ export function createApp(options: AppOptions) {
     queue,
     cards,
     keptJson,
+    wantsJson,
   });
 
   const playbook = createPlaybook({ db, now, json, send, keptJson, requireCsrf });
@@ -1487,7 +1487,7 @@ export function createApp(options: AppOptions) {
     // Health › Speed is of pages and their JSON reads: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     // A 304 is a JSON read the browser already held, answered before anything is read: not a load anyone waited on.
-    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304 && !path.endsWith("/stream")) {
+    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304) {
       timings.record({ path: pathPattern(path), ms, queries: meter.queries });
     }
   }

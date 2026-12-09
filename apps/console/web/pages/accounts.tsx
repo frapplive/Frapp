@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
-import { postForm } from "../api.js";
+import { answerOf, postForm } from "../api.js";
 import { useBack } from "../back.js";
 import { Button } from "../kit/button.js";
 import { CopyButton } from "../kit/copy.js";
@@ -38,8 +38,8 @@ import {
   type SetupStep,
   type StartLine,
 } from "../routes.js";
+import { Notice, type Line } from "../kit/notice.js";
 
-type Line = { bad: boolean; words: string } | null;
 
 /** Sent with a token, said on every form that holds one. */
 const SEALED = "Kept sealed, sent only to Anthropic, never shown again";
@@ -48,10 +48,6 @@ const TOKEN_UNSAVED = "The token typed is kept nowhere, and Claude shows it only
 const mayLeave = (token: string) => !token || window.confirm(TOKEN_UNSAVED);
 
 /** A write's answer, or the words for none. */
-async function answerOf(response: Response): Promise<AccountsAnswer> {
-  const body = (await response.json().catch(() => null)) as AccountsAnswer | null;
-  return body ?? { problem: `The console answered ${response.status}.` };
-}
 
 /**
  * One press on Starting agents: posted, then `then` acts on the answer (a dialog closes, carrying its line), then the page
@@ -65,7 +61,7 @@ function usePress() {
     setBusy(true);
     let answer: AccountsAnswer;
     try {
-      answer = await answerOf(await postForm(path, fields));
+      answer = await answerOf<AccountsAnswer>(await postForm(path, fields));
     } catch {
       answer = { problem: "Nothing was done. The console did not answer." };
     }
@@ -79,14 +75,6 @@ function usePress() {
 
 const lineOf = (answer: AccountsAnswer): Line => ("problem" in answer ? { bad: true, words: answer.problem } : { bad: answer.bad === true, words: answer.notice });
 
-function Notice({ line }: { line: Line }) {
-  if (!line) return null;
-  return (
-    <p className={`note${line.bad ? " bad" : ""}`} role={line.bad ? "alert" : "status"}>
-      {line.words}
-    </p>
-  );
-}
 
 /** One start as a row. Its session's own page is offered only to the account's person, whose Claude it opens in. */
 function StartRowView({ start }: { start: StartLine }) {
@@ -142,7 +130,7 @@ function LimitControl({ account, data, onPress, busy }: { account: AccountRow; d
   const [hours, setHours] = useState(String(data.limitDefault));
   if (account.presses.includes("clear_limit"))
     return (
-      <span className="acl">
+      <span className="alim">
         <Button quiet disabled={busy} onPress={() => onPress(LIMIT_CLEAR_PATH, { label: account.label })}>
           Its limit has lifted
         </Button>
@@ -151,7 +139,7 @@ function LimitControl({ account, data, onPress, busy }: { account: AccountRow; d
   if (!account.presses.includes("mark_limit")) return null;
   return (
     <form
-      className="acl"
+      className="alim"
       onSubmit={(event) => {
         event.preventDefault();
         onPress(LIMIT_PATH, { label: account.label, hours });
