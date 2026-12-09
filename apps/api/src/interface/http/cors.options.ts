@@ -39,6 +39,17 @@ export const CORS_EXPOSED_HEADERS = [
 /** The staging dashboard, the one browser origin that calls the staging API. */
 export const STAGING_APP_ORIGIN = 'https://app.staging.frapp.live';
 
+/**
+ * The marketing site's hosts. Since the waitlist (#6138) its join form posts
+ * to `POST /v1/waitlist` from the browser: production serves both the apex and
+ * `www`, staging one host.
+ */
+export const PRODUCTION_LANDING_ORIGINS = [
+  'https://frapp.live',
+  'https://www.frapp.live',
+] as const;
+export const STAGING_LANDING_ORIGIN = 'https://staging.frapp.live';
+
 /** The dashboard's dev server (`npm run dev:web`). */
 export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
 
@@ -46,7 +57,7 @@ export const DASHBOARD_DEV_ORIGIN = 'http://localhost:3000';
  * The dashboard's dev server, and Expo web on 3002, the port
  * `docs/guides/demo-data.md` and the store-screenshot runbook (`mobile.md`)
  * start it on because it is listed here. The landing's dev server also runs on
- * 3002 but never calls the API.
+ * 3002, and its waitlist form calls the API from it.
  */
 const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
 
@@ -59,8 +70,8 @@ const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
  * gone (`vercel.md` still carries a `docs.frapp.live` clean-up item). Every
  * deployed origin listed here is one a deployed client really calls from: the
  * `frapp-web` Vercel project serves exactly `app.frapp.live` and
- * `app.staging.frapp.live`, the landing never calls the API from the browser,
- * and the native apps send no `Origin` at all, which CORS lets through.
+ * `app.staging.frapp.live`, the `frapp-landing` project serves the marketing
+ * hosts above and calls only the waitlist routes (#6138), and the native apps send no `Origin` at all, which CORS lets through.
  *
  * Staging keeps the local dev ports. A dashboard on a laptop pointed at the
  * staging API is how staging gets exercised while its own web host sits behind
@@ -69,8 +80,8 @@ const LOCAL_DEV_ORIGINS = [DASHBOARD_DEV_ORIGIN, 'http://localhost:3002'];
 export const CORS_ALLOWED_ORIGINS: Readonly<
   Record<DeploymentEnvironment, readonly string[]>
 > = {
-  production: [PRODUCTION_APP_ORIGIN],
-  staging: [STAGING_APP_ORIGIN, ...LOCAL_DEV_ORIGINS],
+  production: [PRODUCTION_APP_ORIGIN, ...PRODUCTION_LANDING_ORIGINS],
+  staging: [STAGING_APP_ORIGIN, STAGING_LANDING_ORIGIN, ...LOCAL_DEV_ORIGINS],
   local: LOCAL_DEV_ORIGINS,
 };
 

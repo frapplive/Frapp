@@ -514,7 +514,11 @@ describe('configureApp', () => {
 
     it.each([
       ['production', 'https://app.frapp.live'],
+      // The marketing site's waitlist form (#6138).
+      ['production', 'https://frapp.live'],
+      ['production', 'https://www.frapp.live'],
       ['staging', 'https://app.staging.frapp.live'],
+      ['staging', 'https://staging.frapp.live'],
       ['staging', 'http://localhost:3000'],
       ['local', 'http://localhost:3000'],
       ['local', 'http://localhost:3002'],
@@ -528,8 +532,8 @@ describe('configureApp', () => {
       ['production', 'https://app.staging.frapp.live'],
       ['production', 'https://staging.frapp.live'],
       ['production', 'https://docs.frapp.live'],
-      ['production', 'https://frapp.live'],
       ['production', 'http://localhost:3000'],
+      ['staging', 'https://www.frapp.live'],
       ['staging', 'https://app.frapp.live'],
       ['local', 'https://app.frapp.live'],
       ['local', 'https://app.staging.frapp.live'],

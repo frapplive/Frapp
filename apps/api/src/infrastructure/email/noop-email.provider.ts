@@ -7,6 +7,7 @@ import type {
   SendInviteEmailParams,
   SendBidConfirmEmailParams,
   SendSchoolCodeEmailParams,
+  SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 
 /**
@@ -76,6 +77,16 @@ export class NoopEmailProvider implements IEmailProvider {
   sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean> {
     this.logger.debug(
       `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) bid confirmation for ${params.chapterName}`,
+    );
+    return Promise.resolve(!this.reportDeliveryFailure);
+  }
+
+  sendWaitlistJoinedEmail(
+    params: SendWaitlistJoinedEmailParams,
+  ): Promise<boolean> {
+    // No address in the log line: the waitlist mail has nothing else to name.
+    this.logger.debug(
+      `email(noop${this.reportDeliveryFailure ? ',undelivered' : ''}) waitlist confirmation, founding ${params.foundingCount}`,
     );
     return Promise.resolve(!this.reportDeliveryFailure);
   }
