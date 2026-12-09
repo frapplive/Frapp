@@ -507,7 +507,12 @@ export function MemberRows({
             current={openId === userId || (ranked && row.own)}
             lead={
               mode ? (
-                mode.checkbox(row)
+                // R8Bulk keeps the face beside the box, so a name is still
+                // found by its face while choosing.
+                <span className="fr:flex fr:items-center fr:gap-3">
+                  {mode.checkbox(row)}
+                  {face}
+                </span>
               ) : ranked ? (
                 <span className="fr:flex fr:items-center fr:gap-3">
                   <span

@@ -34,6 +34,10 @@ const CHIP_TONE_CLASSES = {
 const CHIP_PICKED_CLASS =
   "fr:rounded-full fr:border-line-strong fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-text";
 
+/** A picked chip whose value is wrong: an address that isn't one (R15Directory). */
+const CHIP_PICKED_WRONG_CLASS =
+  "fr:rounded-full fr:border-bad fr:bg-fill-field fr:pr-1 fr:pl-2.5 fr:text-bad";
+
 export type ChipTone = keyof typeof CHIP_TONE_CLASSES;
 
 /**
@@ -58,6 +62,7 @@ export function Chip({
   pressed,
   onRemove,
   removeLabel,
+  wrong = false,
   className,
   children,
 }: {
@@ -72,12 +77,16 @@ export function Chip({
   onRemove?: () => void;
   /** The X's name: "Remove Jordan Ellis". Required with `onRemove`. */
   removeLabel?: string;
+  /** With `onRemove`: the picked value is wrong, so the chip is red. */
+  wrong?: boolean;
   className?: string;
   children: ReactNode;
 }) {
   const shown = pressed ? "on" : tone;
   const lookClass = onRemove
-    ? CHIP_PICKED_CLASS
+    ? wrong
+      ? CHIP_PICKED_WRONG_CLASS
+      : CHIP_PICKED_CLASS
     : cn("fr:rounded-chip fr:px-2.5", CHIP_TONE_CLASSES[shown]);
   const body = (
     <>

@@ -76,6 +76,7 @@ export function PaneHeader({
   onClose,
   compact = false,
   stacked = false,
+  titleHidden = false,
   className,
 }: {
   /** The page's name: the header's `h1`, and what Close and More are named for. */
@@ -118,6 +119,12 @@ export function PaneHeader({
   compact?: boolean;
   /** `meta` under the title rather than beside it. */
   stacked?: boolean;
+  /**
+   * The title is for screen readers only, because the page draws it large
+   * under the header: a member's page, whose header holds only "..." and
+   * Close (R8Member).
+   */
+  titleHidden?: boolean;
   className?: string;
 }) {
   const { ref, narrow } = useNarrow<HTMLElement>();
@@ -223,6 +230,10 @@ export function PaneHeader({
                   <EmojiText text={meta} />
                   {metaLink ? <> · {metaLink}</> : null}
                 </p>
+              </div>
+            ) : titleHidden ? (
+              <div className="fr:min-w-16 fr:flex-1">
+                <h1 className="fr:sr-only">{title}</h1>
               </div>
             ) : (
               <h1

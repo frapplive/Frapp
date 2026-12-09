@@ -193,16 +193,20 @@ export function useDirectory(input: {
     const userId = member.user_id;
     const missingBase =
       canGiveRole && needsBaseRole(roles, member.role_ids ?? []);
-    const line = member.is_alumni
+    // A member still missing a base role keeps their office and class, and
+    // an officer sees what is missing after them (R8Exec).
+    const facts = member.is_alumni
       ? alumnusRowLine(member)
-      : missingBase
-        ? DIRECTORY_WORDS.noBaseRoleYet
-        : directoryRowLine({
-            roles: rankableRoles,
-            roleIds: member.role_ids ?? [],
-            positions,
-            className: classNameOf(member.pledge_class_id),
-          });
+      : directoryRowLine({
+          roles: rankableRoles,
+          roleIds: member.role_ids ?? [],
+          positions,
+          className: classNameOf(member.pledge_class_id),
+        });
+    const line =
+      missingBase && !member.is_alumni
+        ? [facts, DIRECTORY_WORDS.noBaseRoleYet].filter(Boolean).join(" · ")
+        : facts;
     const rank = metric ? standings.rankOf(userId) : null;
     return {
       member,

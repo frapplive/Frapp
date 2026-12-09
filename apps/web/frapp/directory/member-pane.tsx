@@ -86,6 +86,7 @@ export function MemberPane({
     <PaneHeader
       title={name || WORDS.title}
       compact
+      titleHidden={Boolean(name)}
       back={back}
       more={more}
       onClose={back ? undefined : onClose}

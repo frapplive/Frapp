@@ -64,3 +64,22 @@ describe("a picked chip's remove button", () => {
     expect(onRemove).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("a picked chip whose value is wrong", () => {
+  it("is drawn red, edge and words, where a plain one is not", () => {
+    render(
+      <>
+        <Chip onRemove={() => {}} removeLabel="Remove bad@" wrong>
+          bad@
+        </Chip>
+        <Chip onRemove={() => {}} removeLabel="Remove ok@example.edu">
+          ok@example.edu
+        </Chip>
+      </>,
+    );
+    const wrong = screen.getByText("bad@");
+    const fine = screen.getByText("ok@example.edu");
+    expect(wrong).toHaveClass("fr:text-bad", "fr:border-bad");
+    expect(fine).not.toHaveClass("fr:text-bad");
+  });
+});

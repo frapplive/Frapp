@@ -271,6 +271,42 @@ describe("directoryRowLine", () => {
     ).toBe("President · Alpha");
   });
 
+  test("never names the Actives base role, which every active holds (R8Dir)", () => {
+    const withActives = [
+      ...roles,
+      {
+        id: "actives",
+        name: "Actives",
+        display_order: 2,
+        system_key: "MEMBER",
+        tier_id: "floor",
+      },
+      {
+        id: "new",
+        name: "New Member",
+        display_order: 3,
+        system_key: "NEW_MEMBER",
+        tier_id: "floor",
+      },
+    ];
+    expect(
+      directoryRowLine({
+        roles: withActives,
+        roleIds: ["actives"],
+        positions,
+        className: "Spring 2025",
+      }),
+    ).toBe("Spring 2025");
+    expect(
+      directoryRowLine({
+        roles: withActives,
+        roleIds: ["actives", "new"],
+        positions,
+        className: "Fall 2026",
+      }),
+    ).toBe("New Member · Fall 2026");
+  });
+
   test("leaves a missing fact out, and is null with neither", () => {
     expect(
       directoryRowLine({

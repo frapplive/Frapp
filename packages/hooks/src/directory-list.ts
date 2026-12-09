@@ -20,6 +20,7 @@
  * `MemberProfile` and the phone's untyped rows of the same response both fit.
  */
 import {
+  isActiveRole,
   matchesPhoneReachFilter,
   topRoleTitle,
   type PhoneReach,
@@ -241,6 +242,9 @@ export function directorySortComparator<M extends FraternalOrderMember>(
  *
  * The office is `topRoleTitle`: tier first, then the role's order in its
  * tier, and never the Everyone role, so a floor role never stands in as one.
+ * Nor the Actives base role: R8Dir's actives read only their class
+ * ("Spring 2025"), since every active holds it, while New Member stays
+ * ("New Member · Fall 2026"), because it tells a new member apart.
  */
 export function directoryRowLine(input: {
   roles: readonly RankableRole[];
@@ -249,7 +253,11 @@ export function directoryRowLine(input: {
   /** The member's class name, or `null` when they have none or it's unknown. */
   className: string | null;
 }): string | null {
-  const office = topRoleTitle(input.roles, input.roleIds, input.positions);
+  const office = topRoleTitle(
+    input.roles.filter((role) => !isActiveRole(role)),
+    input.roleIds,
+    input.positions,
+  );
   const parts = [office, input.className].filter(
     (part): part is string => !!part,
   );

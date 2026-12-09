@@ -143,7 +143,7 @@ export function InviteDialog({
             return (
               <Chip
                 key={email}
-                className={wrong ? "fr:text-bad" : undefined}
+                wrong={wrong}
                 onRemove={() =>
                   setEmails((current) => current.filter((e) => e !== email))
                 }
