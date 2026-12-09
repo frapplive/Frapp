@@ -70,6 +70,8 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // `/events` reads who may open its forms (#7008); none opens here.
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
