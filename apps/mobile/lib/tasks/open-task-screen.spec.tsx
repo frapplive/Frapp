@@ -10,6 +10,13 @@ import { screenText } from "@/test/screen-text";
 import { expectBackRow } from "@/test/back-row";
 import { TASK_AUDIENCE_COPY } from "@repo/validation";
 
+// An arrival from outside hands off to the new Frapp (3A10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
+
 /**
  * A task up for grabs as its own screen (#5570), where its sheet rose until
  * then: `/task-details?posting=<id>`. What it shows, which controls each
@@ -266,7 +273,10 @@ describe("A task up for grabs, on its own screen (#5570)", () => {
       );
 
     act(() =>
-      whoPicker().props.onEdit({ kind: "scope", claimScope: { role_id: "r-1" } }),
+      whoPicker().props.onEdit({
+        kind: "scope",
+        claimScope: { role_id: "r-1" },
+      }),
     );
     expect(updateMutate).toHaveBeenCalledWith(
       { id: "open-1", body: { claim_scope: { role_id: "r-1" } } },

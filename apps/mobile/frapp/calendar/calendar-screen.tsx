@@ -112,8 +112,11 @@ function CalendarFilterSheet({ data }: { data: CalendarData }) {
  */
 export function CalendarScreen({
   initialView = "schedule",
+  initialDay,
 }: {
   initialView?: CalendarViewKey;
+  /** The day Month opens on, `YYYY-MM-DD` (an old day's link); today if none. */
+  initialDay?: string;
 } = {}) {
   const now = new Date(useNow());
   const [view, setView] = useState<CalendarViewKey>(initialView);
@@ -122,8 +125,8 @@ export function CalendarScreen({
     enabled: view === "tasks",
   });
   const today = localIsoDate(now);
-  const [month, setMonth] = useState(today);
-  const [selected, setSelected] = useState(today);
+  const [month, setMonth] = useState(initialDay ?? today);
+  const [selected, setSelected] = useState(initialDay ?? today);
   const data = useCalendarData(now, parseBareDateLocalNoon(month) ?? now);
   const schedule = useCalendarSchedule(data, now);
 

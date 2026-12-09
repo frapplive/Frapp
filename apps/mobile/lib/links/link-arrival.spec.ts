@@ -4,9 +4,14 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   HANDED_OFF_PATHNAMES,
+  activityHandoff,
   arrivedByLink,
+  calendarDayHandoff,
+  eventHandoff,
+  eventsHandoff,
   markLinkArrival,
   markTargetArrival,
+  taskHandoff,
 } from "./link-arrival";
 
 /**
@@ -19,11 +24,12 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 
 describe("the link mark", () => {
   it("names routes that exist", () => {
+    // A pushed screen's route, or a tab's (Activity).
+    const app = path.join(here, "..", "..", "app", "(app)");
     for (const pathname of HANDED_OFF_PATHNAMES) {
       expect(
-        existsSync(
-          path.join(here, "..", "..", "app", "(app)", `${pathname}.tsx`),
-        ),
+        existsSync(path.join(app, `${pathname}.tsx`)) ||
+          existsSync(path.join(app, "(tabs)", `${pathname}.tsx`)),
         pathname,
       ).toBe(true);
     }
@@ -47,7 +53,7 @@ describe("the link mark", () => {
 
   it("leaves every other route, and a path already marked, as it came", () => {
     for (const link of [
-      "/host-check-in?eventId=e",
+      "/minutes-details?id=m",
       "frapp://chat?channelId=c",
       "https://app.frapp.live/join?t=abc",
       "/event-details?id=e&from=link",
@@ -56,6 +62,38 @@ describe("the link mark", () => {
     ]) {
       expect(markLinkArrival(link)).toBe(link);
     }
+  });
+
+  it("marks the Calendar family's old routes (3A10)", () => {
+    expect(markLinkArrival("frapp://task-details?id=t")).toBe(
+      "frapp://task-details?id=t&from=link",
+    );
+    expect(markLinkArrival("/host-check-in?eventId=e")).toBe(
+      "/host-check-in?eventId=e&from=link",
+    );
+    expect(markLinkArrival("/calendar-day?day=2026-12-03")).toBe(
+      "/calendar-day?day=2026-12-03&from=link",
+    );
+    expect(markLinkArrival("/activity?review=t")).toBe(
+      "/activity?review=t&from=link",
+    );
+    expect(markLinkArrival("frapp://tasks?task=t")).toBe(
+      "frapp://tasks?task=t&from=link",
+    );
+    expect(markLinkArrival("/events")).toBe("/events?from=link");
+  });
+
+  it("marks a tapped push's task and Activity targets (#7461)", () => {
+    expect(
+      markTargetArrival({ pathname: "/task-details", params: { id: "t" } }),
+    ).toEqual({ pathname: "/task-details", params: { id: "t", from: "link" } });
+    expect(
+      markTargetArrival({ pathname: "/activity", params: { review: "t" } }),
+    ).toEqual({ pathname: "/activity", params: { review: "t", from: "link" } });
+    expect(markTargetArrival({ pathname: "/activity" })).toEqual({
+      pathname: "/activity",
+      params: { from: "link" },
+    });
   });
 
   it("marks a tapped push's event target, and no other", () => {
@@ -80,5 +118,63 @@ describe("the link mark", () => {
     expect(markLinkArrival("/event-details?id=e1&from=calendar")).toBe(
       "/event-details?id=e1&from=link",
     );
+  });
+});
+
+describe("where an old route hands off (3A10)", () => {
+  it("opens an event, a check-in or a host's code on the event's page", () => {
+    expect(eventHandoff("e1")).toEqual({
+      path: "/x/event?id=e1",
+      subject: { event: "e1" },
+    });
+    expect(eventHandoff(["e1"], { excuse: true })?.path).toBe(
+      "/x/event?id=e1&excuse=1",
+    );
+    expect(eventHandoff(undefined)).toBeNull();
+    expect(eventHandoff("  ")).toBeNull();
+  });
+
+  it("opens a task on the task's screen", () => {
+    expect(taskHandoff("t1")).toEqual({
+      path: "/x/task?id=t1",
+      subject: { task: "t1" },
+    });
+    expect(taskHandoff(undefined)).toBeNull();
+  });
+
+  it("opens Activity's task, review and request on the task's screen", () => {
+    for (const key of ["task", "review", "extension"]) {
+      expect(activityHandoff({ [key]: "t1" })).toEqual({
+        path: "/x/task?id=t1",
+        subject: { task: "t1" },
+      });
+    }
+  });
+
+  it("opens bare Activity on Calendar's Tasks view", () => {
+    expect(activityHandoff({})).toEqual({
+      path: "/x/calendar?view=tasks",
+      subject: null,
+    });
+  });
+
+  it("keeps what Calendar doesn't do on today's Activity", () => {
+    expect(activityHandoff({ posting: "p" })).toBeNull();
+    expect(activityHandoff({ item: "i" })).toBeNull();
+    expect(activityHandoff({ new: "1" })).toBeNull();
+  });
+
+  it("opens a day on Calendar's Month, and a bad day on Calendar", () => {
+    expect(calendarDayHandoff("2026-12-03")).toEqual({
+      path: "/x/calendar?day=2026-12-03",
+      subject: null,
+    });
+    expect(calendarDayHandoff("soon").path).toBe("/x/calendar");
+    expect(calendarDayHandoff(undefined).path).toBe("/x/calendar");
+  });
+
+  it("opens Events on Calendar, on Tasks when asked", () => {
+    expect(eventsHandoff(undefined).path).toBe("/x/calendar");
+    expect(eventsHandoff("tasks").path).toBe("/x/calendar?view=tasks");
   });
 });

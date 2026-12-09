@@ -23,6 +23,8 @@ import {
   useRouter,
 } from "expo-router";
 import type { BottomSheetModal } from "@gorhom/bottom-sheet";
+import { activityHandoff, arrivedByLink } from "@/lib/links/link-arrival";
+import { useTaskLinkHandoff } from "@/lib/links/link-handoff";
 import {
   ACTIVITY_ARCHIVE_EMPTY,
   ACTIVITY_ARCHIVE_SECTION_NAMES,
@@ -191,6 +193,28 @@ import type { ActivityCardKey } from "@repo/validation";
  * screen (`useActivityReread`).
  */
 export default function ActivityTab() {
+  // A task push (its review, its request for more time, the Tasks one) or a
+  // link to Activity from outside the app opens the new Calendar's task
+  // screen or Tasks view for an account whose preview switch answers on
+  // (3A10, #7461; `lib/links/link-handoff.ts`), as web's `/activity` does.
+  const params = useLocalSearchParams<{
+    task?: string | string[];
+    review?: string | string[];
+    extension?: string | string[];
+    posting?: string | string[];
+    item?: string | string[];
+    new?: string | string[];
+    from?: string | string[];
+  }>();
+  const held = useTaskLinkHandoff(
+    activityHandoff(params),
+    arrivedByLink(params.from),
+  );
+  if (held) return <ActivityHold />;
+  return <ActivityBody />;
+}
+
+function ActivityBody() {
   // A council reads none of Activity's routes (#5933): its home draws here.
   // Until the open tenant's kind is known (a switch just landed, so its read
   // is out), the tab holds on Activity's loading rows rather than sending a

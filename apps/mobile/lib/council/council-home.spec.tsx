@@ -9,6 +9,13 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { FrappThemeProvider } from "@/lib/theme";
 import { screenText } from "@/test/screen-text";
 
+// An arrival from outside hands off to the new Frapp (3A10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
+
 /**
  * A council's Activity tab is its home (#5933): it reads none of Activity's
  * routes, which refuse a council, and draws the council, its state, and the

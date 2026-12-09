@@ -105,9 +105,8 @@ import { EventMinutesRow } from "@/components/minutes/event-minutes-row";
 import { EventMeetingLists } from "@/components/events/event-agenda";
 import { EventFormGlyph } from "@/components/events/event-form-rows";
 import { useNotesLabel } from "@/lib/minutes/meetings-on";
-import { arrivedByLink } from "@/lib/links/link-arrival";
+import { arrivedByLink, eventHandoff } from "@/lib/links/link-arrival";
 import { useLinkHandoff } from "@/lib/links/link-handoff";
-import { eventPath } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 import {
   ScrollRevealProvider,
@@ -186,8 +185,7 @@ export default function EventDetailsRoute() {
   const params = useLocalSearchParams();
   const id = firstParam(params.id);
   const held = useLinkHandoff(
-    id ? eventPath(id, { excuse: firstParam(params.excuse) === "1" }) : null,
-    id ?? null,
+    eventHandoff(id, { excuse: firstParam(params.excuse) === "1" }),
     arrivedByLink(params.from),
   );
   if (!held) return <EventDetailsScreen />;

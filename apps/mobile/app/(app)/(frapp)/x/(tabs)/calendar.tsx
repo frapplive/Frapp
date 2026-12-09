@@ -1,24 +1,33 @@
 import { useLocalSearchParams } from "expo-router";
+import { parseBareDateLocalNoon } from "@repo/formatting";
 import { CalendarScreen } from "@/frapp/calendar/calendar-screen";
-import { CALENDAR_VIEW_PARAM } from "@/frapp/shell/places";
+import { CALENDAR_DAY_PARAM, CALENDAR_VIEW_PARAM } from "@/frapp/shell/places";
 import { firstParam } from "@/lib/route-params";
 
 /**
  * Calendar, the second tab (Stage 3A, #6451: Schedule #7002, Month #7003,
  * Tasks #7004). `?view=tasks` opens on Tasks (a task screen's way back
- * when nothing is under it).
+ * when nothing is under it); `?day=YYYY-MM-DD` opens Month on that day (an
+ * old day's link, 3A10 #7009).
  */
 export default function NewFrappCalendar() {
   const params = useLocalSearchParams<{
     [CALENDAR_VIEW_PARAM]?: string | string[];
+    [CALENDAR_DAY_PARAM]?: string | string[];
   }>();
+  const raw = firstParam(params[CALENDAR_DAY_PARAM]);
+  const day = raw && parseBareDateLocalNoon(raw) ? raw : undefined;
   return (
     <CalendarScreen
+      key={day ?? "today"}
       initialView={
         firstParam(params[CALENDAR_VIEW_PARAM]) === "tasks"
           ? "tasks"
-          : "schedule"
+          : day
+            ? "month"
+            : "schedule"
       }
+      initialDay={day}
     />
   );
 }

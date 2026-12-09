@@ -238,7 +238,9 @@ export function recordingPath(
 ): string {
   const parts = [
     `${RECORDING_MEETING_PARAM}=${encodeURIComponent(meetingId)}`,
-    ...(eventId ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`] : []),
+    ...(eventId
+      ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`]
+      : []),
     ...(options?.record ? [`${RECORDING_START_PARAM}=1`] : []),
   ];
   return `${SHELL_PATHS.recording}?${parts.join("&")}`;
@@ -257,6 +259,18 @@ export function minutesPath(meetingId: string): string {
 
 /** The address's name for the view Calendar opens on (`view=tasks`). */
 export const CALENDAR_VIEW_PARAM = "view";
+
+/** The address's name for the day Calendar opens on (`day=YYYY-MM-DD`). */
+export const CALENDAR_DAY_PARAM = "day";
+
+/**
+ * Calendar on one day, `/x/calendar?day=<YYYY-MM-DD>` (3A10, #7009): Month
+ * with that day picked, where an old day's link (today's `calendar-day`,
+ * web's `/events?day=`) lands.
+ */
+export function calendarDayPath(day: string): string {
+  return `${TABS.calendar.path}?${CALENDAR_DAY_PARAM}=${encodeURIComponent(day)}`;
+}
 
 /** Calendar's Tasks view (#7004): a task screen's way back with nothing under it. */
 export const CALENDAR_TASKS_PATH = `${TABS.calendar.path}?${CALENDAR_VIEW_PARAM}=tasks`;
