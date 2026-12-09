@@ -90,14 +90,13 @@ export const TAB_ICON =
 /**
  * The sidebar's places, top to bottom. Settings, the MCP gateway and the
  * playbook are in the user's menu instead (`MENU`), and the agents at work
- * are listed under the places (`Sidebar`). Queue is a React page
- * (web/pages/queue.tsx); its row is here so the pages not moved yet show the
- * same sidebar as the ones that have (#7179).
+ * are listed under the places (`Sidebar`). Work is a React page
+ * (web/pages/work.tsx, #7420); its row is here so the pages not moved yet show
+ * the same sidebar as the ones that have.
  */
 export const SECTIONS = [
-  { path: "/queue", title: "Queue", icon: "queue" },
+  { path: "/work", title: "Work", icon: "queue" },
   { path: "/roadmap", title: "Roadmap", icon: "roadmap" },
-  { path: "/pulls", title: "Pull requests", icon: "pulls" },
   { path: "/metrics", title: "Metrics", icon: "metrics" },
   { path: "/health", title: "Health", icon: "health" },
 ] as const;
@@ -138,10 +137,8 @@ export interface SidebarAgent {
 export interface Sidebar {
   /** What waits on this person alone, as the Inbox draws it: cards, agents, gaps and by-hand issues (home.ts `inboxCount`, #7180). */
   inbox: number;
-  /** Starts waiting for a slot (sidebar.ts `waitingStarts`): not a build still waiting for its yes, and not a held row. */
-  queue: number;
-  /** Open pull requests ready to merge, for everyone (#7180). */
-  pulls: number;
+  /** What waits on this person on the Work page (#7420): its Needs you rows (sidebar.ts `readSidebar`). */
+  work: number;
   /** True while any incident is open: Health's red dot, with no number (#7076). */
   incident?: boolean;
   /** The agents that need a person or are working (facts.ts `SESSION_STATES`), the first few of them. */
@@ -311,7 +308,7 @@ function sidebarNav(current: Where, sidebar: Sidebar | undefined): string {
         item.path,
         item.icon,
         current,
-        item.path === "/queue" ? sidebar?.queue : item.path === "/pulls" ? sidebar?.pulls : undefined,
+        item.path === "/work" ? sidebar?.work : undefined,
         "",
         // An open incident puts a red dot on Health's row: no number, and its words for a screen reader (#7076).
         item.path === "/health" && sidebar?.incident ? `<span class="sbd bad" role="img" aria-label="Open incident" title="Open incident"></span>` : "",

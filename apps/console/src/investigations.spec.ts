@@ -497,6 +497,6 @@ describe("the button on the pages", () => {
     await db.query("update console.agent_starts set bound_session = $2 where id = $1", [id, SESSION_I]);
     const found = await plan(db, 20, SESSION_I, NOON);
     const after = JSON.parse((await read("/inbox.json")).html) as InboxData;
-    expect([...after.plans, ...after.decisions].map((card) => card.id)).toContain(found.card);
+    expect(after.decisions.map((card) => card.id)).toContain(found.card);
   });
 });

@@ -9,8 +9,7 @@ const EARLIER = "b".repeat(43);
 const SHELL: ShellData = {
   login: "octo-owner",
   inbox: 1,
-  queue: 0,
-  pulls: 0,
+  work: 0,
   incident: false,
   agents: [
     {
@@ -142,7 +141,7 @@ const CARD: InboxCard = {
       effect: "Starts the build.",
       recommended: true,
       builds: true,
-      leads: "Opens its Queue row",
+      leads: "Lines up its build on Work",
     },
     {
       value: 2,

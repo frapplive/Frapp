@@ -55,7 +55,7 @@ describe("Health › Agents", () => {
   it("counts the starts waiting on an account by its person and its name, not its name alone", () => {
     const waiting = { state: "waiting", account: "Max", accountGithubId: SHAWN } as const;
     const rows = agentsData([account(PAUL, "Max"), account(SHAWN, "Max")], [waiting, waiting] as never, NONE, NOON, PAUL).accounts;
-    expect(rows.map((row) => row.menu.waiting)).toEqual([null, { words: "2 starts waiting in Queue", href: "/queue" }]);
+    expect(rows.map((row) => row.menu.waiting)).toEqual([null, { words: "2 starts waiting in line", href: "/work" }]);
     expect(rows.map((row) => row.hour)).toEqual(["4 this hour", "4 this hour"]);
   });
 

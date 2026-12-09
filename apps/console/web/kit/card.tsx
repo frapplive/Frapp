@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
 import { Link } from "../link.js";
-import { INBOX_PATH, QUEUE_READ, type InboxAnswer, type InboxCard } from "../routes.js";
+import { INBOX_PATH, WORK_READ, type InboxAnswer, type InboxCard } from "../routes.js";
 import { Button } from "./button.js";
 import { Chip } from "./chip.js";
 import { Icon } from "./icon.js";
@@ -212,11 +212,12 @@ export function CardView({ card, pressing, refused, onAnswer }: CardProps) {
 }
 
 /**
- * Answering a card: `POST /inbox/<id>/answer` in JSON. A yes that starts or queues a build lands on its Queue row; any
- * other answer says what came of it. A refusal is said on the card, or, when the card has gone from the page's read
- * (a newer plan replaced it, or it was built meanwhile), as the page's problem, so a press never ends in silence.
+ * Answering a card: `POST /inbox/<id>/answer` in JSON. A yes that starts or queues a build lands on its row of the Work
+ * page, or, on the Work page itself (`stay`), is handed where the build went, to say on its row (#7420); any other answer
+ * says what came of it. A refusal is said on the card, or, when the card has gone from the page's read (a newer plan
+ * replaced it, or it was built meanwhile), as the page's problem, so a press never ends in silence.
  */
-export function useCardAnswer({ reread, stillShown }: { reread: () => Promise<unknown>; stillShown: (card: number) => boolean }) {
+export function useCardAnswer({ reread, stillShown, stay }: { reread: () => Promise<unknown>; stillShown: (card: number) => boolean; stay?: (card: InboxCard, words: string | null) => void }) {
   const client = useQueryClient();
   const navigate = useNavigate();
   const [pressing, setPressing] = useState<Pressing>(null);
@@ -240,14 +241,27 @@ export function useCardAnswer({ reread, stillShown }: { reread: () => Promise<un
       said = { problem: "The console did not answer." };
     }
     if (said && "href" in said) {
-      // The Queue is read afresh when it opens, so the row the build became is there to mark.
-      client.removeQueries({ queryKey: QUEUE_READ.key });
+      if (stay) {
+        await reread();
+        stay(card, said.notice ?? null);
+        setPressing(null);
+        return;
+      }
+      // The Work page is read afresh when it opens, so the row the build became is there to mark.
+      client.removeQueries({ queryKey: WORK_READ.key });
       await reread();
       setPressing(null);
       void navigate(said.href);
       return;
     }
-    if (said && "notice" in said) setNotice(said.notice);
+    if (said && "notice" in said && stay) {
+      // On the Work page every answer says what came of it on its own row (#7420).
+      await reread();
+      stay(card, said.notice ?? null);
+      setPressing(null);
+      return;
+    }
+    if (said && "notice" in said) setNotice(said.notice ?? null);
     else
       setRefused({
         card: card.id,

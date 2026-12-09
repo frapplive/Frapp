@@ -17,7 +17,7 @@ import type { QueueRow } from "./queue.js";
 import type { MeterLimit } from "./claude-cli.js";
 import { DEFAULT_METER_STOPS, METER_STOPS_KEY, meterStopsOf, type MeterStops } from "./settings.js";
 import { accountNeeds, ACCOUNTS_PATH, METER_FRESH_MINUTES, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, type Account } from "./starts.js";
-import { QUEUE_PATH, type AgentsData, type StatusSymbol } from "../web/routes.js";
+import { WORK_PATH, type AgentsData, type StatusSymbol } from "../web/routes.js";
 import { plural } from "./http/text.js";
 
 /** How far back "lost to it" counts. */
@@ -153,7 +153,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
           disconnect: signIn && meter.state !== "none",
           history: meter.state !== "none",
           starting: mine ? ACCOUNTS_PATH : null,
-          waiting: waiting ? { words: `${plural(waiting, "start", "starts")} waiting in Queue`, href: QUEUE_PATH } : null,
+          waiting: waiting ? { words: `${plural(waiting, "start", "starts")} waiting in line`, href: WORK_PATH } : null,
         },
       };
     }),

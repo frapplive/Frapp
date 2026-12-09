@@ -43,8 +43,7 @@ import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSett
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { pullsData } from "./pulls-data.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
@@ -171,8 +170,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** The addresses `work()` answers: Issues, one issue or pull request, and the reads of Pull requests and Find (their pages are React's: web/pages/pulls.tsx, find.tsx). */
-const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
+const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -182,13 +181,28 @@ const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|relat
  */
 export function movedFrom(path: string): string | null {
   if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
-  if (path === "/work") return "/issues"; // then to the Roadmap's All issues tab
   if (path === "/work/roadmap") return "/roadmap";
-  if (path === "/work/pulls") return "/pulls";
+  if (path === "/work/pulls") return WORK_PATH;
   if (path === "/work/new") return "/issues/new";
   if (path === "/work/related.json") return "/issues/related.json";
   const one = /^\/work\/(issues|pulls)\/(\d{1,9})$/.exec(path);
   return one ? `/${one[1]}/${one[2]}` : null;
+}
+
+/**
+ * Where an address of Queue or Pull requests lands on the Work page (#7420): `/queue?row=12` on that row,
+ * `/pulls?tab=needs_fix` on the section that holds those rows. Only these exact paths: `/pulls/123` stays the pull
+ * request's own page.
+ */
+export function workFrom(path: string, search: URLSearchParams): string | null {
+  if (path === "/queue") {
+    const row = search.get("row") ?? "";
+    return /^\d{1,12}$/.test(row) ? workRowHref(Number(row)) : WORK_PATH;
+  }
+  if (path !== "/pulls") return null;
+  const tab = search.get("tab");
+  // Ready to merge and Needs a fix are what waits on a person; the merge queue and the rest move on their own.
+  return tab === "merge_queue" || tab === "open" ? `${WORK_PATH}#running` : `${WORK_PATH}#needs_you`;
 }
 
 /** What `shell` marks a page that fetches itself again with (pages.ts), taken off a page that answers a form. */
@@ -247,8 +261,8 @@ const ROUND_TRIP_EVERY_MS = 30_000;
 
 /** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076 and #7180): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
-  // Ready pull requests live on Pull requests (#7180), and account warnings on Settings.
-  merge: "/pulls",
+  // Ready pull requests live on Work's Needs you (#7180, #7420), and account warnings on Settings.
+  merge: WORK_PATH,
   agents: "/inbox",
   gaps: "/inbox",
   // Everything stuck is a row of the Roadmap's Stuck list, with its fix (#7181).
@@ -717,6 +731,9 @@ export function createApp(options: AppOptions) {
 
     if (liveRoute.signedIn(request, response, url, found.session)) return;
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
+    // Queue and Pull requests became Work (#7420): an old link lands on its row or its section there.
+    const onWork = reading ? workFrom(path, url.searchParams) : null;
+    if (onWork) return send(response, 301, "", { Location: onWork });
     const moved = reading ? movedFrom(path) : null;
     if (moved) return send(response, 301, "", { Location: moved + url.search });
     // The React pages (#7174): their bundle, the shell page a moved route answers with, and the sidebar's read.
@@ -752,9 +769,9 @@ export function createApp(options: AppOptions) {
     const session: Viewer = { ...found.session, ...(read ? { sidebar: read } : {}), ...(notice ? { notice } : {}) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
-    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on the Queue,
+    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on Work,
     // which has the Hub's place in the sidebar. The old landing's "Show all" links (`/hub?show=triage`) still go where that kind lives.
-    if (hubIsGone) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? QUEUE_PATH);
+    if (hubIsGone) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? WORK_PATH);
     if (method === "POST" && path !== "/auth/logout") {
       response.once("finish", () => {
         if (response.statusCode < 400) announce(live, AREAS);
@@ -781,7 +798,7 @@ export function createApp(options: AppOptions) {
     }
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
-    if (WORK_PATH.test(path)) return work(response, session, url);
+    if (ITEM_PATHS.test(path)) return work(response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path === SETTINGS_READ.url) {
       // The session's own end, and whether the reader is the owner, are in it: kept per session.
@@ -1094,8 +1111,7 @@ export function createApp(options: AppOptions) {
     return {
       login: session.login,
       inbox: read.inbox,
-      queue: read.queue,
-      pulls: read.pulls,
+      work: read.work,
       incident: read.incident ?? false,
       agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),
       moreAgents: read.moreAgents,
@@ -1273,6 +1289,11 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    // The Work page's pull requests (#7420): drafts too, and which open ones draw Fix, are being fixed, or show what came of a press (#7182).
+    openPulls: async (at) => {
+      const board = await pullBoard(db, at);
+      return { pulls: [...board.open, ...board.drafts], fixes: await fixesWithPresses(board.open.map(fixPullOf), at), readAt: board.readAt };
+    },
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
   });
 
@@ -1395,10 +1416,9 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  /** Issues, Pull requests and Find, all read from the console's own copy of GitHub. */
+  /** Issues, one pull request and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
-    const moment = now();
     // The issues list is the Roadmap's All issues tab (#7181): an old link lands there with its filters.
     if (path === "/issues") return redirect(response, issuesHref(issueQuery(url.searchParams)));
     if (path === "/issues/related.json") {
@@ -1409,14 +1429,6 @@ export function createApp(options: AppOptions) {
       // Without the means to file one, the board says why on its greyed button.
       if (!(await writing()).can) return redirect(response, issuesHref({}));
       return newIssue(response, session, 200);
-    }
-    if (path === PULLS_READ.url) {
-      // The same for everyone: the Fix button is anyone's to press (#7052), so it is kept once for them all.
-      return keptJson(response.req, response, PULLS_READ, "anyone", async (): Promise<PullsData> => {
-        const board = await pullBoard(db, moment);
-        // Which open pull requests draw "Fix conflicts" or "Fix checks", which are being fixed, and what came of a press (#7182).
-        return pullsData(board, moment, await fixesWithPresses(board.open.map(fixPullOf), moment));
-      });
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);

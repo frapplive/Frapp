@@ -2,7 +2,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { UnauthorizedError, type OAuthClientProvider } from "@modelcontextprotocol/sdk/client/auth.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import type { OAuthClientInformationMixed, OAuthClientMetadata, OAuthTokens } from "@modelcontextprotocol/sdk/shared/auth.js";
-import type { CallData, GatewayData, InboxData, PullsData } from "../web/routes.js";
+import type { CallData, GatewayData, WorkData } from "../web/routes.js";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { MCP_PATH, REGISTERED_CLIENT, sweepDoor } from "./agent-door.js";
@@ -686,12 +686,12 @@ describe("the tools", () => {
     expect(pulls.open?.[0]).not.toHaveProperty("draft");
     expect(pulls.open?.[1]?.merging).not.toHaveProperty("state");
     expect(pulls).not.toHaveProperty("drafts");
-    // The Pull requests page groups the same board the same way: its tabs are these groups (#7182, work.ts `pullGroups`).
+    // The Work page holds the same open pull requests (#7420): every one the tool lists is a row there.
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    const page = (await (await browser.get("/pulls.json")).json()) as PullsData;
-    expect(page.tabs.map((tab) => tab.rows.map((row) => row.number))).toEqual(
-      (["ready_to_merge", "merge_queue", "needs_fix", "open"] as const).map((group) => (pulls[group] ?? []).map((row) => row.number)),
+    const page = (await (await browser.get("/work.json")).json()) as WorkData;
+    expect(page.sections.flatMap((section) => section.rows.flatMap((row) => (row.pull ? [row.pull.number] : []))).sort()).toEqual(
+      (["ready_to_merge", "merge_queue", "needs_fix", "open"] as const).flatMap((group) => (pulls[group] ?? []).map((row) => row.number)).sort(),
     );
     expect(pulls).toMatchObject({ copied_from_github: NOON.toISOString(), merged_in_the_last_7_days: 0 });
 
@@ -1479,15 +1479,15 @@ describe("pages that update by themselves", () => {
     await live.close();
   });
 
-  it("drops what the Inbox kept when an agent posts a plan, so the next load shows its card (#7177)", async () => {
+  it("drops what Work kept when an agent posts a plan, so the next load shows its card to review (#7177, #7420)", async () => {
     await console_([issue(6)], undefined, [OWNER], 60_000);
     const { client } = await connected();
     const browser = (running as Running).browser();
     await browser.signIn(OWNER);
-    const cards = async () => ((await (await browser.get("/inbox.json")).json()) as InboxData).plans.length;
+    const cards = async () => ((await (await browser.get("/work.json")).json()) as WorkData).sections.flatMap((section) => section.rows).filter((row) => row.button?.kind === "review").length;
     expect(await cards()).toBe(0);
-    // Kept: a second read with nothing announced reads only the session (#7180: the Inbox is a React page's JSON read).
-    const kept = await browser.get("/inbox.json");
+    // Kept: a second read with nothing announced reads only the session (#7180: Work is a React page's JSON read).
+    const kept = await browser.get("/work.json");
     expect(Number(/"(\d+) queries/.exec(kept.headers.get("server-timing") ?? "")?.[1])).toBeLessThanOrEqual(1);
     expect((await call(client, "post_plan", { issue: 6, plan: "Change the one line." })).isError).toBe(false);
     expect(await cards()).toBe(1);

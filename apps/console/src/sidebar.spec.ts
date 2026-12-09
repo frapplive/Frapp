@@ -62,7 +62,7 @@ describe("the sidebar", () => {
     const { browser } = await signedIn();
     // An issue's page, which marks the Roadmap.
     const html = await (await browser.get(SERVER_PAGE)).text();
-    expect(placesOf(html)).toEqual(["/inbox", "/queue", "/roadmap", "/pulls", "/metrics", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/inbox", "/work", "/roadmap", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
@@ -185,7 +185,7 @@ describe("the sidebar", () => {
 });
 
 describe("the addresses", () => {
-  it("land on the Inbox from /, and on the Queue from /hub and every path under it, which has no pages (#7179)", async () => {
+  it("land on the Inbox from /, and on Work from /hub and every path under it, which has no pages (#7179, #7420)", async () => {
     const { db, browser } = await signedIn();
     const home = await browser.get("/");
     expect([home.status, home.headers.get("location")]).toEqual([303, "/inbox"]);
@@ -194,22 +194,22 @@ describe("the addresses", () => {
     expect((await browser.get("/hub?show=triage")).headers.get("location")).toBe("/roadmap?tab=issues&show=triage");
     for (const path of ["/hub", "/hub/dev", "/hub/dev?before=4", "/hub/dev/1/ask", "/hub/no-such-channel"]) {
       const response = await browser.get(path);
-      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/queue"]);
+      expect([path, response.status, response.headers.get("location")]).toEqual([path, 303, "/work"]);
     }
     // A page left open on the Hub sends its message: nothing is kept, with or without the session's token.
     for (const form of [{ csrf: await browser.csrf(), text: "Hello" }, { text: "Hello" }] as Record<string, string>[]) {
       const sent = await browser.post("/hub/dev", form);
-      expect([sent.status, sent.headers.get("location")]).toEqual([303, "/queue"]);
+      expect([sent.status, sent.headers.get("location")]).toEqual([303, "/work"]);
     }
     const asked = await browser.post("/hub/dev/1/ask", { csrf: await browser.csrf() });
-    expect([asked.status, asked.headers.get("location")]).toEqual([303, "/queue"]);
+    expect([asked.status, asked.headers.get("location")]).toEqual([303, "/work"]);
     expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
     expect((await db.query("select 1 from console.agent_starts")).rows).toEqual([]);
   });
 
   it("links to the Hub from no page (#7172)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/inbox", "/roadmap", "/pulls", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
+    for (const path of ["/inbox", "/roadmap", "/work", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
       expect([path, response.status]).toEqual([path, 200]);
       const html = await response.text();
@@ -221,10 +221,9 @@ describe("the addresses", () => {
   it("move every old Work address to its new place, keeping the query", async () => {
     const { browser } = await signedIn();
     const cases: [string, string][] = [
-      ["/work", "/issues"],
-      ["/work?priority=P1&show=parked", "/issues?priority=P1&show=parked"],
+      // `/work` itself is the Work page now (#7420), so an issues-list link from before #6861 lands there.
       ["/work/roadmap", "/roadmap"],
-      ["/work/pulls", "/pulls"],
+      ["/work/pulls", "/work"],
       ["/work/new", "/issues/new"],
       ["/work/issues/6861", "/issues/6861"],
       ["/work/pulls/6900", "/pulls/6900"],
@@ -252,15 +251,13 @@ describe("the addresses", () => {
       const response = await browser.get(from);
       expect([from, response.status, response.headers.get("location")]).toEqual([from, 303, to]);
     }
-    // Old Work links take one more step: their own move, then this one.
-    expect((await browser.get("/work?priority=P1")).headers.get("location")).toBe("/issues?priority=P1");
     // The related read stays where it is (New issue and an issue's page too: acts.spec.ts, work.spec.ts).
     expect((await browser.get("/issues/related.json?title=x")).status).toBe(200);
   });
 
   it("answer at their new places", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/roadmap", "/pulls", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
+    for (const path of ["/roadmap", "/work", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
     expect((await browser.get("/work/nothing")).status).toBe(404);
   });
 

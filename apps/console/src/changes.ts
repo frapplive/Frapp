@@ -153,7 +153,8 @@ export const areasForCopy = (items: boolean): readonly Area[] => (items ? ["issu
 const BY_PAGE: Record<string, readonly Area[]> = {
   // An issue's page sits under the Roadmap, whose All issues tab is the list it came from (#7181).
   "/roadmap": ["issues", "pulls", "plans", "talk", "agents", "stalls"],
-  "/pulls": ["issues", "pulls", "agents"],
+  // A pull request's own page sits under Work (#7420).
+  "/work": ["issues", "pulls", "agents"],
 };
 
 /** The areas a page in a section listens to. A section this does not know listens to everything. */

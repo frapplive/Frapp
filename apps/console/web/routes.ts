@@ -42,10 +42,8 @@ export interface ShellData {
   login: string;
   /** What waits on this person (#7180): open cards they may answer, and the steps only their hands can do. */
   inbox: number;
-  /** Starts waiting for a slot. */
-  queue: number;
-  /** Pull requests ready to merge. */
-  pulls: number;
+  /** What waits on this person on the Work page (#7420): the rows its Needs you section draws for them. */
+  work: number;
   /** True while an incident is open. */
   incident: boolean;
   agents: readonly ShellAgent[];
@@ -57,62 +55,128 @@ export interface FindData {
   results: readonly { number: number; title: string; pull: boolean; word: string; symbol: StatusSymbol; href: string }[];
 }
 
-/** The Queue page's address (#7179). Its read is the same address with `.json`. */
-export const QUEUE_PATH = "/queue";
+/** The Work page's address (#7420): Queue and Pull requests in one. Its read is the same address with `.json`. */
+export const WORK_PATH = "/work";
+/** Where a row of the line, or the start it became, is on the Work page: what a start, a yes or a fix lands on. */
+export const workRowHref = (row: number): string => `${WORK_PATH}#row-${row}`;
+/** An issue's row on the Work page: where its plan is reviewed (#7420). */
+export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${issue}`;
 
-/** `GET /queue.json`: the starts that hold a slot, and the line under them. Every word a tile or a row says comes from the server. */
-export interface QueueData {
-  /** How many agents run at once: the Settings page's "At a time". One tile per slot, and a tile more for each fix running past it (#7417). */
-  atATime: number;
-  /** True for the owner, who alone reorders the line. */
-  owner: boolean;
-  running: readonly {
-    start: number;
-    /** The row of the line it was started from: what `?row=` names. */
-    row: number | null;
-    kind: string;
-    issue: number | null;
-    title: string | null;
-    issueHref: string | null;
-    account: string;
-    words: string;
-    symbol: StatusSymbol;
-    /** One line saying why it is stuck or paused; null for a tile doing what it should (#7353). */
-    reason: string | null;
-    /** What this reader may press on it: Release on a stuck tile, for its asker or the owner. Never on one that is working. */
-    actions: readonly "release"[];
-    /** When its session last called the console, as ISO 8601; null while none has. */
-    lastSeenAt: string | null;
-    /** Its agent's page, once a session is tied to it; null until then. */
-    agentHref: string | null;
-    /** False while it is paused at its account's usage limit: it keeps its tile but frees its slot (#7467). */
-    holdsSlot: boolean;
-  }[];
-  line: readonly {
-    id: number;
-    kind: string;
-    issue: number | null;
-    title: string | null;
-    /** The account named, or the words for none named. */
-    account: string;
-    by: string;
-    words: string;
-    symbol: StatusSymbol;
-    mayMove: boolean;
-    mayRemove: boolean;
-    /** The owner's "Start now", in the row's ⋮ menu: on a row that waits, never on a hold or a yes still owed (#7353). */
-    mayStartNow: boolean;
-    /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
-    confirm: string | null;
-    /** "Build it" on a build waiting for its plan's yes, for whoever may answer that plan's card (#7353). */
-    mayBuild: boolean;
-    /** Its issue's page, or its card in the Inbox while it waits for a yes. */
-    href: string | null;
-  }[];
+/** The Work page's sections, in order. Done today is folded. */
+export const WORK_SECTIONS = ["needs_you", "running", "up_next", "done"] as const;
+export type WorkSection = (typeof WORK_SECTIONS)[number];
+
+/**
+ * A row's left symbol (#7420): a plan document until a pull request exists, then the pull request's own GitHub-style icon
+ * (open green, draft grey, conflict or failing red, in the merge queue amber, merged purple), and a clock while an agent works.
+ */
+export type WorkSymbol = "plan" | "pr_open" | "pr_draft" | "pr_bad" | "pr_queue" | "pr_merged" | "agent";
+
+/** One stop of a row's track: done, the one it is on now (a ring), waiting on the reader (solid), broken, or still ahead. */
+export type StopState = "done" | "now" | "yours" | "broken" | "ahead";
+export const TRACK_STOPS = ["Plan", "Yes", "Build", "PR", "Checks", "Merged"] as const;
+export type TrackStop = (typeof TRACK_STOPS)[number];
+export interface WorkStop {
+  name: TrackStop;
+  state: StopState;
 }
 
-/** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
-export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, facts: ["agents", "plans", "pulls", "issues"] };
+/** What a row's ⋮ menu holds for this reader, and whether its grip reorders it. */
+export interface WorkMenu {
+  move: boolean;
+  startNow: boolean;
+  /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
+  confirm: string | null;
+  remove: boolean;
+  /** Release on a stuck start, for its asker or the owner. */
+  release: boolean;
+}
+
+/**
+ * The one button a row has, only when it needs the reader: Review opens the plan's card inside the row, Build answers a
+ * plan's card with its building option (`/queue/:row/build`), Fix starts a fix at once, and Merge opens the pull request on
+ * GitHub in a new tab.
+ */
+export type WorkButton =
+  | { kind: "review"; card: InboxCard }
+  | { kind: "build"; row: number }
+  | { kind: "fix"; pull: number; press: FixPress }
+  | { kind: "merge"; href: string }
+  | null;
+
+/** Something else a row waits on, drawn as a small chip: its number, its title on hover, and where it opens. */
+export interface WorkChip {
+  number: number;
+  title: string;
+  href: string;
+}
+
+/** One piece of work: an issue with its plan, its start and its pull request together, or a pull request or a start alone. */
+export interface WorkRow {
+  key: string;
+  /** The issue, or the pull request for a row that is one alone; null for a start that names none. */
+  number: number | null;
+  title: string;
+  /** Its page in the console. */
+  href: string | null;
+  symbol: WorkSymbol;
+  /** The symbol's word: the row's state in a few words. */
+  word: string;
+  /** One quiet line: its kind, account, what it waits on, who asked. */
+  detail: string;
+  track: readonly WorkStop[];
+  /** The track in words, for a screen reader: "Plan done, Yes done, Build now, PR ahead, …". */
+  trackWords: string;
+  button: WorkButton;
+  /** What came of a press on it (#7182), said in its button's place while it is open, beside the button once it ended. */
+  chip: PressChip | null;
+  /** Its place in line, numbered on Up next; null elsewhere. */
+  place: number | null;
+  /** The row of the line it is, or was started from: what `#row-N` and a reorder name. */
+  row: number | null;
+  /** The start that holds a slot for it, which Release frees. */
+  start: number | null;
+  pull: { number: number; href: string; githubHref: string } | null;
+  /** The page of the agent at work on it, once a session is tied to its start; null until then. */
+  agentHref: string | null;
+  menu: WorkMenu;
+  /** The row it hangs under: the one it waits on, when that one is in the same section. Null when it hangs under none. */
+  parent: string | null;
+  /** The rest it waits on, as chips. */
+  chips: readonly WorkChip[];
+}
+
+export interface WorkSectionData {
+  key: WorkSection;
+  title: string;
+  /** What the section says when it holds no row. */
+  empty: string;
+  /** Done today starts folded. */
+  folded: boolean;
+  rows: readonly WorkRow[];
+}
+
+/** The graph view: the open work and what it waits on, left to right. An edge is solid once its source merged, dashed while open. */
+export interface WorkGraph {
+  nodes: readonly { key: string; number: number | null; title: string; symbol: WorkSymbol; word: string }[];
+  edges: readonly { from: string; to: string; solid: boolean }[];
+}
+
+/** `GET /work.json`: every row with every word it shows (#7420). */
+export interface WorkData {
+  /** How many agents run at once (Settings' "At a time"): one slot dot each. */
+  atATime: number;
+  /** How many starts hold a slot now: the filled dots. */
+  running: number;
+  owner: boolean;
+  sections: readonly WorkSectionData[];
+  graph: WorkGraph;
+  /** "Copied from GitHub 3m ago", or that it never was. */
+  synced: string;
+}
+
+/** The Work read: a start, a plan, a card, a pull request or an issue each change a row. */
+export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards"] };
 
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
@@ -257,7 +321,7 @@ export interface AgentsData {
       history: boolean;
       /** Starting agents' address, for its own person; null for anyone else. */
       starting: string | null;
-      /** "2 starts waiting in Queue" and the Queue's address; null when none. */
+      /** "2 starts waiting in line" and the Work page's address; null when none. */
       waiting: { words: string; href: string } | null;
     };
   }[];
@@ -466,10 +530,9 @@ export interface InboxHand {
   grant: number | null;
 }
 
-/** `GET /inbox.json`: only what waits on the reader (#7180). Every word comes from the server. */
+/** `GET /inbox.json`: only what waits on the reader and has no row on the Work page (#7180, #7420). Every word comes from the server. */
 export interface InboxData {
-  words: { plans: string; decisions: string; hands: string; answered: string };
-  plans: readonly InboxCard[];
+  words: { decisions: string; hands: string; answered: string };
   decisions: readonly InboxCard[];
   hands: readonly InboxHand[];
   /** How many cards have been answered: the foot's quiet link shows only above zero. */
@@ -484,7 +547,7 @@ export interface AnsweredData {
 }
 
 /** What an answer or a Granted press tells the Inbox: where to go, what came of it, or why nothing was done. */
-export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
+export type InboxAnswer = { href: string; notice?: string } | { notice: string } | { problem: string };
 
 /** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
 export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, facts: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
@@ -558,20 +621,11 @@ export function metricsRead(search: URLSearchParams): Read {
   return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, facts: ["journeys", "agents"] };
 }
 
-/** The Pull requests page's address (#7182). Its read is the same address with `.json`; its tabs are `?tab=`. */
-export const PULLS_PATH = "/pulls";
-
-/** Its tabs, in order, as `?tab=` names them. Ready to merge is the default and is left out of the address. */
-export const PULL_TABS = ["ready", "merge_queue", "needs_fix", "open"] as const;
-export type PullTab = (typeof PULL_TABS)[number];
-export const pullTab = (asked: string | null): PullTab => PULL_TABS.find((tab) => tab === asked) ?? "ready";
-export const pullsHref = (tab: PullTab): string => (tab === "ready" ? PULLS_PATH : `${PULLS_PATH}?tab=${tab}`);
-
 /** What came of a press, as part 1 of #7182 says it (src/facts.ts `PressNow`): the chip that takes the button's place. */
 export interface PressChip {
   words: string;
   symbol: StatusSymbol;
-  /** Its Queue row or its agent's page. */
+  /** Its row on the Work page, or its agent's page. */
   href: string | null;
   /** True while its row or start is still open: the button stays hidden. */
   open: boolean;
@@ -584,50 +638,10 @@ export interface FixPress {
 }
 
 /**
- * What a Needs a fix row ends with: the button, the chip a press left (with the button back beside it once the fix has
- * ended, `again`), or nothing. Work someone else is doing is said in the row's Review column instead.
- */
-export type PullFix = { kind: "button"; press: FixPress } | { kind: "press"; chip: PressChip; again: FixPress | null } | null;
-
-/** One open pull request's row. Every word is the server's. */
-export interface PullsRow {
-  number: number;
-  title: string;
-  /** Its page in the console (still a server page). */
-  href: string;
-  /** The pull request on github.com. */
-  githubHref: string;
-  symbol: StatusSymbol;
-  word: string;
-  /** Why it is not ready (or what is being done about it), for the line under the title on a phone; null when nothing is said. */
-  why: string | null;
-  checks: { words: string; tone: "" | "bad" | "fa" };
-  review: { words: string; tone: "" | "bad" | "fa" };
-  changes: { added: string; removed: string } | null;
-  askedBy: string;
-  changed: string;
-  fix: PullFix;
-}
-
-/** `GET /pulls.json`: every open pull request, in the four tabs (src/work.ts `pullGroups`). */
-export interface PullsData {
-  /** False until GitHub has been copied: the page says so and links to Health. */
-  copied: boolean;
-  /** "Copied from GitHub 3m ago", or that it never was. */
-  synced: string;
-  /** The repository's pull requests on github.com. */
-  githubHref: string;
-  tabs: readonly { tab: PullTab; label: string; count: number; empty: string; rows: readonly PullsRow[] }[];
-}
-
-/**
- * What a Fix press tells a React page: the chip in the button's place (Pull requests), its Queue row (the Roadmap's Stuck
- * list lands there, as a start does), or why nothing was started.
+ * What a Fix press tells a React page: the chip in the button's place, its row on the Work page, or why nothing was
+ * started.
  */
 export type FixAnswer = { press: PressChip | null; already: boolean; href: string } | { problem: string };
-
-/** The Pull requests read: a pull request changes a row; an agent or a queue row moves a press's chip. */
-export const PULLS_READ: Read = { key: ["pulls"], url: `${PULLS_PATH}.json`, facts: ["pulls", "agents", "plans"] };
 
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
@@ -715,9 +729,9 @@ export function epicsRead(search: URLSearchParams): Read {
 export type RoadmapNext =
   /** A plan to start: `why` says where in the epic's order it was found (#7181). */
   | { kind: "start"; issue: number; title: string; why: string; href: string }
-  /** Pull requests ready to merge: the words, and Pull requests' address. */
+  /** Pull requests ready to merge: the words, and the Work page's address. */
   | { kind: "ready"; words: string; pull: number | null; href: string; button: string }
-  /** A plan waits for an answer in the Inbox. */
+  /** A plan waits for a yes: its row on the Work page, where Review opens its card. */
   | { kind: "review"; issue: number; href: string; cardHref: string }
   /** A pull request needs a fix before it can merge. */
   | { kind: "fix"; why: string; href: string }
@@ -879,7 +893,7 @@ export interface IssuesData {
 }
 
 /** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
-export type RoadmapAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
+export type RoadmapAnswer = { href: string; notice?: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
@@ -1360,7 +1374,7 @@ export function connectRead(search: URLSearchParams): Read {
 export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
 
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
+  id: "find" | "work" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1376,7 +1390,7 @@ export const agentsHref = (view: AgentsView): string => (view === "epic" ? `${AG
 /** One agent's page. */
 export const agentHref = (id: string): string => `${AGENTS_AT_WORK_PATH}/${id}`;
 
-/** One row of the Agents page: its work, its state, and where it opens (the plan's Inbox card while one waits, else its page). */
+/** One row of the Agents page: its work, its state, and where it opens (the plan's row on Work while one waits, else its page). */
 export interface AgentsRow {
   id: string;
   href: string;
@@ -1462,7 +1476,7 @@ export function agentRead(_search: URLSearchParams, path = ""): Read {
 /** What a message sent from an agent's page tells it: what came of it, why it was not sent, or that the same press was already sent. */
 export type MessageAnswer = { notice: string } | { problem: string } | { again: true; href: string };
 
-/** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
+/** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for Work's count; a pull request's change reaches it on its minute's refresh, as Pull requests' count did. */
 export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", facts: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
 
 export const ROUTES: readonly MovedRoute[] = [
@@ -1471,11 +1485,7 @@ export const ROUTES: readonly MovedRoute[] = [
     path: "/find",
     read: findRead,
   },
-  {
-    id: "queue",
-    path: QUEUE_PATH,
-    read: () => QUEUE_READ,
-  },
+  { id: "work", path: WORK_PATH, read: () => WORK_READ },
   {
     id: "metrics",
     path: METRICS_PATH,
@@ -1502,7 +1512,6 @@ export const ROUTES: readonly MovedRoute[] = [
     path: ROADMAP_PATH,
     read: roadmapRead,
   },
-  { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
   { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead },
   { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead },
   { id: "playbook", path: PLAYBOOK_PATH, read: playbookRead },

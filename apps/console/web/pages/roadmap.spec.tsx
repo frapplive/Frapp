@@ -1,11 +1,10 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import type { QueueData, RoadmapData, RoadmapEpic, ShellData, StuckRowData } from "../routes.js";
+import type { RoadmapData, RoadmapEpic, ShellData, StuckRowData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 1, incident: false, agents: [], moreAgents: 0 };
-const QUEUE: QueueData = { atATime: 2, owner: true, running: [], line: [] };
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
 
 const epic = (number: number, over: Partial<RoadmapEpic> = {}): RoadmapEpic => ({
   number,
@@ -74,12 +73,12 @@ const DATA: RoadmapData = {
   tiles: {
     moving: { value: 3, word: "Epics moving", trend: [{ label: "December 7", value: 4 }] },
     agents: { value: 1, word: "Agents on them", names: ["Account A"] },
-    ready: { value: 1, word: "Ready to merge", href: "/pulls", button: "Open Pull requests" },
+    ready: { value: 1, word: "Ready to merge", href: "/work", button: "Open Work" },
     stuck: { value: ROWS.length, word: "Stuck", button: "See what is stuck" },
   },
   active: [
     epic(10, { stuck: { count: 2, words: "2 stuck" } }),
-    epic(20, { next: { kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls", button: "Open Pull requests" } }),
+    epic(20, { next: { kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/work", button: "Open Work" } }),
     epic(30, {
       next: {
         kind: "blocked",
@@ -107,7 +106,6 @@ async function opened(at = "/roadmap", said: (path: string) => { status: number;
     "/roadmap.json?all=1": data,
     "/roadmap.json?stuck=1": data,
     "/roadmap.json?stuck=1&epic=10": { ...data, stuck: { ...data.stuck, epic: { number: 10, title: "Epic 10", href: "/issues/10" }, rows: ROWS.slice(0, 2) } },
-    "/queue.json": QUEUE,
   };
   const asked = answer(reads, 200, (path) => said(path));
   liveStream();
@@ -119,7 +117,7 @@ async function opened(at = "/roadmap", said: (path: string) => { status: number;
 const posts = (asked: readonly string[]) => asked.filter((one) => one.startsWith("POST ")).map((one) => one.replace(/&?csrf=.*$/, "").trim());
 
 describe("the Roadmap page (#7181)", () => {
-  it("draws its tabs, four tiles and a card per active epic; Ready to merge leads to Pull requests", async () => {
+  it("draws its tabs, four tiles and a card per active epic; Ready to merge leads to Work", async () => {
     await opened();
     const tabs = screen.getByRole("navigation", { name: "Roadmap views" });
     expect(within(tabs).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
@@ -136,7 +134,7 @@ describe("the Roadmap page (#7181)", () => {
     await waitFor(() => expect(screen.queryByRole("region", { name: "Stuck" })).toBeNull());
     expect(screen.getByText("Ready to merge")).toBeTruthy();
     expect(screen.queryByText("Ready to land")).toBeNull();
-    expect(screen.getAllByRole("link", { name: "Open Pull requests" }).map((link) => link.getAttribute("href"))).toEqual(["/pulls", "/pulls"]);
+    expect(screen.getAllByRole("link", { name: "Open Work" }).map((link) => link.getAttribute("href"))).toEqual(["/work", "/work"]);
     expect(screen.getAllByRole("article").map((card) => card.getAttribute("aria-labelledby"))).toEqual(["epic-10", "epic-20", "epic-30"]);
     const first = screen.getByRole("article", { name: "Epic 10" });
     expect(within(first).getByRole("img", { name: "1 of 2 done, 1 ready" })).toBeTruthy();
@@ -145,10 +143,10 @@ describe("the Roadmap page (#7181)", () => {
     expect(within(first).getByText("first free step in the epic's order", { exact: false })).toBeTruthy();
     // The segment bar is drawn with attributes only: no style written into the page.
     expect(document.body.innerHTML).not.toContain("style=");
-    // A ready pull request reads "ready to merge" and links to Pull requests, not GitHub.
+    // A ready pull request reads "ready to merge" and links to Work, not GitHub.
     const second = screen.getByRole("article", { name: "Epic 20" });
     expect(within(second).getByText("#22 is ready to merge")).toBeTruthy();
-    expect(within(second).getByRole("link", { name: "Open Pull requests" }).getAttribute("href")).toBe("/pulls");
+    expect(within(second).getByRole("link", { name: "Open Work" }).getAttribute("href")).toBe("/work");
   });
 
   it("shows Blocked by in place of Start on a blocked Next, its first blocker a link", async () => {
@@ -160,10 +158,11 @@ describe("the Roadmap page (#7181)", () => {
     expect(within(chip).getByRole("link", { name: "#32" }).getAttribute("href")).toBe("/issues/32");
   });
 
-  it("lands Start plan on its row of the Queue", async () => {
-    const { asked, router } = await opened("/roadmap", () => ({ status: 200, body: { href: "/queue?row=12" } }));
+  it("says where Start plan went, and stays on the Roadmap (#7420)", async () => {
+    const { asked, router } = await opened("/roadmap", () => ({ status: 200, body: { notice: "#11 added · 3rd up next", href: "/work#row-12" } }));
     fireEvent.click(screen.getByRole("button", { name: "Start a plan on #11" }));
-    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/queue?row=12"));
+    expect((await screen.findByText("#11 added · 3rd up next")).getAttribute("role")).toBe("status");
+    expect(router.state.location.pathname).toBe("/roadmap");
     expect(posts(asked)).toEqual(["POST /issues/11/start kind=plan&account="]);
   });
 
@@ -199,9 +198,9 @@ describe("the Roadmap page (#7181)", () => {
     expect(within(list).getByRole("link", { name: "All stuck" }).getAttribute("href")).toBe("/roadmap?show=stuck");
   });
 
-  it("sends each fix to its own route: Restart lands on its Queue row, Give back and a fix say what came of it", async () => {
+  it("sends each fix to its own route, and each says what came of it on the Roadmap", async () => {
     const said = (path: string) =>
-      path.endsWith("/restart") ? { status: 200, body: { href: "/queue?row=40" } } : path.endsWith("/release") ? { status: 200, body: { notice: "Released #102" } } : { status: 409, body: { problem: "Someone is on it." } };
+      path.endsWith("/restart") ? { status: 200, body: { notice: "#101 added · 1st up next", href: "/work#row-40" } } : path.endsWith("/release") ? { status: 200, body: { notice: "Released #102" } } : { status: 409, body: { problem: "Someone is on it." } };
     const { asked, router } = await opened("/roadmap?show=stuck", said);
     const list = await screen.findByRole("region", { name: "Stuck" });
     fireEvent.click(within(list).getByRole("button", { name: "Give back: #102" }));
@@ -209,7 +208,8 @@ describe("the Roadmap page (#7181)", () => {
     fireEvent.click(within(list).getByRole("button", { name: "Fix checks: #401" }));
     expect((await screen.findByRole("alert")).textContent).toBe("Not done on #401. Someone is on it.");
     fireEvent.click(within(list).getByRole("button", { name: "Restart: #101" }));
-    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe("/queue?row=40"));
+    expect(await screen.findByText("#101 added · 1st up next")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/roadmap");
     expect(posts(asked)).toEqual(["POST /inbox/stalls/102/release", "POST /pulls/401/fix", "POST /inbox/stalls/101/restart"]);
   });
 
