@@ -59,7 +59,7 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
           await host.cli.finish(account, form.get("code") ?? "");
           await audit(host.db, "claude_signed_in", who, { account: account.label });
           // Read at once, so the row shows the meter now rather than at the next round.
-          const [read] = await readMeters(host.db, host.cli, [account], host.now());
+          const [read] = await readMeters(host.db, host.cli, [account], host.now(), true);
           // Signed in, but no reading kept: a stale mark (never trusted for starting) still offers the row Reconnect and
           // Disconnect, so the sign-in just stored can be removed from the page.
           if (read?.state !== "room" && read?.state !== "full")

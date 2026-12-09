@@ -261,7 +261,7 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
       })
       .catch((error: unknown) => console.error(JSON.stringify({ event: "give_back_failed", reason: reason(error) })));
   setInterval(giveBackNow, 300_000).unref();
-  // Every five minutes: each signed-in account's own usage meter says whether it has room for a new start (#7467).
+  // Every minute: each signed-in account's own usage meter says whether it has room for a new start (#7467).
   // One round at a time; a change in what the meters say is drawn on the open pages, and the start queue reads it on its next pass.
   let lastReads: MeterRead[] = [];
   const meters = oneAtATime(async () => {

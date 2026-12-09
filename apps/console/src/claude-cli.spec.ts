@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { METER_CONNECT_PATH } from "./http/meter-connect-http.js";
 import { AGENTS_READ, type AgentsData } from "../web/routes.js";
 import { OWNER, start, STRANGER, type Running } from "./testing/harness.js";
-import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, USAGE_BETA, USAGE_URL } from "./claude-cli.js";
+import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, RENEW_AHEAD_MS, USAGE_BETA, USAGE_URL } from "./claude-cli.js";
 
 // A stand-in for the official CLI, as it behaves without a terminal (tried on 2.1.339): `auth login` prints its link and
 // reads the code from standard input; `auth status --json` says who is signed in. A good code stores a sign-in.
@@ -23,7 +23,7 @@ if (a === "auth" && b === "login") {
   process.stdin.on("data", (chunk) => (input += chunk));
   process.stdin.on("end", () => {
     if (input.trim() !== "good-code") { process.stdout.write("Invalid code"); process.exit(1); }
-    fs.writeFileSync(file, JSON.stringify({ claudeAiOauth: { accessToken: "secret-token", refreshToken: "r", expiresAt: 1765300000000, scopes: ["user:inference", "user:profile"] } }));
+    fs.writeFileSync(file, JSON.stringify({ claudeAiOauth: { accessToken: "secret-token", refreshToken: "r", expiresAt: Date.now() + 8 * 3600000, scopes: ["user:inference", "user:profile"] } }));
     process.stdout.write("Login successful.");
   });
 } else if (a === "auth" && b === "status") {
@@ -32,6 +32,23 @@ if (a === "auth" && b === "login") {
   process.stderr.write("(node:1) Warning: something on standard error\\n");
   process.stdout.write(JSON.stringify(signedIn ? { loggedIn: true, email: "admin@example.com", subscriptionType: "max" } : { loggedIn: false }));
   if (!signedIn) process.exit(1);
+} else if (a === "-p") {
+  // A request to Anthropic renews the stored token, as the real CLI does: the send to a cloud session (refused, no such
+  // session) unless the directory says it does not, and the one-turn prompt only where the directory says it does.
+  const bare = process.argv.includes("--cloud") || (process.argv.includes("--strict-mcp-config") && process.argv[process.argv.indexOf("--tools") + 1] === "" && process.argv.includes("haiku"));
+  const sid = process.argv[process.argv.indexOf("--cloud") + 1];
+  if (process.argv.includes("--cloud") && !/^session_01[1-9A-HJ-NP-Za-km-z]{22}$/.test(sid)) process.exit(3);
+  if (!bare) process.exit(4);
+  fs.appendFileSync(path.join(dir, "calls.log"), (process.argv.includes("--cloud") ? "cloud" : "prompt") + " " + process.cwd() + "\\n");
+  const renews = process.argv.includes("--cloud") ? !fs.existsSync(path.join(dir, "cloud-does-not-renew")) : fs.existsSync(path.join(dir, "prompt-renews"));
+  if (renews && fs.existsSync(file)) {
+    const kept = JSON.parse(fs.readFileSync(file, "utf8"));
+    kept.claudeAiOauth.accessToken = "renewed-token";
+    kept.claudeAiOauth.expiresAt = Date.now() + 8 * 3600000;
+    fs.writeFileSync(file, JSON.stringify(kept));
+  }
+  process.stdout.write(JSON.stringify({ ok: false, error: "Session not found" }));
+  process.exit(1);
 } else process.exit(2);
 `;
 
@@ -111,6 +128,61 @@ describe("the Claude CLI on the machine (#7467 step 0)", () => {
     const failed = await broken.meter(ACCOUNT).then(() => null, (error: unknown) => error);
     expect(failed).toBeInstanceOf(CliProblem);
     expect(String((failed as Error).message)).not.toContain("secret-token");
+  });
+
+  it("renews a sign-in at its expiry: the cloud send each round, the prompt only once expired, and that not again soon after a failure", async () => {
+    const seen: { auth?: string; beta?: string }[] = [];
+    const claude = createCli({ cli, home }, meterFetch(seen));
+    await claude.begin(ACCOUNT);
+    await claude.finish(ACCOUNT, "good-code");
+    const dir = configDir({ home }, ACCOUNT);
+    const file = join(dir, ".credentials.json");
+    const expireIn = async (ms: number) => {
+      const kept = JSON.parse(await readFile(file, "utf8"));
+      kept.claudeAiOauth.expiresAt = Date.now() + ms;
+      kept.claudeAiOauth.accessToken = "old-token";
+      await writeFile(file, JSON.stringify(kept));
+    };
+    const calls = async () => (await readFile(join(dir, "calls.log"), "utf8").catch(() => "")).trim().split("\n").filter(Boolean);
+    const renewed: string[] = [];
+    const read = () => claude.meter(ACCOUNT, (how) => renewed.push(how));
+
+    // Far from its expiry: read as it is, nothing run.
+    await expireIn(2 * 3_600_000);
+    await read();
+    expect(renewed).toEqual([]);
+    expect(await calls()).toEqual([]);
+    expect(seen.at(-1)?.auth).toBe("Bearer old-token");
+
+    // Inside RENEW_AHEAD_MS: the cloud send renews it, in the account's own directory, and the meter reads the new token.
+    await expireIn(RENEW_AHEAD_MS - 60_000);
+    await read();
+    expect(renewed).toEqual(["cloud"]);
+    expect(seen.at(-1)?.auth).toBe("Bearer renewed-token");
+    expect(await calls()).toEqual([`cloud ${dir}`]);
+
+    // Not yet expired and the cloud send did not renew: nothing said, and no prompt spends usage yet.
+    await writeFile(join(dir, "cloud-does-not-renew"), "");
+    await expireIn(RENEW_AHEAD_MS - 60_000);
+    await read();
+    expect(renewed).toEqual(["cloud"]);
+    expect((await calls()).slice(1)).toEqual([`cloud ${dir}`]);
+
+    // Expired: the one-turn prompt renews it.
+    await writeFile(join(dir, "prompt-renews"), "");
+    await expireIn(-60_000);
+    await read();
+    expect(renewed).toEqual(["cloud", "prompt"]);
+    expect((await calls()).slice(2)).toEqual([`cloud ${dir}`, `prompt ${dir}`]);
+
+    // Neither renews: said once; the next round sends to the cloud again but runs no prompt within RENEW_RETRY_MS.
+    await rm(join(dir, "prompt-renews"));
+    await expireIn(-60_000);
+    await read();
+    await read();
+    expect(renewed).toEqual(["cloud", "prompt", "none"]);
+    expect((await calls()).slice(4)).toEqual([`cloud ${dir}`, `prompt ${dir}`, `cloud ${dir}`]);
+    expect(seen.at(-1)?.auth).toBe("Bearer old-token");
   });
 
   it("keeps account directories apart and to safe names", () => {
