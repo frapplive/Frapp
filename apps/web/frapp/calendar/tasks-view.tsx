@@ -20,7 +20,7 @@ import { taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
-import { Face } from "../ui/face";
+import { Face, FaceStack } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
@@ -120,8 +120,6 @@ function TasksSection({ section }: { section: TaskViewSection }) {
   );
 }
 
-const STACK_CLASS = "fr:flex fr:-space-x-1.5";
-
 function TaskViewRowView({ row }: { row: TaskViewRow }) {
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
   if (row.kind === "open") return <OpenRow row={row} />;
@@ -142,9 +140,7 @@ function TaskViewRowView({ row }: { row: TaskViewRow }) {
         meta={row.meta}
         href={taskPagePath(row.taskId)}
         trailing={
-          <span className={STACK_CLASS}>
-            {row.faces.map((userId) => face(userId, "small"))}
-          </span>
+          <FaceStack>{row.faces.map((userId) => face(userId, "small"))}</FaceStack>
         }
       />
     );

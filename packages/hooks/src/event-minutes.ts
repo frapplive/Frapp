@@ -4,7 +4,6 @@ import { useMemo } from "react";
 import { statusOf } from "@repo/api-sdk";
 import { formatClockShort } from "@repo/formatting";
 import {
-  MINUTES_BUILT_TABS,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   isNumberedSpeaker,
@@ -17,27 +16,36 @@ import {
   minutesSummarySections,
   minutesTabSectionLabel,
   minutesTabs,
+  minutesTasksCount,
   minutesTopics,
+  minutesActionMeta,
+  minutesActionOwner,
+  minutesActionRows,
   minutesVoteOutcome,
   minutesYours,
   normalizeMeetingSections,
   parseMinutesNotes,
   transcriptTurns,
   transcriptVoiceCount,
+  type MeetingActionItem,
   type MeetingContent,
   type MinutesNoteLine,
   type MinutesPart,
   type MinutesTab,
   type MinutesTopic,
   type TranscriptTurn,
+  memberLabel,
+  TASK_AUDIENCE_COPY,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
+import type { EventPage } from "./event-page";
 import { useComingUpTracking } from "./coming-up-tracking";
 import { useMemberDisplayNames } from "./use-members";
 import {
   useMeeting,
   useMeetingActionItemTasks,
   useMeetings,
+  type MeetingActionItemTask,
   type MeetingMinutes,
 } from "./use-meetings";
 import { useNow } from "./use-now";
@@ -94,6 +102,42 @@ export interface MinutesPartRow {
   count: string | null;
 }
 
+/**
+ * One action item on the Tasks tab (3B3, #7286; R3EventPast): where its task
+ * stands as its symbol, who has it and when on one line, and the faces of
+ * the people it went to.
+ */
+export interface MinutesTaskRow {
+  index: number;
+  title: string;
+  /** "Jake · Due Thursday, December 3", "Everyone · 1 of 4 done", "Not a task". */
+  meta: string;
+  /** Where its task stands; `null` for an item that never became a task. */
+  status: "done" | "todo" | "overdue" | null;
+  /** The members it went to, for the faces at the row's end. */
+  faces: string[];
+  /** The reader's own: what Mine keeps. */
+  mine: boolean;
+  /** The task it became, when the reader may open it (`tasks:manage` only). */
+  taskId: string | null;
+}
+
+/** The Tasks tab's sections, in their order. */
+export interface MinutesTasks {
+  /** Tasks not done yet, the overdue ones first. */
+  open: MinutesTaskRow[];
+  overdue: number;
+  done: MinutesTaskRow[];
+  /** Items the minutes hold that never became a task. */
+  notTasks: MinutesTaskRow[];
+  /** How many rows are the reader's own, for the Filter's Mine. */
+  mine: number;
+  /** Every action item, whatever its task (`minutesTasksCount`). */
+  total: number;
+}
+
+export type MinutesTasksFilter = "all" | "mine";
+
 export interface PostedMinutes {
   meeting: MeetingMinutes;
   tabs: readonly MinutesTab[];
@@ -112,6 +156,15 @@ export interface PostedMinutes {
     tabled: { text: string; from: string }[];
     parts: MinutesPartRow[];
   };
+  /**
+   * Every action item and where its task stands (3B3). `loading` until the
+   * marks are read: before then any item may already be a task, so none is
+   * called "Not a task" (`minutesActionMakeable`'s rule).
+   */
+  tasks:
+    | { status: "loading" }
+    | { status: "error"; error: unknown; retrying: boolean; retry: () => void }
+    | ({ status: "ready" } & MinutesTasks);
 }
 
 export type EventMinutes =
@@ -159,6 +212,237 @@ function postedWhen(postedAt: string, eventStart: string, now: Date): string {
     : MINUTES_PAGE_COPY.postedOn(meetingDayLabel(postedAt, now));
 }
 
+/**
+ * The Tasks tab from the minutes' action items and their marks: Open (the
+ * overdue first), Done, then the items that never became tasks. Each row is
+ * worded the way the minutes' checklist words it (`minutesActionOwner`,
+ * `minutesActionMeta`), so the two never say a task's who differently.
+ */
+export function minutesTasksOf(parts: {
+  items: readonly MeetingActionItem[];
+  /** Read: an item with none never became a task. */
+  marks: ReadonlyMap<number, MeetingActionItemTask>;
+  viewerId: string | null;
+  nameOf: (userId: string) => string;
+  now: Date;
+}): MinutesTasks {
+  const { items, marks, viewerId, nameOf, now } = parts;
+  const rows = minutesActionRows(items, viewerId, marks).map(
+    (row): MinutesTaskRow => {
+      const mark = marks?.get(row.index) ?? null;
+      const item = row.item;
+      const dueLabel = item.due_date ? meetingDueLabel(item.due_date, now) : null;
+      if (!mark) {
+        // Not a task (yet): whoever the minutes named, as the item names
+        // them (one member, several, or everyone invited), and its day.
+        const named = item.assignee_ids ?? [];
+        const owner = item.audience
+          ? TASK_AUDIENCE_COPY.everyone
+          : named.length > 0
+            ? TASK_AUDIENCE_COPY.peopleNames(named.map(nameOf))
+            : minutesActionOwner({
+                ownerId: item.owner_user_id,
+                task: null,
+                group: null,
+                nameOf,
+              });
+        return {
+          index: row.index,
+          title: item.text,
+          meta: [
+            minutesActionMeta({ owner, dueLabel, group: null, done: false }),
+            MINUTES_PAGE_COPY.tasks.notATask,
+          ].join(" · "),
+          status: null,
+          faces:
+            named.length > 0
+              ? [...named]
+              : item.owner_user_id
+                ? [item.owner_user_id]
+                : [],
+          mine: row.mine,
+          taskId: null,
+        };
+      }
+      const owner = minutesActionOwner({
+        ownerId: item.owner_user_id,
+        task: mark,
+        group: mark.group,
+        nameOf,
+      });
+      return {
+        index: row.index,
+        title: item.text,
+        meta: minutesActionMeta({
+          owner,
+          dueLabel,
+          group: mark.group,
+          done: mark.done,
+          overdue: mark.status === "overdue",
+        }),
+        status: mark.status,
+        faces: [...mark.who.assignee_ids],
+        mine: row.mine,
+        taskId: mark.task?.id ?? null,
+      };
+    },
+  );
+  const open = rows.filter(
+    (row) => row.status === "todo" || row.status === "overdue",
+  );
+  // Overdue first; otherwise the checklist's order (yours, then by due day).
+  open.sort(
+    (a, b) => Number(b.status === "overdue") - Number(a.status === "overdue"),
+  );
+  return {
+    open,
+    overdue: open.filter((row) => row.status === "overdue").length,
+    done: rows.filter((row) => row.status === "done"),
+    notTasks: rows.filter((row) => row.status === null),
+    mine: rows.filter((row) => row.mine).length,
+    total: minutesTasksCount({ action_items: items }),
+  };
+}
+
+/** The Tasks tab under its Filter: everyone's, or only the reader's own. */
+export function filterMinutesTasks(
+  tasks: MinutesTasks,
+  filter: MinutesTasksFilter,
+): MinutesTasks {
+  if (filter === "all") return tasks;
+  const open = tasks.open.filter((row) => row.mine);
+  return {
+    open,
+    overdue: open.filter((row) => row.status === "overdue").length,
+    done: tasks.done.filter((row) => row.mine),
+    notTasks: tasks.notTasks.filter((row) => row.mine),
+    mine: tasks.mine,
+    total: tasks.total,
+  };
+}
+
+/** One member on the People tab, marked as attendance marked them. */
+export interface MinutesPerson {
+  userId: string;
+  name: string;
+  avatarUrl: string | null;
+  status: "here" | "late" | "excused" | "absent";
+}
+
+/** The People tab (3B3, #7286; R7Phones 4). */
+export type MinutesPeople =
+  | {
+      /**
+       * The attendance taker's roster is still on its way, or failed: the
+       * tab draws the page's own People list, its skeleton and its retry.
+       */
+      status: "waiting";
+    }
+  | {
+      status: "ready";
+      /** Absent and excused, on the attendance taker's list; excused only, otherwise. */
+      missed: MinutesPerson[];
+      /** Here and Late. */
+      came: MinutesPerson[];
+      /**
+       * For whoever takes attendance: "9 of 11 came" and Edit attendance, at
+       * the tab's foot. `null` for everyone else.
+       */
+      edit: { came: string | null; action: string } | null;
+    };
+
+type ReadyEventPage = Extract<EventPage, { status: "ready" }>;
+
+/**
+ * Who came to the meeting, live: the attendance roster for whoever takes
+ * attendance (so Edit attendance changes what the tab shows), and for every
+ * other reader the minutes' own check-ins (`MeetingDto.attendees`, the
+ * event's check-ins as the server reads them), which name who came and who
+ * was excused but not who stayed away. `null` when there is no People tab:
+ * a chapter whose minutes template leaves Attendees out gets `attendees:
+ * null`, having chosen not to show readers who came, and the page keeps its
+ * own Who's coming.
+ */
+export function minutesPeopleOf(parts: {
+  page: ReadyEventPage;
+  attendees: MeetingMinutes["attendees"];
+  nameOf: (userId: string) => string;
+  avatarOf: (userId: string) => string | null;
+}): MinutesPeople | null {
+  const { page, attendees, nameOf, avatarOf } = parts;
+  // `attendanceAction` is the roster's own gate: whoever takes attendance,
+  // once check-in has opened.
+  if (page.attendanceAction) {
+    if (page.people?.kind !== "roster") return { status: "waiting" };
+    const people = page.people.rows.map(
+      (row): MinutesPerson => ({
+        userId: row.userId,
+        name: row.name,
+        avatarUrl: row.avatarUrl,
+        status: row.late
+          ? "late"
+          : row.came
+            ? "here"
+            : row.excused
+              ? "excused"
+              : "absent",
+      }),
+    );
+    return {
+      status: "ready",
+      missed: people.filter(
+        (person) => person.status === "absent" || person.status === "excused",
+      ),
+      came: people.filter(
+        (person) => person.status === "here" || person.status === "late",
+      ),
+      edit:
+        page.phase === "past"
+          ? { came: page.cameLine, action: page.attendanceAction }
+          : null,
+    };
+  }
+  if (!attendees) return null;
+  const person = (
+    userId: string,
+    status: MinutesPerson["status"],
+  ): MinutesPerson => ({
+    userId,
+    name: nameOf(userId),
+    avatarUrl: avatarOf(userId),
+    status,
+  });
+  return {
+    status: "ready",
+    missed: attendees.excused.map((id) => person(id, "excused")),
+    came: [
+      ...attendees.present.map((id) => person(id, "here")),
+      ...attendees.late.map((id) => person(id, "late")),
+    ].sort((a, b) => a.name.localeCompare(b.name)),
+    edit: null,
+  };
+}
+
+/**
+ * The People tab for an event page and its posted minutes; `null` with no
+ * posted minutes, before the page is read, or when the chapter shows readers
+ * no attendance (the tab is left out and the page keeps its own People).
+ */
+export function useMinutesPeople(
+  page: EventPage,
+  meeting: MeetingMinutes | null,
+): MinutesPeople | null {
+  const { nameFor, avatarFor } = useMemberDisplayNames();
+  // The page is a new answer each render, so there is nothing to keep.
+  if (page.status !== "ready" || !meeting) return null;
+  return minutesPeopleOf({
+    page,
+    attendees: meeting.attendees,
+    nameOf: (userId) => memberLabel(nameFor(userId), userId),
+    avatarOf: (userId) => avatarFor(userId) ?? null,
+  });
+}
+
 const NO_DATES: MeetingContent["dates"] = [];
 
 /**
@@ -171,8 +455,9 @@ export function useEventMinutes(
   eventId: string,
   options?: {
     /**
-     * Read what only Summary draws: the reader's tasks and the events on
-     * the calendar for Coming up. A part's own page leaves it off.
+     * Read what only the tabs draw: the action items' tasks (Summary's
+     * yours, and Tasks) and the events on the calendar for Coming up. A
+     * part's own page leaves it off.
      */
     summary?: boolean;
   },
@@ -195,6 +480,12 @@ export function useEventMinutes(
     enabled:
       withSummary && !!posted && posted.content.action_items.length > 0,
   });
+  const {
+    isError: marksFailed,
+    error: marksError,
+    isFetching: marksFetching,
+    refetch: refetchMarks,
+  } = marks;
   const dates =
     withSummary && posted ? posted.content.dates : NO_DATES;
   const { tracking } = useComingUpTracking(dates);
@@ -257,7 +548,7 @@ export function useEventMinutes(
     const postedBy = posted.posted_by ? nameFor(posted.posted_by) : null;
     return {
       meeting: posted,
-      tabs: minutesTabs(posted).filter((tab) => MINUTES_BUILT_TABS.includes(tab)),
+      tabs: minutesTabs(posted),
       postedLine: posted.posted_at
         ? MINUTES_PAGE_COPY.postedBy(
             postedBy,
@@ -285,8 +576,39 @@ export function useEventMinutes(
           : [],
         parts,
       },
+      tasks:
+        marks.data || content.action_items.length === 0
+          ? {
+              status: "ready",
+              ...minutesTasksOf({
+                items: content.action_items,
+                marks: byIndex,
+                viewerId,
+                nameOf: (userId) => memberLabel(nameFor(userId), userId),
+                now,
+              }),
+            }
+          : marksFailed
+            ? {
+                status: "error",
+                error: marksError,
+                retrying: marksFetching,
+                retry: () => void refetchMarks(),
+              }
+            : { status: "loading" },
     };
-  }, [posted, marks.data, viewerId, tracking, nameFor, nowMs]);
+  }, [
+    posted,
+    marks.data,
+    marksFailed,
+    marksError,
+    marksFetching,
+    refetchMarks,
+    viewerId,
+    tracking,
+    nameFor,
+    nowMs,
+  ]);
 
   // Off, or the chapter not read yet: the page goes on with no minutes.
   if (!on) return { status: "none" };
