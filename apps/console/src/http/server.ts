@@ -71,6 +71,8 @@ import {
   type Writing,
 } from "./work-pages.js";
 import { createStartRoutes } from "./start-http.js";
+import { createClaudeSignInRoutes } from "./claude-sign-in-http.js";
+import { cliFromEnv, type Cli } from "../claude-cli.js";
 import { createCardRoutes } from "./card-http.js";
 import { stallOf } from "../stalls.js";
 import { monthSpend } from "../manager/spend.js";
@@ -136,6 +138,8 @@ export interface AppOptions {
   connectionsChanged?: (provider: Provider) => void;
   /** Where each request's time is kept for Health (timing.ts); made here when not given. */
   timings?: Timings;
+  /** The official Claude CLI on the machine (claude-cli.ts, #7467 step 0); made from the machine's environment when not given. */
+  cli?: Cli;
   /** The longest a read is kept (fact-cache.ts), unless something it shows is announced as changed first. A test that writes the database behind the console's back sets 0, which keeps none. */
   keptMs?: number;
   /** Whether each thing's state is saved when it changes (item-now.ts). On unless false; a test that writes the database behind the console's back leaves it off. */
@@ -760,6 +764,7 @@ export function createApp(options: AppOptions) {
     if (await roadmapRoutes.signedIn(request, response, url, session)) return;
     if (await cardRoutes.signedIn(request, response, url, session)) return;
     if (await connectRoutes.signedIn(request, response, url, session)) return;
+    if (await claudeSignIn.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
@@ -1205,6 +1210,17 @@ export function createApp(options: AppOptions) {
     changed: (provider) => options.connectionsChanged?.(provider),
     // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
     showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
+  });
+
+  const claudeSignIn = createClaudeSignInRoutes({
+    db,
+    cli: options.cli ?? cliFromEnv(),
+    accounts: () => starts.accounts(),
+    isOwner: (githubId) => config.allowlist[0]?.id === githubId,
+    requireCsrf,
+    redirect,
+    page: (response, status, html) => send(response, status, html),
+    now,
   });
 
   const startRoutes = createStartRoutes({

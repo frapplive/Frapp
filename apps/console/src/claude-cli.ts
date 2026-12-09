@@ -1,0 +1,297 @@
+/**
+ * The official Claude CLI on the console's machine, one sign-in per Claude
+ * account (#7467 step 0). Anthropic keeps a subscription's sign-in to Claude
+ * Code and claude.ai (terms, Feb 2026), so the console never runs an OAuth
+ * client of its own: the CLI signs in, holds the tokens in its own config
+ * directory, and renews them. The console only drives it and reads two
+ * things back:
+ *
+ *   - `claude auth status --json`: which account is signed in;
+ *   - the account's usage meter, `GET https://api.anthropic.com/api/oauth/usage`
+ *     with the CLI's access token (proven per account on 2026-12-07, #7347).
+ *
+ * Signing in: `claude auth login` prints a link and then reads the code the
+ * claude.ai page shows from its standard input, with or without a terminal
+ * (tried 2026-12-08 on CLI 2.1.339, as far as the link and the prompt). The
+ * console starts it, shows the owner the link, and writes the code they paste
+ * to it. The token never leaves the machine and is never shown, logged or
+ * stored in the database; the CLI keeps it, unsealed, in the account's own
+ * directory under the service's state directory.
+ *
+ * Step 0 checks three things on Admin, by hand, before the meter is built on
+ * this: the sign-in, whether the CLI renews the token without spending usage
+ * (Check shows the token's expiry before and after `auth status`; a Check
+ * after the expiry has passed tells), and the meter read. None of the three
+ * is proven until it has been seen on the machine.
+ */
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdir, readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+/** Where the CLI is and where each account's sign-in lives. Both are set by the machine (scripts/gcp/console/console.service). */
+export interface CliPlace {
+  /** The CLI: the pinned native program the machine script installs. Null where it is not installed. */
+  cli: string | null;
+  /** The directory each account's config directory goes under; the console's service may write only there. */
+  home: string;
+}
+
+/** What `claude auth status --json` says, as much of it as the console reads. */
+export interface SignedIn {
+  loggedIn: boolean;
+  email: string | null;
+  subscription: string | null;
+}
+
+/** One entry of the meter's `limits`. */
+export interface MeterLimit {
+  kind: string;
+  percent: number;
+  resetsAt: string | null;
+  model: string | null;
+}
+
+/** What one check found: the sign-in, the token's expiry before and after asking, and the meter. Never the token. */
+export interface Check {
+  signedIn: SignedIn;
+  expiresBefore: string | null;
+  expiresAfter: string | null;
+  scopes: readonly string[];
+  meter: { limits: MeterLimit[] } | { problem: string };
+}
+
+export const USAGE_URL = "https://api.anthropic.com/api/oauth/usage";
+/** The header the meter answers to (proven 2026-12-07). */
+export const USAGE_BETA = "oauth-2025-04-20";
+/** How long a started sign-in waits for its code before it is ended. */
+export const SIGN_IN_MINUTES = 10;
+/** The sign-in link, once whitespace after it shows it is whole: a link cut between two reads is not taken. */
+const LINK = /https:\/\/claude\.ai\/oauth\/authorize\S+(?=\s)/;
+/** How long a CLI that was asked to stop gets to finish writing its files before it is killed. */
+const GRACE_MS = 5_000;
+
+export class CliProblem extends Error {}
+
+/**
+ * An account's own config directory: its GitHub id, its label kept to safe characters so a person can find it, and
+ * a hash of the exact label, so two labels that read the same once made safe ("Max 1", "max.1") never share one.
+ */
+export function configDir(place: Pick<CliPlace, "home">, account: { githubId: number; label: string }): string {
+  const slug = account.label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "account";
+  const exact = createHash("sha256").update(account.label).digest("hex").slice(0, 8);
+  return join(place.home, `${account.githubId}-${slug}-${exact}`);
+}
+
+/** Stops a child: asked first, so a CLI writing its sign-in can finish the file, then killed. */
+function stop(child: ChildProcess) {
+  if (child.exitCode !== null || child.signalCode !== null) return;
+  child.kill("SIGTERM");
+  setTimeout(() => {
+    if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+  }, GRACE_MS).unref();
+}
+
+/** Reads `auth status --json`, which may say more than this; only these three are kept. */
+export function parseStatus(text: string): SignedIn {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new CliProblem("claude auth status did not answer in JSON.");
+  }
+  const at = (parsed ?? {}) as Record<string, unknown>;
+  const str = (value: unknown) => (typeof value === "string" && value ? value : null);
+  return { loggedIn: at.loggedIn === true, email: str(at.email), subscription: str(at.subscriptionType) };
+}
+
+/** The meter's answer as the console reads it: every entry of `limits`, and nothing else. */
+export function parseMeter(body: unknown): MeterLimit[] {
+  const limits = (body as { limits?: unknown } | null)?.limits;
+  if (!Array.isArray(limits)) throw new CliProblem("The usage meter's answer has no limits.");
+  return limits.flatMap((entry: unknown) => {
+    const one = (entry ?? {}) as Record<string, unknown>;
+    if (typeof one.kind !== "string" || typeof one.percent !== "number") return [];
+    const model = ((one.scope ?? {}) as Record<string, unknown>).model;
+    return [{ kind: one.kind, percent: one.percent, resetsAt: typeof one.resets_at === "string" ? one.resets_at : null, model: typeof model === "string" ? model : null }];
+  });
+}
+
+/** The parts of the CLI's stored sign-in the console reads: the token to read the meter with, its expiry and its scopes. */
+async function stored(dir: string): Promise<{ token: string; expiresAt: string | null; scopes: string[] } | null> {
+  let text: string;
+  try {
+    text = await readFile(join(dir, ".credentials.json"), "utf8");
+  } catch {
+    return null;
+  }
+  // The file holds the token: a parse error's message would quote it, so it is never passed on.
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    throw new CliProblem("The stored sign-in could not be read (the CLI may be writing it). Check again in a moment.");
+  }
+  const oauth = ((parsed ?? {}) as { claudeAiOauth?: Record<string, unknown> }).claudeAiOauth;
+  if (!oauth || typeof oauth.accessToken !== "string") return null;
+  const expires = typeof oauth.expiresAt === "number" && Number.isFinite(new Date(oauth.expiresAt).getTime()) ? new Date(oauth.expiresAt).toISOString() : null;
+  const scopes = Array.isArray(oauth.scopes) ? oauth.scopes.filter((scope): scope is string => typeof scope === "string") : [];
+  return { token: oauth.accessToken, expiresAt: expires, scopes };
+}
+
+export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
+  /** Sign-ins waiting for their code, by config directory. One per account at a time. */
+  const waiting = new Map<string, { child: ChildProcess; timer: NodeJS.Timeout; output: () => string }>();
+
+  // The CLI is pinned by the machine script, so it never updates itself, and it sends nothing it does not need to.
+  const env = (dir: string) => ({ PATH: "/usr/bin:/bin", HOME: dir, CLAUDE_CONFIG_DIR: dir, NO_COLOR: "1", CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1", DISABLE_AUTOUPDATER: "1" });
+
+  const need = () => {
+    if (!place.cli) throw new CliProblem("The Claude CLI is not installed on this machine. Run the machine script again (docs/guides/developer-console.md, Rebuilding the machine).");
+    return place.cli;
+  };
+
+  /**
+   * Runs the CLI to its end and gives back its standard output and its exit. Standard error is kept apart, so a
+   * warning on it never spoils an answer in JSON. A non-zero exit is the caller's to judge: `auth status` says
+   * who is signed in and exits 1 when nobody is.
+   */
+  const run = (dir: string, args: readonly string[], seconds = 30) =>
+    new Promise<{ code: number | null; out: string; err: string }>((resolve, reject) => {
+      const child = spawn(need(), [...args], { env: env(dir), stdio: ["ignore", "pipe", "pipe"] });
+      let out = "";
+      let err = "";
+      child.stdout.on("data", (chunk: Buffer) => (out += chunk.toString()));
+      child.stderr.on("data", (chunk: Buffer) => (err += chunk.toString()));
+      const timer = setTimeout(() => stop(child), seconds * 1000);
+      child.on("error", (error) => {
+        clearTimeout(timer);
+        reject(new CliProblem(`The Claude CLI could not start: ${error.message}`));
+      });
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        resolve({ code, out, err });
+      });
+    });
+
+  const end = (dir: string) => {
+    const open = waiting.get(dir);
+    if (!open) return;
+    clearTimeout(open.timer);
+    stop(open.child);
+    waiting.delete(dir);
+  };
+
+  return {
+    installed: () => place.cli !== null,
+
+    /** Starts `claude auth login` for the account and gives back the link to open. A sign-in already waiting for it is ended first. */
+    async begin(account: { githubId: number; label: string }): Promise<string> {
+      const cli = need();
+      const dir = configDir(place, account);
+      try {
+        await mkdir(dir, { recursive: true, mode: 0o700 });
+      } catch (error) {
+        throw new CliProblem(`The account's sign-in directory could not be made: ${error instanceof Error ? error.message : String(error)}`);
+      }
+      end(dir);
+      const child = spawn(cli, ["auth", "login", "--claudeai"], { env: env(dir), stdio: ["pipe", "pipe", "pipe"] });
+      // A write to a CLI that has just ended fails on the pipe; the sign-in's own end says what happened.
+      child.stdin?.on("error", () => {});
+      let out = "";
+      const timer = setTimeout(() => end(dir), SIGN_IN_MINUTES * 60_000);
+      waiting.set(dir, { child, timer, output: () => out });
+      return new Promise<string>((resolve, reject) => {
+        const give = setTimeout(() => {
+          end(dir);
+          reject(new CliProblem(`claude auth login showed no sign-in link: ${out.trim().slice(-300)}`));
+        }, 30_000);
+        const read = (chunk: Buffer) => {
+          out += chunk.toString();
+          const link = LINK.exec(out)?.[0];
+          if (link) {
+            clearTimeout(give);
+            resolve(link);
+          }
+        };
+        child.stdout?.on("data", read);
+        child.stderr?.on("data", read);
+        child.on("error", (error) => {
+          clearTimeout(give);
+          end(dir);
+          reject(new CliProblem(`The Claude CLI could not start: ${error.message}`));
+        });
+        child.on("close", () => {
+          clearTimeout(give);
+          if (waiting.get(dir)?.child === child) {
+            clearTimeout(timer);
+            waiting.delete(dir);
+          }
+          reject(new CliProblem(`claude auth login ended before showing a link: ${out.trim().slice(-300)}`));
+        });
+      });
+    },
+
+    /** Hands the pasted code to the waiting sign-in and waits for it to end. */
+    async finish(account: { githubId: number; label: string }, code: string): Promise<void> {
+      const dir = configDir(place, account);
+      const open = waiting.get(dir);
+      if (!open || open.child.exitCode !== null || open.child.signalCode !== null) throw new CliProblem("No sign-in is waiting for this account. Start it again.");
+      const clean = code.trim();
+      if (!clean || /\s/.test(clean)) throw new CliProblem("Paste the code exactly as the claude.ai page shows it.");
+      // Taken off the waiting list before the code is sent: a second Finish finds none, and never writes to the ended pipe.
+      clearTimeout(open.timer);
+      waiting.delete(dir);
+      const before = open.output().length;
+      await new Promise<void>((resolve, reject) => {
+        const give = setTimeout(() => {
+          stop(open.child);
+          reject(new CliProblem(`The sign-in did not end within a minute: ${open.output().slice(before).trim().slice(-300)}`));
+        }, 60_000);
+        open.child.once("close", (exit) => {
+          clearTimeout(give);
+          if (exit === 0) resolve();
+          else reject(new CliProblem(`The sign-in was refused: ${open.output().slice(before).trim().slice(-300)}`));
+        });
+        open.child.stdin?.end(`${clean}\n`);
+      });
+    },
+
+    /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
+    async check(account: { githubId: number; label: string }): Promise<Check> {
+      const dir = configDir(place, account);
+      const before = await stored(dir);
+      const status = await run(dir, ["auth", "status", "--json"]);
+      let signedIn: SignedIn;
+      try {
+        signedIn = parseStatus(status.out);
+      } catch {
+        throw new CliProblem(`claude auth status ended with ${status.code ?? "a stop"} and no answer in JSON: ${status.err.trim().slice(-300)}`);
+      }
+      const after = await stored(dir);
+      const scopes = after?.scopes ?? [];
+      if (!after) return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: null, scopes, meter: { problem: "No sign-in is stored for this account." } };
+      let meter: Check["meter"];
+      try {
+        const response = await fetcher(USAGE_URL, { headers: { Authorization: `Bearer ${after.token}`, "anthropic-beta": USAGE_BETA, Accept: "application/json" }, signal: AbortSignal.timeout(15_000) });
+        meter = response.ok ? { limits: parseMeter(await response.json()) } : { problem: `The usage meter answered HTTP ${response.status}.` };
+      } catch (error) {
+        meter = { problem: error instanceof CliProblem ? error.message : `The usage meter could not be read: ${error instanceof Error ? error.message : String(error)}` };
+      }
+      return { signedIn, expiresBefore: before?.expiresAt ?? null, expiresAfter: after.expiresAt, scopes, meter };
+    },
+  };
+}
+
+export type Cli = ReturnType<typeof createCli>;
+
+/**
+ * The CLI as the machine sets it up (scripts/gcp/console-machine.sh, console.service): `CONSOLE_CLAUDE_CLI`
+ * names the program and `STATE_DIRECTORY` the one directory the service may write. Without them (a laptop,
+ * a test) the console says the CLI is not installed.
+ */
+export function cliFromEnv(env: NodeJS.ProcessEnv = process.env, fetcher: typeof fetch = fetch): Cli {
+  const state = env.STATE_DIRECTORY?.split(":")[0] || null;
+  return createCli({ cli: env.CONSOLE_CLAUDE_CLI && state ? env.CONSOLE_CLAUDE_CLI : null, home: join(state ?? "/nonexistent", "claude") }, fetcher);
+}

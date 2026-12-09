@@ -54,6 +54,16 @@ TEST_AGENT_RANGE=""
 NODE_VERSION="24.23.0"
 NODE_SHA256="2fc22187ff0f84142061112bb34fa8e1f5161172f0735b8aa98ba45917fa2369"
 
+# The official Claude CLI the console drives to sign each Claude account in
+# and read its usage meter (apps/console/src/claude-cli.ts, #7467): the native
+# linux-x64 program, which `@anthropic-ai/claude-code` installs for this
+# platform, pinned with the SHA-256 of its package tarball on the npm registry
+# (https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-<version>.tgz;
+# the registry's sha512 `dist.integrity` matched it on 2026-12-08). Move both
+# together, then run this script again on the machine.
+CLAUDE_CLI_VERSION="2.1.339"
+CLAUDE_CLI_SHA256="cc44a62a1f1c56b38ab06cc0a2290b236fd369d8ceddf311f29eb11b2bf86ca7"
+
 usage() {
   echo "usage: sudo bash scripts/gcp/console-machine.sh [--host <name>] [--bucket <name>]" >&2
   exit 2
@@ -162,6 +172,25 @@ if [[ "$("$ROOT/node/bin/node" --version 2>/dev/null || true)" != "v$NODE_VERSIO
   rm -f "$DOWNLOAD"
   ln -sfn "node-v$NODE_VERSION" "$ROOT/node"
   changed "Node $NODE_VERSION"
+fi
+
+step "Claude CLI $CLAUDE_CLI_VERSION"
+CLI_DIR="$ROOT/claude-cli-$CLAUDE_CLI_VERSION"
+if [[ ! -x "$CLI_DIR/claude" || "$(readlink "$ROOT/claude-cli" 2>/dev/null || true)" != "claude-cli-$CLAUDE_CLI_VERSION" ]]; then
+  DOWNLOAD="$(mktemp)"
+  curl -fsSL "https://registry.npmjs.org/@anthropic-ai/claude-code-linux-x64/-/claude-code-linux-x64-$CLAUDE_CLI_VERSION.tgz" -o "$DOWNLOAD"
+  if ! echo "$CLAUDE_CLI_SHA256  $DOWNLOAD" | sha256sum --check --status; then
+    rm -f "$DOWNLOAD"
+    echo "The Claude CLI download does not match its pinned SHA-256. Nothing was installed." >&2
+    exit 1
+  fi
+  rm -rf "$CLI_DIR"
+  install -d -o root -g root -m 755 "$CLI_DIR"
+  tar -xzf "$DOWNLOAD" -C "$CLI_DIR" --strip-components=1 --no-same-owner package/claude
+  chmod 755 "$CLI_DIR/claude"
+  rm -f "$DOWNLOAD"
+  ln -sfn "claude-cli-$CLAUDE_CLI_VERSION" "$ROOT/claude-cli"
+  changed "Claude CLI $CLAUDE_CLI_VERSION"
 fi
 
 step "The user the console runs as"
