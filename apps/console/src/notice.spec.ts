@@ -7,13 +7,12 @@ import { reportGap } from "./gaps.js";
 import { createGithubCopy, storeItems } from "./github-copy.js";
 import { again, done, noticeOf, NOTICES, type NoticeCode } from "./http/notice.js";
 import { noticeLine } from "./http/pages.js";
-import { ADDRESS_PATH, REMOVE_PATH } from "./http/start-pages.js";
-import { LIMIT_CLEAR_PATH, LIMIT_PATH } from "./http/usage-pages.js";
 import { claimOnce, newOnce, ONCE_KEPT_MS, OutcomeUnknown, outcomeOf, Replayed, StillWorking } from "./once.js";
 import { PENDING_GIVEN_UP_MS } from "./tool-keys.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
+import { ACCOUNTS_ADDRESS_PATH as ADDRESS_PATH, ACCOUNTS_REMOVE_PATH as REMOVE_PATH, LIMIT_CLEAR_PATH, LIMIT_PATH, movedRoute } from "../web/routes.js";
 
 /**
  * Every write a person presses says how it ended, and the same press
@@ -257,8 +256,15 @@ describe("every POST route a person presses", () => {
       const code = codeOf(answer.location);
       expect(known(code), `${route.name}: ${answer.location}`).toBe(true);
       expect(code, route.name).toBe(route.code);
-      const landed = await (await made.browser.get(answer.location ?? "/")).text();
-      expect(landed, route.name).toContain('<div class="ntc" role="status"');
+      const to = new URL(answer.location ?? "/", "http://console.test");
+      if (movedRoute(to.pathname)) {
+        // A React page (web/landed.ts) asks how the write ended, by the same address.
+        const asked = (await (await made.browser.get(`/notice.json${to.search}`)).json()) as { notice: { kind: string } | null };
+        expect(asked.notice?.kind, route.name).toBe("ok");
+      } else {
+        const landed = await (await made.browser.get(answer.location ?? "/")).text();
+        expect(landed, route.name).toContain('<div class="ntc" role="status"');
+      }
       ended.push(`${route.name}: ${code}`);
     }
     // Each route ended in its own code: none of them was refused on the way.

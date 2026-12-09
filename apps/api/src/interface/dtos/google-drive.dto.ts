@@ -160,6 +160,8 @@ export class AddGoogleDriveLinkDto {
   link: string;
 
   @ApiPropertyOptional({
+    type: String,
+    nullable: true,
     description: 'Folder to file it in; left out for the top level',
   })
   @IsOptional()

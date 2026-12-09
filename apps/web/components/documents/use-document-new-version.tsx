@@ -9,7 +9,8 @@ import { acceptAttribute } from "@repo/validation";
 import {
   inspectDocumentFile,
   putDocumentFile,
-} from "@/lib/documents/document-upload";
+} from "@repo/hooks/document-file-upload";
+import { ZIP_REFUSAL } from "@/lib/documents/folder-import";
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 
@@ -21,7 +22,7 @@ import { getErrorMessage } from "@/lib/utils";
  * there is nothing to fill in.
  *
  * The same three steps and checks as an upload (`useDocumentUpload`), shared
- * through `lib/documents/document-upload`: the allowlist first, then a
+ * through `@repo/hooks/document-file-upload`: the allowlist first, then a
  * signed link and the bytes (`putDocumentFile`), and this route's confirm,
  * which refreshes the library and the open viewer. A refusal or a failure
  * is a toast, since there is no field to put it under; `busy` spins the
@@ -42,7 +43,7 @@ export function useDocumentNewVersion(doc: { id: string; title: string }): {
   const [busy, setBusy] = useState(false);
 
   async function upload(file: File) {
-    const inspected = inspectDocumentFile(file);
+    const inspected = inspectDocumentFile(file, ZIP_REFUSAL);
     if (!inspected.ok) {
       toast({
         title: "Couldn't upload a new version",

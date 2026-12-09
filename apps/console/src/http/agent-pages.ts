@@ -1,15 +1,13 @@
 /**
- * The pages about agents: the screen where a person lets a Claude account
- * in, the gateway (its address, who is connected, the tools, and the log of
- * every call). The Agents pages are React (web/pages/agents.tsx).
+ * The agent door's own pages: the screen where a person lets a Claude
+ * account in, and the one that says it was. The MCP gateway (who is
+ * connected, the tools, and the log of every call) is React
+ * (web/pages/gateway.tsx), as are the Agents pages (web/pages/agents.tsx).
  */
 
-import { MCP_PATH, type Client, type Connection, type ConnectRequest } from "../agent-door.js";
-import { CALLS_KEPT_DAYS, DETAILS_KEPT_DAYS, type CallFilter, type CallPage, type DoorSummary } from "../call-log.js";
+import type { Client, ConnectRequest } from "../agent-door.js";
 import type { Session } from "../sessions.js";
-import { TOOLS } from "../tools.js";
-import { callsSection, logHref } from "./call-pages.js";
-import { agoInline, count, door, emptyRow, escapeHtml, face, heading, icon, menu, post, section, shell, status } from "./pages.js";
+import { door, escapeHtml, post, status } from "./pages.js";
 
 // ── Letting a Claude account in ──────────────────────────────────────────────
 
@@ -73,75 +71,3 @@ export function connectedPage(session: Session, client: Client, label: string, l
     `<meta http-equiv="refresh" content="${CONNECTED_SECONDS};url=${escapeHtml(location)}">`,
   );
 }
-
-// ── The gateway ──────────────────────────────────────────────────────────────
-
-export interface GatewayData {
-  publicUrl: string;
-  connections: readonly Connection[];
-  summary: DoorSummary;
-  log: CallPage;
-  /** The newest call there was when the page was read: where its stream starts. */
-  newest: number;
-  filter: CallFilter;
-  /** The cursor of the page shown, when it is not the newest. */
-  before?: number;
-  now: Date;
-}
-
-/** A count of today. `tally` names it for the script, which adds to it as calls arrive. */
-const tile = (label: string, value: number, tally = "") => `<div class="tile"><div class="mt">${label}</div><div class="big num"${tally ? ` data-tally="${tally}"` : ""}>${count(value)}</div></div>`;
-
-export function gatewayPage(session: Session, data: GatewayData): string {
-  const { summary, filter, now } = data;
-  const address = `${data.publicUrl}${MCP_PATH}`;
-  const header =
-    `<a class="ib bk" href="/settings" aria-label="Back to settings" title="Back to settings">${icon("back")}</a>` +
-    heading(
-      "MCP gateway",
-      `<span class="chip mono adr el" title="The address a Claude account is given">${escapeHtml(address.replace(/^https?:\/\//, ""))}</span>` +
-      `<button class="ib cp" type="button" data-copy="${escapeHtml(address)}" aria-label="Copy the address" title="Copy the address">${icon("copy")}</button><span class="fx"></span>`,
-    );
-
-  const connections = data.connections.length
-    ? data.connections
-        .map(
-          (connection) =>
-            `<div class="r t">${face(connection.label, false, true)}<div class="bx"><div class="tt el">${escapeHtml(connection.label)}</div>` +
-            `<div class="mt el">${escapeHtml(connection.login)} · ${escapeHtml(connection.clientName)} · ${connection.lastUsedAt ? `Used ${escapeHtml(agoInline(connection.lastUsedAt, now))}` : "Not used yet"}</div></div>` +
-            menu(
-              `More for ${connection.label}`,
-              icon("more", "dots"),
-              `<a class="mi" href="${logHref({}, { connection: String(connection.id) })}">Its calls</a>` +
-                // Ended by the person it acts for, and by nobody else.
-                (connection.githubId === session.githubId
-                  ? post(session, `/settings/connections/${connection.id}/end`, `<button class="mi" type="submit">End this connection</button>`, " data-once")
-                  : ""),
-            ) +
-            `</div>`,
-        )
-        .join("")
-    : emptyRow("No Claude account is connected.");
-
-  const tools = TOOLS.map(
-    (tool) =>
-      `<a class="tb" href="${logHref({}, { tool: tool.name })}"><span class="mono el">${tool.name}</span><span class="mu el x-what">${escapeHtml(tool.title)}</span>` +
-      `<span class="fa x-kind">${tool.writes ? "Writes" : "Reads"}</span><span class="num" data-tally-tool="${tool.name}">${count(summary.byTool.get(tool.name) ?? 0)}</span></a>`,
-  ).join("");
-
-  const calls =
-    callsSection({ summary, log: data.log, newest: data.newest, filter, ...(data.before === undefined ? {} : { before: data.before }), now }) +
-    `<p class="note">A row is kept ${CALLS_KEPT_DAYS} days, and what a call sent and was answered ${DETAILS_KEPT_DAYS}. A token, a code or a cookie is never recorded.</p>`;
-
-  const body =
-    `<div class="tiles">${tile("Calls today", summary.callsToday, "calls")}${tile("Refused or failed today", summary.refusedToday, "refused")}${tile("Connections used today", summary.connectionsToday)}</div>` +
-    `<div class="g21"><div class="stack">` +
-    `<section class="st"><div class="sec">Tools <span class="n">${TOOLS.length}</span><span class="fa sm tail">Calls today</span></div><div class="grp tl">${tools}</div></section>` +
-    `</div><div class="stack">` +
-    section("Claude accounts", connections, { count: data.connections.length }) +
-    `</div></div>` +
-    calls;
-  return shell("/settings/gateway", session, "MCP gateway", header, body);
-}
-
-

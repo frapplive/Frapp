@@ -117,7 +117,7 @@ export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, fac
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
-/** Health's tabs, in order, with where each lives. One list, so the server's frame for the key dialogs (src/http/health-pages.ts) and the React pages draw the same row. */
+/** Health's tabs, in order, with where each lives. */
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
@@ -1036,8 +1036,331 @@ export interface LessonData {
 /** What a lesson's write answers: where to go, what came of it, or why nothing was done. */
 export type LessonAnswer = { href: string; notice: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
+/** The MCP gateway's address (#7403): its address, who is connected, the tools, and the log of every call. */
+export const GATEWAY_PATH = "/settings/gateway";
+/** One call's own page. Its read is `/settings/gateway/calls/<id>.json`. */
+export const callPageHref = (id: number): string => `${GATEWAY_PATH}/calls/${id}`;
+/** Where the log is on the gateway: Back from a call opened from outside lands here. */
+export const CALLS_HREF = `${GATEWAY_PATH}#calls`;
+
+/** What the log can be narrowed by, as the address names it; `before` is the page of older calls. The server checks each (src/http/gateway-data.ts). */
+export const CALL_FILTER_KEYS = ["person", "connection", "session", "issue", "tool", "outcome", "all", "before"] as const;
+export type CallFilterKey = (typeof CALL_FILTER_KEYS)[number];
+export type CallQuery = Partial<Record<CallFilterKey, string>>;
+
+/** The log's filter as the address has it, in one order, so two addresses that mean the same share one read. */
+export function callQuery(search: URLSearchParams): CallQuery {
+  const query: CallQuery = {};
+  for (const key of CALL_FILTER_KEYS) {
+    const value = (search.get(key) ?? "").trim();
+    if (value) query[key] = value.slice(0, 80);
+  }
+  return query;
+}
+
+/** The gateway with the filter, one part of it changed or dropped. A new filter starts at the newest calls. */
+export function gatewayHref(query: CallQuery, change: Partial<Record<CallFilterKey, string | null>> = {}, hash = true): string {
+  const merged: Partial<Record<CallFilterKey, string | null>> = { ...query, ...("before" in change ? {} : { before: null }), ...change };
+  const search = new URLSearchParams();
+  for (const key of CALL_FILTER_KEYS) {
+    const value = merged[key];
+    if (value) search.set(key, value);
+  }
+  const text = search.toString();
+  return `${GATEWAY_PATH}${text ? `?${text}` : ""}${hash ? "#calls" : ""}`;
+}
+
+/** The gateway's read. A call recorded announces "calls" (src/http/call-http.ts), at most once a second. */
+export function gatewayRead(search: URLSearchParams): Read {
+  // The page's own cursor is kept: a new filter starts at the newest calls, but this read is the page it is on.
+  const query = callQuery(search);
+  const text = gatewayHref(query, { before: query.before ?? null }, false).slice(GATEWAY_PATH.length);
+  return { key: ["gateway", text], url: `${GATEWAY_PATH}.json${text}`, facts: ["calls"] };
+}
+
+/** The call a page's path names, or null. */
+export function callIn(path: string): number | null {
+  const found = /^\/settings\/gateway\/calls\/(\d{1,15})$/.exec(path);
+  return found ? Number(found[1]) : null;
+}
+
+/** One call's read: a call is written once, but its session's next calls join it as neighbours. */
+export function callRead(path: string): Read {
+  const id = callIn(path) ?? 0;
+  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"] };
+}
+
+/** One call as a line: in the log, and as a neighbour on a call's page. */
+export interface CallLine {
+  id: number;
+  href: string;
+  /** "2:14:07 PM" today, "December 3, 2:14:07 PM" before. */
+  when: string;
+  /** The tool it called, or the method of a request that called none (drawn quieter). */
+  what: string;
+  tool: boolean;
+  symbol: StatusSymbol;
+  /** "Done", "Refused: no such tool". */
+  word: string;
+  ok: boolean;
+  ms: string;
+}
+
+/** One row of the log. */
+export interface CallRow extends CallLine {
+  /** The connection that made it, and who it acts for; null when it was not signed in. */
+  who: { label: string; title: string } | null;
+  /** The issue it was about, or the one it was working on (`working`), or none. */
+  about: { number: number; working: boolean } | null;
+}
+
+/** A filter chip: its words, and the address with it added or taken off. */
+export interface CallChoice {
+  label: string;
+  href: string;
+  on: boolean;
+}
+
+/** `GET /settings/gateway.json`: the gateway. Every word is the server's. */
+export interface GatewayData {
+  /** The address a Claude account is given. */
+  address: string;
+  tiles: readonly { label: string; value: string }[];
+  tools: readonly { name: string; title: string; kind: string; today: string; href: string }[];
+  connections: readonly {
+    id: number;
+    label: string;
+    /** Who it acts for, its client, and when it was last used. */
+    detail: string;
+    callsHref: string;
+    /** End this connection: offered only to the person it acts for. */
+    mayEnd: boolean;
+  }[];
+  calls: {
+    /** "Calls", or "Requests" while handshakes are shown too. */
+    title: string;
+    total: string;
+    /** "The newest 50 of 1,203" when there are more than are shown. */
+    tail: string | null;
+    rows: readonly CallRow[];
+    empty: string;
+    /** The next page back, or null at the oldest. */
+    olderHref: string | null;
+    /** Back to the newest calls, shown on an older page; null on the newest. */
+    newestHref: string | null;
+  };
+  /** The filter panel's groups. */
+  filters: readonly { title: string; choices: readonly CallChoice[]; mono: boolean }[];
+  /** The filters in force, each a chip that takes itself off. */
+  chips: readonly { label: string; href: string }[];
+  /** The log with no filter; null while none is in force. */
+  clearHref: string | null;
+  /** The issue filter's number as typed, for its box. */
+  issue: string;
+  note: string;
+}
+
+/** `GET /settings/gateway/calls/<id>.json`: everything recorded about one call. Payloads have no token, code or cookie (src/call-log.ts `withoutSecrets`). */
+export interface CallData extends CallLine {
+  /** The tool's name, or the method's. */
+  title: string;
+  /** Its number in the log, as words: "1,204". */
+  number: string;
+  /** "December 3, 2026, 2:14:07 PM Eastern". */
+  at: string;
+  connection: { label: string; login: string; callsHref: string | null } | null;
+  session: { client: string; protocol: string | null; began: string | null; callsHref: string } | null;
+  request: { method: string; tool: { name: string; href: string } | null; rpcId: string | null };
+  about: { number: number; href: string } | null;
+  workingOn: { number: number; href: string } | null;
+  status: string | null;
+  error: string | null;
+  /** Where its time went: "the tool 12 ms". */
+  parts: readonly string[];
+  sizes: readonly string[];
+  source: string | null;
+  userAgent: string | null;
+  payloads: readonly { title: string; size: string | null; cut: string | null; text: string }[];
+  /** Said in place of the payloads once a tool call's are past their keep. */
+  gone: string | null;
+  /** The calls around it in its session, oldest first. */
+  before: readonly CallLine[];
+  after: readonly CallLine[];
+}
+
+/** What ending a connection tells the page. */
+export type GatewayAnswer = { notice: string } | { problem: string };
+
+/** Settings' address (#7405). Its read is `/settings.json`. */
+export const SETTINGS_PATH = "/settings";
+/** Where the owner saves the stuck rule's two times, and how many agents run at once. */
+export const STALL_SETTINGS_PATH = "/settings/stalls";
+export const QUEUE_SETTINGS_PATH = "/settings/queue";
+
+/** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
+export interface SettingsField {
+  name: string;
+  label: string;
+  value: number;
+  least: number;
+  most: number;
+  note: string;
+}
+
+/** `GET /settings.json`: the session, who can sign in, the agents' two pages, the stuck rule and the start queue. Every word is the server's. */
+export interface SettingsData {
+  session: { login: string; ends: string };
+  /** Who can sign in: their GitHub logins. */
+  people: readonly string[];
+  /** The MCP gateway and Starting agents, each with how many accounts it has. */
+  agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
+  /** The stuck rule's two times, and how many agents run at once. Only the owner saves them. */
+  forms: readonly { id: "stalls" | "queue"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  owner: boolean;
+}
+
+/** Settings' read. A connection made or ended, an account set up, and a save are each a person's write, which names every list. */
+export const SETTINGS_READ: Read = { key: ["settings"], url: `${SETTINGS_PATH}.json`, facts: ["agents"] };
+
+/** What a save tells the page. */
+export type SettingsAnswer = { notice: string } | { problem: string };
+
+/** Starting agents (#7405): which Claude accounts an agent can be started in, what was started, and the task's prompt. Its read is `/settings/accounts.json`. */
+export const ACCOUNTS_PATH = "/settings/accounts";
+/** The dialogs over it that replace and remove one account's stored start address. */
+export const ACCOUNTS_REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
+export const ACCOUNTS_REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
+/** Where its forms post: a start address stored, a test agent started, an account marked at its limit and that mark cleared. */
+export const ACCOUNTS_ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
+export const ACCOUNTS_TEST_PATH = `${ACCOUNTS_PATH}/test`;
+export const LIMIT_PATH = `${ACCOUNTS_PATH}/limit`;
+export const LIMIT_CLEAR_PATH = `${LIMIT_PATH}/clear`;
+
+/** The setup's steps, in order (Paul, 12-04, #6857: one step a screen). The step is in the address, so Back steps back. */
+export const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
+export type SetupStep = 1 | 2 | 3 | 4;
+export const setupStepOf = (asked: string | null): SetupStep | null => (asked === "1" || asked === "2" || asked === "3" || asked === "4" ? (Number(asked) as SetupStep) : null);
+const labelled = (path: string, key: string, label: string, more: Record<string, string> = {}) => `${path}?${new URLSearchParams({ [key]: label, ...more }).toString()}`;
+/** One account's setup, over Starting agents. With no step it opens where the account is: at the test once it has an address. */
+export const setupHref = (label: string, step?: SetupStep): string => labelled(ACCOUNTS_PATH, "setup", label, step ? { step: String(step) } : {});
+export const replaceHref = (label: string): string => labelled(ACCOUNTS_REPLACE_PATH, "label", label);
+export const removeHref = (label: string): string => labelled(ACCOUNTS_REMOVE_PATH, "label", label);
+/** The id of an account's row on Starting agents, so a warning elsewhere (an issue's start warnings) links to it. */
+export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
+
+/** One start, as a row: what it was for, where, who asked, and how far it got. */
+export interface StartLine {
+  id: number;
+  symbol: StatusSymbol;
+  word: string;
+  /** Its issue's title, or its kind ("Test") when it was for none. */
+  title: string;
+  issue: { number: number; href: string } | null;
+  /** "Start 12 · Plan · Frapp Devs Admin · by octo-owner · 2 minutes ago". */
+  detail: string;
+  /** Its session on Claude, which opens only for the account's own person: offered only to them. */
+  sessionHref: string | null;
+}
+
+/** What a reader may press on an account's row: only on their own account. */
+export type AccountPress = "set_up" | "replace" | "test" | "remove" | "mark_limit" | "clear_limit";
+
+/** One Claude account on Starting agents. Every word is the server's (src/http/accounts-data.ts). */
+export interface AccountRow {
+  /** Its row's id, so a warning elsewhere links to it. */
+  anchor: string;
+  label: string;
+  person: string;
+  /** Its one state, by the rule Health › Agents draws with (src/facts.ts `accountState`). */
+  symbol: StatusSymbol;
+  word: string;
+  /** The lines under its name: its starts this hour, what it needs, its prompt, what it can reach, its usage. A gap links to its Inbox row only for the person it waits on. */
+  lines: readonly { text: string; warn: boolean; href: string | null }[];
+  /** The seven days' tool calls, oldest first, for its small bars; null where usage was not read. */
+  days: readonly { day: string; calls: number; said: string }[] | null;
+  daysWords: string;
+  own: boolean;
+  ready: boolean;
+  /** Its saved prompt is older than the console's: the row offers the prompt to copy. */
+  stale: boolean;
+  /** "The one stored 3 days ago is overwritten.", said on Replace; null with none stored. */
+  overwrites: string | null;
+  presses: readonly AccountPress[];
+  /** This reader's newest test start in it, for the setup's last step: on their own accounts only. */
+  lastTest: StartLine | null;
+}
+
+/** `GET /settings/accounts.json`. */
+export interface AccountsData {
+  accounts: readonly AccountRow[];
+  started: readonly StartLine[];
+  /** False while the console holds no key to seal a token with: Save is off, and `noKey` says why. */
+  canStore: boolean;
+  noKey: string;
+  /** The scheduled task's prompt, and its version. */
+  prompt: { text: string; version: string };
+  /** Where the setup's first two steps happen, on Claude. */
+  tasks: { href: string; label: string; repository: string };
+  /** How long a person can mark their account at its limit for, and the one picked first. */
+  limitHours: readonly { value: number; words: string }[];
+  limitDefault: number;
+}
+
+/** Starting agents' read. A start, a plan, an address stored and a gap each name one of these. */
+export const ACCOUNTS_READ: Read = { key: ["accounts"], url: `${ACCOUNTS_PATH}.json`, facts: ["agents", "plans", "gaps"] };
+
+/** What a write on Starting agents tells the page: where to go next with its line, the line alone, or why it was not done. */
+export type AccountsAnswer = { href: string; notice: string; bad?: boolean } | { notice: string; bad?: boolean } | { problem: string };
+
+/** Connecting Sentry, PostHog and Vercel from Health (#7072, #7401): the dialog over Overview, its Test again, and Disconnect. */
+export const CONNECT_PATH = `${HEALTH_PATH}/connect`;
+export const CONNECT_TEST_PATH = `${CONNECT_PATH}/test`;
+export const DISCONNECT_PATH = `${HEALTH_PATH}/disconnect`;
+export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+export const CONNECT_STEPS = ["Make a key", "Paste it", "Test"] as const;
+export type ConnectStep = 1 | 2 | 3;
+export const connectStepOf = (asked: string | null): ConnectStep | null => (asked === "1" || asked === "2" || asked === "3" ? (Number(asked) as ConnectStep) : null);
+export const connectHref = (provider: ProviderName, step?: ConnectStep): string => `${CONNECT_PATH}?${new URLSearchParams({ provider, ...(step ? { step: String(step) } : {}) }).toString()}`;
+export const disconnectHref = (provider: ProviderName): string => `${DISCONNECT_PATH}?${new URLSearchParams({ provider }).toString()}`;
+
+/** `GET /health/connect.json?provider=`: what making a provider's key takes, and what is kept now. A kept key is never sent back, only its last four. */
+export interface ConnectData {
+  provider: ProviderName;
+  name: string;
+  make: { where: string; href: string; press: string; name: string | null; scopesLabel: string; scopes: readonly string[]; then: string };
+  /** What is kept now: the key's last four, whether it can be read (null while the console can't open it yet), its PostHog region, and when it was tested. */
+  stored: { hint: string; readable: boolean | null; host: string | null; tested: string } | null;
+  canStore: boolean;
+  noKey: string;
+  /** The fields step 2 asks for. */
+  fields: {
+    key: { label: string; placeholder: string };
+    extra: { label: string; placeholder: string; note: string } | null;
+    hosts: readonly { value: string; words: string }[] | null;
+  };
+  /** Said once a test passed: what reads with it next. */
+  next: string | null;
+  /** What Disconnect stops, with the kept key's last four; null with no key kept. */
+  disconnect: string | null;
+}
+
+/** What the connect read answers: the dialog's data, or, to anyone but the owner, why it is not theirs. */
+export type ConnectRead = ConnectData | { problem: string };
+
+/** A connect read, by its provider. Health's keys announce "health". */
+export function connectRead(search: URLSearchParams): Read {
+  // The provider is passed as asked: one the console does not connect is the server's 404, which the dialog says, never
+  // another provider's dialog whose presses would act on that provider's key.
+  const asked = search.get("provider") ?? "";
+  return { key: ["health", "connect", asked], url: `${CONNECT_PATH}.json?${new URLSearchParams({ provider: asked }).toString()}`, facts: ["health"] };
+}
+
+/** What a connect write tells the dialog: where to go next with its line, what a test found, or why it was not done. */
+export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
+
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit";
+  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1188,6 +1511,16 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()) },
   { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path) },
   { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path) },
+  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ },
+  // Starting agents, and its dialogs over it: each reads the page's one read.
+  { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ },
+  { id: "accounts-replace", path: ACCOUNTS_REPLACE_PATH, read: () => ACCOUNTS_READ },
+  { id: "accounts-remove", path: ACCOUNTS_REMOVE_PATH, read: () => ACCOUNTS_READ },
+  // Health's key dialogs over Overview: the dialog's own read; Overview reads its own as it always does.
+  { id: "health-connect", path: CONNECT_PATH, read: connectRead },
+  { id: "health-disconnect", path: DISCONNECT_PATH, read: connectRead },
+  { id: "gateway", path: GATEWAY_PATH, read: gatewayRead },
+  { id: "call", path: `${GATEWAY_PATH}/calls/:id`, read: (_search, path) => callRead(path) },
 ];
 
 const matches = (pattern: string, path: string) => {

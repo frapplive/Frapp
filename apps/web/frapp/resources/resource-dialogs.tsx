@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import {
   RESOURCES_WORDS,
   renamedFolderName,
+  useCreateDocumentFolder,
   useDeleteDocument,
   useDeleteDocumentFolder,
   useUpdateDocument,
@@ -215,5 +216,108 @@ export function DeleteResourceDialog({
         </>
       }
     />
+  );
+}
+
+/** Where a new folder goes: the top (`null`), or inside a place's folder. */
+export type NewFolderTarget = { inside: ResourcesPlace | null };
+
+/**
+ * New folder (3C6, #7298): one name, at the top or inside a folder
+ * (`inside_folder_id`), where it is named under it and starts with its
+ * lists. Inside a folder from Google Drive the menu never offers it; the
+ * API's 409 shows here in its words if it comes.
+ */
+export function NewFolderDialog({
+  target,
+  onClose,
+  onMade,
+}: {
+  target: NewFolderTarget | null;
+  onClose: () => void;
+  /** The folder's full name, to open it. */
+  onMade?: (name: string) => void;
+}) {
+  return (
+    <Dialog
+      open={target !== null}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={
+        target?.inside
+          ? RESOURCES_WORDS.newFolderIn(target.inside.label)
+          : RESOURCES_WORDS.newFolder
+      }
+    >
+      {target ? (
+        <NewFolderForm
+          key={target.inside?.key ?? "top"}
+          target={target}
+          onClose={onClose}
+          onMade={onMade}
+        />
+      ) : null}
+    </Dialog>
+  );
+}
+
+function NewFolderForm({
+  target,
+  onClose,
+  onMade,
+}: {
+  target: NewFolderTarget;
+  onClose: () => void;
+  onMade?: (name: string) => void;
+}) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const create = useCreateDocumentFolder();
+  const trimmed = name.trim();
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (!trimmed || create.isPending) return;
+    const inside = target.inside?.folder ?? null;
+    create.mutate(
+      inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },
+      {
+        onSuccess: (made) => {
+          toast({ line: RESOURCES_WORDS.folderMade });
+          onClose();
+          onMade?.(made.name);
+        },
+        onError: (failure: unknown) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+      },
+    );
+  };
+
+  return (
+    <form onSubmit={submit} className="fr:flex fr:flex-col fr:gap-4.5">
+      <Field label={RESOURCES_WORDS.name} error={error}>
+        <TextField
+          size="base"
+          autoFocus
+          value={name}
+          onChange={(event) => {
+            setName(event.target.value);
+            setError(null);
+          }}
+        />
+      </Field>
+      <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
+        <Button size="small" onClick={onClose}>
+          {RESOURCES_WORDS.cancel}
+        </Button>
+        <Button
+          size="small"
+          variant="main"
+          type="submit"
+          pending={create.isPending}
+          unmet={trimmed ? null : RESOURCES_WORDS.name}
+        >
+          {RESOURCES_WORDS.newFolder}
+        </Button>
+      </div>
+    </form>
   );
 }

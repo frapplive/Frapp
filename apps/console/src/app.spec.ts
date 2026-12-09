@@ -74,7 +74,8 @@ describe("GitHub sign-in", () => {
       "/pulls.json": '"copied":false',
       // Health's Overview is a React page (#7183): its read carries the release.
       "/health.json": "test-release",
-      "/settings": "octo-owner",
+      // Settings is a React page (#7405): its read says who is signed in.
+      "/settings.json": "octo-owner",
     };
     for (const [path, text] of Object.entries(expected)) {
       const response = await browser.get(path);
