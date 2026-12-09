@@ -326,6 +326,21 @@ export function rushCardLine(
 }
 
 /**
+ * The words a prospect's fields go by, wherever they are named: the List's
+ * columns, the Filter's rows and the prospect's property rows (#6457), so
+ * one screen never names one field two ways.
+ */
+export const RUSH_FIELD_WORDS = {
+  stage: "Stage",
+  owner: "Owner",
+  followUp: "Follow-up",
+  noOwner: "No owner",
+  you: "You",
+  /** An owner whose name the read no longer has. */
+  formerMember: "A former member",
+} as const;
+
+/**
  * Recruitment's page words in the new look (R14Board, R15Empty, #7360):
  * web's page now, and the phone's screens when 3G7 builds them, so both say
  * the same thing.
@@ -337,7 +352,7 @@ export const RUSH_BOARD_WORDS = {
   signups: "Sign-ups",
   views: "Recruitment views",
   search: "Search prospects",
-  noOwner: "No owner",
+  noOwner: RUSH_FIELD_WORDS.noOwner,
   open: "Open",
   more: "More for",
   prospect: "prospect",

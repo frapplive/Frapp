@@ -5,6 +5,7 @@ import {
 } from "@repo/validation";
 import { anyFilterRow, type FilterRow } from "./filter-rows";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
+import { RUSH_FIELD_WORDS } from "./rush-work";
 
 /**
  * Recruitment's filters (#6457, 3G1b), built once for web's Filter button and
@@ -45,17 +46,17 @@ export const RUSH_CLOSED_STAGES = "\u0000closed";
 const DUE = "due";
 
 export const RUSH_FILTER_WORDS = {
-  owner: "Owner",
+  owner: RUSH_FIELD_WORDS.owner,
   anyOwner: "Anyone",
-  you: "You",
-  noOwner: "No owner",
-  formerMember: "A former member",
+  you: RUSH_FIELD_WORDS.you,
+  noOwner: RUSH_FIELD_WORDS.noOwner,
+  formerMember: RUSH_FIELD_WORDS.formerMember,
   tag: "Tag",
   anyTag: "Any tag",
-  followUp: "Follow-up",
+  followUp: RUSH_FIELD_WORDS.followUp,
   anyFollowUp: "Any",
   dueForYou: "Due for you",
-  stage: "Stage",
+  stage: RUSH_FIELD_WORDS.stage,
   allOpen: "All open",
   closed: "Closed",
 } as const;

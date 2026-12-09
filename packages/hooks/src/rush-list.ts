@@ -1,7 +1,7 @@
 import { sortRushStages } from "@repo/validation";
 import type { RushPipelineAccess, RushStageView } from "./rush-pipeline";
 import type { RushPipelineCandidate } from "./use-rush-pipeline";
-import { rushRowMark } from "./rush-work";
+import { rushRowMark, RUSH_FIELD_WORDS } from "./rush-work";
 
 /**
  * Recruitment's List (#5924, R14List, step 3G2 of #6457): its sort, who a
@@ -170,7 +170,7 @@ export function rushGiveToChoices(
       : {
           ownerId: candidate.owner_id,
           ownerName: candidate.owner_name ?? null,
-          label: candidate.owner_name ?? "A former member",
+          label: candidate.owner_name ?? RUSH_FIELD_WORDS.formerMember,
         };
     return [current, ...others, nobody];
   }
@@ -186,14 +186,14 @@ export function rushGiveToChoices(
 export const RUSH_LIST_WORDS = {
   label: "Prospects",
   name: "Name",
-  stage: "Stage",
-  owner: "Owner",
-  followUp: "Follow-up",
+  stage: RUSH_FIELD_WORDS.stage,
+  owner: RUSH_FIELD_WORDS.owner,
+  followUp: RUSH_FIELD_WORDS.followUp,
   lastContact: "Last contact",
   rating: "Rating",
   closedReason: "Closed reason",
   actions: "Actions",
-  noOwner: "No owner",
+  noOwner: RUSH_FIELD_WORDS.noOwner,
   none: "None",
   giveTo: "Give to",
   /** A member's row in Give to when it is the viewer. */

@@ -13,7 +13,11 @@ import {
   rushStageLabel,
   type RushStageView,
 } from "./rush-pipeline";
-import { rushDayInSentence, rushLastContactLine } from "./rush-work";
+import {
+  rushDayInSentence,
+  rushLastContactLine,
+  RUSH_FIELD_WORDS,
+} from "./rush-work";
 import type {
   RushContact,
   RushNote,
@@ -29,9 +33,9 @@ import type {
 
 /** The page's words. */
 export const RUSH_PROSPECT_WORDS = {
-  stage: "Stage",
-  owner: "Owner",
-  followUp: "Follow-up",
+  stage: RUSH_FIELD_WORDS.stage,
+  owner: RUSH_FIELD_WORDS.owner,
+  followUp: RUSH_FIELD_WORDS.followUp,
   bid: "Bid",
   noneYet: "None yet",
   none: "None",
@@ -81,10 +85,10 @@ export const RUSH_PROSPECT_WORDS = {
   pickDay: "Pick a day",
   whatToDo: "What to do",
   clearFollowUp: "Clear follow-up",
-  noOwner: "No owner",
+  noOwner: RUSH_FIELD_WORDS.noOwner,
   claim: "Claim",
   letGo: "Let go",
-  you: "You",
+  you: RUSH_FIELD_WORDS.you,
   ownerOf: (name: string) => `Owner of ${name}`,
   stageOf: (name: string) => `Stage of ${name}`,
   rateStep: (step: number, max: number) => `${step} of ${max}`,
