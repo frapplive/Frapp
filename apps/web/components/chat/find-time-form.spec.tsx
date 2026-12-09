@@ -6,7 +6,7 @@ import {
   addFindTimeRow,
   emptyFindTimeDraft,
   type FindTimeFormDraft,
-} from "./find-time-draft";
+} from "@repo/chat-core/find-time-draft";
 
 // Monday, November 30 2026, 9:00 local.
 const NOW = new Date(2026, 10, 30, 9, 0);

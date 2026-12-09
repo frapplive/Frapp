@@ -9,6 +9,7 @@ import {
   TimeField,
   timeOptions,
 } from "./time-field";
+import { Field } from "./field";
 
 function Starts({
   initial = "18:30",
@@ -173,5 +174,19 @@ describe("TimeField", () => {
     await user.keyboard("{ArrowDown}{Escape}");
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("inside a Field, takes its label and its error, and names its list by the label (#6906)", async () => {
+    const user = userEvent.setup();
+    render(
+      <Field label="Ends" error="Pick a time after the start">
+        <TimeField value="18:30" onChange={() => {}} />
+      </Field>,
+    );
+    const pill = screen.getByRole("button", { name: "Ends 6:30 PM" });
+    expect(pill).toHaveAttribute("aria-invalid", "true");
+    expect(pill).toHaveAccessibleDescription("Pick a time after the start");
+    await user.click(pill);
+    expect(screen.getByRole("dialog", { name: "Ends" })).toBeInTheDocument();
   });
 });

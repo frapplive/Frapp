@@ -1,0 +1,93 @@
+import { useMemo } from "react";
+import {
+  attendanceFieldsOf,
+  eventTimingFieldsOf,
+  seriesRuleOf,
+  seriesStartsIn,
+  type EventEditStored,
+  type EventEditTarget,
+  type SeriesEventFields,
+} from "@repo/validation";
+import { useEvent, useEvents } from "./use-events";
+
+/** An event as Edit reads it: what the save compares and where it sends. */
+export type EditableEvent = SeriesEventFields & EventEditStored;
+
+const text = (row: Record<string, unknown>, key: string) =>
+  typeof row[key] === "string" ? (row[key] as string) : null;
+
+/**
+ * `GET /v1/events/:id` read loosely into what Edit compares against, or
+ * `null` when the read isn't an event. The check-in zone and the agenda are
+ * left out on purpose: the form has no field for them, so a save never
+ * sends them (`eventEditPatch` skips a key the form leaves out).
+ */
+export function editableEventOf(data: unknown): EditableEvent | null {
+  if (!data || typeof data !== "object") return null;
+  const row = data as Record<string, unknown>;
+  const id = text(row, "id");
+  const name = text(row, "name");
+  const start = text(row, "start_time");
+  const end = text(row, "end_time");
+  if (!id || !name || !start || !end) return null;
+  return {
+    id,
+    name,
+    start_time: start,
+    end_time: end,
+    parent_event_id: text(row, "parent_event_id"),
+    recurrence_rule: text(row, "recurrence_rule"),
+    location: text(row, "location"),
+    description: text(row, "description"),
+    point_value: typeof row.point_value === "number" ? row.point_value : null,
+    attendance: attendanceFieldsOf(row),
+    event_type_id: text(row, "event_type_id"),
+    ...eventTimingFieldsOf(row),
+  };
+}
+
+/**
+ * What Edit opens on (R15Calendar, cutover 3A9, #7008), on web and the
+ * phone: the event, its series' rule and head (a generated meeting reads its
+ * parent) and the series' real next meetings, so a Repeat change steps from
+ * the meeting still to come, as today's editors do. `ready` waits for the
+ * parent and the list, so nothing steps from a guess while they load.
+ */
+export function useEventEditTarget(eventId: string): {
+  target: EventEditTarget<EditableEvent> | null;
+  ready: boolean;
+  failed: boolean;
+  retry: () => void;
+} {
+  const eventQuery = useEvent(eventId);
+  const event = useMemo(
+    () => editableEventOf(eventQuery.data),
+    [eventQuery.data],
+  );
+  const parentQuery = useEvent(event?.parent_event_id ?? "");
+  const parent = useMemo(
+    () => editableEventOf(parentQuery.data),
+    [parentQuery.data],
+  );
+  const inSeries = !!(event?.parent_event_id || event?.recurrence_rule);
+  const listQuery = useEvents({ enabled: inSeries });
+  const target = useMemo<EventEditTarget<EditableEvent> | null>(() => {
+    if (!event) return null;
+    const base = {
+      event,
+      seriesRule: seriesRuleOf(event, parent),
+      parent: event.parent_event_id ? parent : null,
+    };
+    return { ...base, seriesStarts: seriesStartsIn(base, listQuery.data) };
+  }, [event, parent, listQuery.data]);
+  const ready =
+    target !== null &&
+    (!event?.parent_event_id || !parentQuery.isPending) &&
+    !listQuery.isLoading;
+  return {
+    target,
+    ready,
+    failed: eventQuery.isError && eventQuery.data === undefined,
+    retry: () => void eventQuery.refetch(),
+  };
+}

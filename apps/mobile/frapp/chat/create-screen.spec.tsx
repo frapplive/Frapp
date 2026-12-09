@@ -2,10 +2,10 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * The plus's New poll, New event and New task on the phone (#7037 and
- * #7090, steps 4g2 and 4g3): web's `CreatePane`
- * (`apps/web/frapp/chat/create-pane.spec.tsx`) as a pushed screen, in
- * web's words, with its commit in the floating action bar.
+ * The plus's New poll, New event and New task on the phone (#7037, #7090,
+ * #7008): web's `CreatePane` (`apps/web/frapp/chat/create-pane.spec.tsx`)
+ * as a pushed screen, in web's words. The poll commits in the floating
+ * action bar; Event and Task are Calendar's forms.
  */
 const state = vi.hoisted(() => ({
   permissions: ["polls:create"] as string[],
@@ -20,6 +20,8 @@ const state = vi.hoisted(() => ({
   postEvent: vi.fn(),
   postTask: vi.fn(),
   refreshed: [] as string[],
+  createEvent: vi.fn(),
+  createTask: vi.fn(),
 }));
 
 vi.mock("react-native", async () => {
@@ -32,6 +34,14 @@ vi.mock("@/frapp/face-paint", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   useChapterAccent: () => null,
+  useViewerUserId: () => "u1",
+  useActiveChapterId: () => "ch1",
+  useNow: () => Date.now(),
+  useEventTypes: () => ({ data: [] }),
+  useCreateEvent: () => ({ mutateAsync: state.createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+  useCreateTask: () => ({ mutateAsync: state.createTask }),
+  useUpdateTask: () => ({ mutateAsync: vi.fn() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useCurrentChapter: () => ({ data: null, fetchStatus: "idle" }),
   useChapterModulesRead: () => ({
@@ -56,6 +66,28 @@ vi.mock("@repo/hooks", () => ({
     return write();
   },
 }));
+// Who an event or a task can be for: two members, no roles.
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
+  const members = [
+    { user_id: "u2", display_name: "Sam Ortiz" },
+    { user_id: "u1", display_name: "Alex Rivera" },
+  ];
+  return {
+    ...real,
+    useWhoChoices: (options: { roles?: boolean } = {}) => ({
+      ...real.whoChoicesFrom([], [], members, {
+        people: true,
+        roles: options.roles ?? true,
+        rolesLoaded: true,
+        tiersLoaded: true,
+      }),
+      loading: false,
+      failed: false,
+    }),
+  };
+});
 vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
@@ -89,6 +121,12 @@ import {
   keepCreateDraft,
   keptCreateDraft,
 } from "@repo/hooks/create-drafts";
+import {
+  EVENT_FORM_LABELS,
+  EVENT_FORM_WORDS,
+  eventFormNoCardLine,
+} from "@repo/chat-core/event-form";
+import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { CreateScreen } from "@/frapp/chat/create-screen";
 import { channelPath } from "@/frapp/shell/places";
@@ -392,7 +430,12 @@ describe("New poll on the phone", () => {
   });
 });
 
-/** What the forms below share: a pushed screen, its commit and its rows. */
+/**
+ * What the plus's Event and Task share: Calendar's own New event and New
+ * task (3A9, #7008), opened over the conversation, posting their card there
+ * when the thing can carry one, as web's pane decides. The forms' own rows
+ * are `event-form-screen.spec.tsx`'s and `task-form-screen.spec.tsx`'s.
+ */
 function harness(kind: "event" | "task") {
   const box: { tree?: ReactTestRenderer } = {};
   const root = () => box.tree!.root;
@@ -418,6 +461,18 @@ function harness(kind: "event" | "task") {
       node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
     );
   };
+  /** A row, by the start of what a screen reader hears. */
+  const pressRow = async (start: string) => {
+    const node = root()
+      .findAll((each) => (each.type as unknown) === "Pressable")
+      .find((each) =>
+        (each.props.accessibilityLabel as string | undefined)?.startsWith(
+          start,
+        ),
+      );
+    if (!node) throw new Error(`No row "${start}"`);
+    await act(async () => node.props.onPress());
+  };
   const type = async (label: string, words: string) => {
     const node = root()
       .findAll((each) => (each.type as unknown) === "TextInput")
@@ -425,56 +480,51 @@ function harness(kind: "event" | "task") {
     if (!node) throw new Error(`No field "${label}"`);
     await act(async () => node.props.onChangeText(words));
   };
-  /** A picker or field by its name, as its sheet would answer it. */
-  const control = (label: string) =>
-    root().find(
-      (node) =>
-        node.props.label === label && typeof node.props.onChange === "function",
-    );
-  return { box, draw, button, press, type, control };
+  return { box, draw, button, press, pressRow, type };
 }
 
-describe("New event on the phone", () => {
+function reset() {
+  vi.clearAllMocks();
+  forgetCreateDrafts();
+  state.ctx = { userId: "u1" };
+  state.postEvent.mockImplementation(async () => ({ ok: true }));
+  state.postTask.mockImplementation(async () => ({ ok: true }));
+  state.createEvent.mockImplementation(async () => ({ id: "e1" }));
+  state.createTask.mockImplementation(async () => ({ id: "t1" }));
+  state.toasts = [];
+  state.modules = "ready";
+  state.captured = [];
+  state.offline = false;
+  state.paidHold = null;
+  state.refreshed = [];
+}
+
+describe("the plus's Event on the phone", () => {
   const ui = harness("event");
   beforeEach(() => {
-    vi.clearAllMocks();
-    forgetCreateDrafts();
+    reset();
     state.permissions = ["events:create", "members:view"];
-    state.ctx = { userId: "u1" };
-    state.postEvent.mockImplementation(async () => ({ ok: true }));
-    state.toasts = [];
-    state.modules = "ready";
-    state.captured = [];
-    state.offline = false;
-    state.paidHold = null;
-    state.refreshed = [];
     vi.mocked(useRouter().canGoBack).mockReturnValue(true);
   });
   afterEach(() => {
     act(() => ui.box.tree?.unmount());
     ui.box.tree = undefined;
   });
-  const create_ = () => ui.button(CREATE_CARD_WORDS.createEvent);
+  const create_ = () => ui.button(EVENT_FORM_LABELS.create);
 
-  it("opens on web's title and rows, in web's order", async () => {
+  it("opens Calendar's New event, with Cancel and Create on top", async () => {
     await ui.draw();
     const text = screenText(ui.box.tree!);
-    expect(text).toContain(CREATE_CARD_WORDS.eventTitle);
-    const order = [
-      CREATE_CARD_WORDS.day,
-      CREATE_CARD_WORDS.starts,
-      CREATE_CARD_WORDS.ends,
-    ].map((words) => text.indexOf(words));
-    expect(order.every((at) => at >= 0)).toBe(true);
-    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(text).toContain(EVENT_FORM_LABELS.newTitle);
+    expect(ui.button("Cancel")).toBeDefined();
+    expect(create_().props.accessibilityHint).toBe(EVENT_FORM_WORDS.needsName);
   });
 
-  it("starts at the next hour for an hour, and posts what /event makes", async () => {
+  it("posts its card through the conversation, and goes back to it", async () => {
     await ui.draw();
-    expect(create_().props.accessibilityHint).toBeTruthy();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBeUndefined();
-    await ui.press(CREATE_CARD_WORDS.createEvent);
+    await ui.press(EVENT_FORM_LABELS.create);
     expect(state.postEvent).toHaveBeenCalledTimes(1);
     const [ctx, channelId, input] = state.postEvent.mock.calls[0]!;
     expect(ctx).toBe(state.ctx);
@@ -483,29 +533,25 @@ describe("New event on the phone", () => {
     const length =
       new Date(input.end_time).getTime() - new Date(input.start_time).getTime();
     expect(length).toBe(3_600_000);
+    expect(state.createEvent).not.toHaveBeenCalled();
     // The phone's calendar has no Realtime listener: the write refreshes it.
     expect(state.refreshed).toEqual(["event"]);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
   });
 
-  it("takes its name on one line, as web's does, where a poll's question wraps", async () => {
+  it("makes an event only for some people without a card, and says so", async () => {
     await ui.draw();
-    const name = ui.box
-      .tree!.root.findAll((each) => (each.type as unknown) === "TextInput")
-      .find(
-        (each) => each.props.accessibilityLabel === CREATE_CARD_WORDS.eventName,
-      )!;
-    expect(name.props.multiline).toBe(false);
-    expect(name.props.returnKeyType).toBe("done");
-  });
-
-  it("moves the end along when the start moves, keeping its length", async () => {
-    await ui.draw();
-    await act(async () =>
-      ui.control(CREATE_CARD_WORDS.starts).props.onChange("18:00"),
-    );
-    expect(ui.control(CREATE_CARD_WORDS.ends).props.value).toBe("19:00");
+    await ui.type(EVENT_FORM_LABELS.name, "Officers dinner");
+    await ui.pressRow(EVENT_FORM_LABELS.who);
+    await ui.press("Sam Ortiz");
+    await ui.press(EVENT_FORM_LABELS.create);
+    expect(state.postEvent).not.toHaveBeenCalled();
+    expect(state.createEvent).toHaveBeenCalledTimes(1);
+    expect(state.toasts).toEqual([
+      { line: eventFormNoCardLine("Officers dinner", "keptOut") },
+    ]);
+    expect(useRouter().back).toHaveBeenCalledTimes(1);
   });
 
   it("closes and says so when the event was made but its answer was lost", async () => {
@@ -514,8 +560,8 @@ describe("New event on the phone", () => {
       throw lost;
     });
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
-    await ui.press(CREATE_CARD_WORDS.createEvent);
+    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
+    await ui.press(EVENT_FORM_LABELS.create);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
     // It stays until closed: missed, the event gets made twice.
     expect(state.toasts).toEqual([
@@ -530,121 +576,91 @@ describe("New event on the phone", () => {
       error: "Events are turned off",
     }));
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
-    await ui.press(CREATE_CARD_WORDS.createEvent);
+    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
+    await ui.press(EVENT_FORM_LABELS.create);
     expect(screenText(ui.box.tree!)).toContain("Events are turned off");
     expect(useRouter().back).not.toHaveBeenCalled();
     expect(keptCreateDraft("u1", "c1", "event")).toBeDefined();
   });
 
-  it("is held with the reason while the chapter's subscription doesn't allow it", async () => {
+  it("is held by the plan, the connection and the role, as the plus is", async () => {
     state.paidHold = "Your chapter's plan has ended.";
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
+    await ui.type(EVENT_FORM_LABELS.name, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBe(
       "Your chapter's plan has ended.",
     );
-    await ui.press(CREATE_CARD_WORDS.createEvent);
+    await ui.press(EVENT_FORM_LABELS.create);
     expect(state.postEvent).not.toHaveBeenCalled();
-  });
 
-  it("waits offline: Reconnect first", async () => {
+    act(() => ui.box.tree?.unmount());
+    state.paidHold = null;
     state.offline = true;
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBe("Reconnect first");
-    await ui.press(CREATE_CARD_WORDS.createEvent);
-    expect(state.postEvent).not.toHaveBeenCalled();
-  });
 
-  it("holds its commit for a role that can't make events", async () => {
+    act(() => ui.box.tree?.unmount());
+    state.offline = false;
     state.permissions = ["polls:create"];
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.eventName, "Chapter dinner");
     expect(create_().props.accessibilityHint).toBe(
       "Your role can't create events.",
     );
   });
 });
 
-describe("New task on the phone", () => {
+describe("the plus's Task on the phone", () => {
   const ui = harness("task");
   beforeEach(() => {
-    vi.clearAllMocks();
-    forgetCreateDrafts();
+    reset();
     state.permissions = ["tasks:manage", "members:view"];
-    state.ctx = { userId: "u1" };
-    state.postTask.mockImplementation(async () => ({ ok: true }));
-    state.toasts = [];
-    state.modules = "ready";
-    state.captured = [];
-    state.offline = false;
-    state.paidHold = null;
-    state.refreshed = [];
     vi.mocked(useRouter().canGoBack).mockReturnValue(true);
   });
   afterEach(() => {
     act(() => ui.box.tree?.unmount());
     ui.box.tree = undefined;
   });
-  const create_ = () => ui.button(CREATE_CARD_WORDS.createTask);
-  const people = () =>
-    (
-      ui.control(CREATE_CARD_WORDS.assignee).props.options as {
-        value: string;
-        label: string;
-      }[]
-    ).map((option) => option.label);
+  const give = () => ui.button(TASK_FORM_LABELS.give);
 
-  it("needs a name and someone it's for, then posts what /task makes", async () => {
+  it("needs a name and someone it's for, then posts one person's card", async () => {
     await ui.draw();
-    expect(create_().props.accessibilityHint).toBe(
-      CREATE_CARD_WORDS.needsTaskName,
-    );
-    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
-    expect(create_().props.accessibilityHint).toBe(
-      CREATE_CARD_WORDS.needsAssignee,
-    );
-    await ui.press(CREATE_CARD_WORDS.createTask);
-    expect(state.postTask).not.toHaveBeenCalled();
-    await act(async () =>
-      ui.control(CREATE_CARD_WORDS.assignee).props.onChange("u2"),
-    );
-    expect(create_().props.accessibilityHint).toBeUndefined();
-    await ui.press(CREATE_CARD_WORDS.createTask);
+    expect(screenText(ui.box.tree!)).toContain(TASK_FORM_LABELS.newTitle);
+    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsTitle);
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    expect(give().props.accessibilityHint).toBe(TASK_FORM_WORDS.needsPeople);
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Sam Ortiz");
+    expect(give().props.accessibilityHint).toBeUndefined();
+    await ui.press(TASK_FORM_LABELS.give);
     expect(state.postTask).toHaveBeenCalledWith(state.ctx, "c1", {
       title: "Book the venue",
       assignee_id: "u2",
-      due_date: null,
     });
     // As web posts it: the task board is refreshed too.
     expect(state.refreshed).toEqual(["task"]);
     expect(useRouter().back).toHaveBeenCalledTimes(1);
   });
 
-  it("names you among the people it can be for, sorted", async () => {
+  it("gives several people a copy each, without a card, and says so", async () => {
     await ui.draw();
-    expect(people()).toEqual([
-      CREATE_CARD_WORDS.you("Alex Rivera"),
-      "Sam Ortiz",
-    ]);
-  });
-
-  it("takes a due date, and clears it", async () => {
-    await ui.draw();
-    await act(async () =>
-      ui.control(CREATE_CARD_WORDS.due).props.onChange("2026-12-20"),
-    );
-    expect(ui.control(CREATE_CARD_WORDS.due).props.value).toBe("2026-12-20");
-    await ui.press(CREATE_CARD_WORDS.clearDue);
-    expect(ui.control(CREATE_CARD_WORDS.due).props.value).toBeNull();
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Sam Ortiz");
+    await ui.press("Alex Rivera");
+    await ui.press(TASK_FORM_LABELS.give);
+    expect(state.postTask).not.toHaveBeenCalled();
+    expect(state.createTask).toHaveBeenCalledWith({
+      title: "Book the venue",
+      assignee_ids: ["u2", "u1"],
+    });
+    expect(state.toasts).toEqual([{ line: TASK_FORM_LABELS.givenNoCard(2) }]);
   });
 
   it("waits offline: Reconnect first", async () => {
     state.offline = true;
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
-    expect(create_().props.accessibilityHint).toBe("Reconnect first");
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    expect(give().props.accessibilityHint).toBe("Reconnect first");
   });
 
   it("closes and says so when the task's answer was lost", async () => {
@@ -653,11 +669,10 @@ describe("New task on the phone", () => {
       unconfirmed: true,
     }));
     await ui.draw();
-    await ui.type(CREATE_CARD_WORDS.taskName, "Book the venue");
-    await act(async () =>
-      ui.control(CREATE_CARD_WORDS.assignee).props.onChange("u1"),
-    );
-    await ui.press(CREATE_CARD_WORDS.createTask);
+    await ui.type(TASK_FORM_LABELS.name, "Book the venue");
+    await ui.pressRow(TASK_FORM_LABELS.people);
+    await ui.press("Alex Rivera");
+    await ui.press(TASK_FORM_LABELS.give);
     expect(state.toasts).toEqual([
       { line: CREATE_CARD_WORDS.taskUnconfirmed, lasting: true },
     ]);

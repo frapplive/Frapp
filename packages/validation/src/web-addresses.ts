@@ -261,9 +261,15 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         pathname: "/activity",
         params: { [P.events.task]: "task" },
       },
-      // The Tasks view and whose tasks it shows have no screen of their
-      // own on today's phone: Events.
-      { pathname: "/events", implied: [P.events.view, P.events.whose] },
+      // The Tasks view is today's phone's Activity (which hands a link on
+      // to the new Calendar's Tasks with the switch on); whose tasks it
+      // shows has no screen of its own there.
+      {
+        when: [P.events.view],
+        pathname: "/activity",
+        implied: [P.events.view, P.events.whose],
+      },
+      { pathname: "/events", implied: [P.events.whose] },
     ],
   },
   {

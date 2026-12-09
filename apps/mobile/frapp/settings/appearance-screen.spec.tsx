@@ -91,7 +91,7 @@ describe("the phone's Appearance screen", () => {
     tree!.root.findAll(
       (node) =>
         (node.type as unknown) === "Pressable" &&
-        node.props.accessibilityRole === "button" &&
+        node.props.accessibilityRole === "radio" &&
         Object.values(NAMES).includes(node.props.accessibilityLabel),
     );
   const row = (startsWith: string) =>
@@ -103,7 +103,7 @@ describe("the phone's Appearance screen", () => {
   };
   const picked = () =>
     rows()
-      .filter((node) => node.props.accessibilityState?.selected === true)
+      .filter((node) => node.props.accessibilityState?.checked === true)
       .map((node) => node.props.accessibilityLabel);
 
   it("is named Appearance once, with a way back", async () => {
@@ -127,6 +127,18 @@ describe("the phone's Appearance screen", () => {
     expect(rows().map((node) => node.props.accessibilityLabel)).toEqual(
       Object.values(NAMES),
     );
+    // One radio group, named, of radios a screen reader hears checked or not.
+    const groups = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "radiogroup",
+    );
+    expect(groups.map((node) => node.props.accessibilityLabel)).toEqual([
+      SHAPE_WORDS.title,
+    ]);
+    expect(
+      rows().map((node) => node.props.accessibilityState?.checked),
+    ).toEqual([true, false, false]);
     const words = tree!.root
       .findAllByType(Text)
       .map((node) => [node.props.children].flat().join(""));
@@ -205,7 +217,7 @@ describe("the phone's Appearance screen", () => {
     await draw();
     const checks = tree!.root.findAll(
       (node) =>
-        typeof node.type === "string" && node.props.testID === "shape-picked",
+        typeof node.type === "string" && node.props.testID === "radio-checked",
     );
     expect(checks).toHaveLength(1);
     // It is the picked row's own: the row after Soft's, before Crisp's.
@@ -213,14 +225,14 @@ describe("the phone's Appearance screen", () => {
       .findAll(
         (node) =>
           typeof node.type === "string" &&
-          (node.props.testID === "shape-picked" ||
+          (node.props.testID === "radio-checked" ||
             String(node.props.testID).startsWith("shape-preview-")),
       )
       .map((node) => node.props.testID);
     expect(order).toEqual([
       "shape-preview-soft",
       "shape-preview-balanced",
-      "shape-picked",
+      "radio-checked",
       "shape-preview-crisp",
     ]);
   });

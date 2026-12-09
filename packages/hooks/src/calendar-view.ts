@@ -101,6 +101,7 @@ export const CALENDAR_WORDS = {
   showTasks: "Tasks",
   showBirthdays: "Birthdays",
   event: "event",
+  task: "task",
   overdue: (count: number) =>
     `${count} overdue ${count === 1 ? "task" : "tasks"}`,
   /** Under the overdue row: when the oldest was due. */

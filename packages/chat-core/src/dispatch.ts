@@ -1144,7 +1144,12 @@ async function dispatchEvent(
   });
 }
 
-/** What {@link postEvent} creates: the one-liner's fields, read or typed. */
+/**
+ * What {@link postEvent} creates: the one-liner's fields, read or typed, or
+ * the whole New event form's (`checkEventForm`'s body, #7008), timed and
+ * open to the chapter, since only such an event's card can be posted
+ * (`eventFormCardFor`).
+ */
 export interface EventInput {
   name: string;
   /** ISO instants. */
@@ -1153,6 +1158,17 @@ export interface EventInput {
   location?: string;
   /** 10 when omitted, the spec default. */
   point_value?: number;
+  /** Not required when omitted, as the one-liner makes one. */
+  is_mandatory?: boolean;
+  description?: string;
+  is_tentative?: true;
+  others_invited?: boolean;
+  required_role_ids?: string[];
+  optional_role_ids?: string[];
+  required_user_ids?: string[];
+  optional_user_ids?: string[];
+  recurrence_rule?: string;
+  event_type_id?: string;
 }
 
 /**
@@ -1175,17 +1191,14 @@ export async function postEvent(
   try {
     const result = await ctx.apiClient.POST("/v1/events", {
       body: {
-        name: input.name,
-        start_time: input.start_time,
-        end_time: input.end_time,
-        location: input.location,
+        ...input,
         // point_value and is_mandatory are required in the generated SDK type
         // (their DTO `@default` makes them non-optional); send the spec defaults
         // (10 points, not mandatory) when the command omits them — the
         // one-liner creates non-mandatory events by design (a required event
         // goes through the event form).
         point_value: input.point_value ?? 10,
-        is_mandatory: false,
+        is_mandatory: input.is_mandatory ?? false,
         channel_id: channelId,
         client_message_id: card.clientMessageId,
       },

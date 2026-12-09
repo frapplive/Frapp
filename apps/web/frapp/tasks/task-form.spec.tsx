@@ -1,0 +1,112 @@
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TASK_FORM_LABELS } from "@repo/chat-core/task-form";
+import { forgetCreateDrafts } from "@repo/hooks/create-drafts";
+import type { TaskRowModel } from "@repo/hooks/task-page";
+import { TASK_SERIES_SCOPE_COPY } from "@repo/validation";
+import { EditTaskPane } from "./task-form";
+
+/**
+ * A task's Edit (R15Calendar, #7008): only what changed is sent, and on the
+ * copy of a repeating task still to come it asks This task only or All
+ * upcoming tasks, which go as the server's instance and series writes.
+ */
+const state = vi.hoisted(() => ({
+  updateTask: vi.fn<(args: unknown) => Promise<void>>(async () => undefined),
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useViewerUserId: () => "u1",
+  useMyPermissions: () => ({ data: { permissions: ["tasks:manage", "members:view"] } }),
+  useUpdateTask: () => ({ mutateAsync: state.updateTask }),
+  useMemberDisplayNames: () => ({
+    byId: {},
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [{ kind: "person", id: "u2", name: "Maya Kim" }],
+    memberCount: 2,
+    nameOf: () => "Maya Kim",
+    loading: false,
+    failed: false,
+  }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: vi.fn(),
+}));
+
+/** A copy of a weekly series still to come, due a week out. */
+function weekly(): TaskRowModel {
+  const due = new Date();
+  due.setDate(due.getDate() + 7);
+  const day = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+  return {
+    id: "t1",
+    title: "Take out the recycling",
+    description: null,
+    dueDay: day,
+    dueAt: null,
+    dueDate: day,
+    assigneeId: "u2",
+    pointReward: null,
+    proofKind: "none",
+    displayStatus: "TODO",
+    storedStatus: "TODO",
+    createdAt: null,
+    series: {
+      recurrence_rule: `FREQ=WEEKLY;BYDAY=SU;TZID=${Intl.DateTimeFormat().resolvedOptions().timeZone}`,
+      next_due_date: day,
+      ended: false,
+    },
+  } as unknown as TaskRowModel;
+}
+
+beforeEach(() => {
+  forgetCreateDrafts();
+  state.updateTask.mockClear();
+});
+afterEach(cleanup);
+
+describe("a task's Edit", () => {
+  it.each([
+    [TASK_SERIES_SCOPE_COPY.thisTask, { title: "Recycling and glass" }],
+    [
+      TASK_SERIES_SCOPE_COPY.allUpcoming,
+      { title: "Recycling and glass", scope: "series" },
+    ],
+  ])("asks on a repeating task and sends %s as picked", async (pick, body) => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditTaskPane task={weekly()} onClose={onClose} />);
+    const name = screen.getByRole("textbox", { name: TASK_FORM_LABELS.name });
+    await user.clear(name);
+    await user.type(name, "Recycling and glass");
+    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    const dialog = await screen.findByRole("dialog", {
+      name: TASK_SERIES_SCOPE_COPY.saveTitle,
+    });
+    await user.click(within(dialog).getByRole("radio", { name: new RegExp(pick) }));
+    await user.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(state.updateTask).toHaveBeenCalledWith({ id: "t1", body });
+  });
+
+  it("closes without a write when nothing changed", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<EditTaskPane task={weekly()} onClose={onClose} />);
+    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.save }));
+    expect(onClose).toHaveBeenCalled();
+    expect(state.updateTask).not.toHaveBeenCalled();
+  });
+});

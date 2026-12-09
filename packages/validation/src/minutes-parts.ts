@@ -31,6 +31,8 @@ export const MINUTES_PAGE_COPY = {
   comingUp: "Coming up",
   /** A Coming up date that has its event in the calendar (R7Meeting). */
   onTheCalendar: "On the calendar",
+  /** A Coming up date with no event yet, for who may make one (#7008). */
+  addToCalendar: "Add to Calendar",
   due: MINUTES_READ_COPY.due,
   overdue: MINUTES_READ_COPY.overdue,
   /** The status words on a Yours row's symbol. */

@@ -1,6 +1,9 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import { handEventFormPrefill } from "@repo/chat-core/event-form";
+import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
 import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
@@ -28,7 +31,7 @@ import {
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
-import { taskPagePath } from "../tasks/task-paths";
+import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
@@ -106,7 +109,11 @@ export function minutesTabsShown(
 }
 
 /** Summary (R7Meeting): yours, In short, Coming up. */
+/** No dates are read for the create check: only who may make an event. */
+const NO_DATES: readonly { date: string; text: string }[] = [];
+
 function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
+  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -140,7 +147,11 @@ function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
           />
           <Group>
             {summary.comingUp.map((row, index) => (
-              <ComingUpRow key={`${row.date}-${index}`} row={row} />
+              <ComingUpRow
+                key={`${row.date}-${index}`}
+                row={row}
+                canAdd={canAddEvents}
+              />
             ))}
           </Group>
         </section>
@@ -151,7 +162,7 @@ function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
 
 /**
  * One of the reader's action items: done or not as its symbol, and the task
- * it became, opened on the new tree's task page (3A8) when the reader may.
+ * it became, opened on its page in Calendar (3A8, #7007) when the reader may.
  */
 function YoursRow({ row }: { row: MinutesYoursRow }) {
   const { status, word } = MINUTES_YOURS_STATUS[row.status];
@@ -165,8 +176,20 @@ function YoursRow({ row }: { row: MinutesYoursRow }) {
   );
 }
 
-/** A date the meeting named: its day, what it is, and its event when it has one. */
-function ComingUpRow({ row }: { row: MinutesComingUpRow }) {
+/**
+ * A date the meeting named: its day, what it is, and its event when it has
+ * one. One with none offers Add to Calendar (R7Meeting) to whoever may make
+ * an event, which opens New event on that day with its words as the name
+ * (3A9, #7008).
+ */
+function ComingUpRow({
+  row,
+  canAdd,
+}: {
+  row: MinutesComingUpRow;
+  canAdd: boolean;
+}) {
+  const router = useRouter();
   const meta = row.eventId
     ? `${row.text} · ${MINUTES_PAGE_COPY.onTheCalendar}`
     : row.text;
@@ -178,6 +201,15 @@ function ComingUpRow({ row }: { row: MinutesComingUpRow }) {
       trailing={
         row.eventId ? (
           <ChevronRight aria-hidden="true" className="fr:size-icon fr:text-text-faint" />
+        ) : canAdd ? (
+          <LinkButton
+            onClick={() => {
+              handEventFormPrefill({ name: row.text, date: row.date });
+              router.push(newEventOnPath(row.date));
+            }}
+          >
+            {MINUTES_PAGE_COPY.addToCalendar}
+          </LinkButton>
         ) : undefined
       }
     />

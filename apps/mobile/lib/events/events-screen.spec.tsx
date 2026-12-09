@@ -50,6 +50,13 @@ import {
   pickItemMenuAction,
 } from "@/components/item-actions-menu";
 
+// An arrival from outside hands off to the new Frapp (3A10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
+
 /**
  * s06, rendered: the Calendar's month (`app/(app)/events.tsx`) and the Day
  * screen it pushes (`app/(app)/calendar-day.tsx`, #5310). They live here: a

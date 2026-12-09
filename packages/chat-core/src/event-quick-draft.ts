@@ -3,16 +3,15 @@ import {
   localIsoDate,
   timeSpanMinutes,
 } from "@repo/formatting";
-import { localDateTimeToIso, type EventInput } from "./dispatch";
 import type { EventFormPrefill } from "./integrations";
 
 /**
  * The composer's quick Event form (#3983, and the new chat's plus, #6450
  * step 3c): the four things every event needs, its name, its day, when it
- * starts and when it ends, as Google Calendar's quick create asks for. Both
- * web's forms read their draft and its end here. The check is the new
- * form's; today's form keeps its own words and its per-field focus until
- * the cutover deletes it.
+ * starts and when it ends, as Google Calendar's quick create asks for. The
+ * new tree's New event (`event-form.ts`) grows its draft from this one and
+ * moves its end by `eventEndFollowing`; today's form keeps its own words
+ * and its per-field focus until the cutover deletes it.
  *
  * Location and points come only from a typed `/event`; the form has no field
  * for them, but carries them to the post so nothing typed is dropped.
@@ -97,45 +96,10 @@ export function eventEndFollowing(
   return addMinutesToTime(startTime, length);
 }
 
-/** What a quick event still needs, in the words the form says it. */
+/** What an event still needs, in the words New event says it (`EVENT_FORM_WORDS`). */
 export const EVENT_QUICK_PROBLEMS = {
   name: "Name the event first",
   date: "Pick a day first",
   time: "Set when it starts and ends",
   endsFirst: "End it after it starts",
 } as const;
-
-/**
- * The post a draft makes (`postEvent`'s input), or the first thing it still
- * needs. Its name is trimmed; its day and times are read in this device's
- * time zone, the organizer's wall clock.
- */
-export function checkEventQuickDraft(
-  draft: EventQuickDraft,
-): { ok: true; input: EventInput } | { ok: false; problem: string } {
-  const name = draft.name.trim();
-  if (!name) return { ok: false, problem: EVENT_QUICK_PROBLEMS.name };
-  if (!draft.date) return { ok: false, problem: EVENT_QUICK_PROBLEMS.date };
-  const start = draft.startTime
-    ? localDateTimeToIso(draft.date, draft.startTime)
-    : null;
-  const end = draft.endTime
-    ? localDateTimeToIso(draft.date, draft.endTime)
-    : null;
-  if (!start || !end) return { ok: false, problem: EVENT_QUICK_PROBLEMS.time };
-  if (new Date(end).getTime() <= new Date(start).getTime()) {
-    return { ok: false, problem: EVENT_QUICK_PROBLEMS.endsFirst };
-  }
-  return {
-    ok: true,
-    input: {
-      name,
-      start_time: start,
-      end_time: end,
-      ...(draft.location ? { location: draft.location } : {}),
-      ...(draft.pointValue !== undefined
-        ? { point_value: draft.pointValue }
-        : {}),
-    },
-  };
-}

@@ -59,6 +59,8 @@ vi.mock("@repo/hooks/use-meetings", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // `/events` reads who may open its forms (#7008); none opens here.
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useViewerUserId: () => "u1",
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Devin Okafor" },

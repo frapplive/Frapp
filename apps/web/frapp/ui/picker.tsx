@@ -182,6 +182,9 @@ export function Picker<T extends string>({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  // Inside a `Field`, its label names the list the pill opens.
+  const field = useFieldControl();
+  const name = label ?? field?.label;
   const current = options.find((option) => option.value === value) ?? null;
   return (
     <Popover
@@ -190,14 +193,14 @@ export function Picker<T extends string>({
       align={align}
       width="content"
       padded={false}
-      label={label}
+      label={name}
       className="fr:min-w-menu"
       trigger={
         <PickerPill
           shown={current ? (says ? says(current) : current.label) : null}
           lead={current?.lead}
           placeholder={placeholder}
-          label={label}
+          label={name}
           size={size}
           disabled={disabled}
           aria-haspopup="listbox"
@@ -208,7 +211,7 @@ export function Picker<T extends string>({
       <PickerList
         value={value}
         options={options}
-        label={label}
+        label={name}
         onPick={(picked) => {
           setOpen(false);
           if (picked !== value) onChange(picked);

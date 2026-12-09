@@ -36,6 +36,11 @@ type FieldControl = {
   /** The control's id, which the label points at. */
   id: string;
   labelId: string;
+  /**
+   * The label's words, for what the control opens and names itself (a
+   * date's month, a time's list), which the label element can't point at.
+   */
+  label: string;
   /** The error line's id, when there is one. */
   describedBy: string | undefined;
   invalid: boolean;
@@ -68,6 +73,7 @@ export function Field({
   const control: FieldControl = {
     id: `${id}-control`,
     labelId: `${id}-label`,
+    label,
     describedBy: error ? `${id}-error` : undefined,
     invalid: Boolean(error),
   };
@@ -98,7 +104,7 @@ export function Field({
           {error ? (
             <p
               id={control.describedBy}
-              className="fr:m-0 fr:mt-2 fr:text-meta fr:text-bad"
+              className="fr:mx-0 fr:mt-2 fr:mb-0 fr:text-meta fr:text-bad"
             >
               {error}
             </p>

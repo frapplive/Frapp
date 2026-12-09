@@ -7,6 +7,7 @@ import type { ControlSize } from "./control-size";
 import { FOCUS_CLASS } from "./focus";
 import { usePaneHeaderNarrow } from "./narrow";
 import { Picker } from "./picker";
+import { rovingTarget } from "./roving";
 
 /**
  * The boards' segment (`.seg`), in its three jobs. One drawing: a rounded
@@ -66,7 +67,10 @@ export type SegmentOption<T extends string> = {
   disabled?: boolean;
 };
 
-/** Arrow keys move along the track and pick, as a radio group does. */
+/**
+ * Arrow keys move along the track and pick, as a radio group does
+ * (`rovingTarget`, which `RadioGroup` in `row.tsx` shares).
+ */
 function useRovingKeys<T extends string>(
   options: readonly SegmentOption<T>[],
   value: T | null,
@@ -77,27 +81,16 @@ function useRovingKeys<T extends string>(
   const refs = useRef(new Map<T, HTMLButtonElement>());
   const onKeyDown = (event: KeyboardEvent) => {
     const usable = options.filter((option) => !option.disabled);
-    const at = usable.findIndex((option) => option.value === value);
-    const step =
-      event.key === "ArrowRight" || event.key === "ArrowDown"
-        ? 1
-        : event.key === "ArrowLeft" || event.key === "ArrowUp"
-          ? -1
-          : 0;
-    // With nothing held (or the held one disabled) there is no place to step
-    // from: forward starts at the first segment, back at the last.
-    const stepped =
-      at === -1
-        ? usable[step === 1 ? 0 : usable.length - 1]
-        : usable[(at + step + usable.length) % usable.length];
-    const next =
-      event.key === "Home"
-        ? usable[0]
-        : event.key === "End"
-          ? usable[usable.length - 1]
-          : step !== 0
-            ? stepped
-            : undefined;
+    // From the segment the focus is on (where a key that only moves left
+    // it), else from the held one.
+    const focused = usable.findIndex(
+      (option) => refs.current.get(option.value) === document.activeElement,
+    );
+    const at =
+      focused !== -1
+        ? focused
+        : usable.findIndex((option) => option.value === value);
+    const next = rovingTarget(event, usable, at);
     if (!next) return;
     event.preventDefault();
     if (!moveOnly) onChange(next.value);

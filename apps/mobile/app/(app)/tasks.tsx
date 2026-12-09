@@ -1,9 +1,19 @@
 import { useEffect } from "react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { ASSIGNED_PARAM, RELEASED_PARAM } from "@repo/hooks/open-task-lines";
+import { LINK_ARRIVAL_PARAM } from "@/lib/links/link-arrival";
 
-/** The params `/tasks` links carried, which Activity reads now. */
-const KEPT = ["task", RELEASED_PARAM, ASSIGNED_PARAM] as const;
+/**
+ * The params `/tasks` links carried, which Activity reads now, and the mark
+ * of a link from outside the app (`LINK_ARRIVAL_PARAM`), so Activity hands
+ * it to the new Calendar as it would its own (3A10, #7009).
+ */
+const KEPT = [
+  "task",
+  RELEASED_PARAM,
+  ASSIGNED_PARAM,
+  LINK_ARRIVAL_PARAM,
+] as const;
 
 /**
  * `/tasks`: only sends its links on to the Activity tab (#5948 slice 3).

@@ -19,6 +19,13 @@ import { drawnText, screenText } from "@/test/screen-text";
 import { StyleSheet } from "react-native";
 import { getSignetTokens } from "@repo/theme/signet";
 
+// An arrival from outside hands off to the new Frapp (3A10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
+
 /**
  * The phone's Activity screen (#3897; rebuilt around the week ring, #4766),
  * rendered for real over a stubbed read and a stubbed sheet: the week ring on

@@ -1,8 +1,17 @@
 "use client";
 
+import { Check } from "lucide-react";
 import Link from "next/link";
-import type { ComponentPropsWithRef, ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useId,
+  type ComponentPropsWithRef,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { cn } from "./cn";
+import { rovingTarget } from "./roving";
 
 /**
  * A group: rows on one raised, edged surface, ruled apart by a line. A list
@@ -47,6 +56,89 @@ const ROW_TITLE_CLASSES = {
 export type RowSize = keyof typeof ROW_SIZE_CLASSES;
 export type RowEmphasis = keyof typeof ROW_TITLE_CLASSES;
 
+/** The title's classes, as plain words. */
+const rowTitleClass = (emphasis: RowEmphasis) =>
+  cn(
+    "fr:block fr:truncate fr:text-left fr:text-body",
+    ROW_TITLE_CLASSES[emphasis],
+  );
+
+/**
+ * The title as the row's control, stretched over the row by its `after`, so
+ * the row has one name and a trailing button is never nested inside
+ * another. Its focus ring is drawn just inside the row's edge.
+ */
+const rowTargetClass = (emphasis: RowEmphasis) =>
+  cn(
+    rowTitleClass(emphasis),
+    "fr:w-full fr:cursor-pointer fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus",
+  );
+
+/** What every row draws around its title: the lead, the meta line, the trailing slot. */
+function RowFrame({
+  lead,
+  target,
+  meta,
+  metaId,
+  trailing,
+  size,
+  pressable,
+  current,
+  radio = false,
+  className,
+}: {
+  lead?: ReactNode;
+  /** The title, as plain words or as the row's control. */
+  target: ReactNode;
+  meta?: ReactNode;
+  metaId?: string;
+  trailing?: ReactNode;
+  size: RowSize;
+  /** A press anywhere on the row does something, so it shows hover and press. */
+  pressable: boolean;
+  /** On the held grey: the open thing, or the checked radio. */
+  current: boolean;
+  /** A radio says it is checked itself, so its row isn't also "current". */
+  radio?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      role="listitem"
+      aria-current={current && !radio ? "true" : undefined}
+      className={cn(
+        "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
+        ROW_SIZE_CLASSES[size],
+        current
+          ? "fr:bg-held"
+          : pressable &&
+              "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
+        className,
+      )}
+    >
+      {lead ? (
+        <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div>
+      ) : null}
+      <div className="fr:min-w-0 fr:flex-1">
+        {target}
+        {meta ? (
+          <div
+            id={metaId}
+            className="fr:truncate fr:text-meta fr:text-text-muted"
+          >
+            {meta}
+          </div>
+        ) : null}
+      </div>
+      {trailing ? (
+        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+          {trailing}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function Row({
   lead,
   title,
@@ -74,33 +166,18 @@ export function Row({
   current?: boolean;
   className?: string;
 }) {
-  const opens = Boolean(onOpen ?? href);
-  const titleClass = cn(
-    "fr:block fr:truncate fr:text-left fr:text-body",
-    ROW_TITLE_CLASSES[emphasis],
-  );
-  // The title is the control, stretched over the row by its `after`, so the
-  // row has one name and a trailing button is never nested inside another.
-  const targetClass = cn(
-    titleClass,
-    "fr:w-full fr:cursor-pointer fr:rounded-none fr:border-0 fr:bg-transparent fr:p-0 fr:outline-none fr:after:absolute fr:after:inset-0 fr:focus-visible:after:outline-3 fr:focus-visible:after:-outline-offset-3 fr:focus-visible:after:outline-focus",
-  );
+  const targetClass = rowTargetClass(emphasis);
   return (
-    <div
-      role="listitem"
-      aria-current={current ? "true" : undefined}
-      className={cn(
-        "fr:relative fr:flex fr:items-center fr:gap-3.5 fr:border-t fr:border-line fr:px-control-inset fr:transition-colors fr:first:border-t-0",
-        ROW_SIZE_CLASSES[size],
-        current
-          ? "fr:bg-held"
-          : opens && "fr:hover:bg-fill-hover fr:has-[:active]:bg-fill-active",
-        className,
-      )}
-    >
-      {lead ? <div className="fr:flex fr:shrink-0 fr:items-center">{lead}</div> : null}
-      <div className="fr:min-w-0 fr:flex-1">
-        {href ? (
+    <RowFrame
+      lead={lead}
+      meta={meta}
+      trailing={trailing}
+      size={size}
+      pressable={Boolean(onOpen ?? href)}
+      current={current}
+      className={className}
+      target={
+        href ? (
           // A client navigation, as the sidebar's rows are: the window, the
           // cache and a showing toast all stay.
           <Link href={href} className={targetClass}>
@@ -111,17 +188,141 @@ export function Row({
             {title}
           </button>
         ) : (
-          <div className={titleClass}>{title}</div>
-        )}
-        {meta ? (
-          <div className="fr:truncate fr:text-meta fr:text-text-muted">{meta}</div>
-        ) : null}
+          <div className={rowTitleClass(emphasis)}>{title}</div>
+        )
+      }
+    />
+  );
+}
+
+type RadioGroupState = {
+  value: string;
+  onChange: (value: string) => void;
+};
+
+const RadioGroupContext = createContext<RadioGroupState | null>(null);
+
+/**
+ * A set of `RadioRow`s: pick one of a few, each with its line (Appearance's
+ * corners and spacing; "This event" or "All upcoming events"). The rows sit
+ * in one `Group` and are one radio group and one Tab stop: Tab reaches the
+ * checked row, the arrow keys, Home and End move between the rows, and a
+ * press, Space or Enter picks.
+ *
+ * An arrow picks the row it moves to, as WAI-ARIA's radio group does. Where
+ * a pick is costly to pass through (it saves to the account and redraws the
+ * app, as Appearance's does), `arrowsPick={false}` leaves the arrows to move
+ * the focus only. A key held with a modifier is the browser's (Alt and Left
+ * is Back).
+ *
+ * `value` is one of its rows' values: that row is the Tab stop.
+ */
+export function RadioGroup<T extends string>({
+  label,
+  value,
+  onChange,
+  arrowsPick = true,
+  className,
+  children,
+}: {
+  /** What is being picked, for a screen reader: "Corners and spacing". */
+  label: string;
+  value: T;
+  /** Called with a row that is not already the checked one. */
+  onChange: (value: T) => void;
+  arrowsPick?: boolean;
+  className?: string;
+  /** `RadioRow`s. */
+  children: ReactNode;
+}) {
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const radios = [
+      ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
+        '[role="radio"]:not(:disabled)',
+      ),
+    ];
+    const at = radios.findIndex((radio) => radio === document.activeElement);
+    if (at === -1) return;
+    const next = rovingTarget(event, radios, at);
+    if (!next) return;
+    event.preventDefault();
+    next.focus();
+    const picked = next.dataset.value as T | undefined;
+    if (arrowsPick && picked !== undefined && picked !== value) {
+      onChange(picked);
+    }
+  };
+  return (
+    <RadioGroupContext
+      value={{ value, onChange: onChange as (value: string) => void }}
+    >
+      <div
+        role="radiogroup"
+        aria-label={label}
+        onKeyDown={onKeyDown}
+        className={className}
+      >
+        <Group>{children}</Group>
       </div>
-      {trailing ? (
-        <div className="fr:relative fr:flex fr:shrink-0 fr:items-center fr:gap-2">
-          {trailing}
-        </div>
-      ) : null}
-    </div>
+    </RadioGroupContext>
+  );
+}
+
+/**
+ * One choice in a `RadioGroup`: a row whose title is a radio, on the held
+ * grey with a check at its trailing edge while it is the picked one. The
+ * whole row takes the press, and a screen reader hears its meta line with
+ * it.
+ */
+export function RadioRow({
+  value,
+  title,
+  meta,
+  lead,
+  size = "base",
+}: {
+  value: string;
+  title: ReactNode;
+  /** One line under the title: a date, a note. */
+  meta?: ReactNode;
+  /** A drawing, a symbol: for the eye, the title and meta say it. */
+  lead?: ReactNode;
+  size?: RowSize;
+}) {
+  const group = useContext(RadioGroupContext);
+  const metaId = useId();
+  if (!group) throw new Error("A RadioRow sits inside a RadioGroup.");
+  const checked = group.value === value;
+  return (
+    <RowFrame
+      lead={lead}
+      meta={meta}
+      metaId={meta ? metaId : undefined}
+      size={size}
+      pressable={!checked}
+      current={checked}
+      radio
+      trailing={
+        checked ? (
+          <Check aria-hidden="true" data-checked="" className="fr:size-icon" />
+        ) : null
+      }
+      target={
+        <button
+          type="button"
+          role="radio"
+          aria-checked={checked}
+          aria-describedby={meta ? metaId : undefined}
+          data-value={value}
+          tabIndex={checked ? 0 : -1}
+          onClick={() => {
+            if (!checked) group.onChange(value);
+          }}
+          className={rowTargetClass("normal")}
+        >
+          {title}
+        </button>
+      }
+    />
   );
 }

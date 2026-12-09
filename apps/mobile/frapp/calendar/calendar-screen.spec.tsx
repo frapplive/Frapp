@@ -23,6 +23,8 @@ const state = vi.hoisted(() => ({
   open: [] as Record<string, unknown>[],
   claim: vi.fn(),
   markDone: vi.fn(() => Promise.resolve()),
+  permissions: [] as string[],
+  hold: null as string | null,
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -62,6 +64,10 @@ vi.mock("@repo/hooks/calendar-task-view", async (importOriginal) => {
     }),
   };
 });
+// New event and New task (#7008): who may make one, and the plan's hold.
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
 vi.mock("@repo/hooks/use-task-page", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-task-page")>()),
   useTaskStatusMoves: () => ({ markDone: state.markDone, pending: false }),
@@ -72,6 +78,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
   useNow: () => NOW.getTime(),
   useCalendarData: () => state.data,
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -186,6 +193,9 @@ describe("the phone's Calendar", () => {
     state.open = [];
     state.claim.mockReset();
     state.markDone.mockClear();
+    state.permissions = [];
+    state.hold = null;
+    state.pushed = [];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -230,6 +240,35 @@ describe("the phone's Calendar", () => {
     await press("Power Point Night");
     expect(state.opened).toHaveLength(1);
     expect(state.opened[0]).toContain("power");
+  });
+
+  it("offers New event to who may make one, and New task on Tasks (#7008)", async () => {
+    await draw();
+    expect(named("New event")).toBeUndefined();
+    act(() => tree?.unmount());
+    state.permissions = [
+      "events:create",
+      "events:update",
+      "tasks:create",
+      "tasks:manage",
+      "members:view",
+    ];
+    await draw();
+    await press("New event");
+    expect(state.pushed).toEqual(["/x/event-new"]);
+    await press("Tasks");
+    expect(named("New event")).toBeUndefined();
+    await press("New task");
+    expect(state.pushed).toEqual(["/x/event-new", "/x/task-new"]);
+  });
+
+  it("greys New event with the plan's hold", async () => {
+    state.permissions = ["events:create", "events:update", "members:view"];
+    state.hold = "Your chapter's plan has lapsed";
+    await draw();
+    expect(named("New event")?.props.accessibilityHint).toBe(state.hold);
+    await press("New event");
+    expect(state.pushed).toEqual([]);
   });
 
   it("goes to Tasks from the overdue row", async () => {

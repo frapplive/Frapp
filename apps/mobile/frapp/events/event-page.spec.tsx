@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   edit: vi.fn(),
   withdraw: vi.fn(),
   decide: vi.fn(),
+  canAddEvents: false,
+  hold: null as string | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -32,7 +34,11 @@ vi.mock("expo-router", () => ({
   useRouter: () => ({ back: vi.fn(), push: state.push }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
-  usePaidWriteHold: () => ({ hold: null, loading: false }),
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+// Who may add a Coming up date to the calendar (#7008).
+vi.mock("@repo/hooks/coming-up-tracking", () => ({
+  useComingUpTracking: () => ({ canCreateEvents: state.canAddEvents }),
 }));
 // The Minutes bar is `recording.spec.tsx`'s; it doesn't show here.
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
@@ -89,6 +95,7 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 
+import { handedEventFormName } from "@repo/chat-core/event-form";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import { EVENT_PAGE_COPY, MINUTES_PAGE_COPY } from "@repo/validation";
 import { EventScreen } from "@/frapp/events/event-page";
@@ -236,6 +243,8 @@ describe("an event's screen on the phone", () => {
     state.page = { status: "loading" };
     state.minutes = { status: "none" };
     state.people = { status: "ready", missed: [], came: [], edit: null };
+    state.canAddEvents = false;
+    state.hold = null;
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -434,6 +443,41 @@ describe("an event's screen on the phone", () => {
     expect(
       labelled("Submit your spring housing form, Due Thursday, December 3"),
     ).toEqual([]);
+  });
+
+  it("offers Add to Calendar on a date with no event, only to who may make one (#7008)", async () => {
+    state.page = ready({ phase: "past" });
+    const untracked = {
+      date: "2026-12-19",
+      day: "Saturday, December 19",
+      text: "Winter formal",
+      eventId: null,
+    };
+    const base = posted({});
+    state.minutes = posted({
+      summary: { ...base.summary, comingUp: [untracked] },
+    });
+    await draw();
+    expect(labelled(MINUTES_PAGE_COPY.addToCalendar)).toEqual([]);
+    act(() => tree?.unmount());
+    state.canAddEvents = true;
+    await draw();
+    await press(MINUTES_PAGE_COPY.addToCalendar);
+    expect(state.push).toHaveBeenCalledWith("/x/event-new?day=2026-12-19");
+    // New event opens on that day, named for the date's words.
+    expect(handedEventFormName("2026-12-19")).toBe("Winter formal");
+    expect(handedEventFormName("2026-12-20")).toBeUndefined();
+  });
+
+  it("gives whoever may change the event Edit, which pushes its form (#7008)", async () => {
+    state.page = ready({});
+    await draw();
+    expect(labelled(EVENT_PAGE_WORDS.edit)).toEqual([]);
+    act(() => tree?.unmount());
+    state.page = ready({ canEdit: true });
+    await draw();
+    await press(EVENT_PAGE_WORDS.edit);
+    expect(state.push).toHaveBeenCalledWith("/x/event-edit?id=e1");
   });
 
   it("opens Notes: the first decision open, three shown, then Show all", async () => {

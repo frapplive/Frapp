@@ -34,6 +34,9 @@ vi.mock("expo-router", () => ({
     push: (path: string) => state.pushed.push(path),
   }),
 }));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
 vi.mock("@/lib/tasks/task-photos", () => ({
   photoRoom: (held: number) => 6 - held,
   pickTaskPhotos: vi.fn(),
@@ -322,6 +325,17 @@ describe("a task's screen on the phone", () => {
         TASK_PAGE_WORDS.deleteForEveryone,
       ]),
     );
+  });
+
+  it("gives whoever may change the task Edit, which pushes its form (#7008)", async () => {
+    state.page = ready({});
+    await draw();
+    expect(labelled(TASK_PAGE_WORDS.edit)).toHaveLength(0);
+    act(() => tree?.unmount());
+    state.page = ready({}, {}, { viewerId: "me", canManage: true });
+    await draw();
+    await press(TASK_PAGE_WORDS.edit);
+    expect(state.pushed).toContain("/x/task-edit?id=t-1");
   });
 
   it("says a stored link that won't open as its text", async () => {

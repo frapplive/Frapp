@@ -1,46 +1,12 @@
 import { CREATE_CARD_WORDS } from "@repo/validation";
-import type { DispatchResult, TaskInput } from "./dispatch";
+import type { DispatchResult } from "./dispatch";
 
 /**
- * What the plus's Poll, Event and Task forms share between web
- * (`create-pane.tsx`) and the phone (`create-screen.tsx`), so the two can't
- * drift: the Task form's draft and its readiness rule, and how a form reads
- * its post's answer. Each app keeps its own fields, error reporting and
- * toast. The Event form's draft is `event-quick-draft.ts`; the Poll form's,
- * `poll-draft.ts`.
+ * What the plus's Event and Task forms share between web and the phone, so
+ * the two can't drift: how a form reads its post's answer. Each app keeps
+ * its own error reporting and toast. New event's draft is `event-form.ts`,
+ * New task's `task-form.ts`, and the Poll form's `poll-draft.ts`.
  */
-
-/** The Task form's draft: what it names, who it's for, when it's due. */
-export type TaskDraft = {
-  title: string;
-  assigneeId: string | null;
-  /** `YYYY-MM-DD`, or `null` for no due date. */
-  due: string | null;
-};
-
-export const emptyTaskDraft = (): TaskDraft => ({
-  title: "",
-  assigneeId: null,
-  due: null,
-});
-
-/**
- * Whether the Task form can post, and what: a name first, then someone it's
- * for, each greyed with its reason until then, the way `/task` makes it.
- */
-export function checkTaskDraft(
-  draft: TaskDraft,
-): { ok: true; input: TaskInput } | { ok: false; problem: string } {
-  const title = draft.title.trim();
-  if (!title) return { ok: false, problem: CREATE_CARD_WORDS.needsTaskName };
-  if (!draft.assigneeId) {
-    return { ok: false, problem: CREATE_CARD_WORDS.needsAssignee };
-  }
-  return {
-    ok: true,
-    input: { title, assignee_id: draft.assigneeId, due_date: draft.due },
-  };
-}
 
 /** What a plus form does with its post's answer. */
 export type CreateFormOutcome =

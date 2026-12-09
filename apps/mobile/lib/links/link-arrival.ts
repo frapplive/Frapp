@@ -1,4 +1,11 @@
 import type { NotificationTarget } from "@/lib/notifications/targets";
+import {
+  CALENDAR_TASKS_PATH,
+  PLACE_PATHS,
+  calendarDayPath,
+  eventPath,
+  taskPath,
+} from "@/frapp/shell/places";
 
 /**
  * Old event and check-in links land on the new event page once the account's
@@ -20,11 +27,20 @@ export const LINK_ARRIVAL_VALUE = "link";
 /**
  * Today's routes an arrival from outside can hand off. `lib/routes.spec.ts`
  * doesn't read an array, so `link-arrival.spec.ts` checks each against the
- * route files.
+ * route files. The Calendar family's (3A10, #7009): an event, a check-in
+ * code, a host's code screen, a task, a day, Activity (a task, its review
+ * or its request for more time, and the bare tab) and Events. `/tasks`
+ * only passes its link on to Activity, the mark with it.
  */
 export const HANDED_OFF_PATHNAMES: readonly string[] = [
   "/check-in",
   "/event-details",
+  "/host-check-in",
+  "/task-details",
+  "/calendar-day",
+  "/activity",
+  "/tasks",
+  "/events",
 ];
 
 /** The routes' last segments, as a link's path or host names them. */
@@ -40,8 +56,19 @@ const HANDED_OFF_NAMES = HANDED_OFF_PATHNAMES.map((path) => path.slice(1));
 function routeNameOf(base: string): string | null {
   const withoutScheme = base.replace(/^[a-z][a-z0-9+.-]*:\/\//i, "");
   const last = withoutScheme.replace(/\/+$/, "").split("/").pop() ?? "";
-  return HANDED_OFF_NAMES.includes(last) ? last : null;
+  if (!HANDED_OFF_NAMES.includes(last)) return null;
+  // A dashboard link has been turned into its phone path already
+  // (`systemPathForWebLink`), so an https link still here is one the phone
+  // claims as it is (`/check-in`) or another site's, whose `/events` or
+  // `/activity` is nothing of ours.
+  if (/^https?:\/\//i.test(base) && !WEB_CLAIMED_NAMES.includes(last)) {
+    return null;
+  }
+  return last;
 }
+
+/** The routes an https link names as it came, before the Calendar family's. */
+const WEB_CLAIMED_NAMES = ["check-in", "event-details"];
 
 /**
  * `path` with the link mark added when it names a route that can hand off,
@@ -86,4 +113,86 @@ export function markTargetArrival(
 export function arrivedByLink(raw: string | string[] | undefined): boolean {
   const value = Array.isArray(raw) ? raw[0] : raw;
   return value === LINK_ARRIVAL_VALUE;
+}
+
+/**
+ * What a legacy route hands an arrival to: the new tree's path, and the
+ * thing the new page will read, which must read in the active chapter
+ * before the hand-off (`useLinkHandoff`). `null` keeps today's screen.
+ */
+export type HandoffSubject = { event: string } | { task: string } | null;
+export interface Handoff {
+  path: string;
+  subject: HandoffSubject;
+}
+
+type RouteParam = string | string[] | null | undefined;
+const one = (raw: RouteParam): string | null => {
+  const value = (Array.isArray(raw) ? raw[0] : raw)?.trim();
+  return value ? value : null;
+};
+
+/**
+ * Activity's arrivals (`(tabs)/activity.tsx`), as web's `/activity` goes to
+ * Calendar (`frapp/preview.js`): a task, its review or its request for more
+ * time opens the task's screen, where the new Frapp reviews and decides
+ * them; anything else the bare Tasks view. A posting, a feed item and New
+ * task are nothing Calendar does yet, so they keep today's Activity.
+ */
+export function activityHandoff(params: {
+  task?: RouteParam;
+  review?: RouteParam;
+  extension?: RouteParam;
+  posting?: RouteParam;
+  item?: RouteParam;
+  new?: RouteParam;
+}): Handoff | null {
+  if (one(params.posting) || one(params.item) || one(params.new)) return null;
+  return (
+    taskHandoff(params.task ?? params.review ?? params.extension) ?? {
+      path: CALENDAR_TASKS_PATH,
+      subject: null,
+    }
+  );
+}
+
+/**
+ * A day's arrival (`calendar-day.tsx`, web's `/events?day=`): Calendar on
+ * that day. A day that doesn't read as one opens Calendar as it is.
+ */
+export function calendarDayHandoff(day: RouteParam): Handoff {
+  const value = one(day);
+  return {
+    path:
+      value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+        ? calendarDayPath(value)
+        : PLACE_PATHS.calendar,
+    subject: null,
+  };
+}
+
+/** A task's own route by its id (`task-details`): the task's screen. */
+export function taskHandoff(taskId: RouteParam): Handoff | null {
+  const id = one(taskId);
+  return id ? { path: taskPath(id), subject: { task: id } } : null;
+}
+
+/** An event's own route by its id (`event-details`, `host-check-in`). */
+export function eventHandoff(
+  eventId: RouteParam,
+  options?: { excuse?: boolean },
+): Handoff | null {
+  const id = one(eventId);
+  return id ? { path: eventPath(id, options), subject: { event: id } } : null;
+}
+
+/**
+ * Events' arrivals (`events.tsx`: an events push naming no event, web's
+ * `/events` and its Tasks view): Calendar, on Tasks when the link asked.
+ */
+export function eventsHandoff(view: RouteParam): Handoff {
+  return {
+    path: one(view) === "tasks" ? CALENDAR_TASKS_PATH : PLACE_PATHS.calendar,
+    subject: null,
+  };
 }
