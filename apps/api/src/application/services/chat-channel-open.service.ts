@@ -169,8 +169,7 @@ export function visibleActions(
   return actions.filter(
     (action) =>
       !(
-        isReactionActionType(action.action_type) &&
-        blocked.has(action.user_id)
+        isReactionActionType(action.action_type) && blocked.has(action.user_id)
       ),
   );
 }

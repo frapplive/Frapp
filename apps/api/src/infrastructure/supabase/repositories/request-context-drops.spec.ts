@@ -61,7 +61,7 @@ describe('writes that drop the held request context (#7465)', () => {
   const cases: [string, () => Promise<unknown>, string | undefined][] = [
     [
       'a membership added',
-      () => members.create({ chapter_id: CHAPTER, user_id: 'u' } as never),
+      () => members.create({ chapter_id: CHAPTER, user_id: 'u' }),
       CHAPTER,
     ],
     ['a membership changed', () => members.update('m', {}), CHAPTER],
@@ -94,7 +94,7 @@ describe('writes that drop the held request context (#7465)', () => {
         chapters.applySubscriptionWebhook(
           CHAPTER,
           '2026-12-09T00:00:00.000Z',
-          {} as never,
+          {},
         ),
       CHAPTER,
     ],
