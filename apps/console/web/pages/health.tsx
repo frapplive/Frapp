@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useLocation } from "react-router";
 
 import { getJson, leave, postForm } from "../api.js";
@@ -7,6 +7,7 @@ import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chart } from "../kit/chart.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
+import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { PageHeader } from "../kit/page-header.js";
 import { takeLine } from "../kit/dialog-history.js";
 import { useLanded } from "../landed.js";
@@ -296,28 +297,17 @@ function MeterCell({ window: one, readAt, now }: { window: MeterWindow; readAt: 
   );
 }
 
-/** A dialog drawn modal where the browser can: the page behind takes no click and Escape closes it. */
-function useModal(box: { current: HTMLDialogElement | null }) {
-  useEffect(() => {
-    const dialog = box.current;
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-  }, [box]);
-}
-
 /**
  * Show usage: the console starts the account's sign-in and gives the claude.ai link; signed in there as that account, its
- * person pastes the code it shows, and the row fills in. The token never reaches this page.
+ * person pastes the code it shows, and the row fills in. The token never reaches this page. On the kit's dialog, so Esc,
+ * ✕ and Cancel close it the same as every other dialog in the console.
  */
 function ConnectDialog({ account, link, onClose }: { account: Account; link: string; onClose: (done: boolean) => void }) {
-  const box = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Once the sign-in is stored, who signed in (and whether the meter answered) is shown before the dialog closes.
   const [done, setDone] = useState<{ email: string | null } | null>(null);
-  useModal(box);
   const finish = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -335,36 +325,33 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
     setBusy(false);
   };
   return (
-    <dialog ref={box} className="acd" aria-label={`Show ${account.label}'s usage`} onClose={() => onClose(done !== null)}>
+    <Dialog title={`Show ${account.label}'s usage`} onClose={() => onClose(done !== null)}>
       <form onSubmit={(event) => void finish(event)}>
-        <h2 className="tt">Show {account.label}&apos;s usage</h2>
-        {done ? (
-          <p className="acw">
-            <StatusMark symbol={problem ? "wt" : "ok"} word={problem ? "Signed in, usage not read" : "Signed in"} />
-            <span>{done.email ?? "Signed in"}</span>
-          </p>
-        ) : (
-          <>
-            <p className="mt">Sign in as this Claude account so the console can read its usage.</p>
-            <ol className="acs">
-              <li>
-                <Link to={link}>Open claude.ai</Link>
-                <span className="mt">Sign in as {account.label}</span>
-              </li>
-              <li>
-                <label className="fld">
-                  <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
-                </label>
-              </li>
-            </ol>
-          </>
-        )}
-        {problem ? (
-          <p className="note bad" role="alert">
-            {problem}
-          </p>
-        ) : null}
-        <span className="acf">
+        <DialogBody>
+          {done ? (
+            <p className="mcw">
+              <StatusMark symbol={problem ? "wt" : "ok"} word={problem ? "Signed in, usage not read" : "Signed in"} />
+              <span>{done.email ?? "Signed in"}</span>
+            </p>
+          ) : (
+            <>
+              <p className="mt">Sign in as this Claude account so the console can read its usage.</p>
+              <ol className="mcs">
+                <li>
+                  <Link to={link}>Open claude.ai</Link>
+                  <span className="mt">Sign in as {account.label}</span>
+                </li>
+                <li>
+                  <label className="fld">
+                    <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
+                  </label>
+                </li>
+              </ol>
+            </>
+          )}
+          <Refusal problem={problem} />
+        </DialogBody>
+        <DialogFoot>
           {done ? (
             <Button onPress={() => onClose(true)}>Done</Button>
           ) : (
@@ -377,34 +364,33 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
               </Button>
             </>
           )}
-        </span>
+        </DialogFoot>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 
 /** The usage history: both windows over the last 14 days, as read each minute and kept when they moved (meter.ts). */
 function UsageDialog({ account, onClose }: { account: Account; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
   const { data, isError } = useQuery({
     queryKey: ["health", "usage", account.person, account.label],
     queryFn: ({ signal }) => getJson<UsageHistory>(`${USAGE_HISTORY_PATH}?${new URLSearchParams({ label: account.label, person: account.person })}`, signal),
   });
-  useModal(box);
   const at = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
   const points = (data?.points ?? []).map((one) => ({ label: at.format(new Date(one.at)), values: { "5-hour": one.session, Week: one.weekly } }));
   return (
-    <dialog ref={box} className="acd uhd" aria-label={`${account.label}'s usage`} onClose={onClose}>
-      <h2 className="tt">{account.label}&apos;s usage</h2>
-      <Failed failed={isError} />
-      {data && points.length < 2 ? <p className="mt">Not enough readings yet.</p> : null}
-      {points.length >= 2 ? (
-        <Chart title={`${account.label}'s 5-hour and weekly usage`} kind="line" series={["5-hour", "Week"]} points={points} goal={data ? { value: data.stops.weekly, label: `Week stops at ${data.stops.weekly}%` } : undefined} />
-      ) : null}
-      <span className="acf">
+    <Dialog title={`${account.label}'s usage`} onClose={onClose}>
+      <DialogBody>
+        <Failed failed={isError} />
+        {data && points.length < 2 ? <p className="mt">Not enough readings yet.</p> : null}
+        {points.length >= 2 ? (
+          <Chart title={`${account.label}'s 5-hour and weekly usage`} kind="line" series={["5-hour", "Week"]} points={points} goal={data ? { value: data.stops.weekly, label: `Week stops at ${data.stops.weekly}%` } : undefined} />
+        ) : null}
+      </DialogBody>
+      <DialogFoot>
         <Button onPress={onClose}>Done</Button>
-      </span>
-    </dialog>
+      </DialogFoot>
+    </Dialog>
   );
 }
 

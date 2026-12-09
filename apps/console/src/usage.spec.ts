@@ -12,6 +12,7 @@ import type { AccountsData } from "../web/routes.js";
 import type { ToolContext } from "./tool-kit.js";
 import { toolNamed } from "./tools.js";
 import { accountsData, limitLine } from "./http/accounts-data.js";
+import { agentsData } from "./health.js";
 import { accountUsage, clearLimit, dayStarts, markLimit, resetTime, usageKey } from "./usage.js";
 
 /**
@@ -250,6 +251,27 @@ describe("an account at its usage limit", () => {
     expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(true);
     expect(await clearLimit(db, accountA, OWNER.login, NOON)).toBe(false);
     expect((await accountUsage(db, NOON)).get(usageKey(accountA))?.limit).toMatchObject({ until: NOON, by: OWNER.login, byAgent: false });
+  });
+
+  it("reads an account its meter calls full the same on Starting agents as on Health › Agents, and counts a resume start", async () => {
+    const { db, starts } = await desk();
+    const accountA = { githubId: OWNER.id, label: "Account A" };
+    const usage = (await accountUsage(db, NOON)).get(usageKey(accountA));
+    if (!usage) throw new Error("no usage");
+    const [one] = (await starts.accounts()).filter((account) => account.label === "Account A");
+    if (!one) throw new Error("no account");
+    // Nobody said it is at its limit: only its own meter says it is near full until tomorrow (#7467).
+    const metered = { ...one, meterRead: true, meterFullUntil: new Date(NOON.getTime() + 24 * 3_600_000) };
+    const resumed = { ...usage, today: { ...usage.today, starts: { ...usage.today.starts, resume: 1 } } };
+    const row = accountsData({ accounts: [metered], starts: [], lastTests: new Map(), canStore: true, gaps: [], reach: [], usage: new Map([[usageKey(accountA), resumed]]), reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, now: NOON }).accounts[0];
+    const health = agentsData([metered], [], { limits: new Map(), lost: new Map() }, NOON, OWNER.id).accounts[0];
+    expect(health?.state).toBe("out_of_usage");
+    expect(row?.symbol).toBe(health?.symbol);
+    expect(row?.word).toMatch(/^Out of usage until /);
+    // The meter never writes a mark, so the press stays "mark it" (#7484).
+    expect(row?.presses).toContain("mark_limit");
+    // A resume start is a start like any other in the account's usage line.
+    expect(row?.lines.find((line) => line.text.startsWith("Today "))?.text).toMatch(new RegExp(`^Today ${usage.today.starts.plan + usage.today.starts.build + usage.today.starts.test + usage.today.starts.answer + usage.today.starts.chore + usage.today.starts.investigate + 1} start`));
   });
 
   it("is passed over by a start that names no account, and refuses one that names it", async () => {
