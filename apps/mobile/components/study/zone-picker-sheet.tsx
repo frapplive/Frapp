@@ -4,13 +4,13 @@ import type { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { SignetTokens } from "@repo/theme/signet";
 import { useFrappTheme } from "@/lib/theme";
 import { OptionSheet, type SheetOption } from "@/components/option-sheet";
-import type { StudyZoneModel } from "@/lib/study/zones";
-import { zoneRewardCopy } from "@/lib/study/zones";
+import type { StudyZoneModel } from "@repo/hooks/study/zones";
+import { zoneRewardCopy } from "@repo/hooks/study/zones";
 import {
   proximityCopy,
   sortByProximity,
   type ProximityMap,
-} from "@/lib/study/proximity";
+} from "@repo/hooks/study/proximity";
 
 /**
  * Zone picker for s10, on the shared pick-one sheet (`OptionSheet`, #5318),

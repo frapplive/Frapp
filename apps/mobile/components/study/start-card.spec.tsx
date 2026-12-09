@@ -14,7 +14,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 }));
 
 import { StartCard } from "./start-card";
-import type { StudyZoneModel } from "@/lib/study/zones";
+import type { StudyZoneModel } from "@repo/hooks/study/zones";
 
 /**
  * Pins the one thing #2297 added to this component: Start is withdrawn when

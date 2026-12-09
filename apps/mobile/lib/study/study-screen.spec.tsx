@@ -10,7 +10,8 @@ import { expectBackRow } from "@/test/back-row";
 import { screenText } from "@/test/screen-text";
 import { SUBSCRIPTION_REFUSAL_COPY } from "@/lib/subscription-refusal";
 import { moduleDisabledMessage } from "@repo/validation";
-import { MODULE_OFF_COPY, startErrorCopy } from "@/lib/study/errors";
+import { MODULE_OFF_COPY, startErrorCopy } from "@repo/hooks/study/errors";
+import { STUDY_REFUSALS } from "@/lib/study/refusals";
 import { drawnText } from "@/test/screen-text";
 import { CardListSkeleton } from "@/components/card-list-skeleton";
 import { SkeletonLines } from "@/components/state-block";
@@ -1266,7 +1267,7 @@ describe("Study's notice and failure lines", () => {
     const tree = render();
     await tapStart(tree);
 
-    const copy = startErrorCopy(FAILED);
+    const copy = startErrorCopy(FAILED, STUDY_REFUSALS);
     expect(drawnText(tree.root.findByType(StartCard))).toContain(copy);
     expect(occurrences(tree, copy)).toBe(1);
     act(() => tree.unmount());

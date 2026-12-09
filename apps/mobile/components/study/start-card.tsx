@@ -5,9 +5,9 @@ import { pageSurfaces } from "@/lib/surfaces";
 import { ForwardGlyph } from "@/components/control-glyphs";
 import { eyebrowStyle } from "@/components/eyebrow";
 import { useChapterBranding } from "@/lib/chapter-branding";
-import type { StudyZoneModel } from "@/lib/study/zones";
-import { zoneRewardCopy } from "@/lib/study/zones";
-import { proximityCopy, type ZoneProximity } from "@/lib/study/proximity";
+import type { StudyZoneModel } from "@repo/hooks/study/zones";
+import { zoneRewardCopy } from "@repo/hooks/study/zones";
+import { proximityCopy, type ZoneProximity } from "@repo/hooks/study/proximity";
 import { CardMessages } from "@/components/card-messages";
 import { SkeletonBlock, SkeletonText } from "@/components/state-block";
 

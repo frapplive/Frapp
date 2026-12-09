@@ -2,7 +2,7 @@
  * The week s10 counts.
  */
 
-import { localWeekStart } from "@repo/hooks";
+import { localWeekStart } from "@repo/validation";
 
 /**
  * Midnight local at the start of the member's current week (Sunday), for the

@@ -1,7 +1,7 @@
 /**
  * Narrowing and derivation for `GET /v1/study-sessions` and every study-session
  * mutation, over a route that ships no OpenAPI response schema (so the SDK
- * types its body `never` — the wall `lib/more/narrow.ts` documents).
+ * types its body `never` — the wall `apps/mobile/lib/more/narrow.ts` documents).
  *
  * ## The rule this module exists to enforce
  *
@@ -23,7 +23,7 @@
  * locally is the wall-clock gap since that watermark. Nothing accumulates
  * across a pause, because the watermark stops moving.
  */
-import { isRecord, num, records, str } from "../more/narrow";
+import { isRecord, num, records, str } from "../narrow";
 
 export type StudySessionStatus =
   | "ACTIVE"

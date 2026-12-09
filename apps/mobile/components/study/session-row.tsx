@@ -3,8 +3,8 @@ import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { HistoryRow } from "@/components/history-row";
 import { formatDayTimeRange, formatMinutesRounded } from "@repo/formatting";
-import type { StudySessionModel } from "@/lib/study/session";
-import { isTerminal } from "@/lib/study/session";
+import type { StudySessionModel } from "@repo/hooks/study/session";
+import { isTerminal } from "@repo/hooks/study/session";
 
 /**
  * One row of s10's session history — zone, when, and how long, drawn by the

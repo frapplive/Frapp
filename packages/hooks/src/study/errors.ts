@@ -11,15 +11,27 @@
  * cases a member can actually act on get their own copy.
  */
 
-import { serverCopyOf } from "@repo/hooks/error-copy";
 import { serverMessageOf, statusOf } from "@repo/api-sdk";
-import { moduleRefusalOf } from "@/lib/module-refusal";
-import {
-  SUBSCRIPTION_REFUSAL_COPY,
-  subscriptionRefusalOf,
-} from "@/lib/subscription-refusal";
+import { serverCopyOf } from "../error-copy";
 
 export { serverMessageOf, statusOf };
+
+/**
+ * The two permanent-refusal readers and the subscription copy, passed in by
+ * the surface that shows this copy.
+ *
+ * They live with that surface (on the phone, `lib/subscription-refusal.ts` and
+ * `lib/module-refusal.ts`, bound in `lib/study/refusals.ts`), so this module
+ * takes them as an argument rather than importing app code.
+ */
+export interface StudyRefusalReaders {
+  /** The subscription gate's refusal, or `null` for any other failure. */
+  subscriptionRefusalOf: (error: unknown) => unknown;
+  /** The module gate's refusal, or `null` for any other failure. */
+  moduleRefusalOf: (error: unknown) => unknown;
+  /** The surface's subscription copy for a start and for a running session. */
+  subscriptionCopy: { readonly study: string; readonly studySession: string };
+}
 
 /**
  * Member copy for the module gate (`writing.md` § Study session (mobile,
@@ -35,7 +47,7 @@ export const MODULE_OFF_COPY = {
   /**
    * A session that is already running when an officer switches `hours` off.
    * Pause, resume, heartbeat and stop are refused by the same gate, so this
-   * follows `SUBSCRIPTION_REFUSAL_COPY.studySession`: the session stays
+   * follows the phone's `SUBSCRIPTION_REFUSAL_COPY.studySession`: the session stays
    * active server-side and a session whose heartbeats are refused expires
    * with nothing credited, so it neither promises the time nor says it's
    * gone.
@@ -73,16 +85,18 @@ export const MODULE_OFF_COPY = {
  * `path` picks start copy or in-session copy. They differ on purpose: every
  * non-404 session failure leaves the session ACTIVE server-side and keeps the
  * End button, so saying "study sessions can't be recorded" would tell the
- * member their banked time was lost (see `SUBSCRIPTION_REFUSAL_COPY.studySession`).
+ * member their banked time was lost (see the phone's `SUBSCRIPTION_REFUSAL_COPY.studySession`).
  */
 export function permanentRefusalCopy(
   error: unknown,
   path: "start" | "session",
+  readers: StudyRefusalReaders,
 ): string | null {
+  const { subscriptionRefusalOf, moduleRefusalOf, subscriptionCopy } = readers;
   if (subscriptionRefusalOf(error)) {
     return path === "start"
-      ? SUBSCRIPTION_REFUSAL_COPY.study
-      : SUBSCRIPTION_REFUSAL_COPY.studySession;
+      ? subscriptionCopy.study
+      : subscriptionCopy.studySession;
   }
   if (moduleRefusalOf(error)) {
     return path === "start" ? MODULE_OFF_COPY.start : MODULE_OFF_COPY.session;
@@ -111,13 +125,16 @@ export function isActiveSessionConflict(error: unknown): boolean {
  * relaying verbatim. It is also reachable as a plain permission denial, which
  * is why the server's own message wins when there is one.
  */
-export function startErrorCopy(error: unknown): string {
+export function startErrorCopy(
+  error: unknown,
+  readers: StudyRefusalReaders,
+): string {
   const status = statusOf(error);
   const serverMessage = serverCopyOf(error);
 
   // Above the generic 403 arm, which relays the server's own words (see
   // `permanentRefusalCopy` for why neither gate's may reach a member).
-  const refusal = permanentRefusalCopy(error, "start");
+  const refusal = permanentRefusalCopy(error, "start", readers);
   if (refusal) return refusal;
 
   switch (status) {
@@ -149,13 +166,16 @@ export function startErrorCopy(error: unknown): string {
  * member has lost nothing they earned, and saying so is the difference between
  * a shrug and a support message.
  */
-export function sessionErrorCopy(error: unknown): string {
+export function sessionErrorCopy(
+  error: unknown,
+  readers: StudyRefusalReaders,
+): string {
   const status = statusOf(error);
   const serverMessage = serverCopyOf(error);
 
   // Above the generic 403 arm, as in `startErrorCopy`. In-session copy: the
   // session is still running server-side (see `permanentRefusalCopy`).
-  const refusal = permanentRefusalCopy(error, "session");
+  const refusal = permanentRefusalCopy(error, "session", readers);
   if (refusal) return refusal;
 
   switch (status) {

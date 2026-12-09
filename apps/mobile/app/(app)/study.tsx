@@ -50,8 +50,9 @@ import {
   permanentRefusalCopy,
   sessionErrorCopy,
   startErrorCopy,
-} from "@/lib/study/errors";
-import { startOfWeek } from "@/lib/study/format";
+} from "@repo/hooks/study/errors";
+import { STUDY_REFUSALS } from "@/lib/study/refusals";
+import { startOfWeek } from "@repo/hooks/study/format";
 import {
   locationSettingsPath,
   turnOnLocationStep,
@@ -65,13 +66,13 @@ import {
   selectSessionHistory,
   settleIfEnded,
   type StudySessionModel,
-} from "@/lib/study/session";
+} from "@repo/hooks/study/session";
 import {
   findZone,
   selectActiveZones,
   selectZoneNames,
   type StudyZoneModel,
-} from "@/lib/study/zones";
+} from "@repo/hooks/study/zones";
 import { useFrappTheme } from "@/lib/theme";
 import { successHaptic } from "@/lib/haptics";
 import {
@@ -79,7 +80,7 @@ import {
   breakMinutesFor,
   focusTimerCopy,
   readFocusTimer,
-} from "@/lib/study/focus-timer";
+} from "@repo/hooks/study/focus-timer";
 import {
   useKeepScreenAwake,
   useKeepScreenOnPreference,
@@ -88,12 +89,13 @@ import {
   bestZoneId,
   measureZones,
   type ProximityMap,
-} from "@/lib/study/proximity";
+} from "@repo/hooks/study/proximity";
 
 /**
  * s10 — Study hours (`canvas-screens.dc.html`, `id="s10"`).
  *
- * Composition only; every rule lives in `lib/study/` where it is unit-tested.
+ * Composition only; every rule lives in `@repo/hooks/study/` (or `lib/study/`
+ * for what needs Expo) where it is unit-tested.
  *
  * ## The three rules this screen exists to obey
  *
@@ -675,7 +677,7 @@ export default function StudyScreen() {
       // otherwise watches the timer keep counting time the stale-heartbeat
       // rule will later expire for zero, with only `isReportingStale` and no
       // reason for it.
-      const refusal = permanentRefusalCopy(error, "session");
+      const refusal = permanentRefusalCopy(error, "session", STUDY_REFUSALS);
       if (refusal) {
         setWriteRefused(true);
         setFailure(refusal);
@@ -768,7 +770,7 @@ export default function StudyScreen() {
         applyResponse(response, seq);
       } catch (error) {
         if (cancelled) return;
-        const refusal = permanentRefusalCopy(error, "session");
+        const refusal = permanentRefusalCopy(error, "session", STUDY_REFUSALS);
         const refused = refusal !== null;
         if (refused) {
           setWriteRefused(true);
@@ -781,7 +783,7 @@ export default function StudyScreen() {
           setFailure(refusal);
         }
         if (target) {
-          if (!refused) setFailure(sessionErrorCopy(error));
+          if (!refused) setFailure(sessionErrorCopy(error, STUDY_REFUSALS));
           // A resume that keeps failing leaves the paused card on screen and
           // the retry loop running — but the tray notice invites the member
           // back to a session that may already be gone (an officer stopping it
@@ -913,12 +915,14 @@ export default function StudyScreen() {
             "You already had a session running, so this picked it back up.",
           );
         } else {
-          setFailure(startErrorCopy(error));
+          setFailure(startErrorCopy(error, STUDY_REFUSALS));
         }
       } else {
-        setFailure(startErrorCopy(error));
+        setFailure(startErrorCopy(error, STUDY_REFUSALS));
       }
-      if (permanentRefusalCopy(error, "start")) setWriteRefused(true);
+      if (permanentRefusalCopy(error, "start", STUDY_REFUSALS)) {
+        setWriteRefused(true);
+      }
     } finally {
       setIsStarting(false);
     }
@@ -991,9 +995,9 @@ export default function StudyScreen() {
       // awards nothing — while the copy promised the member their time was
       // safe. Keeping the card up leaves them an End button to try again with.
       if (statusOf(error) === 404) {
-        releaseSession(sessionErrorCopy(error));
+        releaseSession(sessionErrorCopy(error, STUDY_REFUSALS));
       } else {
-        setFailure(sessionErrorCopy(error));
+        setFailure(sessionErrorCopy(error, STUDY_REFUSALS));
       }
     } finally {
       setIsEnding(false);
