@@ -514,8 +514,7 @@ describe('configureApp', () => {
 
     it.each([
       ['production', 'https://app.frapp.live'],
-      // The marketing site's waitlist form (#6138).
-      ['production', 'https://frapp.live'],
+      // The marketing site's waitlist form (#7520).
       ['production', 'https://www.frapp.live'],
       ['staging', 'https://app.staging.frapp.live'],
       ['staging', 'https://staging.frapp.live'],
@@ -532,6 +531,8 @@ describe('configureApp', () => {
       ['production', 'https://app.staging.frapp.live'],
       ['production', 'https://staging.frapp.live'],
       ['production', 'https://docs.frapp.live'],
+      // The apex only redirects to www, so no page ever calls from it.
+      ['production', 'https://frapp.live'],
       ['production', 'http://localhost:3000'],
       ['staging', 'https://www.frapp.live'],
       ['staging', 'https://app.frapp.live'],

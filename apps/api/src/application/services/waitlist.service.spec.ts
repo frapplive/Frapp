@@ -8,6 +8,9 @@ import type { IEmailProvider } from '#domain/adapters/email.interface';
 import type { IWaitlistRepository } from '#domain/repositories/waitlist.repository.interface';
 import { WaitlistService } from './waitlist.service';
 
+/** Lets the confirmation, which runs after the answer, finish. */
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
 function sha256(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
@@ -38,19 +41,38 @@ describe('WaitlistService.join', () => {
     expect(repo.join).toHaveBeenCalledWith({
       email: 'president@example.com',
       siteVersion: '2026-12-a',
-      editTokenHash: sha256(token),
+      tokenHash: sha256(token),
     });
   });
 
   it('mails a new address once, with the founding count, and records it', async () => {
     const { repo, sendWaitlistJoinedEmail, service } = setup(true);
     await service.join({ email: 'a@example.com', siteVersion: 'v1' });
+    await settle();
     expect(sendWaitlistJoinedEmail).toHaveBeenCalledTimes(1);
     expect(sendWaitlistJoinedEmail).toHaveBeenCalledWith({
       to: 'a@example.com',
       foundingCount: FOUNDING_CHAPTER_COUNT,
     });
     expect(repo.markConfirmationSent).toHaveBeenCalledWith('row-1');
+  });
+
+  it('answers before the mail goes out, so timing says nothing about the address', async () => {
+    const { sendWaitlistJoinedEmail, service } = setup(true);
+    let release: (sent: boolean) => void = () => undefined;
+    sendWaitlistJoinedEmail.mockReturnValue(
+      new Promise<boolean>((resolve) => (release = resolve)),
+    );
+    await expect(
+      service.join({ email: 'a@example.com', siteVersion: 'v1' }),
+    ).resolves.toEqual({ token: expect.any(String) });
+    release(true);
+  });
+
+  it('lower-cases only ASCII letters, so an address never grows past its checked length', async () => {
+    const { repo, service } = setup();
+    await service.join({ email: 'İA@Example.com', siteVersion: 'v1' });
+    expect(repo.join.mock.calls[0][0].email).toBe('İa@example.com');
   });
 
   it('mails nothing for an address already on the list, and answers the same shape', async () => {
@@ -60,6 +82,7 @@ describe('WaitlistService.join', () => {
       siteVersion: 'v1',
     });
     expect(Object.keys(answer)).toEqual(['token']);
+    await settle();
     expect(sendWaitlistJoinedEmail).not.toHaveBeenCalled();
     expect(repo.markConfirmationSent).not.toHaveBeenCalled();
   });
@@ -69,6 +92,7 @@ describe('WaitlistService.join', () => {
     await expect(
       service.join({ email: 'a@example.com', siteVersion: 'v1' }),
     ).resolves.toEqual({ token: expect.any(String) });
+    await settle();
     expect(repo.markConfirmationSent).not.toHaveBeenCalled();
   });
 
@@ -102,20 +126,18 @@ describe('WaitlistService.saveDetails', () => {
       school: '  University   of Iowa ',
       organization: '   ',
     });
-    expect(repo.saveDetails).toHaveBeenCalledWith({
-      editTokenHash: sha256('tok'),
+    expect(repo.saveDetails).toHaveBeenCalledWith(sha256('tok'), {
       school: 'University of Iowa',
       organization: null,
     });
   });
 
-  it('treats missing fields as null', async () => {
+  it('leaves a field the request left out as it is', async () => {
     const { repo, service } = setup();
-    await service.saveDetails({ token: 'tok' });
-    expect(repo.saveDetails).toHaveBeenCalledWith({
-      editTokenHash: sha256('tok'),
-      school: null,
-      organization: null,
+    await service.saveDetails({ token: 'tok', organization: 'Example' });
+    expect(repo.saveDetails).toHaveBeenCalledWith(sha256('tok'), {
+      school: undefined,
+      organization: 'Example',
     });
   });
 

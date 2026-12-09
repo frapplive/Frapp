@@ -41,7 +41,7 @@ describe('requestApp (#593)', () => {
   it('labels every origin CORS admits, except Expo web and the marketing site, as web', () => {
     // The dashboard's origins and the CORS allowlist share their constants;
     // this catches an origin added to the allowlist and not to the label.
-    // The marketing site calls only the waitlist (#6138) and is not the app.
+    // The marketing site calls only the waitlist (#7520) and is not the app.
     const admitted = new Set(Object.values(CORS_ALLOWED_ORIGINS).flat());
     const unlabelled = [...admitted].filter(
       (origin) => requestApp(req({ origin })) !== 'web',
@@ -49,7 +49,6 @@ describe('requestApp (#593)', () => {
     expect(unlabelled.sort()).toEqual(
       [
         'http://localhost:3002',
-        'https://frapp.live',
         'https://staging.frapp.live',
         'https://www.frapp.live',
       ].sort(),

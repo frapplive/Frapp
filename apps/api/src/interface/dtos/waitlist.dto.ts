@@ -41,7 +41,7 @@ export class JoinWaitlistDto {
 export class WaitlistJoinedDto {
   @ApiProperty({
     description:
-      'Lets this visitor add the school and organization; joining again with the same address replaces it.',
+      'Lets this visitor add the school and organization (`POST /v1/waitlist/details`). For an address already on the list it only fills details still empty.',
   })
   token: string;
 }
@@ -56,7 +56,8 @@ export class SaveWaitlistDetailsDto {
   @ApiPropertyOptional({
     nullable: true,
     maxLength: WAITLIST_SCHOOL_MAX_LENGTH,
-    description: 'Blank clears it.',
+    description:
+      'Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty.',
   })
   @IsOptional()
   @IsString()
@@ -66,7 +67,8 @@ export class SaveWaitlistDetailsDto {
   @ApiPropertyOptional({
     nullable: true,
     maxLength: WAITLIST_ORGANIZATION_MAX_LENGTH,
-    description: 'The chapter or organization. Blank clears it.',
+    description:
+      'The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty.',
   })
   @IsOptional()
   @IsString()

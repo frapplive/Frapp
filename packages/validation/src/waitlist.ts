@@ -1,5 +1,5 @@
 /**
- * The marketing site's chapter waitlist (#6138): the limits the site's form
+ * The marketing site's chapter waitlist (#7520): the limits the site's form
  * and the API's `POST /v1/waitlist` and `/v1/waitlist/details` share, so the
  * page never lets through what the API would refuse. `waitlist_signups`
  * holds the same numbers as database checks.

@@ -17,7 +17,7 @@ import {
 } from '../decorators/throttle-profiles.decorator';
 
 /**
- * The marketing site's chapter waitlist (#6138): frapp.live posts here from
+ * The marketing site's chapter waitlist (#7520): frapp.live posts here from
  * the browser, with no account and no guard. The site's origins are on the
  * CORS allowlist for this reason (`cors.options.ts`).
  */

@@ -139,7 +139,7 @@ import { validateEnv } from './config/env.validation';
     ChatTimeoutModule,
     RushModule,
     InterestFormModule,
-    // The marketing site's chapter waitlist (#6138).
+    // The marketing site's chapter waitlist (#7520).
     WaitlistModule,
     NotificationModule,
     StudyModule,

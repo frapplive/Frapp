@@ -5,7 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import type { ConfigService } from '@nestjs/config';
-import { RushBidService, hashToken } from './rush-bid.service';
+import { RushBidService } from './rush-bid.service';
+import { sha256Hex } from '#domain/utils/token-hash';
 import type { RushSettingsService } from './rush-settings.service';
 import type { InviteService } from './invite.service';
 import type {
@@ -328,7 +329,7 @@ describe('RushBidService (#5973)', () => {
       const url = new URL(sent.confirmUrl);
       expect(url.pathname).toBe('/recruitment/confirm');
       expect(url.search).toBe('');
-      expect(bids.confirmation?.token_hash).toBe(hashToken(url.hash.slice(1)));
+      expect(bids.confirmation?.token_hash).toBe(sha256Hex(url.hash.slice(1)));
       expect(bids.confirmation?.emailed_at).toBe(LATER.toISOString());
       expect(invites.createForAcceptedProspect).not.toHaveBeenCalled();
     });

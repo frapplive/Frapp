@@ -6,7 +6,7 @@ import { WAITLIST_REPOSITORY } from '#domain/repositories/waitlist.repository.in
 import { EmailModule } from '../email/email.module';
 
 /**
- * The marketing site's chapter waitlist (#6138): `POST /v1/waitlist` and
+ * The marketing site's chapter waitlist (#7520): `POST /v1/waitlist` and
  * `/v1/waitlist/details`. EmailModule → the confirmation mail.
  */
 @Module({

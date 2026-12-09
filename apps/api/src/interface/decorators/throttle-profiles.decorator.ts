@@ -101,7 +101,7 @@ export const ThrottleListTap = () =>
 
 /**
  * 10/hour — joining a list from a public page with no account, where each new
- * address is sent a mail (the marketing site's waitlist, #6138). Counted per
+ * address is sent a mail (the marketing site's waitlist, #7520). Counted per
  * address because there is no user. A chapter joins once; ten an hour still
  * covers an exec board on one campus network trying a few addresses, and
  * keeps a script from using the route to mail strangers.

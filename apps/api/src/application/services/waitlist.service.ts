@@ -1,4 +1,5 @@
-import { createHash, randomBytes } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
+import { sha256Hex } from '#domain/utils/token-hash';
 import {
   BadRequestException,
   Inject,
@@ -19,22 +20,36 @@ import {
 } from '#domain/repositories/waitlist.repository.interface';
 import { logThrowable } from '../../infrastructure/observability/log-throwable';
 
-function hashToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
-}
-
-/** Trimmed, with inner runs of space folded; blank becomes null. */
-function cleanText(value: string | null | undefined): string | null {
+/**
+ * Trimmed, with inner runs of space folded; blank or `null` clears it, and
+ * `undefined` (left out of the request) leaves it as it is.
+ */
+function cleanText(
+  value: string | null | undefined,
+): string | null | undefined {
+  if (value === undefined) return undefined;
   const cleaned = value?.replace(/\s+/g, ' ').trim();
   return cleaned ? cleaned : null;
 }
 
 /**
- * The marketing site's chapter waitlist (#6138). Joining answers a token the
- * same way whether or not the address was already on the list, so the route
- * never tells a stranger who has joined. Only a new address gets the
- * confirmation mail, so joining again can't be used to mail someone over and
- * over. No log line here carries the address.
+ * ASCII letters only: full Unicode lower-casing can lengthen an address
+ * ("İ" becomes two code points) past the length the DTO just checked, and
+ * the domain part, the half case never matters in, is ASCII in practice.
+ */
+function normalizeEmail(value: string): string {
+  return value.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+}
+
+/**
+ * The marketing site's chapter waitlist (#7520). Joining answers a token the
+ * same way, and as fast, whether or not the address was already on the list,
+ * so the route never tells a stranger who has joined: the confirmation mail
+ * goes out after the answer, not before it. Only a new address gets the
+ * mail, so joining again can't be used to mail someone over and over. A
+ * rejoin's token only fills details still empty, so typing someone else's
+ * address can't change what their chapter saved. No log line here carries
+ * the address.
  */
 @Injectable()
 export class WaitlistService {
@@ -50,14 +65,17 @@ export class WaitlistService {
     email: string;
     siteVersion: string;
   }): Promise<{ token: string }> {
-    const email = input.email.trim().toLowerCase();
+    const email = normalizeEmail(input.email);
     const token = randomBytes(32).toString('base64url');
     const joined = await this.waitlist.join({
       email,
       siteVersion: input.siteVersion.trim(),
-      editTokenHash: hashToken(token),
+      tokenHash: sha256Hex(token),
     });
-    if (joined.created) await this.confirm(joined.id, email);
+    // Not awaited: waiting on Resend only for a new address would let the
+    // answer's timing say whether the address was already on the list.
+    // `confirm` never throws (the provider doesn't, and it catches its write).
+    if (joined.created) void this.confirm(joined.id, email);
     return { token };
   }
 
@@ -66,8 +84,7 @@ export class WaitlistService {
     school?: string | null;
     organization?: string | null;
   }): Promise<void> {
-    const saved = await this.waitlist.saveDetails({
-      editTokenHash: hashToken(input.token),
+    const saved = await this.waitlist.saveDetails(sha256Hex(input.token), {
       school: cleanText(input.school),
       organization: cleanText(input.organization),
     });
