@@ -14,6 +14,22 @@
 //   node scripts/resources-scale.mjs measure --chapter <id> --token <jwt> [--dump <file>]
 //   node scripts/resources-scale.mjs clean   --chapter <id>
 //
+// And Backwork at the size of the Drive's class-material folder (3C13,
+// #7305; canvas note `s-r4-unsure`: 768 backwork files among 1,893):
+//
+//   node scripts/resources-scale.mjs seed-backwork    --chapter <id> --user <id>
+//   node scripts/resources-scale.mjs measure-backwork --chapter <id> --token <jwt> [--dump <file>]
+//   node scripts/resources-scale.mjs clean-backwork   --chapter <id>
+//
+// `seed-backwork` writes published `backwork_resources` rows (with the
+// departments, professors and named courses they file under) whose
+// `storage_path` sits under `backwork/scale-…/` and names a file that does
+// not exist; it never calls Storage. `clean-backwork` deletes exactly those
+// rows, then the departments, professors and courses the seed named that no
+// file uses any more. `measure-backwork` times the four reads the Backwork
+// view makes, and `--dump` saves them for
+// `packages/hooks/src/backwork-scale.spec.ts` (`BACKWORK_SCALE_DUMP=<file>`).
+//
 // `seed` writes rows only: `chapter_document_folders` and `chapter_documents`,
 // each document a Drive copy whose `storage_path` names a file that does not
 // exist. It never calls Storage, so the documents bucket is not read, written
@@ -28,6 +44,7 @@
 // as JSON, which `packages/hooks/src/resources-scale.spec.ts` times the shared
 // browse rules over (`RESOURCES_SCALE_DUMP=<file>`).
 
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { performance } from "node:perf_hooks";
 import pg from "pg";
@@ -413,6 +430,198 @@ async function clean({ chapter }) {
   }
 }
 
+const BACKWORK_FILES = 768;
+const BACKWORK_DEPARTMENTS = [
+  ["MATH", "Mathematics"],
+  ["CHEM", "Chemistry"],
+  ["PHYS", "Physics"],
+  ["ECON", "Economics"],
+  ["CSCI", "Computer Science"],
+  ["BIOL", "Biology"],
+  ["PSYC", "Psychology"],
+  ["HIST", "History"],
+  ["ENGL", "English"],
+  ["STAT", "Statistics"],
+  ["ACCT", "Accounting"],
+  ["COGS", null],
+];
+const BACKWORK_TYPES = ["Exam", "Midterm", "Final Exam", "Quiz", "Homework", "Lab", "Study Guide", "Notes"];
+const BACKWORK_VARIANTS = ["Student Copy", "Blank Copy", "Answer Key"];
+const BACKWORK_SEMESTERS = ["Spring", "Summer", "Fall", "Winter"];
+const BACKWORK_PROFESSORS = Array.from(
+  { length: 48 },
+  (_, i) => `Scale Professor ${String.fromCharCode(65 + (i % 26))}${i}`,
+);
+const BACKWORK_MARK = "/backwork/scale-";
+
+async function seedBackwork({ chapter, user }) {
+  if (!chapter || !user) fail("seed-backwork needs --chapter <id> and --user <id>");
+  const next = random(7305);
+  const client = database();
+  await client.connect();
+  try {
+    const existing = await client.query(
+      "select count(*)::int as count from backwork_resources where chapter_id = $1 and storage_path like $2",
+      [chapter, `%${BACKWORK_MARK}%`],
+    );
+    if (existing.rows[0].count > 0) {
+      fail("This chapter already holds a scale backwork library. Run clean-backwork first.");
+    }
+    await client.query("begin");
+    const departments = [];
+    for (const [code, name] of BACKWORK_DEPARTMENTS) {
+      const row = await client.query(
+        `insert into backwork_departments (chapter_id, code, name) values ($1, $2, $3)
+         on conflict (chapter_id, code) do update set code = excluded.code returning id`,
+        [chapter, code, name],
+      );
+      departments.push({ id: row.rows[0].id, code });
+    }
+    const professors = [];
+    for (const name of BACKWORK_PROFESSORS) {
+      const row = await client.query(
+        `insert into backwork_professors (chapter_id, name) values ($1, $2)
+         on conflict (chapter_id, name) do update set name = excluded.name returning id`,
+        [chapter, name],
+      );
+      professors.push(row.rows[0].id);
+    }
+    const files = [];
+    for (let i = 0; i < BACKWORK_FILES; i += 1) {
+      const department = departments[Math.floor(next() * departments.length)];
+      const course = String(1000 + Math.floor(next() * 6) * 110 + (i % 9));
+      const type = BACKWORK_TYPES[Math.floor(next() * BACKWORK_TYPES.length)];
+      const variant = BACKWORK_VARIANTS[Math.floor(next() * BACKWORK_VARIANTS.length)];
+      files.push([
+        chapter,
+        department.id,
+        course,
+        next() < 0.8 ? professors[Math.floor(next() * professors.length)] : null,
+        user,
+        next() < 0.25 ? null : `${department.code} ${course} ${type} ${1 + (i % 4)}`,
+        next() < 0.1 ? null : 2010 + Math.floor(next() * 16),
+        BACKWORK_SEMESTERS[Math.floor(next() * 4)],
+        type,
+        next() < 0.4 ? null : 1 + (i % 4),
+        variant,
+        `chapters/${chapter}${BACKWORK_MARK}${i}/file.pdf`,
+        createHash("sha256").update(`scale-backwork-${chapter}-${i}`).digest("hex"),
+        variant === "Student Copy",
+        new Date(NOW - Math.floor(next() * 2000) * DAY).toISOString(),
+      ]);
+    }
+    await insert(
+      client,
+      "backwork_resources",
+      [
+        "chapter_id",
+        "department_id",
+        "course_number",
+        "professor_id",
+        "uploader_id",
+        "title",
+        "year",
+        "semester",
+        "assignment_type",
+        "assignment_number",
+        "document_variant",
+        "storage_path",
+        "file_hash",
+        "is_redacted",
+        "created_at",
+      ],
+      files,
+    );
+    // Half of each department's courses carry a name, as a chapter names
+    // the ones it uses; one a nickname, so a nickname search is timed too.
+    for (const department of departments) {
+      for (let c = 0; c < 6; c += 2) {
+        const number = String(1000 + c * 110);
+        await client.query(
+          `insert into backwork_courses (chapter_id, department_id, course_number, name, nicknames)
+           values ($1, $2, $3, $4, $5) on conflict do nothing`,
+          [chapter, department.id, number, `${department.code} ${["I", "II", "III"][c / 2]}`, c === 0 ? [`${department.code.toLowerCase()} 1`] : []],
+        );
+      }
+    }
+    await client.query("commit");
+  } catch (error) {
+    await client.query("rollback").catch(() => {});
+    throw error;
+  } finally {
+    await client.end();
+  }
+  console.log(
+    `Seeded ${BACKWORK_FILES} backwork files under ${BACKWORK_DEPARTMENTS.length} departments and ${BACKWORK_PROFESSORS.length} professors.`,
+  );
+}
+
+async function cleanBackwork({ chapter }) {
+  if (!chapter) fail("clean-backwork needs --chapter <id>");
+  const client = database();
+  await client.connect();
+  try {
+    const files = await client.query(
+      "delete from backwork_resources where chapter_id = $1 and storage_path like $2",
+      [chapter, `%${BACKWORK_MARK}%`],
+    );
+    // Only the entries the seed names, and only once no file uses them.
+    const codes = BACKWORK_DEPARTMENTS.map(([code]) => code);
+    const professors = await client.query(
+      `delete from backwork_professors p where p.chapter_id = $1 and p.name = any($2)
+       and not exists (select 1 from backwork_resources r where r.professor_id = p.id)`,
+      [chapter, BACKWORK_PROFESSORS],
+    );
+    const departments = await client.query(
+      `delete from backwork_departments d where d.chapter_id = $1 and d.code = any($2)
+       and not exists (select 1 from backwork_resources r where r.department_id = d.id)`,
+      [chapter, codes],
+    );
+    console.log(
+      `Removed ${files.rowCount} backwork files, ${professors.rowCount} professors and ${departments.rowCount} departments (their courses with them).`,
+    );
+  } finally {
+    await client.end();
+  }
+}
+
+async function measureBackwork({ chapter, token, dump, runs = "5" }) {
+  if (!chapter || !token)
+    fail("measure-backwork needs --chapter <id> and --token <jwt>");
+  const api = localOnly(
+    process.env.RESOURCES_SCALE_API_URL ?? "http://localhost:3001",
+    "The API",
+  );
+  const headers = { authorization: `Bearer ${token}`, "x-chapter-id": chapter };
+  const reads = {
+    resources: `${api}/v1/backwork`,
+    departments: `${api}/v1/backwork/departments`,
+    professors: `${api}/v1/backwork/professors`,
+    courses: `${api}/v1/backwork/courses`,
+  };
+  const count = Number(runs);
+  if (!Number.isInteger(count) || count < 1)
+    fail("--runs must be a whole number, 1 or more");
+  const answers = {};
+  for (const [name, url] of Object.entries(reads)) {
+    const times = [];
+    let last;
+    for (let i = 0; i < count; i += 1) {
+      last = await timed(url, headers);
+      times.push(last.ms);
+    }
+    answers[name] = last.body;
+    const sorted = [...times].sort((a, b) => a - b);
+    console.log(
+      `${name}: ${last.body.length} rows, ${(last.bytes / 1024).toFixed(0)} KB; first ${times[0].toFixed(0)} ms, median ${sorted[Math.floor(sorted.length / 2)].toFixed(0)} ms over ${times.length} reads`,
+    );
+  }
+  if (dump) {
+    writeFileSync(dump, JSON.stringify(answers));
+    console.log(`Saved the four answers to ${dump}`);
+  }
+}
+
 async function timed(url, headers) {
   const started = performance.now();
   const response = await fetch(url, { headers });
@@ -459,10 +668,17 @@ async function measure({ chapter, token, dump, runs = "5" }) {
 }
 
 const { command, options } = args();
-const commands = { seed, clean, measure };
+const commands = {
+  seed,
+  clean,
+  measure,
+  "seed-backwork": seedBackwork,
+  "clean-backwork": cleanBackwork,
+  "measure-backwork": measureBackwork,
+};
 if (!commands[command]) {
   fail(
-    "Usage: node scripts/resources-scale.mjs <seed|measure|clean> --chapter <id> …",
+    "Usage: node scripts/resources-scale.mjs <seed|measure|clean|seed-backwork|measure-backwork|clean-backwork> --chapter <id> …",
   );
 }
 await commands[command](options);

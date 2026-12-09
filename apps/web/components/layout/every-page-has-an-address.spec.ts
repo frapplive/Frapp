@@ -112,9 +112,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "(RETURN_ADDRESS_PARAMS), so both stay on today's page (3A10, #7009).",
   "/x/documents":
     "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
-    "(#7294) and a file in its viewer (`document`) since 3C7 (#7299). A " +
-    "file's Who can see, the Minutes filter, a panel and a new upload stay on " +
-    "today's page until the rest of Stage 3C (#6453) builds them.",
+    "(#7294), a file in its viewer (`document`) since 3C7 (#7299), Upload " +
+    "(`panel`) and Who can see (`access`) since 3C6 and 3C9 (#7298, #7301), " +
+    "and its Backwork view (`view`) since 3C12 (#7304). The Minutes filter " +
+    "(`type`) and New's upload (`new`) stay on today's page until 3C10 " +
+    "(#7302) builds Minutes.",
   "/x/members":
     "The Directory's placeholder, served at /members. A link to a member or " +
     "a tab stays on today's page until Stage 3D (#6454) builds this one.",
