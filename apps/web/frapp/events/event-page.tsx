@@ -43,14 +43,9 @@ const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
 /** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
-/**
- * Today's editor (`?event=<id>&edit=1`), which stays on today's page until
- * 3A9. A full load: it is the other app's page.
- */
-function openEditor(eventId: string) {
-  window.location.assign(
-    `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`,
-  );
+/** Edit, the new form over the event's place (`&edit=1`, 3A9, #7008). */
+function editorPath(eventId: string): string {
+  return `${eventWebHref(eventId)}&${WEB_ADDRESS_PARAMS.events.edit}=1`;
 }
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
@@ -69,8 +64,8 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * their tabs under the head (`event-minutes.tsx`, #7280), then the agenda
  * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
  * edit them (R15: the event's Edit stays the event's), which opens the
- * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens today's
- * editor (`?edit=1` stays on today's page) until 3A9 builds the new form.
+ * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
+ * event's form (`&edit=1`, 3A9, #7008).
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -109,7 +104,7 @@ export function EventPage({ eventId }: { eventId: string }) {
         }}
         action={
           page.status === "ready" && page.canEdit ? (
-            <Button unmet={hold.hold} onClick={() => openEditor(eventId)}>
+            <Button unmet={hold.hold} onClick={() => router.push(editorPath(eventId))}>
               {EVENT_PAGE_WORDS.edit}
             </Button>
           ) : undefined

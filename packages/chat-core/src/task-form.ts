@@ -13,6 +13,7 @@ import {
   taskFirstDue,
   taskRepeatDraftFromRule,
   taskRepeatRuleOf,
+  taskRepeatSummary,
   tooLongRefusal,
   type RepeatDraft,
   type TaskProofKind,
@@ -364,3 +365,54 @@ export function taskFormEdit(
   if (series && rule !== stored.recurrence_rule) body.recurrence_rule = rule;
   return { ok: true, value: { body, movesDay } };
 }
+
+/** The words New task and Edit show, in R15Calendar's order. */
+export const TASK_FORM_LABELS = {
+  newTitle: "New task",
+  editTitle: "Edit task",
+  give: "Give",
+  save: "Save",
+  name: "Task name",
+  people: "People",
+  addPeople: "Add",
+  removePerson: (name: string) => `Remove ${name}`,
+  due: "Due",
+  addDue: "Add a day",
+  clearDue: "Take off the due day",
+  addTime: "Add a time",
+  clearTime: "Take off the time",
+  repeats: "Repeats",
+  proof: "Proof",
+  points: "Points",
+  details: "Details",
+  detailsPlaceholder: "Add details",
+  none: "None",
+  given: (title: string) => `${title} is given out`,
+  /** Several people from chat: the API posts no card for a group's copies. */
+  givenNoCard: (count: number) =>
+    `Given to ${count} people. A task for several people isn't posted in chat yet.`,
+  saved: "Saved",
+  cantOpen: "Couldn't open this task",
+  /** Under "All upcoming tasks": a done or overdue copy keeps its own. */
+  seriesUpcomingNote: "Tasks already done or overdue stay as they were",
+} as const;
+
+/**
+ * The line under the series question: "Take out the recycling repeats
+ * every Sunday." (R15Calendar's, for a task).
+ */
+export function taskFormSeriesLine(draft: TaskFormDraft): string {
+  const name = draft.title.trim() || "This task";
+  const entry = dueEntryOf(draft);
+  const first = entry ? taskFirstDue(entry, draft.repeat.timeZone) : null;
+  if (!first || draft.repeat.preset === "NONE") return `${name} repeats.`;
+  const summary = taskRepeatSummary(draft.repeat, first);
+  return `${name} repeats ${summary.charAt(0).toLowerCase()}${summary.slice(1)}.`;
+}
+
+/** Proof's three answers, as the board writes them. */
+export const TASK_FORM_PROOF_CHOICES = [
+  { value: "none", label: "None" },
+  { value: "photo", label: "Photo" },
+  { value: "link", label: "Link" },
+] as const satisfies readonly { value: TaskProofKind; label: string }[];

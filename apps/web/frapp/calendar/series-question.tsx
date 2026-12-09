@@ -1,0 +1,83 @@
+"use client";
+
+import { useState } from "react";
+import { formatWeekdayDay } from "@repo/formatting";
+import { EVENT_FORM_WORDS } from "@repo/chat-core/event-form";
+import type { EventEditScope } from "@repo/validation";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { RadioGroup, RadioRow } from "../ui/row";
+
+/** The question's own words: Cancel and Save, as the board draws them. */
+export const SERIES_QUESTION_WORDS = {
+  cancel: "Cancel",
+  save: "Save",
+} as const;
+
+/**
+ * "Change which events?" (R15Calendar, "Saving a change to an event that
+ * repeats; asked only when the event repeats"). Paul picked two choices on
+ * plan 224 (12-08): This event, with its day under it, and All upcoming
+ * events, the server's `instance` and `series`; a past meeting is never
+ * rewritten, which the second says. Save sends the picked one. The task
+ * form asks the same with its own words (`words`).
+ */
+export function SeriesQuestion({
+  open,
+  line,
+  thisDay,
+  onCancel,
+  onPick,
+  words = {
+    title: EVENT_FORM_WORDS.seriesTitle,
+    thisOne: EVENT_FORM_WORDS.seriesThis,
+    upcoming: EVENT_FORM_WORDS.seriesUpcoming,
+    upcomingNote: EVENT_FORM_WORDS.seriesUpcomingNote,
+  },
+}: {
+  open: boolean;
+  /** "Chapter repeats every Sunday." */
+  line: string;
+  /** This one's start, said under This event. */
+  thisDay: string;
+  onCancel: () => void;
+  onPick: (scope: EventEditScope) => void;
+  words?: { title: string; thisOne: string; upcoming: string; upcomingNote: string };
+}) {
+  const [scope, setScope] = useState<EventEditScope>("instance");
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) onCancel();
+      }}
+      title={words.title}
+      line={line}
+      actions={
+        <>
+          <Button onClick={onCancel}>{SERIES_QUESTION_WORDS.cancel}</Button>
+          <Button variant="main" onClick={() => onPick(scope)}>
+            {SERIES_QUESTION_WORDS.save}
+          </Button>
+        </>
+      }
+    >
+      <RadioGroup<EventEditScope>
+        label={words.title}
+        value={scope}
+        onChange={setScope}
+      >
+        <RadioRow
+          value="instance"
+          title={words.thisOne}
+          meta={formatWeekdayDay(thisDay) ?? undefined}
+        />
+        <RadioRow
+          value="series"
+          title={words.upcoming}
+          meta={words.upcomingNote}
+        />
+      </RadioGroup>
+    </Dialog>
+  );
+}
