@@ -45,7 +45,12 @@ export interface MeterRead {
   state: "full" | "room" | "unread";
   until?: string;
   why?: string;
+  /** The 5-hour and weekly percents read, whole: the rows draw them, so a change is news to the open pages. */
+  session?: number;
+  weekly?: number;
 }
+
+const percentOf = (limits: readonly MeterLimit[], kind: string) => Math.round(limits.find((one) => one.kind === kind)?.percent ?? 0);
 
 /**
  * Reads every account's meter once and keeps each reading. One account's
@@ -72,7 +77,14 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
           "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until, limits = excluded.limits",
         [account.githubId, account.label, now, until, JSON.stringify(limits)],
       );
-      read.push(until ? { account: account.label, state: "full", until: until.toISOString() } : { account: account.label, state: "room" });
+      // A Disconnect pressed while the meter was being asked has removed the sign-in, and its reading with it: the reading
+      // just kept would bring the account back (the round asks outside the account's turn, for up to 15 seconds).
+      if (!(await cli.signedIn(account))) {
+        await db.query("delete from console.account_meters where github_id = $1 and label = $2", [account.githubId, account.label]);
+        continue;
+      }
+      const used = { session: percentOf(limits, "session"), weekly: percentOf(limits, "weekly_all") };
+      read.push(until ? { account: account.label, state: "full", until: until.toISOString(), ...used } : { account: account.label, state: "room", ...used });
     } catch (error) {
       // A CliProblem never carries the token; anything else is named by its kind alone for the same reason.
       read.push({ account: account.label, state: "unread", why: error instanceof CliProblem ? error.message : error instanceof Error ? error.name : "error" });
@@ -85,6 +97,14 @@ export async function readMeters(db: Db, cli: Cli, accounts: readonly { githubId
 const SAME_UNTIL_MS = 2 * METER_EVERY_MS;
 const sameUntil = (a?: string, b?: string) => a === b || (a !== undefined && b !== undefined && Math.abs(Date.parse(a) - Date.parse(b)) <= SAME_UNTIL_MS);
 
-/** True when two rounds of readings say the same of every account: the pages need no word of it. */
+/**
+ * True when two rounds of readings say the same of every account: the pages need no word of it. A round with an account
+ * it could not read is never the same: that account's reading goes stale while nothing else changes, and the rows must
+ * come to say so (Reconnect).
+ */
 export const sameReads = (a: readonly MeterRead[], b: readonly MeterRead[]) =>
-  a.length === b.length && a.every((one, i) => one.account === b[i]?.account && one.state === b[i]?.state && sameUntil(one.until, b[i]?.until));
+  a.length === b.length &&
+  a.every((one, i) => {
+    const other = b[i];
+    return one.state !== "unread" && one.account === other?.account && one.state === other.state && sameUntil(one.until, other.until) && one.session === other.session && one.weekly === other.weekly;
+  });

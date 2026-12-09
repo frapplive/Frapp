@@ -248,6 +248,8 @@ type ConnectAnswer = { link: string } | { done: true; problem?: string } | { pro
 /** A reset in the reader's own time: the hour today, else the weekday and hour ("Thu 5:59 PM"). */
 function resetWords(iso: string, now: number): string {
   const at = new Date(iso);
+  // A time that cannot be read is left unsaid: Intl throws on it, which would take the whole tab down.
+  if (!Number.isFinite(at.getTime())) return "";
   const soon = at.getTime() - now < 20 * 3_600_000;
   return new Intl.DateTimeFormat(undefined, soon ? { hour: "numeric", minute: "2-digit" } : { weekday: "short", hour: "numeric", minute: "2-digit" }).format(at);
 }
@@ -306,7 +308,7 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
     setBusy(false);
   };
   return (
-    <dialog ref={box} className="acd" aria-label={`Connect ${account.label}'s meter`} onCancel={() => onClose(false)}>
+    <dialog ref={box} className="acd" aria-label={`Connect ${account.label}'s meter`} onClose={() => onClose(false)}>
       <form onSubmit={(event) => void finish(event)}>
         <h2 className="tt">Connect {account.label}&apos;s meter</h2>
         <ol className="acs">
@@ -400,6 +402,8 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
       {items.length ? <Menu label={`More for ${account.label}`} items={items} /> : null}
       {link ? (
         <ConnectDialog
+          // A new sign-in is a new dialog: its code and problem never carry over, and it opens again.
+          key={link}
           account={account}
           link={link}
           onClose={(done) => {

@@ -60,8 +60,15 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
           await audit(host.db, "claude_signed_in", who, { account: account.label });
           // Read at once, so the row shows the meter now rather than at the next round.
           const [read] = await readMeters(host.db, host.cli, [account], host.now());
+          // Signed in, but no reading kept: a stale mark (never trusted for starting) still offers the row Reconnect and
+          // Disconnect, so the sign-in just stored can be removed from the page.
+          if (read?.state !== "room" && read?.state !== "full")
+            await host.db.query(
+              "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, to_timestamp(0), null, '[]'::jsonb) on conflict (github_id, label) do nothing",
+              [account.githubId, account.label],
+            );
           host.changed();
-          host.json(response, 200, read?.state === "unread" ? { done: true, problem: `Connected, but the meter did not answer: ${read.why ?? "no reason given"}` } : { done: true });
+          host.json(response, 200, read?.state === "room" || read?.state === "full" ? { done: true } : { done: true, problem: `Connected, but the meter did not answer: ${read?.why ?? "no reading came back"}` });
         } else if (step === "disconnect") {
           await host.cli.forget(account);
           await host.db.query("delete from console.account_meters where github_id = $1 and label = $2", [account.githubId, account.label]);

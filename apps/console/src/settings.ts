@@ -3,7 +3,7 @@
  * page without a deploy (#6884): the two times of the
  * stuck rule (facts.ts `stuckOf`, stalls.ts) and when the rule arrived, and how many
  * agents the start queue runs at once (queue.ts, #7018). Also the usage meter's
- * stop lines (meter.ts, #7467), which no page edits yet.
+ * stop lines (meter.ts, #7467), drawn on Health › Agents, which no page edits yet.
  *
  * A key with no row reads as its default here, so a fresh database, or one a
  * test made, behaves the same as the seeded one. Only the owner writes one,
@@ -126,16 +126,21 @@ export const DEFAULT_METER_STOPS: Readonly<MeterStops> = { session: 85, weekly: 
 /** The lowest and highest either stop line may be set to, in percent. */
 export const METER_STOP_LEAST = 50;
 export const METER_STOP_MOST = 100;
-const METER_STOPS_KEY = "meter_stops";
+export const METER_STOPS_KEY = "meter_stops";
 
 const stopOf = (value: unknown, fallback: number) =>
   typeof value === "number" && Number.isInteger(value) && value >= METER_STOP_LEAST && value <= METER_STOP_MOST ? value : fallback;
 
+/** The stop lines from a stored value, each its default where it holds no usable one. */
+export function meterStopsOf(stored: unknown): MeterStops {
+  const value = (stored && typeof stored === "object" ? stored : {}) as { session?: unknown; weekly?: unknown };
+  return { session: stopOf(value.session, DEFAULT_METER_STOPS.session), weekly: stopOf(value.weekly, DEFAULT_METER_STOPS.weekly) };
+}
+
 /** The stop lines as stored, each its default where no usable value is. */
 export async function meterStops(db: Db): Promise<MeterStops> {
-  const { rows } = await db.query<{ value: { session?: unknown; weekly?: unknown } | null }>("select value from console.settings where key = $1", [METER_STOPS_KEY]);
-  const value = rows[0]?.value ?? {};
-  return { session: stopOf(value.session, DEFAULT_METER_STOPS.session), weekly: stopOf(value.weekly, DEFAULT_METER_STOPS.weekly) };
+  const { rows } = await db.query<{ value: unknown }>("select value from console.settings where key = $1", [METER_STOPS_KEY]);
+  return meterStopsOf(rows[0]?.value);
 }
 
 /** Sets the stop lines. Only the owner may, and the write is audited; the meter reader uses them from its next round. */

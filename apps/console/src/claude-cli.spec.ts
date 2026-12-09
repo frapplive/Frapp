@@ -188,13 +188,31 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     expect(await row(owner, "Admin")).toMatchObject({
       connect: null,
       disconnect: true,
-      meter: { state: "on", windows: [{ name: "5 h", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 90 }] },
+      meter: { state: "on", windows: [{ name: "5 h", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
     });
     expect(JSON.stringify(await rows(owner))).not.toContain("secret-token");
 
     const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
     expect(await gone.json()).toEqual({ done: true });
     expect(await row(owner, "Admin")).toMatchObject({ connect: "connect", meter: { state: "none" } });
+    await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
+  });
+
+  it("keeps Disconnect for a sign-in whose meter does not answer, and draws the owner's stop lines", async () => {
+    running = await start({ allowlist: [OWNER], cli: createCli({ cli, home }, (async () => new Response("no", { status: 403 })) as unknown as typeof fetch) });
+    const db = running.db;
+    await db.query("insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, 'Admin', 'c', now())", [OWNER.id, OWNER.login]);
+    await db.query("insert into console.settings (key, value, set_by_login, set_at) values ('meter_stops', '{\"session\": 80, \"weekly\": 90}'::jsonb, 'octo-owner', now())");
+    const owner = running.browser();
+    await owner.signIn(OWNER);
+    await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "begin", label: "Admin" });
+    const finished = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "finish", label: "Admin", code: "good-code" });
+    expect(await finished.json()).toMatchObject({ done: true, problem: expect.stringContaining("Connected, but the meter did not answer") });
+    // The sign-in is kept on the machine, so the row offers Reconnect and Disconnect; its stale mark is never read for starting.
+    const data = (await (await owner.get(AGENTS_READ.url)).json()) as AgentsData;
+    expect(data.accounts[0]).toMatchObject({ connect: "reconnect", disconnect: true, meter: { state: "stale", windows: [{ stop: 80 }, { stop: 90 }] } });
+    const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
+    expect(await gone.json()).toEqual({ done: true });
     await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
   });
 

@@ -283,7 +283,13 @@ export function createCli(place: CliPlace, fetcher: typeof fetch = fetch) {
       return held ? readMeter(held.token) : null;
     },
 
-    /** Who is signed in, the token's expiry before and after asking the CLI, and the meter. */
+    /** True while the account's sign-in is kept on this machine; asked in the account's turn, so it waits on a Disconnect under way. */
+    async signedIn(account: { githubId: number; label: string }): Promise<boolean> {
+      const dir = configDir(place, account);
+      // A sign-in the CLI is writing as we read counts as kept.
+      return inTurn(dir, () => stored(dir).then((one) => one !== null, () => true));
+    },
+
     /** Removes the account's stored sign-in from this machine, and ends a sign-in waiting for its code. Nothing is left to read. */
     async forget(account: { githubId: number; label: string }): Promise<void> {
       const dir = configDir(place, account);
