@@ -5,7 +5,7 @@ import type { components } from "@repo/api-sdk";
 import { formatChangedDay } from "@repo/formatting";
 import { can } from "@repo/validation";
 import { fileKind, type FileKind } from "./document-library";
-import type { ResourceViewer } from "./resource-menu";
+import { fileMenu, type ResourceViewer } from "./resource-menu";
 import {
   buildResourceIndex,
   documentChangedAt,
@@ -412,6 +412,25 @@ export function menuFolderOf(
   doc: { folder?: string | null },
 ): ResourceFolderRow | null {
   return doc.folder ? (index.byFolderName.get(doc.folder)?.folder ?? null) : null;
+}
+
+/**
+ * The files in a place this member may Move (3C6, #7298): what a folder's
+ * Select offers, on web and the phone alike.
+ */
+export function movableFiles(
+  place: ResourcesPlace,
+  data: Pick<ResourcesData, "index" | "folderRows" | "viewer">,
+): ResourceDocumentRow[] {
+  const index = data.index;
+  if (!index) return [];
+  return place.files.filter((doc) =>
+    fileMenu(doc, {
+      folder: menuFolderOf(index, doc),
+      folders: data.folderRows,
+      viewer: data.viewer,
+    }).some((row) => row.action === "move"),
+  );
 }
 
 /**

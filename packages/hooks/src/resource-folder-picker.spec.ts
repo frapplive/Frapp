@@ -3,6 +3,7 @@ import {
   folderChoice,
   matchingFolderChoices,
   mayMakeFolderIn,
+  placeNamer,
   moveChoiceNote,
   moveFolderChoices,
   uploadFolderChoices,
@@ -28,6 +29,31 @@ describe("folderChoice", () => {
       path: "Rush",
     });
     expect(folderChoice(null, TOP)).toEqual({ name: null, label: TOP, path: null });
+  });
+});
+
+describe("placeNamer", () => {
+  it("names a folder as Resources does, not by splitting its name", () => {
+    const rush = { label: "Rush", parent: null };
+    const index = {
+      byFolderName: new Map<string, { label: string; parent: unknown }>([
+        // No "Rush" folder: Resources shows this one whole, at the top.
+        ["Rush / Recruitment", { label: "Rush / Recruitment", parent: null }],
+        ["Rush", rush],
+        ["Rush / Flyers", { label: "Flyers", parent: rush }],
+      ]),
+    };
+    const named = placeNamer(index);
+    expect(folderChoice("Rush / Recruitment", TOP, named)).toEqual({
+      name: "Rush / Recruitment",
+      label: "Rush / Recruitment",
+      path: null,
+    });
+    expect(folderChoice("Rush / Flyers", TOP, named)).toEqual({
+      name: "Rush / Flyers",
+      label: "Flyers",
+      path: "Rush",
+    });
   });
 });
 

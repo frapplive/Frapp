@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { StatusSymbolName } from "@repo/validation";
 
 /**
  * Upload in Resources (cutover 3C6, #7298): a row per file, each saying how
@@ -16,6 +17,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 export type UploadRowState = "waiting" | "sending" | "filed" | "refused";
 
+/** Each row's state as the kits' status symbol draws it (rulebook § 5). */
+export const UPLOAD_ROW_STATUS: Record<UploadRowState, StatusSymbolName> = {
+  waiting: "waiting",
+  sending: "waiting",
+  filed: "done",
+  refused: "absent",
+};
+
+/** The top of Documents as a folder picker's value: no folder is named it. */
+export const TOP_FOLDER_VALUE = "\u0000top";
+
 export type UploadRow<F> = {
   key: string;
   name: string;
@@ -23,6 +35,11 @@ export type UploadRow<F> = {
   state: UploadRowState;
   /** Why it wasn't filed, in the API's or the gate's words. */
   reason: string | null;
+  /**
+   * A refused row Try again sends again: one the send refused, not one the
+   * app's own type or size check turned away, which would only fail again.
+   */
+  retryable: boolean;
 };
 
 /** A picked file, or one the app's own check refused before sending. */
@@ -35,9 +52,15 @@ export type PickedUpload<F> = {
 
 /**
  * Sends one file into `folder` (its full name, or null for the top), and
- * answers null when it was filed, or why it wasn't.
+ * answers null when it was filed, or why it wasn't. A refusal may hand back
+ * the file to send again in place of the one sent: the phone's, whose
+ * bytes are already in the bucket when only the confirm failed, so Try
+ * again confirms them rather than uploading a second copy.
  */
-export type SendUpload<F> = (file: F, folder: string | null) => Promise<string | null>;
+export type SendUpload<F> = (
+  file: F,
+  folder: string | null,
+) => Promise<string | null | { reason: string; file: F }>;
 
 export const UPLOAD_WORDS = {
   title: "Upload",
@@ -106,6 +129,7 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
           file: pick.file,
           state: pick.refusal ? "refused" : "waiting",
           reason: pick.refusal ?? null,
+          retryable: false,
         }),
       ),
     ]);
@@ -118,32 +142,65 @@ export function useResourceUploadQueue<F>(send: SendUpload<F>) {
     setRows((current) => current.filter((row) => row.key !== key || row.state === "sending"));
   }, []);
 
-  /** Sends every waiting file, in order; `retry` marks refused ones waiting first. */
-  const start = async (folder: string | null, options?: { retry?: boolean }) => {
-    if (sending) return;
+  // One run at a time, held in a ref so a second press in the same render
+  // doesn't start a second loop.
+  const running = useRef(false);
+
+  /**
+   * Sends every waiting file, in order; `retry` first marks the refused
+   * rows Try again may send waiting. Answers the line to say once the run
+   * is over ("Uploaded 3 files"), or null when nothing was filed in it.
+   */
+  const start = async (
+    folder: string | null,
+    options?: { retry?: boolean },
+  ): Promise<string | null> => {
+    if (running.current) return null;
+    running.current = true;
     setSending(true);
+    let filed = 0;
+    let refused = 0;
     try {
+      let rows = latest.current;
       if (options?.retry) {
-        const again = latest.current.map((row) =>
-          row.state === "refused" ? { ...row, state: "waiting" as const, reason: null } : row,
+        rows = rows.map((row) =>
+          row.state === "refused" && row.retryable
+            ? { ...row, state: "waiting" as const, reason: null }
+            : row,
         );
-        latest.current = again;
-        setRows(again);
+        latest.current = rows;
+        setRows(rows);
       }
-      for (const row of latest.current) {
+      for (const row of rows) {
         if (row.state !== "waiting" || removed.current.has(row.key)) continue;
         patch(row.key, { state: "sending" });
-        let reason: string | null;
+        let answer: Awaited<ReturnType<SendUpload<F>>>;
         try {
-          reason = await send(row.file, folder);
+          answer = await send(row.file, folder);
         } catch {
-          reason = UPLOAD_WORDS.states.refused;
+          answer = UPLOAD_WORDS.states.refused;
         }
-        patch(row.key, reason === null ? { state: "filed", reason: null } : { state: "refused", reason });
+        if (answer === null) {
+          filed += 1;
+          patch(row.key, { state: "filed", reason: null });
+        } else {
+          refused += 1;
+          patch(
+            row.key,
+            typeof answer === "string"
+              ? { state: "refused", reason: answer, retryable: true }
+              : { state: "refused", reason: answer.reason, file: answer.file, retryable: true },
+          );
+        }
       }
     } finally {
+      running.current = false;
       setSending(false);
     }
+    if (filed === 0) return null;
+    return refused > 0
+      ? UPLOAD_WORDS.filedSome(filed, refused)
+      : UPLOAD_WORDS.filedAll(filed);
   };
 
   return { rows, sending, add, remove, start, summary: uploadSummary(rows) };
@@ -160,14 +217,9 @@ export function uploadSummary(rows: readonly UploadRow<unknown>[]) {
     waiting,
     filed,
     refused,
+    /** Refused rows Try again would send. */
+    retryable: rows.filter((row) => row.state === "refused" && row.retryable).length,
     /** Every file has been tried and none is left to send. */
     finished: rows.length > 0 && waiting === 0 && sending === 0,
-    /** The toast once it's finished, or null before. */
-    line:
-      rows.length > 0 && waiting === 0 && sending === 0 && filed > 0
-        ? refused > 0
-          ? UPLOAD_WORDS.filedSome(filed, refused)
-          : UPLOAD_WORDS.filedAll(filed)
-        : null,
   };
 }

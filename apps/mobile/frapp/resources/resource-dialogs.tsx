@@ -241,7 +241,7 @@ function NewFolderForm({
   const trimmed = name.trim();
 
   const save = () => {
-    if (!trimmed) return;
+    if (!trimmed || create.isPending) return;
     const inside = target.inside?.folder ?? null;
     create.mutate(
       inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },

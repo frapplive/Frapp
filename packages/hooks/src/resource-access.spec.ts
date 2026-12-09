@@ -116,6 +116,45 @@ describe("saving", () => {
   });
 });
 
+describe("rows the member can't see a choice for", () => {
+  const everyone = { ...option("role", "everyone", "Everyone"), hidden: true };
+
+  it("draws no row for the hidden Everyone role, so closing a folder closes it", () => {
+    const open = folderAccessState(
+      { who_can_see: null, can_edit: [], can_manage: [] },
+      [option("tier", "actives", "Actives"), everyone],
+      { keptTiers: [], outranking: [] },
+    );
+    expect(open.rows.map((row) => row.entry)).toEqual(["tier:actives"]);
+    const closed = withRowLevel(withEveryoneElse(open, "none"), "tier:actives", "none");
+    expect(folderAccessBody(closed).who_can_see).toEqual([]);
+  });
+
+  it("keeps a hidden role's levels as they were", () => {
+    const state = folderAccessState(
+      { who_can_see: ["role:everyone"], can_edit: ["role:everyone"], can_manage: [] },
+      [everyone],
+      { keptTiers: [], outranking: [] },
+    );
+    expect(folderAccessBody(state)).toEqual({
+      who_can_see: ["role:everyone"],
+      can_edit: ["role:everyone"],
+      can_manage: [],
+    });
+  });
+
+  it("shows a kept tier left off a closed folder's list at Can view", () => {
+    const state = folderAccessState(
+      { who_can_see: ["tier:exec"], can_edit: [], can_manage: [] },
+      options,
+      { keptTiers: ["tier:actives"], outranking: [] },
+    );
+    const actives = state.rows.find((row) => row.entry === "tier:actives")!;
+    expect(shownLevel(actives, state.everyoneElse)).toBe("view");
+    expect(rowLevels(actives, state.everyoneElse)).toContain("view");
+  });
+});
+
 describe("foldersInsideCount", () => {
   it("counts the folders named under one", () => {
     expect(

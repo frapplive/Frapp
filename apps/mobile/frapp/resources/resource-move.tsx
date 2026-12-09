@@ -5,6 +5,7 @@ import {
   matchingFolderChoices,
   moveChoiceNote,
   moveFolderChoices,
+  placeNamer,
   useMoveDocuments,
   type FolderChoice,
   type ResourceDocumentRow,
@@ -77,7 +78,13 @@ function MoveList({
   const [error, setError] = useState<string | null>(null);
   const move = useMoveDocuments();
   const folders = data.folderRows ?? [];
-  const choices = moveFolderChoices(files, folders, data.viewer, RESOURCES_WORDS.top);
+  const choices = moveFolderChoices(
+    files,
+    folders,
+    data.viewer,
+    RESOURCES_WORDS.top,
+    data.index ? placeNamer(data.index) : undefined,
+  );
   const shown = matchingFolderChoices(choices, query);
 
   const pick = (choice: FolderChoice) => {

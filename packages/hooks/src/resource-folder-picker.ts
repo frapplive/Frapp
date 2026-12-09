@@ -1,3 +1,4 @@
+import { DOCUMENT_FOLDER_PATH_SEPARATOR } from "@repo/validation";
 import { moveAccessNote } from "./document-library";
 import type { ResourceViewer } from "./resource-menu";
 import { optionMatchesSearch } from "./fuzzy-match";
@@ -10,9 +11,11 @@ import { optionMatchesSearch } from "./fuzzy-match";
  * `chapter-document.service.ts`); this keeps a place off the list that it
  * would refuse, so nothing listed is greyed (R4Menus' rule).
  *
- * Folders are one list named by path ("Rush / Flyers"), so a choice is
- * labelled by its own last part, with the path above it as its line,
- * as `buildResourceIndex` names a place.
+ * A choice is named as Resources names its place: by the place's own label,
+ * with the places above it as its line (`placeNamer` reads them from
+ * `buildResourceIndex`'s places, which take a parent only where one exists
+ * and leave out Drive's wrapper folder). Without an index, the name's last
+ * part and the path above it stand in.
  */
 
 /** The fields of a `GET /v1/documents/folders` row the picker reads. */
@@ -34,11 +37,42 @@ export type FolderChoice = {
   path: string | null;
 };
 
-const SEPARATOR = " / ";
+const SEPARATOR = DOCUMENT_FOLDER_PATH_SEPARATOR;
+
+/** A folder's label and the path above it, as its place in Resources says them. */
+export type FolderNamer = (
+  name: string,
+) => { label: string; path: string | null } | null;
+
+/**
+ * Names folders by their places in Resources' index: the place's label, and
+ * the labels of the places above it.
+ */
+export function placeNamer(index: {
+  byFolderName: ReadonlyMap<string, { label: string; parent: unknown }>;
+}): FolderNamer {
+  return (name) => {
+    const place = index.byFolderName.get(name) as
+      | { label: string; parent: { label: string; parent: unknown } | null }
+      | undefined;
+    if (!place) return null;
+    const above: string[] = [];
+    for (let at = place.parent; at; at = at.parent as typeof at) {
+      above.unshift(at.label);
+    }
+    return { label: place.label, path: above.length > 0 ? above.join(SEPARATOR) : null };
+  };
+}
 
 /** "Rush / Flyers" as its own part and the path above it. */
-export function folderChoice(name: string | null, top: string): FolderChoice {
+export function folderChoice(
+  name: string | null,
+  top: string,
+  named?: FolderNamer,
+): FolderChoice {
   if (name === null) return { name: null, label: top, path: null };
+  const placed = named?.(name);
+  if (placed) return { name, ...placed };
   const cut = name.lastIndexOf(SEPARATOR);
   return cut < 0
     ? { name, label: name, path: null }
@@ -62,11 +96,12 @@ export function uploadFolderChoices(
   folders: readonly PickerFolder[],
   viewer: Pick<ResourceViewer, "manages" | "uploads">,
   top: string,
+  named?: FolderNamer,
 ): FolderChoice[] {
   const choices: FolderChoice[] = [];
   if (viewer.manages || viewer.uploads) choices.push(folderChoice(null, top));
   for (const folder of [...folders].sort(byName)) {
-    if (folder.my_can_add) choices.push(folderChoice(folder.name, top));
+    if (folder.my_can_add) choices.push(folderChoice(folder.name, top, named));
   }
   return choices;
 }
@@ -91,6 +126,7 @@ export function moveFolderChoices(
   folders: readonly PickerFolder[],
   viewer: ResourceViewer,
   top: string,
+  named?: FolderNamer,
 ): FolderChoice[] {
   const ownsAll =
     !!viewer.userId &&
@@ -105,7 +141,9 @@ export function moveFolderChoices(
   }
   for (const folder of [...folders].sort(byName)) {
     if (already(folder.name)) continue;
-    if (free || folder.my_can_add) choices.push(folderChoice(folder.name, top));
+    if (free || folder.my_can_add) {
+      choices.push(folderChoice(folder.name, top, named));
+    }
   }
   return choices;
 }

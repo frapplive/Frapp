@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   DRIVE_STATUS_WORDS,
@@ -93,6 +94,17 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
                 )
               }
             />
+            {/* Who sees what it brings in and Disconnect stay on today's
+                Documents screen until the new look draws them (#7505). */}
+            <Button
+              size="base"
+              symbol="settings"
+              label={DRIVE_STATUS_WORDS.settings}
+              onPress={() => {
+                setOpen(false);
+                router.push({ pathname: "/documents" });
+              }}
+            />
           </View>
         </View>
       </Sheet>
@@ -120,7 +132,7 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
   const trimmed = link.trim();
 
   const submit = () => {
-    if (!trimmed) return;
+    if (!trimmed || connect.isPending) return;
     connect.mutate(
       { folderLink: trimmed, whoCanSee: null },
       {

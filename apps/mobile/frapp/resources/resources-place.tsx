@@ -3,8 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
-  fileMenu,
-  menuFolderOf,
+  movableFiles,
   placeAudience,
   documentChangedAt,
   resourceFileRowMeta,
@@ -13,7 +12,6 @@ import {
   useNowDate,
   type ResourceDocumentRow,
   type ResourcesData,
-  type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
@@ -81,22 +79,6 @@ export function ResourcesPlaceHead({
   );
 }
 
-/** The files in a place this member may Move: web's `movableFiles`. */
-export function movableFiles(
-  index: ResourcesIndex,
-  place: ResourcesPlace,
-  data: ResourcesData,
-): ResourceDocumentRow[] {
-  return place.files.filter((doc) =>
-    fileMenu(doc, {
-      folder: menuFolderOf(index, doc),
-      folders: data.folderRows,
-      viewer: data.viewer,
-      platform: "phone",
-    }).some((row) => row.action === "move"),
-  );
-}
-
 /**
  * What a folder holds: web's `ResourcesPlaceList`, folders then files. In
  * select mode (from the header's More, 3C6, #7298) each movable file takes
@@ -120,7 +102,7 @@ export function ResourcesPlaceList({
   if (selecting) {
     return (
       <SelectedFiles
-        files={movableFiles(index, place, data)}
+        files={movableFiles(place, data)}
         menu={menu}
         onDone={() => onDoneSelecting?.()}
       />

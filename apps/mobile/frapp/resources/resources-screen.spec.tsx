@@ -52,7 +52,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useReplaceDocumentFile: () => mutation(vi.fn()),
   useMoveDocuments: () => mutation(state.move),
   useCreateDocumentFolder: () => mutation(state.createFolder),
-  useGoogleDriveStatus: () => ({ data: undefined }),
+  useGoogleDriveStatus: () => ({
+    data: { available: true, service_account_email: null, picker: null, connection: null },
+  }),
+  useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
   useSyncGoogleDrive: () => mutation(vi.fn()),
   useConnectGoogleDrive: () => mutation(vi.fn()),
 }));

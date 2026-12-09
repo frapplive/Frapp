@@ -48,16 +48,10 @@ export function accessPath(id: string, folder: string | null): string {
 
 /**
  * Today's Documents page at `path`, marked to stay on today's app: what the
- * new look hands off to until its own step builds the job. `extra` adds its
- * own parameters. Since 3C6 to 3C11 only Drive's settings still go there
- * (`drive-status.tsx`).
+ * new look hands off to until its own step builds the job. Since 3C6 to
+ * 3C11 only Drive's settings still go there (`drive-status.tsx`, #7505).
  */
-export function todaysPage(
-  path: string,
-  extra?: Readonly<Record<string, string>>,
-): string {
+export function todaysPage(path: string): string {
   const [pathname = PLACE_PATHS.resources, search = ""] = path.split("?");
-  const query = new URLSearchParams(search);
-  for (const [key, value] of Object.entries(extra ?? {})) query.set(key, value);
-  return currentAppAddress(pathname, query.toString());
+  return currentAppAddress(pathname, search);
 }

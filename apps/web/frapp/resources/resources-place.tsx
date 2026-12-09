@@ -6,15 +6,13 @@ import {
   FILE_KIND_WORD,
   RESOURCES_WORDS,
   documentChangedAt,
-  fileMenu,
-  menuFolderOf,
+  movableFiles,
   resourceFolderLine,
   placeAudience,
   resourcePath,
   useNowDate,
   type ResourceDocumentRow,
   type ResourcesData,
-  type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
@@ -126,21 +124,6 @@ function PlacePath({
   );
 }
 
-/** The files in a place this member may Move, which select mode offers. */
-function movableFiles(
-  index: ResourcesIndex,
-  place: ResourcesPlace,
-  data: ResourcesData,
-): ResourceDocumentRow[] {
-  return place.files.filter((doc) =>
-    fileMenu(doc, {
-      folder: menuFolderOf(index, doc),
-      folders: data.folderRows,
-      viewer: data.viewer,
-    }).some((row) => row.action === "move"),
-  );
-}
-
 /**
  * The head of a folder (R4Folder): the path, who sees it said once, and the
  * folder's own menu, where Who can see and edit opens (3C9, #7301). Its
@@ -165,7 +148,7 @@ export function ResourcesPlaceHead({
 }) {
   const audience = placeAudience(place, data.audience);
   const entries: MenuEntry[] = [...menu.folderEntries(place)];
-  if (onSelect && data.index && movableFiles(data.index, place, data).length > 1) {
+  if (onSelect && movableFiles(place, data).length > 1) {
     entries.push("separator", {
       label: RESOURCES_WORDS.select,
       icon: <CheckSquare />,
@@ -214,7 +197,7 @@ export function ResourcesPlaceList({
   if (selecting) {
     return (
       <SelectedFiles
-        files={movableFiles(index, place, data)}
+        files={movableFiles(place, data)}
         menu={menu}
         onDone={() => onDoneSelecting?.()}
       />

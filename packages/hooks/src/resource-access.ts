@@ -1,4 +1,10 @@
+"use client";
+
+import { useState } from "react";
+import { statusOf } from "@repo/api-sdk";
 import type { ChannelAccessOption } from "./channel-access";
+import { errorCopy } from "./error-copy";
+import type { useSetFolderLevels } from "./use-documents";
 import type { FolderLevel } from "./resource-menu";
 
 /**
@@ -48,8 +54,13 @@ export type FolderLists = {
 export type AccessState = {
   everyoneElse: EveryoneElse;
   rows: AccessRow[];
-  /** Entries on the list with no row (a pledge class), kept by a save. */
+  /**
+   * Entries with no row, kept by a save as they were: a pledge class, or a
+   * role nobody is given by hand (Everyone), on each list it was on.
+   */
   kept: string[];
+  keptEdit: string[];
+  keptManage: string[];
 };
 
 export const ACCESS_WORDS = {
@@ -128,12 +139,16 @@ export function folderAccessState(
     for (const option of options) {
       if (option.kind !== kind) continue;
       const key = option.entry.toLowerCase();
-      const level = levelOf(option.entry, lists);
-      // A role nobody is given by hand is kept only so a list naming it
-      // reads: it gets a row only when it holds a level already.
-      if (option.hidden && level === "none") continue;
+      // A role nobody is given by hand (Everyone, which every member holds)
+      // gets no row: on a closed folder it would open it to the chapter. A
+      // list that names it keeps it as it was.
+      if (option.hidden) continue;
       const locked = above.has(key);
       const keptTier = kept.has(key);
+      // A kept tier is on every list a save writes (`settledFolderAccess`),
+      // so on a closed folder it sees it whatever the stored lists say.
+      const stored = levelOf(option.entry, lists);
+      const level = keptTier && stored === "none" ? "view" : stored;
       shown.add(key);
       rows.push({
         entry: option.entry,
@@ -151,12 +166,14 @@ export function folderAccessState(
       });
     }
   }
+  const unshown = (list: readonly string[] | null) =>
+    (list ?? []).filter((entry) => !shown.has(entry.toLowerCase()));
   return {
     everyoneElse: lists.who_can_see === null ? "view" : "none",
     rows,
-    kept: (lists.who_can_see ?? []).filter(
-      (entry) => !shown.has(entry.toLowerCase()),
-    ),
+    kept: unshown(lists.who_can_see),
+    keptEdit: unshown(lists.can_edit),
+    keptManage: unshown(lists.can_manage),
   };
 }
 
@@ -241,8 +258,8 @@ export function folderAccessBody(state: AccessState): {
               .map((row) => row.entry),
             ...state.kept,
           ],
-    can_edit: at("edit"),
-    can_manage: at("manage"),
+    can_edit: [...at("edit"), ...state.keptEdit],
+    can_manage: [...at("manage"), ...state.keptManage],
   };
 }
 
@@ -284,4 +301,123 @@ export function fileAccessBody(
 ): string[] | null {
   if (picked === null) return null;
   return [...new Set([...picked, ...always])];
+}
+
+/** The lists as one comparable key, ignoring case and order. */
+export function folderListsKey(lists: FolderLists): string {
+  const sorted = (list: readonly string[] | null) =>
+    list === null ? null : [...lower(list)].sort();
+  return JSON.stringify([
+    sorted(lists.who_can_see),
+    sorted(lists.can_edit),
+    sorted(lists.can_manage),
+  ]);
+}
+
+/**
+ * A folder's Who can see and edit as a form, for both apps: the rows, the
+ * "Covers the N folders inside" switch, and the save.
+ *
+ * The API refuses a save only when the lists move during its own request
+ * (409), so the form also holds the lists as it opened them, re-reads them
+ * before saving, and saves nothing when they changed meanwhile: it says so
+ * and shows them as they are now. The message stays while the new rows
+ * replace the old ones.
+ *
+ * `start` is the rows for the folder's lists as last read; the caller works
+ * it out each render, so a re-read reaches the form.
+ */
+export function useFolderAccessForm({
+  folder,
+  start,
+  inside,
+  save,
+  reread,
+  onSaved,
+}: {
+  folder: { id: string } & FolderLists;
+  start: AccessState;
+  /** How many folders sit inside it. */
+  inside: number;
+  /** `useSetFolderLevels()`. */
+  save: ReturnType<typeof useSetFolderLevels>;
+  /** Reads the folders again (`useDocumentFolders().refetch`). */
+  reread: () => Promise<{
+    data?: readonly ({ id: string } & FolderLists)[] | undefined;
+  }>;
+  /** The save's line for a toast; the caller closes the form. */
+  onSaved: (line: string) => void;
+}) {
+  const [state, setState] = useState(start);
+  const [covers, setCovers] = useState(inside > 0);
+  const [failure, setFailure] = useState<string | null>(null);
+  const [read, setRead] = useState(() => folderListsKey(folder));
+  // Set when the lists moved under the form: the next read replaces it.
+  const [stale, setStale] = useState(false);
+  const [checking, setChecking] = useState(false);
+
+  const now = folderListsKey(folder);
+  if (stale && now !== read) {
+    setRead(now);
+    setState(start);
+    setStale(false);
+  }
+
+  const changedMeanwhile = () => {
+    setFailure(ACCESS_WORDS.changedMeanwhile);
+    setStale(true);
+  };
+
+  const submit = async () => {
+    if (save.isPending || checking) return;
+    setFailure(null);
+    setChecking(true);
+    let fresh: (FolderLists & { id: string }) | undefined;
+    try {
+      const again = await reread();
+      fresh = again.data?.find((row) => row.id === folder.id);
+    } finally {
+      setChecking(false);
+    }
+    if (fresh && folderListsKey(fresh) !== read) {
+      changedMeanwhile();
+      return;
+    }
+    const includeInside = inside > 0 && covers;
+    if (!folderAccessChanged(state, folder) && !includeInside) {
+      onSaved(ACCESS_WORDS.saved);
+      return;
+    }
+    save.mutate(
+      { id: folder.id, ...folderAccessBody(state), include_folders_inside: includeInside },
+      {
+        onSuccess: (saved) =>
+          onSaved(
+            includeInside
+              ? ACCESS_WORDS.savedInside(
+                  saved.folders_inside_changed,
+                  saved.folders_inside_kept,
+                )
+              : ACCESS_WORDS.saved,
+          ),
+        onError: (error) => {
+          if (statusOf(error) === 409) changedMeanwhile();
+          else setFailure(errorCopy(error, undefined, { serverWritesForMembers: true }));
+        },
+      },
+    );
+  };
+
+  return {
+    state,
+    setRow: (entry: string, level: AccessLevel) =>
+      setState((current) => withRowLevel(current, entry, level)),
+    setEveryoneElse: (next: EveryoneElse) =>
+      setState((current) => withEveryoneElse(current, next)),
+    covers,
+    setCovers,
+    failure,
+    pending: save.isPending || checking,
+    submit: () => void submit(),
+  };
 }

@@ -1,23 +1,20 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { statusOf } from "@repo/api-sdk";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
   documentAccessChoices,
   fileAccessBody,
-  folderAccessBody,
-  folderAccessChanged,
   folderAccessState,
   foldersInsideCount,
   rowLevels,
   shownLevel,
   useDocumentAccessOptions,
+  useDocumentFolders,
+  useFolderAccessForm,
   useSetDocumentAccess,
   useSetFolderLevels,
-  withEveryoneElse,
-  withRowLevel,
   type AccessLevel,
   type AccessRow,
   type AccessState,
@@ -122,12 +119,9 @@ export function FolderAccessPane({
       outranking: options.data.outranking,
     },
   );
-  // Keyed by the lists as read: a save refused because they changed
-  // meanwhile re-reads them and starts the rows again from what's there.
-  const key = JSON.stringify([folder.who_can_see, folder.can_edit, folder.can_manage]);
   return (
     <FolderAccessForm
-      key={key}
+      key={folder.id}
       title={title}
       folder={folder}
       start={state}
@@ -150,46 +144,20 @@ function FolderAccessForm({
   inside: number;
   onBack: () => void;
 }) {
-  const [state, setState] = useState(start);
-  const [covers, setCovers] = useState(inside > 0);
-  const [failure, setFailure] = useState<string | null>(null);
   const save = useSetFolderLevels();
-  const changed = folderAccessChanged(state, folder);
-
-  const submit = () => {
-    if (!changed && !covers) {
+  const folders = useDocumentFolders({ enabled: false });
+  const form = useFolderAccessForm({
+    folder,
+    start,
+    inside,
+    save,
+    reread: () => folders.refetch(),
+    onSaved: (line) => {
+      toast({ line });
       onBack();
-      return;
-    }
-    setFailure(null);
-    save.mutate(
-      {
-        id: folder.id,
-        ...folderAccessBody(state),
-        include_folders_inside: inside > 0 && covers,
-      },
-      {
-        onSuccess: (saved) => {
-          toast({
-            line:
-              inside > 0 && covers
-                ? ACCESS_WORDS.savedInside(
-                    saved.folders_inside_changed,
-                    saved.folders_inside_kept,
-                  )
-                : ACCESS_WORDS.saved,
-          });
-          onBack();
-        },
-        onError: (error) =>
-          setFailure(
-            statusOf(error) === 409
-              ? ACCESS_WORDS.changedMeanwhile
-              : errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
-      },
-    );
-  };
+    },
+  });
+  const { state, covers, failure } = form;
 
   const group = (kind: AccessRow["kind"], heading: string) => {
     const rows = state.rows.filter((row) => row.kind === kind);
@@ -216,9 +184,7 @@ function FolderAccessForm({
                       align="end"
                       value={shownLevel(row, state.everyoneElse)}
                       options={LEVEL_OPTIONS(rowLevels(row, state.everyoneElse))}
-                      onChange={(level) =>
-                        setState((current) => withRowLevel(current, row.entry, level))
-                      }
+                      onChange={(level) => form.setRow(row.entry, level)}
                     />
                   )
                 }
@@ -235,7 +201,7 @@ function FolderAccessForm({
       title={title}
       onBack={onBack}
       action={
-        <Button variant="main" size="small" pending={save.isPending} onClick={submit}>
+        <Button variant="main" size="small" pending={form.pending} onClick={form.submit}>
           {RESOURCES_WORDS.save}
         </Button>
       }
@@ -254,7 +220,7 @@ function FolderAccessForm({
               align="end"
               value={state.everyoneElse}
               options={LEVEL_OPTIONS(["view", "none"]) as { value: EveryoneElse; label: string; detail: string }[]}
-              onChange={(next) => setState((current) => withEveryoneElse(current, next))}
+              onChange={form.setEveryoneElse}
             />
           }
         />
@@ -268,7 +234,7 @@ function FolderAccessForm({
             trailing={
               <Switch
                 checked={covers}
-                onCheckedChange={setCovers}
+                onCheckedChange={form.setCovers}
                 label={ACCESS_WORDS.coversInside(inside)}
               />
             }

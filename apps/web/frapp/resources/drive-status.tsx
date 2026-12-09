@@ -149,7 +149,7 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!trimmed) return;
+    if (!trimmed || connect.isPending) return;
     connect.mutate(
       { folderLink: trimmed, whoCanSee: null },
       {

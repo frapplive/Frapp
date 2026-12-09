@@ -1,23 +1,20 @@
 import { useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { statusOf } from "@repo/api-sdk";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
   documentAccessChoices,
   fileAccessBody,
-  folderAccessBody,
-  folderAccessChanged,
   folderAccessState,
   foldersInsideCount,
   rowLevels,
   shownLevel,
   useDocumentAccessOptions,
   useResourcesData,
+  useDocumentFolders,
+  useFolderAccessForm,
   useSetDocumentAccess,
   useSetFolderLevels,
-  withEveryoneElse,
-  withRowLevel,
   type AccessLevel,
   type AccessRow,
   type AccessState,
@@ -157,7 +154,7 @@ function FolderAccess({
   );
   return (
     <FolderAccessForm
-      key={JSON.stringify([folder.who_can_see, folder.can_edit, folder.can_manage])}
+      key={folder.id}
       folder={folder}
       start={start}
       inside={inside}
@@ -177,40 +174,20 @@ function FolderAccessForm({
   inside: number;
   onClose: () => void;
 }) {
-  const [state, setState] = useState(start);
-  const [covers, setCovers] = useState(inside > 0);
-  const [failure, setFailure] = useState<string | null>(null);
   const save = useSetFolderLevels();
-
-  const submit = () => {
-    if (!folderAccessChanged(state, folder) && !covers) {
+  const folders = useDocumentFolders({ enabled: false });
+  const form = useFolderAccessForm({
+    folder,
+    start,
+    inside,
+    save,
+    reread: () => folders.refetch(),
+    onSaved: (line) => {
+      toast({ line });
       onClose();
-      return;
-    }
-    setFailure(null);
-    save.mutate(
-      {
-        id: folder.id,
-        ...folderAccessBody(state),
-        include_folders_inside: inside > 0 && covers,
-      },
-      {
-        onSuccess: (saved) => {
-          toast({
-            line:
-              inside > 0 && covers
-                ? ACCESS_WORDS.savedInside(saved.folders_inside_changed, saved.folders_inside_kept)
-                : ACCESS_WORDS.saved,
-          });
-          onClose();
-        },
-        onError: (error) =>
-          setFailure(
-            statusOf(error) === 409 ? ACCESS_WORDS.changedMeanwhile : errorCopy(error, undefined, { serverWritesForMembers: true }),
-          ),
-      },
-    );
-  };
+    },
+  });
+  const { state, covers, failure } = form;
 
   const group = (kind: AccessRow["kind"], heading: string) => {
     const rows = state.rows.filter((row) => row.kind === kind);
@@ -234,9 +211,7 @@ function FolderAccessForm({
                     label={row.name}
                     value={shownLevel(row, state.everyoneElse)}
                     options={LEVEL_OPTIONS(rowLevels(row, state.everyoneElse))}
-                    onChange={(level) =>
-                      setState((current) => withRowLevel(current, row.entry, level))
-                    }
+                    onChange={(level) => form.setRow(row.entry, level)}
                   />
                 )
               }
@@ -256,8 +231,8 @@ function FolderAccessForm({
           variant="main"
           size="base"
           label={RESOURCES_WORDS.save}
-          pending={save.isPending}
-          onPress={submit}
+          pending={form.pending}
+          onPress={form.submit}
         />
       }
     >
@@ -279,7 +254,7 @@ function FolderAccessForm({
               label={ACCESS_WORDS.everyoneElse}
               value={state.everyoneElse}
               options={LEVEL_OPTIONS<EveryoneElse>(["view", "none"])}
-              onChange={(next) => setState((current) => withEveryoneElse(current, next))}
+              onChange={form.setEveryoneElse}
             />
           }
         />
@@ -293,7 +268,7 @@ function FolderAccessForm({
             trailing={
               <Switch
                 checked={covers}
-                onCheckedChange={setCovers}
+                onCheckedChange={form.setCovers}
                 label={ACCESS_WORDS.coversInside(inside)}
               />
             }

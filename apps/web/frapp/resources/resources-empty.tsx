@@ -7,6 +7,7 @@ import {
   RESOURCES_WORDS,
   offersDayOne,
   resourcesDayOne,
+  useGoogleDriveStatus,
   type ResourceViewer,
 } from "@repo/hooks";
 import { Button } from "../ui/button";
@@ -37,6 +38,10 @@ export function ResourcesEmpty({
   const dayOne = resourcesDayOne(viewer);
   const officer = offersDayOne(dayOne);
   const [connecting, setConnecting] = useState(false);
+  // Connect only where this server offers Google Drive, as today's Drive
+  // panel decides (`driveFolderShown`).
+  const drive = useGoogleDriveStatus({ enabled: dayOne.drive });
+  const offersDrive = dayOne.drive && drive.data?.available === true;
 
   return (
     <div
@@ -57,7 +62,7 @@ export function ResourcesEmpty({
       {officer ? (
         <>
           <Group>
-            {dayOne.drive ? (
+            {offersDrive ? (
               <Row
                 lead={
                   <Face name={RESOURCES_WORDS.drive} shape="thing" size="medium">

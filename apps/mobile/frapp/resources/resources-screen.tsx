@@ -4,6 +4,7 @@ import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
   isResourcesDayOne,
+  movableFiles,
   placeFromParam,
   useNowDate,
   useResourceSearchLibrary,
@@ -24,11 +25,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
 import { ResourcesEmpty } from "./resources-empty";
-import {
-  ResourcesPlaceHead,
-  ResourcesPlaceList,
-  movableFiles,
-} from "./resources-place";
+import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
 
@@ -141,7 +138,7 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   let more: MenuEntry[] | undefined;
   if (place) {
     more = [...menu.folderEntries(place)];
-    if (data.index && movableFiles(data.index, place, data).length > 1) {
+    if (movableFiles(place, data).length > 1) {
       more.push("separator", {
         label: RESOURCES_WORDS.select,
         icon: "checkIn",

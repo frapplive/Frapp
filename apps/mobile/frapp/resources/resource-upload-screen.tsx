@@ -2,8 +2,11 @@ import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   RESOURCES_WORDS,
+  TOP_FOLDER_VALUE,
+  UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
   folderChoice,
+  placeNamer,
   uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
@@ -11,16 +14,16 @@ import {
   useRequestDocumentUploadUrl,
   useResourceUploadQueue,
   useResourcesData,
-  type UploadRowState,
 } from "@repo/hooks";
+import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { errorCopy } from "@repo/hooks/error-copy";
-import type { StatusSymbolName } from "@repo/validation";
 import type { PickedImage } from "@/lib/chat/attachment-upload";
 import {
   canPickFiles,
   pickDocumentFile,
   pickDocumentPhoto,
   uploadDocumentPhoto,
+  type SentUpload,
 } from "@/lib/more/document-upload";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
@@ -33,16 +36,6 @@ import { Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
-
-const UPLOAD_STATUS: Record<UploadRowState, StatusSymbolName> = {
-  waiting: "waiting",
-  sending: "waiting",
-  filed: "done",
-  refused: "absent",
-};
-
-/** The top of Documents, as the picker keys it. */
-const TOP = "\u0000top";
 
 /**
  * Upload on the phone (3C6, #7298): web's `resources/resource-upload.tsx`
@@ -70,21 +63,36 @@ export function ResourceUploadScreen({
       </Screen>
     );
   }
+  const named = data.index ? placeNamer(data.index) : undefined;
   return (
     <UploadForm
-      choices={uploadFolderChoices(data.folderRows, data.viewer, RESOURCES_WORDS.top)}
+      choices={uploadFolderChoices(
+        data.folderRows,
+        data.viewer,
+        RESOURCES_WORDS.top,
+        named,
+      )}
+      named={named}
       preset={preset}
       onClose={onClose}
     />
   );
 }
 
+/**
+ * A picked file, and, once its confirm failed, the bytes already in the
+ * bucket, so Try again confirms them rather than sending a second copy.
+ */
+type QueuedPhoto = { image: PickedImage; sent?: SentUpload } | null;
+
 function UploadForm({
   choices,
+  named,
   preset,
   onClose,
 }: {
   choices: ReturnType<typeof uploadFolderChoices>;
+  named: ReturnType<typeof placeNamer> | undefined;
   preset: string | null;
   onClose: () => void;
 }) {
@@ -95,19 +103,27 @@ function UploadForm({
   );
   const requestUploadUrl = useRequestDocumentUploadUrl();
   const confirmUpload = useConfirmDocumentUpload();
-  const queue = useResourceUploadQueue<PickedImage | null>(async (image, into) => {
-    if (!image) return UPLOAD_WORDS.states.refused;
+  const queue = useResourceUploadQueue<QueuedPhoto>(async (queued, into) => {
+    if (!queued) return UPLOAD_WORDS.states.refused;
     const result = await uploadDocumentPhoto(
-      image,
-      { title: "", folder: into },
+      queued.image,
+      { title: titleFromFilename(queued.image.filename), folder: into },
       {
         requestUploadUrl: (body) => requestUploadUrl.mutateAsync(body),
         confirm: (body) => confirmUpload.mutateAsync(body),
       },
+      queued.sent,
     );
-    return result.status === "uploaded" ? null : result.reason;
+    if (result.status === "uploaded") return null;
+    return result.sent
+      ? { reason: result.reason, file: { image: queued.image, sent: result.sent } }
+      : result.reason;
   });
-  const where = folderChoice(folder, RESOURCES_WORDS.top);
+  const where = folderChoice(folder, RESOURCES_WORDS.top, named);
+  const send = async (retry = false) => {
+    const line = await queue.start(folder, { retry });
+    if (line) toast({ line });
+  };
 
   const pick = async (from: "files" | "photos") => {
     const picked = from === "files" ? await pickDocumentFile() : await pickDocumentPhoto();
@@ -116,14 +132,8 @@ function UploadForm({
       queue.add([{ name: UPLOAD_WORDS.states.refused, file: null, refusal: picked.reason }]);
       return;
     }
-    queue.add([{ name: picked.image.filename, file: picked.image }]);
+    queue.add([{ name: picked.image.filename, file: { image: picked.image } }]);
   };
-
-  const [said, setSaid] = useState<string | null>(null);
-  if (queue.summary.line && queue.summary.line !== said && !queue.sending) {
-    setSaid(queue.summary.line);
-    toast({ line: queue.summary.line });
-  }
 
   return (
     <Screen
@@ -149,7 +159,7 @@ function UploadForm({
               pending={queue.sending}
               onPress={() => {
                 if (queue.summary.finished) onClose();
-                else void queue.start(folder);
+                else void send();
               }}
             />
           }
@@ -163,14 +173,14 @@ function UploadForm({
             trailing={
               <Picker
                 label={UPLOAD_WORDS.folder}
-                value={folder ?? TOP}
+                value={folder ?? TOP_FOLDER_VALUE}
                 disabled={queue.sending}
                 options={choices.map((choice) => ({
-                  value: choice.name ?? TOP,
+                  value: choice.name ?? TOP_FOLDER_VALUE,
                   label: choice.label,
                   detail: choice.path ?? undefined,
                 }))}
-                onChange={(value) => setFolder(value === TOP ? null : value)}
+                onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
               />
             }
           />
@@ -179,13 +189,13 @@ function UploadForm({
           {queue.rows.map((row) => (
             <Row
               key={row.key}
-              lead={<FileLead doc={{ content_type: row.file?.contentType ?? null }} />}
+              lead={<FileLead doc={{ content_type: row.file?.image.contentType ?? null }} />}
               title={row.name}
               meta={row.reason ?? UPLOAD_WORDS.states[row.state]}
               trailing={
                 <View style={styles.trailing}>
                   <StatusSymbol
-                    status={UPLOAD_STATUS[row.state]}
+                    status={UPLOAD_ROW_STATUS[row.state]}
                     word={UPLOAD_WORDS.states[row.state]}
                   />
                   {row.state === "waiting" || row.state === "refused" ? (
@@ -215,6 +225,15 @@ function UploadForm({
             label={UPLOAD_WORDS.addPhotos}
             onPress={() => void pick("photos")}
           />
+          {queue.summary.finished && queue.summary.retryable > 0 ? (
+            <Button
+              size="base"
+              symbol="retry"
+              label={UPLOAD_WORDS.tryAgain}
+              pending={queue.sending}
+              onPress={() => void send(true)}
+            />
+          ) : null}
         </View>
         <DriveLinkField folder={folder} />
       </View>
@@ -233,7 +252,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
   const trimmed = link.trim();
 
   const add = () => {
-    if (!trimmed) return;
+    if (!trimmed || addLink.isPending) return;
     addLink.mutate(
       { link: trimmed, folder },
       {

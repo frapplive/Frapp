@@ -4,8 +4,11 @@ import { Plus, X } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import {
   RESOURCES_WORDS,
+  TOP_FOLDER_VALUE,
+  UPLOAD_ROW_STATUS,
   UPLOAD_WORDS,
   folderChoice,
+  placeNamer,
   uploadFolderChoices,
   useAddGoogleDriveLink,
   useConfirmDocumentUpload,
@@ -14,16 +17,15 @@ import {
   useResourceUploadQueue,
   type ResourcesData,
   type UploadRow,
-  type UploadRowState,
 } from "@repo/hooks";
 import {
   inspectDocumentFile,
   putDocumentFile,
+  titleFromFilename,
 } from "@repo/hooks/document-file-upload";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { localIsoDate } from "@repo/formatting";
-import type { StatusSymbolName } from "@repo/validation";
-import { toastLine } from "../root/toast-bridge";
+import { acceptAttribute } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
@@ -34,17 +36,6 @@ import { Group, Row } from "../ui/row";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { FileLead } from "./resource-rows";
-
-/** Each row's state as the kit's status symbol (rulebook § 5). */
-export const UPLOAD_STATUS: Record<UploadRowState, StatusSymbolName> = {
-  waiting: "waiting",
-  sending: "waiting",
-  filed: "done",
-  refused: "absent",
-};
-
-/** The top of Documents, as the picker keys it. */
-const TOP = "\u0000top";
 
 /**
  * Upload and Upload here (3C6, #7298): the Resources pane turns into the
@@ -68,10 +59,12 @@ export function ResourceUploadPane({
   folder: string | null;
   onBack: () => void;
 }) {
+  const named = data.index ? placeNamer(data.index) : undefined;
   const choices = uploadFolderChoices(
     data.folderRows ?? [],
     data.viewer,
     RESOURCES_WORDS.top,
+    named,
   );
   const [folder, setFolder] = useState<string | null>(() =>
     choices.some((choice) => choice.name === preset)
@@ -93,7 +86,7 @@ export function ResourceUploadPane({
       );
       await confirm.mutateAsync({
         storage_path: storagePath,
-        title: file.name,
+        title: titleFromFilename(file.name),
         content_type: inspected.contentType,
         byte_size: file.size,
         effective_date: localIsoDate(new Date()),
@@ -105,7 +98,7 @@ export function ResourceUploadPane({
     }
   });
   const input = useRef<HTMLInputElement>(null);
-  const where = folderChoice(folder, RESOURCES_WORDS.top);
+  const where = folderChoice(folder, RESOURCES_WORDS.top, named);
 
   const add = (files: FileList | null) => {
     if (!files) return;
@@ -121,19 +114,16 @@ export function ResourceUploadPane({
     );
   };
 
-  const send = async () => {
-    if (queue.summary.finished) {
+  // Once every row has been tried, the main button is Done; the run's line
+  // is said once, when it ends.
+  const send = async (retry = false) => {
+    if (queue.summary.finished && !retry) {
       onBack();
       return;
     }
-    await queue.start(folder);
+    const line = await queue.start(folder, { retry });
+    if (line) toast({ line });
   };
-  // The toast once every row has been tried, then the main button is Done.
-  const [said, setSaid] = useState<string | null>(null);
-  if (queue.summary.line && queue.summary.line !== said && !queue.sending) {
-    setSaid(queue.summary.line);
-    toast({ line: queue.summary.line });
-  }
 
   const unmet =
     queue.summary.waiting === 0 && !queue.summary.finished
@@ -170,15 +160,15 @@ export function ResourceUploadPane({
             </span>
             <Picker
               label={UPLOAD_WORDS.folder}
-              value={folder ?? TOP}
+              value={folder ?? TOP_FOLDER_VALUE}
               disabled={queue.sending}
               align="end"
               options={choices.map((choice) => ({
-                value: choice.name ?? TOP,
+                value: choice.name ?? TOP_FOLDER_VALUE,
                 label: choice.label,
                 detail: choice.path ?? undefined,
               }))}
-              onChange={(value) => setFolder(value === TOP ? null : value)}
+              onChange={(value) => setFolder(value === TOP_FOLDER_VALUE ? null : value)}
             />
           </div>
         </Group>
@@ -190,17 +180,27 @@ export function ResourceUploadPane({
               onRemove={() => queue.remove(row.key)}
             />
           ))}
-          <div className="fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
+          <div className="fr:flex fr:gap-2 fr:border-t fr:border-line fr:px-2 fr:py-1.5 fr:first:border-t-0">
             <Button size="small" onClick={() => input.current?.click()}>
               <Plus aria-hidden="true" />
               {UPLOAD_WORDS.addFiles}
             </Button>
+            {queue.summary.finished && queue.summary.retryable > 0 ? (
+              <Button
+                size="small"
+                pending={queue.sending}
+                onClick={() => void send(true)}
+              >
+                {UPLOAD_WORDS.tryAgain}
+              </Button>
+            ) : null}
           </div>
         </Group>
         <input
           ref={input}
           type="file"
           multiple
+          accept={acceptAttribute("document")}
           hidden
           onChange={(event) => {
             add(event.target.files);
@@ -229,7 +229,7 @@ function UploadFileRow({
         trailing={
           <>
             <StatusSymbol
-              status={UPLOAD_STATUS[row.state]}
+              status={UPLOAD_ROW_STATUS[row.state]}
               word={UPLOAD_WORDS.states[row.state]}
             />
             {row.state === "waiting" || row.state === "refused" ? (
@@ -264,7 +264,7 @@ function DriveLinkField({ folder }: { folder: string | null }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = link.trim();
-    if (!trimmed) return;
+    if (!trimmed || addLink.isPending) return;
     addLink.mutate(
       { link: trimmed, folder },
       {
@@ -308,9 +308,4 @@ function DriveLinkField({ folder }: { folder: string | null }) {
       ) : null}
     </form>
   );
-}
-
-/** Says a refusal in a toast, under what was being done. */
-export function refusalToast(title: string, error: unknown) {
-  toast({ line: toastLine(title, errorCopy(error, undefined, { serverWritesForMembers: true })) });
 }

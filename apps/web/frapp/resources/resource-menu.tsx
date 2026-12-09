@@ -45,7 +45,7 @@ import {
   inspectDocumentFile,
   putDocumentFile,
 } from "@repo/hooks/document-file-upload";
-import { documentWebHref } from "@repo/validation";
+import { acceptAttribute, documentWebHref } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
 import { copyText } from "../ui/copy";
@@ -155,15 +155,20 @@ export function useResourceMenu(
   // Upload a new version: the file input, and the file it replaces.
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<ResourceDocumentRow | null>(null);
+  // One new version at a time: a second pick while one goes up would race
+  // two replaces of the same file.
+  const versioning = useRef(false);
 
   // The new version goes up as an upload does, then takes the file's place:
   // the same document, name, folder, list, pin and stars (#6055).
   const uploadVersion = async (doc: ResourceDocumentRow, file: File) => {
+    if (versioning.current) return;
     const inspected = inspectDocumentFile(file);
     if (!inspected.ok) {
       toast({ line: toastLine(UPLOAD_WORDS.cantNewVersion, inspected.description) });
       return;
     }
+    versioning.current = true;
     try {
       const storagePath = await putDocumentFile(file, inspected.contentType, () =>
         requestVersionUrl.mutateAsync({
@@ -187,6 +192,8 @@ export function useResourceMenu(
           errorCopy(error, undefined, { serverWritesForMembers: true }),
         ),
       });
+    } finally {
+      versioning.current = false;
     }
   };
 
@@ -352,6 +359,7 @@ export function useResourceMenu(
       <input
         ref={versionInput}
         type="file"
+        accept={acceptAttribute("document")}
         hidden
         aria-hidden="true"
         tabIndex={-1}

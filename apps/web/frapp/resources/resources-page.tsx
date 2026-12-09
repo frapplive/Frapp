@@ -99,7 +99,12 @@ export function ResourcesPage() {
 
   // Back from Upload or Who can see: the place it was opened over.
   const backToPlace = () => router.push(folderPath(folderParam));
-  if (panelParam === "upload" && mayUpload && data.folderRows) {
+  // Upload opens for whoever may add a file anywhere: Upload documents, or
+  // Can edit in a folder (Upload here). It waits for the library, so the
+  // folder it stood in is the one it opens on.
+  const mayAddSomewhere =
+    mayUpload || (data.folderRows ?? []).some((row) => row.my_can_add);
+  if (panelParam === "upload" && mayAddSomewhere && data.index) {
     return (
       <ResourceUploadPane
         data={data}

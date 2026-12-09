@@ -1,5 +1,6 @@
 "use client";
 
+import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { NO_FOLDER_LABEL } from "@repo/hooks/document-library";
 import { useNewIntent } from "@/components/layout/new-intent";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -52,7 +53,6 @@ import { cn, getErrorMessage } from "@/lib/utils";
 import {
   guessDocumentType,
   suggestFolder,
-  titleFromFilename,
 } from "@/lib/documents/upload-defaults";
 import {
   readKeptDraft,
