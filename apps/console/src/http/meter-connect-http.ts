@@ -8,6 +8,10 @@
  * the stored sign-in and the last reading. The token is never shown, logged
  * or kept in the database (claude-cli.ts).
  *
+ * Test now (step "test") sends the account a test start from its row. Its
+ * usage history (GET usage.json) is open to everyone who can read the tab, as
+ * the row's meters are.
+ *
  * Only the account's own person may act on it: a press on anyone else's
  * account is refused like an unknown one. Every answer is JSON, for the page.
  */
@@ -17,10 +21,11 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { audit } from "../audit.js";
 import { CliProblem, type Cli } from "../claude-cli.js";
 import type { Db } from "../db.js";
-import { readMeters } from "../meter.js";
+import { meterHistory, readMeters } from "../meter.js";
+import { meterStops } from "../settings.js";
 import type { Session } from "../sessions.js";
 import type { Account } from "../starts.js";
-import { METER_CONNECT_PATH, type MeterConnectAnswer } from "../../web/routes.js";
+import { METER_CONNECT_PATH, USAGE_HISTORY_PATH, type MeterConnectAnswer, type UsageHistory } from "../../web/routes.js";
 
 export { METER_CONNECT_PATH };
 
@@ -29,7 +34,9 @@ export interface MeterConnectHost {
   cli: Cli;
   accounts(): Promise<readonly Account[]>;
   requireCsrf(request: IncomingMessage, session: Session): Promise<URLSearchParams>;
-  json(response: ServerResponse, status: number, body: MeterConnectAnswer): void;
+  json(response: ServerResponse, status: number, body: MeterConnectAnswer | UsageHistory): void;
+  /** Test now (#7467 step 3): a test start in the reader's own account, as Starting agents' Send a test makes. */
+  test(account: { githubId: number; label: string }, by: { githubId: number; login: string }): Promise<{ id: number } | { refused: string }>;
   /** The pages are told the account's row changed. */
   changed(): void;
   now(): Date;
@@ -38,6 +45,18 @@ export interface MeterConnectHost {
 export function createMeterConnectRoutes(host: MeterConnectHost) {
   return {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
+      if (url.pathname === USAGE_HISTORY_PATH && request.method === "GET") {
+        const label = url.searchParams.get("label") ?? "";
+        const person = Number(url.searchParams.get("person"));
+        const account = (await host.accounts()).find((one) => one.githubId === person && one.label === label);
+        if (!account) {
+          host.json(response, 404, { problem: "No such connected Claude account." });
+          return true;
+        }
+        const [points, stops] = await Promise.all([meterHistory(host.db, account, host.now()), meterStops(host.db)]);
+        host.json(response, 200, { label: account.label, points: points.map((one) => ({ at: one.at.toISOString(), session: one.session, weekly: one.weekly })), stops });
+        return true;
+      }
       if (url.pathname !== METER_CONNECT_PATH || request.method !== "POST") return false;
       const form = await host.requireCsrf(request, session);
       // The reader's own accounts alone: a sign-in is kept for its own person (two people may use one name).
@@ -53,7 +72,15 @@ export function createMeterConnectRoutes(host: MeterConnectHost) {
       }
       const who = { githubId: session.githubId, login: session.login };
       try {
-        if (step === "begin") {
+        if (step === "test") {
+          if (!listed) {
+            host.json(response, 404, { problem: "That is not one of your connected Claude accounts." });
+            return true;
+          }
+          const tested = await host.test(account, who);
+          host.changed();
+          host.json(response, "refused" in tested ? 409 : 200, "refused" in tested ? { problem: tested.refused } : { done: true });
+        } else if (step === "begin") {
           host.json(response, 200, { link: await host.cli.begin(account) });
         } else if (step === "finish") {
           await host.cli.finish(account, form.get("code") ?? "");

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { METER_CONNECT_PATH } from "./http/meter-connect-http.js";
-import { AGENTS_READ, type AgentsData } from "../web/routes.js";
+import { AGENTS_READ, USAGE_HISTORY_PATH, type AgentsData, type UsageHistory } from "../web/routes.js";
 import { OWNER, start, STRANGER, type Running } from "./testing/harness.js";
 import { cliFromEnv, CliProblem, configDir, createCli, parseMeter, RENEW_AHEAD_MS, USAGE_BETA, USAGE_URL } from "./claude-cli.js";
 
@@ -245,8 +245,9 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     const row = async (who: typeof owner, label: string) => (await rows(who)).find((one) => one.label === label);
 
     // Not connected: its own person is offered Connect, and the owner sees the other's row with nothing to press.
-    expect(await row(owner, "Admin")).toMatchObject({ connect: "connect", disconnect: false, meter: { state: "none" } });
-    expect(await row(owner, "Shawn")).toMatchObject({ connect: null, disconnect: false });
+    // It has no start address yet, so Set up is the row's action and Show usage waits in ⋯.
+    expect(await row(owner, "Admin")).toMatchObject({ action: { kind: "setup" }, menu: { connect: true, disconnect: false }, meter: { state: "none" } });
+    expect(await row(owner, "Shawn")).toMatchObject({ action: null, menu: { disconnect: false, test: false } });
 
     // A press on someone else's account is refused and never reaches the CLI.
     const refused = await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "begin", label: "Admin" });
@@ -261,15 +262,23 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     expect(await finished.json()).toEqual({ done: true, email: "admin@example.com" });
     // The meter was read at once: the row shows both windows and where new starts stop.
     expect(await row(owner, "Admin")).toMatchObject({
-      connect: null,
-      disconnect: true,
-      meter: { state: "on", windows: [{ name: "5 h", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
+      menu: { reconnect: true, disconnect: true, history: true },
+      meter: { state: "on", windows: [{ name: "5-hour", percent: 8, stop: 85 }, { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", stop: 95 }] },
     });
+    // Its usage history has the reading, for anyone who can read the tab; an account that is not connected has none.
+    const history = (await (await other.get(`${USAGE_HISTORY_PATH}?label=Admin&person=${OWNER.id}`)).json()) as UsageHistory;
+    expect(history).toMatchObject({ label: "Admin", points: [{ session: 8, weekly: 93 }], stops: { session: 85, weekly: 95 } });
+    expect((await other.get(`${USAGE_HISTORY_PATH}?label=Nobody&person=${OWNER.id}`)).status).toBe(404);
+    // Test now is its own person's, and the console says why it could not start one (no start address here).
+    expect((await other.post(METER_CONNECT_PATH, { csrf: await other.csrf(), step: "test", label: "Admin" })).status).toBe(404);
+    const tested = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "test", label: "Admin" });
+    expect(tested.status).toBe(409);
+    expect(await tested.json()).toMatchObject({ problem: expect.any(String) });
     expect(JSON.stringify(await rows(owner))).not.toContain("secret-token");
 
     const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
     expect(await gone.json()).toEqual({ done: true });
-    expect(await row(owner, "Admin")).toMatchObject({ connect: "connect", meter: { state: "none" } });
+    expect(await row(owner, "Admin")).toMatchObject({ menu: { connect: true }, meter: { state: "none" } });
     await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
   });
 
@@ -285,7 +294,7 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     expect(await finished.json()).toMatchObject({ done: true, problem: expect.stringContaining("Connected, but the meter did not answer") });
     // The sign-in is kept on the machine, so the row offers Reconnect and Disconnect; its stale mark is never read for starting.
     const data = (await (await owner.get(AGENTS_READ.url)).json()) as AgentsData;
-    expect(data.accounts[0]).toMatchObject({ connect: "reconnect", disconnect: true, meter: { state: "stale", windows: [{ stop: 80 }, { stop: 90 }] } });
+    expect(data.accounts[0]).toMatchObject({ action: { kind: "setup" }, word: "Needs setup", menu: { reconnect: true, disconnect: true }, meter: { state: "stale", readAt: null, windows: [{ stop: 80 }, { stop: 90 }] } });
     const gone = await owner.post(METER_CONNECT_PATH, { csrf: await owner.csrf(), step: "disconnect", label: "Admin" });
     expect(await gone.json()).toEqual({ done: true });
     await expect(readFile(join(configDir({ home }, { githubId: OWNER.id, label: "Admin" }), ".credentials.json"))).rejects.toThrow();
@@ -297,6 +306,6 @@ describe("Connect on Health › Agents (#7467 step 2)", () => {
     const owner = running.browser();
     await owner.signIn(OWNER);
     const data = (await (await owner.get(AGENTS_READ.url)).json()) as AgentsData;
-    expect(data.accounts[0]).toMatchObject({ connect: null, disconnect: false, meter: { state: "none" } });
+    expect(data.accounts[0]).toMatchObject({ action: { kind: "setup" }, menu: { connect: false, reconnect: false, disconnect: false }, meter: { state: "none" } });
   });
 });

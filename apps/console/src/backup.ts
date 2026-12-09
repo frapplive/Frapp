@@ -101,6 +101,8 @@ const LEFT_OUT: ReadonlySet<string> = new Set([
   "item_now",
   // Each account's last usage meter reading (meter.ts): read again within a minute, and trusted only while fresh.
   "account_meters",
+  // Two weeks of those readings for the Usage chart (meter.ts): the chart starts again from the next reading.
+  "account_meter_readings",
 ]);
 const FORMAT = 1;
 /** The most the backed-up tables may take on disk (rows, indexes and all) for a copy to be built in memory. */

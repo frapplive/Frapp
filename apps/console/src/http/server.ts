@@ -19,7 +19,7 @@ import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
-import { createFire, createStarts, type Fire } from "../starts.js";
+import { createFire, createStarts, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
@@ -803,8 +803,15 @@ export function createApp(options: AppOptions) {
     if (path === AGENTS_READ.url) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
-        const [accounts, line, facts] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now())]);
-        return agentsData(accounts, line, facts, now(), person.githubId, claudeCli.installed());
+        const [accounts, line, facts, running] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now()), queue.runningStarts()]);
+        // A start paused at its account's limit (#7467): the row says how many wait there for the reset.
+        const paused = new Map<string, number>();
+        for (const one of running) {
+          if (!one.limitUntil || one.limitUntil.getTime() <= now().getTime()) continue;
+          const key = `${one.accountGithubId}\n${one.account}`;
+          paused.set(key, (paused.get(key) ?? 0) + 1);
+        }
+        return agentsData(accounts, line, { ...facts, paused }, now(), person.githubId, claudeCli.installed());
       }, by(AGENTS_READ));
     }
     if (path === `${SPEED_PATH}.json`) {
@@ -844,7 +851,7 @@ export function createApp(options: AppOptions) {
     const sentry = options.sentry?.() ?? null;
     // Each time this read is worked out again (keptJson keeps it at most HEALTH_KEPT_MS), it takes a fresh round trip beside the ones sampled between, and counts the sessions.
     // It waits on GitHub only briefly (`healthSoon`): past that it shows the last answer, and the read lands for the next look.
-    const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed] = await Promise.all([
+    const [reachable, sessions, repo, lastBackup, copied, granted, spend, state, accounts, uptime, keys, speed, meters] = await Promise.all([
       databaseReachable(true),
       countSessions(db, now()),
       healthSoon(),
@@ -857,6 +864,7 @@ export function createApp(options: AppOptions) {
       healthKept("uptime", ["health"], () => uptimeView(db, now())),
       healthKept("keys", ["health"], () => providerKeys.status()),
       healthKept("speed", ["health"], () => speedReads(db)),
+      healthKept("meters", ["agents"], () => accountFacts(db, now())),
     ]);
     const incidentsCopied = await copiedAmong(db, repo.data?.incidents.map((incident) => incident.number) ?? []);
     // Every open incident the copy holds can be investigated from its row (#7059).
@@ -875,7 +883,7 @@ export function createApp(options: AppOptions) {
       speedDataLine(speed, now(), speedConnect(owner)),
       healthLine("idle", "Count", "Signed-in sessions", String(sessions)),
     ];
-    return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, now: now() });
+    return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now: now() });
   }
 
   /** Settings: the session, who can sign in, starting agents, the stuck rule and the start queue. */
@@ -1237,6 +1245,16 @@ export function createApp(options: AppOptions) {
     json,
     changed: () => announce(live, ["agents"]),
     now,
+    async test(account, by) {
+      try {
+        const started = await starts.start({ kind: "test", issue: null, account, by });
+        await audit(db, "agent_started", by, { start: started.id, kind: "test", account: started.account });
+        return { id: started.id };
+      } catch (error) {
+        if (!(error instanceof NotStarted)) throw error;
+        return { refused: error.message };
+      }
+    },
   });
 
   const startRoutes = createStartRoutes({

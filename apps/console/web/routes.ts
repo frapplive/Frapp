@@ -126,6 +126,8 @@ export const DEPLOYS_PATH = `${HEALTH_PATH}/deploys`;
 export const AGENTS_PATH = `${HEALTH_PATH}/agents`;
 /** Connect, Reconnect and Disconnect an account's usage meter (#7467): one POST with its step (src/http/meter-connect-http.ts). */
 export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
+/** One account's usage history (src/http/server.ts, `UsageHistory`). */
+export const USAGE_HISTORY_PATH = `${AGENTS_PATH}/usage.json`;
 /** Its answers: the sign-in link, done (with who signed in, and a problem when the meter did not answer), or why not. */
 export type MeterConnectAnswer = { link: string } | { done: true; email?: string | null; problem?: string } | { problem: string };
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
@@ -220,25 +222,52 @@ export interface AgentsData {
     person: string;
     state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
     symbol: StatusSymbol;
+    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken". */
     word: string;
-    source: string | null;
+    /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
+    about: string;
     reason: string | null;
-    setup: LineAction | null;
+    /** Its starts this hour, "4 this hour". */
     hour: string;
-    hourWords: string;
-    nextTest: string | null;
-    waiting: string | null;
-    lost: string | null;
+    /** The model its newest agent said it runs on ("Opus 5.5"), null when none has (#7129). */
+    model: string | null;
     /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
     meter: {
       state: "on" | "stale" | "none";
-      windows: readonly { name: string; percent: number | null; resetsAt: string | null; stop: number }[];
+      /** When it was read, ISO 8601; null when never. */
+      readAt: string | null;
+      windows: readonly {
+        name: string;
+        percent: number | null;
+        resetsAt: string | null;
+        /** False for a 5-hour window that is not running (no use since its last reset). */
+        running: boolean;
+        stop: number;
+      }[];
     };
-    /** The row's Connect or Reconnect, offered only to the account's own person; null when the meter needs nothing. */
-    connect: "connect" | "reconnect" | null;
-    /** True when its own person can remove the stored sign-in. */
-    disconnect: boolean;
+    /** The row's one action, in a column of its own, only when something needs a press, and only for its own person. */
+    action: { kind: "setup"; label: string; href: string; outside: boolean } | { kind: "connect" } | { kind: "reconnect" } | { kind: "test" } | null;
+    /** What its ⋯ holds: Test now, the usage sign-in, its usage history, and the pages it leads to (marked as leaving). */
+    menu: {
+      test: boolean;
+      /** Show usage, when a setup step is the row's action. */
+      connect: boolean;
+      reconnect: boolean;
+      disconnect: boolean;
+      history: boolean;
+      /** Starting agents' address, for its own person; null for anyone else. */
+      starting: string | null;
+      /** "2 starts waiting in Queue" and the Queue's address; null when none. */
+      waiting: { words: string; href: string } | null;
+    };
   }[];
+}
+
+/** `GET /health/agents/usage.json?label=…&person=…`: one account's usage over the last 14 days, oldest first (#7467). */
+export interface UsageHistory {
+  label: string;
+  points: readonly { at: string; session: number; weekly: number }[];
+  stops: { session: number; weekly: number };
 }
 
 /** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
