@@ -459,7 +459,7 @@ describe("Build (#7353, #7420)", () => {
     expect((await other.write(`/queue/${row}/build`)).status).toBe(409);
 
     // The one slot is taken, so the yes queues the build: the card is answered with its building option, as the Inbox would.
-    expect(await owner.write(`/queue/${row}/build`)).toEqual({ status: 200, body: { ok: true, notice: "Build queued, place 1." } });
+    expect(await owner.write(`/queue/${row}/build`)).toEqual({ status: 200, body: { ok: true, notice: "#3 added · 1st up next" } });
     const { rows: answered } = await db.query<{ state: string; answer_option: number; answered_by_login: string }>("select state, answer_option, answered_by_login from console.agent_cards where id = $1", [card]);
     expect(answered[0]).toEqual({ state: "answered", answer_option: 1, answered_by_login: OWNER.login });
     expect(lineOf(await owner.work()).find((one) => one.number === 3)).toMatchObject({ word: "Waiting for a free slot, number 1 in line.", button: null });
@@ -535,7 +535,7 @@ describe("Build with a free slot (#7353)", () => {
         { label: "Hold", effect: "Starts nothing.", recommended: false, builds: false },
       ]),
     ]);
-    expect(await owner.write(`/queue/${Number(queued[0]?.id)}/build`)).toEqual({ status: 200, body: { ok: true, notice: "Build started on #3." } });
+    expect(await owner.write(`/queue/${Number(queued[0]?.id)}/build`)).toEqual({ status: 200, body: { ok: true, notice: "#3 started · running now" } });
     expect(runningOf(await owner.work()).map((tile) => [tile.detail.split(" · ")[0], tile.number])).toEqual([
       ["Plan", 1],
       ["Build", 3],

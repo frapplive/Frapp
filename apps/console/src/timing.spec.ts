@@ -136,7 +136,7 @@ const PAGES = [
   "/inbox.json",
   "/roadmap/issues.json",
   "/issues/1",
-  "/pulls",
+  "/work.json",
   "/agents.json",
   "/health.json",
   "/health/uptime.json",
@@ -152,7 +152,7 @@ const PAGES = [
  * A page that grows past its number fails here: look at what it reads before raising it.
  */
 const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
-  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`): one count on the line's
+  // One more on every page for the sidebar's Queue count (#7179, sidebar.ts `waitingStarts`, since replaced by Work's count, #7420): one count on the line's
   // index, read beside the sidebar's others. Measured: each page below went up by exactly one; the Inbox had room for it.
   // Two fewer each since the Hub went off (#7172, measured): the sidebar no longer reads the Hub's number or whether
   // the reader's own @Claude waits on its answer. Both reads went with the Hub's page (#7179).
@@ -164,7 +164,10 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/roadmap/issues.json": 7,
   // One more (#7018) for the start queue's rows on the issue, drawn in its Agents section with Cancel.
   "/issues/1": 45,
-  "/pulls": 26,
+  // Work's read (#7420), with no sidebar: the running starts and the line, the reader's cards, the open pull requests with
+  // their fix views and presses, today's merges and the titles of what rows wait on.
+  // Measured 15.
+  "/work.json": 15,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,

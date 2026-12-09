@@ -8,7 +8,7 @@
  */
 
 import { workTitle, type WorkingAgent } from "../agent-talk.js";
-import { answerOf, mayAnswer, type Card, type ChangeState } from "../cards.js";
+import { answerOf, isWorkPlan, mayAnswer, type Card, type ChangeState } from "../cards.js";
 import { agoInline } from "./pages.js";
 import { INBOX_WORD, OPTION_LEADS_WORD, STATE_WORD, type Symbol } from "../facts.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
@@ -151,7 +151,7 @@ const byHandHand = (issue: IssueRow): InboxHand => ({
 export function inboxData(open: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand">, answered: number, person: Pick<Person, "githubId" | "owner">, now: Date): InboxData {
   return {
     words: INBOX_WORD,
-    decisions: open.filter((card) => card.planId === null).map((card) => inboxCard(card)),
+    decisions: open.filter((card) => !isWorkPlan(card)).map((card) => inboxCard(card)),
     hands: [...waiting.agents.rows.map((agent) => agentHand(agent, now)), ...waiting.gaps.rows.map((gap) => gapHand(gap, person, now)), ...waiting.by_hand.rows.map(byHandHand)],
     answered,
   };

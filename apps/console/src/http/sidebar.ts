@@ -9,11 +9,10 @@
 import { isReadyToMerge, jobOf } from "../facts.js";
 import { fixFacts, fixPullOf, fixView } from "../fixes.js";
 import { agentsAtWork, rowsOf } from "../agent-talk.js";
-import type { Cards } from "../cards.js";
+import { isWorkPlan, type Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
 import { inboxCount, waitingOn, type Person } from "../home.js";
-import { readyToMergeSaved } from "../item-now.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
 
@@ -24,18 +23,33 @@ export interface SidebarSource {
   saved?: () => Promise<boolean>;
 }
 
-/** How many open pull requests are ready to merge: one count of the saved rows when they can be read, else from the board. */
-async function readyToMerge(db: Db, now: Date, saved: SidebarSource["saved"]): Promise<number> {
-  if (saved && (await saved())) return readyToMergeSaved(db);
-  return (await pullBoard(db, now)).open.filter(isReadyToMerge).length;
-}
+/** The states of a row still in line (queue.ts). */
+const LINE_STATES = "('needs_yes', 'waiting', 'held', 'starting')";
 
-/** How many open pull requests draw Fix on the Work page: they conflict or fail, and nobody is on them (fixes.ts `fixView`). */
-async function needingFix(db: Db, now: Date): Promise<number> {
-  const needing = (await pullBoard(db, now)).open.filter((pull) => jobOf(pull) !== null).map(fixPullOf);
-  if (!needing.length) return 0;
-  const { held, live } = await fixFacts(db, needing, now);
-  return needing.filter((pull) => fixView(pull, held.get(pull.number) ?? null, live.get(pull.number))?.kind === "fix").length;
+/**
+ * The open pull requests that wait on a person on the Work page (#7420): ready to merge, or red with nobody on them (Fix).
+ * One read of the saved rows when they can be trusted (item-now.ts, #7177; a stuck pull request is that one), else from the
+ * board and who is on each (fixes.ts `fixView`). Each comes with the issues it closes, so a plan's row is counted once.
+ */
+async function pullsNeedingYou(db: Db, now: Date, saved: SidebarSource["saved"]): Promise<{ number: number; closes: readonly number[] }[]> {
+  if (saved && (await saved())) {
+    const { rows } = await db.query<{ number: number; is_pull: boolean; closes: number[] | null }>(
+      "select n.number, n.is_pull, i.closes from console.item_now n join console.github_items i on i.number = n.number " +
+        "where (n.is_pull and n.state = 'ready_to_merge') or (n.stuck_fix in ('fix_conflicts', 'fix_checks') and not exists (" +
+        // A fix already pressed and waiting in line draws its chip, not Fix: it needs nobody.
+        `select 1 from console.agent_queue q where q.kind = 'chore' and q.issue = n.number and q.state in ${LINE_STATES}))`,
+    );
+    // A red pull request that closes a claimed issue is saved as that issue's fix (stalls.ts): it counts once, under the issue.
+    return rows.map((row) => ({ number: row.number, closes: row.is_pull ? (row.closes ?? []) : [row.number] }));
+  }
+  const open = (await pullBoard(db, now)).open;
+  const needing = open.filter((pull) => jobOf(pull) !== null).map(fixPullOf);
+  const { held, live } = needing.length ? await fixFacts(db, needing, now) : { held: new Map(), live: new Map() };
+  const inLine = needing.length
+    ? new Set((await db.query<{ issue: number }>(`select issue from console.agent_queue where kind = 'chore' and issue = any($1::int[]) and state in ${LINE_STATES}`, [needing.map((pull) => pull.number)])).rows.map((row) => row.issue))
+    : new Set<number>();
+  const fixing = needing.filter((pull) => !inLine.has(pull.number) && fixView(pull, held.get(pull.number) ?? null, live.get(pull.number))?.kind === "fix");
+  return [...open.filter(isReadyToMerge), ...fixing];
 }
 
 /**
@@ -46,9 +60,9 @@ async function needingFix(db: Db, now: Date): Promise<number> {
  */
 export async function readSidebar({ db, cards, saved }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   // Everyone, the owner too, is told what waits to be merged (#7180); it needs nothing else here, so it is read alongside.
-  const [open, seen, ready, fixes] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), readyToMerge(db, now, saved), needingFix(db, now)]);
+  const [open, seen, pulls] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), pullsNeedingYou(db, now, saved)]);
   // A plan's card is the Work page's (#7420): its Review is counted there, and every other card in the Inbox.
-  const plans = new Set(open.filter((card) => card.planId !== null).map((card) => card.issue));
+  const plans = new Set(open.filter(isWorkPlan).map((card) => card.issue));
   // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once.
   const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
   const rows = rowsOf(seen);
@@ -64,10 +78,11 @@ export async function readSidebar({ db, cards, saved }: SidebarSource, person: P
   }));
   return {
     // Only what waits on this person, and exactly what the Inbox draws (home.ts `INBOX_KINDS`, #7180). No badge at zero.
-    inbox: inboxCount(waiting, open.length - open.filter((card) => card.planId !== null).length),
+    inbox: inboxCount(waiting, open.filter((card) => !isWorkPlan(card)).length),
     // Work's Needs you (#7420): a plan waiting for this person's yes (one row per issue), a pull request ready to merge, and
     // one that needs a fix nobody is on. Ready pull requests are told to everyone, as before (Paul, 12-07).
-    work: plans.size + ready + fixes,
+    // A pull request closing a plan's issue is that plan's row, so it is not counted again (work-data.ts).
+    work: plans.size + pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue))).length,
     incident: waiting.anyIncident,
     agents: running.slice(0, SIDEBAR_AGENTS),
     moreAgents: Math.max(0, running.length - SIDEBAR_AGENTS),

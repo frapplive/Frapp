@@ -50,6 +50,7 @@ const row = (key: string, over: Partial<WorkRow> = {}): WorkRow => ({
   row: null,
   start: null,
   pull: null,
+  agentHref: null,
   menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
   parent: null,
   chips: [],

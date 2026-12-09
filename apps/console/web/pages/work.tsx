@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type DragEvent, type KeyboardEvent } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 
 import { postForm } from "../api.js";
 import { Button } from "../kit/button.js";
@@ -162,6 +162,7 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
 export function WorkPage() {
   const client = useQueryClient();
   const [search] = useSearchParams();
+  const navigate = useNavigate();
   const { hash } = useLocation();
   const graph = search.get("view") === "graph";
   const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
@@ -354,6 +355,7 @@ export function WorkPage() {
     ...(row.menu.startNow ? [{ label: "Start now", onPress: () => startNow(row), disabled: busy }] : []),
     ...(row.menu.release ? [{ label: "Release its slot", onPress: () => release(row), disabled: busy }] : []),
     ...(row.menu.remove ? [{ label: "Remove", onPress: () => remove(row), disabled: busy }] : []),
+    ...(row.agentHref ? [{ label: "Open its agent", onPress: () => void navigate(row.agentHref ?? WORK_PATH) }] : []),
     ...(row.pull ? [{ label: `Open #${row.pull.number} on GitHub`, onPress: () => window.open(row.pull?.githubHref, "_blank", "noopener"), leaves: true }] : []),
   ];
 

@@ -254,7 +254,14 @@ export function useCardAnswer({ reread, stillShown, stay }: { reread: () => Prom
       void navigate(said.href);
       return;
     }
-    if (said && "notice" in said) setNotice(said.notice);
+    if (said && "notice" in said && stay) {
+      // On the Work page every answer says what came of it on its own row (#7420).
+      await reread();
+      stay(card, said.notice ?? null);
+      setPressing(null);
+      return;
+    }
+    if (said && "notice" in said) setNotice(said.notice ?? null);
     else
       setRefused({
         card: card.id,

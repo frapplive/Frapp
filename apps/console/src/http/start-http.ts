@@ -22,7 +22,7 @@ import { type MoveTo, type NotReleased, type Queue, type QueueRow, type Released
 import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
-import { canBeStarted, queueTileOf, standingWords, startNowConfirm } from "../facts.js";
+import { canBeStarted, queueTileOf, startNowConfirm } from "../facts.js";
 import { clock } from "../day.js";
 import { stallSettings } from "../settings.js";
 import { accountWhy, NotStarted, notStartable, START_KINDS, type Account, type StartKind, type Starts } from "../starts.js";
@@ -515,9 +515,9 @@ export function createStartRoutes(host: StartHost) {
         }
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
-        else if (answered.started) host.json(response, 200, { ok: true, notice: answered.started.already ? `The build on #${number} was already running.` : `Build started on #${number}.` });
-        else if (answered.queued?.already) host.json(response, 200, { ok: true, notice: `The build on #${number} was already in line.` });
-        else if (answered.queued) host.json(response, 200, { ok: true, notice: `${standingWords(press.card.planId ?? 0, { kind: "queued", row: answered.queued.row, place: answered.queued.place }).words}.` });
+        // The same words as a start pressed anywhere else (work-data.ts `placedWords`).
+        else if (answered.started) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "started", ...(answered.started.already ? { already: true as const } : {}) }) });
+        else if (answered.queued) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) }) });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
         return true;
       }

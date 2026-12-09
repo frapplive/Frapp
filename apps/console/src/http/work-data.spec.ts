@@ -151,7 +151,6 @@ describe("the Work read (#7420)", () => {
   it("makes one row of an issue's plan, its row in line, its start and the pull request that closes it", () => {
     const data = workData(
       input({
-        line: [row(10, { kind: "build", state: "waiting", plan: 5 })],
         running: [start(1, 10, { row: 10 })],
         pulls: [pull(40, [10], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })],
       }),
@@ -245,6 +244,10 @@ describe("the Work read (#7420)", () => {
     expect(find(data, "issue-2")).toMatchObject({ parent: "issue-1", chips: [] });
     expect(find(data, "issue-3")).toMatchObject({ parent: "issue-1", chips: [{ number: 9, title: "Blocker nine", href: "/issues/9" }] });
     expect(JSON.stringify(data)).not.toMatch(/waits on #/i);
+    // Up next keeps queue order, which is what a move names: a row whose parent is not right above it gets a chip instead.
+    const apartInLine = workData(input({ line: [row(1, { place: 1 }), row(2, { place: 2 }), row(3, { place: null, after: 1, afterMet: false })] }));
+    expect(keys(apartInLine, "up_next")).toEqual(["issue-1", "issue-2", "issue-3"]);
+    expect(find(apartInLine, "issue-3")).toMatchObject({ parent: null, chips: [{ number: 1, title: "Issue 1", href: "/issues/1" }] });
     // A row whose wait is in another section gets a chip instead of a parent.
     const apart = workData(input({ running: [start(1, 1)], line: [row(2, { after: 1, afterMet: false })] }));
     expect(find(apart, "issue-2")).toMatchObject({ parent: null, chips: [{ number: 1, title: "Issue 1", href: "/issues/1" }] });
@@ -282,6 +285,31 @@ describe("the Work read (#7420)", () => {
   });
 });
 
+describe("what a press on a row sends", () => {
+  it("releases the stuck start the reader may release, not the first start on the row", () => {
+    // A fix on #10's pull request runs fine; #10's own build is stuck. Release must free the build.
+    const data = workData(
+      input({
+        running: [start(21, 40, { kind: "chore" }), start(22, 10, {}, { words: "Did not check in", actions: ["release"] })],
+        pulls: [pull(40, [10])],
+      }),
+    );
+    expect(find(data, "issue-10")).toMatchObject({ start: 22, menu: { release: true } });
+  });
+
+  it("keeps a row still in line on its own in Up next, numbered and movable, when its issue also has work running", () => {
+    // #10's build runs; a fix on its pull request was pressed with no slot free and waits in line.
+    const data = workData(input({ running: [start(1, 10)], line: [row(30, { kind: "chore", issue: 40, place: 1, title: null })], pulls: [pull(40, [10], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })] }));
+    expect(keys(data, "running")).toEqual(["issue-10"]);
+    expect(sectionOf(data, "up_next")).toEqual([expect.objectContaining({ key: "row-30", number: 40, title: "Pull 40", href: "/pulls/40", place: 1, row: 30, menu: expect.objectContaining({ move: true }) })]);
+  });
+
+  it("leaves an incident's finding to the Inbox: no row and no Review", () => {
+    const data = workData(input({ cards: [card(7, 1, { finding: true })] }));
+    expect(data.sections.flatMap((one) => one.rows)).toEqual([]);
+  });
+});
+
 describe("the track", () => {
   it("is on Plan while a plan runs, on Build while a build waits in line, and on PR for a draft", () => {
     const base = { key: "k", number: 1, isPull: false, title: null, card: null, pull: null, merged: null };
@@ -294,8 +322,8 @@ describe("the track", () => {
 describe("where a start went, said in place", () => {
   it("names the place in line as an ordinal, or that it is running, or already was", () => {
     expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]);
-    expect(placedWords(7, { state: "waiting", row: 3, place: 3, reason: null })).toBe("#7 added · 3rd up next");
-    expect(placedWords(7, { state: "waiting", row: 3, place: null, reason: "Waits for #5 to close" })).toBe("#7 added · Waits for #5 to close");
-    expect(placedWords(7, { state: "waiting", row: 3, place: 1, reason: null, already: true })).toBe("#7 was already in line, so nothing was added.");
+    expect(placedWords(7, { state: "waiting", place: 3, reason: null })).toBe("#7 added · 3rd up next");
+    expect(placedWords(7, { state: "waiting", place: null, reason: "Waits for #5 to close" })).toBe("#7 added · Waits for #5 to close");
+    expect(placedWords(7, { state: "waiting", place: 1, reason: null, already: true })).toBe("#7 was already in line, so nothing was added.");
   });
 });

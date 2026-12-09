@@ -651,7 +651,7 @@ describe("the Inbox (#7180)", () => {
     expect(card?.planHtml).toMatch(/^<h[3-6][^>]*>Steps<\/h[3-6]>/);
 
     // One press on a building answer starts the build: its row of Work, and where it went in words for the Work page to say in place.
-    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${await rowOf(db, posted.plan)}`, notice: "Build started on #1." } });
+    expect(await press("/inbox/1/answer", { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${await rowOf(db, posted.plan)}`, notice: "#1 started · running now" } });
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "build", issue: 1, started_by: OWNER.login });
     expect((await plans()).map((one) => one.issue)).toEqual([2]);
@@ -788,7 +788,7 @@ describe("the Inbox (#7180)", () => {
     if (row?.kind !== "queued") throw new Error(`Not queued: ${row?.kind}`);
     expect(pressed).toEqual({ status: 200, body: { href: `/work#row-${row.row}`, notice: "#1 added · 1st up next" } });
     // The same press again, from a page drawn before: nothing new in line, and it lands on the same row.
-    expect(await press(`/inbox/${card}/answer`, { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${row.row}`, notice: "The build on #1 was already in line." } });
+    expect(await press(`/inbox/${card}/answer`, { option: "1" })).toEqual({ status: 200, body: { href: `/work#row-${row.row}`, notice: "#1 was already in line, so nothing was added." } });
     expect((await db.query("select 1 from console.agent_queue where kind = 'build' and state = 'waiting'")).rows).toHaveLength(1);
 
     // "Build the plan" pressed again on the issue's page lands on that same row of Work (#7179), with nothing added.

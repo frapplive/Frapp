@@ -23,7 +23,7 @@ import { outOfUsageNow, releaseOne } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
 import { ANSWERED_READ, INBOX_PATH, INBOX_READ, workRowHref, type InboxAnswer, type Read } from "../../web/routes.js";
 import { answeredData, inboxData } from "./inbox-data.js";
-import { ordinal } from "./text.js";
+import { placedWords } from "./work-data.js";
 import { again, done, NOTICES } from "./notice.js";
 import { messagePage } from "./pages.js";
 
@@ -190,14 +190,11 @@ export function createCardRoutes(host: CardHost) {
       // where it went, which the Work page says in place without going anywhere.
       const row = answered.started?.row ?? answered.queued?.row ?? null;
       if (host.wantsJson(request)) {
+        // The same words a start pressed anywhere else says (work-data.ts `placedWords`).
         const went = answered.started
-          ? answered.started.already
-            ? `The build on #${answered.card.issue} was already running.`
-            : `Build started on #${answered.card.issue}.`
+          ? placedWords(answered.card.issue, { state: "started", ...(answered.started.already ? { already: true as const } : {}) })
           : answered.queued
-            ? answered.queued.already
-              ? `The build on #${answered.card.issue} was already in line.`
-              : `#${answered.card.issue} added · ${answered.queued.place === null ? "waits on another issue first" : `${ordinal(answered.queued.place)} up next`}`
+            ? placedWords(answered.card.issue, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) })
             : null;
         host.json(response, 200, (row !== null ? { href: workRowHref(row), ...(went ? { notice: went } : {}) } : { notice: answered.done ? NOTICES.answered.done : NOTICES.answered.again }) satisfies InboxAnswer);
         return true;

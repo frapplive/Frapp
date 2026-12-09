@@ -248,6 +248,9 @@ export interface CardPull {
   files: number | null;
 }
 
+/** A plan's card that is reviewed on its row of the Work page (#7420): any plan but an incident's finding, which stays the Inbox's. */
+export const isWorkPlan = (card: Pick<Card, "planId" | "finding">): boolean => card.planId !== null && !card.finding;
+
 export interface Card {
   id: number;
   issue: number;
@@ -279,6 +282,8 @@ export interface Card {
   returned: { start: number; account: string | null } | null;
   /** An `ask` card's asker carries on with its recommended option until a person picks (#6887). */
   carryOn: boolean;
+  /** An incident's finding, posted by an investigation's own session (investigations.ts): answered in the Inbox, never a row of Work. */
+  finding: boolean;
   /** The `session_…` id of the Claude session that asked, from the link it checked in with; null when it gave none. */
   askedFrom: string | null;
   /** When the session that asked was handed the answer; null until then, and on a plan's card, whose answer is its build. */
@@ -436,6 +441,7 @@ interface CardRecord {
   resume_session: string | null;
   resume_held: boolean | null;
   resume_waiting: boolean | null;
+  finding: boolean | null;
 }
 
 const CARD_SELECT =
@@ -443,7 +449,9 @@ const CARD_SELECT =
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
   "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
-  `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting ` +
+  `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting, ` +
+  // An incident's finding: the plan an investigation's own session posted (investigations.ts). It is answered in the Inbox, not on Work.
+  "exists (select 1 from console.agent_starts fs where fs.kind = 'investigate' and fs.issue = c.issue and c.by_session is not null and fs.bound_session = c.by_session) as finding " +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
   "left join console.agent_starts rs on rs.id = c.returned_start left join console.agent_starts ms on ms.id = c.resume_start " +
   // The pull request: the one the plan named, else the newest open one whose body says it closes the issue.
@@ -478,6 +486,7 @@ const toCard = (row: CardRecord): Card => ({
       : { number: row.pr_number, state: row.pr_state ?? "open", merged: row.pr_merged === true, additions: row.pr_additions, deletions: row.pr_deletions, files: row.pr_files },
   returned: row.returned_start === null || row.returned_start === undefined ? null : { start: Number(row.returned_start), account: row.returned_account },
   carryOn: row.carry_on === true,
+  finding: row.finding === true,
   askedFrom: row.asked_from ?? null,
   answerHandedAt: row.answer_handed_at ? new Date(row.answer_handed_at) : null,
   answeredByGithubId: row.answered_by_github_id === null || row.answered_by_github_id === undefined ? null : Number(row.answered_by_github_id),

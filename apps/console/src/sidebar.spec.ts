@@ -199,7 +199,7 @@ describe("the addresses", () => {
 
   it("links to the Hub from no page (#7172)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/inbox", "/roadmap", "/pulls", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
+    for (const path of ["/inbox", "/roadmap", "/work", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
       expect([path, response.status]).toEqual([path, 200]);
       const html = await response.text();
@@ -211,10 +211,9 @@ describe("the addresses", () => {
   it("move every old Work address to its new place, keeping the query", async () => {
     const { browser } = await signedIn();
     const cases: [string, string][] = [
-      ["/work", "/issues"],
-      ["/work?priority=P1&show=parked", "/issues?priority=P1&show=parked"],
+      // `/work` itself is the Work page now (#7420), so an issues-list link from before #6861 lands there.
       ["/work/roadmap", "/roadmap"],
-      ["/work/pulls", "/pulls"],
+      ["/work/pulls", "/work"],
       ["/work/new", "/issues/new"],
       ["/work/issues/6861", "/issues/6861"],
       ["/work/pulls/6900", "/pulls/6900"],
@@ -242,15 +241,13 @@ describe("the addresses", () => {
       const response = await browser.get(from);
       expect([from, response.status, response.headers.get("location")]).toEqual([from, 303, to]);
     }
-    // Old Work links take one more step: their own move, then this one.
-    expect((await browser.get("/work?priority=P1")).headers.get("location")).toBe("/issues?priority=P1");
     // The related read stays where it is (New issue and an issue's page too: acts.spec.ts, work.spec.ts).
     expect((await browser.get("/issues/related.json?title=x")).status).toBe(200);
   });
 
   it("answer at their new places", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/roadmap", "/pulls", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
+    for (const path of ["/roadmap", "/work", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
     expect((await browser.get("/work/nothing")).status).toBe(404);
   });
 

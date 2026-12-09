@@ -137,6 +137,8 @@ export interface WorkRow {
   /** The start that holds a slot for it, which Release frees. */
   start: number | null;
   pull: { number: number; href: string; githubHref: string } | null;
+  /** The page of the agent at work on it, once a session is tied to its start; null until then. */
+  agentHref: string | null;
   menu: WorkMenu;
   /** The row it hangs under: the one it waits on, when that one is in the same section. Null when it hangs under none. */
   parent: string | null;
