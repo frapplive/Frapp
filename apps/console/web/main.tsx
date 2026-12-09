@@ -19,6 +19,10 @@ import "./styles/inbox.css";
 import "./styles/health.css";
 import "./styles/roadmap.css";
 import "./styles/issues.css";
+import "./styles/gateway.css";
+import "./styles/settings.css";
+import "./styles/accounts.css";
+import "./styles/dialog.css";
 import "./styles/agents.css";
 import "./styles/playbook.css";
 

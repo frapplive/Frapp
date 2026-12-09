@@ -6,6 +6,8 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, ROUTES, WORK_READ, SHELL_READ } from "../web/routes.js";
 import { announce, parseFacts } from "./changes.js";
+import { storeItems } from "./github-copy.js";
+import { issue } from "./testing/fake-github.js";
 import { createLive } from "./live.js";
 import { PAGE_HEAD, readWebAssets } from "./http/app-shell.js";
 import { SIDEBAR_AREAS } from "./http/pages.js";
@@ -78,13 +80,17 @@ describe("a route that has moved to React", () => {
   });
 
   it("leaves a route not moved yet to the server's own page", async () => {
-    const { browser } = await signedIn();
-    for (const path of ["/settings"]) {
-      const html = await (await browser.get(path)).text();
-      expect([path, html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([path, true, false]);
-    }
+    const { running, browser } = await signedIn();
+    // An issue's page is the server's until #7400; Settings, Starting agents, the MCP gateway and Health's key dialogs moved in #7403/#7405.
+    await storeItems(running.db, [issue(6)], new Date());
+    const html = await (await browser.get("/issues/6")).text();
+    expect([html.includes('<script src="/assets/console.js" defer>'), html.includes('id="app"')]).toEqual([true, false]);
     // The old pages' Find dialog still lands on Find.
-    expect(await (await browser.get("/settings")).text()).toContain('<form class="cmdin" method="get" action="/find" role="search">');
+    expect(html).toContain('<form class="cmdin" method="get" action="/find" role="search">');
+    for (const path of ["/settings", "/settings/gateway", "/settings/accounts", "/health/connect"]) {
+      const shell = await (await browser.get(path)).text();
+      expect([path, shell.includes('id="app"')]).toEqual([path, true]);
+    }
   });
 });
 

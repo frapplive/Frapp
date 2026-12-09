@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { useLocation } from "react-router";
 
-import { leave, postForm } from "../api.js";
+import { signOut } from "../api.js";
 import { Count } from "../kit/count.js";
 import { Face } from "../kit/face.js";
 import { Icon, type IconName } from "../kit/icon.js";
@@ -24,24 +24,13 @@ const PLACES: readonly { title: string; to: string; icon: IconName; count?: (she
 ];
 
 /** The pages in the user's menu, in its order. */
-const MENU: readonly { title: string; to: string; icon: IconName; under?: boolean }[] = [
-  { title: "Settings", to: "/settings", icon: "settings" },
+const MENU: readonly { title: string; to: string; icon: IconName; under?: boolean; also?: string }[] = [
+  // Marked on Starting agents and its dialogs too: they are Settings' (#7405). The MCP gateway has its own row.
+  { title: "Settings", to: "/settings", icon: "settings", also: "/settings/accounts" },
   { title: "MCP gateway", to: "/settings/gateway", icon: "gateway" },
   // Marked on a lesson, New lesson and Rewrite too: they are the Playbook's.
   { title: "Playbook", to: "/playbook", icon: "playbook", under: true },
 ];
-
-/** The session ends on the server, then the browser goes to sign in. False when the server did not end it: the person is still signed in and is told so. */
-async function signOut(): Promise<boolean> {
-  try {
-    // The answer to a sign-out is a redirect to the sign-in page, which `fetch` follows.
-    if (!(await postForm("/auth/logout")).ok) return false;
-  } catch {
-    return false;
-  }
-  leave.to("/");
-  return true;
-}
 
 export function Sidebar() {
   const { data: shell } = useQuery({ ...queryOf<ShellData>(SHELL_READ), refetchInterval: 60_000 });
@@ -113,7 +102,7 @@ export function Sidebar() {
             </summary>
             <div className="pop">
               {MENU.map((item) => (
-                <Link key={item.to} to={item.to} className="mi" current={pathname === item.to || (item.under === true && pathname.startsWith(`${item.to}/`))}>
+                <Link key={item.to} to={item.to} className="mi" current={pathname === item.to || (item.under === true && pathname.startsWith(`${item.to}/`)) || (item.also !== undefined && (pathname === item.also || pathname.startsWith(`${item.also}/`)))}>
                   <Icon name={item.icon} />
                   {item.title}
                 </Link>

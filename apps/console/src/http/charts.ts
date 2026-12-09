@@ -1,14 +1,10 @@
 /**
- * The server pages' small charts (#6949), until those pages move to React
- * (#7174): a row's small bars over days. Each is inline SVG
- * built on the server from rows, so a page reads with no script, and each
- * returns a string. Every one is `role="img"` (or a group of them) with a
- * label stating its one fact; the row's bars also carry their rows as a
- * visually hidden table. The React pages draw with web/kit/chart.tsx and
- * web/kit/funnel.tsx instead.
+ * What the server says of a chart (#6949): the shared colours the server pages draw with, days in words, a round axis
+ * top, uptime shares, and one sentence for a row of days (an account's tool calls on Starting agents, #7405). The
+ * React pages draw with web/kit/chart.tsx, web/kit/bars.tsx and web/kit/funnel.tsx.
  */
 
-import { count, escapeHtml } from "./text.js";
+import { count } from "./text.js";
 
 /** One day's value. `day` is the day as the tracker writes it, 2026-12-05. */
 export interface DayValue {
@@ -43,15 +39,6 @@ export function niceTop(most: number): number {
 
 const plain = (value: number) => count(Math.round(value * 10) / 10);
 
-/** The rows as a table a screen reader can walk, hidden from sight. */
-function hiddenTable(caption: string, heads: readonly string[], rows: readonly (readonly (string | number)[])[]): string {
-  const cell = (value: string | number) => escapeHtml(typeof value === "number" ? plain(value) : value);
-  return (
-    `<div class="vh"><table><caption>${escapeHtml(caption)}</caption><thead><tr>${heads.map((head) => `<th scope="col">${escapeHtml(head)}</th>`).join("")}</tr></thead>` +
-    `<tbody>${rows.map((row) => `<tr>${row.map((value, index) => (index === 0 ? `<th scope="row">${cell(value)}</th>` : `<td>${cell(value)}</td>`)).join("")}</tr>`).join("")}</tbody></table></div>`
-  );
-}
-
 /** The day with the most, as "Dec 3 (7)"; empty when every day is zero. */
 function peak(rows: readonly DayValue[]): string {
   const best = rows.reduce<DayValue | null>((most, row) => (row.value > (most?.value ?? 0) ? row : most), null);
@@ -61,34 +48,10 @@ function peak(rows: readonly DayValue[]): string {
 const total = (rows: readonly DayValue[]) => rows.reduce((sum, row) => sum + row.value, 0);
 
 /** "38 pull requests merged over 14 days; most on Dec 3 (7)", or that there were none. */
-function factOf(rows: readonly DayValue[], word: string): string {
+export function daysFact(rows: readonly DayValue[], word: string): string {
   const sum = total(rows);
   if (!sum) return `No ${word} over ${rows.length} days`;
   return `${plain(sum)} ${word} over ${rows.length} days; most on ${peak(rows)}`;
-}
-
-/**
- * Bars over days at a small fixed size with no axis, for a row's end (an
- * account's tool calls a day on Settings › Starting agents). Its fact and rows are said the same way.
- */
-export function barsInline(rows: readonly DayValue[], { word, className }: { word: string; className: string }): string {
-  const width = 8;
-  const gap = 4;
-  const tall = 28;
-  const wide = Math.max(1, rows.length * (width + gap) - gap);
-  const top = Math.max(1, ...rows.map((row) => row.value));
-  const bars = rows
-    .map((row, index) => {
-      const x = index * (width + gap);
-      if (row.value <= 0) return `<rect class="z" x="${x}" y="${tall - 2}" width="${width}" height="2" rx="1" fill="currentColor"/>`;
-      const high = Math.max(3, Math.round((row.value / top) * tall));
-      return `<rect x="${x}" y="${tall - high}" width="${width}" height="${high}" rx="2" fill="currentColor"><title>${escapeHtml(`${dayWord(row.day)}: ${plain(row.value)}`)}</title></rect>`;
-    })
-    .join("");
-  return (
-    `<svg class="${className}" width="${wide}" height="${tall}" viewBox="0 0 ${wide} ${tall}" role="img" aria-label="${escapeHtml(factOf(rows, word))}">${bars}</svg>` +
-    hiddenTable(word, ["Day", word], rows.map((row) => [dayWord(row.day), row.value]))
-  );
 }
 
 /** "100%", "99.9%": a share of checks up, rounded down so a day with a miss never reads 100%. */

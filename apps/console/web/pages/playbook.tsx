@@ -2,7 +2,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useId, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 
-import { postForm } from "../api.js";
+import { answerOf, postForm } from "../api.js";
+import { isOutside, useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chip } from "../kit/chip.js";
 import { Failed } from "../kit/failed.js";
@@ -30,6 +31,7 @@ import {
   type PlaybookData,
   type PlaybookView,
 } from "../routes.js";
+import { Notice } from "../kit/notice.js";
 
 /** Every read of the playbook starts with this key, so one write refetches the list and the lesson. */
 const PLAYBOOK_KEY = ["playbook"];
@@ -55,33 +57,8 @@ function useSaid(path: string): string | null {
   return words;
 }
 
-/**
- * True when the page has nothing of the app's before it: opened from outside (a link, a new tab), or put in the place of
- * a page that was (`state.outside`), since a replaced page gets a key of its own.
- */
-const isOutside = (location: { key: string; state: unknown }) => location.key === "default" || Boolean((location.state as { outside?: boolean } | null)?.outside);
-
-/** Back: where the person came from inside the app, or `home` in the page's place when they opened it from outside. */
-function useBack(home: string) {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return () => void (isOutside(location) ? navigate(home, { replace: true, state: { outside: true } }) : navigate(-1));
-}
-
 /** A JSON write's answer, or the words for none. */
-async function answerOf(response: Response): Promise<LessonAnswer> {
-  const body = (await response.json().catch(() => null)) as LessonAnswer | null;
-  return body ?? { problem: `The console answered ${response.status}.` };
-}
 
-function Notice({ words, bad = false }: { words: string | null; bad?: boolean }) {
-  if (!words) return null;
-  return (
-    <p className={`note${bad ? " bad" : ""}`} role={bad ? "alert" : "status"}>
-      {words}
-    </p>
-  );
-}
 
 // ── The list ─────────────────────────────────────────────────────────────────
 
@@ -272,7 +249,7 @@ export function LessonPage() {
     setBusy(true);
     setLine(null);
     try {
-      const answer = await answerOf(await postForm(`${lessonHref(Number(id))}/${what}`, fields));
+      const answer = await answerOf<LessonAnswer>(await postForm(`${lessonHref(Number(id))}/${what}`, fields));
       setLine("problem" in answer ? { bad: true, words: answer.problem } : "notice" in answer ? { bad: false, words: answer.notice } : null);
       // The form that asked for "Mark as moved" has done its work: Back steps off it to the lesson it was opened over, or,
       // opened from outside, its address gives way to the lesson's, so Back does not open it again.
@@ -330,7 +307,7 @@ export function LessonPage() {
       {header}
       <div className="col pbk">
         <Failed failed={isError} />
-        <Notice words={line?.words ?? null} bad={line?.bad} />
+        <Notice line={line?.words ? line : null} />
         <div className="pbg">
           <div className="pbs">
             <p className="pbw">
@@ -503,7 +480,7 @@ function LessonForm({ start, limits, areas, tools, save, onSave, onCancel }: {
         void send();
       }}
     >
-      <Notice words={problem} bad />
+      <Notice line={problem ? { bad: true, words: problem } : null} />
       {text("doNext", "Next time", true)}
       {text("whatHappened", "What happened")}
       <div className="pb3">
@@ -538,7 +515,7 @@ export function NewLessonPage() {
 
   const save = async (fields: LessonFields): Promise<string | null> => {
     try {
-      const answer = await answerOf(await postForm(NEW_LESSON_PATH, { ...fields }));
+      const answer = await answerOf<LessonAnswer>(await postForm(NEW_LESSON_PATH, { ...fields }));
       if ("problem" in answer) return answer.problem;
       if (!("href" in answer)) return "The lesson was not added. The console said nothing of where it is.";
       await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
@@ -582,7 +559,7 @@ export function LessonEditPage() {
 
   const save = async (fields: LessonFields): Promise<string | null> => {
     try {
-      const answer = await answerOf(await postForm(`${page}/edit`, { ...fields }));
+      const answer = await answerOf<LessonAnswer>(await postForm(`${page}/edit`, { ...fields }));
       if ("problem" in answer) return answer.problem;
       await client.invalidateQueries({ queryKey: PLAYBOOK_KEY });
       const words = "notice" in answer ? answer.notice : null;

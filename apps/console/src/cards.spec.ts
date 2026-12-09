@@ -829,20 +829,15 @@ describe("the Inbox (#7180)", () => {
     const pressed = await press("/inbox/1/answer", { option: "1" }, teammate);
     expect(pressed.status).toBe(403);
     expect(pressed.body).toMatchObject({ problem: expect.stringContaining("or by the owner") });
-    // Their own account that needs setting up is on Settings, not in the Inbox (#7180): nothing waits, and no badge is drawn.
-    const page = await (await teammate.get("/settings")).text();
-    expect(page).toContain('<a class="rw" href="/inbox"><svg');
-    expect(page).not.toMatch(/<span class="el">Inbox<\/span><span class="ct"/);
+    // Their own account that needs setting up is on Starting agents, not in the Inbox (#7180): nothing waits, and no badge is drawn.
+    expect(((await (await teammate.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(0);
   });
 
   it("counts the reader's plans on Work in the sidebar, once each, and not their accounts' warnings", async () => {
     const { run, browser, press, fired } = await app();
     for (const number of [1, 2]) await run("post_plan", `planner-${number}`, { issue: number, plan: "The plan." });
     // Two plans waiting for a yes: Work counts them (#7420), and the Inbox, which no longer holds them, does not.
-    // Account A's task has not reported the current prompt yet (#6986), which Settings says, not either count.
-    const settings = await (await browser.get("/settings")).text();
-    expect(settings).toMatch(/<span class="el">Work<\/span><span class="ct"[^>]*>2<\/span>/);
-    expect(settings).not.toMatch(/<span class="el">Inbox<\/span><span class="ct"/);
+    // Account A's task has not reported the current prompt yet (#6986), which Starting agents says, not either count.
     const shell = async () => (await (await browser.get("/shell.json")).json()) as { inbox: number; work: number };
     expect(await shell()).toMatchObject({ inbox: 0, work: 2 });
     await press("/inbox/2/answer", { option: "1" });
