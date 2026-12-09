@@ -1,8 +1,11 @@
 /**
- * Step 0 of #7467: the owner signs a Claude account in to the official CLI on
+ * Step 0 of #7467: a person signs a Claude account in to the official CLI on
  * the console's machine, from the console, and checks what that gives: who is
  * signed in, whether the token renews without spending usage, and the usage
- * meter (src/claude-cli.ts). Only the owner opens it. The token is never
+ * meter (src/claude-cli.ts). Each person signs in their own accounts, the
+ * ones connected under their GitHub account, from wherever they are signed in
+ * to Claude; the owner sees and signs in every account (Paul, 2026-12-09:
+ * Shawn signs his in from his own computer). The token is never
  * shown: the page says the account's email, the token's expiry before and
  * after the check, its scopes and the meter's limits.
  *
@@ -51,8 +54,14 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
   /** What the page shows per account until the console restarts: a link waiting for its code, the last check, or what went wrong. */
   const shown = new Map<string, { link?: string; check?: Check; problem?: string; at: Date }>();
 
-  const render = async (session: Session) => {
+  /** The accounts this person may sign in and check: their own, or every one for the owner. */
+  const theirs = async (session: Session) => {
     const accounts = await host.accounts();
+    return host.isOwner(session.githubId) ? accounts : accounts.filter((account) => account.githubId === session.githubId);
+  };
+
+  const render = async (session: Session) => {
+    const accounts = await theirs(session);
     const rows = accounts.map((account) => {
       const said = shown.get(key(account));
       const hidden = `<input type="hidden" name="github_id" value="${account.githubId}"><input type="hidden" name="label" value="${escapeHtml(account.label)}">`;
@@ -67,24 +76,20 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
       return `<section><h2>${escapeHtml(account.label)}</h2><div>${begin}${check}</div>${code}${facts}${problem}</section>`;
     });
     const missing = host.cli.installed() ? "" : `<p class="mu">The Claude CLI is not on this machine yet: run the machine script again.</p>`;
-    return door("Claude sign-in", `${missing}${rows.join("") || `<p class="mu">No Claude account is connected.</p>`}<a class="btn gh" href="/settings">Back to Settings</a>`);
+    return door("Claude sign-in", `${missing}${rows.join("") || `<p class="mu">No Claude account of yours is connected.</p>`}<a class="btn gh" href="/settings">Back to Settings</a>`);
   };
 
   return {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
       if (path !== CLAUDE_SIGN_IN_PATH && !path.startsWith(`${CLAUDE_SIGN_IN_PATH}/`)) return false;
-      if (!host.isOwner(session.githubId)) {
-        host.page(response, 403, door("Claude sign-in", `<p class="mu">Only the owner signs accounts in.</p><a class="btn gh" href="/settings">Back to Settings</a>`));
-        return true;
-      }
       if (request.method !== "POST") {
         if (path !== CLAUDE_SIGN_IN_PATH) return false;
         host.page(response, 200, await render(session));
         return true;
       }
       const form = await host.requireCsrf(request, session);
-      const account = (await host.accounts()).find((one) => String(one.githubId) === form.get("github_id") && one.label === form.get("label"));
+      const account = (await theirs(session)).find((one) => String(one.githubId) === form.get("github_id") && one.label === form.get("label"));
       if (!account) {
         host.redirect(response, CLAUDE_SIGN_IN_PATH);
         return true;
@@ -97,7 +102,7 @@ export function createClaudeSignInRoutes(host: ClaudeSignInHost) {
         } else if (step === "finish") {
           await host.cli.finish(account, form.get("code") ?? "");
           // Recorded once the CLI has the sign-in, whatever the check after it finds.
-          await audit(host.db, "claude_signed_in", { githubId: session.githubId, login: session.login }, { account: account.label });
+          await audit(host.db, "claude_signed_in", { githubId: session.githubId, login: session.login }, { account: account.label, accountGithubId: account.githubId });
           shown.set(key(account), { check: await host.cli.check(account), at });
         } else if (step === "check") {
           shown.set(key(account), { check: await host.cli.check(account), at });
