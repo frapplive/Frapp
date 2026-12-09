@@ -915,7 +915,7 @@ export interface PressFacts {
     goesBack: boolean;
     /** While this is ahead, its account is at its usage limit. */
     limitUntil: Date | null;
-    /** Its newest session (queue.ts `SESSION_OF`), or null while none has reached the console. */
+    /** Its newest session (session-ties.ts `SESSION_OF`), or null while none has reached the console. */
     session: { id: string; startedAt: Date; lastSeenAt: Date; state: string | null; note: string | null } | null;
     /** For a build: a pull request came of it (its session's branch, or one that closes its issue opened after it). */
     pull: boolean;

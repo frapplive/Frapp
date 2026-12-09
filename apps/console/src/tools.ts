@@ -537,6 +537,6 @@ export const INSTRUCTIONS =
   'If you are told your account has reached a usage limit, call check_in with state "limit_hit" (and "resets_at" when a reset time is shown), then stop. ' +
   "Agents can be started in the connected Claude accounts with start_agent: a plan first, and a build only once a person has said yes to that plan. " +
   "A plan reaches a person as a card with a few options (list_cards); answer_card passes on the answer a person gave, and is never your own yes. " +
-  "Any other question for a person goes with ask, as a card with 2 to 4 options: stop, or carry on with your recommended option when the step can be undone, and the answer comes to you on your next check_in under console_inbox (or get_card). " +
+  "Any other question for a person goes with ask, as a card with 2 to 4 options: stop, or carry on with your recommended option when the step can be undone, and the answer comes to you on your next check_in under console_inbox (or get_card). If you were started by the console and have stopped when a person answers, the answer starts a session that picks your work up instead. " +
   "New errors from Sentry are list_errors, so nobody needs to paste one. " +
   "Merging, production and secrets are not tools here: those stay with a person. The one exception is outside the console: a build queues its own green pull request as AGENTS.md says.";

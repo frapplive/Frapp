@@ -8,7 +8,7 @@
  * - API and Web: first what members wait for (#7464): page load and screen
  *   change on the web and the phone, from Sentry, each bar its median with its
  *   slowest 5% behind it. Then the routes' 24-hour summaries, median and
- *   slowest 5% (speed.ts, migrations 0030 and 0040), and a line of the
+ *   slowest 5% (speed.ts, migrations 0030 and 0041), and a line of the
  *   median over the last 24 hours, the calls-weighted median of the
  *   five-minute windows' medians, in the smallest bucket at which most buckets hold enough calls to
  *   mean anything (`lineOf`).

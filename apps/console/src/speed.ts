@@ -32,7 +32,7 @@ import { refusalWords, SENTRY_ORG } from "./sentry.js";
  */
 
 export type Source = "api" | "web";
-/** What a read is recorded under in `speed_reads`: a source, or the members' read (migration 0040). */
+/** What a read is recorded under in `speed_reads`: a source, or the members' read (migration 0041). */
 export type ReadSource = Source | "members";
 /** The two members' kinds of row in `speed_summaries`: the web's and the phone's. */
 export type MemberSource = "members-web" | "members-mobile";

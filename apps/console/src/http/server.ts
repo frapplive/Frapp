@@ -22,6 +22,9 @@ import { countSessions, createSession, endSession, endSessionsOf, findSession, s
 import { createFire, createStarts, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
+
+/** How often answered `ask` cards nobody took are swept for a resume (cards.ts `sweep`). */
+const RESUME_SWEEP_MS = 300_000;
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
 import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type Person, type WaitingKind } from "../home.js";
@@ -1096,9 +1099,21 @@ export function createApp(options: AppOptions) {
   onAnnounce(live, (change) => cache.heard(change));
   // The start queue every start but a test goes through (queue.ts, #7018), and the cards whose yes adds a build to it.
   const queue = createQueue({ db, starts, now, log, changed: () => announce(live, ["agents", "plans"]) });
-  const cards = createCards({ db, queue, now });
+  const cards = createCards({ db, queue, now, log });
   if (options.runQueue) {
     runQueueOn(queue, live);
+    // Every five minutes: an `ask` answer its asking session never took, and that session has stopped, starts a resume that
+    // picks the work up (#6887 step 2b, cards.ts `sweep`). An answer pressed after the asker stopped resumes at once.
+    setInterval(
+      () =>
+        void cards
+          .sweep()
+          .then((done) => {
+            if (done.some((one) => one.state !== "none")) announce(live, ["cards", "agents"]);
+          })
+          .catch((error: unknown) => log(JSON.stringify({ event: "resume_sweep_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
+      RESUME_SWEEP_MS,
+    ).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(

@@ -3,15 +3,15 @@ import { afterEach, describe, expect, it } from "vitest";
 import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
 import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
-import { inboxCard } from "./http/inbox-data.js";
-import { createQueue } from "./queue.js";
+import { answeredData, inboxCard } from "./http/inbox-data.js";
+import { createQueue, RUNNING_STARTS, runningCutoffs } from "./queue.js";
 import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { refreshJourneys } from "./journeys.js";
 import { migrate, readMigrations } from "./migrate.js";
-import { createStarts, NotStarted, PROMPT_VERSION, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
+import { createStarts, NotStarted, PROMPT_VERSION, resumeSteps, sealKey, START_STEPS, type Fire, type Fired } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { listen, MIGRATIONS, OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
@@ -104,6 +104,9 @@ async function desk(items: Stored[] = ITEMS, answer?: () => Fired) {
     (await toolNamed(name)?.run(context(sessionId, who), args))?.result as Record<string, unknown>;
   return { db, github, starts, queue, cards, fired, fire, context, run };
 }
+
+/** The starts holding a slot at `at`, as the start queue counts them. */
+const queueRunning = async (db: Db, at: Date) => (await db.query<{ id: string }>(RUNNING_STARTS, runningCutoffs(at))).rows;
 
 const THREE = [
   { label: "Build it as written", effect: "Starts the build of the whole plan.", recommended: true, builds: true },
@@ -234,13 +237,18 @@ describe("the card a plan is posted with", () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
     // 0023, 0028 and 0037 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
-    await db.exec("drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql');");
+    await db.exec(
+      "alter table console.agent_starts drop constraint agent_starts_resume_card, drop column card, drop column resumes_start, drop column resumes; " +
+        "alter table console.agent_queue drop constraint agent_queue_resume_card, drop column resume_card, drop column resumes_start; " +
+        "drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; " +
+        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql');",
+    );
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -1085,5 +1093,267 @@ describe("a start on the saved prompt", () => {
       expect(String(answer.steps)).not.toContain(secret);
       expect(String(answer.steps)).not.toContain("whatever the steps say");
     }
+  });
+});
+
+describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
+  const TWO = [
+    { label: "Keep it", effect: "Keeps the old route for a week.", recommended: true },
+    { label: "Drop it", effect: "Removes the old route now." },
+  ];
+  const ASK = { issue: 1, question: "Keep the old route?", options: TWO, recommended_because: "Nothing links to it yet." };
+  const A = { githubId: OWNER.id, label: "Account A" };
+  const MINUTE = 60_000;
+
+  /** A console session row, as agent-door.ts writes one, under the named account's connection, last seen `at`. */
+  async function session(db: Db, id: string, label: string, at: Date = clock) {
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, started_at, last_seen_at) select $1, c.id, $3, $3 from console.agent_connections c where c.label = $2",
+      [id, label, at],
+    );
+  }
+  const seen = (db: Db, id: string, at: Date) => db.query("update console.agent_sessions set last_seen_at = $2 where id = $1", [id, at]);
+
+  /**
+   * A plan start in Account A whose session ("planner") read its steps, asked a question on #1 and, unless `stop` is
+   * false, checked in blocked. `version` false leaves the account on a prompt that reported no version.
+   */
+  async function asking({ stop = true, version = true, carryOn = false, items }: { stop?: boolean; version?: boolean; carryOn?: boolean; items?: Stored[] } = {}) {
+    const made = await desk(items);
+    const { db, run, starts } = made;
+    const plan = await starts.start({ kind: "plan", issue: 1, account: A, by: owner });
+    await session(db, "planner", "Account A");
+    await run("get_start", "planner", { start: plan.id, ...(version ? { prompt_version: PROMPT_VERSION } : {}) });
+    const asked = Number((await run("ask", "planner", { ...ASK, carry_on: carryOn })).card);
+    if (stop) await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "blocked" }, clock);
+    return { ...made, plan, asked };
+  }
+
+  const resumes = async (db: Db) =>
+    (await db.query<{ id: string; kind: string; card: string | null; resumes: string | null; resumes_start: string | null; outcome: string }>("select id, kind, card, resumes, resumes_start, outcome from console.agent_starts where kind = 'resume' order by id")).rows;
+
+  it("starts one resume when the answer comes after the asker checked in blocked, and its get_start hands the answer over once", async () => {
+    const { db, run, cards, fired, plan, asked } = await asking();
+    const answered = await run("answer_card", "hub", { card: asked, text: "Drop it, and tell the docs." });
+    expect(answered).toMatchObject({ changed: true, resumed: { start: expect.any(Number), account: "Account A" }, next: expect.stringMatching(/had stopped, so a resume started in Account A/) });
+    expect(fired).toHaveLength(2);
+    const [made] = await resumes(db);
+    expect(made).toMatchObject({ card: asked, resumes: "plan", resumes_start: plan.id, outcome: "started" });
+    expect(await cards.get(asked)).toMatchObject({ resumed: { start: Number(made?.id), account: "Account A" }, answerHandedAt: null });
+    // A second press makes no second resume.
+    expect(await run("answer_card", "hub", { card: asked, option: 1 })).toMatchObject({ changed: false });
+    expect(await resumes(db)).toHaveLength(1);
+    expect(await cards.sweep()).toEqual([]);
+
+    // The resume's own session reads its steps: the resume's, with the plan's quoted, and never the answer's words.
+    await session(db, "resumer", "Account A");
+    const steps = await run("get_start", "resumer", { start: Number(made?.id), prompt_version: PROMPT_VERSION });
+    expect(steps).toMatchObject({ kind: "resume", card: asked, resumes: "plan", resumes_start: plan.id, plan: null, branch: "claude/route", issue: 1 });
+    expect(steps.steps).toBe(resumeSteps("plan"));
+    expect(String(steps.steps)).toContain(START_STEPS.resume);
+    expect(String(steps.steps)).toContain(START_STEPS.plan);
+    expect(String(steps.steps)).not.toContain("tell the docs");
+    // Reading the steps handed the answer over: no check_in hands it again, and get_card reads it as the asker's.
+    expect((await cards.get(asked))?.answerHandedAt).not.toBeNull();
+    expect(await inboxFor(db, "planner", "check_in", clock)).toBeNull();
+    expect(await run("get_card", "resumer", { card: asked })).toMatchObject({ you_asked: true, answer: { text: "Drop it, and tell the docs." } });
+    expect(await run("get_card", "bystander", { card: asked })).not.toHaveProperty("you_asked");
+  });
+
+  it("starts nothing while the asker still runs, and the sweep resumes it once after it stops", async () => {
+    const { db, cards, fired, asked } = await asking({ stop: false });
+    await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "working" }, clock);
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("hands");
+    // Only the Inbox asks what an answer would do.
+    expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBeUndefined();
+    const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answered.resumed).toEqual({ state: "none", why: "live" });
+    expect(fired).toHaveLength(1);
+    // Five minutes on: answered too lately for the sweep.
+    clock = new Date(NOON.getTime() + 5 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    // Eleven minutes of quiet is a long test run, not a stop: nothing starts.
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // It checks in blocked without having checked in for the answer: the next sweep resumes it, once.
+    await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 16 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(1);
+    expect(fired).toHaveLength(2);
+  });
+
+  it("leaves a live asker that keeps calling to take the answer on its check_in", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await seen(db, "planner", new Date(clock.getTime() - MINUTE));
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    // Two hours with no call is stopped, as the start queue reads it.
+    clock = new Date(NOON.getTime() + 11 * MINUTE + 2 * 3_600_000 + MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "started", start: expect.any(Number), account: "Account A", row: expect.any(Number) }]);
+  });
+
+  it("leaves a live asker that keeps calling to take the answer on its check_in, past the sweep", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await seen(db, "planner", new Date(clock.getTime() - MINUTE));
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "live" }]);
+    expect(await inboxFor(db, "planner", "check_in", clock)).toMatchObject({ console_inbox: { answered_cards: [{ card: asked, picked: "Drop it" }] } });
+    clock = new Date(NOON.getTime() + 30 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("leaves an answer older than a day to the asker's next check-in, so a deploy starts no agent for it", async () => {
+    const { db, cards, asked } = await asking({ stop: false });
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    clock = new Date(NOON.getTime() + 25 * 3_600_000);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("makes none when an agent that carried on is answered with its own recommendation, and one when it is answered otherwise", async () => {
+    const { db, cards, asked, run } = await asking({ carryOn: true });
+    expect((await cards.open(100, undefined, { answers: true }).then((open) => inboxCard(open[0] as never).options)).map((one) => one.leads)).toEqual(["Starts nothing", "Starts an agent on #1 to carry on"]);
+    expect((await cards.answer(asked, { option: 0 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "carried_on" });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    expect(await resumes(db)).toHaveLength(0);
+
+    const other = Number((await run("ask", "planner", { ...ASK, question: "Second?", carry_on: true })).card);
+    expect((await cards.answer(other, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+  });
+
+  it("makes none for a person's own chat, which no console start is tied to", async () => {
+    const { db, run, cards } = await desk();
+    await session(db, "chat", "Account A");
+    const asked = Number((await run("ask", "chat", ASK)).card);
+    await checkIn(db, "chat", { issue: 1, branch: null, sessionLink: null, state: "blocked" }, clock);
+    expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("chat");
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([{ state: "none", why: "chat" }]);
+    expect(await resumes(db)).toHaveLength(0);
+    expect((await cards.get(asked))?.answerHandedAt).toBeNull();
+    const [answered] = (await cards.answered()).cards;
+    expect(answeredData({ total: 1, cards: answered ? [answered] : [] }, clock).cards[0]?.detail).toContain("Waits for the asker's next check-in");
+  });
+
+  it("makes none while another session is live on the issue", async () => {
+    const { db, cards, asked } = await asking();
+    await session(db, "someone-else", "Teammate");
+    await checkIn(db, "someone-else", { issue: 1, branch: null, sessionLink: null, state: "working" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "other_live" });
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("says in the Inbox that an answer starts an agent once the asker stopped, and on the answered row where it went", async () => {
+    const { cards, asked } = await asking();
+    const [card] = await cards.open(100, undefined, { answers: true });
+    expect(card?.onAnswer).toBe("starts");
+    expect(inboxCard(card as never).options).toEqual([expect.objectContaining({ leads: "Starts an agent on #1 to carry on" }), expect.objectContaining({ leads: "Starts an agent on #1 to carry on" })]);
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answeredData(await cards.answered(), clock).cards[0]?.detail).toContain("Resumed in Account A");
+  });
+
+  it("waits in the start queue when no account runs the current prompt, and starts once one does", async () => {
+    const { db, cards, fired, asked, queue } = await asking({ version: false });
+    const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    expect(answered.resumed).toMatchObject({ state: "queued", row: expect.any(Number) });
+    expect(fired).toHaveLength(1);
+    expect((await queue.line()).map((row) => ({ kind: row.kind, state: row.state }))).toEqual([{ kind: "resume", state: "waiting" }]);
+    expect(answeredData(await cards.answered(), clock).cards[0]?.detail).toContain("Its resume waits in the start queue");
+    // The sweep does not add a second row for it.
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+    // Once the account's task runs the current prompt, the same ask finds its row in line and the pass starts it.
+    await db.query("update console.agent_start_addresses set prompt_version = $1, prompt_seen_at = $2", [PROMPT_VERSION, clock]);
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    expect(await queue.add({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).toMatchObject({ state: "started", already: true });
+    expect((await resumes(db)).filter((row) => row.outcome === "started")).toHaveLength(1);
+    expect((await cards.get(asked))?.resumed).not.toBeNull();
+  });
+
+  it("makes none for a question about another issue than the asker's work, nor for a fix's session", async () => {
+    const { db, run, cards, starts } = await asking();
+    const elsewhere = Number((await run("ask", "planner", { ...ASK, issue: 2, question: "Elsewhere?" })).card);
+    expect((await cards.answer(elsewhere, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    const fix = await starts.start({ kind: "chore", issue: 2, account: A, by: owner, job: "fix_ci", mayQueue: false });
+    await session(db, "fixer", "Account A");
+    await run("get_start", "fixer", { start: fix.id, prompt_version: PROMPT_VERSION });
+    const asked = Number((await run("ask", "fixer", { ...ASK, issue: 2, question: "Fix how?" })).card);
+    await checkIn(db, "fixer", { issue: 2, branch: null, sessionLink: null, state: "blocked" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "chat" });
+    expect(await resumes(db)).toHaveLength(0);
+  });
+
+  it("frees the card when its resume made no session, and never brings back one a person cancelled", async () => {
+    const { db, cards, asked } = await asking();
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    // A resume start Anthropic refused holds nothing: the answer resumes again.
+    const { rows: failed } = await db.query<{ id: string }>(
+      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at, card, resumes_start, resumes) values ($1, $2, 'Account A', 'resume', 1, $1, $2, 'failed', 'http_500', $3, $4, $5, 'plan') returning id",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    await db.query("update console.agent_cards set resume_start = $2 where id = $1", [asked, failed[0]?.id]);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+    expect((await resumes(db)).map((one) => one.outcome)).toEqual(["failed", "started"]);
+
+    // Its resume released (never checked in) and its next row cancelled by a person: the sweep leaves the card.
+    await db.query("update console.agent_starts set released_at = $1 where kind = 'resume'", [clock]);
+    await db.query(
+      "insert into console.agent_queue (kind, issue, by_github_id, by_login, position, state, created_at, changed_at, resume_card, resumes_start) values ('resume', 1, $1, $2, 1, 'removed', $3, $3, $4, $5)",
+      [OWNER.id, OWNER.login, clock, asked, plan],
+    );
+    expect((await cards.get(asked))?.resumed).toBeNull();
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    expect(await cards.sweep()).toEqual([]);
+  });
+
+  it("resumes a plan that ended waiting for review, but not a build that waits for review while it watches its checks", async () => {
+    const { db, run, cards, starts, asked } = await asking({ stop: false });
+    await checkIn(db, "planner", { issue: 1, branch: null, sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(asked, { option: 1 }, { ...owner, owner: true })).resumed).toMatchObject({ state: "started" });
+
+    // A build on #2: waiting for review it still runs, so its answer waits; once blocked, it resumes with its plan.
+    const posted = await run("post_plan", "someone", { issue: 2, plan: "Change the other line." });
+    const build = await starts.start({ kind: "build", issue: 2, account: A, by: owner, plan: Number(posted.plan) });
+    await session(db, "builder", "Account A");
+    await run("get_start", "builder", { start: build.id, prompt_version: PROMPT_VERSION });
+    const question = Number((await run("ask", "builder", { ...ASK, issue: 2, question: "Squash it?" })).card);
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(question, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    await checkIn(db, "builder", { issue: 2, branch: "claude/other", sessionLink: null, state: "blocked" }, clock);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    const [swept] = await cards.sweep();
+    expect(swept).toMatchObject({ state: "started" });
+    const resumed = swept?.state === "started" ? swept.start : 0;
+    await session(db, "rebuilder", "Account A");
+    expect(await run("get_start", "rebuilder", { start: resumed, prompt_version: PROMPT_VERSION })).toMatchObject({ kind: "resume", resumes: "build", plan: Number(posted.plan), branch: "claude/other", steps: resumeSteps("build") });
+
+    // The resumed build waits for review while it watches its checks: it still runs, as a build does, and holds its slot.
+    const again = Number((await run("ask", "rebuilder", { ...ASK, issue: 2, question: "Rebase it?" })).card);
+    await checkIn(db, "rebuilder", { issue: 2, branch: "claude/other", sessionLink: null, state: "waiting_for_review" }, clock);
+    expect((await cards.answer(again, { option: 1 }, { ...owner, owner: true })).resumed).toEqual({ state: "none", why: "live" });
+    expect((await queueRunning(db, clock)).map((one) => Number(one.id))).toContain(resumed);
+  });
+
+  it("starts a card's resume once: a second start for a card a resume holds is refused", async () => {
+    const { db, cards, starts, asked } = await asking();
+    await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
+    const plan = Number((await db.query<{ id: string }>("select id from console.agent_starts where kind = 'plan'")).rows[0]?.id);
+    clock = new Date(NOON.getTime() + 11 * MINUTE);
+    await expect(starts.start({ kind: "resume", issue: 1, account: null, by: owner, card: asked, resumesStart: plan })).rejects.toThrow(/already resumed/);
+    expect(await resumes(db)).toHaveLength(1);
+  });
+
+  it("refuses a resume without its card in the database", async () => {
+    const { db } = await desk();
+    await expect(
+      db.query("insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values (1, 'a', 'A', 'resume', 1, 1, 'a', 'started', now())"),
+    ).rejects.toThrow(/agent_starts_resume_card/);
   });
 });
