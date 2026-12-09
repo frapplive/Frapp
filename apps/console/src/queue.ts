@@ -33,6 +33,8 @@ import { edge, reopenCard } from "./queue-rows.js";
 import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts, WORK_NOT_OVER } from "./starts.js";
 import { blockedRefusal, isLive, requeues, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
+import { outUntil } from "./meter.js";
+import type { MeterLimit } from "./claude-cli.js";
 import { onAnnounce } from "./changes.js";
 import type { Live } from "./live.js";
 
@@ -211,7 +213,7 @@ export interface RunningStart {
   row: number | null;
   /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
   session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
-  /** While this is ahead, its account is at its usage limit (usage.ts) or full by its own fresh meter reading (meter.ts): a tile with a session says it is paused, and it holds no slot. */
+  /** While this is ahead, its account is at its usage limit (usage.ts) or out by its own fresh meter reading (meter.ts `outUntil`): a tile with a session says it is paused, and it holds no slot. */
   limitUntil: Date | null;
   /** When a start with no session yet stops holding its slot. */
   until: Date;
@@ -349,15 +351,16 @@ export function createQueue({
       state: string | null;
       tied_by: TiedBy | null;
     }>(RUNNING_STARTS, runningCutoffs(now()));
-    // An account full by its own fresh meter reading pauses what runs in it, as a limit someone said does (#7467).
+    // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
+    // runs still works) pauses what runs in it, as a limit someone said does (#7467).
     const at = now();
-    const { rows: full } = rows.length
-      ? await db.query<{ github_id: string | number; label: string; full_until: Date | string }>(
-          "select github_id, label, full_until from console.account_meters where read_at > $1 and full_until > $2",
-          [new Date(at.getTime() - METER_FRESH_MINUTES * 60_000), at],
+    const { rows: read } = rows.length
+      ? await db.query<{ github_id: string | number; label: string; limits: MeterLimit[] }>(
+          "select github_id, label, limits from console.account_meters where read_at > $1",
+          [new Date(at.getTime() - METER_FRESH_MINUTES * 60_000)],
         )
       : { rows: [] };
-    const meterHeld = new Map(full.map((one) => [`${Number(one.github_id)}:${one.label}`, new Date(one.full_until)]));
+    const meterHeld = new Map(read.map((one) => [`${Number(one.github_id)}:${one.label}`, outUntil(one.limits, at)]));
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);

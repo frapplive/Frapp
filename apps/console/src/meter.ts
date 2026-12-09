@@ -49,6 +49,12 @@ export function fullUntil(limits: readonly MeterLimit[], now: Date, stops: Meter
   return until;
 }
 
+/**
+ * When the account is truly out (a 5-hour or weekly window at 100%), or null while it has any use left. Past its stop
+ * line an account takes no new start, but what runs in it still works; only out does it pause (#7467).
+ */
+export const outUntil = (limits: readonly MeterLimit[], now: Date): Date | null => fullUntil(limits, now, { session: 100, weekly: 100 });
+
 export interface MeterRead {
   account: string;
   /** "full" until a time, "room", or "unread" and why. */

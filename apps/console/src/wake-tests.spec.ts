@@ -184,9 +184,9 @@ describe("the console's test of a silent account (#7347)", () => {
     const { db, starts, fired, tick, later, now } = await setUp();
     const read = (full: Date | null) =>
       db.query(
-        "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, '[]'::jsonb) " +
-          "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until",
-        [OWNER.id, LABEL, now(), full],
+        "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) " +
+          "on conflict (github_id, label) do update set read_at = excluded.read_at, full_until = excluded.full_until, limits = excluded.limits",
+        [OWNER.id, LABEL, now(), full, JSON.stringify([{ kind: "session", percent: full ? 100 : 20, resetsAt: full?.toISOString() ?? null, model: null }])],
       );
     const untaken = (ago: number) =>
       db.query(
@@ -195,7 +195,7 @@ describe("the console's test of a silent account (#7347)", () => {
       );
     // No reading yet: the untaken plan is all the console has, so it tests the account.
     expect(await tick()).toHaveLength(1);
-    // Full by its own meter until a reset: the untaken plan and test are paused there, not lost. Nothing is silent and no test goes.
+    // Out by its own meter until a reset: the untaken plan and test are paused there, not lost. Nothing is silent and no test goes.
     later(ROOM_RETEST_HOURS * 60);
     const reset = minutes(60, now());
     await read(reset);

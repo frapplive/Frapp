@@ -944,23 +944,28 @@ describe("the start queue", () => {
       expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: new Date(NOON.getTime() + 3_600_000), accountGithubId: OWNER.id, byGithubId: OWNER.id });
     });
 
-    it("pauses a start whose account its own fresh meter calls full, and frees its slot for another account (#7467)", async () => {
+    it("pauses a start whose account its own fresh meter calls out, and frees its slot for another account (#7467)", async () => {
       const { db, queue, plan, fired } = await desk({ labels: ["Account A", "Account B"] });
       await setAtATime(db, { ...owner, owner: true }, 1, NOON);
       const first = startedId(await plan(1));
       const firstAccount = JSON.parse(fired[0]?.text ?? "{}").account as string;
       expect(await plan(2)).toMatchObject({ state: "waiting" });
       const reset = new Date(NOON.getTime() + 2 * 3_600_000);
-      const read = (at: Date) =>
+      const read = (at: Date, weekly = 100) =>
         db.query(
-          "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, '[]'::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at",
-          [OWNER.id, firstAccount, at, reset],
+          "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, $4, $5::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+          [OWNER.id, firstAccount, at, reset, JSON.stringify([{ kind: "weekly_all", percent: weekly, resetsAt: reset.toISOString(), model: null }])],
         );
       // A stale reading says nothing: the start holds its slot.
       await read(new Date(NOON.getTime() - (METER_FRESH_MINUTES + 1) * 60_000));
       await queue.runOnce();
       expect(fired).toHaveLength(1);
-      // A fresh one pauses it until the reset; the line goes on in the other account.
+      // Past its stop line but not out, what runs there still works: it keeps its slot.
+      await read(NOON, 97);
+      expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: null });
+      await queue.runOnce();
+      expect(fired).toHaveLength(1);
+      // Out by a fresh reading, it is paused until the reset, and the line goes on in the other account.
       await read(NOON);
       expect((await queue.runningStarts()).find((one) => one.start === first)).toMatchObject({ limitUntil: reset });
       await queue.runOnce();

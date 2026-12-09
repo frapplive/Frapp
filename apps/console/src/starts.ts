@@ -890,16 +890,20 @@ export const COUNTED = "(s.outcome <> 'failed' or s.reason = 'no_answer')";
 /*
  * An account whose own usage meter was read within METER_FRESH_MINUTES (`fresh`; it reads `m`, the account's
  * console.account_meters row) is judged by that reading instead (#7467; Paul, 2026-12-09: "You can't check if it's picking up
- * if it's not picking up"): full by its meter, an untaken start is the pause the meter already says, never silence; with
+ * if it's not picking up"): out by its meter (a window at 100%), an untaken start is the pause the meter already says, never silence; with
  * room, silence takes UNTAKEN_WITH_ROOM untaken starts in a row, since one may only be slow and several mean its task is broken.
  */
+/** The account's meter `m` has a 5-hour or weekly window at 100% that has not reset by `now` (meter.ts `outUntil`). */
+const METER_OUT = (now: string) =>
+  "exists (select 1 from jsonb_array_elements(m.limits) e where e->>'kind' in ('session', 'weekly_all') and (e->>'percent')::numeric >= 100 " +
+  `and (e->>'resetsAt' is null or (e->>'resetsAt')::timestamptz > ${now}))`;
 const SILENT_SINCE = (since: string, oldest: string, fresh: string, now: string) => {
   const untaken =
     "from console.agent_starts s where s.account_github_id = c.github_id and s.account_label = c.label and s.taken_at is null " +
     `and (s.outcome = 'started' or s.reason = '${NEVER_PICKED_UP}') ` +
     `and s.created_at <= ${since} and s.created_at > ${oldest} and (ci.at is null or s.created_at > ci.at)`;
   return (
-    `(case when m.read_at > ${fresh} and m.full_until > ${now} then null ` +
+    `(case when m.read_at > ${fresh} and ${METER_OUT(now)} then null ` +
     `when m.read_at > ${fresh} then (select case when count(*) >= ${UNTAKEN_WITH_ROOM} then min(s.created_at) end ${untaken}) ` +
     `else (select min(s.created_at) ${untaken}) end) as silent_since`
   );
