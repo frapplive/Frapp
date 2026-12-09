@@ -220,12 +220,18 @@ export interface AgentsData {
     setup: LineAction | null;
     hour: string;
     hourWords: string;
-    /** When an account out of usage comes back, as ISO 8601: the row counts down to it, after `resetLead`. */
-    resetsAt: string | null;
-    resetLead: string;
     nextTest: string | null;
     waiting: string | null;
     lost: string | null;
+    /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
+    meter: {
+      state: "on" | "stale" | "none";
+      windows: readonly { name: string; percent: number | null; resetsAt: string | null; stop: number }[];
+    };
+    /** The row's Connect or Reconnect, offered only to the account's own person; null when the meter needs nothing. */
+    connect: "connect" | "reconnect" | null;
+    /** True when its own person can remove the stored sign-in. */
+    disconnect: boolean;
   }[];
 }
 

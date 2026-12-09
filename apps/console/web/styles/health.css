@@ -21,10 +21,31 @@
 .ups .uc{flex:1 1 0;min-width:2px;border-radius:2px}
 .u0{background:rgba(255,255,255,.12)}.u1{background:var(--ok)}.u2{background:var(--warn)}.u3{background:var(--bad)}
 .upx{display:flex;justify-content:space-between;margin:-12px 0 0;padding:0 86px 0 222px;font-size:12px;color:var(--mut2)}
-.ar{align-items:flex-start;padding-top:12px;padding-bottom:12px}
-.ar .s{margin-top:2px}
+.ar{align-items:center;padding-top:10px;padding-bottom:10px}
 .ah{display:flex;flex-direction:column;align-items:flex-end;flex:none;text-align:right}
 .ahn{font-size:14px;font-weight:600;font-variant-numeric:tabular-nums}
+/* An account's two meters (#7467): a name and percent, a thin bar with a tick where new starts stop, and its reset. */
+.am{display:grid;grid-template-columns:repeat(2,120px);gap:14px;flex:none}
+.amw{display:flex;flex-direction:column;gap:3px;min-width:0}
+.amt{display:flex;justify-content:space-between;font-size:12px;line-height:16px;color:var(--mut2)}
+.amt b{color:#f5f5f5;font-weight:600;font-variant-numeric:tabular-nums}
+.amb{display:block;width:100%;height:6px}
+.amb .amb0{fill:rgba(255,255,255,.08)}
+.amb .amb1{fill:rgba(255,255,255,.42)}
+.amb.hot .amb1{fill:var(--warn)}
+.amb.full .amb1{fill:var(--bad)}
+.amb .ambt{fill:rgba(255,255,255,.6)}
+.amw.none .amb0{fill:none;stroke:rgba(255,255,255,.14);stroke-dasharray:3 3;stroke-width:1}
+.amr{font-size:11.5px;line-height:14px;color:var(--mut2);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mt.bad{color:var(--bad)}
+/* Connect: the dialog over the page, its two steps and its two buttons. */
+.acd{max-width:420px;width:calc(100% - 32px);padding:18px;border-radius:16px;border:1px solid var(--line2);background:var(--float);color:#f5f5f5;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.acd::backdrop{background:rgba(0,0,0,.55)}
+.acd form{display:flex;flex-direction:column;gap:14px}
+.acs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;color:var(--mut)}
+.acs li{display:flex;flex-direction:column;gap:4px}
+.acs li::marker{color:var(--mut2)}
+.acf{display:flex;justify-content:flex-end;gap:8px}
 /* Speed (web/pages/health-tabs.tsx): its switches, and the two small numbers over the bars. */
 .hsws{display:flex;flex-wrap:wrap;gap:10px}
 .hsw{margin-left:0}
@@ -39,4 +60,5 @@
 .upr .ups{grid-column:1/-1;grid-row:2}
 .upx{padding:0}
 .ar{flex-wrap:wrap}
+.am{order:5;width:100%;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
