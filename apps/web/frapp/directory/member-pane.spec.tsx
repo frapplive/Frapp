@@ -209,6 +209,21 @@ describe("MemberPane", () => {
     expect(screen.queryByText(/3rd of 47/)).toBeNull();
   });
 
+  it("shows an officer a member who holds an office but no base role, as R8Exec draws it", () => {
+    const roles = [
+      { id: "rec", name: "Recruitment Chair" },
+      { id: "act", name: "Actives", system_key: "MEMBER" },
+      { id: "new", name: "New Member", system_key: "NEW_MEMBER" },
+    ];
+    state.member = { ...COLE, role_ids: ["rec"] };
+    open({
+      roles,
+      heldRolesOf: (ids: string[]) => roles.filter((r) => ids.includes(r.id)),
+      can: { invite: true, giveRole: true, seesPhoneReach: false },
+    });
+    expect(screen.getByText("No base role yet")).toBeInTheDocument();
+  });
+
   it("gives a member no officer menu", () => {
     open();
     expect(

@@ -432,7 +432,6 @@ export function useDirectory(input: {
     /** A member's phone reach, for an officer who sees the chapter's. */
     reachOf: (userId: string) =>
       seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
-    /** A member of the list as a row draws them, by `users.id`; `null` when the list doesn't hold them. */
     /** A member's title, their highest-ranked office, once the roles and tiers are read. */
     titleOf: (roleIds: readonly string[]): string | null =>
       lineReady ? topRoleTitle(rankableRoles, roleIds, positions) : null,
@@ -441,6 +440,7 @@ export function useDirectory(input: {
       heldRoles(rankableRoles, [...roleIds]).sort((a, b) =>
         compareRolesByRank(a, b, positions),
       ),
+    /** A member of the list as a row draws them, by `users.id`; `null` when the list doesn't hold them. */
     rowFor: (userId: string): DirectoryRow | null => {
       const member = all.find((m) => m.user_id === userId);
       return member ? rowOf(member) : null;

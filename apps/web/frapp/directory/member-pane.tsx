@@ -28,7 +28,11 @@ import {
   startDmFailedTitle,
 } from "@repo/chat-core/message-member";
 import { formatWeekdayDay } from "@repo/formatting";
-import { MEMBER_CONTACT_COPY, phoneReachStateLabel } from "@repo/validation";
+import {
+  MEMBER_CONTACT_COPY,
+  needsBaseRole,
+  phoneReachStateLabel,
+} from "@repo/validation";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
@@ -274,7 +278,7 @@ function MemberBody({
   const held = dir.heldRolesOf(member.role_ids ?? []);
   const cut = cutChips(held, rolesOpen);
   const missingBase =
-    dir.can.giveRole && dir.rowFor(userId)?.line === WORDS.noBaseRoleYet;
+    dir.can.giveRole && needsBaseRole(dir.roles, member.role_ids ?? []);
 
   // Points: the semester's total and place, for an active in a chapter that
   // keeps points (R8Member; the board is readable to every member, as
