@@ -10,6 +10,9 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CREATE_CARD_WORDS, UNSAVED_CHANGES_WORDS } from "@repo/validation";
 import { forgetCreateDrafts, keptCreateDraft } from "@repo/hooks/create-drafts";
+import { EVENT_FORM_LABELS } from "@repo/chat-core/event-form";
+import { FIND_TIME_FORM_WORDS } from "@repo/chat-core/find-time-draft";
+import { TASK_FORM_LABELS, TASK_FORM_WORDS } from "@repo/chat-core/task-form";
 import { CreatePane, type CreatePosts } from "./create-pane";
 
 /**
@@ -35,6 +38,34 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+  // New event and New task are Calendar's forms now (3A9, #7008).
+  useViewerUserId: () => "u1",
+  useMyPermissions: () => ({
+    data: { permissions: ["events:create", "events:update", "members:view", "tasks:manage"] },
+  }),
+  useEventTypes: () => ({ data: [] }),
+  useCreateEvent: () => ({ mutateAsync: createEvent }),
+  useUpdateEvent: () => ({ mutateAsync: vi.fn() }),
+  useCreateTask: () => ({ mutateAsync: createTask }),
+  useUpdateTask: () => ({ mutateAsync: vi.fn() }),
+  useNow: () => Date.now(),
+}));
+
+const createEvent = vi.hoisted(() => vi.fn(async () => ({ id: "e1" })));
+const createTask = vi.hoisted(() => vi.fn(async () => ({ id: "t1" })));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "person", id: "u1", name: "Elias Brandt" },
+      { kind: "person", id: "u2", name: "Maya Kim" },
+    ],
+    memberCount: 2,
+    nameOf: (_kind: string, id: string) =>
+      ({ u1: "Elias Brandt", u2: "Maya Kim" })[id] ?? id,
+    loading: false,
+    failed: false,
+  }),
 }));
 
 const toast = vi.hoisted(() => vi.fn());
@@ -48,6 +79,7 @@ function posts(): CreatePosts {
     poll: vi.fn(async () => ({ ok: true as const })),
     event: vi.fn(async () => ({ ok: true })),
     task: vi.fn(async () => ({ ok: true })),
+    findTime: vi.fn(async () => ({ ok: true as const })),
   };
 }
 
@@ -78,6 +110,8 @@ function reasonOf(button: HTMLElement): string | null {
 
 beforeEach(() => {
   chapter.data = { enabled_modules: {} };
+  createEvent.mockClear();
+  createTask.mockClear();
   forgetCreateDrafts();
   toast.mockReset();
 });
@@ -172,15 +206,15 @@ describe("New event", () => {
   it("starts at the next hour for an hour, and posts what /event makes", async () => {
     const user = userEvent.setup();
     const { props } = pane("event");
-    const create = main(CREATE_CARD_WORDS.createEvent);
+    const create = main(EVENT_FORM_LABELS.create);
     expect(create.getAttribute("aria-disabled")).toBe("true");
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
     // Ready, it drops its hover word, which draws the button afresh.
-    expect(reasonOf(main(CREATE_CARD_WORDS.createEvent))).toBeNull();
-    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    expect(reasonOf(main(EVENT_FORM_LABELS.create))).toBeNull();
+    await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
     const input = vi.mocked(props.posts.event).mock.calls[0]![0];
     expect(input.name).toBe("Chapter dinner");
@@ -196,10 +230,10 @@ describe("New event", () => {
     });
     const { props } = pane("event", { posts: { ...posts(), event } });
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
-    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    await user.click(main(EVENT_FORM_LABELS.create));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
     // It stays until closed: missed, the event gets made twice.
     expect(toast).toHaveBeenCalledWith({
@@ -213,10 +247,10 @@ describe("New event", () => {
     chapter.data = { enabled_modules: {}, subscription_status: "canceled" };
     const { props } = pane("event");
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
-    const create = main(CREATE_CARD_WORDS.createEvent);
+    const create = main(EVENT_FORM_LABELS.create);
     expect(create.getAttribute("aria-disabled")).toBe("true");
     expect(reasonOf(create)).not.toBeNull();
     await user.click(create);
@@ -228,35 +262,65 @@ describe("New task", () => {
   it("needs a name and someone it's for, then posts what /task makes", async () => {
     const user = userEvent.setup();
     const { props } = pane("task");
-    const create = main(CREATE_CARD_WORDS.createTask);
-    expect(reasonOf(create)).toBe(CREATE_CARD_WORDS.needsTaskName);
+    const create = main(TASK_FORM_LABELS.give);
+    expect(reasonOf(create)).toBe(TASK_FORM_WORDS.needsTitle);
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.taskName }),
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
       "Book the venue",
     );
-    expect(reasonOf(create)).toBe(CREATE_CARD_WORDS.needsAssignee);
+    expect(reasonOf(create)).toBe(TASK_FORM_WORDS.needsPeople);
     expect(create.getAttribute("aria-disabled")).toBe("true");
-    await user.click(screen.getByRole("button", { name: /Assigned to/ }));
-    await user.click(screen.getByRole("option", { name: /Maya Kim/ }));
+    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }));
+    await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
     expect(
-      main(CREATE_CARD_WORDS.createTask).getAttribute("aria-disabled"),
+      main(TASK_FORM_LABELS.give).getAttribute("aria-disabled"),
     ).toBeNull();
-    await user.click(main(CREATE_CARD_WORDS.createTask));
+    await user.click(main(TASK_FORM_LABELS.give));
     await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    // One person's task posts its card, as `/task` makes it.
     expect(props.posts.task).toHaveBeenCalledWith({
       title: "Book the venue",
       assignee_id: "u2",
-      due_date: null,
     });
   });
 
-  it("names you among the people it can be for", async () => {
+  it("gives several people a copy each, made without a card", async () => {
     const user = userEvent.setup();
-    pane("task");
-    await user.click(screen.getByRole("button", { name: /Assigned to/ }));
-    expect(
-      screen.getByRole("option", { name: /Elias Brandt \(you\)/ }),
-    ).toBeTruthy();
+    const { props } = pane("task");
+    await user.type(
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
+      "Book the venue",
+    );
+    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }));
+    await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
+    await user.click(screen.getByRole("checkbox", { name: /Elias Brandt/ }));
+    await user.click(main(TASK_FORM_LABELS.give));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    expect(props.posts.task).not.toHaveBeenCalled();
+    expect(createTask).toHaveBeenCalledWith({
+      title: "Book the venue",
+      assignee_ids: ["u2", "u1"],
+    });
+    expect(toast).toHaveBeenCalledWith({
+      line: TASK_FORM_LABELS.givenNoCard(2),
+    });
+  });
+});
+
+describe("Find a time, inside New event", () => {
+  it("is New event's first row from a conversation, and posts its vote here", async () => {
+    const user = userEvent.setup();
+    const { props } = pane("event");
+    await user.click(screen.getByRole("button", { name: EVENT_FORM_LABELS.findTime }));
+    await user.type(
+      screen.getByRole("textbox", { name: FIND_TIME_FORM_WORDS.name }),
+      "Retreat planning",
+    );
+    await user.click(main(FIND_TIME_FORM_WORDS.send));
+    await waitFor(() => expect(props.onClose).toHaveBeenCalled());
+    const card = vi.mocked(props.posts.findTime).mock.calls[0]![0];
+    expect(card.payload.title).toBe("Retreat planning");
+    expect(props.posts.event).not.toHaveBeenCalled();
   });
 });
 
@@ -265,7 +329,7 @@ describe("a form's draft (principle 21)", () => {
     const user = userEvent.setup();
     const first = pane("task");
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.taskName }),
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
       "Book the venue",
     );
     first.view.unmount();
@@ -273,7 +337,7 @@ describe("a form's draft (principle 21)", () => {
     expect(
       (
         screen.getByRole("textbox", {
-          name: CREATE_CARD_WORDS.taskName,
+          name: TASK_FORM_LABELS.name,
         }) as HTMLInputElement
       ).value,
     ).toBe("Book the venue");
@@ -286,7 +350,7 @@ describe("a form's draft (principle 21)", () => {
     const user = userEvent.setup();
     const first = pane("task");
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.taskName }),
+      screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
       "Book the venue",
     );
     first.view.unmount();
@@ -294,7 +358,7 @@ describe("a form's draft (principle 21)", () => {
     expect(
       (
         screen.getByRole("textbox", {
-          name: CREATE_CARD_WORDS.taskName,
+          name: TASK_FORM_LABELS.name,
         }) as HTMLInputElement
       ).value,
     ).toBe("");
@@ -304,7 +368,7 @@ describe("a form's draft (principle 21)", () => {
     const user = userEvent.setup();
     const { props } = pane("event");
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
     await user.click(screen.getByRole("button", { name: /^Close New/ }));
@@ -348,10 +412,10 @@ describe("a post on its way (principle 21)", () => {
     const event = vi.fn(() => pending.promise);
     const { props, view } = pane("event", { posts: { ...posts(), event } });
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
-    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    await user.click(main(EVENT_FORM_LABELS.create));
     view.unmount();
     await act(async () => pending.answer({ ok: true }));
     expect(props.onClose).not.toHaveBeenCalled();
@@ -363,10 +427,10 @@ describe("a post on its way (principle 21)", () => {
     const event = vi.fn(() => pending.promise);
     const first = pane("event", { posts: { ...posts(), event } });
     await user.type(
-      screen.getByRole("textbox", { name: CREATE_CARD_WORDS.eventName }),
+      screen.getByRole("textbox", { name: EVENT_FORM_LABELS.name }),
       "Chapter dinner",
     );
-    await user.click(main(CREATE_CARD_WORDS.createEvent));
+    await user.click(main(EVENT_FORM_LABELS.create));
     first.view.unmount();
     expect(keptCreateDraft("u1", "c1", "event")).toBeUndefined();
     await act(async () => pending.answer({ ok: false, error: "Paused" }));

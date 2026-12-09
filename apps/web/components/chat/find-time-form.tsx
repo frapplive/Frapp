@@ -41,7 +41,7 @@ import {
   findTimeRowInstant,
   type FindTimeDraftRow,
   type FindTimeFormDraft,
-} from "./find-time-draft";
+} from "@repo/chat-core/find-time-draft";
 import { cn } from "@/lib/utils";
 
 type Problems = ReturnType<typeof findTimeDraftErrors>;

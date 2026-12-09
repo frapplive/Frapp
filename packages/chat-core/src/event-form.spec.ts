@@ -13,7 +13,10 @@ import {
   eventFormDraftFrom,
   eventFormDraftOf,
   eventFormEditValues,
+  eventFormCardFor,
+  eventFormNoCardLine,
   eventFormReady,
+  eventFormSave,
   eventFormSeriesLine,
   eventFormWho,
   eventFormWhoEditable,
@@ -26,6 +29,8 @@ import {
   withEventFormType,
   withEventFormWhoAdded,
   withEventFormWhoRemoved,
+  handEventFormPrefill,
+  handedEventFormName,
   type EventFormDraft,
 } from "./event-form";
 
@@ -567,5 +572,108 @@ describe("eventFormSeriesLine", () => {
       withEventFormDate(draftNamed("Chapter", { repeat }), "2026-12-13"),
     );
     expect(line).toBe("Chapter repeats every week.");
+  });
+});
+
+describe("eventFormSave", () => {
+  const event = {
+    id: "event-1",
+    name: "Chapter",
+    start_time: new Date(2026, 11, 13, 18, 45).toISOString(),
+    end_time: new Date(2026, 11, 13, 20, 0).toISOString(),
+    parent_event_id: null,
+    recurrence_rule: null as string | null,
+    location: "Alumni Hall",
+    description: null,
+    point_value: 10,
+    event_type_id: null,
+    attendance: {
+      is_mandatory: false,
+      others_invited: true,
+      required_role_ids: [],
+      optional_role_ids: [],
+      excluded_role_ids: [],
+    },
+  };
+  const target = (rule: string | null) => ({
+    event: { ...event, recurrence_rule: rule },
+    seriesRule: rule,
+    parent: null,
+  });
+
+  it("saves nothing when nothing changed", () => {
+    const t = target(null);
+    const draft = eventFormDraftOf(t.event, null);
+    expect(eventFormSave(t, draft, officer)).toEqual({ kind: "unchanged" });
+  });
+
+  it("sends only what changed, to this event, on a one-time event", () => {
+    const t = target(null);
+    const draft = { ...eventFormDraftOf(t.event, null), location: "Room 204" };
+    expect(eventFormSave(t, draft, officer)).toEqual({
+      kind: "save",
+      scope: "instance",
+      patch: { location: "Room 204" },
+    });
+  });
+
+  it("asks Change which events? on a repeating event still to come", () => {
+    const t = target("WEEKLY");
+    const draft = { ...eventFormDraftOf(t.event, "WEEKLY"), location: "Room 204" };
+    const saved = eventFormSave(t, draft, officer);
+    expect(saved).toMatchObject({ kind: "save", scope: "ask" });
+  });
+
+  it("says what is wrong under its row", () => {
+    const t = target(null);
+    const draft = { ...eventFormDraftOf(t.event, null), name: " " };
+    expect(eventFormSave(t, draft, officer)).toMatchObject({
+      kind: "refused",
+      field: "name",
+    });
+  });
+});
+
+describe("eventFormCardFor", () => {
+  const body = {
+    name: "Alumni dinner",
+    start_time: "2026-12-12T18:30:00.000Z",
+    end_time: "2026-12-12T21:00:00.000Z",
+    point_value: 10,
+    is_mandatory: false,
+  };
+
+  it("posts a card for a timed event open to the chapter", () => {
+    expect(eventFormCardFor(body)).toBe("card");
+  });
+
+  it("posts none for an event only some are invited to", () => {
+    expect(
+      eventFormCardFor({
+        ...body,
+        others_invited: false,
+        optional_role_ids: ["role-1"],
+      }),
+    ).toBe("keptOut");
+    expect(eventFormNoCardLine("Alumni dinner", "keptOut")).toContain(
+      "only for some people",
+    );
+  });
+
+  it("posts none for an all-day or calendar-only event", () => {
+    expect(eventFormCardFor({ ...body, timing: "all_day" })).toBe("notPostable");
+    expect(eventFormCardFor({ ...body, calendar_only: true })).toBe(
+      "notPostable",
+    );
+  });
+});
+
+describe("the handed name", () => {
+  it("is read for its own day only, and let go", () => {
+    handEventFormPrefill({ name: "Composite photo retake", date: "2026-12-09" });
+    expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
+    expect(handedEventFormName("2026-12-10")).toBeUndefined();
+    handEventFormPrefill(null);
+    expect(handedEventFormName("2026-12-09")).toBeUndefined();
   });
 });

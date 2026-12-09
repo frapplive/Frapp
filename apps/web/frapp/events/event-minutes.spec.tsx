@@ -1,3 +1,4 @@
+import { handedEventFormName } from "@repo/chat-core/event-form";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +31,7 @@ const state = vi.hoisted(() => ({
   routerPush: vi.fn(),
   assign: vi.fn(),
   pushHref: vi.fn(),
+  canCreateEvents: false,
 }));
 
 // Opening today's pages (a task, the minutes editor) replaces the document;
@@ -77,6 +79,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+// Who may make an event, for a Coming up date's Add to Calendar (#7008).
+vi.mock("@repo/hooks/coming-up-tracking", () => ({
+  useComingUpTracking: () => ({ canCreateEvents: state.canCreateEvents }),
 }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
@@ -242,10 +248,29 @@ describe("a meeting's minutes on its event page", () => {
   it("opens the task a Yours row became", async () => {
     state.minutes = posted();
     render(<EventPage eventId="e1" />);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Bring two folding tables" }),
-    );
-    expect(state.assign).toHaveBeenCalledWith("/activity?task=t1");
+    // On its page in Calendar (3A8), not today's Activity.
+    expect(
+      screen
+        .getByRole("link", { name: "Bring two folding tables" })
+        .getAttribute("href"),
+    ).toBe("/events?task=t1");
+  });
+
+  it("offers Add to Calendar on a date with no event, to who may make one", async () => {
+    state.minutes = posted();
+    state.canCreateEvents = false;
+    const { unmount } = render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("button", { name: "Add to Calendar" })).toBeNull();
+    unmount();
+    state.canCreateEvents = true;
+    render(<EventPage eventId="e1" />);
+    // Only the date with no event: Power Point Night is already on it.
+    const adds = screen.getAllByRole("button", { name: "Add to Calendar" });
+    expect(adds).toHaveLength(1);
+    await userEvent.click(adds[0]!);
+    expect(state.routerPush).toHaveBeenCalledWith("/events?new=1&day=2026-12-09");
+    expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
+    state.canCreateEvents = false;
   });
 
   it("keeps the tab in the address, the first tab out of it", async () => {

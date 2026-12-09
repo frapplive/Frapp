@@ -62,6 +62,7 @@ import {
 import { RepeatPicker } from "../calendar/repeat-picker";
 import { SeriesQuestion } from "../calendar/series-question";
 import { WhoFinder } from "../calendar/who-finder";
+import { FindTimePane, type PostFindTime } from "../chat/find-time-pane";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
@@ -87,6 +88,8 @@ type Problem = { field: EventFormField; text: string } | null;
 export type EventFormChat = {
   channelId: string;
   post: (input: EventInput) => Promise<DispatchResult>;
+  /** Find a time instead (Paul, 12-07), whose vote posts here too. */
+  findTime?: PostFindTime;
 };
 
 /** What the create posts first: a conversation's plus prefill, a day, a name. */
@@ -138,6 +141,7 @@ export function NewEventPane({
   );
   const grants = useEventFormGrants();
   const [problem, setProblem] = useState<Problem>(null);
+  const [finding, setFinding] = useState(false);
 
   const submit = () => {
     const checked = checkEventForm(kept.draft, {
@@ -191,9 +195,22 @@ export function NewEventPane({
     });
   };
 
+  if (finding && chat?.findTime) {
+    return (
+      <FindTimePane
+        channelId={chat.channelId}
+        post={chat.findTime}
+        onBackToEvent={() => setFinding(false)}
+        onClose={onClose}
+        back={back}
+      />
+    );
+  }
+
   return (
     <EventFormFrame
       heading={EVENT_FORM_LABELS.newTitle}
+      onFindTime={chat?.findTime ? () => setFinding(true) : undefined}
       actionLabel={EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
@@ -432,9 +449,12 @@ function EventFormFrame({
   onDiscard,
   failure,
   changed,
+  onFindTime,
 }: {
   heading: string;
   actionLabel: string;
+  /** From a conversation: the first row, Find a time instead. */
+  onFindTime?: () => void;
   draft: EventFormDraft;
   update: (next: EventFormDraft) => void;
   problem: Problem;
@@ -605,6 +625,11 @@ function EventFormFrame({
         </>
       }
     >
+      {onFindTime ? (
+        <div className="fr:flex fr:min-h-row fr:items-center fr:px-4">
+          <LinkButton onClick={onFindTime}>{EVENT_FORM_LABELS.findTime}</LinkButton>
+        </div>
+      ) : null}
       <PropertyRow label={EVENT_FORM_LABELS.when} problem={problemOf("when")}>
         <DateField
           label={EVENT_FORM_LABELS.day}

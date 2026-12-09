@@ -28,6 +28,7 @@ import {
   POLL_QUESTION_MAX_LENGTH,
 } from "@repo/validation";
 import { NewEventPane } from "../events/event-form";
+import type { PostFindTime } from "./find-time-pane";
 import { NewTaskPane } from "../tasks/task-form";
 import { TextField } from "../ui/field";
 import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
@@ -46,6 +47,8 @@ export type CreatePosts = {
   }) => Promise<{ ok: true; warning?: string } | { ok: false; error: string }>;
   event: (input: EventInput) => Promise<DispatchResult>;
   task: (input: TaskInput) => Promise<DispatchResult>;
+  /** Find a time, inside New event. */
+  findTime: PostFindTime;
 };
 
 /**
@@ -90,7 +93,7 @@ export function CreatePane({
   if (kind === "event") {
     return (
       <NewEventPane
-        chat={{ channelId, post: posts.event }}
+        chat={{ channelId, post: posts.event, findTime: posts.findTime }}
         onClose={onClose}
         back={back}
       />
