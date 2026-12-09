@@ -5,7 +5,8 @@ import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } fr
 import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
 import { answeredData, inboxCard } from "./http/inbox-data.js";
-import { createQueue, RUNNING_STARTS, runningCutoffs } from "./queue.js";
+import { createQueue } from "./queue.js";
+import { RUNNING_STARTS, runningCutoffs } from "./session-ties.js";
 import { areasForTool } from "./changes.js";
 import type { Db } from "./db.js";
 import { createActs, NotAllowed, NotValid } from "./github-act.js";

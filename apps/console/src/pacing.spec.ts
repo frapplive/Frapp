@@ -56,6 +56,19 @@ describe("what a start uses, from the usage history", () => {
     expect(learn(new Map([["1\nA", { readings, spans: [...builds.slice(1), { id: 9, kind: "build", from: at(-60), to: at(-20) }] }]])).build).toBe(DEFAULT_USE.build);
   });
 
+  it("shares a rise with a start still running, without learning from it", () => {
+    const builds: Span[] = Array.from({ length: LEARN_LEAST }, (_, i) => ({ id: i + 1, kind: "build", from: at(i * 100), to: at(i * 100 + 40) }));
+    // Beside each, a plan still running then: each rise is split two ways, and the plan's half is not a learned figure.
+    const running: Span[] = builds.map((span, i) => ({ id: 100 + i, kind: "plan", from: span.from, to: span.to, finished: false }));
+    const readings = builds.flatMap((span) => [
+      { at: span.from, session: 0 },
+      { at: span.to, session: 20 },
+    ]);
+    const learned = learn(new Map([["1\nA", { readings, spans: [...builds, ...running] }]]));
+    expect(learned.build).toEqual({ use: 10, minutes: 40, learnedFrom: LEARN_LEAST });
+    expect(learned.plan).toBe(DEFAULT_USE.plan);
+  });
+
   it("names a resumed build a build, a fix a fix, and the rest plans", () => {
     expect([paceKind("build"), paceKind("resume", "build"), paceKind("resume", "plan"), paceKind("chore"), paceKind("investigate"), paceKind("answer")]).toEqual(["build", "build", "plan", "chore", "plan", "plan"]);
   });

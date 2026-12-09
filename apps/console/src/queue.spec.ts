@@ -5,8 +5,8 @@ import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
-import { DEFAULT_AT_A_TIME, setAtATime, setMeterStops } from "./settings.js";
-import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
+import { DEFAULT_AT_A_TIME, setAtATime, setMeterStops, STARTS_AN_HOUR } from "./settings.js";
+import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
 import { queueRowWords } from "./facts.js";
 import { pressesOn } from "./presses.js";
@@ -1145,6 +1145,26 @@ describe("pacing the 5-hour window (#7467)", () => {
     await queue.runOnce();
     expect(fired).toHaveLength(3);
     expect(await queue.line()).toEqual([]);
+  });
+
+  it("waives pacing only on a yes to its own question, and a row passed over at the cap no longer says it waits for room", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await read(db, "Account A", NOON, 88);
+    startedId(await plan(1));
+    // Waits on an open issue, then never reaches the room question: a yes to starting before #9 closes is not a yes to pacing.
+    const after = (await plan(3, { after: 9 })).row;
+    expect(await plan(2)).toMatchObject({ state: "waiting" });
+    expect(await queue.startNow(after, { ...owner, owner: true }, true)).toMatchObject({});
+    const { rows: waived } = await db.query<{ issue: number; pace_waived: boolean }>("select issue, pace_waived from console.agent_queue where issue in (2, 3) order by issue");
+    expect(waived).toEqual([
+      { issue: 2, pace_waived: false },
+      { issue: 3, pace_waived: false },
+    ]);
+    expect(fired).toHaveLength(1);
+    // At the cap the rows are passed over before pacing is asked: what an earlier pass said about room is cleared.
+    await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+    await queue.runOnce();
+    for (const row of await queue.line()) expect(row).toMatchObject({ roomConfirm: null, reason: null });
   });
 });
 

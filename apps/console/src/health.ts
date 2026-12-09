@@ -1,8 +1,8 @@
 /**
  * Health › Agents (#7183): one row per connected Claude account, with its one
  * state in the glossary's words (facts.ts `accountState`), where that fact
- * came from, its starts this hour, the starts waiting on it in the queue and
- * the starts lost to it this week. Every word the tab shows is written here,
+ * came from, the agents running in it, its room in the 5-hour window (pacing.ts),
+ * the starts waiting on it in the queue and the starts lost to it this week. Every word the tab shows is written here,
  * so the page types none.
  *
  * "Out of usage" is what an agent reported with `limit_hit`, what a person
@@ -105,8 +105,9 @@ export function roomWords(pacing: Pacing | undefined, key: string, now: Date): s
   }
   const builds = roomFor(pace, "build", pacing.expected, stop, now);
   if (builds === 0) return "Room for plans and fixes";
-  // Room only because what a build would use lands after the reset: the window is nearly over.
-  if (pace.resetsAt && pace.used + pace.needed + pacing.expected.build.use > stop)
+  // The window is nearly over: it resets before a build would finish, so what a build uses lands mostly in the next one, and a
+  // count of builds here would be one the window cannot hold.
+  if (pace.resetsAt && (pace.resetsAt.getTime() - now.getTime() < pacing.expected.build.minutes * 60_000 || pace.used + pace.needed + pacing.expected.build.use > stop))
     return `Room: its window resets in ${Math.max(1, Math.round((pace.resetsAt.getTime() - now.getTime()) / 60_000))} min`;
   return builds === Infinity ? "Ready" : `Room for ${plural(builds, "more build", "more builds")}`;
 }

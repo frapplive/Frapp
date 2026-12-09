@@ -901,7 +901,7 @@ export const PRESS_ENDED_FIX_WORD = "Ended without a push";
 /** What `pressNow` reads, as presses.ts loads it for many targets at once. */
 export interface PressFacts {
   /** The row of the line still open for it (`RowFacts`' first four states), or null. */
-  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason" | "kind"> & { id: number; requeuedFrom: number | null }) | null;
+  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason" | "kind" | "roomConfirm"> & { id: number; requeuedFrom: number | null }) | null;
   /** The newest start made for it, or null. */
   start: {
     id: number;

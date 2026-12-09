@@ -32,7 +32,6 @@ import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
 import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
-import { paceKind, type PaceKind } from "./pacing.js";
 import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
 import type { MeterLimit } from "./claude-cli.js";
@@ -173,7 +172,6 @@ const LINE_ROWS = "('needs_yes', 'waiting', 'held', 'starting')";
 const NOT_STARTED = "('needs_yes', 'waiting', 'held')";
 
 
-export { RUNNING_STARTS, runningCutoffs };
 
 export type TiedBy = "get_start" | "link" | "account_and_issue";
 
@@ -553,13 +551,19 @@ export function createQueue({
     const full = { steps: false, any: false };
     // Why the row that found no room waits: a row passed over for the same reason says it too (#7182: "In line" says why).
     const fullWhy: { steps: string | null; any: string | null } = { steps: null, any: null };
-    // A row no account has room to finish (pacing.ts) says so to the rows of its size after it, which would find the same:
-    // a smaller start (a plan after a build) may still fit, so each size is tried once.
-    const noFinish = new Map<PaceKind, { why: string; confirm: string | null }>();
+    // A row no account has room to finish (pacing.ts) says so to the rows of its kind after it, which would find the same: a
+    // smaller start (a plan after a build) may still fit, and a fix or an investigation chooses among fewer accounts (STEPS_ONLY),
+    // so each kind is tried once.
+    const noFinish = new Map<QueueKind, { why: string; confirm: string | null }>();
+    // A row this pass passes over for another reason no longer says it waits for room: that was an earlier pass's answer.
+    const notForRoom = (id: number | string) => db.query("update console.agent_queue set reason = null, room_confirm = null where id = $1 and state = 'waiting' and room_confirm is not null", [id]);
     for (const next of line) {
-      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) continue;
+      if (next.issue !== null && WAITS_ON_BLOCKERS.has(next.kind) && blocked.has(next.issue)) {
+        await notForRoom(next.id);
+        continue;
+      }
       const steps = STEPS_ONLY(next.kind);
-      const paced = noFinish.get(paceKind(next.kind));
+      const paced = noFinish.get(next.kind);
       if (!next.named && !next.waived && paced) {
         await db.query("update console.agent_queue set reason = $2, room_confirm = $3 where id = $1 and state = 'waiting' and (reason is distinct from $2 or room_confirm is distinct from $3)", [
           next.id,
@@ -575,7 +579,10 @@ export function createQueue({
       }
       // At a time stops plans, builds, answers and investigations, never a fix (#7417): a conflicted or red pull request
       // blocks what is stacked on it or waits after it, so a fix starts at once even past the cap. It still counts as running.
-      if (running >= cap && next.kind !== "chore") continue;
+      if (running >= cap && next.kind !== "chore") {
+        await notForRoom(next.id);
+        continue;
+      }
       const { rows } = await db.query<QueueRecord>(
         "update console.agent_queue q set state = 'starting', changed_at = $2 where id = $1 and state = 'waiting' returning q.*, null::text as title, null::boolean as after_met, null::bigint as after_pull, null::bigint as place, null::bigint as card",
         [next.id, now()],
@@ -609,7 +616,7 @@ export function createQueue({
           // mark still ahead is kept), so the next pass chooses another account, not it again.
           if (error.code === "http_429" && error.account) await markLimit(db, error.account, { until: new Date(now().getTime() + 3_600_000), by: "console", byAgent: true }, now());
           if (error.code === NO_ROOM_TO_FINISH) {
-            if (!next.named && !next.waived) noFinish.set(paceKind(next.kind), { why: error.message.slice(0, 400), confirm: error.confirm?.slice(0, 400) ?? null });
+            if (!next.named && !next.waived) noFinish.set(next.kind, { why: error.message.slice(0, 400), confirm: error.confirm?.slice(0, 400) ?? null });
           } else if (!next.named) {
             full[steps ? "steps" : "any"] = true;
             fullWhy[steps ? "steps" : "any"] = error.message.slice(0, 400);
@@ -905,17 +912,20 @@ export function createQueue({
       if (!who.owner) return { refused: "not_allowed" };
       const before = await one(id);
       if (before?.state !== "waiting") return { refused: "not_waiting" };
-      if (startNowConfirm(before) !== null && !again) return { refused: "asks_first", row: before };
       // Unlike an `after`, a blocker is not the owner's to wave through (#7181): the row starts by itself once it closes.
       if (before.blockedBy.length && before.issue !== null) return { refused: "not_started", reason: blockedRefusal(before.issue, before.blockedBy) };
+      const asked = startNowConfirm(before);
+      if (asked !== null && !again) return { refused: "asks_first", row: before };
+      // Pacing is waived only by a yes to its own question (pacing.ts): a yes to starting before an `after` closes is not one.
+      const waives = again && asked !== null && asked === before.roomConfirm;
       const moved = await db.transaction(async (tx) => {
         // Under the line's lock, as `move` is, so a row added or moved meanwhile cannot take the top worked out here.
         await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
         const position = await edge(tx, true);
-        // Start anyway also waives pacing (pacing.ts): the start goes to the account with the most room, which may fill first.
+        // Start anyway to the room question waives pacing: the start goes to the account with the most room, which may fill first.
         const { rows } = await tx.query(
           "update console.agent_queue set after_issue = null, reason = null, room_confirm = null, pace_waived = pace_waived or $4, position = $2, changed_at = $3 where id = $1 and state = 'waiting' returning id",
-          [id, position, now(), again],
+          [id, position, now(), waives],
         );
         return rows.length > 0;
       });

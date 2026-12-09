@@ -3,7 +3,8 @@
  * page without a deploy (#6884): the two times of the
  * stuck rule (facts.ts `stuckOf`, stalls.ts) and when the rule arrived, and how many
  * agents the start queue runs at once (queue.ts, #7018). Also the usage meter's
- * stop lines (meter.ts, #7467), drawn on Health › Agents, which no page edits yet.
+ * stop lines and pacing switch (meter.ts, pacing.ts, #7467), drawn on Health › Agents
+ * and edited in Settings › Pacing.
  *
  * A key with no row reads as its default here, so a fresh database, or one a
  * test made, behaves the same as the seeded one. Only the owner writes one,
@@ -84,7 +85,7 @@ export async function setStallHours(db: Db, by: Actor & { owner: boolean }, hour
 
 /** How many agents run at once across every account when nobody has set it (#7018, queue.ts). */
 export const DEFAULT_AT_A_TIME = 5;
-/** The fewest and most "At a time" may be set to: the most is one account's hour (starts.ts STARTS_AN_HOUR). */
+/** The fewest and most "At a time" may be set to: the most is one account's hour (STARTS_AN_HOUR, below). */
 export const AT_A_TIME_LEAST = 1;
 export const AT_A_TIME_MOST = STARTS_AN_HOUR;
 const AT_A_TIME_KEY = "queue_at_a_time";

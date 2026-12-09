@@ -67,6 +67,8 @@ export interface Span {
   kind: PaceKind;
   from: Date;
   to: Date;
+  /** False while it still runs: it shares the rises it ran through, but has no whole run to learn from. */
+  finished?: boolean;
 }
 
 /**
@@ -104,7 +106,7 @@ export function learn(history: ReadonlyMap<string, { readings: readonly Reading[
     const first = readings[0]!.at;
     const last = readings[readings.length - 1]!.at;
     for (const span of spans) {
-      if (span.from < first || span.to > last) continue;
+      if (span.finished === false || span.from < first || span.to > last) continue;
       seen[span.kind].push({ use: used.get(span.id) ?? 0, minutes: (span.to.getTime() - span.from.getTime()) / 60_000 });
     }
   }
@@ -224,27 +226,53 @@ const learned = new WeakMap<Db, { at: number; expected: Record<PaceKind, Expecte
 
 type Stamp = Date | string;
 
+interface SpanRow {
+  id: string | number;
+  kind: string;
+  resumes: string | null;
+  account_github_id: string | number;
+  account_label: string;
+  taken_at: Stamp;
+  last_seen_at: Stamp;
+}
+
+/** The taken starts (tests aside) whose bound session called after `since`: each ran from when it was taken to its last call. */
+const spansSince = (db: Db, since: Date) =>
+  db.query<SpanRow>(
+    "select s.id, s.kind, s.resumes, s.account_github_id, s.account_label, s.taken_at, g.last_seen_at from console.agent_starts s " +
+      "join console.agent_sessions g on g.id = s.bound_session where s.kind <> 'test' and s.taken_at is not null and g.last_seen_at > $1 and g.last_seen_at > s.taken_at",
+    [since],
+  );
+
+const spanOf = (row: SpanRow, now: Date, finished: boolean): Span => ({
+  id: Number(row.id),
+  kind: paceKind(row.kind, row.resumes),
+  from: new Date(row.taken_at),
+  to: finished ? new Date(row.last_seen_at) : now,
+});
+
 async function learnFrom(db: Db, now: Date, keptOn: Db): Promise<Record<PaceKind, Expected>> {
   const kept = learned.get(keptOn);
   if (kept && now.getTime() - kept.at < LEARN_EVERY_MS && now.getTime() >= kept.at) return kept.expected;
   const since = new Date(now.getTime() - LEARN_DAYS * 86_400_000);
-  // A finished start: taken, its session's last call at least ten minutes ago. A start with no bound session is left out.
+  // Every taken start with a bound session shares the rises it ran through; only a finished one (its session's last call at
+  // least ten minutes ago) is learned from, so one still running does not leave its share to the others. A start with no
+  // bound session is left out: when it ran is not known.
   const [{ rows: readings }, { rows: spans }] = await Promise.all([
     db.query<{ github_id: string | number; label: string; read_at: Stamp; session_percent: number }>(
       "select github_id, label, read_at, session_percent from console.account_meter_readings where read_at > $1 order by github_id, label, read_at",
       [since],
     ),
-    db.query<{ id: string | number; kind: string; resumes: string | null; account_github_id: string | number; account_label: string; taken_at: Stamp; last_seen_at: Stamp }>(
-      "select s.id, s.kind, s.resumes, s.account_github_id, s.account_label, s.taken_at, g.last_seen_at from console.agent_starts s " +
-        "join console.agent_sessions g on g.id = s.bound_session where s.kind <> 'test' and s.taken_at > $1 and g.last_seen_at < $2 and g.last_seen_at > s.taken_at",
-      [since, new Date(now.getTime() - LEAST_LEFT_MINUTES * 60_000)],
-    ),
+    spansSince(db, since),
   ]);
+  const over = now.getTime() - LEAST_LEFT_MINUTES * 60_000;
   const history = new Map<string, { readings: Reading[]; spans: Span[] }>();
   const of = (key: string) => history.get(key) ?? history.set(key, { readings: [], spans: [] }).get(key)!;
   for (const row of readings) of(paceKey(Number(row.github_id), row.label)).readings.push({ at: new Date(row.read_at), session: Number(row.session_percent) });
-  for (const row of spans)
-    of(paceKey(Number(row.account_github_id), row.account_label)).spans.push({ id: Number(row.id), kind: paceKind(row.kind, row.resumes), from: new Date(row.taken_at), to: new Date(row.last_seen_at) });
+  for (const row of spans) {
+    const finished = new Date(row.last_seen_at).getTime() < over;
+    of(paceKey(Number(row.account_github_id), row.account_label)).spans.push({ ...spanOf(row, now, finished), finished });
+  }
   const expected = learn(history);
   learned.set(keptOn, { at: now.getTime(), expected });
   return expected;
@@ -274,14 +302,20 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
   const stored = setting?.limits;
   const stops = setting ? meterStopsOf(stored) : { ...DEFAULT_METER_STOPS };
   const oldest = running.reduce((at, row) => Math.min(at, new Date(row.taken_at ?? row.created_at).getTime()), now.getTime());
-  const { rows: readings } = running.length
-    ? await db.query<{ github_id: string | number; label: string; read_at: Stamp; session_percent: number }>(
-        // The reading just before the oldest start too, so its first rise is counted.
-        "select github_id, label, read_at, session_percent from console.account_meter_readings r where read_at >= coalesce((select max(o.read_at) from console.account_meter_readings o " +
-          "where o.github_id = r.github_id and o.label = r.label and o.read_at <= $1), $1) order by github_id, label, read_at",
-        [new Date(oldest)],
-      )
-    : { rows: [] };
+  const [{ rows: readings }, { rows: others }] = running.length
+    ? await Promise.all([
+        db.query<{ github_id: string | number; label: string; read_at: Stamp; session_percent: number }>(
+          // The reading just before the oldest start too, so its first rise is counted.
+          "with b as (select github_id, label, max(read_at) as at from console.account_meter_readings where read_at <= $1 group by github_id, label) " +
+            "select r.github_id, r.label, r.read_at, r.session_percent from console.account_meter_readings r left join b on b.github_id = r.github_id and b.label = r.label " +
+            "where r.read_at >= coalesce(b.at, $1) order by r.github_id, r.label, r.read_at",
+          [new Date(oldest)],
+        ),
+        // The starts that ran beside them and have finished: they share the same rises, so the running ones are not given theirs.
+        spansSince(db, new Date(oldest)),
+      ])
+    : [{ rows: [] }, { rows: [] }];
+  const runningIds = new Set(running.map((row) => Number(row.id)));
   const paces = new Map<string, Pace>();
   for (const meter of meters) {
     const key = paceKey(Number(meter.github_id), meter.label);
@@ -292,7 +326,8 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
     const here = running.filter((row) => paceKey(Number(row.account_github_id), row.account_label) === key);
     const spans = here.map((row) => ({ id: Number(row.id), kind: paceKind(row.kind, row.resumes), from: new Date(row.taken_at ?? row.created_at), to: now }));
     const history = readings.filter((row) => paceKey(Number(row.github_id), row.label) === key).map((row) => ({ at: new Date(row.read_at), session: Number(row.session_percent) }));
-    const used = attribute(history, spans);
+    const beside = others.filter((row) => !runningIds.has(Number(row.id)) && paceKey(Number(row.account_github_id), row.account_label) === key).map((row) => spanOf(row, now, true));
+    const used = attribute(history, [...spans, ...beside]);
     // Use counted only once a window is running: a reading with no reset says nothing has been used since the last.
     const percent = resetsAt ? session.percent : 0;
     const needed = spans.reduce((sum, span) => sum + stillNeeded({ ...span, used: used.get(span.id) ?? 0 }, expected, resetsAt, now), 0);

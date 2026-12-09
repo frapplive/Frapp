@@ -222,7 +222,8 @@ export interface AgentsData {
     person: string;
     state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
     symbol: StatusSymbol;
-    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken". */
+    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken", and its 5-hour room
+     * (pacing.ts): "Room for 2 more builds", "Room for plans and fixes", "Room: its window resets in 12 min", "No room for another · next room about 3:48 PM". */
     word: string;
     /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
     about: string;

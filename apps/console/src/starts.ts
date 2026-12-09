@@ -118,7 +118,6 @@ const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n
 
 // ── What is stored ───────────────────────────────────────────────────────────
 
-export { STARTS_AN_HOUR };
 /**
  * The last starts of an account's hour, kept for Hub answers (part 2 of
  * #7024): a plan or build is refused once the hour has STARTS_AN_HOUR -
@@ -146,8 +145,6 @@ const ASKED_SECONDS = 60;
 const START_LOCK = 67_680_004;
 /** A session that checked in this long ago or less, and said it is at work, counts as working. */
 const WORKING_MINUTES = 45;
-
-export { WORK_NOT_OVER };
 
 /**
  * How long a start may go untaken (its session never called get_start or
@@ -1110,11 +1107,12 @@ export function createStarts({
    * starts (#7087), is passed over, and refused when named; a test still goes to a silent one, which is how its person
    * proves its task runs again.
    */
-  async function choose(ask: StartAsk, from: Db): Promise<Account> {
+  async function choose(ask: StartAsk, from: Db, resumes: AnyKind | null = null): Promise<Account> {
     const all = await accounts(from);
     // Pacing the 5-hour window (pacing.ts): a test is one short session, and a waived start goes where there is the most room.
     const pacing = ask.kind === "test" ? null : await readPacing(from, now(), METER_FRESH_MINUTES, db);
-    const kind = paceKind(ask.kind);
+    // A resume is paced as what it picks up: a resumed build needs a build's room (claim() reads which).
+    const kind = paceKind(ask.kind, resumes);
     const paceOf = (account: Account): Pace | null => pacing?.paces.get(paceKey(account.githubId, account.label)) ?? null;
     const fits = (account: Account) => {
       const pace = paceOf(account);
@@ -1181,6 +1179,20 @@ export function createStarts({
       .sort((a, b) => (ask.pace === false ? slack(b) - slack(a) : 0) || byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
     const first = open[0];
     if (!first) {
+      // An account with starts left this hour that pacing passed over: the start waits for room, not for the hour.
+      const unpaced = ready.filter((account) => room(account) > 0 && !fits(account));
+      if (pacing && unpaced.length)
+        throw noRoomToFinish(
+          noRoomWords(
+            unpaced.flatMap((account) => {
+              const pace = paceOf(account);
+              return pace ? [{ label: account.label, pace }] : [];
+            }),
+            kind,
+            pacing,
+            now(),
+          ),
+        );
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
         throw noRoom(`Every account has made ${STARTS_AN_HOUR - reserve} or more starts in the last hour; the last ${reserve} starts of each hour are kept for Hub answers.`);
@@ -1246,7 +1258,7 @@ export function createStarts({
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
-      const account = await choose(ask, tx);
+      const account = await choose(ask, tx, resumes);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
       if ((ask.kind === "answer" && !account.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(

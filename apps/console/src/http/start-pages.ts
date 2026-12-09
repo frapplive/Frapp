@@ -27,13 +27,13 @@ import {
   silentWords,
   promptCurrent,
   promptWords,
-  STARTS_AN_HOUR,
   TASK_PROMPT,
   TASKS_URL,
   type Account,
   type Plan,
   type StartRow,
 } from "../starts.js";
+import { STARTS_AN_HOUR } from "../settings.js";
 import { hrefOf } from "../work.js";
 import { standingWords } from "../plan-standing.js";
 import { kindTitle, rowAsker, type QueueRow } from "../queue.js";
