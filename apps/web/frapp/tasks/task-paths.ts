@@ -1,4 +1,4 @@
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import { ONE_SHOT_ADDRESS_PARAMS, WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { PLACE_PATHS } from "../shell/pages";
 
 const P = WEB_ADDRESS_PARAMS.events;
@@ -20,4 +20,9 @@ export const NEW_TASK_INTENT = "task";
 /** `/events?task=<id>&edit=1`: a task's Edit (3A9, #7008). */
 export function taskEditPath(taskId: string): string {
   return `${taskPagePath(taskId)}&${P.edit}=1`;
+}
+
+/** `/events?new=1&day=<day>`: New event on that day (3A9, #7008). */
+export function newEventOnPath(day: string): string {
+  return `${PLACE_PATHS.calendar}?${ONE_SHOT_ADDRESS_PARAMS.new}=1&${P.day}=${day}`;
 }

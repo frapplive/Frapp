@@ -19,6 +19,7 @@ import {
   withTaskFormDue,
   withTaskFormPerson,
   type TaskFormDraft,
+  type TaskFormEdit,
   type TaskFormField,
   type TaskFormStored,
 } from "@repo/chat-core/task-form";
@@ -192,9 +193,9 @@ export function EditTaskPane({
     () => taskFormDraftOf(stored),
   );
   const [problem, setProblem] = useState<Problem>(null);
-  const [asking, setAsking] = useState<Record<string, unknown> | null>(null);
+  const [asking, setAsking] = useState<TaskFormEdit | null>(null);
 
-  const send = (body: Record<string, unknown>, scope: "instance" | "series") => {
+  const send = (body: TaskFormEdit, scope: "instance" | "series") => {
     void kept.send(async () => {
       try {
         await update.mutateAsync({
