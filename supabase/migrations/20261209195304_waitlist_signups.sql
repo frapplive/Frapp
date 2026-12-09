@@ -18,7 +18,7 @@
 
 create table if not exists public.waitlist_signups (
   id uuid primary key default gen_random_uuid(),
-  email text not null,
+  email text not null, -- lower-cased by the API before it is written
   school text,
   organization text,
   site_version text not null,
@@ -29,7 +29,7 @@ create table if not exists public.waitlist_signups (
   constraint waitlist_signups_email_key unique (email),
   constraint waitlist_signups_email_shape check (
     char_length(email) between 3 and 254
-    and email = lower(btrim(email))
+    and email = btrim(email)
     and position('@' in email) > 1
   ),
   constraint waitlist_signups_school_len
