@@ -1,10 +1,9 @@
 /**
- * The routes for connecting Sentry, PostHog and Vercel from Health (#7072, #7401,
- * src/connections.ts): the three-step dialog, its Test and keep, Test again,
- * and Disconnect. Only the owner connects; anyone else is refused, and reads
- * the status on Health. Every change checks the form's token first, and is
- * written to the audit log with the provider and the key's last four
- * characters only.
+ * The routes for connecting Sentry, PostHog and Vercel from Health (#7072, #7401, src/connections.ts): the dialog's
+ * read (#7405, web/pages/health-connect.tsx draws it over Overview), its Test and keep, Test again, and Disconnect.
+ * Only the owner connects; anyone else is refused, and reads the status on Health. Every change checks the form's token
+ * first, and is written to the audit log with the provider and the key's last four characters only. A React page asks
+ * in JSON and is told in place; a form sent without it is redirected with its line.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -13,8 +12,10 @@ import { audit } from "../audit.js";
 import { isPosthogHost, isProvider, NotConnected, type Connections, type Provider } from "../connections.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
-import { CONNECT_PATH, connectDialog, connectHref, DISCONNECT_PATH, disconnectDialog, isConnectStep, TEST_PATH, type ConnectStep } from "./connect-pages.js";
-import { done, refusedFor } from "./notice.js";
+import { connectHref, CONNECT_PATH, CONNECT_TEST_PATH, DISCONNECT_PATH, HEALTH_PATH, type ConnectAnswer, type ConnectRead } from "../../web/routes.js";
+import { connectData } from "./connect-data.js";
+import { done, NOTICES } from "./notice.js";
+import { messagePage } from "./pages.js";
 
 export interface ConnectHost {
   db: Db;
@@ -26,8 +27,10 @@ export interface ConnectHost {
   isOwner(githubId: number): boolean;
   /** Told when a provider's key is kept or removed. */
   changed(provider: Provider): void;
-  /** Health with a dialog over it. */
-  showHealth(response: ServerResponse, session: Session, status: number, over: string): Promise<void>;
+  send(response: ServerResponse, status: number, body: string): void;
+  json(response: ServerResponse, status: number, body: unknown, headers?: Record<string, string>): void;
+  /** True for a React page's write, which asks for JSON. */
+  wantsJson(request: IncomingMessage): boolean;
 }
 
 const ONLY_OWNER = "Only the owner connects Sentry, PostHog and Vercel.";
@@ -35,49 +38,41 @@ const ONLY_OWNER = "Only the owner connects Sentry, PostHog and Vercel.";
 export function createConnectRoutes(host: ConnectHost) {
   const { db, connections, now, redirect } = host;
 
-  const showDialog = async (response: ServerResponse, session: Session, status: number, provider: Provider, step: ConnectStep, said: { problem?: string; found?: string } = {}) => {
-    const stored = (await connections.status()).get(provider) ?? null;
-    await host.showHealth(response, session, status, connectDialog(session, { provider, step, stored, canStore: connections.canStore(), now: now(), ...said }));
+  /** Why it was not done: in place for the React dialog, on a page of its own for a form sent without it. A pasted key is never sent back. */
+  const refuse = (request: IncomingMessage, response: ServerResponse, status: number, problem: string) => {
+    if (host.wantsJson(request)) host.json(response, status, { problem } satisfies ConnectAnswer);
+    else host.send(response, status, messagePage("Not done", problem));
+  };
+
+  /** Done, with where the dialog goes next. Accepted with a Location: the same press received again is told it was done (once.ts). */
+  const ended = (request: IncomingMessage, response: ServerResponse, location: string, code: "provider_connected" | "provider_disconnected") => {
+    if (host.wantsJson(request)) host.json(response, 202, { href: location, notice: NOTICES[code].done } satisfies ConnectAnswer, { Location: location });
+    else redirect(response, done(location, code));
   };
 
   return {
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
-      if (path !== CONNECT_PATH && path !== TEST_PATH && path !== DISCONNECT_PATH) return false;
       const posting = request.method === "POST";
+      if (path === `${CONNECT_PATH}.json` && !posting) {
+        const named = url.searchParams.get("provider") ?? "";
+        // Anyone else reads the status on Health, and the dialog tells them why it is not theirs. A 200: a 403 to a read is
+        // the browser's word for signed out (web/api.ts).
+        if (!host.isOwner(session.githubId)) host.json(response, 200, { problem: ONLY_OWNER } satisfies ConnectRead);
+        else if (!isProvider(named)) host.json(response, 404, { problem: "The console connects Sentry, PostHog and Vercel." } satisfies ConnectAnswer);
+        else host.json(response, 200, connectData(named, (await connections.status()).get(named) ?? null, connections.canStore(), now()));
+        return true;
+      }
+      if (!posting || (path !== CONNECT_PATH && path !== CONNECT_TEST_PATH && path !== DISCONNECT_PATH)) return false;
       // A form's provider is read from the form, so its token is checked before anything else is looked at.
-      const form = posting ? await host.requireCsrf(request, session) : null;
-      const named = (form ? form.get("provider") : url.searchParams.get("provider")) ?? "";
-      if (!isProvider(named)) {
-        redirect(response, "/health");
+      const form = await host.requireCsrf(request, session);
+      const provider = form.get("provider") ?? "";
+      if (!isProvider(provider)) {
+        refuse(request, response, 404, "The console connects Sentry, PostHog and Vercel.");
         return true;
       }
-      const provider = named;
-      // Anyone else reads the status on Health, and opens no dialog.
       if (!host.isOwner(session.githubId)) {
-        if (!posting) {
-          redirect(response, "/health");
-          return true;
-        }
-        await host.showHealth(response, refusedFor(session, ONLY_OWNER), 403, "");
-        return true;
-      }
-
-      if (!form) {
-        if (path === DISCONNECT_PATH) {
-          const stored = (await connections.status()).get(provider);
-          if (!stored) {
-            redirect(response, "/health");
-            return true;
-          }
-          await host.showHealth(response, session, 200, disconnectDialog(session, provider, stored));
-          return true;
-        }
-        if (path !== CONNECT_PATH) return false;
-        const step = Number(url.searchParams.get("step") ?? "");
-        // Opened with no step named, it starts where the provider is: at the test once a key is kept.
-        const at = isConnectStep(step) ? step : (await connections.status()).has(provider) ? 3 : 1;
-        await showDialog(response, session, 200, provider, at);
+        refuse(request, response, 403, ONLY_OWNER);
         return true;
       }
 
@@ -91,24 +86,27 @@ export function createConnectRoutes(host: ConnectHost) {
             host: isPosthogHost(region) ? region : null,
           });
           if (!tested.ok) {
-            // Said where the key was pasted; the field comes back empty.
-            await showDialog(response, session, 400, provider, 2, { problem: tested.reason });
+            // Said where the key was pasted; the field is empty for the next try.
+            refuse(request, response, 422, tested.reason);
             return true;
           }
           hint = tested.hint ?? null;
         } catch (error) {
           if (!(error instanceof NotConnected)) throw error;
-          await showDialog(response, session, 400, provider, 2, { problem: error.message });
+          refuse(request, response, 422, error.message);
           return true;
         }
         await audit(db, "connection_set", session, { provider, hint });
         host.changed(provider);
-        redirect(response, done(connectHref(provider, 3), "provider_connected"));
+        ended(request, response, connectHref(provider, 3), "provider_connected");
         return true;
       }
-      if (path === TEST_PATH) {
+      if (path === CONNECT_TEST_PATH) {
         const tested = await connections.retest(provider);
-        await showDialog(response, session, tested.ok ? 200 : 502, provider, 3, tested.ok ? { found: tested.found } : { problem: tested.reason });
+        // A test can always be pressed again, so its answer keeps no one-time value (a 200, once.ts).
+        if (!tested.ok) refuse(request, response, 502, tested.reason);
+        else if (host.wantsJson(request)) host.json(response, 200, { notice: "Passed", found: tested.found } satisfies ConnectAnswer);
+        else redirect(response, done(connectHref(provider, 3), "provider_connected"));
         return true;
       }
       // Disconnect. Already gone (removed in another tab) ends the same way.
@@ -117,7 +115,7 @@ export function createConnectRoutes(host: ConnectHost) {
         await audit(db, "connection_removed", session, { provider, hint: stored?.hint ?? null });
         host.changed(provider);
       }
-      redirect(response, done("/health", "provider_disconnected"));
+      ended(request, response, HEALTH_PATH, "provider_disconnected");
       return true;
     },
   };

@@ -24,9 +24,9 @@ export function Button({ children, onPress, quiet = false, type = "button", disa
 }
 
 /** A button that goes somewhere. Its label names where, and it carries the new-tab symbol when that is off the console (link.tsx). */
-export function LinkButton({ to, children, quiet = false }: { to: string; children: ReactNode; quiet?: boolean }) {
+export function LinkButton({ to, children, quiet = false, state }: { to: string; children: ReactNode; quiet?: boolean; state?: unknown }) {
   return (
-    <Link to={to} className={`btn${quiet ? " gh" : ""}`}>
+    <Link to={to} className={`btn${quiet ? " gh" : ""}`} state={state}>
       {children}
     </Link>
   );

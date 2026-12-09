@@ -12,6 +12,8 @@ import { OWNER, start, type Running } from "./testing/harness.js";
 import { overviewText } from "./testing/lines.js";
 import type { DeploysData, HealthData, SpeedData } from "../web/routes.js";
 import { storeSummary } from "./speed.js";
+import { storeItems } from "./github-copy.js";
+import { issue } from "./testing/fake-github.js";
 
 let running: Running | undefined;
 afterEach(async () => {
@@ -257,11 +259,12 @@ describe("the pages' frame", () => {
   });
 
   it("marks the section a person is on", async () => {
-    const { browser } = await signedIn();
-    // A server page under Health (a key's dialog over its frame) marks Health.
-    const html = await (await browser.get("/health/connect?provider=posthog")).text();
-    expect(html).toContain('<a class="rw on" href="/health" aria-current="page">');
-    expect(html).toContain('<a class="rw" href="/roadmap">');
+    const { running, browser } = await signedIn();
+    // An issue's page, a server page until #7400, marks the Roadmap.
+    await storeItems(running.db, [issue(6)], NOON);
+    const html = await (await browser.get("/issues/6")).text();
+    expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
+    expect(html).toContain('<a class="rw" href="/health">');
   });
 });
 

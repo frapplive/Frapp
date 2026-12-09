@@ -208,36 +208,6 @@ describe("a page that updates by itself", () => {
   });
 });
 
-describe("a form that asks for a name first", () => {
-  const form = (typed = "") =>
-    `<form data-once><input name="typed" data-match="Burner Account" value="${typed}"><button class="btn" type="submit">Remove the start address</button></form>`;
-  const parts = () => ({ field: doc.querySelector("input") as HTMLInputElement, button: doc.querySelector("button") as HTMLButtonElement });
-  const type = (value: string) => {
-    const { field } = parts();
-    field.value = value;
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  };
-
-  it("keeps its button off until the name is typed out, and puts it off again when it no longer matches", () => {
-    run(form());
-    const { button } = parts();
-    expect([button.disabled, button.classList.contains("off")]).toEqual([true, true]);
-    for (const near of ["Burner", "burner account", "Burner Account 2"]) {
-      type(near);
-      expect(button.disabled, near).toBe(true);
-    }
-    type(" Burner Account ");
-    expect([button.disabled, button.classList.contains("off")]).toEqual([false, false]);
-    type("Burner Accoun");
-    expect(button.disabled).toBe(true);
-  });
-
-  it("leaves the button on when the page arrives with the name already in the field", () => {
-    run(form("Burner Account"));
-    expect(parts().button.disabled).toBe(false);
-  });
-});
-
 describe("every press shows it is working, and is sent once (#7022)", () => {
   /** How many sends got past the page: a listener on the form itself hears only a send nothing cancelled first. */
   let heard = 0;
@@ -360,18 +330,6 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     expect(link.classList.contains("bsy")).toBe(false);
   });
 
-  it("marks nothing while a typed token may answer the press with Stay, but still marks the token's own form", () => {
-    run(page(`<form method="post" action="/starts"><input data-ask name="token"><button type="submit">Store</button></form><form method="post" action="/out"><button type="submit">Sign out</button></form><a href="/issues/7">x</a>`));
-    (doc.querySelector("input[data-ask]") as HTMLInputElement).value = "typed";
-    const [store, out] = [...doc.querySelectorAll("form")] as HTMLFormElement[];
-    click(doc.querySelector("a") as Element);
-    out?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
-    expect(doc.querySelector(".bsy")).toBeNull();
-    expect(out?.dataset.sent).toBeUndefined();
-    store?.dispatchEvent(new SubmitEvent("submit", { bubbles: true, cancelable: true }));
-    expect(store?.dataset.sent).toBe("1");
-  });
-
   it("keeps a data-once write sent after 30 s, so a second press cannot repeat it", async () => {
     run(page(`<form method="post" action="/issues/6/start" data-once><button type="submit">Start</button></form>`));
     listen();
@@ -411,8 +369,8 @@ describe("every press shows it is working, and is sent once (#7022)", () => {
     expect(doc.querySelector("button")?.classList.contains("bsy")).toBe(true);
   });
 
-  it("leaves a copy button and a menu alone", () => {
-    run(page(`<button class="ib cp" type="button" data-copy="x">Copy</button><details class="menu"><summary class="ib">More</summary></details>`));
+  it("leaves a button that is not a form's, and a menu, alone", () => {
+    run(page(`<button class="ib cp" type="button">Copy</button><details class="menu"><summary class="ib">More</summary></details>`));
     click(doc.querySelector("button.cp") as Element);
     click(doc.querySelector("summary") as Element);
     expect(doc.querySelector(".bsy")).toBeNull();

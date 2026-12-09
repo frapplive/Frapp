@@ -1,4 +1,4 @@
-/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings, six dots for a row's grip, three stacked dots for a row's ⋮ menu, an arrow for a plan's before → after, and Back, New and Filter for the Playbook). */
+/** The console's line icons, each one path on a 24 by 24 grid (the server pages' drawings, src/http/pages.ts, with a row of lines for Queue, sliders for Settings, six dots for a row's grip, three stacked dots for a row's ⋮ menu, an arrow for a plan's before → after, Back, New and Filter for the Playbook, Copy with the check it turns into once copied, an agent's account, a row's open chevron, and a dialog's close). */
 const ICONS = {
   mark: "M6 8l4 4-4 4M13 16h5",
   find: "M17.5 11a6.5 6.5 0 11-13 0 6.5 6.5 0 0113 0zM16 16l4.5 4.5",
@@ -20,6 +20,11 @@ const ICONS = {
   back: "M15 5l-7 7 7 7",
   plus: "M12 5v14M5 12h14",
   filter: "M4 6h16M7 12h10M10 18h4",
+  copy: "M10 9h9a1 1 0 011 1v9a1 1 0 01-1 1h-9a1 1 0 01-1-1v-9a1 1 0 011-1zM5 15H4.5A1.5 1.5 0 013 13.5V5a1 1 0 011-1h9a1 1 0 011 1v1",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  agents: "M12 3v4M6 7h12a2 2 0 012 2v8a2 2 0 01-2 2H6a2 2 0 01-2-2V9a2 2 0 012-2zM9 12.5v1.5M15 12.5v1.5",
+  open: "M9 6l6 6-6 6",
+  close: "M6 6l12 12M18 6L6 18",
 } as const;
 
 export type IconName = keyof typeof ICONS;
