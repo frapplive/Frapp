@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PlaceholderPage } from "@/frapp/shell/placeholder-page";
+import { Suspense } from "react";
+import { DirectoryPage } from "@/frapp/directory/directory-page";
 import { shellPage } from "@/frapp/shell/pages";
 
 const PATH = "/profile";
@@ -7,9 +8,15 @@ const PATH = "/profile";
 export const metadata: Metadata = { title: shellPage(PATH).title };
 
 /**
- * Profile in the new Frapp, a placeholder until its stage builds it
- * (Stage 3, #6454). Served at `/profile` to an account previewing the new app.
+ * Your Profile in the new Frapp (Stage 3, #6454 step 3D5): the Directory
+ * with your own page open beside it (R9bBeside). Served at `/profile` to an
+ * account previewing the new app. The page reads its address, so it waits
+ * inside a Suspense boundary.
  */
 export default function NewFrappProfilePage() {
-  return <PlaceholderPage path={PATH} />;
+  return (
+    <Suspense>
+      <DirectoryPage own />
+    </Suspense>
+  );
 }
