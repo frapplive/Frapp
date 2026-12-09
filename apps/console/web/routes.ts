@@ -230,17 +230,18 @@ export interface AgentsData {
 }
 
 /** Where Speed's bars come from: the console's own pages, or the app's API (Sentry) or web (Vercel) as the collector kept them (#7111). */
-export const SPEED_SOURCES = ["console", "api", "web"] as const;
+/** Web first and the default (#7464): Speed opens on what members wait for, not on the console's own pages. */
+export const SPEED_SOURCES = ["web", "api", "console"] as const;
 export type SpeedSource = (typeof SPEED_SOURCES)[number];
 export const SPEED_ENVS = ["staging", "production"] as const;
 export type SpeedEnv = (typeof SPEED_ENVS)[number];
-export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "console";
+export const speedSource = (asked: string | null): SpeedSource => SPEED_SOURCES.find((source) => source === asked) ?? "web";
 export const speedEnv = (asked: string | null): SpeedEnv => SPEED_ENVS.find((env) => env === asked) ?? "staging";
 
 /** Speed's address for a source and an environment, without the parts that are the default. The console's pages have no environment. */
 export function speedHref(source: SpeedSource, env: SpeedEnv = "staging"): string {
   const query = new URLSearchParams();
-  if (source !== "console") query.set("source", source);
+  if (source !== "web") query.set("source", source);
   if (source !== "console" && env !== "staging") query.set("env", env);
   const search = query.toString();
   return search ? `${SPEED_PATH}?${search}` : SPEED_PATH;

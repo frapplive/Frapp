@@ -9,9 +9,9 @@ const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, in
 
 const choices = (on: string, all: [string, string][]) => all.map(([label, href]) => ({ label, href, on: label === on }));
 const SOURCES: [string, string][] = [
-  ["Console pages", "/health/speed"],
+  ["Web", "/health/speed"],
   ["API", "/health/speed?source=api"],
-  ["Web", "/health/speed?source=web"],
+  ["Console pages", "/health/speed?source=console"],
 ];
 
 const CONSOLE_SPEED: SpeedData = {
@@ -115,7 +115,7 @@ afterEach(() => {
 
 describe("Health › Speed", () => {
   it("draws the console's pages as bars against the goal, then the median over time, with the round trip and loop delay above, and no rows of words", async () => {
-    opened("/health/speed");
+    opened("/health/speed?source=console");
     expect(await screen.findByRole("img", { name: "/issues/:n: 1,300 ms, worst 1,400 ms · 12 reads a load · 2 loads" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Median time, slowest first" })).toBeTruthy();
     expect(screen.getByRole("group", { name: "Median page time over the console's last 500 loads" })).toBeTruthy();
@@ -204,6 +204,13 @@ describe("Health › Speed", () => {
     expect(screen.getByText("Not read yet.")).toBeTruthy();
   });
 
+  it("opens on the web's members' waits in staging when the address names no source (#7464)", async () => {
+    const asked = opened("/health/speed");
+    expect(await screen.findByRole("region", { name: "What members wait for in Staging, last 24 hours" })).toBeTruthy();
+    expect(asked).toContain("/health/speed.json?source=web&env=staging");
+    expect(within(screen.getByRole("navigation", { name: "Source" })).getByRole("link", { name: "Web" }).getAttribute("aria-current")).toBe("page");
+  });
+
   it("offers the owner Connect Vercel under the empty state, opening the dialog at step 1", async () => {
     opened("/health/speed?source=web");
     expect(await screen.findByText("Not reading: VERCEL_READ_TOKEN not stored.")).toBeTruthy();
@@ -212,7 +219,7 @@ describe("Health › Speed", () => {
   });
 
   it("moves between sources in the app, each switch changing the read's address", async () => {
-    const asked = opened("/health/speed");
+    const asked = opened("/health/speed?source=console");
     const api = await within(await screen.findByRole("navigation", { name: "Source" })).findByRole("link", { name: "API" });
     expect(api.getAttribute("href")).toBe("/health/speed?source=api");
     fireEvent.click(api);

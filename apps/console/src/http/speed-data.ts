@@ -9,15 +9,15 @@
  *   change on the web and the phone, from Sentry, each bar its median with its
  *   slowest 5% behind it. Then the routes' 24-hour summaries, median and
  *   slowest 5% (speed.ts, migrations 0030 and 0040), and a line of the
- *   median over the last 24 hours, from the five-minute windows weighted by
- *   calls, in the smallest bucket at which most buckets hold enough calls to
+ *   median over the last 24 hours, the calls-weighted median of the
+ *   five-minute windows' medians, in the smallest bucket at which most buckets hold enough calls to
  *   mean anything (`lineOf`).
  */
 
 import { dayIn, ZONE } from "../day.js";
 import type { Db } from "../db.js";
 import { MEMBER_WAIT_WORD, SPEED_MEANS, SPEED_WORD } from "../facts.js";
-import { keyMissing, keyNotStored, type MemberSource, type SpeedRead } from "../speed.js";
+import { keyMissing, keyNotStored, MEMBER_PROJECTS, MEMBER_SOURCES, type MemberSource, type SpeedRead } from "../speed.js";
 import type { LineAction } from "../../web/routes.js";
 import type { Timings } from "../timing.js";
 import { speedHref, SPEED_ENVS, SPEED_SOURCES, type SpeedBar, type SpeedBars, type SpeedData, type SpeedEnv, type SpeedSource } from "../../web/routes.js";
@@ -131,9 +131,25 @@ export interface LineWindow {
 }
 
 /**
- * The line: the five-minute windows summed into the smallest of `LINE_BUCKETS` at which at least half the buckets of
- * the last 24 hours reach `LINE_FLOOR` calls (else the largest), each point the calls-weighted median of its windows.
- * Buckets under the floor are left out, not drawn as zero.
+ * The calls-weighted median of windows' medians: the window median at which half the calls are counted. With one call a
+ * window it is the median of the calls, so one slow call moves the point no further than the next one up, where a
+ * weighted mean (11 calls at 100 ms and one at 5 s: 508 ms) would still spike.
+ */
+export function weightedMedian(windows: readonly { calls: number; ms: number }[]): number {
+  const sorted = [...windows].sort((a, b) => a.ms - b.ms);
+  const half = sorted.reduce((sum, one) => sum + one.calls, 0) / 2;
+  let counted = 0;
+  for (const one of sorted) {
+    counted += one.calls;
+    if (counted >= half) return Math.round(one.ms);
+  }
+  return Math.round(sorted.at(-1)?.ms ?? 0);
+}
+
+/**
+ * The line: the five-minute windows gathered into the smallest of `LINE_BUCKETS` at which at least half the buckets of
+ * the last 24 hours reach `LINE_FLOOR` calls (else the largest), each point the calls-weighted median of its windows'
+ * medians (`weightedMedian`). Buckets under the floor are left out, not drawn as zero.
  */
 export function lineOf(windows: readonly LineWindow[], now: Date): { bucket: (typeof LINE_BUCKETS)[number]; points: { at: Date; ms: number }[] } {
   const since = now.getTime() - 86_400_000;
@@ -141,18 +157,15 @@ export function lineOf(windows: readonly LineWindow[], now: Date): { bucket: (ty
   let chosen: { bucket: (typeof LINE_BUCKETS)[number]; points: { at: Date; ms: number }[] } | null = null;
   for (const bucket of LINE_BUCKETS) {
     const size = bucket.minutes * 60_000;
-    const sums = new Map<number, { calls: number; weighted: number }>();
+    const groups = new Map<number, LineWindow[]>();
     for (const one of shown) {
       const at = Math.floor(one.at.getTime() / size) * size;
-      const sum = sums.get(at) ?? { calls: 0, weighted: 0 };
-      sum.calls += one.calls;
-      sum.weighted += one.calls * one.ms;
-      sums.set(at, sum);
+      groups.set(at, [...(groups.get(at) ?? []), one]);
     }
-    const points = [...sums]
-      .filter(([, sum]) => sum.calls >= LINE_FLOOR)
+    const points = [...groups]
+      .filter(([, group]) => group.reduce((sum, one) => sum + one.calls, 0) >= LINE_FLOOR)
       .sort(([a], [b]) => a - b)
-      .map(([at, sum]) => ({ at: new Date(at), ms: Math.round(sum.weighted / sum.calls) }));
+      .map(([at, group]) => ({ at: new Date(at), ms: weightedMedian(group) }));
     chosen = { bucket, points };
     if (points.length * 2 >= 1_440 / bucket.minutes) break;
   }
@@ -163,8 +176,10 @@ type MemberRow = { source: MemberSource; range: "24h" | "7d"; route: string; cal
 
 /** What members wait for: each kind's 24-hour figures, or its 7-day ones when a day holds fewer than `MEMBERS_FLOOR`. */
 export function memberBars(rows: readonly MemberRow[]): SpeedBar[] {
-  return Object.entries(MEMBER_WAIT_WORD).flatMap(([key, word]) => {
-    const [source, op] = key.split("/") as [MemberSource, string];
+  // Every op read is drawn, in the order read; one the glossary has no words for yet is named by its op, never dropped.
+  return MEMBER_SOURCES.flatMap((source) => MEMBER_PROJECTS[source].ops.map((op) => [source, op] as const)).flatMap(([source, op]) => {
+    const key = `${source}/${op}`;
+    const word = MEMBER_WAIT_WORD[key] ?? op;
     const mine = (range: "24h" | "7d") => rows.find((row) => row.source === source && row.route === op && row.range === range);
     const day = mine("24h");
     const week = mine("7d");
@@ -193,8 +208,8 @@ export async function appSpeed(
     db.query<MemberRow & { kind: "r" | "m"; cold: number | null }>(
       "(select 'r' as kind, source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = $1 and env = $2 and range = '24h' and p50_ms is not null order by p50_ms desc, route limit $3) " +
         "union all " +
-        "(select 'm', source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source in ('members-web', 'members-mobile') and env = $2 and range in ('24h', '7d') and p50_ms is not null)",
-      [source, env, BARS_MOST],
+        "(select 'm', source, range, route, calls, p50_ms, p95_ms, cold from console.speed_summaries where source = any($4::text[]) and env = $2 and range in ('24h', '7d') and p50_ms is not null)",
+      [source, env, BARS_MOST, MEMBER_SOURCES],
     ),
     db.query<{ at: Date | string; calls: number | string; ms: number | string }>(
       "select at, sum(calls) as calls, sum(calls::float8 * p50_ms) / sum(calls) as ms from console.speed_windows where source = $1 and env = $2 and at >= $3 and p50_ms is not null and calls > 0 group by at order by at",
@@ -230,7 +245,12 @@ export async function appSpeed(
       note: `${SPEED_MEANS.members} ${SPEED_MEANS.median} ${SPEED_MEANS.slowest}`,
       legend: LEGEND,
       bars: waits,
-      empty: waits.length ? null : whyEmpty(memberRead, "Nothing timed in members' browsers or phones in the last 7 days."),
+      // Over figures already read, a failing read says so: they are the last ones read, not the last 24 hours'.
+      empty: waits.length
+        ? memberRead && !memberRead.ok
+          ? `${whyEmpty(memberRead).replace(/(?<!\.)$/, ".")} These are the last figures read.`
+          : null
+        : whyEmpty(memberRead, "Nothing timed in members' browsers or phones in the last 7 days."),
     },
     routes: routesBars,
     line: {
@@ -239,7 +259,7 @@ export async function appSpeed(
       note:
         line.points.length > 1
           ? line.bucket.minutes > 5
-            ? `Each point weighs its five-minute medians by their calls: close to the ${line.bucket.every === "hourly" ? "hour's" : "span's"} median, not exact.`
+            ? `Each point is the middle of its five-minute medians, weighed by their calls: close to the ${line.bucket.every === "hourly" ? "hour's" : "span's"} median, and exact when each window holds one call.`
             : null
           : routes.rows.length
             ? `No line: fewer than two ${line.bucket.unit} in the last 24 hours had ${LINE_FLOOR} calls or more.`

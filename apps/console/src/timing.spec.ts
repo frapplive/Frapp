@@ -141,7 +141,7 @@ const PAGES = [
   "/health.json",
   "/health/uptime.json",
   "/health/agents.json",
-  "/health/speed.json",
+  "/health/speed.json?source=console",
   "/health/speed.json?source=api&env=staging",
   "/health/errors.json",
   "/health/deploys.json",
@@ -183,7 +183,7 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   // Speed reads the session alone (its numbers are in memory); the app's reads the session, the collector's last reads
   // (for why a source has none) and its two queries, the routes and the windows. Errors reads the session and Sentry's
   // errors with their count. Deploys reads the session alone: GitHub's answer is kept in memory.
-  "/health/speed.json": 1,
+  "/health/speed.json?source=console": 1,
   "/health/speed.json?source=api&env=staging": 4,
   "/health/errors.json": 3,
   "/health/deploys.json": 1,
@@ -623,7 +623,7 @@ describe("what #6947 changed", () => {
     running = await start({ db, now: () => NOON, timings: createTimings({ loop: () => ({ p99Ms: 2.5, maxMs: 40 }) }) });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const speed = (await (await browser.get("/health/speed.json")).json()) as SpeedData;
+    const speed = (await (await browser.get("/health/speed.json?source=console")).json()) as SpeedData;
     expect(speed.stats).toContainEqual({ label: "Event loop delay", value: "2.5 ms at worst for 99%" });
   });
 

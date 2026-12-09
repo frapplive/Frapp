@@ -14,7 +14,7 @@ import { refusalWords, SENTRY_ORG } from "./sentry.js";
  *   holds every pull request's preview, so the hostname is the exact filter.
  *
  * - Members (#7464): what a member waits for, from Sentry's browser and phone
- *   transactions, by kind (`MEMBER_OPS`): page load and screen change on the
+ *   transactions, by kind (`MEMBER_PROJECTS`): page load and screen change on the
  *   web (frapp-web), app open and screen change on the phone (frapp-mobile).
  *   Only the 24-hour and 7-day figures are kept, read with the API's key.
  *
@@ -78,6 +78,13 @@ export const MEMBER_PROJECTS: Record<MemberSource, { project: string; ops: reado
 };
 /** The members' ranges: 24 hours, and 7 days for a kind with too few in a day (staging). */
 export const MEMBER_RANGES: readonly Range[] = ["24h", "7d"];
+export const MEMBER_SOURCES = Object.keys(MEMBER_PROJECTS) as MemberSource[];
+/**
+ * The row an app's members' read keeps when Sentry timed nothing in its range: no times, so no reader draws it, but its
+ * `read_at` says the range was read, so an empty range waits its `REFRESH_MS` like any other instead of being asked
+ * again on every pass (an environment with no members yet is the usual case, and New errors shares Sentry's limit).
+ */
+export const NOTHING_TIMED = "(nothing timed)";
 const SENTRY_EVENTS = `https://sentry.io/api/0/organizations/${SENTRY_ORG}/events/`;
 
 /** Vercel: the team and the web project (frapp-web), and the hostname each environment answers on. */
@@ -294,13 +301,16 @@ export async function readVercel(token: string, env: Env, range: Range, now: Dat
     // unknown and never fails the read, so the figures above are kept whatever Vercel says of it.
     const cold = await post(body("vercel.function_invocation.count", "sum", ["route", "function_start_type"])).catch(() => null);
     if (cold) {
+      // Only a route the answer names gets a share; one it left out (past its row limit) stays unknown, never 0%.
       const counted = new Map<string, number>();
       for (const row of cold.summary) {
         const route = routeOf(row.route);
-        const calls = whole(row.vercel_function_invocation_count_sum);
-        if (route && calls && typeof row.function_start_type === "string" && /cold/i.test(row.function_start_type)) counted.set(route, (counted.get(route) ?? 0) + calls);
+        if (!route) continue;
+        const calls = whole(row.vercel_function_invocation_count_sum) ?? 0;
+        const isCold = typeof row.function_start_type === "string" && /cold/i.test(row.function_start_type);
+        counted.set(route, (counted.get(route) ?? 0) + (isCold ? calls : 0));
       }
-      for (const speed of summary) speed.cold = counted.get(speed.route) ?? 0;
+      for (const speed of summary) speed.cold = counted.get(speed.route) ?? null;
     }
   }
   const bucketAt = (row: VercelRow) => {
@@ -416,7 +426,10 @@ async function readWeb(token: string, env: Env, ranges: readonly Range[], now: D
 async function readMembersDue(token: string, env: Env, ranges: readonly Range[], _now: Date, fetchImpl: Fetch): Promise<Read> {
   const summaries: Read["summaries"] = [];
   for (const range of ranges) {
-    for (const source of Object.keys(MEMBER_PROJECTS) as MemberSource[]) summaries.push({ source, range, rows: await readMembers(token, source, env, range, fetchImpl) });
+    for (const source of MEMBER_SOURCES) {
+      const rows = await readMembers(token, source, env, range, fetchImpl);
+      summaries.push({ source, range, rows: rows.length ? rows : [{ route: NOTHING_TIMED, calls: 0, p50Ms: null, p95Ms: null, failed: 0 }] });
+    }
   }
   return { windows: [], summaries };
 }

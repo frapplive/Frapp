@@ -4,7 +4,7 @@ import type { Db } from "../db.js";
 import { speedReads, storeRead, storeSummary, storeWindow } from "../speed.js";
 import { testDatabase } from "../testing/harness.js";
 import { createTimings } from "../timing.js";
-import { appSpeed, BAD_MS, consoleSpeed, GOAL_MS, LINE_FLOOR, lineOf, MEMBERS_FLOOR, time, windowLabels } from "./speed-data.js";
+import { appSpeed, BAD_MS, consoleSpeed, GOAL_MS, LINE_FLOOR, lineOf, MEMBERS_FLOOR, time, weightedMedian, windowLabels } from "./speed-data.js";
 
 const NOW = new Date("2026-12-08T17:00:00Z");
 const open: Db[] = [];
@@ -42,10 +42,11 @@ describe("Speed for the console's own pages", () => {
     expect(data.line).toEqual({ title: "Median page time over the console's last 500 loads", points: [{ label: "12:00 PM", ms: 1_300 }, { label: "12:05 PM", ms: 80 }], note: null });
     // The console's pages have no environment; every source is offered, this one marked.
     expect(data.envs).toBeNull();
+    // Web is first and the default (#7464), so its address is the tab's own.
     expect(data.sources).toEqual([
-      { label: "Console pages", href: "/health/speed", on: true },
+      { label: "Web", href: "/health/speed", on: false },
       { label: "API", href: "/health/speed?source=api", on: false },
-      { label: "Web", href: "/health/speed?source=web", on: false },
+      { label: "Console pages", href: "/health/speed?source=console", on: true },
     ]);
     expect(data.empty).toBeNull();
   });
@@ -62,7 +63,7 @@ describe("Speed for the console's own pages", () => {
 });
 
 describe("Speed for the app's API and web", () => {
-  it("draws the 24-hour routes slowest first with their slowest 5% behind, and the line as the calls-weighted median of each window", async () => {
+  it("draws the 24-hour routes slowest first with their slowest 5% behind, and the line as the calls-weighted median of the windows", async () => {
     const db = await database();
     await storeSummary(db, "api", "staging", "24h", [
       { route: "GET /chapters", calls: 40, p50Ms: 120, p95Ms: 400, failed: 0 },
@@ -96,11 +97,11 @@ describe("Speed for the app's API and web", () => {
         { key: "GET /chapters", label: "GET /chapters", ms: 120, said: "120 ms · 400 ms", bad: false, tip: "40 calls in 24 hours", slowMs: 400 },
       ],
     });
-    // Two windows of 10+ calls in a day is far from half its five-minute windows, so they are summed into 3-hour spans:
-    // (125 × 40 + 300 × 12 + 5,000 × 2) / 54.
+    // Two windows of 10+ calls in a day is far from half its five-minute windows, so they are gathered into 3-hour spans,
+    // the point the windows' median at half the 54 calls: 125 ms, which the two 5-second calls do not move.
     expect(data.line).toEqual({
       title: "API server time median, every 3 hours, 3-hour spans with 10+ calls, Staging, last 24 hours",
-      points: [{ label: "10:00 AM", ms: 344 }],
+      points: [{ label: "10:00 AM", ms: 125 }],
       note: "No line: fewer than two 3-hour spans in the last 24 hours had 10 calls or more.",
     });
     expect(data.envs).toEqual([
@@ -108,12 +109,23 @@ describe("Speed for the app's API and web", () => {
       { label: "Production", href: "/health/speed?source=api&env=production", on: false },
     ]);
     expect(data.sources.map((source) => [source.label, source.href, source.on])).toEqual([
-      ["Console pages", "/health/speed", false],
+      ["Web", "/health/speed", false],
       ["API", "/health/speed?source=api", true],
-      ["Web", "/health/speed?source=web", false],
+      ["Console pages", "/health/speed?source=console", false],
     ]);
     // The environment switch reads the other environment's rows only.
     expect((await appSpeed(db, "api", "production", [], NOW)).routes.bars.map((bar) => bar.label)).toEqual(["GET /only-production"]);
+  });
+
+  it("titles the web's bars by first byte and says each route's share of cold starts where Vercel gave one", async () => {
+    const db = await database();
+    await storeSummary(db, "web", "staging", "24h", [
+      { route: "/", calls: 40, p50Ms: 815, p95Ms: 1_900, failed: 0, cold: 10 },
+      { route: "/chat", calls: 12, p50Ms: 378, p95Ms: 900, failed: 0, cold: null },
+    ], NOW);
+    const data = await appSpeed(db, "web", "staging", [], NOW);
+    expect(data.routes.title).toBe("Server first byte by route, last 24 hours");
+    expect(data.routes.bars.map((bar) => bar.tip)).toEqual(["40 calls in 24 hours · 25% cold starts", "12 calls in 24 hours"]);
   });
 
   it("says why a source has nothing, in the Speed data line's words", async () => {
@@ -170,18 +182,30 @@ describe("Speed's line, which no longer swings on a single call", () => {
     expect(line.points).toHaveLength(288);
   });
 
-  it("sums one or two calls a window into hours, so one cold start is a twelfth of its point (staging)", () => {
+  it("gathers one call a window into hours, and one cold start does not move its hour's point (staging)", () => {
     const line = lineOf(day(1), NOW);
     expect(line.bucket.minutes).toBe(60);
     expect(line.points).toHaveLength(24);
-    // The hour holding the 838 ms cold start: (838 + 11 × 100) / 12.
-    expect(Math.max(...line.points.map((point) => point.ms))).toBe(162);
+    // The hour holding the 838 ms cold start is drawn at its median, 100 ms, as every other hour is.
+    expect(new Set(line.points.map((point) => point.ms))).toEqual(new Set([100]));
+  });
+
+  it("draws the middle call, not the mean: 11 calls at 100 ms and one at 5 s is 100 ms, not 508", () => {
+    expect(weightedMedian([...Array.from({ length: 11 }, () => ({ calls: 1, ms: 100 })), { calls: 1, ms: 5_000 }])).toBe(100);
+    // Weighted by calls: the busy window decides.
+    expect(weightedMedian([{ calls: 30, ms: 120 }, { calls: 2, ms: 900 }, { calls: 5, ms: 80 }])).toBe(120);
+  });
+
+  it("keeps five-minute points when exactly half the day's windows reach the floor, and gathers them when fewer do", () => {
+    const half = (reached: number) => day(1).map((one, index) => ({ ...one, calls: index < reached ? LINE_FLOOR : 1 }));
+    expect(lineOf(half(144), NOW).bucket.minutes).toBe(5);
+    expect(lineOf(half(143), NOW).bucket.minutes).toBe(15);
   });
 
   it("takes 3-hour spans and draws only those over the floor when even hours are too thin", () => {
     const line = lineOf([{ at: at("2026-12-08T10:00:00Z"), calls: 6, ms: 100 }, { at: at("2026-12-08T10:05:00Z"), calls: 6, ms: 300 }, { at: at("2026-12-08T13:00:00Z"), calls: 3, ms: 900 }], NOW);
     expect(line.bucket.minutes).toBe(180);
-    expect(line.points).toEqual([{ at: at("2026-12-08T09:00:00Z"), ms: 200 }]);
+    expect(line.points).toEqual([{ at: at("2026-12-08T09:00:00Z"), ms: 100 }]);
   });
 
   it("leaves out windows older than a day", () => {
@@ -222,6 +246,28 @@ describe("What members wait for", () => {
     expect((await members(db))?.empty).toBe("Failing: Sentry answered HTTP 403");
     await storeRead(db, "members", "staging", NOW, null);
     expect((await members(db))?.empty).toBe("Nothing timed in members' browsers or phones in the last 7 days.");
+    // Over figures already read, a failing read says they are the last ones read, not today's.
+    await storeSummary(db, "members-web", "staging", "24h", [{ route: "pageload", calls: 40, p50Ms: 3_800, p95Ms: 7_400, failed: 0 }], NOW);
+    expect((await members(db))?.empty).toBeNull();
+    await storeRead(db, "members", "staging", NOW, "Sentry answered HTTP 403");
+    const failing = await members(db);
+    expect([failing?.bars.length, failing?.empty]).toEqual([1, "Failing: Sentry answered HTTP 403. These are the last figures read."]);
+  });
+
+  it("keeps a kind's 24 hours from exactly 20 timed, and takes its 7 days below that", async () => {
+    const db = await database();
+    await storeSummary(db, "members-web", "staging", "24h", [
+      { route: "pageload", calls: MEMBERS_FLOOR, p50Ms: 3_000, p95Ms: 6_000, failed: 0 },
+      { route: "navigation", calls: MEMBERS_FLOOR - 1, p50Ms: 900, p95Ms: 2_000, failed: 0 },
+    ], NOW);
+    await storeSummary(db, "members-web", "staging", "7d", [
+      { route: "pageload", calls: 200, p50Ms: 9_000, p95Ms: 9_000, failed: 0 },
+      { route: "navigation", calls: 200, p50Ms: 1_000, p95Ms: 3_000, failed: 0 },
+    ], NOW);
+    expect((await members(db))?.bars.map((bar) => [bar.label, bar.ms])).toEqual([
+      ["Web page load", 3_000],
+      ["Web screen change (7 days)", 1_000],
+    ]);
   });
 
   it("says a wait in seconds from a second up", () => {

@@ -1121,7 +1121,7 @@ export const SPEED_WORD = { median: "Median", slowest: "Slowest 5%" } as const;
 
 /**
  * What a member waits for, by where Sentry keeps it (`members-web` / `members-mobile`) and its op: the words Health ›
- * Speed puts on each bar. Only these four are read (speed.ts `MEMBER_PROJECTS`).
+ * Speed puts on each bar. speed.ts `MEMBER_PROJECTS` says which are read; an op added there needs its words here.
  */
 export const MEMBER_WAIT_WORD: Readonly<Record<string, string>> = {
   "members-web/pageload": "Web page load",

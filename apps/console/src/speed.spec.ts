@@ -12,6 +12,7 @@ import {
   oneAtATime,
   pruneSpeed,
   MEMBER_PROJECTS,
+  NOTHING_TIMED,
   readMembers,
   readSentry,
   readVercel,
@@ -129,7 +130,8 @@ describe("reading Vercel", () => {
     const { summary } = await readVercel("tok", "staging", "24h", NOW, read.fetchImpl);
     expect(read.asked).toHaveLength(4);
     expect(summary.find((row) => row.route === "/")?.cold).toBe(6);
-    expect(summary.find((row) => row.route === "/events")?.cold).toBe(0);
+    // A route the answer leaves out is unknown, never 0%.
+    expect(summary.find((row) => row.route === "/events")?.cold).toBeNull();
     const refused = await readVercel("tok", "staging", "24h", NOW, provider(answers(true)).fetchImpl);
     expect(refused.summary.find((row) => row.route === "/")).toMatchObject({ calls: 9, p50Ms: 41 });
     expect(refused.summary.find((row) => row.route === "/")?.cold).toBeUndefined();
@@ -301,6 +303,34 @@ describe("a pass", () => {
     asked.length = 0;
     await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 3_600_000) });
     expect(asked).toHaveLength(2 * (14 + 4 + 12 + 1));
+  });
+
+  it("waits out the members' refresh when Sentry timed nothing, instead of asking again every pass", async () => {
+    const db = await database();
+    const empty = (url: URL, body: Record<string, unknown> | null) => (url.searchParams.get("query")?.includes("span.op:") ? json('{"data":[]}') : both(url, body));
+    const { fetchImpl, asked } = provider(empty);
+    await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => NOW });
+    const members = () => asked.filter((one) => one.url.searchParams.get("query")?.includes("span.op:")).length;
+    expect(members()).toBe(2 * 4);
+    asked.length = 0;
+    await speedPass(db, { sentry: "s-tok", vercel: "v-tok" }, { fetchImpl, now: () => new Date(NOW.getTime() + 300_000) });
+    expect(members()).toBe(0);
+    // The row that says so has no times, so the Speed tab draws nothing from it.
+    const { rows } = await db.query<{ route: string; p50_ms: number | null }>("select route, p50_ms from console.speed_summaries where source = 'members-web' and env = 'staging' and range = '24h'");
+    expect(rows).toEqual([{ route: NOTHING_TIMED, p50_ms: null }]);
+  });
+
+  it("shows a failing members' read on Health's line as Members, not as the API", () => {
+    const at = new Date(NOW.getTime() - 60_000);
+    const reads = [
+      { source: "api" as const, env: "staging" as const, at, ok: true, reason: null },
+      { source: "web" as const, env: "staging" as const, at, ok: true, reason: null },
+      { source: "members" as const, env: "staging" as const, at, ok: false, reason: "Sentry answered HTTP 403" },
+    ];
+    const line = speedDataLine(reads, NOW);
+    expect(line).toContain("[bad]");
+    expect(line).toContain("Members (Sentry) failing in staging: Sentry answered HTTP 403");
+    expect(line).toContain("API (Sentry) read");
   });
 
   it("stores nothing for a source when a read part way fails, leaving the last whole pass's figures", async () => {

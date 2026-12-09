@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 
 import { getJson, postForm } from "../api.js";
 import { Failed } from "../kit/failed.js";
@@ -28,7 +28,14 @@ export function useTitle(tab: string) {
   }, [tab]);
 }
 
-export const Header = () => <PageHeader title="Health" tabs={HEALTH_TABS} />;
+/**
+ * Health's tab row. Every tab is a bare path, so its tab is marked by the path alone: Speed stays marked on
+ * `?source=api` and Errors on `?errors=all`.
+ */
+export function Header() {
+  const { pathname } = useLocation();
+  return <PageHeader title="Health" tabs={HEALTH_TABS} current={pathname} />;
+}
 
 /** A spend against its cap, drawn as a bar under the words: every length an attribute, so no style is written into the page. */
 function Meter({ meter }: { meter: NonNullable<HealthLine["meter"]> }) {
