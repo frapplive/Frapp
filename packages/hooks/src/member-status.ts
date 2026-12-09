@@ -230,3 +230,17 @@ export function untilLabel(endsAt: number, now: Date): string {
   const sameDay = end.toDateString() === now.toDateString();
   return `Until ${(sameDay ? TIME : DAY_TIME).format(end)}`;
 }
+
+/**
+ * What shows under your name (#7437, and web's account menu): your own line
+ * if you wrote one, else your status in a word. Away, its word comes first,
+ * so your line never hides it (#6680). `away` is `awayWordFor(status)` from
+ * `presence-status.ts`.
+ */
+export function ownStatusLine(
+  own: Pick<OwnStatus, "status" | "line"> | null,
+  away: string | null,
+): string {
+  if (own?.line) return away ? `${away} · ${own.line}` : own.line;
+  return own?.status ? MEMBER_STATUS_LABEL[own.status] : "";
+}

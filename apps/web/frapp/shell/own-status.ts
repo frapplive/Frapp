@@ -6,7 +6,7 @@ import {
   useUserSettings,
 } from "@repo/hooks";
 import {
-  MEMBER_STATUS_LABEL,
+  ownStatusLine,
   type MemberStatus,
 } from "@repo/hooks/member-status";
 import { awayWordFor } from "@repo/hooks/presence-status";
@@ -37,13 +37,7 @@ export function useOwnStatus() {
   const update = useUpdateUserSettings();
   const status = own?.status ?? null;
   const away = awayWordFor(status);
-  const line = own?.line
-    ? away
-      ? `${away} · ${own.line}`
-      : own.line
-    : status
-      ? MEMBER_STATUS_LABEL[status]
-      : "";
+  const line = ownStatusLine(own, away);
   const failed = () => toast({ line: OWN_PROFILE_WORDS.statusFailed });
 
   return {
