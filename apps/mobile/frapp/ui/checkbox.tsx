@@ -19,6 +19,7 @@ export function Checkbox({
   disabled = false,
   lead,
   children,
+  wordless = false,
 }: {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -27,6 +28,11 @@ export function Checkbox({
   lead?: ReactNode;
   /** The words it answers. */
   children: string;
+  /**
+   * The words are its name only, not drawn: a box at the head of a row that
+   * names it already (the Directory's give-a-role mode, R8Bulk).
+   */
+  wordless?: boolean;
 }) {
   return (
     <Pressable
@@ -50,7 +56,7 @@ export function Checkbox({
         ) : null}
       </View>
       {lead}
-      <Text style={styles.words}>{children}</Text>
+      {wordless ? null : <Text style={styles.words}>{children}</Text>}
     </Pressable>
   );
 }

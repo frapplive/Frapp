@@ -15,6 +15,7 @@ import {
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
+import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 
 /**
@@ -46,6 +47,11 @@ type RowProps = {
   /** A face, a symbol on a tile, a time. */
   lead?: ReactNode;
   title: string;
+  /**
+   * A search's words to light in the title where they appear (R15Directory's
+   * "Search": a name with the match lit), as web's `lit`.
+   */
+  lit?: readonly string[];
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: string;
   /**
@@ -100,6 +106,7 @@ const SPOKEN_PREFIX = "spoken-";
 export function Row({
   lead,
   title,
+  lit,
   meta,
   trailing,
   size: step = "large",
@@ -128,7 +135,11 @@ export function Row({
             emphasis === "read" && styles.titleRead,
           ]}
         >
-          {emojiText(title, "bodyLarge")}
+          {lit && lit.length > 0 ? (
+            <LitWords text={title} words={lit} role="bodyLarge" />
+          ) : (
+            emojiText(title, "bodyLarge")
+          )}
         </Text>
         {meta ? (
           <Text numberOfLines={1} style={styles.meta}>

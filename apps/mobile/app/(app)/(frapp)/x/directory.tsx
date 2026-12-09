@@ -1,7 +1,6 @@
-import { SHELL_PLACE_NAMES } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 
-/** The Directory, until its stage of the cutover builds it. */
+/** The Directory (3D2, #7434), pushed from the chapter's page. */
 export default function NewFrappDirectory() {
-  return <PlaceholderScreen title={SHELL_PLACE_NAMES.directory} />;
+  return <DirectoryScreen />;
 }

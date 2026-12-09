@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   AccessibilityInfo,
   Pressable,
@@ -7,7 +7,6 @@ import {
   View,
 } from "react-native";
 import { useRouter } from "expo-router";
-import { splitEmoji } from "@repo/chat-core/emoji-image";
 import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { formatDay } from "@repo/formatting";
@@ -36,14 +35,14 @@ import { channelPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
-import { Emoji, emojiText } from "../ui/emoji";
+import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Header } from "../ui/header";
 import { Picker, type PickerOption } from "../ui/picker";
-import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { LitWords, matchWords } from "../ui/lit";
 import { requestJump } from "./jump-request";
 import { type ScreenChannel, useScreenChannel } from "./screen-channel";
 
@@ -339,100 +338,6 @@ export function SearchScreen({ channelId }: { channelId: string }) {
   );
 }
 
-/** The words of a search, longest first, for lighting where they appear. */
-export function matchWords(query: string): string[] {
-  return [...new Set(query.toLowerCase().split(/\s+/).filter(Boolean))].sort(
-    (a, b) => b.length - a.length,
-  );
-}
-
-/**
- * Lowercase that keeps every character's length, so a place found in it is
- * the same place in the words: a letter whose lowercase is longer ("İ")
- * stays as it is.
- */
-function foldCase(words: string): string {
-  let folded = "";
-  for (const char of words) {
-    const lower = char.toLowerCase();
-    folded += lower.length === char.length ? lower : char;
-  }
-  return folded;
-}
-
-/**
- * A result's words with each place a searched word appears lit
- * (R15Messages), whatever its case, as web's `lit`. Each emoji is drawn as
- * Noto's and never cut: one a searched word falls inside is lit whole.
- */
-function LitWords({
-  text: words,
-  words: searched,
-}: {
-  text: string;
-  words: readonly string[];
-}) {
-  const accent = useAccent();
-  const mark = { backgroundColor: accent.subtleBg, color: accent.text };
-  if (searched.length === 0) return <>{emojiText(words, "label")}</>;
-  return (
-    <>
-      {splitEmoji(words).map((part, index) => {
-        if (part.kind === "text") {
-          return (
-            <Fragment key={index}>
-              {litRuns(part.text, searched).map((run, at) =>
-                run.lit ? (
-                  <Text key={at} style={[styles.mark, mark]}>
-                    {run.text}
-                  </Text>
-                ) : (
-                  <Fragment key={at}>{run.text}</Fragment>
-                ),
-              )}
-            </Fragment>
-          );
-        }
-        const emoji = <Emoji emoji={part.emoji} role="label" />;
-        return searched.some((word) => part.emoji.includes(word)) ? (
-          <Text key={index} style={[styles.mark, mark]}>
-            {emoji}
-          </Text>
-        ) : (
-          <Fragment key={index}>{emoji}</Fragment>
-        );
-      })}
-    </>
-  );
-}
-
-/** Words with no emoji in them, cut into runs, each searched word lit. */
-export function litRuns(
-  words: string,
-  searched: readonly string[],
-): { text: string; lit: boolean }[] {
-  const lower = foldCase(words);
-  const runs: { text: string; lit: boolean }[] = [];
-  let at = 0;
-  while (at < words.length) {
-    let next = -1;
-    let found = "";
-    for (const word of searched) {
-      const index = lower.indexOf(word, at);
-      if (index !== -1 && (next === -1 || index < next)) {
-        next = index;
-        found = word;
-      }
-    }
-    if (next === -1) break;
-    if (next > at) runs.push({ text: words.slice(at, next), lit: false });
-    runs.push({ text: words.slice(next, next + found.length), lit: true });
-    at = next + found.length;
-  }
-  if (at < words.length) runs.push({ text: words.slice(at), lit: false });
-  return runs;
-}
-
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },
   filters: {
@@ -472,5 +377,4 @@ const styles = StyleSheet.create({
   day: { ...text("small"), color: color.textFaint },
   place: { ...text("small"), color: color.textFaint },
   words: { ...text("label"), color: color.textMuted },
-  mark: { borderRadius: radius.mark },
 });

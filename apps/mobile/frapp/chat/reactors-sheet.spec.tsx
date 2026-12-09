@@ -121,8 +121,12 @@ const people = () =>
     )
     .map(
       (node) =>
-        node.find((each) => each.props.accessible === true).props
-          .accessibilityLabel as string,
+        // The row opens the person's page, so it is a button.
+        node.find(
+          (each) =>
+            each.props.accessibilityRole === "button" &&
+            typeof each.props.accessibilityLabel === "string",
+        ).props.accessibilityLabel as string,
     );
 const isOpen = () =>
   tree!.root.findAll((node) => node.props.accessibilityViewIsModal === true)

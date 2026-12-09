@@ -9,6 +9,8 @@ import {
 import { awayWordFor } from "@repo/hooks/presence-status";
 import { can, SIDE_PANE_WORDS } from "@repo/validation";
 import { usePresenceOf } from "@/lib/presence/presence-store";
+import { memberPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { size, space } from "../theme";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
@@ -34,7 +36,8 @@ import { useScreenChannel } from "./screen-channel";
  * Slack's and Discord's channel screens are on a phone.
  *
  * Presence only fades an away face; it never moves a row, so the list holds
- * still as it arrives.
+ * still as it arrives. A row opens that member's page (3D3, #7435), as a
+ * channel's member list does in Slack and Discord.
  */
 export function MembersScreen({ channelId }: { channelId: string }) {
   const { channel } = useScreenChannel(channelId);
@@ -46,6 +49,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
     query,
   );
   const { avatarFor, avatarTintFor } = names;
+  const nav = useShellNav();
 
   let body;
   if (members.isError && !members.data) {
@@ -93,6 +97,7 @@ export function MembersScreen({ channelId }: { channelId: string }) {
                     title={channelMemberTitle(row, group.label)}
                     src={avatarFor(row.userId)}
                     tint={avatarTintFor(row.userId)}
+                    onOpen={() => nav(memberPath(row.userId))}
                   />
                 ))}
               </Group>
@@ -138,11 +143,13 @@ function MemberLine({
   title,
   src,
   tint,
+  onOpen,
 }: {
   row: ChannelMemberRow;
   title: string | null;
   src: string | null;
   tint: { fill: string; text: string } | null;
+  onOpen: () => void;
 }) {
   const { status } = usePresenceOf(row.userId);
   return (
@@ -159,6 +166,7 @@ function MemberLine({
       }
       title={row.name}
       meta={title ?? undefined}
+      onOpen={onOpen}
     />
   );
 }

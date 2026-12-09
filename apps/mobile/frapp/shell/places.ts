@@ -88,6 +88,8 @@ export const SHELL_PATHS = {
   thread: "/x/thread",
   /** A channel's members, pushed over it (#6979): `membersPath`. */
   members: "/x/members",
+  /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
+  member: "/x/member",
   /** A search inside a conversation, pushed over it (#6993). */
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
@@ -177,6 +179,17 @@ export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
+/** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */
+export const MEMBER_PARAM = "member";
+
+/**
+ * The path of one member's page, `/x/member?member=<userId>` (3D3, #7435):
+ * pushed from a Directory row, a channel's members and who reacted.
+ */
+export function memberPath(userId: string): string {
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 
@@ -238,7 +251,9 @@ export function recordingPath(
 ): string {
   const parts = [
     `${RECORDING_MEETING_PARAM}=${encodeURIComponent(meetingId)}`,
-    ...(eventId ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`] : []),
+    ...(eventId
+      ? [`${RECORDING_EVENT_PARAM}=${encodeURIComponent(eventId)}`]
+      : []),
     ...(options?.record ? [`${RECORDING_START_PARAM}=1`] : []),
   ];
   return `${SHELL_PATHS.recording}?${parts.join("&")}`;
