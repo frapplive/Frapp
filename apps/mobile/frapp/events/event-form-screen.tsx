@@ -10,7 +10,6 @@ import {
 import {
   checkEventForm,
   EVENT_FORM_LABELS,
-  EVENT_FORM_WORDS,
   eventFormCardFor,
   eventFormDraftFrom,
   eventFormDraftOf,

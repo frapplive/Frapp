@@ -7,10 +7,8 @@ import {
   checkTaskForm,
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
-  TASK_FORM_WORDS,
   taskFormDraftFrom,
   taskFormDraftOf,
-  taskFormEdit,
   taskFormSave,
   taskFormUnmet,
   taskFormSeriesLine,
@@ -40,7 +38,6 @@ import {
   TASK_SERIES_SCOPE_COPY,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
-  taskSaveScope,
   taskSeriesBody,
   type TaskProofKind,
 } from "@repo/validation";
