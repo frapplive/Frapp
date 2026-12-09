@@ -24,7 +24,7 @@ import { Popover } from "../ui/popover";
 import { toast } from "../ui/toast";
 import { todaysPage } from "./resource-paths";
 
-const STATE_TONE: Record<DriveSyncState, string> = {
+const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
   current: "fr:text-ok",
   copying: "fr:text-warn",
   lost: "fr:text-bad",
@@ -68,7 +68,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
           size="small"
           label={DRIVE_STATUS_WORDS.states[state]}
           data-state={state}
-          className={STATE_TONE[state]}
+          className={STATE_TONE_CLASSES[state]}
         >
           <Triangle aria-hidden="true" />
         </IconButton>
@@ -76,7 +76,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     >
       <div className="fr:flex fr:flex-col fr:gap-3">
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <p className={cn("fr:m-0 fr:text-label fr:font-semibold", STATE_TONE[state])}>
+          <p className={cn("fr:m-0 fr:text-label fr:font-semibold", STATE_TONE_CLASSES[state])}>
             {DRIVE_STATUS_WORDS.states[state]}
           </p>
           <p className="fr:m-0 fr:text-label">{connection.folder_name}</p>
