@@ -23,6 +23,7 @@ import {
   can,
   compareRolesByRank,
   heldRoles,
+  isActiveRole,
   isBaseRole,
   needsBaseRole,
   PHONE_REACH_FILTER_OPTIONS,
@@ -47,6 +48,7 @@ import {
   groupByOffice,
   groupByPledgeClass,
   offeredSort,
+  searchWords,
   sortStanding,
   DIRECTORY_WORDS,
   type ClassSection,
@@ -59,6 +61,13 @@ import { memberLabel } from "./display-names";
 import { usesFraternalOrder } from "./fraternal-order";
 import { filtersOn, type FilterRow } from "./filter-rows";
 import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
+import {
+  assignsRole,
+  callerReach,
+  memberStanding,
+  normalizeTieredRoles,
+  normalizeTiers,
+} from "./role-tiers";
 import { useMemberPhoneReach } from "./member-phone-reach";
 import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
@@ -134,6 +143,17 @@ export function useDirectory(input: {
   const canInvite = can("members:invite", permissions);
   const canGiveRole = can("roles:manage", permissions);
   const invitedRead = useInvitedList({ enabled: canInvite });
+  // Invited only for someone who can invite: anyone else asking for it
+  // (a shared link, or a permission taken away while it is open) gets
+  // Actives, with Actives' sorts and filters.
+  // A council has no alumni (no Alumni role), so its Directory is the one
+  // list of members, as today's is (#5933).
+  const council = chapter.data?.kind === "council";
+  const list: DirectoryList =
+    (input.list === "invited" && !canInvite) ||
+    (input.list === "alumni" && council)
+      ? "actives"
+      : input.list;
   const { reach } = useMemberPhoneReach();
   const seesPhoneReach = reach?.scope === "chapter";
 
@@ -168,15 +188,15 @@ export function useDirectory(input: {
   const sortOptions: DirectorySortOption[] = useMemo(
     () =>
       directorySorts({
-        list: input.list,
+        list,
         classWord: keepsClasses ? classWord : null,
         points: input.pointsOn,
         service: input.serviceOn,
       }),
-    [input.list, keepsClasses, classWord, input.pointsOn, input.serviceOn],
+    [list, keepsClasses, classWord, input.pointsOn, input.serviceOn],
   );
   const sort: DirectorySort = offeredSort(input.sort, sortOptions);
-  const metric = input.list === "actives" ? sortStanding(sort) : null;
+  const metric = list === "actives" ? sortStanding(sort) : null;
   const standings = useStandings(metric, window);
 
   // A line waits for the roles and the tiers (note 275); a failed tier read
@@ -187,6 +207,12 @@ export function useDirectory(input: {
   const rankableRoles = useMemo(
     () => roles.filter((role) => !role.everyone),
     [roles],
+  );
+  // A title never names the Actives base role, which every active holds
+  // (R8Dir), as a row's line doesn't (`directoryRowLine`).
+  const titleRoles = useMemo(
+    () => rankableRoles.filter((role) => !isActiveRole(role)),
+    [rankableRoles],
   );
 
   const rowOf = (member: MemberProfile): DirectoryRow => {
@@ -224,7 +250,7 @@ export function useDirectory(input: {
   // The filters: the board's five rows in its order and words (R15Directory),
   // with Major and Groups left off (groups are removed) and Sort in its own
   // pill. A standing's period stays in the panel, uncounted.
-  const listed = input.list === "alumni" ? alumni : actives;
+  const listed = list === "alumni" ? alumni : actives;
   const yearOptions = useMemo(
     () =>
       [
@@ -245,16 +271,14 @@ export function useDirectory(input: {
         : []),
       ...roles
         .filter((role) => !role.everyone)
-        .filter(
-          (role) => input.list === "alumni" || role.system_key !== "ALUMNI",
-        )
+        .filter((role) => list === "alumni" || role.system_key !== "ALUMNI")
         .map((role) => ({
           value: role.id,
           label: role.name,
           color: role.color,
         })),
     ],
-    [roles, canGiveRole, input.list],
+    [roles, canGiveRole, list],
   );
   const live = {
     roleId: roleOptions.some((o) => o.value === picks.roleId)
@@ -310,7 +334,7 @@ export function useDirectory(input: {
       : null,
   });
   const filters: FilterRow[] =
-    input.list === "invited"
+    list === "invited"
       ? []
       : FILTER_ORDER.flatMap((key) => {
           const row = built.find((r) => r.key === key);
@@ -360,8 +384,8 @@ export function useDirectory(input: {
       : byName,
   );
 
-  const offices: OfficeSection<MemberProfile>[] =
-    sort === "office" && input.list === "actives"
+  const grouped: OfficeSection<MemberProfile>[] =
+    sort === "office" && list === "actives"
       ? groupByOffice({
           members: filtered,
           roles,
@@ -369,14 +393,25 @@ export function useDirectory(input: {
           positions,
         })
       : [];
+  // Under a filter an office whose holder is filtered out isn't empty, so
+  // it is left out rather than read "Nobody yet".
+  const offices =
+    filterCount > 0
+      ? grouped
+          .map((section) => ({
+            ...section,
+            rows: section.rows.filter((row) => row.holders.length > 0),
+          }))
+          .filter((section) => section.rows.length > 0)
+      : grouped;
   const classSections: ClassSection<MemberProfile>[] =
-    input.list === "actives" && sort === "order:asc"
+    list === "actives" && sort === "order:asc"
       ? groupByPledgeClass({
           members: filtered,
           classes,
           noneTitle: DIRECTORY_WORDS.noPledgeClass(classWord),
         })
-      : input.list === "alumni" && sort === "year"
+      : list === "alumni" && sort === "year"
         ? groupByClassYear(filtered)
         : [];
 
@@ -388,24 +423,81 @@ export function useDirectory(input: {
     alumni: searched.filter((m) => m.is_alumni === true).sort(byName),
   };
 
+  // The rank rules the API holds giving to (#4071, #5903), from the one copy
+  // `role-tiers` reads for today's role editor: a control that would always
+  // be refused isn't offered. The API stays the authority.
+  const tieredRoles = useMemo(
+    () => normalizeTieredRoles(rolesRead.data),
+    [rolesRead.data],
+  );
+  const tierRows = useMemo(
+    () => normalizeTiers(tiersRead.data),
+    [tiersRead.data],
+  );
+  const myRoleIds = useMemo(() => {
+    if (!viewerId || !membersRead.data) return null;
+    const me = membersRead.data.find((m) => m.user_id === viewerId);
+    return me ? [...(me.role_ids ?? [])] : null;
+  }, [membersRead.data, viewerId]);
+  const rankReach = useMemo(
+    () =>
+      callerReach(
+        myRoleIds,
+        permissions ?? null,
+        tieredRoles,
+        tierRows,
+        viewerId,
+      ),
+    [myRoleIds, permissions, tieredRoles, tierRows, viewerId],
+  );
+
   // The roles an officer may give: never a locked one (the President's
   // wildcard moves only through Transfer presidency), never the Everyone
   // role, never one carrying a permission the viewer lacks (#5730), as
-  // today's bulk assign offers them.
+  // today's bulk assign offers them, and never one ranked out of their reach.
+  // An officer outside the tiers reaches no other member, so gives nothing.
   const givableRoles: ChapterRole[] = useMemo(() => {
     if (!canGiveRole) return [];
+    if (
+      rankReach.known &&
+      !rankReach.wildcard &&
+      !Number.isFinite(rankReach.rank)
+    ) {
+      return [];
+    }
     const caller = permissions && {
       wildcard: permissions.includes("*"),
       held: new Set(permissions),
     };
-    return roles.filter(
-      (role) =>
-        !role.everyone &&
-        !role.locked &&
-        (!caller ||
-          permissionsNotGivable(caller, role.permissions, roles).length === 0),
-    );
-  }, [roles, permissions, canGiveRole]);
+    const tieredById = new Map(tieredRoles.map((role) => [role.id, role]));
+    return roles.filter((role) => {
+      if (role.everyone || role.locked) return false;
+      if (
+        caller &&
+        permissionsNotGivable(caller, role.permissions, roles).length > 0
+      ) {
+        return false;
+      }
+      const tiered = tieredById.get(role.id);
+      return (
+        !rankReach.known || !tiered || assignsRole(rankReach, tiered, tierRows)
+      );
+    });
+  }, [roles, permissions, canGiveRole, rankReach, tieredRoles, tierRows]);
+
+  /** The roles the viewer may give this one member: on a member ranked above them, only roles below their own (#5903). */
+  const givableRolesFor = (member: {
+    userId: string;
+    roleIds: readonly string[];
+  }): ChapterRole[] => {
+    if (!rankReach.known) return givableRoles;
+    const standing = memberStanding(rankReach, member, tieredRoles, tierRows);
+    const tieredById = new Map(tieredRoles.map((role) => [role.id, role]));
+    return givableRoles.filter((role) => {
+      const tiered = tieredById.get(role.id);
+      return !tiered || assignsRole(rankReach, tiered, tierRows, standing);
+    });
+  };
 
   const invited = invitedRead.data;
   return {
@@ -416,6 +508,8 @@ export function useDirectory(input: {
         : ("loading" as const),
     error: membersRead.error,
     retry: () => void membersRead.refetch(),
+    /** The list shown: the one asked for, or Actives for Invited without members:invite. */
+    list,
     /** The member list's read, for a check that an addressed member is gone. */
     read: membersRead,
     chapterName: chapter.data?.name ?? null,
@@ -428,13 +522,15 @@ export function useDirectory(input: {
       invited: invited?.waiting.length ?? 0,
     },
     can: { invite: canInvite, giveRole: canGiveRole, seesPhoneReach },
+    /** A council: one list of members, no Alumni (#5933). */
+    council,
     modules: { points: input.pointsOn, service: input.serviceOn },
     /** A member's phone reach, for an officer who sees the chapter's. */
     reachOf: (userId: string) =>
       seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
     /** A member's title, their highest-ranked office, once the roles and tiers are read. */
     titleOf: (roleIds: readonly string[]): string | null =>
-      lineReady ? topRoleTitle(rankableRoles, roleIds, positions) : null,
+      lineReady ? topRoleTitle(titleRoles, roleIds, positions) : null,
     /** The roles a member holds, highest first, the Everyone role left out. */
     heldRolesOf: (roleIds: readonly string[]): ChapterRole[] =>
       heldRoles(rankableRoles, [...roleIds]).sort((a, b) =>
@@ -447,6 +543,7 @@ export function useDirectory(input: {
     },
     roles,
     givableRoles,
+    givableRolesFor,
     sort,
     sortOptions,
     standing: metric
@@ -486,10 +583,7 @@ export function useDirectory(input: {
       setQuery,
       on: typed.length > 0,
       /** The typed words, lower-cased, to light in a name. */
-      words: typed
-        .toLowerCase()
-        .split(/\s+/)
-        .filter((word) => word.length > 0),
+      words: searchWords(typed),
       loading: typed.length > 0 && (deferred !== typed || searchRead.isPending),
       isError: searchRead.isError && searchRead.data === undefined,
       retry: () => void searchRead.refetch(),

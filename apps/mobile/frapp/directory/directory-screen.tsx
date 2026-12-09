@@ -73,9 +73,9 @@ export function DirectoryScreen() {
     pointsOn: ready && modules.isEnabled("points"),
     serviceOn: ready && modules.isEnabled("hours"),
   });
-  // Invited only for someone who can invite.
-  const list: DirectoryList =
-    asked === "invited" && !dir.can.invite ? "actives" : asked;
+  // Invited only for someone who can invite: the hook answers Actives
+  // otherwise, with Actives' sorts and filters.
+  const { list } = dir;
   const [inviting, setInviting] = useState(false);
   const mode = useGiveRoleMode(dir);
   const openMember = (userId: string) => nav(memberPath(userId));
@@ -86,8 +86,20 @@ export function DirectoryScreen() {
   };
 
   const views: { value: DirectoryList; label: string; count: number }[] = [
-    { value: "actives", label: WORDS.actives, count: dir.counts.actives },
-    { value: "alumni", label: WORDS.alumni, count: dir.counts.alumni },
+    {
+      value: "actives",
+      label: dir.council ? WORDS.members : WORDS.actives,
+      count: dir.counts.actives,
+    },
+    ...(dir.council
+      ? []
+      : [
+          {
+            value: "alumni" as const,
+            label: WORDS.alumni,
+            count: dir.counts.alumni,
+          },
+        ]),
     ...(dir.can.invite
       ? [
           {
@@ -129,7 +141,8 @@ export function DirectoryScreen() {
           onLead={mode.on ? mode.leave : undefined}
           title={mode.on ? WORDS.giveRoleToSeveral : WORDS.title}
           views={
-            mode.on ? undefined : (
+            // A council that can't invite has the one list: no switch.
+            mode.on || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={WORDS.lists}
                 views={views}
@@ -513,7 +526,10 @@ function SearchResults({
           {WORDS.nobodyNamed(search.query.trim())}
         </Text>
         <Text style={styles.count}>
-          {WORDS.lookedThrough(dir.counts.actives, dir.counts.alumni)}
+          {WORDS.lookedThrough(
+            dir.counts.actives,
+            dir.council ? null : dir.counts.alumni,
+          )}
         </Text>
         {onInvite ? (
           <Button
@@ -530,7 +546,10 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <View>
-          <SectionHeader title={WORDS.actives} count={search.actives.length} />
+          <SectionHeader
+            title={dir.council ? WORDS.members : WORDS.actives}
+            count={search.actives.length}
+          />
           <MemberRows
             rows={search.actives}
             onOpen={onOpen}

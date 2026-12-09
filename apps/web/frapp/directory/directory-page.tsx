@@ -8,6 +8,7 @@ import {
   drawsRank,
   rankSpoken,
   tieWords,
+  sortAddressValue,
   useDirectory,
   useMemberDisplayNames,
   type Directory,
@@ -93,15 +94,14 @@ export function DirectoryPage() {
   const asked: DirectoryList =
     tab === "alumni" ? "alumni" : tab === "invited" ? "invited" : "actives";
   const dir = useDirectory({
-    // Invited only for someone who can invite: anyone else's link to it
-    // opens Actives.
+    // Invited only for someone who can invite: the hook opens anyone else's
+    // link to it on Actives, with Actives' sorts and filters.
     list: asked,
     sort: params.get(P.sort),
     pointsOn: ready && modules.isEnabled("points"),
     serviceOn: ready && modules.isEnabled("hours"),
   });
-  const list: DirectoryList =
-    asked === "invited" && !dir.can.invite ? "actives" : asked;
+  const { list } = dir;
   const [inviting, setInviting] = useState(false);
   const mode = useGiveRoleMode(dir);
 
@@ -122,15 +122,29 @@ export function DirectoryPage() {
     });
   };
   const setSort = (next: string) =>
-    replaceAddress({ [P.sort]: next === "name:asc" ? null : next });
+    replaceAddress({
+      [P.sort]: next === "name:asc" ? null : sortAddressValue(next),
+    });
 
   const gone = useGoneAfterRecheck(openId, dir.read, (rows, id) =>
     rows.some((member) => member.user_id === id),
   );
 
   const views: { value: DirectoryList; label: string; count: number }[] = [
-    { value: "actives", label: WORDS.actives, count: dir.counts.actives },
-    { value: "alumni", label: WORDS.alumni, count: dir.counts.alumni },
+    {
+      value: "actives",
+      label: dir.council ? WORDS.members : WORDS.actives,
+      count: dir.counts.actives,
+    },
+    ...(dir.council
+      ? []
+      : [
+          {
+            value: "alumni" as const,
+            label: WORDS.alumni,
+            count: dir.counts.alumni,
+          },
+        ]),
     ...(dir.can.invite
       ? [
           {
@@ -181,12 +195,15 @@ export function DirectoryPage() {
           <PaneHeader
             title={WORDS.title}
             views={
-              <ViewSwitch
-                label={WORDS.lists}
-                views={views}
-                value={list}
-                onChange={setList}
-              />
+              // A council that can't invite has the one list: no switch.
+              views.length > 1 ? (
+                <ViewSwitch
+                  label={WORDS.lists}
+                  views={views}
+                  value={list}
+                  onChange={setList}
+                />
+              ) : undefined
             }
             action={
               dir.can.invite ? (
@@ -429,7 +446,10 @@ function SearchResults({
           {WORDS.nobodyNamed(search.query.trim())}
         </span>
         <span className="fr:block">
-          {WORDS.lookedThrough(dir.counts.actives, dir.counts.alumni)}
+          {WORDS.lookedThrough(
+            dir.counts.actives,
+            dir.council ? null : dir.counts.alumni,
+          )}
         </span>
       </EmptyLine>
     );
@@ -438,7 +458,10 @@ function SearchResults({
     <>
       {search.actives.length > 0 ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
-          <SectionHeader title={WORDS.actives} count={search.actives.length} />
+          <SectionHeader
+            title={dir.council ? WORDS.members : WORDS.actives}
+            count={search.actives.length}
+          />
           <MemberRows
             rows={search.actives}
             openId={openId}

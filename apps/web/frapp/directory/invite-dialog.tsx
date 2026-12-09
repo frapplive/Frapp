@@ -65,7 +65,8 @@ export function InviteDialog({
     const parts = splitAddresses(text);
     if (parts.length === 0) return;
     setEmails((current) =>
-      dedupeEmails([...current, ...parts]).slice(0, MAX_INVITE_EMAILS),
+      // Kept whole, never cut: past the cap Send waits and says so.
+      dedupeEmails([...current, ...parts]),
     );
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -93,7 +94,12 @@ export function InviteDialog({
         ? WORDS.notAnAddress
         : bad.length > 1
           ? WORDS.notAddresses(bad.length)
-          : null;
+          : all.length > MAX_INVITE_EMAILS
+            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
+            : null;
+  // What Send waits for that is worth saying out loud: an unfinished
+  // address, or more than the cap.
+  const loud = bad.length > 0 || all.length > MAX_INVITE_EMAILS;
   const roleLabel = picked ? links.label(picked) : "";
 
   const close = (next: boolean) => {
@@ -183,11 +189,11 @@ export function InviteDialog({
           <span
             className={cn(
               "fr:min-w-0 fr:flex-1 fr:truncate fr:text-meta",
-              bad.length > 0 ? "fr:text-bad" : "fr:text-text-muted",
+              loud ? "fr:text-bad" : "fr:text-text-muted",
             )}
-            role={bad.length > 0 ? "alert" : undefined}
+            role={loud ? "alert" : undefined}
           >
-            {bad.length > 0 ? unmet : ""}
+            {loud ? unmet : ""}
           </span>
           <Picker
             label={WORDS.asRole(roleLabel)}

@@ -91,6 +91,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     modules: { points: true, service: false },
     roles,
     givableRoles: [],
+    givableRolesFor: () => [],
     invited: { status: "ready", waiting: [], recent: [] },
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
@@ -278,8 +279,34 @@ describe("MemberPane", () => {
     await userEvent.type(year, "2028");
     await userEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     expect(state.correct).toHaveBeenCalledWith(
-      { id: "m-cole", display_name: "Cole Hartman", graduation_year: 2028 },
+      // Only what changed goes (`correctionPatch`).
+      { id: "m-cole", graduation_year: 2028 },
       expect.anything(),
+    );
+  });
+
+  it("starts Edit name and year again from what is saved after a Cancel", async () => {
+    state.member = { ...COLE, viewer_can_edit_profile: true };
+    open();
+    const openEdit = async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Cole Hartman" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Edit name and year" }),
+      );
+      return screen.getByRole("dialog", { name: "Edit name and year" });
+    };
+    let dialog = await openEdit();
+    const name = within(dialog).getByRole("textbox", { name: "Name" });
+    await userEvent.clear(name);
+    await userEvent.type(name, "Jon");
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Cancel" }),
+    );
+    dialog = await openEdit();
+    expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveValue(
+      "Cole Hartman",
     );
   });
 

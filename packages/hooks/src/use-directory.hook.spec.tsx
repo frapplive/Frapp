@@ -165,7 +165,12 @@ function setUp({
   });
 }
 
-const base = { list: "actives" as const, sort: null, pointsOn: true, serviceOn: false };
+const base = {
+  list: "actives" as const,
+  sort: null,
+  pointsOn: true,
+  serviceOn: false,
+};
 
 describe("useDirectory", () => {
   beforeEach(() => {
@@ -175,7 +180,11 @@ describe("useDirectory", () => {
 
   test("splits actives from alumni on the server's flag and counts each", () => {
     const { result } = renderHook(() => useDirectory(base));
-    expect(result.current.counts).toEqual({ actives: 3, alumni: 1, invited: 2 });
+    expect(result.current.counts).toEqual({
+      actives: 3,
+      alumni: 1,
+      invited: 2,
+    });
     expect(result.current.rows.map((row) => row.name)).toEqual([
       "Aaron Blake",
       "Cole Hartman",
@@ -185,7 +194,9 @@ describe("useDirectory", () => {
 
   test("a row's line is the office then the class, and waits for the tiers", () => {
     const { result, rerender } = renderHook(() => useDirectory(base));
-    const elias = result.current.rows.find((row) => row.name === "Elias Brandt")!;
+    const elias = result.current.rows.find(
+      (row) => row.name === "Elias Brandt",
+    )!;
     expect(elias.line).toBe("President · Fall 2024");
     expect(elias.lineReady).toBe(true);
 
@@ -196,24 +207,117 @@ describe("useDirectory", () => {
 
   test("marks a member still setting up as pending", () => {
     const { result } = renderHook(() => useDirectory(base));
-    expect(result.current.rows.find((r) => r.name === "Aaron Blake")!.pending).toBe(
-      true,
-    );
+    expect(
+      result.current.rows.find((r) => r.name === "Aaron Blake")!.pending,
+    ).toBe(true);
   });
 
   test("tells an officer who can give roles which members have no base role yet", () => {
     setUp({ permissions: ["roles:manage", "members:invite"] });
     const { result } = renderHook(() => useDirectory(base));
-    expect(result.current.rows.find((r) => r.name === "Aaron Blake")!.line).toBe(
-      DIRECTORY_WORDS.noBaseRoleYet,
-    );
+    expect(
+      result.current.rows.find((r) => r.name === "Aaron Blake")!.line,
+    ).toBe(DIRECTORY_WORDS.noBaseRoleYet);
     expect(result.current.can).toMatchObject({ invite: true, giveRole: true });
-    // Never the President's role, never the Everyone role.
+    // Never the President's role, never the Everyone role, and never one
+    // at the viewer's own rank (Recruitment Chair, which they hold) without
+    // roles:assign_own_level, which the API would refuse.
     expect(result.current.givableRoles.map((r) => r.id)).toEqual([
       "actives",
       "alumni",
-      "rec",
     ]);
+  });
+
+  test("offers a role at the viewer's own rank with roles:assign_own_level", () => {
+    setUp({
+      permissions: ["roles:manage", "roles:assign_own_level", "members:invite"],
+    });
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.givableRoles.map((r) => r.id)).toContain("rec");
+    // On the President, ranked above them, only roles below their own.
+    expect(
+      result.current
+        .givableRolesFor({ userId: "u1", roleIds: ["everyone", "pres"] })
+        .map((r) => r.id),
+    ).toEqual(["actives", "alumni"]);
+  });
+
+  test("an officer outside the tiers gives no role", () => {
+    setUp({ permissions: ["roles:manage"] });
+    vi.mocked(useViewerUserId).mockReturnValue("u3");
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.givableRoles).toEqual([]);
+  });
+
+  test("a title never names the Actives base role", () => {
+    const { result } = renderHook(() => useDirectory(base));
+    expect(result.current.titleOf(["everyone", "actives"])).toBeNull();
+    expect(result.current.titleOf(["everyone", "actives", "rec"])).toBe(
+      "Recruitment Chair",
+    );
+  });
+
+  test("Invited asked for by someone who can't invite is Actives, with its sorts and filters", () => {
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, list: "invited" }),
+    );
+    expect(result.current.list).toBe("actives");
+    expect(result.current.sortOptions.length).toBeGreaterThan(1);
+    expect(result.current.filters.length).toBeGreaterThan(0);
+    expect(result.current.rows).toHaveLength(3);
+  });
+
+  test("a council has one list of members and no Alumni", () => {
+    vi.mocked(useCurrentChapter).mockReturnValue(
+      read({ name: "Northfield IFC", kind: "council" }),
+    );
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, list: "alumni" }),
+    );
+    expect(result.current.council).toBe(true);
+    expect(result.current.list).toBe("actives");
+  });
+
+  test("reads today's short sort address values", () => {
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, sort: "points" }),
+    );
+    expect(result.current.sort).toBe("points:desc");
+  });
+
+  test("a Most sort lists the highest first, and the unplaced after, by name", () => {
+    const totals: Record<string, number> = { u1: 5, u2: 10, u3: 0 };
+    vi.mocked(useStandings).mockReturnValue({
+      windowOptions: [],
+      window: "semester",
+      totalOf: (id: string) => totals[id] ?? 0,
+      rankOf: () => null,
+      tiedOf: () => 0,
+      figure: (total: number) => `${total} points`,
+      isLoading: false,
+      isError: false,
+      refetch: vi.fn(),
+    });
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, sort: "points:desc" }),
+    );
+    expect(result.current.rows.map((r) => r.name)).toEqual([
+      "Cole Hartman",
+      "Elias Brandt",
+      "Aaron Blake",
+    ]);
+  });
+
+  test("under a filter, an office whose holder is filtered out is left out", () => {
+    const { result } = renderHook(() =>
+      useDirectory({ ...base, sort: "office" }),
+    );
+    act(() => result.current.showRole("rec"));
+    expect(
+      result.current.offices.map((s) =>
+        s.rows.map((r) => [r.role.name, r.holders.map((h) => h.name)]),
+      ),
+    ).toEqual([[["Recruitment Chair", ["Cole Hartman"]]]]);
   });
 
   test("lists the filters in the board's order and words, without Major or Sort", () => {
@@ -287,13 +391,14 @@ describe("useDirectory", () => {
   });
 
   test("a typed search looks through actives and alumni in two lists", () => {
-    vi.mocked(useMemberSearch).mockReturnValue(
-      read([MEMBERS[1], MEMBERS[3]]),
-    );
+    vi.mocked(useMemberSearch).mockReturnValue(read([MEMBERS[1], MEMBERS[3]]));
     const { result } = renderHook(() => useDirectory(base));
     act(() => result.current.search.setQuery("Co Ja"));
     expect(result.current.search.on).toBe(true);
     expect(result.current.search.words).toEqual(["co", "ja"]);
+    // Each word once, longest first, so "john" lights before "jo" does.
+    act(() => result.current.search.setQuery("jo John jo"));
+    expect(result.current.search.words).toEqual(["john", "jo"]);
     expect(result.current.search.actives.map((r) => r.name)).toEqual([
       "Cole Hartman",
     ]);

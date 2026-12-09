@@ -17,6 +17,7 @@ import {
   useStandings,
   type Directory,
   type MemberFact,
+  memberCorrection,
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -106,6 +107,11 @@ export function MemberScreen({ userId }: { userId: string }) {
   }
 
   const member = { ...row?.member, ...profile } as NonNullable<typeof profile>;
+  // The roles the viewer may give this member, by the rank rules too.
+  const givable = dir.givableRolesFor({
+    userId,
+    roleIds: member.role_ids ?? [],
+  });
   const more: MenuEntry[] = [
     ...(profile?.viewer_can_edit_profile
       ? [
@@ -116,7 +122,7 @@ export function MemberScreen({ userId }: { userId: string }) {
           },
         ]
       : []),
-    ...(dir.can.giveRole && dir.givableRoles.length > 0
+    ...(dir.can.giveRole && givable.length > 0
       ? [
           {
             label: WORDS.giveRole,
@@ -150,7 +156,7 @@ export function MemberScreen({ userId }: { userId: string }) {
         member={member}
         name={name}
         dir={dir}
-        onAddRole={() => setAsking("role")}
+        onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
       />
       {profile ? (
         <>
@@ -167,6 +173,7 @@ export function MemberScreen({ userId }: { userId: string }) {
             memberId={profile.id}
             name={name}
             dir={dir}
+            givable={givable}
             held={profile.role_ids}
           />
           <RemoveDialog
@@ -196,7 +203,8 @@ function MemberBody({
   member: Member;
   name: string;
   dir: Directory;
-  onAddRole: () => void;
+  /** Absent when the viewer may give this member no role. */
+  onAddRole?: () => void;
 }) {
   const router = useRouter();
   const faces = useMemberDisplayNames();
@@ -354,7 +362,9 @@ function MemberBody({
         <Section title={WORDS.roles}>
           <View style={styles.chips}>
             <Chip label={WORDS.noBaseRoleYet} />
-            <Chip label={WORDS.addRole} tone="on" onPress={onAddRole} />
+            {onAddRole ? (
+              <Chip label={WORDS.addRole} tone="on" onPress={onAddRole} />
+            ) : null}
           </View>
         </Section>
       ) : null}
@@ -504,22 +514,20 @@ function EditNameDialog({
     }
   }
   const save = useCorrectMemberProfile();
-  const trimmed = draftName.trim();
-  const yearText = draftYear.trim();
-  const yearValue = yearText === "" ? null : Number(yearText);
-  const yearBad =
-    yearValue !== null &&
-    (!Number.isInteger(yearValue) || yearValue < 1900 || yearValue > 2200);
-  const unmet = !trimmed
-    ? WORDS.nameNeeded
-    : yearBad
-      ? WORDS.yearInvalid
-      : null;
+  const check = memberCorrection(
+    { name, year },
+    { name: draftName, year: draftYear },
+  );
   const submit = () => {
     setTried(true);
-    if (unmet) return;
+    if (!check.patch) return;
+    // Only what changed is sent (`correctionPatch`); nothing changed closes.
+    if (Object.keys(check.patch).length === 0) {
+      onClose();
+      return;
+    }
     save.mutate(
-      { id: memberId, display_name: trimmed, graduation_year: yearValue },
+      { id: memberId, ...check.patch },
       {
         onSuccess: () => {
           toast({ line: WORDS.saved });
@@ -554,20 +562,14 @@ function EditNameDialog({
       }
     >
       <View style={styles.fields}>
-        <Field
-          label={WORDS.nameLabel}
-          error={tried && !trimmed ? WORDS.nameNeeded : null}
-        >
+        <Field label={WORDS.nameLabel} error={tried ? check.nameError : null}>
           <TextField
             size="base"
             value={draftName}
             onChangeText={setDraftName}
           />
         </Field>
-        <Field
-          label={WORDS.yearLabel}
-          error={tried && yearBad ? WORDS.yearInvalid : null}
-        >
+        <Field label={WORDS.yearLabel} error={tried ? check.yearError : null}>
           <TextField
             size="base"
             value={draftYear}
@@ -587,6 +589,7 @@ function GiveRoleSheet({
   memberId,
   name,
   dir,
+  givable,
   held,
 }: {
   open: boolean;
@@ -594,11 +597,12 @@ function GiveRoleSheet({
   memberId: string;
   name: string;
   dir: Directory;
+  givable: Directory["givableRoles"];
   held: readonly string[];
 }) {
   const give = useGiveRole();
   const holds = new Set(held);
-  const options = dir.givableRoles
+  const options = givable
     .filter((role) => !holds.has(role.id))
     .map((role) => ({ value: role.id, label: role.name }));
   return (

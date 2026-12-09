@@ -70,7 +70,8 @@ export function InviteSheet({
     const parts = splitAddresses(words);
     if (parts.length === 0) return;
     setEmails((current) =>
-      dedupeEmails([...current, ...parts]).slice(0, MAX_INVITE_EMAILS),
+      // Kept whole, never cut: past the cap Send waits and says so.
+      dedupeEmails([...current, ...parts]),
     );
   };
   const onType = (next: string) => {
@@ -95,7 +96,12 @@ export function InviteSheet({
         ? WORDS.notAnAddress
         : bad.length > 1
           ? WORDS.notAddresses(bad.length)
-          : null;
+          : all.length > MAX_INVITE_EMAILS
+            ? WORDS.tooManyAddresses(MAX_INVITE_EMAILS)
+            : null;
+  // What Send waits for that is worth saying out loud: an unfinished
+  // address, or more than the cap.
+  const loud = bad.length > 0 || all.length > MAX_INVITE_EMAILS;
   const roleLabel = picked ? links.label(picked) : "";
 
   const close = () => {
@@ -201,7 +207,7 @@ export function InviteSheet({
             autoCorrect={false}
             submitBehavior="submit"
           />
-          {bad.length > 0 ? (
+          {loud ? (
             <Text style={styles.bad} accessibilityRole="alert">
               {unmet}
             </Text>

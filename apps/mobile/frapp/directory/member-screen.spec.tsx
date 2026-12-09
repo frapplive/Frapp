@@ -98,6 +98,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     modules: { points: true, service: true },
     roles: ROLES,
     givableRoles: ROLES,
+    givableRolesFor: () => ROLES,
     reachOf: () => undefined,
     titleOf: () => "Recruitment Chair",
     heldRolesOf: () => ROLES,

@@ -12,9 +12,12 @@
 import { formatPhone, formatWeekdayDay } from "@repo/formatting";
 import {
   compareRolesByRank,
+  correctionDraft,
+  correctionPatch,
   heldRoles,
   isBaseRole,
   isEveryoneRole,
+  type ProfileCorrectionPatch,
   type RankableRole,
   type TierPositions,
 } from "@repo/validation";
@@ -30,7 +33,8 @@ export type DirectoryList = "actives" | "alumni" | "invited";
 
 /**
  * The new tree's sorts (R8Dir, R8Phones' sheet): one picker that sorts and
- * groups. The values are today's `sort` address values where one exists, so
+ * groups. The values are today's `sort` address values where one exists (its short
+ * `points` and `service` read through `offeredSort`'s aliases), so
  * a link from today's Directory keeps its order. Z to A and Fewest points are
  * left out on purpose (MANIFEST § Round 8, "Left out on purpose").
  */
@@ -83,15 +87,71 @@ export function directorySorts(input: {
   ];
 }
 
+/**
+ * Today's short `sort` address values, which the app's own links still write
+ * (`POINTS_STANDINGS_HREF` is `/members?sort=points`), read as the sorts they
+ * name, as today's Directory reads them (`SORT_FROM_PARAM`).
+ */
+const SORT_ALIASES: Readonly<Record<string, string>> = {
+  points: "points:desc",
+  service: "service:desc",
+};
+
 /** `value` when the list offers it, else the list's default (name). */
 export function offeredSort(
   value: string | null | undefined,
   options: readonly DirectorySortOption[],
 ): DirectorySort {
+  const asked = value ? (SORT_ALIASES[value] ?? value) : value;
   return (
-    options.find((option) => option.value === value)?.value ??
+    options.find((option) => option.value === asked)?.value ??
     DIRECTORY_DEFAULT_LIST_SORT
   );
+}
+
+/**
+ * The typed words to light in a name: lower-cased, each once, longest first,
+ * since where two words match at one place the first in the list wins (as
+ * search's `matchWords` orders them).
+ */
+export function searchWords(typed: string): string[] {
+  return [...new Set(typed.toLowerCase().split(/\s+/))]
+    .filter((word) => word.length > 0)
+    .sort((a, b) => b.length - a.length);
+}
+
+/** The sort as the address writes it: today's short value where it has one. */
+export function sortAddressValue(sort: string): string {
+  return (
+    Object.entries(SORT_ALIASES).find(([, full]) => full === sort)?.[0] ?? sort
+  );
+}
+
+/**
+ * An officer's Edit name and year, checked by the one copy of the rules
+ * (`@repo/validation` `correctionPatch`, which today's editor uses too): the
+ * field that can't be sent with its words, or the body holding only what
+ * changed (empty when nothing did).
+ */
+export function memberCorrection(
+  saved: { name: string; year: number | null },
+  draft: { name: string; year: string },
+): {
+  nameError: string | null;
+  yearError: string | null;
+  patch: ProfileCorrectionPatch | null;
+} {
+  const result = correctionPatch(
+    correctionDraft({ displayName: saved.name, graduationYear: saved.year }),
+    { name: draft.name, graduationYear: draft.year },
+  );
+  if (result.ok)
+    return { nameError: null, yearError: null, patch: result.patch };
+  return {
+    nameError: result.field === "name" ? result.message : null,
+    yearError: result.field === "graduationYear" ? result.message : null,
+    patch: null,
+  };
 }
 
 /** The standing a sort ranks by, or `null` for one that doesn't. */
@@ -553,6 +613,8 @@ export const DIRECTORY_WORDS = {
   title: "Directory",
   lists: "Lists",
   actives: "Actives",
+  /** A council's one list, which has no actives or alumni (#5933). */
+  members: "Members",
   alumni: "Alumni",
   invited: "Invited",
   searchActives: (count: number) => `Search ${count} actives`,
@@ -562,8 +624,11 @@ export const DIRECTORY_WORDS = {
   loading: "Loading the directory",
   /** R15Directory: what a search that found nobody looked through. */
   nobodyNamed: (query: string) => `Nobody named ${query}`,
-  lookedThrough: (actives: number, alumni: number) =>
-    `Looked through ${actives} actives and ${alumni} alumni`,
+  /** `alumni` is `null` for a council, which has one list of members. */
+  lookedThrough: (actives: number, alumni: number | null) =>
+    alumni === null
+      ? `Looked through ${actives} members`
+      : `Looked through ${actives} actives and ${alumni} alumni`,
   inviteSomeone: "Invite someone",
   invite: "Invite",
   noActives: "No actives yet.",
@@ -647,14 +712,14 @@ export const DIRECTORY_WORDS = {
   save: "Save",
   saved: "Saved",
   saveFailed: "Couldn't save the changes",
-  nameNeeded: "Add a name first",
-  yearInvalid: "Enter a year like 2027",
   // Officer tools.
   inviteTo: (chapter: string) => `Invite to ${chapter}`,
   inviteAddresses: "Email addresses",
   inviteAddressesHint: "Type or paste addresses",
   notAnAddress: "One address is not finished",
   notAddresses: (count: number) => `${count} addresses are not finished`,
+  tooManyAddresses: (max: number) =>
+    `Up to ${max} addresses at a time. Remove some, then send.`,
   addAddressFirst: "Add an address first",
   asRole: (role: string) => `As ${role}`,
   send: (count: number) => (count > 0 ? `Send ${count}` : "Send"),

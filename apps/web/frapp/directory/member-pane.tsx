@@ -18,6 +18,7 @@ import {
   useStandings,
   type Directory,
   type MemberFact,
+  memberCorrection,
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -116,6 +117,11 @@ export function MemberPane({
   }
 
   const member = { ...row?.member, ...profile } as NonNullable<typeof profile>;
+  // The roles the viewer may give this member, by the rank rules too.
+  const givable = dir.givableRolesFor({
+    userId,
+    roleIds: member.role_ids ?? [],
+  });
   const more: MenuEntry[] = [
     ...(profile?.viewer_can_edit_profile
       ? [
@@ -126,7 +132,7 @@ export function MemberPane({
           },
         ]
       : []),
-    ...(dir.can.giveRole && dir.givableRoles.length > 0
+    ...(dir.can.giveRole && givable.length > 0
       ? [
           {
             label: WORDS.giveRole,
@@ -160,7 +166,7 @@ export function MemberPane({
           member={member}
           name={name}
           dir={dir}
-          onAddRole={() => setAsking("role")}
+          onAddRole={givable.length > 0 ? () => setAsking("role") : undefined}
         />
       </PaneBody>
       {profile ? (
@@ -178,6 +184,7 @@ export function MemberPane({
             memberId={profile.id}
             name={name}
             dir={dir}
+            givable={givable}
             held={profile.role_ids}
           />
           <RemoveDialog
@@ -205,7 +212,8 @@ function MemberBody({
   member: Member;
   name: string;
   dir: Directory;
-  onAddRole: () => void;
+  /** Absent when the viewer may give this member no role. */
+  onAddRole?: () => void;
 }) {
   const router = useRouter();
   const faces = useMemberDisplayNames();
@@ -278,7 +286,9 @@ function MemberBody({
   const held = dir.heldRolesOf(member.role_ids ?? []);
   const cut = cutChips(held, rolesOpen);
   const missingBase =
-    dir.can.giveRole && needsBaseRole(dir.roles, member.role_ids ?? []);
+    dir.can.giveRole &&
+    !alumnus &&
+    needsBaseRole(dir.roles, member.role_ids ?? []);
 
   // Points: the semester's total and place, for an active in a chapter that
   // keeps points (R8Member; the board is readable to every member, as
@@ -346,9 +356,11 @@ function MemberBody({
         <Section title={WORDS.roles}>
           <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-1.5">
             <Chip>{WORDS.noBaseRoleYet}</Chip>
-            <Chip tone="on" onPress={onAddRole}>
-              {WORDS.addRole}
-            </Chip>
+            {onAddRole ? (
+              <Chip tone="on" onPress={onAddRole}>
+                {WORDS.addRole}
+              </Chip>
+            ) : null}
           </div>
         </Section>
       ) : null}
@@ -495,23 +507,32 @@ function EditNameDialog({
   const [draftName, setDraftName] = useState(name);
   const [draftYear, setDraftYear] = useState(year ? String(year) : "");
   const [tried, setTried] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  // Opened again (by state, which Radix's onOpenChange never reports): it
+  // starts from what is saved, as the phone's does.
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) {
+      setDraftName(name);
+      setDraftYear(year ? String(year) : "");
+      setTried(false);
+    }
+  }
   const save = useCorrectMemberProfile();
-  const trimmed = draftName.trim();
-  const yearText = draftYear.trim();
-  const yearValue = yearText === "" ? null : Number(yearText);
-  const yearBad =
-    yearValue !== null &&
-    (!Number.isInteger(yearValue) || yearValue < 1900 || yearValue > 2200);
-  const unmet = !trimmed
-    ? WORDS.nameNeeded
-    : yearBad
-      ? WORDS.yearInvalid
-      : null;
+  const check = memberCorrection(
+    { name, year },
+    { name: draftName, year: draftYear },
+  );
   const submit = () => {
     setTried(true);
-    if (unmet) return;
+    if (!check.patch) return;
+    // Only what changed is sent (`correctionPatch`); nothing changed closes.
+    if (Object.keys(check.patch).length === 0) {
+      onOpenChange(false);
+      return;
+    }
     save.mutate(
-      { id: memberId, display_name: trimmed, graduation_year: yearValue },
+      { id: memberId, ...check.patch },
       {
         onSuccess: () => {
           toast({ line: WORDS.saved });
@@ -525,14 +546,7 @@ function EditNameDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setDraftName(name);
-          setDraftYear(year ? String(year) : "");
-          setTried(false);
-        }
-        onOpenChange(next);
-      }}
+      onOpenChange={onOpenChange}
       title={WORDS.editNameAndYear}
       actions={
         <>
@@ -551,19 +565,13 @@ function EditNameDialog({
       }
     >
       <div className="fr:flex fr:flex-col fr:gap-4">
-        <Field
-          label={WORDS.nameLabel}
-          error={tried && !trimmed ? WORDS.nameNeeded : null}
-        >
+        <Field label={WORDS.nameLabel} error={tried ? check.nameError : null}>
           <TextField
             value={draftName}
             onChange={(event) => setDraftName(event.target.value)}
           />
         </Field>
-        <Field
-          label={WORDS.yearLabel}
-          error={tried && yearBad ? WORDS.yearInvalid : null}
-        >
+        <Field label={WORDS.yearLabel} error={tried ? check.yearError : null}>
           <TextField
             value={draftYear}
             onChange={(event) => setDraftYear(event.target.value)}
@@ -582,6 +590,7 @@ function GiveRoleDialog({
   memberId,
   name,
   dir,
+  givable,
   held,
 }: {
   open: boolean;
@@ -589,11 +598,12 @@ function GiveRoleDialog({
   memberId: string;
   name: string;
   dir: Directory;
+  givable: Directory["givableRoles"];
   held: readonly string[];
 }) {
   const give = useGiveRole();
   const holds = new Set(held);
-  const options = dir.givableRoles
+  const options = givable
     .filter((role) => !holds.has(role.id))
     .map((role) => ({ value: role.id, label: role.name }));
   return (

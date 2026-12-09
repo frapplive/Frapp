@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  memberCorrection,
+  sortAddressValue,
   alumnusRowLine,
   dialable,
   directorySorts,
@@ -329,5 +331,45 @@ describe("giveRoleOutcome", () => {
   it("names already_held as held and keeps the rest", () => {
     expect(giveRoleOutcome({ outcome: "already_held" })).toBe("held");
     expect(giveRoleOutcome({ outcome: "refused" })).toBe("refused");
+  });
+});
+
+describe("the sort in the address", () => {
+  it("writes today's short value for a standing, and the rest as they are", () => {
+    expect(sortAddressValue("points:desc")).toBe("points");
+    expect(sortAddressValue("service:desc")).toBe("service");
+    expect(sortAddressValue("office")).toBe("office");
+  });
+});
+
+describe("memberCorrection", () => {
+  const saved = { name: "Cole Hartman", year: 2026 };
+
+  it("sends only what changed", () => {
+    expect(
+      memberCorrection(saved, { name: "Cole Hartman", year: "2027" }).patch,
+    ).toEqual({ graduation_year: 2027 });
+    expect(
+      memberCorrection(saved, { name: " Cole Hartman ", year: "2026" }).patch,
+    ).toEqual({});
+  });
+
+  it("refuses a blank name and a year the API won't take, in the shared words", () => {
+    expect(memberCorrection(saved, { name: " ", year: "2026" })).toMatchObject({
+      nameError: "Enter their name.",
+      patch: null,
+    });
+    const late = memberCorrection(saved, {
+      name: "Cole Hartman",
+      year: "2150",
+    });
+    expect(late.patch).toBeNull();
+    expect(late.yearError).toMatch(/between 1900 and 2100/);
+  });
+
+  it("a blank year clears it", () => {
+    expect(
+      memberCorrection(saved, { name: "Cole Hartman", year: "" }).patch,
+    ).toEqual({ graduation_year: null });
   });
 });

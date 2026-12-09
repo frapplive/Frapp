@@ -86,8 +86,15 @@ export function InvitedList({ dir }: { dir: Directory }) {
               resend.mutate(
                 { role: row.role, emails: [row.email ?? ""] },
                 {
-                  onSuccess: () =>
-                    toast({ line: WORDS.sentAgain(row.email ?? "") }),
+                  // The invite is made even when its email didn't go, which
+                  // the answer lists in `failed` rather than as an error.
+                  onSuccess: (answer) =>
+                    toast({
+                      line:
+                        answer.failed.length > 0
+                          ? WORDS.sendAgainFailed
+                          : WORDS.sentAgain(row.email ?? ""),
+                    }),
                   onError: (error) =>
                     toast({
                       line: toastLine(WORDS.sendAgainFailed, errorCopy(error)),

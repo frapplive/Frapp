@@ -92,6 +92,26 @@ describe("useGiveRoleMode", () => {
     expect(result.current.failedIds).toEqual([]);
   });
 
+  it("starts a new round on a new give, so Try those again never sends another role", () => {
+    state.answers = [
+      { member_id: "m1", outcome: "failed", message: "It broke." },
+      { member_id: "m2", outcome: "given", message: null },
+    ];
+    const { result } = renderHook(() => useGiveRoleMode(DIR));
+    act(() => result.current.enter());
+    act(() => result.current.toggle(row("m1", "A")));
+    act(() => result.current.toggle(row("m2", "B")));
+    act(() => result.current.give("new"));
+    expect(result.current.failedIds).toEqual(["m1"]);
+    // m1 unticked, and another role given to m2 alone.
+    act(() => result.current.toggle(row("m1", "A")));
+    act(() => result.current.give("other"));
+    expect(result.current.resultOf("m1")).toBeNull();
+    expect(result.current.failedIds).toEqual([]);
+    act(() => result.current.retryFailed());
+    expect(state.mutate).toHaveBeenCalledTimes(2);
+  });
+
   it("clears the choice and the answers on leaving", () => {
     state.answers = [{ member_id: "m1", outcome: "given", message: null }];
     const { result } = renderHook(() => useGiveRoleMode(DIR));

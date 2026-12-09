@@ -253,8 +253,10 @@ describe("the phone's search", () => {
     // A tab: down to the tabs, with search out of the stack.
     expect(vi.mocked(router.dismissTo).mock.calls).toEqual([["/x/calendar"]]);
     await press("Jordan Banquet");
-    // A pushed place takes search's place, so back lands on Chat.
-    expect(vi.mocked(router.replace).mock.calls).toEqual([["/x/directory"]]);
+    // A member's page takes search's place, so back lands on Chat.
+    expect(vi.mocked(router.replace).mock.calls).toEqual([
+      ["/x/member?member=u2"],
+    ]);
     await press("banquet-planning");
     expect(vi.mocked(router.dismissTo).mock.calls.at(-1)).toEqual(["/x/chat"]);
   });

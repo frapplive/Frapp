@@ -47,7 +47,13 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { asRoute } from "@/lib/href";
-import { PLACE_PATHS, SHELL_PATHS, TABS, resourcesPath } from "./places";
+import {
+  PLACE_PATHS,
+  SHELL_PATHS,
+  TABS,
+  memberPath,
+  resourcesPath,
+} from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
 
@@ -210,7 +216,12 @@ export function SearchScreen() {
     } else if (target.type === "channel" || target.type === "message") {
       openChat();
     } else if (target.type === "member") {
-      router.replace(PLACE_PATHS.directory);
+      // The member's page (3D3, #7435).
+      router.replace(
+        target.userId
+          ? asRoute(memberPath(target.userId))
+          : PLACE_PATHS.directory,
+      );
     } else if (target.type === "event") open(PLACE_PATHS.calendar);
     else if (target.type === "document") {
       router.replace(asRoute(resourcesPath(target.placeKey)));

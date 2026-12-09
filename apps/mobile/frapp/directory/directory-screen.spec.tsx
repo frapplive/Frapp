@@ -40,7 +40,12 @@ vi.mock("@/frapp/directory/invite-sheet", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
-  useDirectory: () => state.dir,
+  // The list shown is the one asked for, as the hook answers someone who
+  // may see it.
+  useDirectory: (input: { list: string }) => ({
+    list: input.list,
+    ...state.dir,
+  }),
   useGiveRole: () => ({ mutate: state.give, isPending: false }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
@@ -380,5 +385,9 @@ describe("giving a role to several on the phone", () => {
     await press(/^Back/);
     expect(text()).not.toContain(WORDS.chosen(1));
     expect(text()).toContain(WORDS.title);
+    // Back in, nobody is chosen.
+    await press(/^More for/);
+    await press(WORDS.giveRoleToSeveral);
+    expect(text()).toContain(WORDS.chosen(0));
   });
 });

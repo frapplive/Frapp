@@ -92,7 +92,13 @@ export function useGiveRoleMode(dir: Directory) {
     roleId,
     pending: give.isPending,
     failedIds,
-    give: (role: string) => send(role, [...chosen]),
+    // A new give starts a new round: the last round's answers were for
+    // another role, so they go, and "Try those again" can only resend this
+    // round's failures with this round's role.
+    give: (role: string) => {
+      setResults(new Map());
+      send(role, [...chosen]);
+    },
     retryFailed: () => {
       if (roleId && failedIds.length > 0) send(roleId, failedIds);
     },

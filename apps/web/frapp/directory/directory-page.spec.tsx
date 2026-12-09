@@ -60,7 +60,12 @@ vi.mock("./invited-list", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useDirectory: () => state.dir,
+  // The list shown is the one asked for, as the hook answers someone who
+  // may see it.
+  useDirectory: (input: { list: string }) => ({
+    list: input.list,
+    ...state.dir,
+  }),
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
@@ -162,6 +167,31 @@ describe("DirectoryPage", () => {
     ).toHaveTextContent("212");
     expect(within(lists).queryByRole("tab", { name: /Invited/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
+  });
+
+  it("clears give-a-role's choice when the mode is left", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+    });
+    render(<DirectoryPage />);
+    const enter = async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Directory" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Give a role to several" }),
+      );
+    };
+    await enter();
+    await userEvent.click(screen.getByRole("button", { name: /Aaron Blake/ }));
+    expect(
+      screen.getByRole("heading", { name: "1 selected" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await enter();
+    expect(
+      screen.getByRole("heading", { name: "0 selected" }),
+    ).toBeInTheDocument();
   });
 
   it("gives someone who can invite the Invited list and Invite", async () => {
