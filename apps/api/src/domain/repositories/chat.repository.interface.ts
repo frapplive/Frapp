@@ -450,6 +450,14 @@ export interface IChatMessageActionRepository {
     Pick<ChatMessageAction, 'message_id' | 'payload' | 'created_at'>[]
   >;
   /**
+   * Every row on `messageIds`, of every type: what a member's session reads
+   * of the table for messages it can read (`chat_message_actions_select`),
+   * for the channel open read (#7465). The caller passes ids it has already
+   * scoped and authorized, and hides the reactions of members the viewer
+   * blocked, as that policy does.
+   */
+  findEveryActionOnMessages(messageIds: string[]): Promise<ChatMessageAction[]>;
+  /**
    * Every member's `actionType` rows on `messageIds`, for Activity's
    * sign-up sheets (#3926): whether the caller holds a slot, and whether a
    * sheet is full. Only for action types the whole channel already reads

@@ -26,6 +26,7 @@ import {
   useChannel,
   useChannels,
   usePinnedMessages,
+  resetRailCatchUp,
 } from "./use-chat";
 import { isChannelGone, markChannelBack, markChannelGone } from "./gone-record";
 import { useImportantMessages } from "./use-important-messages";
@@ -138,11 +139,12 @@ describe("useMarkChannelRead", () => {
 
   beforeEach(() => {
     queryClient = createTestQueryClient();
+    resetRailCatchUp();
   });
 
-  it("posts to the channel's read endpoint and re-reads the summaries and channel metadata, not the per-message reads", async () => {
+  it("posts to the channel's read endpoint, zeroes its badge in place, and re-reads the rail, not the per-message reads (#7465)", async () => {
     const mockPost = vi.fn().mockResolvedValue({
-      data: { success: true },
+      data: { last_read_at: "2026-12-09T10:00:00.000Z" },
       error: undefined,
       response: { ok: true, status: 200 },
     });
@@ -172,11 +174,13 @@ describe("useMarkChannelRead", () => {
     expect(mockPost).toHaveBeenCalledWith("/v1/channels/{id}/read", {
       params: { path: { id: "chan-1" } },
     });
-    // The summaries and the channel metadata are re-read: opening a channel
-    // is when the rail catches up with other members' channel changes. The
-    // per-message reads under the prefix are not: refetching them on every
-    // open (a signed URL re-minted per attachment) was part of the open
-    // burst (#4709).
+    // The rail (list and categories) is re-read: opening a channel is when
+    // it catches up with other members' channel changes. The counts are
+    // written in place, not refetched, and a read changes neither the
+    // previews nor the channel's own detail, which the open read (#7465).
+    // The per-message reads under the prefix are not re-read: refetching
+    // them on every open (a signed URL re-minted per attachment) was part of
+    // the open burst (#4709).
     const invalidated = Object.fromEntries(
       Object.entries(keys).map(([name, key]) => [
         name,
@@ -184,16 +188,93 @@ describe("useMarkChannelRead", () => {
       ]),
     );
     expect(invalidated).toEqual({
-      unread: true,
-      latest: true,
+      unread: false,
+      latest: false,
       list: true,
       categories: true,
-      detail: true,
+      detail: false,
       otherDetail: false,
       pins: false,
       avatars: false,
       attachments: false,
     });
+  });
+
+  it("writes the read into this channel's unread row only, as the counts' refetch would read it (#7465)", async () => {
+    const mockPost = vi.fn().mockResolvedValue({
+      data: { last_read_at: "2026-12-09T10:00:00.000Z" },
+      error: undefined,
+      response: { ok: true, status: 200 },
+    });
+    queryClient.setQueryData(CHANNEL_UNREAD_COUNTS_KEY, [
+      {
+        channel_id: "chan-1",
+        unread_count: 4,
+        mention_count: 1,
+        last_read_at: "2026-12-01T00:00:00.000Z",
+        first_unread_at: "2026-12-02T00:00:00.000Z",
+      },
+      {
+        channel_id: "chan-2",
+        unread_count: 2,
+        mention_count: 0,
+        last_read_at: null,
+        first_unread_at: "2026-12-03T00:00:00.000Z",
+      },
+    ]);
+    const { result } = renderHook(() => useMarkChannelRead(), {
+      wrapper: createWrapper(queryClient, { POST: mockPost }),
+    });
+
+    result.current.mutate("chan-1");
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    expect(queryClient.getQueryData(CHANNEL_UNREAD_COUNTS_KEY)).toEqual([
+      {
+        channel_id: "chan-1",
+        unread_count: 0,
+        mention_count: 0,
+        last_read_at: "2026-12-09T10:00:00.000Z",
+        first_unread_at: null,
+      },
+      {
+        channel_id: "chan-2",
+        unread_count: 2,
+        mention_count: 0,
+        last_read_at: null,
+        first_unread_at: "2026-12-03T00:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("re-reads the rail at most once a minute (#7465)", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-12-09T10:00:00.000Z"));
+      const mockPost = vi.fn().mockResolvedValue({
+        data: { last_read_at: "2026-12-09T10:00:00.000Z" },
+        error: undefined,
+        response: { ok: true, status: 200 },
+      });
+      const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+      const { result } = renderHook(() => useMarkChannelRead(), {
+        wrapper: createWrapper(queryClient, { POST: mockPost }),
+      });
+      const listReads = () =>
+        invalidateSpy.mock.calls.filter(
+          ([filters]) => filters?.queryKey === CHANNEL_LIST_KEY,
+        ).length;
+
+      await result.current.mutateAsync("chan-1");
+      await result.current.mutateAsync("chan-2");
+      expect(listReads()).toBe(1);
+
+      vi.setSystemTime(new Date("2026-12-09T10:01:00.000Z"));
+      await result.current.mutateAsync("chan-1");
+      expect(listReads()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("surfaces an error without invalidating anything", async () => {
@@ -260,17 +341,10 @@ describe("useMarkChannelRead", () => {
     expect(queryClient.getQueryState(prefsKey)?.isInvalidated).toBe(false);
 
     invalidateSpy.mockClear();
-    result.current.mutate("chan-1");
-    // The second success is the one that just invalidated the unread counts.
-    await waitFor(() =>
-      expect(invalidateSpy).toHaveBeenCalledWith({
-        queryKey: ["channels", "latest"],
-        exact: true,
-      }),
-    );
-    // Nothing left to clear: the read's own five keys (summaries, list,
-    // categories, detail), no notification-list refetch.
-    expect(invalidateSpy).toHaveBeenCalledTimes(5);
+    await result.current.mutateAsync("chan-1");
+    // Nothing left to clear: no notification-list refetch, and the rail was
+    // caught up a moment ago (#7465), so nothing at all.
+    expect(invalidateSpy).not.toHaveBeenCalled();
     expect(queryClient.getQueryState(prefsKey)?.isInvalidated).toBe(false);
   });
 

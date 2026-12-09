@@ -17,6 +17,7 @@ import { Chapter } from '#domain/entities/chapter.entity';
 import { SupabaseQueryError } from '../supabase-query-error';
 import { readOnceShared } from '../request-reads';
 import { fetchAllPages } from '../supabase.utils';
+import { forgetRequestContext } from '../request-context-cache';
 
 /**
  * Rows per page of the birthday sweep's chapter list (#4959), and of the
@@ -240,6 +241,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
       .delete()
       .eq('id', id);
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(id);
   }
 
   async create(chapterData: TablesInsert<'chapters'>): Promise<Chapter> {
@@ -263,6 +265,7 @@ export class SupabaseChapterRepository implements IChapterRepository {
       .select()
       .single();
     if (error) throw new SupabaseQueryError(error);
+    forgetRequestContext(id);
     return data;
   }
 

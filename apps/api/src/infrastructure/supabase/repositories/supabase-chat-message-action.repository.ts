@@ -112,6 +112,28 @@ export class SupabaseChatMessageActionRepository implements IChatMessageActionRe
     }));
   }
 
+  async findEveryActionOnMessages(
+    messageIds: string[],
+  ): Promise<ChatMessageAction[]> {
+    if (messageIds.length === 0) return [];
+    // Paged for the reason `findAllActionsOnMessages` is: a busy page of
+    // cards passes the server's 1000-row cap, which truncates silently.
+    const data = await fetchAllPages(
+      (from, to, withCount) =>
+        this.supabase
+          .from('chat_message_actions')
+          .select(
+            'id, message_id, user_id, action_type, payload, created_at',
+            withCount ? { count: 'exact' } : undefined,
+          )
+          .in('message_id', messageIds)
+          .order('id', { ascending: true })
+          .range(from, to),
+      { pageSize: 1000 },
+    );
+    return data.map((row) => ({ ...row, payload: row.payload ?? {} }));
+  }
+
   async findAllActionsOnMessages(
     messageIds: string[],
     actionType: string,

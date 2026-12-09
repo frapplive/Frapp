@@ -15,7 +15,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { codeOf } from "@repo/api-sdk";
+import { codeOf, takeChannelOpenActions } from "@repo/api-sdk";
 import { CHAT_SINCE_NOT_FOUND_CODE } from "@repo/validation";
 import {
   cacheFromPage,
@@ -197,6 +197,10 @@ export function createHistoryPageFetcher(
   return async (channelId, query) => {
     const rows = await readMessageRows(apiClient, channelId, query);
     const messageIds = rows.map((row) => row.id).filter(Boolean);
+    // Rows a channel open answered (#7465) come with their actions, read by
+    // the API under the table's own rule; only other rows read them here.
+    const opened = takeChannelOpenActions(channelId, messageIds);
+    if (opened) return { rows, actions: opened as RawChatMessageAction[] };
     if (!supabase || messageIds.length === 0) return { rows, actions: [] };
     const { actions, incomplete } = await readMessageActions(
       supabase,

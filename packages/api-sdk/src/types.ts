@@ -1173,6 +1173,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a channel screen reads when it opens: the channel, its newest messages with their reactions, files and link images, members, mention roles and background */
+        get: operations["ChatController_openChannel_v1"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{id}/messages/attachments": {
         parameters: {
             query?: never;
@@ -10111,6 +10128,57 @@ export interface components {
             /** @description Whether the server masked this row against the caller’s block list. Present on **every** row, not only the masked ones: an absent-means-false flag cannot distinguish “this server does not mask” from “this message is fine”. Not sufficient on its own — rows arriving over the Realtime `postgres_changes` echo carry no viewer, so a client must also apply the list from `GET /v1/chat/blocks`. */
             sender_blocked: boolean;
         };
+        ChannelOpenActionDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            message_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @description `reaction:<emoji>`, `vote`, `signup` or `availability`. */
+            action_type: string;
+            payload: Record<string, never> | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        ChatBackgroundResponseDto: {
+            /**
+             * @description What to draw behind the messages column.
+             * @enum {string}
+             */
+            background: "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday" | "photo";
+            /**
+             * @description Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain).
+             * @enum {string}
+             */
+            source: "channel" | "chapter" | "none";
+            /** @description A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain). */
+            photo_url: string | null;
+            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
+            holiday_season: boolean;
+        };
+        ChannelOpenDto: {
+            /** @description As `GET /v1/channels/{id}`: the channel, with `can_post`. */
+            channel: Record<string, never>;
+            /** @description As `GET /v1/channels/{id}/messages?limit=50`: the newest page, masked for the caller’s blocks. */
+            messages: components["schemas"]["ChatMessageDto"][];
+            /** @description Every reaction and card action on those messages, less reactions from members the caller blocked. */
+            actions: components["schemas"]["ChannelOpenActionDto"][];
+            /** @description As `GET /v1/channels/{id}/messages/attachments` for every message on the page with `metadata.attachment_count`. */
+            attachments: {
+                [key: string]: Record<string, never>[];
+            };
+            /** @description As `GET /v1/channels/{id}/messages/link-preview-images` for every message whose card has an image. */
+            link_preview_images: {
+                [key: string]: string | null;
+            };
+            /** @description As `GET /v1/channels/{id}/members`. */
+            members: components["schemas"]["ChannelMemberDto"][];
+            /** @description As `GET /v1/channels/mention-roles?channel_id={id}`. */
+            mention_roles: components["schemas"]["MentionRoleDto"][];
+            /** @description As `GET /v1/chat-backgrounds/channels/{id}`. */
+            background: components["schemas"]["ChatBackgroundResponseDto"];
+        };
         MessageAttachmentDto: {
             storage_path: string;
             filename: string;
@@ -10628,22 +10696,6 @@ export interface components {
             reply_count: number;
             /** @description The parent message; its `thread_last_reply` is the latest reply, masked for a blocked replier. */
             root: components["schemas"]["ChatMessageDto"];
-        };
-        ChatBackgroundResponseDto: {
-            /**
-             * @description What to draw behind the messages column.
-             * @enum {string}
-             */
-            background: "plain" | "gold-glow" | "midnight" | "game-day" | "letters" | "holiday" | "photo";
-            /**
-             * @description Where it came from: the channel's own setting, the chapter default, or `none` for a DM (always plain).
-             * @enum {string}
-             */
-            source: "channel" | "chapter" | "none";
-            /** @description A signed URL for the photo when `background` is `photo`; null otherwise, or when signing failed (draw plain). */
-            photo_url: string | null;
-            /** @description Whether the Holiday season (#6149) may swap this background: the chapter's switch when `source` is `chapter`, false for a channel's own choice or a DM. The clients show Holiday in place of a Plain chapter default from Dec 1 to 26 and on Hanukkah's dates (#6521) by the viewer's local date; the API never swaps the key. */
-            holiday_season: boolean;
         };
         SetChannelBackgroundDto: {
             /**
@@ -20989,6 +21041,36 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    ChatController_openChannel_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelOpenDto"];
+                };
             };
             /** @description Error */
             default: {

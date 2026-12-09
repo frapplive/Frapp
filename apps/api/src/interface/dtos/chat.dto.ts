@@ -72,6 +72,7 @@ import {
   LIST_QUERY_LIMIT_MIN,
 } from '#domain/constants/list-query-limits';
 import { splitIdList } from './id-list-query';
+import { ChatBackgroundResponseDto } from './chat-background.dto';
 
 const CHANNEL_TYPES = ['PUBLIC', 'PRIVATE', 'ROLE_GATED'] as const;
 
@@ -2192,4 +2193,94 @@ export class MemberThreadDto extends FollowedThreadDto {
       'The parent message; its `thread_last_reply` is the latest reply, masked for a blocked replier.',
   })
   root: ChatMessageDto;
+}
+
+/** One `chat_message_actions` row, as `GET /v1/channels/{id}/open` returns it. */
+export class ChannelOpenActionDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  message_id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  user_id: string;
+
+  @ApiProperty({
+    description: '`reaction:<emoji>`, `vote`, `signup` or `availability`.',
+  })
+  action_type: string;
+
+  @ApiProperty({ type: Object, nullable: true })
+  payload: Record<string, unknown> | null;
+
+  @ApiProperty({ format: 'date-time' })
+  created_at: string;
+}
+
+/**
+ * `GET /v1/channels/{id}/open` (#7465): what a channel screen reads when it
+ * opens, in one request. Each part is what its own route answers.
+ */
+export class ChannelOpenDto {
+  @ApiProperty({
+    type: Object,
+    description: 'As `GET /v1/channels/{id}`: the channel, with `can_post`.',
+  })
+  channel: Record<string, unknown>;
+
+  @ApiProperty({
+    type: ChatMessageDto,
+    isArray: true,
+    description:
+      'As `GET /v1/channels/{id}/messages?limit=50`: the newest page, masked for the caller’s blocks.',
+  })
+  messages: ChatMessageDto[];
+
+  @ApiProperty({
+    type: ChannelOpenActionDto,
+    isArray: true,
+    description:
+      'Every reaction and card action on those messages, less reactions from members the caller blocked.',
+  })
+  actions: ChannelOpenActionDto[];
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: {
+      type: 'array',
+      items: { type: 'object' },
+    },
+    description:
+      'As `GET /v1/channels/{id}/messages/attachments` for every message on the page with `metadata.attachment_count`.',
+  })
+  attachments: Record<string, Record<string, unknown>[]>;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string', nullable: true },
+    description:
+      'As `GET /v1/channels/{id}/messages/link-preview-images` for every message whose card has an image.',
+  })
+  link_preview_images: Record<string, string | null>;
+
+  @ApiProperty({
+    type: ChannelMemberDto,
+    isArray: true,
+    description: 'As `GET /v1/channels/{id}/members`.',
+  })
+  members: ChannelMemberDto[];
+
+  @ApiProperty({
+    type: MentionRoleDto,
+    isArray: true,
+    description: 'As `GET /v1/channels/mention-roles?channel_id={id}`.',
+  })
+  mention_roles: MentionRoleDto[];
+
+  @ApiProperty({
+    type: ChatBackgroundResponseDto,
+    description: 'As `GET /v1/chat-backgrounds/channels/{id}`.',
+  })
+  background: ChatBackgroundResponseDto;
 }

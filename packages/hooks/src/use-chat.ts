@@ -922,6 +922,52 @@ function stampedChannelId(variables: MarkChannelReadVariables): string {
   return typeof variables === "string" ? variables : variables.id;
 }
 
+/** How often a read stamp re-reads the channel list and categories (#7465). */
+export const RAIL_CATCH_UP_INTERVAL_MS = 60_000;
+
+let lastRailCatchUp = Number.NEGATIVE_INFINITY;
+
+/** Whether a stamp should re-read the rail now; true once a minute. */
+function railCatchUpDue(now = Date.now()): boolean {
+  if (now - lastRailCatchUp < RAIL_CATCH_UP_INTERVAL_MS) return false;
+  lastRailCatchUp = now;
+  return true;
+}
+
+/** For tests: the next stamp catches the rail up again. */
+export function resetRailCatchUp(): void {
+  lastRailCatchUp = Number.NEGATIVE_INFINITY;
+}
+
+/**
+ * This channel's row of the unread counts as a read at `lastReadAt` leaves
+ * it: nothing unread, no mention, the new cursor (#7465). What the counts'
+ * refetch would answer, written in place; no row, no change.
+ */
+export function markChannelReadInCounts(
+  queryClient: QueryClient,
+  channelId: string,
+  lastReadAt: string,
+): void {
+  queryClient.setQueryData<ChannelUnreadCount[]>(
+    CHANNEL_UNREAD_COUNTS_KEY,
+    (rows) => {
+      if (!rows?.some((row) => row.channel_id === channelId)) return rows;
+      return rows.map((row) =>
+        row.channel_id === channelId
+          ? {
+              ...row,
+              unread_count: 0,
+              mention_count: 0,
+              last_read_at: lastReadAt,
+              first_unread_at: null,
+            }
+          : row,
+      );
+    },
+  );
+}
+
 export function useMarkChannelRead() {
   const client = useFrappClient();
   const queryClient = useQueryClient();
@@ -950,27 +996,30 @@ export function useMarkChannelRead() {
       throwUnlessOk(result);
       return result.data;
     },
-    onSuccess: (_data, variables) => {
+    onSuccess: (data, variables) => {
       const id = stampedChannelId(variables);
-      // The read moves the badges and previews. Opening a channel is also
-      // the routine moment the rail catches up with channels other members
-      // created, renamed or locked, so the list, its categories and the
-      // opened channel's detail are re-read too: nothing pushes channel
-      // metadata, and the list's refetch is what moves the notification
-      // preferences' fingerprint (`spec/behavior/notifications.md`).
+      // The read zeroes this channel's badge (#7465): written into the counts
+      // as the refetch that used to follow every stamp would have read them,
+      // with the cursor the stamp answered, so an open costs no unread read.
+      // Other channels' counts move by their own paths (Realtime, focus).
+      // The latest-message previews are not refetched: a read changes none.
+      if (data) markChannelReadInCounts(queryClient, id, data.last_read_at);
+      // Opening a channel is also the routine moment the rail catches up
+      // with channels other members created, renamed or locked, so the list
+      // and its categories are re-read, at most once a minute (#7465):
+      // nothing pushes channel metadata, and the list's refetch is what moves
+      // the notification preferences' fingerprint
+      // (`spec/behavior/notifications.md`). The opened channel's own detail
+      // is not: the open read it (`GET /v1/channels/{id}/open`), and its
+      // query keeps its minute's staleness.
       //
       // Exact keys, not the `["channels"]` prefix (#4709): the prefix also
       // holds every mounted attachment read, the imported-author avatars, the
-      // pins and the per-channel member lists, which a read doesn't change,
-      // and refetching those on every open (a signed URL re-minted per
-      // attachment) was part of the open burst.
-      invalidateChannelSummaries(queryClient);
-      for (const queryKey of [
-        CHANNEL_LIST_KEY,
-        CATEGORY_LIST_KEY,
-        ["channels", id],
-      ]) {
-        void queryClient.invalidateQueries({ queryKey, exact: true });
+      // pins and the per-channel member lists, which a read doesn't change.
+      if (railCatchUpDue()) {
+        for (const queryKey of [CHANNEL_LIST_KEY, CATEGORY_LIST_KEY]) {
+          void queryClient.invalidateQueries({ queryKey, exact: true });
+        }
       }
       // The read also cleared this channel's chat notifications on the server
       // (#3788). Mirror that in the inbox's cache, and refetch it only when it
