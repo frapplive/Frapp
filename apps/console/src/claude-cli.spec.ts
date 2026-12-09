@@ -132,24 +132,35 @@ describe("the Claude sign-in page (#7467 step 0)", () => {
     running = null;
   });
 
-  it("opens for the owner alone, and says when the machine has no CLI yet", async () => {
+  it("shows each person their own accounts and the owner every one, and says when the machine has no CLI yet", async () => {
     running = await start({ allowlist: [OWNER, STRANGER], cli: cliFromEnv({}) });
+    const db = running.db;
+    const connect = async (person: { id: number; login: string }, label: string) =>
+      db.query(
+        "insert into console.agent_connections (github_id, github_login, label, client_id, created_at) values ($1, $2, $3, $4, now())",
+        [person.id, person.login, label, `client-${label}`],
+      );
+    await connect(OWNER, "Admin");
+    await connect(STRANGER, "Shawn");
+
     const owner = running.browser();
     await owner.signIn(OWNER);
     const page = await owner.get(CLAUDE_SIGN_IN_PATH);
     expect(page.status).toBe(200);
     const text = await page.text();
     expect(text).toContain("The Claude CLI is not on this machine yet");
-    expect(text).toContain("No Claude account is connected.");
-    // A press naming no connected account changes nothing and comes back to the page.
-    const pressed = await owner.post(`${CLAUDE_SIGN_IN_PATH}/begin`, { csrf: await owner.csrf(), github_id: "1", label: "Nobody" });
-    expect(pressed.status).toBe(303);
-    expect(pressed.headers.get("location")).toBe(CLAUDE_SIGN_IN_PATH);
+    expect(text).toContain("<h2>Admin</h2>");
+    expect(text).toContain("<h2>Shawn</h2>");
 
     const other = running.browser();
     await other.signIn(STRANGER);
-    const refused = await other.get(CLAUDE_SIGN_IN_PATH);
-    expect(refused.status).toBe(403);
-    expect(await refused.text()).toContain("Only the owner signs accounts in.");
+    const theirs = await (await other.get(CLAUDE_SIGN_IN_PATH)).text();
+    expect(theirs).toContain("<h2>Shawn</h2>");
+    expect(theirs).not.toContain("<h2>Admin</h2>");
+    // A press naming someone else's account changes nothing and comes back to the page.
+    const pressed = await other.post(`${CLAUDE_SIGN_IN_PATH}/begin`, { csrf: await other.csrf(), github_id: String(OWNER.id), label: "Admin" });
+    expect(pressed.status).toBe(303);
+    expect(pressed.headers.get("location")).toBe(CLAUDE_SIGN_IN_PATH);
+    expect(await (await other.get(CLAUDE_SIGN_IN_PATH)).text()).not.toContain("Admin");
   });
 });
