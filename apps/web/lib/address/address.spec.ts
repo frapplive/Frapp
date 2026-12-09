@@ -5,6 +5,7 @@ import {
   closeAddress,
   closeToAddress,
   consumeAddressParam,
+  goWithinPage,
   pushAddress,
   pushAddressHref,
   replaceAddress,
@@ -184,5 +185,49 @@ describe("a page addressed in full (Chapter settings)", () => {
     closeToAddress("/settings?tab=roles");
     expect(go).not.toHaveBeenCalled();
     expect(here()).toBe("/settings?tab=roles");
+  });
+});
+
+describe("goWithinPage", () => {
+  beforeEach(() => {
+    window.history.replaceState(
+      { __NA: true, [ADDRESS_FROM_KEY]: ["/chat"] },
+      "",
+      "/chat?channel=c1",
+    );
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it("moves to another conversation on the same page in place, a fresh entry without Next's marks", () => {
+    const push = vi.spyOn(window.history, "pushState");
+    expect(goWithinPage("/chat?channel=c2")).toBe(true);
+    expect(push).toHaveBeenCalledWith({}, "", "/chat?channel=c2");
+    expect(here()).toBe("/chat?channel=c2");
+  });
+
+  it("replaces in place keeping the entry's own mark, never Next's", () => {
+    const replace = vi.spyOn(window.history, "replaceState");
+    expect(goWithinPage("/chat?channel=c2&message=m9", "replace")).toBe(true);
+    expect(replace).toHaveBeenCalledWith(
+      { [ADDRESS_FROM_KEY]: ["/chat"] },
+      "",
+      "/chat?channel=c2&message=m9",
+    );
+  });
+
+  it("does nothing for the address already open", () => {
+    const push = vi.spyOn(window.history, "pushState");
+    expect(goWithinPage("/chat?channel=c1")).toBe(true);
+    expect(push).not.toHaveBeenCalled();
+  });
+
+  it("leaves another page to the router", () => {
+    const push = vi.spyOn(window.history, "pushState");
+    expect(goWithinPage("/messages?channel=d1")).toBe(false);
+    expect(goWithinPage("https://elsewhere.invalid/chat?channel=c2")).toBe(
+      false,
+    );
+    expect(push).not.toHaveBeenCalled();
+    expect(here()).toBe("/chat?channel=c1");
   });
 });
