@@ -466,7 +466,8 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
-#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360),
+#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360), the Directory
+(built 2026-12-09, #7434 to #7436),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
@@ -619,6 +620,9 @@ Known limits until Stage 1:
   (`type`, `new`) stay on today's page.
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
+  `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
+  Actives, Alumni or Invited list, a member open beside it, and its sort); a new invite (`new`)
+  stays on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
