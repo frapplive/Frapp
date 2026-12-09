@@ -121,6 +121,10 @@ export const MEMBER_CAUSED_ERROR_CODES = [
   "pnm.already_merged",
   "pnm.two_accounts",
   "chapter.module.disabled",
+  // The waitlist's details step (#7520) sent with a token no sign-up holds:
+  // a /joined page opened from an old link, or after the row was removed on
+  // request. The page tells the visitor to join again.
+  "waitlist.details.invalid",
   "chapter.subscription.required",
   "chapter.subscription.canceled",
   "chapter.subscription.write_locked",
