@@ -3104,12 +3104,15 @@ h2.d.big {
   .feature-hero {
     padding: 120px 16px 0;
   }
+  /* One row down to a 360px phone: the six names share the width. */
   .feat {
-    gap: 6px 18px;
+    gap: 6px 12px;
     flex-wrap: wrap;
+    justify-content: space-between;
+    max-width: 440px;
   }
   .feat a {
-    font-size: 15px;
+    font-size: clamp(13px, 3.6vw, 15px);
   }
   .feature-hero h1 {
     font-size: 44px;
@@ -3589,13 +3592,15 @@ tbody .tr:first-child {
 }
 .bc.move {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  /* The headline keeps one line; the channels take what is left. */
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 40px;
   align-items: center;
   padding: 40px 44px;
 }
 .bc.move h2 {
   font-size: 48px;
+  white-space: nowrap;
 }
 .bc.move p {
   font-size: 17.5px;
@@ -3785,6 +3790,7 @@ tbody .tr:first-child {
   }
   .bc.move h2 {
     font-size: 32px;
+    white-space: normal;
   }
   .chans {
     justify-content: flex-start;
