@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
   patch: vi.fn(),
   pendingKeys: new Set<string>(),
   invitedWaiting: 4,
+  invitedLoaded: true,
   joinOn: true as boolean | null,
   joinLinks: [] as {
     id: string;
@@ -64,12 +65,14 @@ vi.mock("@repo/hooks", async () => {
     usePatchOrgConfig: () => mutation(state.patch),
     usePendingConfigKeys: () => state.pendingKeys,
     useInvitedList: () => ({
-      data: {
-        waiting: Array.from({ length: state.invitedWaiting }, (_, i) => ({
-          id: `i${i}`,
-        })),
-        recent: [],
-      },
+      data: state.invitedLoaded
+        ? {
+            waiting: Array.from({ length: state.invitedWaiting }, (_, i) => ({
+              id: `i${i}`,
+            })),
+            recent: [],
+          }
+        : undefined,
     }),
     useJoinLink: () => ({
       read: { isError: false, refetch: vi.fn() },
@@ -167,6 +170,17 @@ const member = (
   order_number,
 });
 
+/** The Invited row: its link and the count beside it. */
+const invitedRow = () => {
+  const link = screen.getByRole("link", { name: "Invited, not joined yet" });
+  // The row is the nearest box that also holds its chevron.
+  let row: HTMLElement = link;
+  while (!row.querySelector("svg") && row.parentElement) {
+    row = row.parentElement;
+  }
+  return row;
+};
+
 /** Settings › Chapter › Members and invites (3F6, #7448; R15Settings). */
 describe("Members and invites", () => {
   beforeEach(() => {
@@ -178,6 +192,7 @@ describe("Members and invites", () => {
     state.configFailed = false;
     state.pendingKeys = new Set();
     state.invitedWaiting = 4;
+    state.invitedLoaded = true;
     state.joinOn = true;
     state.joinLinks = [];
     state.fields = [field("f1", "Hometown", 0), field("f2", "Shirt size", 1)];
@@ -237,6 +252,24 @@ describe("Members and invites", () => {
     expect(
       screen.getByRole("switch", { name: "Members can change their own name" }),
     ).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("says an empty Invited list as 0 waiting", () => {
+    state.invitedWaiting = 0;
+    render(<MembersPage context={context()} />);
+    expect(invitedRow().textContent).toBe("Invited, not joined yet0");
+    expect(
+      screen.getByRole("link", { name: "Invited, not joined yet" }),
+    ).toHaveAttribute("href", "/members?tab=invited");
+  });
+
+  it("draws the Invited row with no count while its list loads or has failed", () => {
+    state.invitedLoaded = false;
+    render(<MembersPage context={context()} />);
+    expect(
+      screen.getByRole("link", { name: "Invited, not joined yet" }),
+    ).toHaveAttribute("href", "/members?tab=invited");
+    expect(invitedRow().textContent).toBe("Invited, not joined yet");
   });
 
   it("draws only the rows the viewer can change", () => {
@@ -380,6 +413,77 @@ describe("Members and invites", () => {
       });
     });
 
+    it("renames once on Enter, not again on leaving, with a quiet check", async () => {
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "Home town{Enter}");
+      await userEvent.tab();
+      expect(
+        await screen.findByRole("img", { name: "Saved" }),
+      ).toBeInTheDocument();
+      expect(state.updateField).toHaveBeenCalledTimes(1);
+    });
+
+    it("puts the name back and says so when a rename fails", async () => {
+      state.updateField.mockRejectedValue(new Error("nope"));
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "Home town{Enter}");
+      expect(
+        await screen.findByText("Couldn't rename Hometown"),
+      ).toBeInTheDocument();
+      expect(name).toHaveValue("Hometown");
+    });
+
+    it("never sends a blank name", async () => {
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(name);
+      await userEvent.tab();
+      expect(state.updateField).not.toHaveBeenCalled();
+      expect(name).toHaveValue("Hometown");
+    });
+
+    it("saves the longest answer once, and checks it before sending", async () => {
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      const longest = screen.getByRole("textbox", { name: "Longest answer" });
+      await userEvent.type(longest, "0{Enter}");
+      expect(
+        await screen.findByText("Longest answer starts at 1"),
+      ).toBeInTheDocument();
+      expect(state.updateField).not.toHaveBeenCalled();
+      await userEvent.clear(longest);
+      await userEvent.type(longest, "40{Enter}");
+      await userEvent.tab();
+      expect(state.updateField).toHaveBeenCalledTimes(1);
+      expect(state.updateField).toHaveBeenCalledWith({
+        id: "f1",
+        body: { options: expect.objectContaining({ max_length: 40 }) },
+      });
+    });
+
+    it("opens the address's field only the first time", async () => {
+      render(<MembersPage context={context()} view="fields" item="f1" />);
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+        "Hometown",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Member fields" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Members and invites" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Member fields" }),
+      );
+      expect(
+        screen.getByRole("list", { name: "Member fields" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
+    });
+
     it("saves a switch on the field at once", async () => {
       render(<MembersPage context={context()} view="fields" item="f1" />);
       await userEvent.click(screen.getByRole("switch", { name: "Required" }));
@@ -470,6 +574,44 @@ describe("Members and invites", () => {
       expect(state.assign).toHaveBeenCalledWith([
         { member_id: "m3", pledge_class_id: "c2", order_number: 43 },
       ]);
+    });
+
+    it("renames a class once, and puts the name back when it fails", async () => {
+      state.renameClass.mockRejectedValue(new Error("nope"));
+      render(<MembersPage context={context()} view="classes" item="c2" />);
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "Autumn 2026{Enter}");
+      await userEvent.tab();
+      expect(state.renameClass).toHaveBeenCalledTimes(1);
+      expect(state.renameClass).toHaveBeenCalledWith({
+        id: "c2",
+        name: "Autumn 2026",
+      });
+      expect(
+        await screen.findByText("Couldn't rename Fall 2026"),
+      ).toBeInTheDocument();
+      expect(name).toHaveValue("Fall 2026");
+    });
+
+    it("opens the address's class only the first time", async () => {
+      render(<MembersPage context={context()} view="classes" item="c2" />);
+      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
+        "Fall 2026",
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Pledge class" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Members and invites" }),
+      );
+      await userEvent.click(
+        screen.getByRole("button", { name: "Pledge class" }),
+      );
+      expect(
+        screen.getByRole("button", { name: "Spring 2026" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
     });
 
     it("says a class that is gone", () => {

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
 import { formatDay, localIsoDate } from "@repo/formatting";
@@ -55,9 +55,12 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  */
 export function SemesterPageScreen({
   view,
+  straight = false,
 }: {
   view?: SettingsPageView;
   item?: string;
+  /** Opened in its list's place: back names no list. */
+  straight?: boolean;
 }) {
   const permissions = usePermissionList();
   const canStart = canAll(SEMESTER_ROLLOVER_PERMISSIONS, permissions);
@@ -65,13 +68,19 @@ export function SemesterPageScreen({
   return view === "new-semester" && canStart ? (
     <NewSemesterScreen canPromote={can("roles:manage", permissions)} />
   ) : (
-    <SemesterScreen canStart={canStart} />
+    <SemesterScreen canStart={canStart} straight={straight} />
   );
 }
 
 const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
-function SemesterScreen({ canStart }: { canStart: boolean }) {
+function SemesterScreen({
+  canStart,
+  straight,
+}: {
+  canStart: boolean;
+  straight: boolean;
+}) {
   const open = useShellNav();
   const archives = useSemesterArchives();
   const { status, archives: list } = archives;
@@ -80,7 +89,7 @@ function SemesterScreen({ canStart }: { canStart: boolean }) {
       header={
         <Header
           lead="back"
-          backTo={SETTINGS_LIST_TITLES.chapter}
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={COPY.title}
         />
       }
@@ -205,7 +214,17 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
     archives: archives.archives,
     today: localIsoDate(new Date()),
   });
-  const promote = draft.promoteNewMembers ? { pledgeTerm } : null;
+  // A draft kept from a viewer who could promote is never sent by one who can't.
+  const promoting = draft.promoteNewMembers && canPromote;
+  const promote = promoting ? { pledgeTerm } : null;
+  // Gone back while the start was out: going back again would leave Semester too.
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const nextDay = form.end ? dayAfter(form.end) : null;
 
   const start = () => {
@@ -216,13 +235,14 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
         label: form.name,
         start_date: form.start,
         end_date: form.end,
-        promote_new_members: draft.promoteNewMembers,
+        promote_new_members: promoting,
       })
       .then(() => {
         clear();
         toast({
           line: `${COPY.started}. ${COPY.startedBody(sent.name, sent.promote)}`,
         });
+        if (!mounted.current) return;
         if (router.canGoBack()) router.back();
         else router.replace(settingsPageRoute({ id: "semester" }));
       })
@@ -237,9 +257,7 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
 
   return (
     <Screen
-      header={
-        <Header lead="back" backTo={COPY.title} title={COPY.newTitle} />
-      }
+      header={<Header lead="back" backTo={COPY.title} title={COPY.newTitle} />}
     >
       <View style={styles.form}>
         {started ? (

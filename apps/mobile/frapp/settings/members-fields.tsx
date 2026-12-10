@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -54,10 +54,10 @@ import { color } from "../theme";
 import {
   Footnote,
   OpenName,
-  SavedNameField,
   membersStyles as styles,
   useRefuseOffline,
 } from "./members-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 const NEW_FIELD = "new";
@@ -250,6 +250,16 @@ function FieldScreen({ id }: { id: string }) {
       .mutateAsync({ id: field.id, body })
       .catch(() => toast({ line: failed }));
   };
+  /** A typed field's save: its failure is said under the field. */
+  const saveTyped = (
+    body: UpdateCustomFieldInput,
+    failed: string,
+  ): Promise<true | string> =>
+    !field
+      ? Promise.resolve(failed)
+      : isOffline
+        ? Promise.resolve(WORDS.offline)
+        : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
   const more: MenuEntry[] | undefined = field
     ? [
         {
@@ -291,12 +301,15 @@ function FieldScreen({ id }: { id: string }) {
         />
       ) : (
         <View style={styles.groups}>
-          <SavedNameField
+          <SavedField
             label={MEMBER_FIELDS_COPY.name}
             value={field.label}
+            required
             maxLength={MEMBER_FIELD_LABEL_MAX_LENGTH}
             disabled={isOffline}
-            onSave={(label) => save({ label }, WORDS.renameFailed(field.label))}
+            onSave={(label) =>
+              saveTyped({ label }, WORDS.renameFailed(field.label))
+            }
           />
           <Group>
             <Row
@@ -338,12 +351,26 @@ function FieldScreen({ id }: { id: string }) {
             />
           </Group>
           {field.type === "text" ? (
-            <LongestAnswerField
-              value={field.options?.max_length ?? null}
+            <SavedField
+              label={MEMBER_FIELDS_COPY.maxLength}
+              value={longestAnswerText(field.options?.max_length ?? null)}
+              keyboardType="number-pad"
+              placeholder={MEMBER_FIELDS_COPY.noLimit}
               disabled={isOffline}
-              onSave={(max) =>
-                save(
-                  { options: withMaxLength(field.options, max) },
+              accept={(next) => /^\d*$/.test(next)}
+              check={(next) =>
+                parseMaxLength(next) === undefined
+                  ? MEMBER_FIELDS_COPY.maxLengthFloor
+                  : null
+              }
+              onSave={(next) =>
+                saveTyped(
+                  {
+                    options: withMaxLength(
+                      field.options,
+                      parseMaxLength(next) ?? null,
+                    ),
+                  },
                   WORDS.changeFailed(field.label),
                 )
               }
@@ -396,57 +423,9 @@ function SwitchRow({
   );
 }
 
-/**
- * A text field's longest answer, typed in place and saved on Done or on
- * leaving it; blank is "No limit".
- */
-function LongestAnswerField({
-  value,
-  disabled,
-  onSave,
-}: {
-  value: number | null;
-  disabled: boolean;
-  onSave: (next: number | null) => void;
-}) {
-  const saved = value === null ? "" : String(value);
-  const [typed, setTyped] = useState(saved);
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setTyped(value === null ? "" : String(value));
-  }, [value]);
-  const commit = () => {
-    const next = parseMaxLength(typed);
-    if (next === undefined) {
-      toast({ line: MEMBER_FIELDS_COPY.maxLengthFloor });
-      setTyped(saved);
-      return;
-    }
-    if (next !== value) onSave(next);
-  };
-  return (
-    <Field label={MEMBER_FIELDS_COPY.maxLength}>
-      <TextField
-        size="base"
-        keyboardType="number-pad"
-        returnKeyType="done"
-        value={typed}
-        disabled={disabled}
-        placeholder={MEMBER_FIELDS_COPY.noLimit}
-        onChangeText={(next) => {
-          if (/^\d*$/.test(next)) setTyped(next);
-        }}
-        onFocus={() => {
-          focused.current = true;
-        }}
-        onBlur={() => {
-          focused.current = false;
-          commit();
-        }}
-        onSubmitEditing={commit}
-      />
-    </Field>
-  );
+/** A text field's longest answer as typed: blank is "No limit". */
+function longestAnswerText(max: number | null): string {
+  return max === null ? "" : String(max);
 }
 
 /**

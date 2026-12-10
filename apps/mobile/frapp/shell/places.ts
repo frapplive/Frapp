@@ -227,6 +227,20 @@ export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
+/** The Directory's name for the list it opens on: `invited`. */
+export const DIRECTORY_LIST_PARAM = "list";
+
+/**
+ * The Directory, `/x/directory`, or opened on Invited
+ * (`/x/directory?list=invited`), as Members and invites' "Invited, not
+ * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ */
+export function directoryPath(list?: "invited"): string {
+  return list
+    ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
+    : PLACE_PATHS.directory;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 

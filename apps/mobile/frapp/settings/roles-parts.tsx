@@ -23,8 +23,9 @@ import { toast } from "../ui/toast";
 /*
  * The pieces Settings › Roles and permissions' screens share on the phone
  * (3F5, #7447), mirroring web's `apps/web/frapp/settings/roles-parts.tsx`:
- * the name field that saves on leaving it, the name dialog Add role and Add
- * a tier open, and the switches a tier or an outside role is edited with.
+ * the name dialog Add role and Add a tier open, and the switches a tier or
+ * an outside role is edited with. A name saves through `SavedField`
+ * (`./saved-field`).
  */
 
 /** "What failed. Why.", one toast line. */
@@ -106,62 +107,6 @@ export function GoneLine({ what }: { what: string }) {
     <EmptyLine
       line={`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
     />
-  );
-}
-
-/**
- * A name that saves on its own, as web's: on Done or on leaving the field,
- * with a quiet "Saved"; a blank name or a failed save puts the old one back.
- */
-export function NameField({
-  value,
-  maxLength,
-  disabled,
-  onSave,
-}: {
-  value: string;
-  maxLength: number;
-  disabled: boolean;
-  onSave: (name: string) => Promise<unknown>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [shown, setShown] = useState(value);
-  const [saved, setSaved] = useState(false);
-  if (shown !== value) {
-    setShown(value);
-    setDraft(value);
-  }
-  const commit = () => {
-    const name = draft.trim();
-    if (!name || name === value) {
-      setDraft(value);
-      return;
-    }
-    setSaved(false);
-    onSave(name).then(
-      () => setSaved(true),
-      () => setDraft(value),
-    );
-  };
-  return (
-    <View>
-      <Field label={ROLES_PAGE_WORDS.name}>
-        <TextField
-          value={draft}
-          maxLength={maxLength}
-          disabled={disabled}
-          returnKeyType="done"
-          onChangeText={(next) => {
-            setSaved(false);
-            setDraft(next);
-          }}
-          onEndEditing={commit}
-        />
-      </Field>
-      <Text accessibilityLiveRegion="polite" style={styles.saved}>
-        {saved ? ROLES_PAGE_WORDS.saved : ""}
-      </Text>
-    </View>
   );
 }
 
@@ -315,12 +260,6 @@ const styles = StyleSheet.create({
   dot: { width: size.dot, height: size.dot, borderRadius: size.dot },
   dotNone: { borderWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   footnote: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: space[1],
-    marginTop: space[1],
-  },
-  saved: {
     ...text("meta"),
     color: color.textMuted,
     paddingHorizontal: space[1],

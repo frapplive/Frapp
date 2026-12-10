@@ -42,11 +42,7 @@ import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-import {
-  Choices,
-  ConfigGate,
-  ReadOnlyLine,
-} from "./chapter-profile-field";
+import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**

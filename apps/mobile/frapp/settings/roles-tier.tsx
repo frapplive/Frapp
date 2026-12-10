@@ -40,7 +40,6 @@ import {
   ColorDot,
   Footnote,
   GoneLine,
-  NameField,
   PermissionSwitches,
   RoleValueTrailing,
   RolesLoadFailed,
@@ -50,6 +49,7 @@ import {
   rolesStyles,
   useOffline,
 } from "./roles-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
  * A tier, opened, on the phone (3F5, #7447; `view=tier&item=<id>`): the
@@ -200,17 +200,17 @@ function TierBody({
     <Screen header={header(tier.name, more)}>
       <View style={rolesStyles.groups}>
         {lockedReason ? <Footnote>{lockedReason}</Footnote> : null}
-        <NameField
+        <SavedField
+          label={ROLES_PAGE_WORDS.name}
           value={tier.name}
+          required
           maxLength={ROLE_TIER_NAME_MAX_LENGTH}
           disabled={!editable || isOffline}
           onSave={(name) =>
-            updateTier
-              .mutateAsync({ id: tier.id, body: { name } })
-              .catch((error: unknown) => {
-                failed(ROLES_PAGE_WORDS.renameFailed(tier.name), error);
-                throw error;
-              })
+            savedOrSaid(
+              () => updateTier.mutateAsync({ id: tier.id, body: { name } }),
+              ROLES_PAGE_WORDS.renameFailed(tier.name),
+            )
           }
         />
         <Group>

@@ -51,9 +51,9 @@ vi.mock("@repo/hooks", async () => {
   const draft = await vi.importActual<
     typeof import("@repo/hooks/semester-draft")
   >("@repo/hooks/semester-draft");
-  const errors = await vi.importActual<
-    typeof import("@repo/hooks/error-copy")
-  >("@repo/hooks/error-copy");
+  const errors = await vi.importActual<typeof import("@repo/hooks/error-copy")>(
+    "@repo/hooks/error-copy",
+  );
   const semesters = await import("@repo/hooks/use-semesters");
   return {
     ...draft,

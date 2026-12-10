@@ -40,12 +40,8 @@ import {
   TypeScreen,
   VocabularyScreen,
 } from "./chapter-profile-about";
-import {
-  ConfigGate,
-  ReadOnlyLine,
-  SavedField,
-  savedOrSaid,
-} from "./chapter-profile-field";
+import { ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
+import { SavedField, savedOrSaid } from "./saved-field";
 import {
   AccentScreen,
   BackgroundScreen,
@@ -64,9 +60,12 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  */
 export function ChapterProfilePageScreen({
   view,
+  straight = false,
 }: {
   view?: SettingsPageView;
   item?: string;
+  /** Opened in its list's place: back names no list. */
+  straight?: boolean;
 }) {
   const opened = chapterProfileView(view);
   const settings = useChapterProfileSettings();
@@ -92,7 +91,7 @@ export function ChapterProfilePageScreen({
       header={
         <Header
           lead="back"
-          backTo={SETTINGS_LIST_TITLES.chapter}
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={WORDS.title}
         />
       }

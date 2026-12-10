@@ -69,10 +69,7 @@ const FALL: Archive = {
   created_at: "2025-12-14T12:00:00.000Z",
 };
 
-function renderPage(
-  permissions: string[] = OFFICER,
-  view?: "new-semester",
-) {
+function renderPage(permissions: string[] = OFFICER, view?: "new-semester") {
   return render(<SemesterPage context={{ permissions }} view={view} />);
 }
 
@@ -245,9 +242,7 @@ describe("Semester", () => {
       "Fall 2026",
     );
     expect(startButton()).toHaveAttribute("aria-disabled", "true");
-    expect(
-      screen.getByRole("switch", { name: /full member/ }),
-    ).toBeDisabled();
+    expect(screen.getByRole("switch", { name: /full member/ })).toBeDisabled();
   });
 
   it("holds Start until next month once this month's is spent", () => {
@@ -262,11 +257,40 @@ describe("Semester", () => {
     expect(screen.queryByRole("switch")).toBeNull();
   });
 
+  it("never promotes for a role that can't see the switch, even from a kept draft", async () => {
+    const officer = renderPage(OFFICER, "new-semester");
+    await userEvent.type(
+      screen.getByLabelText("Name of the semester ending"),
+      "Fall 2026",
+    );
+    await userEvent.click(
+      screen.getByRole("switch", {
+        name: "Make every Aspirant a full member",
+      }),
+    );
+    officer.unmount();
+    renderPage(["members:view", "semester:rollover"], "new-semester");
+    expect(screen.getByLabelText("Name of the semester ending")).toHaveValue(
+      "Fall 2026",
+    );
+    expect(screen.queryByRole("switch")).toBeNull();
+    await userEvent.click(startButton());
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).not.toMatch(/full member/);
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Start new semester" }),
+    );
+    expect(state.rollover).toHaveBeenCalledWith(
+      expect.objectContaining({ promote_new_members: false }),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.not.stringMatching(/full member/),
+    });
+  });
+
   it("asks before Discard draft throws it away", async () => {
     renderPage(OFFICER, "new-semester");
-    expect(
-      screen.queryByRole("button", { name: "Discard draft" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Discard draft" })).toBeNull();
     const name = screen.getByLabelText("Name of the semester ending");
     await userEvent.type(name, "Fall 2026");
     await userEvent.click(

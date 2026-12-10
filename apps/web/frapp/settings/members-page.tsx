@@ -67,13 +67,20 @@ export function MembersPage({
   const [view, setView] = useState<"page" | "fields" | "classes">(
     opened === "fields" || opened === "classes" ? opened : "page",
   );
+  // The address's item opens only the first view opened from the address:
+  // Back to the overview and into the list again opens the list itself.
+  const [addressItem, setAddressItem] = useState(item);
+  const back = () => {
+    setAddressItem(undefined);
+    setView("page");
+  };
   const rows = membersPageRows(context);
   if (view === "fields") {
     return (
       <MemberFieldsView
         allowed={rows.fields}
-        item={opened === "fields" ? item : undefined}
-        onBack={() => setView("page")}
+        item={opened === "fields" ? addressItem : undefined}
+        onBack={back}
       />
     );
   }
@@ -81,8 +88,8 @@ export function MembersPage({
     return (
       <PledgeClassesView
         allowed={rows.classes}
-        item={opened === "classes" ? item : undefined}
-        onBack={() => setView("page")}
+        item={opened === "classes" ? addressItem : undefined}
+        onBack={back}
       />
     );
   }

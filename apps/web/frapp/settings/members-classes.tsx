@@ -55,9 +55,9 @@ import {
   BackLink,
   Footnote,
   OpenName,
-  SavedNameField,
   useRefuseOffline,
 } from "./members-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
  * Members and invites › Pledge class in the new Frapp (3F6, #7448), opened
@@ -335,7 +335,6 @@ function ClassEditor({
   const rename = useRenamePledgeClass();
   const groups = useGroups();
   const setMentionable = useSetGroupMentionable();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useNetwork();
   const mention = pledgeClassGroup(groups.data, pledgeClass.id);
   const menu: MenuEntry[] = [
@@ -358,17 +357,20 @@ function ClassEditor({
           />
         }
       />
-      <SavedNameField
+      <SavedField
         label={PEOPLE_SETTINGS_COPY.name}
         value={pledgeClass.name}
         maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
+        required
         disabled={isOffline}
-        onSave={(name) => {
-          if (refuseOffline()) return;
-          rename
-            .mutateAsync({ id: pledgeClass.id, name })
-            .catch(() => toast({ line: WORDS.renameFailed(pledgeClass.name) }));
-        }}
+        onSave={(name) =>
+          isOffline
+            ? Promise.resolve(WORDS.offline)
+            : savedOrSaid(
+                () => rename.mutateAsync({ id: pledgeClass.id, name }),
+                WORDS.renameFailed(pledgeClass.name),
+              )
+        }
       />
       {mention ? (
         <Group>

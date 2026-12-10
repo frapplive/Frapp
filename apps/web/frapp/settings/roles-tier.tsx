@@ -42,13 +42,13 @@ import {
   ColorDot,
   GoneLine,
   LockedLine,
-  NameField,
   PermissionSwitches,
   RolesLoadFailed,
   ViewHead,
   ViewSkeleton,
   failed,
 } from "./roles-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
  * A tier, opened (R15Settings "A tier, opened"; `?view=tier&item=<id>`):
@@ -237,17 +237,17 @@ function TierBody({
     <div className="fr:flex fr:flex-col fr:gap-5">
       {head(tier.name, menu)}
       {lockedReason ? <LockedLine>{lockedReason}</LockedLine> : null}
-      <NameField
+      <SavedField
+        label={ROLES_PAGE_WORDS.name}
         value={tier.name}
         maxLength={ROLE_TIER_NAME_MAX_LENGTH}
+        required
         disabled={!editable || isOffline}
         onSave={(name) =>
-          updateTier
-            .mutateAsync({ id: tier.id, body: { name } })
-            .catch((error: unknown) => {
-              failed(ROLES_PAGE_WORDS.renameFailed(tier.name), error);
-              throw error;
-            })
+          savedOrSaid(
+            () => updateTier.mutateAsync({ id: tier.id, body: { name } }),
+            ROLES_PAGE_WORDS.renameFailed(tier.name),
+          )
         }
       />
       <Group>

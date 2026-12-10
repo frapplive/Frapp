@@ -20,6 +20,7 @@ const state = vi.hoisted(() => ({
   members: undefined as Record<string, unknown>[] | undefined,
   assign: vi.fn(),
   createClass: vi.fn(),
+  invited: undefined as { waiting: { id: string }[] } | undefined,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -86,7 +87,7 @@ vi.mock("@repo/hooks", async () => {
     usePatchOrgConfig: () => mutation(state.patch),
     usePendingConfigKeys: () => new Set(),
     useInvitedList: () => ({
-      data: { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }], recent: [] },
+      data: state.invited ? { ...state.invited, recent: [] } : undefined,
     }),
     useJoinLink: () => ({
       read: { isError: false, refetch: vi.fn() },
@@ -195,6 +196,7 @@ describe("the phone's Members and invites", () => {
     };
     state.configFailed = false;
     state.joinOn = true;
+    state.invited = { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }] };
     state.fields = [field("f1", "Hometown", 0), field("f2", "Shirt size", 1)];
     state.fieldsFailed = false;
     state.classes = [
@@ -276,10 +278,48 @@ describe("the phone's Members and invites", () => {
     expect(said).not.toContain("Role for new invites");
   });
 
-  it("opens the Directory for the Invited row", async () => {
+  it("opens the Directory on Invited for the Invited row, as web's does", async () => {
     await draw(<MembersPageScreen />);
     await press("Invited, not joined yet");
-    expect(router.push).toHaveBeenCalledWith("/x/directory");
+    expect(router.push).toHaveBeenCalledWith("/x/directory?list=invited");
+  });
+
+  it("counts an empty Invited list as 0, and counts nothing before it is read", async () => {
+    state.invited = { waiting: [] };
+    await draw(<MembersPageScreen />);
+    const invitedRow = () =>
+      tree!.root
+        .findAll((each) => (each.type as unknown) === "Pressable")
+        .find((each) =>
+          String(each.props.accessibilityLabel).startsWith(
+            "Invited, not joined yet",
+          ),
+        )!;
+    expect(screenText({ root: invitedRow() } as never)).toContain("0");
+    act(() => tree!.unmount());
+    state.invited = undefined;
+    await draw(<MembersPageScreen />);
+    expect(screenText({ root: invitedRow() } as never)).not.toMatch(/\d/);
+  });
+
+  it("says so when the viewer can change nothing here", async () => {
+    state.permissions = [];
+    await draw(<MembersPageScreen />);
+    expect(screenText(tree!)).toContain(
+      "Your role can't change anything on this page.",
+    );
+  });
+
+  it("backs to Chapter settings, or, opened in its list's place, names no list", async () => {
+    const backs = () =>
+      tree!.root
+        .findAll((each) => (each.type as unknown) === "Pressable")
+        .map((each) => each.props.accessibilityLabel as string);
+    await draw(<MembersPageScreen />);
+    expect(backs()).toContain("Back to Chapter settings");
+    act(() => tree!.unmount());
+    await draw(<MembersPageScreen straight />);
+    expect(backs()).not.toContain("Back to Chapter settings");
   });
 
   it("opens Member fields and Pledge class as screens of their own", async () => {

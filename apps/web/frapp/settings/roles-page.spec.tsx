@@ -387,6 +387,7 @@ describe("Roles and permissions", () => {
         body: { name: "Committee heads" },
       });
       expect(await screen.findByDisplayValue("Chairs")).toBeInTheDocument();
+      expect(screen.getByText("Couldn't rename Chairs")).toBeInTheDocument();
     });
 
     it("says a tier that was deleted, with a way back", async () => {
@@ -441,6 +442,40 @@ describe("Roles and permissions", () => {
         id: "r-rec",
         body: { permission_overrides: { "members:view": null } },
       });
+    });
+
+    it("renames once on Enter, not again on leaving, with a quiet check", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      const name = screen.getByRole("textbox", { name: "Name" });
+      await userEvent.clear(name);
+      await userEvent.type(name, "Rush Chair{Enter}");
+      await userEvent.tab();
+      expect(
+        await screen.findByRole("img", { name: "Saved" }),
+      ).toBeInTheDocument();
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { name: "Rush Chair" },
+      });
+    });
+
+    it("says why On isn't offered for what the viewer's own role doesn't have", async () => {
+      state.permissions = ["members:view", "roles:manage", "events:create"];
+      state.viewer = "u-jordan";
+      render(<RolesPage context={context()} view="role" item="r-stew" />);
+      expect(
+        screen.getAllByText("Your own role does not have this").length,
+      ).toBeGreaterThan(0);
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: /See chapter settings for Stewardship Chair/,
+        }),
+      );
+      expect(
+        await screen.findByRole("option", { name: "Off" }),
+      ).toBeInTheDocument();
+      expect(screen.queryByRole("option", { name: "On" })).toBeNull();
     });
 
     it("saves the @mention switch at once", async () => {
@@ -553,5 +588,4 @@ describe("Roles and permissions", () => {
   });
 });
 
-const ROLES_GROUPS_EMPTY =
-  "No class year or major has members yet.";
+const ROLES_GROUPS_EMPTY = "No class year or major has members yet.";

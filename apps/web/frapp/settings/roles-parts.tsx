@@ -23,8 +23,7 @@ import { toast } from "../ui/toast";
 
 /*
  * The pieces Settings › Roles and permissions' views share on web (3F5,
- * #7447): the way back and the view's own header, the name field that saves
- * on leaving it, the name dialog Add role and Add a tier open, and the
+ * #7447): the way back and the view's own header, the name dialog Add role and Add a tier open, and the
  * switches a tier or an outside role is edited with. The phone's are in
  * `apps/mobile/frapp/settings/roles-parts.tsx`.
  */
@@ -144,72 +143,6 @@ export function LockedLine({ children }: { children: ReactNode }) {
     <p className="fr:m-0 fr:px-1 fr:text-label fr:text-text-muted">
       {children}
     </p>
-  );
-}
-
-/**
- * A name that saves on its own (rulebook § 9): on Enter or on leaving the
- * field, with a quiet "Saved"; Escape puts the old name back, and so does a
- * blank name or a failed save.
- */
-export function NameField({
-  value,
-  maxLength,
-  disabled,
-  onSave,
-}: {
-  value: string;
-  maxLength: number;
-  disabled: boolean;
-  /** Resolves once saved; a rejection puts the old name back. */
-  onSave: (name: string) => Promise<unknown>;
-}) {
-  const [draft, setDraft] = useState(value);
-  const [shown, setShown] = useState(value);
-  const [saved, setSaved] = useState(false);
-  // A rename from elsewhere (or this one landing) starts the field over.
-  if (shown !== value) {
-    setShown(value);
-    setDraft(value);
-  }
-  const commit = () => {
-    const name = draft.trim();
-    if (!name || name === value) {
-      setDraft(value);
-      return;
-    }
-    setSaved(false);
-    onSave(name).then(
-      () => setSaved(true),
-      () => setDraft(value),
-    );
-  };
-  return (
-    <Field label={ROLES_PAGE_WORDS.name}>
-      <TextField
-        value={draft}
-        maxLength={maxLength}
-        disabled={disabled}
-        onChange={(event) => {
-          setSaved(false);
-          setDraft(event.target.value);
-        }}
-        onBlur={commit}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") event.currentTarget.blur();
-          if (event.key === "Escape") {
-            setDraft(value);
-            event.stopPropagation();
-          }
-        }}
-      />
-      <span
-        aria-live="polite"
-        className="fr:mt-1 fr:min-h-4 fr:px-1 fr:text-meta fr:text-text-muted"
-      >
-        {saved ? ROLES_PAGE_WORDS.saved : ""}
-      </span>
-    </Field>
   );
 }
 

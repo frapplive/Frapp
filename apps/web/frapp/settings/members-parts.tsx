@@ -1,19 +1,18 @@
 "use client";
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { MEMBERS_PAGE_WORDS } from "@repo/hooks";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { cn } from "../ui/cn";
-import { Field, TextField } from "../ui/field";
 import { FOCUS_CLASS } from "../ui/focus";
 import { LinkButton } from "../ui/section-header";
 import { toast } from "../ui/toast";
 
 /**
  * The pieces Members and invites' views share on web (3F6, #7448): the back
- * link above a view, a row's chevron, a list row's name that opens it, and
- * a name field that saves as it is left. The phone's are
+ * link above a view, a row's chevron, and a list row's name that opens it.
+ * The phone's are
  * `apps/mobile/frapp/settings/members-parts.tsx`.
  */
 
@@ -76,66 +75,6 @@ export function useRefuseOffline(): () => boolean {
     if (isOffline) toast({ line: MEMBERS_PAGE_WORDS.offline });
     return isOffline;
   };
-}
-
-/**
- * A name that saves as it is left (rulebook § 9): Enter or leaving the
- * field saves it, Escape puts the saved name back, and a blank name is
- * never sent. A change saved elsewhere shows while the field isn't being
- * edited.
- */
-export function SavedNameField({
-  label,
-  value,
-  maxLength,
-  disabled = false,
-  onSave,
-}: {
-  label: string;
-  value: string;
-  maxLength?: number;
-  disabled?: boolean;
-  onSave: (next: string) => void;
-}) {
-  const [text, setText] = useState(value);
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value);
-  }, [value]);
-  const commit = () => {
-    const next = text.trim();
-    if (!next) {
-      setText(value);
-      return;
-    }
-    if (next !== value) onSave(next);
-  };
-  return (
-    <Field label={label}>
-      <TextField
-        value={text}
-        maxLength={maxLength}
-        disabled={disabled}
-        onChange={(event) => setText(event.target.value)}
-        onFocus={() => {
-          focused.current = true;
-        }}
-        onBlur={() => {
-          focused.current = false;
-          commit();
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Enter") {
-            event.preventDefault();
-            commit();
-          } else if (event.key === "Escape") {
-            event.preventDefault();
-            setText(value);
-          }
-        }}
-      />
-    </Field>
-  );
 }
 
 /** A view's muted line under its group. */

@@ -186,8 +186,7 @@ function StartRow({
   onOpen: () => void;
 }) {
   const { started } = useSemesterDraft();
-  const opensOn =
-    status === "ready" ? semesterRolloverOpensOn(archives) : null;
+  const opensOn = status === "ready" ? semesterRolloverOpensOn(archives) : null;
   return (
     <Row
       size="compact"
@@ -238,7 +237,10 @@ function NewSemester({
     today: localIsoDate(new Date()),
   });
   const hold = paid.hold;
-  const promote = draft.promoteNewMembers ? { pledgeTerm } : null;
+  // Promoting is sent, and said, only when the switch is shown: a role
+  // without `roles:manage` never sees it, so a remembered draft can't send it.
+  const promoting = draft.promoteNewMembers && canPromote;
+  const promote = promoting ? { pledgeTerm } : null;
   const nextDay = form.end ? dayAfter(form.end) : null;
 
   const start = () => {
@@ -249,7 +251,7 @@ function NewSemester({
         label: form.name,
         start_date: form.start,
         end_date: form.end,
-        promote_new_members: draft.promoteNewMembers,
+        promote_new_members: promoting,
       })
       .then(() => {
         clear();

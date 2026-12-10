@@ -15,7 +15,7 @@ import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
-import { EmptyLine } from "../ui/states";
+import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
@@ -49,14 +49,51 @@ export function SettingsPageScreen({
   /** The tier, role or group that screen opens. */
   item?: string;
 }) {
-  const Built = id ? BUILT_PAGE_SCREENS[id as SettingsPageId] : undefined;
-  if (Built) {
+  const { ready } = useSettingsPages("phone");
+  const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
+  const Built = page ? BUILT_PAGE_SCREENS[page.id] : undefined;
+  if (!Built || !page) return <PendingPageScreen id={id} straight={straight} />;
+  const opened = settingsPageView(view);
+  // A Chapter page decides what the viewer has from their permissions, so
+  // until they are read it holds its shape (a cold start on a link).
+  if (page.area === "chapter" && !ready) {
     return (
-      <Built view={settingsPageView(view)} item={settingsPageItem(item)} />
+      <Screen
+        header={
+          <Header
+            lead="back"
+            backTo={
+              opened || straight ? undefined : SETTINGS_LIST_TITLES[page.area]
+            }
+            title={opened ? undefined : page.title}
+          />
+        }
+      >
+        <Skeleton label={page.title}>
+          <Group>
+            <SkeletonRow lead="none" size="compact" />
+            <SkeletonRow lead="none" size="compact" />
+            <SkeletonRow lead="none" size="compact" />
+          </Group>
+        </Skeleton>
+      </Screen>
     );
   }
-  return <PendingPageScreen id={id} straight={straight} />;
+  return (
+    <Built view={opened} item={settingsPageItem(item)} straight={straight} />
+  );
 }
+
+/** What a built page is opened with. */
+export type BuiltPageProps = {
+  view?: SettingsPageView;
+  item?: string;
+  /**
+   * Opened in its list's place (`settings-list.tsx` replaces the list with
+   * it): its header's back names no list.
+   */
+  straight?: boolean;
+};
 
 /**
  * The pages built in the new look, by their id, each with the lists it
@@ -65,10 +102,7 @@ export function SettingsPageScreen({
  * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
  */
 export const BUILT_PAGE_SCREENS: Partial<
-  Record<
-    SettingsPageId,
-    ComponentType<{ view?: SettingsPageView; item?: string }>
-  >
+  Record<SettingsPageId, ComponentType<BuiltPageProps>>
 > = {
   // 3F2 (#7444).
   notifications: ({ view }) =>
@@ -80,7 +114,9 @@ export const BUILT_PAGE_SCREENS: Partial<
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
   // 3F4 (#7446).
-  "chapter-profile": ({ view }) => <ChapterProfilePageScreen view={view} />,
+  "chapter-profile": ({ view, straight }) => (
+    <ChapterProfilePageScreen view={view} straight={straight} />
+  ),
   semester: SemesterPageScreen,
   // 3F5 (#7447).
   roles: RolesPageScreen,

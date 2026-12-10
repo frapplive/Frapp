@@ -146,7 +146,7 @@ describe("Chapter profile", () => {
     expect(state.update).not.toHaveBeenCalled();
   });
 
-  it("says a failed save under the field and keeps what was typed", async () => {
+  it("says a failed save under the field and puts the stored text back", async () => {
     state.update.mockRejectedValue(new Error("nope"));
     render(<ChapterProfilePage />);
     await userEvent.clear(field("Name"));
@@ -154,7 +154,53 @@ describe("Chapter profile", () => {
     expect(
       await screen.findByText("Couldn't save. Try again."),
     ).toBeInTheDocument();
-    expect(field("Name")).toHaveValue("Northfield Alpha");
+    expect(field("Name")).toHaveValue("Northfield");
+    expect(screen.queryByRole("img", { name: "Saved" })).toBeNull();
+  });
+
+  it("saves once on Enter, not again when the field is then left", async () => {
+    let land: (value: unknown) => void = () => {};
+    state.update.mockImplementation(
+      () => new Promise((resolve) => (land = resolve)),
+    );
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "Northfield Alpha{Enter}");
+    await userEvent.tab();
+    land({});
+    expect(
+      await screen.findByRole("img", { name: "Saved" }),
+    ).toBeInTheDocument();
+    await userEvent.click(field("Name"));
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps, and then saves, what is typed while a save is out", async () => {
+    const lands: ((value: unknown) => void)[] = [];
+    state.update.mockImplementation(
+      () => new Promise((resolve) => lands.push(resolve)),
+    );
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "Northfield{Enter}");
+    // Typed back to what is stored: nothing to send.
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.type(field("Name"), " Alpha{Enter} Beta");
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.update).toHaveBeenLastCalledWith({
+      name: "Northfield Alpha",
+    });
+    lands[0]!({});
+    expect(
+      await screen.findByRole("img", { name: "Saved" }),
+    ).toBeInTheDocument();
+    expect(field("Name")).toHaveValue("Northfield Alpha Beta");
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledTimes(2);
+    expect(state.update).toHaveBeenLastCalledWith({
+      name: "Northfield Alpha Beta",
+    });
   });
 
   it("puts the stored text back on Escape", async () => {
@@ -257,6 +303,54 @@ describe("Chapter profile", () => {
     expect(state.patch).toHaveBeenCalledWith({
       branding: { founded_at: 1905 },
     });
+  });
+
+  it.each([
+    ["read-only", { canManage: false, canEditProfile: false }, false],
+    ["offline", {}, true],
+  ] as const)("holds every Vocabulary word %s", (_, over, offline) => {
+    state.settings = settings(over);
+    state.offline = offline;
+    render(<ChapterProfilePage view="vocabulary" />);
+    const words = screen.getAllByRole("textbox");
+    expect(words.length).toBeGreaterThan(1);
+    for (const word of words) expect(word).toBeDisabled();
+  });
+
+  it.each([
+    ["read-only", { canManage: false, canEditProfile: false }, false],
+    ["offline", {}, true],
+  ] as const)("holds every Accent swatch %s", async (_, over, offline) => {
+    state.settings = settings(over);
+    state.offline = offline;
+    render(<ChapterProfilePage view="accent" />);
+    const swatches = screen
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-pressed"));
+    expect(swatches.length).toBeGreaterThan(1);
+    for (const swatch of swatches) expect(swatch).toBeDisabled();
+    expect(field("Custom color")).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("puts the stored swatch back as the pressed one when its save fails", async () => {
+    let fail: (error: unknown) => void = () => {};
+    state.update.mockImplementation(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+    render(<ChapterProfilePage view="accent" />);
+    const purple = screen.getByRole("button", { name: "Purple" });
+    const crimson = screen.getByRole("button", { name: "Crimson" });
+    expect(purple).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(crimson);
+    expect(crimson).toHaveAttribute("aria-pressed", "true");
+    expect(purple).toHaveAttribute("aria-pressed", "false");
+    fail(new Error("nope"));
+    await vi.waitFor(() =>
+      expect(purple).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(crimson).toHaveAttribute("aria-pressed", "false");
   });
 
   it("hides Greek letters for an organization that never shows them", () => {

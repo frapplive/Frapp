@@ -1,7 +1,7 @@
 "use client";
 
 import { Plus, Trash2, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
@@ -51,10 +51,10 @@ import {
   BackLink,
   Footnote,
   OpenName,
-  SavedNameField,
   useRefuseOffline,
 } from "./members-parts";
 import { RowValue } from "./notifications-page";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 export const NEW_FIELD = "new";
@@ -302,6 +302,11 @@ function FieldEditor({
       .mutateAsync({ id: field.id, body })
       .catch(() => toast({ line: failed }));
   };
+  // What a field that saves on its own sends: it says its own failure.
+  const saveText = (body: UpdateCustomFieldInput, failed: string) =>
+    isOffline
+      ? Promise.resolve(WORDS.offline)
+      : savedOrSaid(() => update.mutateAsync({ id: field.id, body }), failed);
   const changeFailed = WORDS.changeFailed(field.label);
   const menu: MenuEntry[] = [
     {
@@ -323,12 +328,13 @@ function FieldEditor({
           />
         }
       />
-      <SavedNameField
+      <SavedField
         label={MEMBER_FIELDS_COPY.name}
         value={field.label}
         maxLength={MEMBER_FIELD_LABEL_MAX_LENGTH}
+        required
         disabled={isOffline}
-        onSave={(label) => save({ label }, WORDS.renameFailed(field.label))}
+        onSave={(label) => saveText({ label }, WORDS.renameFailed(field.label))}
       />
       <Group>
         <Row
@@ -365,11 +371,29 @@ function FieldEditor({
         />
       </Group>
       {field.type === "text" ? (
-        <LongestAnswerField
-          value={field.options?.max_length ?? null}
+        <SavedField
+          label={MEMBER_FIELDS_COPY.maxLength}
+          value={String(field.options?.max_length ?? "")}
+          inputMode="numeric"
+          accept={(next) => /^\d*$/.test(next)}
+          placeholder={MEMBER_FIELDS_COPY.noLimit}
+          className="fr:w-field-area"
+          check={(next) =>
+            parseMaxLength(next) === undefined
+              ? MEMBER_FIELDS_COPY.maxLengthFloor
+              : null
+          }
           disabled={isOffline}
-          onSave={(max) =>
-            save({ options: withMaxLength(field.options, max) }, changeFailed)
+          onSave={(next) =>
+            saveText(
+              {
+                options: withMaxLength(
+                  field.options,
+                  parseMaxLength(next) ?? null,
+                ),
+              },
+              changeFailed,
+            )
           }
         />
       ) : null}
@@ -417,72 +441,15 @@ function SwitchRow({
   );
 }
 
-/**
- * A text field's longest answer, under the field's rows: a number saved on
- * Enter or on leaving it; blank is "No limit", and Escape puts the saved
- * value back.
- */
-function LongestAnswerField({
-  value,
-  disabled,
-  onSave,
-}: {
-  value: number | null;
-  disabled: boolean;
-  onSave: (next: number | null) => void;
-}) {
-  const saved = value === null ? "" : String(value);
-  const [text, setText] = useState(saved);
-  const focused = useRef(false);
-  useEffect(() => {
-    if (!focused.current) setText(value === null ? "" : String(value));
-  }, [value]);
-  const commit = () => {
-    const next = parseMaxLength(text);
-    if (next === undefined) {
-      toast({ line: MEMBER_FIELDS_COPY.maxLengthFloor });
-      setText(saved);
-      return;
-    }
-    if (next !== value) onSave(next);
-  };
-  return (
-    <Field label={MEMBER_FIELDS_COPY.maxLength}>
-      <LengthField
-        value={text}
-        disabled={disabled}
-        onChange={setText}
-        onFocus={() => {
-          focused.current = true;
-        }}
-        onBlur={() => {
-          focused.current = false;
-          commit();
-        }}
-        onEnter={commit}
-        onEscape={() => setText(saved)}
-      />
-    </Field>
-  );
-}
-
 /** The longest answer's box: digits only, "No limit" while blank. */
 function LengthField({
   value,
   disabled = false,
   onChange,
-  onFocus,
-  onBlur,
-  onEnter,
-  onEscape,
 }: {
   value: string;
   disabled?: boolean;
   onChange: (next: string) => void;
-  onFocus?: () => void;
-  onBlur?: () => void;
-  onEnter?: () => void;
-  onEscape?: () => void;
 }) {
   return (
     <TextField
@@ -494,16 +461,8 @@ function LengthField({
         const next = event.target.value;
         if (/^\d*$/.test(next)) onChange(next);
       }}
-      onFocus={onFocus}
-      onBlur={onBlur}
       onKeyDown={(event) => {
-        if (event.key === "Enter") {
-          event.preventDefault();
-          onEnter?.();
-        } else if (event.key === "Escape") {
-          event.preventDefault();
-          onEscape?.();
-        }
+        if (event.key === "Enter") event.preventDefault();
       }}
       className="fr:w-field-area"
     />

@@ -38,11 +38,7 @@ import {
   TypeView,
   VocabularyView,
 } from "./chapter-profile-about";
-import {
-  ConfigGate,
-  Opens,
-  ReadOnlyLine,
-} from "./chapter-profile-field";
+import { ConfigGate, Opens, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 import { AccentView, BackgroundView, MarkView } from "./chapter-profile-look";
 import { RowValue } from "./notifications-page";

@@ -70,13 +70,13 @@ import {
   ColorDot,
   GoneLine,
   LockedLine,
-  NameField,
   PermissionSwitches,
   RolesLoadFailed,
   ViewHead,
   ViewSkeleton,
   failed,
 } from "./roles-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /** The Tier picker's value for "outside the tiers". */
 const OUTSIDE = "outside";
@@ -260,11 +260,18 @@ function RoleBody({
         <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine>
       ) : null}
       {lockedReason ? <LockedLine>{lockedReason}</LockedLine> : null}
-      <NameField
+      <SavedField
+        label={ROLES_PAGE_WORDS.name}
         value={role.name}
         maxLength={ROLE_NAME_MAX_LENGTH}
+        required
         disabled={!writable || everyone}
-        onSave={(name) => save({ name })}
+        onSave={(name) =>
+          savedOrSaid(
+            () => updateRole.mutateAsync({ id: role.id, body: { name } }),
+            ROLES_PAGE_WORDS.renameFailed(role.name),
+          )
+        }
       />
       <Group>
         <Row
@@ -617,16 +624,25 @@ function OverrideList({
                       }
                     : { value: choice, label: CHOICE_LABEL[choice] },
               );
+              // On is offered only to who holds it (#4071): said on the row,
+              // as the tier page says a switch it can't turn on.
+              const onRefused = !lockedReason && !row.choices.includes("on");
               return (
                 <Row
                   key={entry.permission}
                   size="compact"
                   title={entry.label}
                   meta={
-                    row.setApart ? (
-                      <span className="fr:text-accent-text">
-                        {ROLES_PAGE_WORDS.setForRole}
-                      </span>
+                    row.setApart || onRefused ? (
+                      <>
+                        {row.setApart ? (
+                          <span className="fr:text-accent-text">
+                            {ROLES_PAGE_WORDS.setForRole}
+                          </span>
+                        ) : null}
+                        {row.setApart && onRefused ? " · " : null}
+                        {onRefused ? ROLES_PAGE_WORDS.lockedOwn : null}
+                      </>
                     ) : undefined
                   }
                   trailing={

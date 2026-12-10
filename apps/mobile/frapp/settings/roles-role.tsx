@@ -64,7 +64,6 @@ import {
   ColorDot,
   Footnote,
   GoneLine,
-  NameField,
   PermissionSwitches,
   RolesLoadFailed,
   RowValue,
@@ -73,6 +72,7 @@ import {
   rolesStyles,
   useOffline,
 } from "./roles-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 const OUTSIDE = "outside";
 
@@ -235,11 +235,18 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
       <View style={rolesStyles.groups}>
         {everyone ? <Footnote>{ROLES_PAGE_WORDS.everyoneLine}</Footnote> : null}
         {lockedReason ? <Footnote>{lockedReason}</Footnote> : null}
-        <NameField
+        <SavedField
+          label={ROLES_PAGE_WORDS.name}
           value={role.name}
+          required
           maxLength={ROLE_NAME_MAX_LENGTH}
           disabled={!writable || everyone}
-          onSave={(name) => save({ name })}
+          onSave={(name) =>
+            savedOrSaid(
+              () => updateRole.mutateAsync({ id: role.id, body: { name } }),
+              ROLES_PAGE_WORDS.saveFailed(role.name),
+            )
+          }
         />
         <Group>
           <Row
@@ -565,12 +572,18 @@ function OverrideList({
               const shown = row.holds
                 ? ROLES_PAGE_WORDS.on
                 : ROLES_PAGE_WORDS.off;
+              // On is offered only to who holds it (#4071): said on the row,
+              // as the tier screen says a switch it can't turn on (web's too).
+              const onRefused = !lockedReason && !row.choices.includes("on");
+              const meta: string[] = [];
+              if (row.setApart) meta.push(ROLES_PAGE_WORDS.setForRole);
+              if (onRefused) meta.push(ROLES_PAGE_WORDS.lockedOwn);
               return (
                 <Row
                   key={entry.permission}
                   size="compact"
                   title={entry.label}
-                  meta={row.setApart ? ROLES_PAGE_WORDS.setForRole : undefined}
+                  meta={meta.length > 0 ? meta.join(" · ") : undefined}
                   trailing={
                     <PickerPill
                       size="chip"

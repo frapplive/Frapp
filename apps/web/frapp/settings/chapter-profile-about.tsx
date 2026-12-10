@@ -28,11 +28,7 @@ import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
-import {
-  Choices,
-  ConfigGate,
-  ReadOnlyLine,
-} from "./chapter-profile-field";
+import { Choices, ConfigGate, ReadOnlyLine } from "./chapter-profile-field";
 import { SavedField, savedOrSaid } from "./saved-field";
 
 /**

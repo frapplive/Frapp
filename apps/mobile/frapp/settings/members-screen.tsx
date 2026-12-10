@@ -2,6 +2,7 @@ import { useState } from "react";
 import { View } from "react-native";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
+  SETTINGS_WINDOW_WORDS,
   chapterLinkExpiryLabel,
   inviteRoleLabel,
   membersPageRows,
@@ -22,7 +23,7 @@ import {
 } from "@repo/hooks";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { PLACE_PATHS, settingsPageRoute } from "../shell/places";
+import { directoryPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
@@ -32,7 +33,7 @@ import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { Sheet } from "../ui/sheet";
-import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import { PledgeClassesScreen } from "./members-classes";
@@ -57,10 +58,14 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
 export function MembersPageScreen({
   view,
   item,
+  straight = false,
 }: {
   view?: SettingsPageView;
   item?: string;
+  /** Opened in its list's place: back names no list. */
+  straight?: boolean;
 }) {
+  // `SettingsPageScreen` draws this once the permissions are read.
   const { context } = useSettingsPages("phone");
   const rows = membersPageRows(context);
   if (view === "fields") {
@@ -69,7 +74,7 @@ export function MembersPageScreen({
   if (view === "classes") {
     return <PledgeClassesScreen allowed={rows.classes} item={item} />;
   }
-  return <MembersScreen rows={rows} />;
+  return <MembersScreen rows={rows} straight={straight} />;
 }
 
 type ConfigRead = {
@@ -77,7 +82,13 @@ type ConfigRead = {
   default_invite_role_id?: string | null;
 };
 
-export function MembersScreen({ rows }: { rows: MembersPageRows }) {
+export function MembersScreen({
+  rows,
+  straight = false,
+}: {
+  rows: MembersPageRows;
+  straight?: boolean;
+}) {
   const open = useShellNav();
   const read = useOrgConfig({ enabled: rows.defaultRole || rows.names });
   const config = read.data as ConfigRead | undefined;
@@ -89,22 +100,21 @@ export function MembersScreen({ rows }: { rows: MembersPageRows }) {
       header={
         <Header
           lead="back"
-          backTo={SETTINGS_LIST_TITLES.chapter}
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={WORDS.title}
         />
       }
     >
+      {invites || members ? null : (
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
+      )}
       <View style={styles.groups}>
         {invites ? (
           <View style={styles.section}>
             <SectionHeader title={WORDS.invites} />
             <Group>
               {rows.invited ? (
-                <InvitedRow
-                  // The phone's Directory keeps its list in the screen, so
-                  // it opens on Actives with Invited one press away.
-                  onOpen={() => open(PLACE_PATHS.directory)}
-                />
+                <InvitedRow onOpen={() => open(directoryPath("invited"))} />
               ) : null}
               {rows.joinLink ? <JoinLinkRow /> : null}
               {rows.defaultRole ? (

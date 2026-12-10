@@ -57,10 +57,10 @@ import {
   Footnote,
   OpenName,
   OrderNumber,
-  SavedNameField,
   membersStyles as styles,
   useRefuseOffline,
 } from "./members-parts";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 const classRoute = (item?: string) =>
   settingsPageRoute({ id: "members" }, { view: "classes", item });
@@ -262,7 +262,6 @@ function ClassScreen({ id }: { id: string }) {
   const rename = useRenamePledgeClass();
   const groups = useGroups();
   const setMentionable = useSetGroupMentionable();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useConnection();
   const read = order.read;
   const classes = read.data ?? [];
@@ -311,19 +310,20 @@ function ClassScreen({ id }: { id: string }) {
         />
       ) : (
         <View style={styles.groups}>
-          <SavedNameField
+          <SavedField
             label={PEOPLE_SETTINGS_COPY.name}
             value={pledgeClass.name}
+            required
             maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
             disabled={isOffline}
-            onSave={(name) => {
-              if (refuseOffline()) return;
-              rename
-                .mutateAsync({ id: pledgeClass.id, name })
-                .catch(() =>
-                  toast({ line: WORDS.renameFailed(pledgeClass.name) }),
-                );
-            }}
+            onSave={(name) =>
+              isOffline
+                ? Promise.resolve(WORDS.offline)
+                : savedOrSaid(
+                    () => rename.mutateAsync({ id: pledgeClass.id, name }),
+                    WORDS.renameFailed(pledgeClass.name),
+                  )
+            }
           />
           {mention ? (
             <Group>

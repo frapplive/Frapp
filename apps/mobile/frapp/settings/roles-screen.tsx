@@ -92,9 +92,12 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
 export function RolesPageScreen({
   view,
   item,
+  straight = false,
 }: {
   view?: SettingsPageView;
   item?: string;
+  /** Opened in its list's place: back names no list. */
+  straight?: boolean;
 }) {
   switch (view) {
     case "tier":
@@ -106,7 +109,7 @@ export function RolesPageScreen({
     case "transfer":
       return <TransferScreen />;
     default:
-      return <RolesScreen />;
+      return <RolesScreen straight={straight} />;
   }
 }
 
@@ -115,7 +118,7 @@ type Adding = { tierId: string | null; pickable: boolean } | null;
 const roleRoute = (id: string) =>
   settingsPageRoute({ id: "roles" }, { view: "role", item: id });
 
-export function RolesScreen() {
+export function RolesScreen({ straight = false }: { straight?: boolean }) {
   const data = useRolesPageData();
   const permissions = useMyPermissions().data?.permissions;
   return (
@@ -123,7 +126,7 @@ export function RolesScreen() {
       header={
         <Header
           lead="back"
-          backTo={SETTINGS_LIST_TITLES.chapter}
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
           title={ROLES_PAGE_WORDS.title}
         />
       }

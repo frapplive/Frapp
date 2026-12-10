@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { CHAPTER_PROFILE_WORDS } from "@repo/hooks";
+import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { color, space } from "../theme";
 import { Field, TextField, type TextFieldProps } from "../ui/field";

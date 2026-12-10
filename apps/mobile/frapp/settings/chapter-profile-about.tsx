@@ -33,9 +33,8 @@ import {
   ConfigGate,
   Footnote,
   ReadOnlyLine,
-  SavedField,
-  savedOrSaid,
 } from "./chapter-profile-field";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
  * Chapter profile's About the chapter screens on the phone (3F4, #7446),
