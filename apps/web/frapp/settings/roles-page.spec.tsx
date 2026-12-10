@@ -554,4 +554,4 @@ describe("Roles and permissions", () => {
 });
 
 const ROLES_GROUPS_EMPTY =
-  "No pledge class, class year or major has members yet.";
+  "No class year or major has members yet.";

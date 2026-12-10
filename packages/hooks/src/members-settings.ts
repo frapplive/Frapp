@@ -74,13 +74,11 @@ export const MEMBERS_PAGE_WORDS = {
   /** Under the Pledge class row while the chapter has none. */
   noClass: PEOPLE_SETTINGS_COPY.noneYet,
   names: NAME_LOCK_COPY.settingLabel,
-  namesLine: NAME_LOCK_COPY.settingLine,
   namesFailed: NAME_LOCK_COPY.saveFailed,
   configFailed: "Couldn't load these settings",
   /** A change refused while offline. */
   offline: "You're offline. Reconnect to change this.",
   orderFailed: "Couldn't save the order",
-  open: (name: string) => `Open ${name}`,
   remove: (name: string) => `Remove ${name}`,
   renameFailed: (name: string) => `Couldn't rename ${name}`,
   changeFailed: (name: string) => `Couldn't change ${name}`,
@@ -98,7 +96,6 @@ export const MEMBERS_PAGE_WORDS = {
   classFull: (max: number) => `This chapter has ${max}, the most it can hold.`,
   membersFailed: "Couldn't load the chapter's members, so counts are missing.",
   retry: "Try again",
-  newClassName: (classTerm: string) => `New ${classTerm} name`,
 } as const;
 
 /** Which of the page's rows this viewer gets: only what they can change. */

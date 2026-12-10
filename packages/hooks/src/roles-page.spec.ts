@@ -132,17 +132,16 @@ describe("roles page", () => {
     ).toBeNull();
   });
 
-  it("lists groups with someone in them, by kind", () => {
+  it("lists class years and majors with someone in them; classes stay on Members", () => {
     const groups = [
       { id: "1", kind: "major", member_ids: ["u"] },
       { id: "2", kind: "pledge_class", member_ids: ["u"] },
       { id: "3", kind: "class_year", member_ids: [] },
     ];
     expect(groupsByKind(groups).map((list) => list.heading)).toEqual([
-      "Pledge classes",
       "Majors",
     ]);
-    expect(groupsCount(groups)).toBe(2);
+    expect(groupsCount(groups)).toBe(1);
   });
 
   it("offers the presidency to everyone else, A to Z", () => {

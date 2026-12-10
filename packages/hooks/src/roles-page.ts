@@ -97,7 +97,7 @@ export const ROLES_PAGE_WORDS = {
   moveFailed: (name: string) => `Couldn't move ${name}`,
   deleted: (name: string) => `${name} was deleted`,
   // Groups (#6317): the lists Frapp keeps from member details.
-  groupsEmpty: "No pledge class, class year or major has members yet.",
+  groupsEmpty: "No class year or major has members yet.",
   groupsFailed: "Couldn't load groups",
   groupKinds: {
     pledge_class: "Pledge classes",
@@ -273,14 +273,24 @@ export function overrideFromChoice(choice: OverrideChoice): boolean | null {
 
 /**
  * The chapter's groups with someone in them, by kind, in the board's order:
- * pledge classes, class years, majors; a kind nobody is in is left out.
+ * class years and majors; a kind nobody is in is left out.
  */
+/**
+ * The kinds Groups lists: class years and majors, which members set on
+ * themselves and so have no page of their own (#6317).
+ */
+const GROUP_PAGE_KINDS = CHAPTER_GROUP_KINDS.filter(
+  (kind) => kind !== "pledge_class",
+);
+
 export function groupsByKind<
   G extends { kind: string; member_ids: readonly string[] },
 >(
   groups: readonly G[] | null | undefined,
 ): { kind: ChapterGroupKind; heading: string; groups: G[] }[] {
-  return CHAPTER_GROUP_KINDS.map((kind) => ({
+  // A pledge class's @mention switch is on the class, under Members and
+  // invites › Pledge class: one setting, one place.
+  return GROUP_PAGE_KINDS.map((kind) => ({
     kind,
     heading: ROLES_PAGE_WORDS.groupKinds[kind],
     groups: (groups ?? []).filter(
@@ -289,11 +299,17 @@ export function groupsByKind<
   })).filter((list) => list.groups.length > 0);
 }
 
-/** How many groups the Groups row counts: the ones with someone in them. */
+/** How many groups the Groups row counts: the ones its page lists. */
 export function groupsCount(
-  groups: readonly { member_ids: readonly string[] }[] | null | undefined,
+  groups:
+    | readonly { kind: string; member_ids: readonly string[] }[]
+    | null
+    | undefined,
 ): number {
-  return (groups ?? []).filter((group) => group.member_ids.length > 0).length;
+  return groupsByKind(groups).reduce(
+    (sum, list) => sum + list.groups.length,
+    0,
+  );
 }
 
 /**

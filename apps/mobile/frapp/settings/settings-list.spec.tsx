@@ -225,7 +225,7 @@ describe("the phone's Settings lists", () => {
   });
 
   it("says so at a page the viewer has nothing on", async () => {
-    await draw(<SettingsPageScreen id="roles" />);
+    await draw(<SettingsPageScreen id="logs" />);
     expect(screenText(tree!)).toContain(
       "Your role can't change anything on this page.",
     );

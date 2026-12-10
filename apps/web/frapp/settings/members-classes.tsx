@@ -9,7 +9,6 @@ import {
   addRow,
   classAssignments,
   classMemberCounts,
-  classMentionLists,
   classRowsOf,
   movedList,
   movesFromLabel,
@@ -66,8 +65,9 @@ import {
  * order, each with its member count, its name opening the class. The class
  * opens in place with its name, its @mention switch, and its members in
  * the order the Directory lists them, each saved the moment it changes
- * (rulebook § 9). Under the classes, the class years and majors with their
- * @mention switches (#6317). `spec/behavior/members.md` § Pledge class and
+ * (rulebook § 9). The class years and majors, whose only setting is their
+ * @mention switch (#6317), are listed on Roles and permissions › Groups,
+ * their one home. `spec/behavior/members.md` § Pledge class and
  * order number.
  *
  * The chapter's own words name it ("Pledge class", "Line"), drawn as typed,
@@ -184,7 +184,6 @@ export function PledgeClassesView({
           </p>
         ) : null}
       </section>
-      <MentionLists />
       {remove.dialog}
     </div>
   );
@@ -523,57 +522,6 @@ function ClassMembers({
       {addable.length === 0 ? (
         <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.everyoneIn}</Footnote>
       ) : null}
-    </section>
-  );
-}
-
-/**
- * The chapter's class years and majors, each with its @mention switch
- * (#6317): members set their own year and major, so they have no page, and
- * sit under the classes, one switch a row, as Slack lists its user groups.
- * A list nobody is in is left out.
- */
-function MentionLists() {
-  const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
-  const { isOffline } = useNetwork();
-  const lists = classMentionLists(groups.data);
-  if (lists.length === 0) return null;
-  return (
-    <section className="fr:flex fr:flex-col fr:gap-6">
-      {lists.map((list) => (
-        <div
-          key={list.key}
-          id={`settings-${list.key}`}
-          className="fr:flex fr:flex-col fr:gap-1"
-        >
-          <SectionHeader title={list.heading} />
-          <Group>
-            {list.groups.map((group) => (
-              <Row
-                key={group.id}
-                title={group.name}
-                meta={memberCountLabel(group.member_ids.length)}
-                trailing={
-                  <Switch
-                    label={CLASS_MENTION_COPY.switchLabel(group.name)}
-                    checked={group.mentionable}
-                    disabled={setMentionable.isPending || isOffline}
-                    onCheckedChange={(on) =>
-                      setMentionable
-                        .mutateAsync({ id: group.id, mentionable: on })
-                        .catch(() =>
-                          toast({ line: CLASS_MENTION_COPY.saveFailed }),
-                        )
-                    }
-                  />
-                }
-              />
-            ))}
-          </Group>
-        </div>
-      ))}
-      <Footnote>{CLASS_MENTION_COPY.footnote}</Footnote>
     </section>
   );
 }

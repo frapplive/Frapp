@@ -449,7 +449,7 @@ function RoleRow({
 }
 
 /**
- * Groups (`?view=groups`): the pledge classes, class years and majors
+ * Groups (`?view=groups`): the class years and majors
  * Frapp keeps from member details, each with how many are in it and whether
  * anyone can @mention it (#6317), the way Slack lists its user groups.
  * Manual groups were removed (#6290): a role with no permissions does the

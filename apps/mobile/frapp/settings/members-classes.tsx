@@ -8,7 +8,6 @@ import {
   addRow,
   classAssignments,
   classMemberCounts,
-  classMentionLists,
   classRowsOf,
   movedList,
   movesFromLabel,
@@ -196,7 +195,6 @@ function ClassListScreen() {
             </View>
           ) : null}
         </View>
-        <MentionLists />
       </View>
       {remove.dialog}
     </Screen>
@@ -474,48 +472,6 @@ function ClassMembers({
       {addable.length === 0 ? (
         <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.everyoneIn}</Footnote>
       ) : null}
-    </View>
-  );
-}
-
-/** The class years and majors with their @mention switches (web's `MentionLists`). */
-function MentionLists() {
-  const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
-  const { isOffline } = useConnection();
-  const lists = classMentionLists(groups.data);
-  if (lists.length === 0) return null;
-  return (
-    <View style={styles.groups}>
-      {lists.map((list) => (
-        <View key={list.key} style={styles.section}>
-          <SectionHeader title={list.heading} />
-          <Group>
-            {list.groups.map((group) => (
-              <Row
-                key={group.id}
-                title={group.name}
-                meta={memberCountLabel(group.member_ids.length)}
-                trailing={
-                  <Switch
-                    label={CLASS_MENTION_COPY.switchLabel(group.name)}
-                    checked={group.mentionable}
-                    disabled={setMentionable.isPending || isOffline}
-                    onCheckedChange={(on) =>
-                      setMentionable
-                        .mutateAsync({ id: group.id, mentionable: on })
-                        .catch(() =>
-                          toast({ line: CLASS_MENTION_COPY.saveFailed }),
-                        )
-                    }
-                  />
-                }
-              />
-            ))}
-          </Group>
-        </View>
-      ))}
-      <Footnote>{CLASS_MENTION_COPY.footnote}</Footnote>
     </View>
   );
 }
