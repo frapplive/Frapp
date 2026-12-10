@@ -4,6 +4,7 @@ import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import {
   errorCopy,
+  GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_RETURN_COPY,
   googleCalendarDisconnectCopy,
   readGoogleCalendarReturn,
@@ -13,7 +14,7 @@ import {
   useStartGoogleCalendarConnect,
 } from "@repo/hooks";
 
-export const GOOGLE_CALENDAR_WEB = "https://calendar.google.com/calendar/r";
+export { GOOGLE_CALENDAR_WEB } from "@repo/hooks";
 
 /**
  * Sign-ins this app has already finished, by return address and by sign-in.
@@ -58,7 +59,7 @@ export function useGoogleCalendarConnection({
     if (outcome.kind !== "confirm") {
       if (outcome.kind !== "denied") {
         Alert.alert(
-          "Google Calendar wasn't connected",
+          GOOGLE_CALENDAR_CONNECT_COPY.notConnectedTitle,
           outcome.kind === "expired"
             ? GOOGLE_CALENDAR_RETURN_COPY.expired
             : GOOGLE_CALENDAR_RETURN_COPY.failed,
@@ -71,13 +72,13 @@ export function useGoogleCalendarConnection({
     void confirm({ code: outcome.code, state: outcome.state })
       .then(() =>
         Alert.alert(
-          "Google Calendar connected",
-          "Your chapter's events and your tasks show up there within a minute.",
+          GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle,
+          GOOGLE_CALENDAR_CONNECT_COPY.connectedLinePhone,
         ),
       )
       .catch((error: unknown) =>
         Alert.alert(
-          "Google Calendar wasn't connected",
+          GOOGLE_CALENDAR_CONNECT_COPY.notConnectedTitle,
           errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
             serverWritesForMembers: true,
           }),

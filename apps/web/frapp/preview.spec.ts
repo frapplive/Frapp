@@ -156,6 +156,22 @@ describe("new Frapp preview routing", () => {
       // the new tree (3C12 and 3C13, #7304 and #7305).
       ["/documents?view=backwork", "/x/documents"],
       ["/backwork/upload", "/x/backwork/upload"],
+      // Where Google Calendar's, Discord's and Link a sign-in method's
+      // returns land, on Settings' built pages (3F3, #7445).
+      ["/preferences?section=apps", "/x/settings/linked-apps"],
+      [
+        "/preferences?section=apps&gcal=confirm&gcal_code=c&gcal_state=s",
+        "/x/settings/linked-apps",
+      ],
+      [
+        "/preferences?section=apps&discord=pending&handshake=h",
+        "/x/settings/linked-apps",
+      ],
+      ["/preferences?section=account&linking=google", "/x/settings/account"],
+      [
+        "/preferences?section=account&linking=apple&linkError=x",
+        "/x/settings/account",
+      ],
       // Settings' old links open their page in the window (3F10, #7452):
       // the window's own page reads the query and goes on to the page.
       ["/settings?tab=roles", "/x/settings"],
@@ -188,6 +204,11 @@ describe("new Frapp preview routing", () => {
       // Pages the new tree doesn't serve.
       "/activity",
       "/eventsx",
+      // Today's other settings, until Settings' old-link map (3F10).
+      "/preferences",
+      "/preferences?section=invoices",
+      "/preferences?section=notifications",
+      "/preferences?section=apps&frapp_new=0",
     ])("with the cookie on, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
     });
@@ -225,6 +246,8 @@ describe("new Frapp preview routing", () => {
       "/f/sigma-spring",
       "/withdraw",
       "/recruitment/confirm",
+      "/preferences?section=apps",
+      "/preferences?section=account&linking=google",
     ])("without the cookie, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
       expect(
@@ -651,12 +674,25 @@ describe("Settings' old links (3F10, #7452)", () => {
     expect(opens(`${url.pathname}${url.search}`)).toBe(path);
   });
 
-  it("keeps a section not built yet on today's page, and leaves it there", () => {
-    expect(opens("/settings?section=apps")).toBe("today");
-    const today = currentAppAddress("/preferences", "section=apps");
+  it("keeps a section with a parameter only today's page reads on today's page, and leaves it there", () => {
+    expect(opens("/settings?section=chat&only=today")).toBe("today");
+    const today = currentAppAddress("/preferences", "section=chat&only=today");
     expect(redirectedTo(today, ON)).toBeNull();
     expect(servedFrom(newFrappRewrites(), today, ON)).toBeNull();
   });
+
+  it.each([
+    "/preferences?section=apps&gcal=confirm&gcal_code=c&gcal_state=s",
+    "/preferences?section=account&linking=google",
+  ])(
+    "leaves an outside sign-in's return %s to the page that finishes it",
+    (address) => {
+      expect(redirectedTo(address, ON)).toBeNull();
+      expect(servedFrom(newFrappRewrites(), address, ON)).toMatch(
+        /^\/x\/settings\/(linked-apps|account)$/,
+      );
+    },
+  );
 
   it.each([
     [`/preferences?${CURRENT_APP_PARAM}=0`, ON],
@@ -721,7 +757,10 @@ describe("Backwork's old links (3C13, #7305)", () => {
   });
 
   it.each<[string, string]>([
-    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [`/backwork?${key}=x`, ON]),
+    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [
+      `/backwork?${key}=x`,
+      ON,
+    ]),
     ["/backwork?panel=cleanup", ON],
     [`/backwork?${CURRENT_APP_PARAM}=0`, ON],
     ["/backwork", ""],

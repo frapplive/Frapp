@@ -66,6 +66,17 @@ vi.mock("./calendar-screen", () => ({
   CalendarEventTypesScreen: () => null,
 }));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
+// 3F3's pages (#7445) reach the auth session and the sign-in sheets; their
+// own specs draw them, so here each is its name.
+vi.mock("@/frapp/settings/linked-apps-screen", () => ({
+  LinkedAppsScreen: () => "LinkedAppsScreen",
+}));
+vi.mock("@/frapp/settings/intelligence-screen", () => ({
+  IntelligenceScreen: () => "IntelligenceScreen",
+}));
+vi.mock("@/frapp/settings/account-screen", () => ({
+  AccountScreen: () => "AccountScreen",
+}));
 
 import { openSetting } from "@/lib/settings/settings-search";
 import { SettingsListScreen } from "@/frapp/settings/settings-list";
@@ -206,8 +217,9 @@ describe("the phone's Settings lists", () => {
   });
 
   it("calls nothing someone else's until the AI read answers", async () => {
+    state.permissions = ["*"];
     state.aiKnown = false;
-    await draw(<SettingsPageScreen id="intelligence" />);
+    await draw(<SettingsPageScreen id="chapter-intelligence" />);
     expect(screenText(tree!)).not.toContain("Your role can't");
   });
 
@@ -226,18 +238,6 @@ describe("the phone's Settings lists", () => {
     expect(said).toContain("User");
     expect(said).toContain("Points and hours · Points");
     expect(said).not.toContain("Terms and privacy");
-  });
-
-  it("lists a page's settings, each opening where it lives today", async () => {
-    state.permissions = ["*"];
-    await draw(<SettingsPageScreen id="account" />);
-    expect(screenText(tree!)).toContain("Account");
-    await press("Sign out");
-    expect(vi.mocked(openSetting)).toHaveBeenCalledWith(
-      router,
-      expect.objectContaining({ id: "sign-out" }),
-      expect.anything(),
-    );
   });
 
   it("opens a match on a built page there, not where it is today (3F2, #7444)", async () => {

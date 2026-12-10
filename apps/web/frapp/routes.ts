@@ -23,6 +23,12 @@ export const COUNCIL_ROUTES = [
   "/ask",
   "/members",
   "/settings",
+  // Today's own settings, where an outside sign-in comes back to the new
+  // Settings' Linked apps and Account (`PREFERENCES_RETURNS` in
+  // `preview.js`, 3F3 #7445): the gate reads the browser's address, not the
+  // page the rewrite serves, so without this a council account is sent home
+  // before the page spends the return.
+  "/preferences",
   "/profile",
   "/whats-new",
   "/gallery",

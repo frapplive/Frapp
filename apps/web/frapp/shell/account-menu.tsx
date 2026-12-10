@@ -9,14 +9,7 @@ import {
   Undo2,
   User,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
-import {
-  newFrappFailureCopy,
-  useCurrentUser,
-  useMemberAvatarPaint,
-  useNewFrappPreview,
-  useSetNewFrappPreview,
-} from "@repo/hooks";
+import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import {
   MEMBER_STATUS_HINT,
   MEMBER_STATUS_LABEL,
@@ -28,7 +21,6 @@ import {
 } from "@repo/validation";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
-import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
@@ -39,6 +31,7 @@ import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
 import { OWN_STATUSES, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
+import { useLeavePreview } from "./use-leave-preview";
 
 export const ACCOUNT_MENU_WORDS = {
   /** Under What's new while an entry waits to be read. */
@@ -72,7 +65,6 @@ export function AccountMenu({
   onOpen: (path: string) => void;
 }) {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
-  const pathname = usePathname();
   const whatsNewUnread = useWhatsNewUnread();
   const user = useCurrentUser().data as
     | {
@@ -84,25 +76,9 @@ export function AccountMenu({
     | undefined;
   const { status, away, line: statusLine, setStatus } = useOwnStatus();
   const paint = useMemberAvatarPaint();
-  const preview = useNewFrappPreview();
-  const setPreview = useSetNewFrappPreview();
+  const preview = useLeavePreview();
 
   const name = user?.display_name ?? "";
-
-  const leavePreview = () => {
-    setPreview.mutate(false, {
-      onSuccess: () => {
-        writeNewFrappCookie(false);
-        window.location.replace(
-          `${currentAppPathFor(pathname)}${window.location.search}`,
-        );
-      },
-      onError: (error) => {
-        const { title, body } = newFrappFailureCopy("leave", error);
-        toast({ line: `${title}. ${body}` });
-      },
-    });
-  };
 
   const signOut = () => {
     // Bulk upload's batch ends with the account: ask first (#3499).
@@ -163,14 +139,14 @@ export function AccountMenu({
       icon: <LogOut aria-hidden="true" />,
       onSelect: signOut,
     },
-    ...(preview.data?.on
+    ...(preview.on
       ? [
           "separator" as const,
           {
             label: PREVIEW_WORDS.leave,
             icon: <Undo2 aria-hidden="true" />,
-            disabled: setPreview.isPending,
-            onSelect: leavePreview,
+            disabled: preview.leaving,
+            onSelect: preview.leave,
           } satisfies MenuEntry,
         ]
       : []),

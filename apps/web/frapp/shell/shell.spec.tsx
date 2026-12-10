@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { size } from "@repo/theme/tokens";
-import { NEW_ADDRESS_ROUTES, NEW_FRAPP_ROUTES } from "../preview.js";
+import {
+  NEW_ADDRESS_ROUTES,
+  NEW_FRAPP_ROUTES,
+  PREFERENCES_RETURNS,
+} from "../preview.js";
 import {
   NOTIFICATION_PLACE,
   type NotificationKind,
@@ -185,6 +189,12 @@ describe("the shell's pages", () => {
 describe("a council's space", () => {
   it("lists only pages the new tree serves", () => {
     for (const route of [...COUNCIL_ROUTES, ...COUNCIL_ONLY_ROUTES]) {
+      // `/preferences` is served only where a sign-in comes back to the
+      // new Settings (`PREFERENCES_RETURNS`, 3F3 #7445).
+      if (route === "/preferences") {
+        expect(Object.keys(PREFERENCES_RETURNS).length).toBeGreaterThan(0);
+        continue;
+      }
       expect(NEW_FRAPP_ROUTES).toContain(route);
     }
   });

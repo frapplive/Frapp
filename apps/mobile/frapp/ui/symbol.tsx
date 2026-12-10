@@ -82,6 +82,8 @@ const GLYPH = {
   pin: "map-pin",
   save: "bookmark",
   markUnread: "mail",
+  /** An email address: a sign-in by email and password. */
+  email: "mail",
   thread: "message-square",
   react: "smile",
 
@@ -174,9 +176,17 @@ const DRAWN: Record<
     filled: true,
   },
   /** Web's Lucide indent: in under the row above (#7283). */
-  indent: { d: "M3 8l4 4-4 4M21 12H11M21 6H11M21 18H11", stroke: STROKE, filled: false },
+  indent: {
+    d: "M3 8l4 4-4 4M21 12H11M21 6H11M21 18H11",
+    stroke: STROKE,
+    filled: false,
+  },
   /** Web's Lucide outdent: back out a level. */
-  outdent: { d: "M7 8l-4 4 4 4M21 12H11M21 6H11M21 18H11", stroke: STROKE, filled: false },
+  outdent: {
+    d: "M7 8l-4 4 4 4M21 12H11M21 6H11M21 18H11",
+    stroke: STROKE,
+    filled: false,
+  },
   /** The boards' Filter: three lines, each shorter than the last. */
   filter: { d: "M4 7h16M7 12h10M10 17h4", stroke: STROKE, filled: false },
   /** Web's GIF symbol, the one shape both apps draw, at its own weight. */

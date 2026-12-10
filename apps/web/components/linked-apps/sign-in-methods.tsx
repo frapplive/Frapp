@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { Mail, Unlink } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
@@ -21,8 +21,8 @@ import { NestedError } from "@/components/shared/nested-states";
 import { ActionMenuButton } from "@/components/shared/row-menu";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { Button } from "@/components/ui/button";
-import { LINK_ERROR_PARAM } from "@/lib/auth/redirect";
-import { LINKING_PARAM, startWebLink } from "@/lib/auth/link-identity";
+import { startWebLink } from "@/lib/auth/link-identity";
+import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { desktopBridge } from "@/lib/desktop/bridge";
 import { useToast } from "@/lib/hooks/use-toast";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
@@ -65,33 +65,20 @@ export function SignInMethodRows() {
   });
 
   // A Link round trip comes back here with `?linking=<provider>`, and
-  // `linkError` when it failed. Read once on mount, said, then stripped, so a
-  // reload doesn't say it again.
-  const handled = useRef(false);
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    const provider = url.searchParams.get(LINKING_PARAM);
-    const failure = url.searchParams.get(LINK_ERROR_PARAM);
-    if (!provider && !failure) return;
-    const label =
-      provider === "google" || provider === "apple"
-        ? signInMethodLabel(provider)
-        : "that account";
-    if (failure) {
-      toast({
-        variant: "destructive",
-        title: SIGN_IN_LINK_COPY.linkFailedTitle(label),
-        description: describeIdentityLinkError({ code: failure }, label),
-      });
-    } else {
-      toast({ description: SIGN_IN_LINK_COPY.linked(label) });
-    }
-    url.searchParams.delete(LINKING_PARAM);
-    url.searchParams.delete(LINK_ERROR_PARAM);
-    window.history.replaceState(null, "", url.toString());
-  }, [toast]);
+  // `linkError` when it failed: read once, said, then stripped, so a reload
+  // doesn't say it again (`lib/linked-apps/returns.ts`, shared with the new
+  // Settings).
+  useSignInLinkReturn(({ label, failure }) =>
+    toast(
+      failure
+        ? {
+            variant: "destructive",
+            title: SIGN_IN_LINK_COPY.linkFailedTitle(label),
+            description: describeIdentityLinkError({ code: failure }, label),
+          }
+        : { description: SIGN_IN_LINK_COPY.linked(label) },
+    ),
+  );
 
   const onDesktop = desktopBridge() !== null;
 
@@ -177,7 +164,9 @@ export function SignInMethodRows() {
               variant="secondary"
               size="toolbar"
               aria-label={`Link ${method.label}`}
-              title={onDesktop ? SIGN_IN_LINK_COPY.desktopLinkReason : undefined}
+              title={
+                onDesktop ? SIGN_IN_LINK_COPY.desktopLinkReason : undefined
+              }
               disabled={busy !== null || onDesktop}
               onClick={() =>
                 isLinkableSignInMethod(method.key) && void link(method.key)

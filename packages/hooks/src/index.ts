@@ -125,6 +125,7 @@ export * from "./settings-notifications";
 // The new Settings' twenty pages and who has which (3F, #6456).
 export * from "./settings-pages";
 export * from "./settings-search";
+export * from "./settings-user-pages";
 export * from "./setup-checklist";
 export * from "./similar-tasks";
 // Standings: the chapter ranked by points or service hours, in the Directory

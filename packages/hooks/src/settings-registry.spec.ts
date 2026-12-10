@@ -116,11 +116,7 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
  * its settings, opening today's page. Each step of 3F moves its pages from
  * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
  */
-const PENDING_PAGES: readonly SettingsPageId[] = [
-  "linked-apps",
-  "intelligence",
-  "account",
-];
+const PENDING_PAGES: readonly SettingsPageId[] = [];
 
 /** A schema's own keys, through its optional and nullable wrappers. */
 type Schema = { unwrap?: () => unknown; shape?: Record<string, unknown> };

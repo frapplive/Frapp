@@ -40,8 +40,11 @@ describe("an old settings link at the window's address (3F10, #7452)", () => {
     expect(sent({ tab: ["org", "roles"] })).toBe("/settings/chapter/profile");
   });
 
-  it("sends a page not built yet back to today's, marked for it", () => {
-    const to = new URL(sent({ section: "apps" })!, "http://frapp.test");
+  it("sends a link with a parameter only today's page reads back there, marked for it", () => {
+    const to = new URL(
+      sent({ section: "apps", gcal: "confirm" })!,
+      "http://frapp.test",
+    );
     expect(to.pathname).toBe("/preferences");
     expect(to.searchParams.get("section")).toBe("apps");
     expect(to.searchParams.get(CURRENT_APP_PARAM)).toBe("0");

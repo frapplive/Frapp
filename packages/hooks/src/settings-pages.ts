@@ -291,6 +291,10 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
   "notifications",
   "chat",
+  // 3F3 (#7445): Linked apps, Frapp Intelligence and Account, under User.
+  "linked-apps",
+  "intelligence",
+  "account",
   // 3F4 (#7446): Chapter profile and Semester.
   "chapter-profile",
   "semester",

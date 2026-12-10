@@ -1,0 +1,236 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+type GoogleStatus = {
+  available: boolean;
+  connected: boolean;
+  status?: string;
+  google_email?: string | null;
+};
+
+const state = vi.hoisted(() => ({
+  google: undefined as GoogleStatus | undefined,
+  googleFailed: false,
+  discord: undefined as
+    | { linked: boolean; available?: boolean; discord_username?: string }
+    | undefined,
+  connectGoogle: vi.fn(),
+  disconnectGoogle: vi.fn(),
+  connectDiscord: vi.fn(),
+  unlinkDiscord: vi.fn(),
+  reset: vi.fn(),
+  toast: vi.fn(),
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@repo/hooks", async () => {
+  const words = await vi.importActual<
+    typeof import("@repo/hooks/settings-user-pages")
+  >("@repo/hooks/settings-user-pages");
+  const linked = await vi.importActual<
+    typeof import("@repo/hooks/linked-apps")
+  >("@repo/hooks/linked-apps");
+  const pages = await vi.importActual<
+    typeof import("@repo/hooks/settings-pages")
+  >("@repo/hooks/settings-pages");
+  const feed = await vi.importActual<
+    typeof import("@repo/hooks/use-calendar-feed")
+  >("@repo/hooks/use-calendar-feed");
+  return {
+    ...words,
+    ...linked,
+    ...pages,
+    calendarAppLinks: feed.calendarAppLinks,
+    useChapterAccent: () => null,
+    useCurrentChapter: () => ({ data: { name: "Northfield" } }),
+    useCalendarFeedLink: () => ({
+      data: undefined,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+    useResetCalendarFeedLink: () => ({
+      mutateAsync: state.reset,
+      isPending: false,
+    }),
+  };
+});
+vi.mock("@/lib/events/google-calendar-connect", () => ({
+  useGoogleCalendarConnection: () => ({
+    status: {
+      data: state.google,
+      isError: state.googleFailed,
+      isFetching: false,
+      refetch: vi.fn(),
+    },
+    connect: state.connectGoogle,
+    confirmDisconnect: state.disconnectGoogle,
+    connecting: false,
+    disconnecting: false,
+  }),
+}));
+vi.mock("@/lib/settings/discord-link-connect", () => ({
+  useDiscordLinkConnection: () => ({
+    link: {
+      data: state.discord,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    },
+    connect: state.connectDiscord,
+    confirmUnlink: state.unlinkDiscord,
+    linking: false,
+    busy: false,
+  }),
+}));
+vi.mock("@/frapp/ui/toast", async () => {
+  const actual =
+    await vi.importActual<typeof import("@/frapp/ui/toast")>(
+      "@/frapp/ui/toast",
+    );
+  return { ...actual, toast: state.toast };
+});
+
+import { LinkedAppsScreen } from "@/frapp/settings/linked-apps-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+/** Settings › Linked apps on the phone (3F3, #7445; R15Settings). */
+describe("the phone's Linked apps", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.google = {
+      available: true,
+      connected: true,
+      status: "active",
+      google_email: "maya.kim@example.edu",
+    };
+    state.googleFailed = false;
+    state.discord = { linked: false, available: true };
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <LinkedAppsScreen />
+        </FrappUi>,
+      );
+    });
+    return tree!;
+  };
+  const pressables = () =>
+    tree!.root.findAll((node) => (node.type as unknown) === "Pressable");
+  const names = () =>
+    pressables().map((node) => node.props.accessibilityLabel as string);
+  const press = async (label: string) => {
+    const node = pressables().find((each) => {
+      const name = each.props.accessibilityLabel as string | undefined;
+      return name === label || name?.startsWith(`${label}, `);
+    });
+    if (!node) throw new Error(`Nothing to press named "${label}"`);
+    await act(async () =>
+      node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+  };
+
+  it("draws the three rows in web's order under the chapter's name", async () => {
+    await draw();
+    const said = screenText(tree!);
+    const order = [
+      "Northfield",
+      "Google Calendar",
+      "Calendar apps",
+      "Apple Calendar and others, by link",
+      "Discord",
+    ].map((word) => said.indexOf(word));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("marks a connected app green with its account, and opens its sheet on a press", async () => {
+    await draw();
+    expect(screenText(tree!)).toContain("maya.kim@example.edu");
+    expect(names()).toContain("Connected");
+    expect(names()).not.toContain("Connect Google Calendar");
+    await press("Google Calendar");
+    expect(screenText(tree!)).toContain("Open Google Calendar");
+    await press("Disconnect");
+    expect(state.disconnectGoogle).toHaveBeenCalled();
+  });
+
+  it("marks an ended sign-in red with Reconnect", async () => {
+    state.google = { ...state.google!, status: "needs_reconnect" };
+    await draw();
+    expect(screenText(tree!)).toContain("Sign-in ended");
+    expect(names()).toContain("Expired");
+    await press("Reconnect Google Calendar");
+    expect(state.connectGoogle).toHaveBeenCalled();
+  });
+
+  it("offers Connect for an app never linked, with a grey mark", async () => {
+    state.google = { available: true, connected: false };
+    await draw();
+    expect(names()).toContain("Not connected");
+    await press("Connect Google Calendar");
+    expect(state.connectGoogle).toHaveBeenCalled();
+    await press("Connect Discord");
+    expect(state.connectDiscord).toHaveBeenCalled();
+  });
+
+  it("hides an app the server doesn't offer", async () => {
+    state.google = { available: false, connected: false };
+    state.discord = { linked: false, available: false };
+    await draw();
+    const said = screenText(tree!);
+    expect(said).not.toContain("Google Calendar");
+    expect(said).not.toContain("Discord");
+    expect(said).toContain("Calendar apps");
+  });
+
+  it("says a failed read, with a retry, never as not offered", async () => {
+    state.google = undefined;
+    state.googleFailed = true;
+    await draw();
+    expect(screenText(tree!)).toContain(
+      "Couldn't load your Google Calendar connection",
+    );
+    expect(names()).toContain(
+      "Try again: Couldn't load your Google Calendar connection",
+    );
+  });
+
+  it("offers Unlink for a linked Discord account", async () => {
+    state.discord = {
+      linked: true,
+      available: true,
+      discord_username: "maya#1",
+    };
+    await draw();
+    expect(screenText(tree!)).toContain("maya#1");
+    await press("Discord");
+    await press("Unlink");
+    expect(state.unlinkDiscord).toHaveBeenCalled();
+  });
+
+  it("asks before making a new calendar link", async () => {
+    state.reset.mockResolvedValue({});
+    await draw();
+    await press("More for Calendar apps");
+    await press("Make a new link");
+    expect(screenText(tree!)).toContain("Reset your calendar link?");
+    expect(state.reset).not.toHaveBeenCalled();
+    await press("Reset link");
+    expect(state.reset).toHaveBeenCalled();
+    expect(state.toast).toHaveBeenCalledWith({
+      line: "Link reset. Subscribe again to keep your calendar.",
+    });
+  });
+});

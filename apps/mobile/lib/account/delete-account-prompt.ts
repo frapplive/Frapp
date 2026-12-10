@@ -10,7 +10,9 @@ import { Alert } from "react-native";
  * #2295, and the Terms prompt for a member the gate holds there, #2302).
  * Several screens offering the same destructive action is exactly how copy
  * drifts, so the strings and the confirm/fail choreography live here once
- * rather than being written a second time.
+ * rather than being written a second time. The new Frapp's Settings › Account
+ * (3F3, #7445) asks with `DELETE_ACCOUNT_WORDS` instead, as the new tree's
+ * web pages do; this prompt goes with today's screens at the flip.
  *
  * `Alert.alert` with a destructive button is required by the native-feel table
  * in `spec/ui/mobile/README.md`; `window.confirm` is banned everywhere.
