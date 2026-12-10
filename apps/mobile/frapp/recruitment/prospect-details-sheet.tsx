@@ -2,44 +2,30 @@ import { useState, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import {
   RUSH_NEEDS_FOLLOW_UP,
-  rushAppliedTags,
-  rushDayInSentence,
-  rushFollowUpFor,
-  rushOwnerProblem,
-  rushRatingSummary,
-  rushRowMark,
   rushStageLabel,
-  useClearRushFollowUp,
-  useCreateRushTag,
-  useMemberDisplayNames,
-  useRateRushCandidate,
-  useSetRushCandidateTags,
-  useSetRushFollowUp,
-  useSetRushOwner,
-  useVoteRushCandidate,
   type RushPipelineAccess,
   type RushPipelineCandidate,
-  type RushStage,
   type RushTag,
 } from "@repo/hooks";
 import { useCandidateForm } from "@repo/hooks/use-interest-form";
+import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
-  rushGiveToChoices,
-  type RushGiveToChoice,
-} from "@repo/hooks/rush-list";
-import { errorCopy } from "@repo/hooks/error-copy";
-import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
-import {
-  RUSH_PROSPECT_WORDS as WORDS,
-  rushStageChoices,
-} from "@repo/hooks/rush-prospect";
-import {
-  RUSH_FOLLOW_UP_AHEAD_DAYS,
-  RUSH_FOLLOW_UP_NOTE_MAX,
-  RUSH_RATING_MAX,
-  RUSH_RATING_MIN,
-  shiftRushDayKey,
-} from "@repo/validation";
+  RUSH_RATING_STEPS,
+  rushFormReferrer,
+  rushProspectPickStage,
+  rushProspectSideView,
+  useRushFollowUpNote,
+  useRushProspectFollowUp,
+  useRushProspectOwner,
+  useRushProspectRating,
+  useRushProspectTags,
+  useRushProspectVote,
+  useRushTagSearch,
+  type RushProspectFollowUpProps,
+  type RushProspectOwnerProps,
+  type RushProspectSideProps,
+} from "@repo/hooks/rush-prospect-side";
+import { RUSH_FOLLOW_UP_NOTE_MAX, RUSH_RATING_MAX } from "@repo/validation";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -54,33 +40,7 @@ import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { failed } from "./failed";
 
-/** A member the owner picker offers (`rushMemberOptions`). */
-type ProspectMember = { user_id: string; display_name: string };
-
-export type ProspectDetailsProps = {
-  candidate: RushPipelineCandidate;
-  stages: readonly RushStage[];
-  tags: readonly RushTag[];
-  access: RushPipelineAccess;
-  staleDays: number;
-  /** `YYYY-MM-DD` on this device. */
-  today: string;
-  /** `users.id`, or `null` until it is known. */
-  viewerId: string | null;
-  /** The chapter's members, the viewer first (`rushMemberOptions`). */
-  members: readonly ProspectMember[];
-  /** No paid-write hold: writes may be made now. */
-  writable: boolean;
-  onMove: (
-    candidate: RushPipelineCandidate,
-    stages: readonly RushStage[],
-  ) => void;
-};
-
-const STEPS = Array.from(
-  { length: RUSH_RATING_MAX - RUSH_RATING_MIN + 1 },
-  (_, index) => RUSH_RATING_MIN + index,
-);
+export type ProspectDetailsProps = RushProspectSideProps;
 
 /**
  * A prospect's details in a sheet (#6457 step 3G8), web's side column
@@ -89,7 +49,8 @@ const STEPS = Array.from(
  * the chapter thinks of them, their tags, and what they gave on the sign-up
  * form. Each row is changed in place and saved at once; a control shows
  * only to a role that may use it (`rushPipelineAccess`), and only while a
- * paid write is open (`writable`), else the row reads its value.
+ * paid write is open (`writable`), else the row reads its value. What shows
+ * and what each row writes is web's too (`@repo/hooks/rush-prospect-side`).
  */
 export function ProspectDetailsSheet({
   open,
@@ -114,45 +75,24 @@ export function ProspectDetailsSheet({
   );
 }
 
-function ProspectDetails({
-  candidate,
-  stages,
-  tags,
-  access,
-  staleDays,
-  today,
-  viewerId,
-  members,
-  writable,
-  onMove,
-}: ProspectDetailsProps) {
-  const current = stages.find((stage) => stage.key === candidate.stage);
-  const closed = current?.category === "closed";
-  // Nobody works themself as a prospect (`rush.md` § Contacts, owner and
-  // follow-ups).
-  const self = viewerId !== null && candidate.user_id === viewerId;
+function ProspectDetails(props: ProspectDetailsProps) {
+  const { candidate, stages, tags, access, today, viewerId, members } = props;
+  const { writable, onMove } = props;
+  const view = rushProspectSideView(props);
   const name = candidate.display_name;
-  const results = access.viewResults ? rushRatingSummary(candidate) : null;
-  const showVotes =
-    access.vote || (access.viewResults && candidate.vote_count !== undefined);
-  const thinks = access.vote || results !== null || showVotes;
 
   return (
     <View style={styles.body}>
       <View style={styles.rows}>
         <PropertyRow label={WORDS.stage}>
-          {access.move && writable ? (
+          {view.canMove ? (
             <Picker
               label={WORDS.stageOf(name)}
               value={candidate.stage}
-              options={rushStageChoices(candidate, stages).map((stage) => ({
-                value: stage.key,
-                label: stage.label,
-              }))}
-              onChange={(key) => {
-                const stage = stages.find((s) => s.key === key);
-                if (stage) onMove(candidate, [stage]);
-              }}
+              options={view.stageOptions}
+              onChange={(key) =>
+                rushProspectPickStage(candidate, stages, key, onMove)
+              }
             />
           ) : (
             <Value>{rushStageLabel(stages, candidate)}</Value>
@@ -167,12 +107,12 @@ function ProspectDetails({
             writable={writable}
           />
         </PropertyRow>
-        {closed ? null : (
+        {view.closed ? null : (
           <PropertyRow label={WORDS.followUp}>
             <FollowUpValue
               candidate={candidate}
-              canEdit={access.add && writable && !self}
-              stale={rushRowMark(candidate, staleDays, today)?.tone === "stale"}
+              canEdit={view.canEditFollowUp}
+              stale={view.stale}
               today={today}
               viewerId={viewerId}
             />
@@ -180,7 +120,7 @@ function ProspectDetails({
         )}
       </View>
 
-      {thinks ? (
+      {view.thinks ? (
         <View style={styles.section}>
           <SectionHeader title={WORDS.thinks} />
           <View style={styles.rows}>
@@ -189,12 +129,12 @@ function ProspectDetails({
                 <Rating candidate={candidate} writable={writable} />
               </PropertyRow>
             ) : null}
-            {results ? (
+            {view.results ? (
               <PropertyRow label={WORDS.everyone}>
-                <Value>{results}</Value>
+                <Value>{view.results}</Value>
               </PropertyRow>
             ) : null}
-            {showVotes ? (
+            {view.showVotes ? (
               <PropertyRow label={WORDS.votes}>
                 <Votes
                   candidate={candidate}
@@ -210,8 +150,8 @@ function ProspectDetails({
       <Tags
         candidate={candidate}
         tags={tags}
-        canTag={access.writeNotes && writable}
-        canCreate={access.manage && writable}
+        canTag={view.canTag}
+        canCreate={view.canCreateTag}
       />
 
       {candidate.origin === "pnm" ? (
@@ -260,62 +200,26 @@ function Problem({ children }: { children: ReactNode }) {
 }
 
 /**
- * The owner, by the owner rule `rushGiveToChoices` holds for the List's Give
- * to too: `rush:manage` picks any member (the current owner leads the list)
- * or nobody; `rush:add` claims an unowned prospect or lets go of their own.
- * A refusal is said under the row in `rushOwnerProblem`'s words.
+ * The owner (`useRushProspectOwner`): `rush:manage` picks any member or
+ * nobody; `rush:add` claims an unowned prospect or lets go of their own.
  */
-function OwnerValue({
-  candidate,
-  access,
-  viewerId,
-  members,
-  writable,
-}: {
-  candidate: RushPipelineCandidate;
-  access: RushPipelineAccess;
-  viewerId: string | null;
-  members: readonly ProspectMember[];
-  writable: boolean;
-}) {
-  const setOwner = useSetRushOwner();
-  const faces = useMemberDisplayNames();
-  const [problem, setProblem] = useState<string | null>(null);
-  const mine = viewerId !== null && candidate.owner_id === viewerId;
-  const choices = writable
-    ? rushGiveToChoices(candidate, members, access, viewerId, {
-        withCurrent: true,
-      })
-    : [];
-
-  const save = (choice: RushGiveToChoice) => {
-    setProblem(null);
-    setOwner.mutate(
-      {
-        candidateId: candidate.id,
-        ownerId: choice.ownerId,
-        ownerName: choice.ownerName,
-      },
-      {
-        onError: (error) =>
-          setProblem(rushOwnerProblem(error) ?? errorCopy(error)),
-      },
-    );
-  };
+function OwnerValue(props: RushProspectOwnerProps) {
+  const { candidate } = props;
+  const owner = useRushProspectOwner(props);
 
   const faceOf = (id: string, name: string) => (
     <Face
       size="small"
       name={name}
-      src={faces.avatarFor(id)}
-      tint={faces.avatarTintFor(id)}
+      src={owner.faces.avatarFor(id)}
+      tint={owner.faces.avatarTintFor(id)}
     />
   );
 
   let control: ReactNode;
-  if (access.manage && choices.length > 0) {
+  if (owner.picker) {
     // The picker's empty value is nobody, as web's is.
-    const options: PickerOption<string>[] = choices.map((choice) => ({
+    const options: PickerOption<string>[] = owner.choices.map((choice) => ({
       value: choice.ownerId ?? "",
       label: choice.label,
       lead: choice.ownerId
@@ -328,22 +232,17 @@ function OwnerValue({
         value={candidate.owner_id ?? null}
         placeholder={WORDS.noOwner}
         options={options}
-        onChange={(id) => {
-          const choice = choices.find((c) => (c.ownerId ?? "") === id);
-          if (choice) save(choice);
-        }}
+        onChange={owner.pick}
       />
     );
   } else {
-    // `rush:add` alone: one choice at most, the viewer (Claim) or nobody
-    // (Let go).
-    const only = access.manage ? undefined : choices[0];
+    const only = owner.only;
     control = (
       <View style={styles.inline}>
         {candidate.owner_id ? (
           <View style={styles.inline}>
             {faceOf(candidate.owner_id, candidate.owner_name ?? "")}
-            <Value>{mine ? WORDS.you : candidate.owner_name}</Value>
+            <Value>{owner.mine ? WORDS.you : candidate.owner_name}</Value>
           </View>
         ) : (
           <Value muted>{WORDS.noOwner}</Value>
@@ -352,8 +251,8 @@ function OwnerValue({
           <Button
             size="base"
             label={only.ownerId ? WORDS.claim : WORDS.letGo}
-            pending={setOwner.isPending}
-            onPress={() => save(only)}
+            pending={owner.pending}
+            onPress={() => owner.save(only)}
           />
         ) : null}
       </View>
@@ -362,16 +261,14 @@ function OwnerValue({
   return (
     <>
       {control}
-      {problem ? <Problem>{problem}</Problem> : null}
+      {owner.problem ? <Problem>{owner.problem}</Problem> : null}
     </>
   );
 }
 
 /**
- * The follow-up: its day and what to do. `rush:add` picks the day (today up
- * to 180 days ahead), types what to do (saved on leaving the field) and
- * clears it with the X. Who it's for is the API's default: the one already
- * set, else the owner, else whoever sets it.
+ * The follow-up (`useRushProspectFollowUp`): what to do is saved on leaving
+ * the field.
  */
 function FollowUpValue({
   candidate,
@@ -379,41 +276,19 @@ function FollowUpValue({
   stale,
   today,
   viewerId,
-}: {
-  candidate: RushPipelineCandidate;
-  canEdit: boolean;
-  stale: boolean;
-  today: string;
-  viewerId: string | null;
-}) {
-  const setFollowUp = useSetRushFollowUp();
-  const clear = useClearRushFollowUp();
-  const [problem, setProblem] = useState<string | null>(null);
-  const on = candidate.follow_up_on;
-  const forWhom = rushFollowUpFor(candidate, viewerId);
-
-  const save = (dueOn: string, note: string | null) => {
-    setProblem(null);
-    setFollowUp.mutate(
-      {
-        candidateId: candidate.id,
-        dueOn,
-        ...(note ? { note } : {}),
-        ...(candidate.follow_up_user_id
-          ? { forUserId: candidate.follow_up_user_id }
-          : {}),
-      },
-      { onError: (error) => setProblem(errorCopy(error)) },
-    );
-  };
+}: RushProspectFollowUpProps) {
+  const followUp = useRushProspectFollowUp({
+    candidate,
+    today,
+    viewerId,
+    failed,
+  });
+  const { on, forWhom } = followUp;
 
   if (!canEdit) {
     return on ? (
       <>
-        <Value>
-          {capitalize(rushDayInSentence(on, today))}
-          {candidate.follow_up_note ? `, ${candidate.follow_up_note}` : ""}
-        </Value>
+        <Value>{followUp.line}</Value>
         {forWhom ? <Value muted>{forWhom}</Value> : null}
       </>
     ) : (
@@ -434,20 +309,15 @@ function FollowUpValue({
           value={on}
           placeholder={WORDS.pickDay}
           min={today}
-          max={shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS)}
-          onChange={(day) => save(day, candidate.follow_up_note)}
+          max={followUp.max}
+          onChange={followUp.saveDay}
         />
         {on ? (
           <IconButton
             size="base"
             symbol="close"
             label={WORDS.clearFollowUp}
-            onPress={() => {
-              if (clear.isPending) return;
-              clear.mutate(candidate.id, {
-                onError: failed(WORDS.failed.clearFollowUp),
-              });
-            }}
+            onPress={followUp.clear}
           />
         ) : stale ? (
           <StatusSymbol status="waiting" word={RUSH_NEEDS_FOLLOW_UP} />
@@ -455,14 +325,13 @@ function FollowUpValue({
       </View>
       {on ? (
         <FollowUpNote
-          // A new note from the server starts the field over.
-          key={`${candidate.id}:${candidate.follow_up_note ?? ""}`}
+          key={followUp.noteKey}
           saved={candidate.follow_up_note ?? ""}
-          onSave={(note) => save(on, note || null)}
+          onSave={followUp.saveNote}
         />
       ) : null}
       {forWhom && on ? <Value muted>{forWhom}</Value> : null}
-      {problem ? <Problem>{problem}</Problem> : null}
+      {followUp.problem ? <Problem>{followUp.problem}</Problem> : null}
     </>
   );
 }
@@ -474,35 +343,26 @@ function FollowUpNote({
   saved: string;
   onSave: (note: string) => void;
 }) {
-  const [typed, setTyped] = useState(saved);
-  const commit = () => {
-    const next = typed.trim();
-    if (next !== saved) onSave(next);
-  };
+  const note = useRushFollowUpNote(saved, onSave);
   return (
     <TextField
       size="base"
       accessibilityLabel={WORDS.whatToDo}
       placeholder={WORDS.whatToDo}
-      value={typed}
+      value={note.typed}
       maxLength={RUSH_FOLLOW_UP_NOTE_MAX}
       autoComplete="off"
       returnKeyType="done"
-      onChangeText={setTyped}
-      onBlur={commit}
-      onSubmitEditing={commit}
+      onChangeText={note.setTyped}
+      onBlur={note.commit}
+      onSubmitEditing={note.commit}
     />
   );
 }
 
-function capitalize(line: string): string {
-  return line.charAt(0).toUpperCase() + line.slice(1);
-}
-
 /**
- * The viewer's own 1-to-5 stars (`rush:vote`): a press saves at once, and
- * each star is its own button named for what it sets. Nobody's rating is
- * shown by name.
+ * The viewer's own stars (`useRushProspectRating`): each star is its own
+ * button named for what it sets.
  */
 function Rating({
   candidate,
@@ -511,8 +371,7 @@ function Rating({
   candidate: RushPipelineCandidate;
   writable: boolean;
 }) {
-  const rate = useRateRushCandidate();
-  const value = candidate.viewer_rating ?? null;
+  const { value, rate } = useRushProspectRating(candidate, failed);
   if (!writable) {
     return (
       <Value muted={value === null}>
@@ -526,30 +385,21 @@ function Rating({
       accessibilityLabel={WORDS.ratingOf(candidate.display_name)}
       style={styles.stars}
     >
-      {STEPS.map((step) => (
+      {RUSH_RATING_STEPS.map((step) => (
         <IconButton
           key={step}
           size="base"
           symbol="starred"
           tone={value !== null && step <= value ? "on" : "plain"}
           label={WORDS.rateStep(step, RUSH_RATING_MAX)}
-          onPress={() =>
-            rate.mutate(
-              { candidateId: candidate.id, rating: step },
-              { onError: failed(WORDS.failed.rating) },
-            )
-          }
+          onPress={() => rate(step)}
         />
       ))}
     </View>
   );
 }
 
-/**
- * The vote (`rush:vote`): Vote until you have, then Voted, with no unvote,
- * as the API has none. How many have voted shows only to a role that sees
- * results; the room never sees who.
- */
+/** The vote (`useRushProspectVote`): Vote, then Voted. */
 function Votes({
   candidate,
   access,
@@ -559,8 +409,11 @@ function Votes({
   access: RushPipelineAccess;
   writable: boolean;
 }) {
-  const vote = useVoteRushCandidate();
-  const count = access.viewResults ? candidate.vote_count : undefined;
+  const { count, pending, vote } = useRushProspectVote(
+    candidate,
+    access,
+    failed,
+  );
   return (
     <View style={styles.inline}>
       {access.vote ? (
@@ -571,10 +424,8 @@ function Votes({
             size="base"
             symbol="thumbsUp"
             label={WORDS.vote}
-            pending={vote.isPending}
-            onPress={() =>
-              vote.mutate(candidate.id, { onError: failed(WORDS.failed.vote) })
-            }
+            pending={pending}
+            onPress={vote}
           />
         ) : null
       ) : null}
@@ -586,8 +437,7 @@ function Votes({
 }
 
 /**
- * The prospect's tags (`rush:notes` to change them), in the chapter's
- * order. Add opens the chapter's other tags with a search line; a role that
+ * The prospect's tags (`useRushProspectTags`). Add opens the chapter's other tags with a search line; a role that
  * manages recruitment can also create one there.
  */
 function Tags({
@@ -601,15 +451,12 @@ function Tags({
   canTag: boolean;
   canCreate: boolean;
 }) {
-  const setTags = useSetRushCandidateTags();
   const [adding, setAdding] = useState(false);
-  const applied = rushAppliedTags(candidate.tag_ids, tags);
-  const addable = tags.filter((tag) => !candidate.tag_ids.includes(tag.id));
-  const change = (input: { add?: string; remove?: string }) =>
-    setTags.change(
-      { candidateId: candidate.id, ...input },
-      { onError: failed(WORDS.failed.tags) },
-    );
+  const { applied, addable, add, remove } = useRushProspectTags(
+    candidate,
+    tags,
+    failed,
+  );
   if (applied.length === 0 && !canTag) return null;
   return (
     <View style={styles.section}>
@@ -619,7 +466,7 @@ function Tags({
           <Chip
             key={tag.id}
             label={tag.label}
-            onRemove={canTag ? () => change({ remove: tag.id }) : undefined}
+            onRemove={canTag ? () => remove(tag.id) : undefined}
             removeLabel={canTag ? `Remove ${tag.label}` : undefined}
           />
         ))}
@@ -642,7 +489,7 @@ function Tags({
           addable={addable}
           all={tags}
           canCreate={canCreate}
-          onAdd={(id) => change({ add: id })}
+          onAdd={add}
           onClose={() => setAdding(false)}
         />
       ) : null}
@@ -665,48 +512,42 @@ function TagSheet({
   onAdd: (id: string) => void;
   onClose: () => void;
 }) {
-  const create = useCreateRushTag();
-  const [query, setQuery] = useState("");
-  const typed = query.trim();
-  const shown = typed
-    ? addable.filter((tag) => matchesWordStarts(tag.label, typed))
-    : addable;
-  const exists = all.some(
-    (tag) => tag.label.toLowerCase() === typed.toLowerCase(),
-  );
+  const search = useRushTagSearch({
+    addable,
+    all,
+    canCreate,
+    onAdd,
+    onDone: onClose,
+    failed,
+  });
   return (
-    <Sheet open onClose={onClose} title={WORDS.tags} label={`${WORDS.tags}, ${name}`}>
+    <Sheet
+      open
+      onClose={onClose}
+      title={WORDS.tags}
+      label={`${WORDS.tags}, ${name}`}
+    >
       <View style={styles.search}>
         <SearchField
           size="base"
-          value={query}
-          onChange={setQuery}
+          value={search.query}
+          onChange={search.setQuery}
           placeholder={WORDS.findTag}
         />
       </View>
-      {shown.map((tag) => (
+      {search.shown.map((tag) => (
         <Row
           key={tag.id}
           size="compact"
           title={tag.label}
-          onOpen={() => {
-            onAdd(tag.id);
-            onClose();
-          }}
+          onOpen={() => search.pick(tag.id)}
         />
       ))}
-      {canCreate && typed && !exists ? (
+      {search.offerCreate ? (
         <Row
           size="compact"
-          title={WORDS.createTag(typed)}
-          onOpen={() => {
-            if (create.isPending) return;
-            create.mutate(typed, {
-              onSuccess: (tag) => onAdd(tag.id),
-              onError: failed(WORDS.failed.createTag),
-              onSettled: onClose,
-            });
-          }}
+          title={WORDS.createTag(search.typed)}
+          onOpen={search.create}
         />
       ) : null}
     </Sheet>
@@ -742,8 +583,7 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
     return null;
   } else {
     const submission = form.data;
-    const referrer =
-      submission.referrer_suggestion?.display_name ?? submission.referrer_text;
+    const referrer = rushFormReferrer(submission);
     body = (
       <View style={styles.rows}>
         {submission.class_year ? (

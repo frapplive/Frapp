@@ -1,0 +1,428 @@
+import { useState } from "react";
+import {
+  RUSH_FOLLOW_UP_AHEAD_DAYS,
+  RUSH_RATING_MAX,
+  RUSH_RATING_MIN,
+  shiftRushDayKey,
+} from "@repo/validation";
+import { errorCopy } from "./error-copy";
+import { matchesWordStarts } from "./fuzzy-match";
+import {
+  rushAppliedTags,
+  rushRatingSummary,
+  type RushPipelineAccess,
+} from "./rush-pipeline";
+import { rushGiveToChoices, type RushGiveToChoice } from "./rush-list";
+import {
+  RUSH_PROSPECT_WORDS as WORDS,
+  rushStageChoices,
+} from "./rush-prospect";
+import {
+  rushDayInSentence,
+  rushFollowUpFor,
+  rushOwnerProblem,
+  rushRowMark,
+} from "./rush-work";
+import { useMemberDisplayNames } from "./use-members";
+import { useVoteRushCandidate } from "./use-rush";
+import {
+  useClearRushFollowUp,
+  useCreateRushTag,
+  useRateRushCandidate,
+  useSetRushCandidateTags,
+  useSetRushFollowUp,
+  useSetRushOwner,
+  type RushPipelineCandidate,
+  type RushStage,
+  type RushTag,
+} from "./use-rush-pipeline";
+
+/**
+ * A prospect's details (R14Prospect, #6457 steps 3G4 and 3G8): what web's
+ * side column (`apps/web/frapp/recruitment/prospect-side.tsx`) and the
+ * phone's details sheet (`apps/mobile/frapp/recruitment/
+ * prospect-details-sheet.tsx`) both work out, so the two can't drift: which
+ * rows and controls show, and the writes each row makes. Each app keeps only
+ * its rendering and says a refused write its own way (`failed`).
+ */
+
+/** A member the owner picker offers (`rushMemberOptions`). */
+export type RushProspectMember = { user_id: string; display_name: string };
+
+export type RushProspectSideProps = {
+  candidate: RushPipelineCandidate;
+  stages: readonly RushStage[];
+  tags: readonly RushTag[];
+  access: RushPipelineAccess;
+  staleDays: number;
+  /** `YYYY-MM-DD` on this device. */
+  today: string;
+  /** `users.id`, or `null` until it is known. */
+  viewerId: string | null;
+  /** The chapter's members, the viewer first (`rushMemberOptions`). */
+  members: readonly RushProspectMember[];
+  /** No paid-write hold: writes may be made now. */
+  writable: boolean;
+  onMove: (
+    candidate: RushPipelineCandidate,
+    stages: readonly RushStage[],
+  ) => void;
+};
+
+/**
+ * How a platform says a refused write: given what didn't happen, the
+ * mutation's `onError` (each app's `recruitment/failed.ts`, a toast).
+ */
+export type RushProspectFailed = (title: string) => (error: unknown) => void;
+
+/** Every rating a star sets, lowest first. */
+export const RUSH_RATING_STEPS: readonly number[] = Array.from(
+  { length: RUSH_RATING_MAX - RUSH_RATING_MIN + 1 },
+  (_, index) => RUSH_RATING_MIN + index,
+);
+
+/**
+ * Which rows and controls the details show: a control only to a role that
+ * may use it (`rushPipelineAccess`), and only while a paid write is open
+ * (`writable`), else the row reads its value.
+ */
+export function rushProspectSideView({
+  candidate,
+  stages,
+  access,
+  staleDays,
+  today,
+  viewerId,
+  writable,
+}: Pick<
+  RushProspectSideProps,
+  | "candidate"
+  | "stages"
+  | "access"
+  | "staleDays"
+  | "today"
+  | "viewerId"
+  | "writable"
+>) {
+  const current = stages.find((stage) => stage.key === candidate.stage);
+  // Nobody works themself as a prospect (`rush.md` § Contacts, owner and
+  // follow-ups).
+  const self = viewerId !== null && candidate.user_id === viewerId;
+  const results = access.viewResults ? rushRatingSummary(candidate) : null;
+  const showVotes =
+    access.vote || (access.viewResults && candidate.vote_count !== undefined);
+  return {
+    closed: current?.category === "closed",
+    canMove: access.move && writable,
+    stageOptions: rushStageChoices(candidate, stages).map((stage) => ({
+      value: stage.key,
+      label: stage.label,
+    })),
+    canEditFollowUp: access.add && writable && !self,
+    stale: rushRowMark(candidate, staleDays, today)?.tone === "stale",
+    results,
+    showVotes,
+    thinks: access.vote || results !== null || showVotes,
+    canTag: access.writeNotes && writable,
+    canCreateTag: access.manage && writable,
+  };
+}
+
+/** Moves the prospect to the stage picked by its key, when there is one. */
+export function rushProspectPickStage(
+  candidate: RushPipelineCandidate,
+  stages: readonly RushStage[],
+  key: string,
+  onMove: RushProspectSideProps["onMove"],
+): void {
+  const stage = stages.find((s) => s.key === key);
+  if (stage) onMove(candidate, [stage]);
+}
+
+/** What the owner row works from. */
+export type RushProspectOwnerProps = Pick<
+  RushProspectSideProps,
+  "candidate" | "access" | "viewerId" | "members" | "writable"
+>;
+
+/**
+ * The owner, by the owner rule `rushGiveToChoices` holds for the List's Give
+ * to too, so the two can't drift: `rush:manage` picks any member (the
+ * current owner leads the list) or nobody; `rush:add` claims an unowned
+ * prospect or lets go of their own. A refusal is said under the row in
+ * `rushOwnerProblem`'s words.
+ */
+export function useRushProspectOwner({
+  candidate,
+  access,
+  viewerId,
+  members,
+  writable,
+}: RushProspectOwnerProps) {
+  const setOwner = useSetRushOwner();
+  const faces = useMemberDisplayNames();
+  const [problem, setProblem] = useState<string | null>(null);
+  const choices = writable
+    ? rushGiveToChoices(candidate, members, access, viewerId, {
+        withCurrent: true,
+      })
+    : [];
+
+  const save = (choice: RushGiveToChoice) => {
+    setProblem(null);
+    setOwner.mutate(
+      {
+        candidateId: candidate.id,
+        ownerId: choice.ownerId,
+        ownerName: choice.ownerName,
+      },
+      {
+        onError: (error) =>
+          setProblem(rushOwnerProblem(error) ?? errorCopy(error)),
+      },
+    );
+  };
+
+  return {
+    faces,
+    problem,
+    pending: setOwner.isPending,
+    mine: viewerId !== null && candidate.owner_id === viewerId,
+    /** `rush:manage` with someone to offer: the owner is a picker. */
+    picker: access.manage && choices.length > 0,
+    choices,
+    // `rush:add` alone: one choice at most, the viewer (Claim) or nobody
+    // (Let go).
+    only: access.manage ? undefined : choices[0],
+    save,
+    /** The picker's empty value is nobody. */
+    pick: (id: string) => {
+      const choice = choices.find((c) => (c.ownerId ?? "") === id);
+      if (choice) save(choice);
+    },
+  };
+}
+
+/** A follow-up as it reads: "Tomorrow, call him". */
+export function rushFollowUpLine(
+  on: string,
+  today: string,
+  note: string | null | undefined,
+): string {
+  const day = rushDayInSentence(on, today);
+  return `${day.charAt(0).toUpperCase()}${day.slice(1)}${note ? `, ${note}` : ""}`;
+}
+
+/** What the follow-up row works from. */
+export type RushProspectFollowUpProps = {
+  candidate: RushPipelineCandidate;
+  /** `rush:add`, a paid write open, and not the viewer themself. */
+  canEdit: boolean;
+  /** Stale with no follow-up set: the row says it needs one. */
+  stale: boolean;
+  today: string;
+  viewerId: string | null;
+};
+
+/**
+ * The follow-up: its day and what to do. `rush:add` picks the day (today up
+ * to 180 days ahead), types what to do and clears it. Who it's for is the
+ * API's default: the one already set, else the owner, else whoever sets it.
+ */
+export function useRushProspectFollowUp({
+  candidate,
+  today,
+  viewerId,
+  failed,
+}: Pick<RushProspectFollowUpProps, "candidate" | "today" | "viewerId"> & {
+  failed: RushProspectFailed;
+}) {
+  const setFollowUp = useSetRushFollowUp();
+  const clear = useClearRushFollowUp();
+  const [problem, setProblem] = useState<string | null>(null);
+  const on = candidate.follow_up_on;
+
+  const save = (dueOn: string, note: string | null) => {
+    setProblem(null);
+    setFollowUp.mutate(
+      {
+        candidateId: candidate.id,
+        dueOn,
+        ...(note ? { note } : {}),
+        ...(candidate.follow_up_user_id
+          ? { forUserId: candidate.follow_up_user_id }
+          : {}),
+      },
+      { onError: (error) => setProblem(errorCopy(error)) },
+    );
+  };
+
+  return {
+    on,
+    forWhom: rushFollowUpFor(candidate, viewerId),
+    line: on ? rushFollowUpLine(on, today, candidate.follow_up_note) : null,
+    problem,
+    max: shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS),
+    /** The day picked, what to do kept. */
+    saveDay: (day: string) => save(day, candidate.follow_up_note),
+    /** What to do typed, on the day already set. */
+    saveNote: (note: string) => {
+      if (on) save(on, note || null);
+    },
+    /** The note field's key: a new note from the server starts it over. */
+    noteKey: `${candidate.id}:${candidate.follow_up_note ?? ""}`,
+    clearing: clear.isPending,
+    clear: () => {
+      if (clear.isPending) return;
+      clear.mutate(candidate.id, {
+        onError: failed(WORDS.failed.clearFollowUp),
+      });
+    },
+  };
+}
+
+/** What to do, typed: saved trimmed when it changed (`commit`). */
+export function useRushFollowUpNote(
+  saved: string,
+  onSave: (note: string) => void,
+) {
+  const [typed, setTyped] = useState(saved);
+  return {
+    typed,
+    setTyped,
+    commit: () => {
+      const next = typed.trim();
+      if (next !== saved) onSave(next);
+    },
+    reset: () => setTyped(saved),
+  };
+}
+
+/**
+ * The viewer's own 1-to-5 stars (`rush:vote`): a press saves at once.
+ * Nobody's rating is shown by name.
+ */
+export function useRushProspectRating(
+  candidate: RushPipelineCandidate,
+  failed: RushProspectFailed,
+) {
+  const rate = useRateRushCandidate();
+  return {
+    value: candidate.viewer_rating ?? null,
+    rate: (step: number) =>
+      rate.mutate(
+        { candidateId: candidate.id, rating: step },
+        { onError: failed(WORDS.failed.rating) },
+      ),
+  };
+}
+
+/**
+ * The vote (`rush:vote`): Vote until you have, then Voted, with no unvote,
+ * as the API has none. How many have voted shows only to a role that sees
+ * results; the room never sees who.
+ */
+export function useRushProspectVote(
+  candidate: RushPipelineCandidate,
+  access: RushPipelineAccess,
+  failed: RushProspectFailed,
+) {
+  const vote = useVoteRushCandidate();
+  return {
+    count: access.viewResults ? candidate.vote_count : undefined,
+    pending: vote.isPending,
+    vote: () =>
+      vote.mutate(candidate.id, { onError: failed(WORDS.failed.vote) }),
+  };
+}
+
+/**
+ * The prospect's tags (`rush:notes` to change them), in the chapter's
+ * order, and the chapter's others it can be given.
+ */
+export function useRushProspectTags(
+  candidate: RushPipelineCandidate,
+  tags: readonly RushTag[],
+  failed: RushProspectFailed,
+) {
+  const setTags = useSetRushCandidateTags();
+  const change = (input: { add?: string; remove?: string }) =>
+    setTags.change(
+      { candidateId: candidate.id, ...input },
+      { onError: failed(WORDS.failed.tags) },
+    );
+  return {
+    applied: rushAppliedTags(candidate.tag_ids, tags),
+    addable: tags.filter((tag) => !candidate.tag_ids.includes(tag.id)),
+    add: (id: string) => change({ add: id }),
+    remove: (id: string) => change({ remove: id }),
+  };
+}
+
+/**
+ * The tag search: the addable tags matching what's typed, and, for a role
+ * that may create one, the typed tag when no tag has its name. Picking or
+ * creating a tag adds it, empties the search and calls `onDone`.
+ */
+export function useRushTagSearch({
+  addable,
+  all,
+  canCreate,
+  onAdd,
+  onDone,
+  failed,
+}: {
+  addable: readonly RushTag[];
+  all: readonly RushTag[];
+  canCreate: boolean;
+  onAdd: (id: string) => void;
+  onDone: () => void;
+  failed: RushProspectFailed;
+}) {
+  const create = useCreateRushTag();
+  const [query, setQuery] = useState("");
+  const typed = query.trim();
+  const exists = all.some(
+    (tag) => tag.label.toLowerCase() === typed.toLowerCase(),
+  );
+  const done = () => {
+    setQuery("");
+    onDone();
+  };
+  return {
+    query,
+    setQuery,
+    typed,
+    shown: typed
+      ? addable.filter((tag) => matchesWordStarts(tag.label, typed))
+      : addable,
+    /** Offer to create the typed tag. */
+    offerCreate: canCreate && typed !== "" && !exists,
+    creating: create.isPending,
+    reset: () => setQuery(""),
+    pick: (id: string) => {
+      onAdd(id);
+      done();
+    },
+    create: () => {
+      if (create.isPending) return;
+      create.mutate(typed, {
+        onSuccess: (tag) => onAdd(tag.id),
+        onError: failed(WORDS.failed.createTag),
+        onSettled: done,
+      });
+    },
+  };
+}
+
+/** Who referred a prospect on the sign-up form, the member it names first. */
+export function rushFormReferrer(submission: {
+  referrer_suggestion?: { display_name: string } | null;
+  referrer_text?: string | null;
+}): string | null {
+  return (
+    submission.referrer_suggestion?.display_name ??
+    submission.referrer_text ??
+    null
+  );
+}

@@ -27,13 +27,18 @@ const state = vi.hoisted(() => ({
   form: null as unknown,
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// The details' writes come from `@repo/hooks/rush-prospect-side`, which
+// imports them by subpath: each is mocked at its own path.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useSetRushOwner: () => ({ mutate: state.setOwner, isPending: false }),
   useSetRushFollowUp: () => ({ mutate: state.setFollowUp, isPending: false }),
   useClearRushFollowUp: () => ({
@@ -41,12 +46,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
   }),
   useRateRushCandidate: () => ({ mutate: state.rate, isPending: false }),
-  useVoteRushCandidate: () => ({ mutate: state.vote, isPending: false }),
   useCreateRushTag: () => ({ mutate: state.createTag, isPending: false }),
   useSetRushCandidateTags: () => ({
     change: state.changeTags,
     isPending: false,
   }),
+}));
+vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
+  useVoteRushCandidate: () => ({ mutate: state.vote, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => ({
@@ -179,12 +187,13 @@ describe("ProspectSide", () => {
   it("moves the stage from its picker", async () => {
     const user = userEvent.setup();
     renderSide();
-    await user.click(screen.getByRole("button", { name: /Stage of Owen Bradley/ }));
-    await user.click(await screen.findByRole("option", { name: "Met" }));
-    expect(onMove).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "p1" }),
-      [expect.objectContaining({ key: "met" })],
+    await user.click(
+      screen.getByRole("button", { name: /Stage of Owen Bradley/ }),
     );
+    await user.click(await screen.findByRole("option", { name: "Met" }));
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
+      expect.objectContaining({ key: "met" }),
+    ]);
   });
 
   it("claims an unowned prospect, and a chair assigns anyone", async () => {
@@ -198,7 +207,9 @@ describe("ProspectSide", () => {
     unmount();
 
     renderSide({ permissions: CHAIR });
-    await user.click(screen.getByRole("button", { name: /Owner of Owen Bradley/ }));
+    await user.click(
+      screen.getByRole("button", { name: /Owner of Owen Bradley/ }),
+    );
     await user.click(
       (await screen.findAllByRole("option", { name: /Cole Hartman/ }))[0]!,
     );
@@ -322,7 +333,9 @@ describe("ProspectSide", () => {
     await user.click(
       screen.getByRole("button", { name: "Add a tag to Owen Bradley" }),
     );
-    await user.click(await screen.findByRole("button", { name: "Wants to live in" }));
+    await user.click(
+      await screen.findByRole("button", { name: "Wants to live in" }),
+    );
     expect(state.changeTags).toHaveBeenLastCalledWith(
       { candidateId: "p1", add: "t2" },
       expect.anything(),
@@ -364,15 +377,16 @@ describe("ProspectSide", () => {
       referrer_suggestion: null,
       answers: [{ question: "Major", answer: "Finance" }],
     };
-    renderSide({ candidate: prospect({ origin: "pnm", created_by_name: null }) });
+    renderSide({
+      candidate: prospect({ origin: "pnm", created_by_name: null }),
+    });
     const form = screen.getByRole("heading", { name: "From the sign-up form" })
       .parentElement!.parentElement!;
     expect(within(form).getByText("2029")).toBeInTheDocument();
     expect(within(form).getByText("Finance")).toBeInTheDocument();
-    expect(within(form).getByRole("link", { name: "owen@example.edu" })).toHaveAttribute(
-      "href",
-      "mailto:owen@example.edu",
-    );
+    expect(
+      within(form).getByRole("link", { name: "owen@example.edu" }),
+    ).toHaveAttribute("href", "mailto:owen@example.edu");
   });
 
   it("takes every write away under a paid-write hold", () => {
@@ -385,7 +399,9 @@ describe("ProspectSide", () => {
     expect(screen.queryByRole("button", { name: /Owner of/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Claim" })).toBeNull();
     expect(screen.queryByRole("textbox", { name: "What to do" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clear follow-up" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Clear follow-up" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "5 of 5" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Vote" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Remove Soccer" })).toBeNull();
