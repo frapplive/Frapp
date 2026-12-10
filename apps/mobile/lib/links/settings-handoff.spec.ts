@@ -120,4 +120,13 @@ describe("a new report's push (chat_reports)", () => {
     );
     expect(notificationsHandoff(target.params ?? {})).toBeNull();
   });
+
+  it("leaves a push it can't place unmarked, so tapping it moves no one", () => {
+    // The push runtime navigates to the bare fallback only when it carries
+    // params (`use-push-runtime.ts`), so a mark here would stack the list.
+    const target = markTargetArrival(
+      resolveNotificationTarget({ target: { screen: "nope" } }),
+    );
+    expect(target).toEqual({ pathname: "/notifications" });
+  });
 });

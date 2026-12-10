@@ -11,6 +11,7 @@ import {
   settingsPageItem,
   settingsPageSections,
   settingsPageView,
+  isSettingsPageBuilt,
   settingNewWebPath,
   settingsPagePath,
   settingsPagesFor,
@@ -221,9 +222,30 @@ describe("addresses of a page's own views (3F4–3F6)", () => {
     ),
   )("%s lands on its view in the new window", (_id, entry) => {
     expect(settingNewWebPath(entry)).toMatch(
-      new RegExp(`\\?view=${entry.home.view}$`),
+      new RegExp(`[?&]view=${entry.home.view}$`),
     );
     expect(settingsPageView(entry.home.view)).toBe(entry.home.view);
+  });
+});
+
+describe("a setting on a feature page's tab (3F7–3F9)", () => {
+  it.each(
+    SETTINGS_INDEX.filter(
+      (entry) => entry.home.tab && isSettingsPageBuilt(entry.home.page),
+    ).map((entry) => [entry.id, entry] as const),
+  )("%s opens on its tab", (_id, entry) => {
+    expect(settingNewWebPath(entry)).toMatch(
+      new RegExp(`\\?tab=${entry.home.tab}(&view=[a-z-]+)?$`),
+    );
+  });
+
+  it("opens a later tab's rules and goal on that tab", () => {
+    expect(settingNewWebPath(settingEntryById("service-rules")!)).toBe(
+      "/settings/chapter/points?tab=service",
+    );
+    expect(settingNewWebPath(settingEntryById("study-goals")!)).toBe(
+      "/settings/chapter/points?tab=study&view=goal-study",
+    );
   });
 });
 

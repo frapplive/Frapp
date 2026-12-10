@@ -17,7 +17,7 @@ import {
  * `discordUserIds`.** A timeline is cached with `staleTime: Infinity`
  * (each app's `use-chat-channel.ts`), and its refetch returns it to its newest page,
  * dropping the older pages the member scrolled through (#1571); pending sends
- * survive it (`reconcileNewestPage`). So, as the web's `reported-message-reads.ts` does
+ * survive it (`reconcileNewestPage`). So, as `reported-message-reads.ts` beside this file does
  * for a removal, only the timelines whose cache holds a row by one of those
  * accounts (`author_external_id`) are refetched, and the others are left as
  * they are. The caller names every account whose rows the change moved: the

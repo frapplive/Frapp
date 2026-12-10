@@ -109,6 +109,11 @@ export function markTargetArrival(
   target: NotificationTarget,
 ): NotificationTarget {
   if (!HANDED_OFF_PATHNAMES.includes(target.pathname)) return target;
+  // The bare fallback (a push this build can't place) stays unmarked: the
+  // push runtime leaves the member where they are for it, rather than
+  // stacking the list. Only a fallback carrying its screen (a new report's,
+  // `?screen=chat_reports`) is a hand-off.
+  if (target.pathname === "/notifications" && !target.params) return target;
   return {
     ...target,
     params: { ...target.params, [LINK_ARRIVAL_PARAM]: LINK_ARRIVAL_VALUE },

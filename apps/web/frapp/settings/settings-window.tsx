@@ -59,8 +59,8 @@ import { SemesterPage } from "./semester-page";
  * on the left in two groups, User and Chapter, and the open page on the
  * right. Your menu opens it at User and the chapter's name at Chapter
  * (Paul, 2026-11-30). The list holds only the pages the viewer can change
- * something on (`settingsPagesFor`), so a member sees five and an exec
- * nineteen; a chair whose Chapter group is one page opens straight to it.
+ * something on (`settingsPagesFor`), so a member sees six and an exec
+ * twenty; a chair whose Chapter group is one page opens straight to it.
  *
  * Search settings sits over the list and draws its matches where the page
  * would be, under the two groups' names, each with where it lives.

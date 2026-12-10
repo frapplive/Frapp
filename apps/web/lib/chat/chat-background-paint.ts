@@ -9,8 +9,8 @@ import {
 /**
  * A chat background's paint as CSS (#3973), from `@repo/theme/chat-backgrounds`
  * so web and the phone draw one paint. The thread behind a channel's messages
- * (`components/chat/chat-background.tsx`) and Settings › Chapter › Chat's
- * picker (`frapp/settings/chat-background.tsx`) both draw with it, so a
+ * (`components/chat/chat-background.tsx`) and the background picker
+ * (`components/chat/chat-background-picker.tsx`) both draw with it, so a
  * swatch is what members see.
  */
 

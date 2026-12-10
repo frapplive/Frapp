@@ -36,7 +36,7 @@ export type SettingsPage = {
   title: string;
   /**
    * Its cluster in the Chapter group: a thin break sits between clusters
-   * (R12You), so nineteen rows read as four short lists with no more labels.
+   * (R12You), so the fourteen Chapter rows read as four short lists with no more labels.
    */
   cluster: number;
   tabs?: readonly { id: SettingsTabId; title: string }[];
@@ -328,8 +328,13 @@ export function isSettingsPageBuilt(id: SettingsPageId): boolean {
 export function settingNewWebPath(entry: SettingEntry): string | null {
   if (isSettingsPageBuilt(entry.home.page)) {
     const path = settingsPagePath(settingsPageById(entry.home.page));
-    // A setting that is a list the page opens lands on the list.
-    return entry.home.view ? `${path}?view=${entry.home.view}` : path;
+    // A feature page's setting opens on its tab, and one that is a list
+    // the page opens lands on the list, its way back naming the tab.
+    const query = new URLSearchParams();
+    if (entry.home.tab) query.set("tab", entry.home.tab);
+    if (entry.home.view) query.set("view", entry.home.view);
+    const search = query.toString();
+    return search ? `${path}?${search}` : path;
   }
   return settingWebPath(entry);
 }
