@@ -1,6 +1,6 @@
 # Dashboard browser suite
 
-Playwright tests that drive the app's routes against a real `next dev`. Seven
+Playwright tests that drive the app's routes against a real `next dev`. Eight
 suites, all in the **required** `web-responsive-floor` job:
 
 | Suite | Covers |
@@ -12,6 +12,7 @@ suites, all in the **required** `web-responsive-floor` job:
 | `document-fit.spec.ts` | no `DASHBOARD_ROUTES` entry scrolls the document at 1280×420 (#4000) |
 | `menu-floor.spec.ts` | a submenu opens inside a 375px screen: the Filter menu on Directory (#6350) and the account menu's Status (#6363); a right-click menu does too, from a chat rail row and a Documents row, and still opens at the pointer at 1440 (#6398); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 | `beside-chat-floor.spec.ts` | every tool page (the dashboard routes but `/chat` and `/messages`, which are chat's own, and `/settings`, which takes the whole width and hides chat, plus Chat admin and the Alumni tab) holds 375px beside chat in a 1440px window (#4033); its header says how to run it signed in against the demo seed |
+| `settings-switch.spec.ts` | a switch between Settings pages in the new look makes no document or `_rsc` request, across the nine pages #7605 timed, and Back, Forward, a reload, a deep link and an unknown page still work (#7605); signed in only, so CI skips it, and its header says how to run it against the demo seed |
 
 The floor suites and `document-fit.spec.ts` read `routes.ts`. Add a screen
 there and those specs pick it up. `nav-fit.spec.ts` measures one route, because the sidebar is the
