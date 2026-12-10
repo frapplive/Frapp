@@ -184,6 +184,30 @@ describe('TaskMentionService.resolve', () => {
 describe('TaskMentionService.remindFrom', () => {
   const body = `can you do ${taskMentionToken(TASK)} today`;
 
+  describe("on the API's own dashboard origin (#7609)", () => {
+    const staging = `can you do https://app.staging.frapp.live/activity?task=${TASK} today`;
+    const saved = process.env.APP_URL;
+    afterEach(() => {
+      if (saved === undefined) delete process.env.APP_URL;
+      else process.env.APP_URL = saved;
+    });
+
+    it('reminds about a task linked on APP_URL', async () => {
+      process.env.APP_URL = 'https://app.staging.frapp.live/';
+      const { service } = setup({ managers: [SENDER] });
+      const outcomes = await service.remindFrom(message(staging));
+      expect(outcomes).toEqual([
+        { task_id: TASK, user_id: ASSIGNEE, reminded: true },
+      ]);
+    });
+
+    it('reads it as a plain link without APP_URL', async () => {
+      delete process.env.APP_URL;
+      const { service } = setup({ managers: [SENDER] });
+      expect(await service.remindFrom(message(staging))).toEqual([]);
+    });
+  });
+
   it('reminds the assignee once, counted, opening the message', async () => {
     const { service, tasks, notifications } = setup({ managers: [SENDER] });
     const outcomes = await service.remindFrom(message(body));

@@ -7,6 +7,7 @@ import {
   type MouseEvent,
   type ReactNode,
 } from "react";
+import Link from "next/link";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isSafeHref } from "@repo/chat-core/links";
@@ -23,6 +24,7 @@ import {
 } from "@repo/chat-core/markdown";
 import { MENTION_CHIP, MENTION_CHIP_BUTTON } from "../chip";
 import { TaskMentionChip } from "../task-mention-chip";
+import { ownOrigins, ownPath } from "@/lib/own-link";
 import { cn } from "@/lib/utils";
 
 /**
@@ -196,8 +198,9 @@ export const MessageMarkdown = memo(function MessageMarkdown({
               // position, as mobile runs it.
               [remarkMessageTitles, { content }],
               // A task's address becomes its chip (#6485) before anything
-              // else reads the text, so no later pass sees it as a link.
-              remarkTaskMentions,
+              // else reads the text, so no later pass sees it as a link. This
+              // dashboard's own address counts as well as production's (#7609).
+              [remarkTaskMentions, { origins: ownOrigins() }],
               // A URL typed on its own becomes a link (#2862), by the rule
               // mobile runs. Before `remark-breaks`, which leaves the text
               // nodes it splits without the positions a URL is measured by.
@@ -238,6 +241,18 @@ export const MessageMarkdown = memo(function MessageMarkdown({
         a: ({ href, children }) => {
           if (!href || !isSafeHref(href)) {
             return <>{children}</>;
+          }
+          // This dashboard's own link opens in this window (#7609).
+          const inPlace = ownPath(href);
+          if (inPlace) {
+            return (
+              <Link
+                href={inPlace}
+                className="break-words underline underline-offset-2"
+              >
+                {children}
+              </Link>
+            );
           }
           return (
             <a

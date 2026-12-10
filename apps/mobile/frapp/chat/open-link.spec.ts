@@ -1,6 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import { router } from "expo-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const route = vi.hoisted(() => ({ pathname: undefined as string | undefined }));
 vi.mock("@/lib/current-pathname", () => ({
@@ -14,7 +14,7 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { SHELL_PATHS, threadPath } from "../shell/places";
-import { channelLinkPath, openBodyLink } from "./open-link";
+import { channelLinkPath, frappLinkPath, openBodyLink } from "./open-link";
 
 const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
 const AT_MESSAGE = `${CHANNEL}&${CHAT_LINK_MESSAGE_PARAM}=m1`;
@@ -132,10 +132,11 @@ describe("a link in a message, on the phone's new chat", () => {
     expect(router.push).not.toHaveBeenCalled();
   });
 
-  it("opens every other link in the in-app browser, a dashboard page included", () => {
+  it("opens every other link in the in-app browser, a page with no screen included", () => {
     for (const href of [
       "https://example.com/a",
-      "https://app.frapp.live/documents?folder=f1",
+      "https://app.frapp.live/meetings/m1",
+      "https://app.frapp.live/events?event=e1&edit=1",
     ]) {
       openBodyLink(href);
       expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
@@ -148,5 +149,54 @@ describe("a link in a message, on the phone's new chat", () => {
     openBodyLink("javascript:alert(1)");
     expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
     expect(router.push).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A Frapp link with a screen in the app stays in the app (#7609): pushed over
+ * the chat, so Back returns to the conversation, never a signed-out browser.
+ */
+describe("a record's link, on the phone's new chat (#7609)", () => {
+  const ID = "11111111-2222-4333-8444-555555555555";
+  const STAGING = "https://app.staging.frapp.live";
+
+  afterEach(() => {
+    delete process.env.EXPO_PUBLIC_APP_URL;
+  });
+
+  it.each([
+    [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
+    [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
+    [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
+    [`/members?member=${ID}`, `/x/member?member=${ID}`],
+    [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
+    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/events?event=${ID}`, `/x/event?id=${ID}`],
+    [`/activity?task=${ID}`, `/x/task?id=${ID}`],
+  ])("pushes %s's screen over the chat", (address, path) => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    route.pathname = SHELL_PATHS.channel;
+    openBodyLink(`${STAGING}${address}`);
+    expect(router.push).toHaveBeenCalledWith(path);
+    expect(router.replace).not.toHaveBeenCalled();
+    expect(WebBrowser.openBrowserAsync).not.toHaveBeenCalled();
+  });
+
+  it("opens a document's mention on its file screen, on production's origin or the build's own", () => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    expect(frappLinkPath(recordMentionToken("document", ID))).toBe(
+      `/x/resource-file?id=${ID}`,
+    );
+    expect(frappLinkPath(`${STAGING}/documents?document=${ID}`)).toBe(
+      `/x/resource-file?id=${ID}`,
+    );
+  });
+
+  it("leaves another build's dashboard link to the browser", () => {
+    process.env.EXPO_PUBLIC_APP_URL = STAGING;
+    const href = `https://app.frapp.live/members?member=${ID}`;
+    openBodyLink(href);
+    expect(router.push).not.toHaveBeenCalled();
+    expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
   });
 });

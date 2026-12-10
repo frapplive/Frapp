@@ -323,3 +323,53 @@ describe("recordMentionSuggestions", () => {
     ).toEqual([{ kind: "document", document: documents[1] }]);
   });
 });
+
+describe("a token on the reader's own origin (#7609)", () => {
+  const STAGING = "https://app.staging.frapp.live";
+  const stagingDoc = `${STAGING}/documents?document=${C}`;
+  const stagingTask = `${STAGING}/activity?task=${A.toUpperCase()}`;
+
+  it("is read on a build whose own origin it is", () => {
+    expect(recordOfMentionHref(stagingDoc, [STAGING])).toEqual({
+      kind: "document",
+      id: C,
+    });
+    expect(
+      findRecordMentionSpans(`see ${stagingTask} and ${event}`, [
+        `${STAGING}/`,
+      ]),
+    ).toEqual([
+      { kind: "task", id: A, start: 4, end: 4 + stagingTask.length },
+      {
+        kind: "event",
+        id: B,
+        start: 9 + stagingTask.length,
+        end: 9 + stagingTask.length + event.length,
+      },
+    ]);
+    expect(hasRecordMention(stagingDoc, ["document"], [STAGING])).toBe(true);
+    expect(plainRecordMentions(`open ${stagingDoc}`, [STAGING])).toBe(
+      "open a document",
+    );
+  });
+
+  it("stays a plain link on a build of another origin", () => {
+    expect(recordOfMentionHref(stagingDoc)).toBeNull();
+    expect(findRecordMentionSpans(`see ${stagingDoc}`)).toEqual([]);
+    expect(hasRecordMention(stagingDoc)).toBe(false);
+    expect(
+      recordOfMentionHref(stagingDoc, ["https://app.dev.frapp.live"]),
+    ).toBeNull();
+  });
+
+  it("ignores an origin that doesn't parse, and still reads production", () => {
+    expect(recordOfMentionHref(doc, ["not an origin"])).toEqual({
+      kind: "document",
+      id: C,
+    });
+  });
+
+  it("never changes what is minted", () => {
+    expect(recordMentionToken("document", C)).toBe(doc);
+  });
+});

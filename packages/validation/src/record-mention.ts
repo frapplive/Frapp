@@ -26,9 +26,13 @@
  * - Frapp links never get a link preview card (`chat_message_link_preview_url`
  *   skips `frapp.live`), so the token draws no unfurl.
  *
- * The origin is always the production one, whatever environment minted it, so
- * the token is one fixed string to find. A pasted link of that exact shape is
- * a mention too, as pasting an issue link is in Linear and GitHub.
+ * The origin a token is minted on is always the production one, whatever
+ * environment minted it, so a stored token is one fixed string to find. A
+ * pasted link of that exact shape is a mention too, as pasting an issue link
+ * is in Linear and GitHub, and so is one on the reader's own dashboard origin
+ * (#7609): every reader takes `origins`, the caller's own, and reads tokens on
+ * production's and those. A staging address on a production build stays a
+ * plain link, since production has no such record.
  *
  * Where a token counts: at the start of a run of prose or after whitespace,
  * emphasis (`**…**`) or an autolink's `<`, and ending at whitespace, the end,
@@ -72,40 +76,95 @@ const ADDRESS: Record<RecordMentionKind, { path: string; param: string }> = {
 const UUID =
   "[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}";
 
-const tokenPrefix = (kind: RecordMentionKind): string =>
-  `${PRODUCTION_APP_ORIGIN}${ADDRESS[kind].path}?${ADDRESS[kind].param}=`;
+/**
+ * The origins a reader accepts: production's, where every token is minted,
+ * then the caller's own (#7609): the dashboard a staging build serves copies
+ * `https://app.staging.frapp.live/documents?document=…`, and on that build
+ * the address names a record as surely as production's token does. An origin
+ * that doesn't parse is dropped.
+ */
+export function recordMentionOrigins(
+  origins: readonly string[] = [],
+): string[] {
+  const out = [PRODUCTION_APP_ORIGIN];
+  for (const raw of origins) {
+    let origin: string;
+    try {
+      origin = new URL(raw.trim()).origin;
+    } catch {
+      continue;
+    }
+    if (origin !== "null" && !out.includes(origin)) out.push(origin);
+  }
+  return out;
+}
+
+const tokenPrefix = (
+  kind: RecordMentionKind,
+  origin: string = PRODUCTION_APP_ORIGIN,
+): string => `${origin}${ADDRESS[kind].path}?${ADDRESS[kind].param}=`;
+
+/** One set of origins' readers, compiled once (`readerFor`). */
+interface MentionReader {
+  /** Every kind's prefix on every origin, longest first. */
+  prefixes: readonly (readonly [RecordMentionKind, string])[];
+  /** A token where prose holds one (see `RECORD_MENTION_TOKEN` below). */
+  token: RegExp;
+  /** The whole of a string being exactly one token, for a link's address. */
+  whole: RegExp;
+}
+
+const READERS = new Map<string, MentionReader>();
 
 /**
- * Any kind's token. It holds no capture groups: on the phone (Hermes) a
- * match came back with no kind's named group set (Sentry FRAPP-MOBILE-1T,
- * which threw and took the chat list down), so {@link targetOf} reads the
- * kind and id off the matched text, which every engine agrees on.
+ * The readers for production plus `origins`.
+ *
+ * A token's body holds no capture groups: on the phone (Hermes) a match came
+ * back with no kind's named group set (Sentry FRAPP-MOBILE-1T, which threw
+ * and took the chat list down), so {@link targetOf} reads the kind and id off
+ * the matched text, which every engine agrees on.
+ *
+ * A token counts after the start or whitespace, before whitespace, the end,
+ * or sentence punctuation (which stays outside it, as a bare link's does).
  */
-const TOKEN_BODY = `(?:${RECORD_MENTION_KINDS.map(
-  (kind) => `${escapeRegExp(tokenPrefix(kind))}${UUID}`,
-).join("|")})`;
+function readerFor(origins: readonly string[] = []): MentionReader {
+  const all = recordMentionOrigins(origins);
+  const key = all.join(" ");
+  const cached = READERS.get(key);
+  if (cached) return cached;
+  const prefixes = all
+    .flatMap((origin) =>
+      RECORD_MENTION_KINDS.map(
+        (kind) => [kind, tokenPrefix(kind, origin)] as const,
+      ),
+    )
+    .sort((a, b) => b[1].length - a[1].length);
+  const body = `(?:${prefixes
+    .map(([, prefix]) => `${escapeRegExp(prefix)}${UUID}`)
+    .join("|")})`;
+  const reader: MentionReader = {
+    prefixes,
+    token: new RegExp(
+      `(?<=^|[\\s*_~<])${body}(?=$|[\\s*_~>]|[.,;:!?)\\]]+(?:[\\s*_~]|$))`,
+      "g",
+    ),
+    whole: new RegExp(`^${body}$`),
+  };
+  READERS.set(key, reader);
+  return reader;
+}
 
 /**
- * A token: after the start or whitespace, before whitespace, the end, or
- * sentence punctuation (which stays outside it, as a bare link's does).
+ * The record a matched token names. A token is one kind's prefix on one
+ * origin (matched case-sensitively) followed by the id, so the prefix it
+ * starts with is its kind. `null` only if that ever stops holding, so a
+ * reader's chat list draws the text as it is rather than failing the screen.
  */
-const RECORD_MENTION_TOKEN = new RegExp(
-  `(?<=^|[\\s*_~<])${TOKEN_BODY}(?=$|[\\s*_~>]|[.,;:!?)\\]]+(?:[\\s*_~]|$))`,
-  "g",
-);
-
-/** The whole of a string being exactly one token, for a link's own address. */
-const WHOLE_TOKEN = new RegExp(`^${TOKEN_BODY}$`);
-
-/**
- * The record a matched token names. A token is one kind's prefix (matched
- * case-sensitively) followed by the id, so the prefix it starts with is its
- * kind. `null` only if that ever stops holding, so a reader's chat list draws
- * the text as it is rather than failing the screen.
- */
-function targetOf(token: string): RecordMentionTarget | null {
-  for (const kind of RECORD_MENTION_KINDS) {
-    const prefix = tokenPrefix(kind);
+function targetOf(
+  token: string,
+  reader: MentionReader,
+): RecordMentionTarget | null {
+  for (const [kind, prefix] of reader.prefixes) {
     if (token.startsWith(prefix)) {
       return { kind, id: token.slice(prefix.length).toLowerCase() };
     }
@@ -113,7 +172,10 @@ function targetOf(token: string): RecordMentionTarget | null {
   return null;
 }
 
-/** The token that mentions a record. */
+/**
+ * The token that mentions a record. Always on production's origin, whatever
+ * build mints it, so every stored message reads the same everywhere.
+ */
 export function recordMentionToken(
   kind: RecordMentionKind,
   id: string,
@@ -121,10 +183,17 @@ export function recordMentionToken(
   return `${tokenPrefix(kind)}${id.toLowerCase()}`;
 }
 
-/** The record an address names, when the address is exactly a mention. */
-export function recordOfMentionHref(href: string): RecordMentionTarget | null {
+/**
+ * The record an address names, when the address is exactly a mention on
+ * production or on one of `origins` (the caller's own dashboard).
+ */
+export function recordOfMentionHref(
+  href: string,
+  origins: readonly string[] = [],
+): RecordMentionTarget | null {
+  const reader = readerFor(origins);
   const trimmed = href.trim();
-  return WHOLE_TOKEN.test(trimmed) ? targetOf(trimmed) : null;
+  return reader.whole.test(trimmed) ? targetOf(trimmed, reader) : null;
 }
 
 /** Where one token sits in a string. */
@@ -133,11 +202,18 @@ export interface RecordMentionSpan extends RecordMentionTarget {
   end: number;
 }
 
-/** Every record token in `text`, in order. */
-export function findRecordMentionSpans(text: string): RecordMentionSpan[] {
+/**
+ * Every record token in `text`, in order: production's, and those on
+ * `origins` (the caller's own dashboard).
+ */
+export function findRecordMentionSpans(
+  text: string,
+  origins: readonly string[] = [],
+): RecordMentionSpan[] {
+  const reader = readerFor(origins);
   const spans: RecordMentionSpan[] = [];
-  for (const match of text.matchAll(RECORD_MENTION_TOKEN)) {
-    const target = targetOf(match[0]);
+  for (const match of text.matchAll(reader.token)) {
+    const target = targetOf(match[0], reader);
     if (!target) continue;
     spans.push({
       start: match.index,
@@ -156,8 +232,11 @@ export function findRecordMentionSpans(text: string): RecordMentionSpan[] {
 export function hasRecordMention(
   content: string,
   kinds: readonly RecordMentionKind[] = RECORD_MENTION_KINDS,
+  origins: readonly string[] = [],
 ): boolean {
-  return kinds.some((kind) => content.includes(tokenPrefix(kind)));
+  return readerFor(origins).prefixes.some(
+    ([kind, prefix]) => kinds.includes(kind) && content.includes(prefix),
+  );
 }
 
 /** A run blanked to spaces of its own length, its line breaks kept. */
@@ -218,8 +297,11 @@ export const RECORD_MENTION_KIND_NAMES: Record<RecordMentionKind, string> = {
  * a chat push, a notification row and a search snippet. Never the name, so
  * none of them can tell a reader what a record they can't open is called.
  */
-export function plainRecordMentions(content: string): string {
-  const spans = findRecordMentionSpans(content);
+export function plainRecordMentions(
+  content: string,
+  origins: readonly string[] = [],
+): string {
+  const spans = findRecordMentionSpans(content, origins);
   if (spans.length === 0) return content;
   let out = "";
   let cursor = 0;
@@ -376,10 +458,12 @@ export function recordTokensAsLabels(
   content: string,
   labelFor: (target: RecordMentionTarget) => string,
   kinds: readonly RecordMentionKind[] = RECORD_MENTION_KINDS,
+  origins: readonly string[] = [],
 ): { text: string; picks: RecordMentionPick[] } {
-  const spans = findRecordMentionSpans(mentionableProse(content)).filter(
-    (span) => kinds.includes(span.kind),
-  );
+  const spans = findRecordMentionSpans(
+    mentionableProse(content),
+    origins,
+  ).filter((span) => kinds.includes(span.kind));
   let kept: { span: RecordMentionSpan; label: string }[] = [];
   let result = { text: content, picks: [] as RecordMentionPick[] };
   for (const span of spans) {

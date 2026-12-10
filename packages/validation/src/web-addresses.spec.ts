@@ -3,6 +3,8 @@ import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESSES,
   WEB_ADDRESS_PARAMS,
+  frappAddressFor,
+  frappPathForLink,
   phoneAddressFor,
   webAddressRow,
 } from "./web-addresses";
@@ -150,5 +152,93 @@ describe("web addresses", () => {
       "/meetings/[id]/notes",
     );
     expect(webAddressRow("/meetings")).toBeNull();
+  });
+});
+
+describe("new-look phone screens (#7609)", () => {
+  const ID = "11111111-2222-4333-8444-555555555555";
+  const OWN = "https://app.staging.frapp.live";
+
+  it("gives every record id a screen, or says why not", () => {
+    for (const row of WEB_ADDRESSES) {
+      for (const id of row.ids ?? []) {
+        const opened = (row.frapp ?? []).some((target) =>
+          target.when.includes(id),
+        );
+        const reason = row.frappMissing?.[id]?.trim();
+        expect(
+          opened || Boolean(reason),
+          `${row.path}?${id}= has no new-look screen and no reason`,
+        ).toBe(true);
+        expect(row.params, `${row.path} owns ${id}`).toContain(id);
+      }
+    }
+  });
+
+  it("only names parameters the page owns", () => {
+    for (const row of WEB_ADDRESSES) {
+      for (const target of row.frapp ?? []) {
+        for (const name of [
+          ...target.when,
+          ...Object.keys(target.params),
+          ...(target.implied ?? []),
+        ]) {
+          expect(row.params, `${row.path} → ${target.pathname}`).toContain(
+            name,
+          );
+        }
+      }
+    }
+  });
+
+  it.each([
+    [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
+    [`/documents?folder=f1&document=${ID}`, `/x/resource-file?id=${ID}`],
+    [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
+    ["/documents?folder=+", "/x/resources?folder=%20"],
+    [`/events?event=${ID}`, `/x/event?id=${ID}`],
+    [`/events?event=${ID}&excuse=1`, `/x/event?id=${ID}&excuse=1`],
+    [`/events?minutes=${ID}`, `/x/minutes?id=${ID}`],
+    [`/events?task=${ID}`, `/x/task?id=${ID}`],
+    [`/activity?task=${ID}`, `/x/task?id=${ID}`],
+    [`/activity?review=${ID}`, `/x/task?id=${ID}`],
+    [`/activity?extension=${ID}`, `/x/task?id=${ID}`],
+    [`/members?member=${ID}`, `/x/member?member=${ID}`],
+    [`/members?tab=alumni&member=${ID}`, `/x/member?member=${ID}`],
+    [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
+    [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
+    [`/chat?channel=c1`, "/x/channel?channel=c1"],
+    [`/chat?channel=c1&message=m1`, "/x/channel?channel=c1&message=m1"],
+    [`/messages?channel=c1&thread=t1`, "/x/thread?channel=c1&thread=t1"],
+  ])("opens %s at %s", (address, path) => {
+    expect(frappPathForLink(`${OWN}${address}`, [OWN])).toBe(path);
+  });
+
+  it.each([
+    // Only the dashboard draws an event's editor, a day or the hours.
+    `/events?event=${ID}&edit=1`,
+    `/events?event=${ID}&day=2026-12-10`,
+    `/events?day=2026-12-10`,
+    `/documents?type=minutes`,
+    `/members`,
+    `/meetings/${ID}`,
+    `/settings?tab=roles&role=${ID}`,
+    `/documents?document=%20`,
+    `/nowhere?document=${ID}`,
+  ])("leaves %s a web page", (address) => {
+    expect(frappPathForLink(`${OWN}${address}`, [OWN])).toBeNull();
+  });
+
+  it("reads only the build's own origin", () => {
+    expect(
+      frappPathForLink(`https://app.frapp.live/documents?document=${ID}`, [
+        OWN,
+      ]),
+    ).toBeNull();
+    expect(frappPathForLink("not a link", [OWN])).toBeNull();
+    expect(frappAddressFor("/documents", `?document=${ID}`)).toEqual({
+      pathname: "/x/resource-file",
+      params: { id: ID },
+    });
   });
 });

@@ -1375,6 +1375,10 @@ A route kept only to send old links on (`/tasks`, `/points`, `/billing`, `/chat-
 `web-addresses.ts` maps each web address to its phone screen and the phone's parameter names.
 The phone reads it in three places: a link tapped inside a message and the `+native-intent` handler for a link another app hands over (both since [#6050](https://github.com/frapplive/Frapp/issues/6050)), and a tapped push for a channel, an event, a prospect, or a task's review or request for more time ([#6191](https://github.com/frapplive/Frapp/issues/6191)); [`../mobile/navigation.md` § Deep links](../mobile/navigation.md#deep-links) owns how.
 One reader is still to come: Copy link on the phone's records ([#6186](https://github.com/frapplive/Frapp/issues/6186)).
+
+Each row also names the new-look phone screen (`frapp`, under `/x`) its record addresses open ([#7609](https://github.com/frapplive/Frapp/issues/7609)), read by `frappAddressFor` when a link, a card or a pill is tapped in the new chat: a document (`/x/resource-file`), a place in Resources (`/x/resources`), minutes (`/x/minutes`), an event, a task, a member, a prospect, a conversation and a thread. Each is pushed over the chat, so Back returns to it. A row's `ids` are its parameters that name one record, and each has a `frapp` screen or a reason in `frappMissing` (`web-addresses.spec.ts` fails otherwise): an album opens today's `/photo-album`, since Photos has no new-look screen yet, and Settings' ids stay web pages, since new-look Settings opens by its own page key. Unlike today's table, a new-look screen never drops a parameter it doesn't name, so an event's editor, a day or the hours stay on the dashboard page.
+
+On web, a link in a chat message to the dashboard's own origin opens in the same window, as a client-side navigation; any other site opens in a new tab (#7609). The desktop app reloaded its whole window for every new tab it caught, so a Frapp link there now keeps the member's place too.
 The app doesn't claim these paths yet; when it does is Paul's call ([#6185](https://github.com/frapplive/Frapp/issues/6185)). Web-only pages are never claimed.
 
 ## Gating & routing semantics

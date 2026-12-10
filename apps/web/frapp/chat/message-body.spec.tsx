@@ -1,5 +1,12 @@
 import { cleanup, render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("./record-pill", () => ({
+  RecordPill: ({ kind, id }: { kind: string; id: string }) => (
+    <span data-pill={kind}>{id}</span>
+  ),
+}));
+
 import { MessageBody } from "./message-body";
 
 /**
@@ -37,5 +44,31 @@ describe("MessageBody", () => {
   it("draws an emoji inside a link", () => {
     const container = body("[party 🎉](https://example.com)");
     expect(container.querySelector("a img")).not.toBeNull();
+  });
+});
+
+describe("a Frapp link in the words (#7609)", () => {
+  const ID = "11111111-2222-4333-8444-555555555555";
+
+  it("opens this dashboard's own link in the same window", () => {
+    const own = `${window.location.origin}/members?member=${ID}`;
+    const link = body(`see [them](${own})`).querySelector("a");
+    expect(link?.getAttribute("href")).toBe(`/members?member=${ID}`);
+    expect(link?.getAttribute("target")).toBeNull();
+  });
+
+  it("keeps a new tab for any other site", () => {
+    const link = body("[x](https://example.com/a)").querySelector("a");
+    expect(link?.getAttribute("target")).toBe("_blank");
+    expect(link?.getAttribute("rel")).toBe("noopener noreferrer");
+  });
+
+  it("draws this dashboard's own document address as the document's pill", () => {
+    const own = `${window.location.origin}/documents?document=${ID}`;
+    const container = body(`the doc ${own} here`);
+    expect(container.querySelector('[data-pill="document"]')?.textContent).toBe(
+      ID,
+    );
+    expect(container.querySelector("a")).toBeNull();
   });
 });
