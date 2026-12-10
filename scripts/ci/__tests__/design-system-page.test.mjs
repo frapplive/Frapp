@@ -107,6 +107,7 @@ test("every key of every token group is on the page", () => {
     space: (key) => has(`space-${key}`),
     size: (key) => has(`size-${kebab(key)}`),
     radius: (key) => has(`radius-${kebab(key)}`),
+    container: (key) => has(`container-${kebab(key)}`),
     fontWeight: (key) => has(`weight-${kebab(key)}`),
     type: (key) => assert.ok(styles.has(kebab(key)), `the ${key} type role is missing`),
     shadow: (key) => has(`shadow-${kebab(key)}`),
