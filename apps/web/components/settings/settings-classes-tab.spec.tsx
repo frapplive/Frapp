@@ -91,7 +91,15 @@ const member = (
   display_name: string,
   pledge_class_id: string | null,
   order_number: number | null,
-) => ({ id, user_id: `u-${id}`, display_name, pledge_class_id, order_number });
+) => ({
+  id,
+  user_id: `u-${id}`,
+  display_name,
+  pledge_class_id,
+  order_number,
+  // Seeded from the number, as `20261210191314_fraternal_order.sql` did (#6529).
+  fraternal_position: order_number,
+});
 
 const CLASSES = [
   pledgeClass("alpha", "Alpha", 0),

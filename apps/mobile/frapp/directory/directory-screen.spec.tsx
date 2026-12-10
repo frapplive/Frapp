@@ -14,7 +14,11 @@ const state = vi.hoisted(() => ({
   dir: {} as Record<string, unknown>,
   give: vi.fn(),
   showRole: vi.fn(),
+  classes: [] as { id: string; name: string }[],
+  moveClass: vi.fn(),
+  createClass: vi.fn(),
 }));
+const toast = vi.hoisted(() => vi.fn());
 
 // The role picker's options are a FlatList's rows.
 vi.mock("react-native", async () => {
@@ -37,6 +41,12 @@ vi.mock("@/frapp/directory/invite-sheet", () => ({
   InviteSheet: (props: { open: boolean }) =>
     props.open ? "invite stand-in" : null,
 }));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
@@ -52,6 +62,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarTintFor: () => null,
   }),
   useEmailInvites: () => ({ mutate: vi.fn(), isPending: false }),
+  usePledgeClasses: () => ({ data: state.classes }),
+  usePledgeClassOrder: () => ({
+    read: { data: state.classes },
+    classes: state.classes,
+    saving: false,
+    move: state.moveClass,
+  }),
+  useCreatePledgeClass: () => ({
+    mutateAsync: state.createClass,
+    isPending: false,
+  }),
+  useRenamePledgeClass: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDeletePledgeClass: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
@@ -93,9 +116,22 @@ function directory(overrides: Record<string, unknown> = {}) {
     read: { data: [] },
     chapterName: "Northfield",
     classWord: "Pledge class",
+    orderWord: "Fraternal order",
     viewerId: "me",
     counts: { actives: 47, alumni: 212, invited: 3 },
-    can: { invite: false, giveRole: false, seesPhoneReach: false },
+    can: {
+      invite: false,
+      giveRole: false,
+      order: false,
+      seesPhoneReach: false,
+    },
+    order: {
+      can: false,
+      draggable: false,
+      saving: false,
+      error: null,
+      drop: vi.fn(),
+    },
     modules: { points: true, service: true },
     roles: [{ id: "r1", name: "Secretary" }],
     givableRoles: [{ id: "r1", name: "Secretary" }],
@@ -173,6 +209,7 @@ const press = async (label: string | RegExp) => {
 beforeEach(() => {
   vi.clearAllMocks();
   state.dir = directory();
+  state.classes = [];
 });
 afterEach(() => {
   act(() => tree?.unmount());
@@ -404,5 +441,148 @@ describe("giving a role to several on the phone", () => {
     await press(/^More for/);
     await press(WORDS.giveRoleToSeveral);
     expect(text()).toContain(WORDS.chosen(0));
+  });
+});
+
+/**
+ * The order view (#6529): Actives in fraternal order, grouped by class with
+ * each row led by its place, and for a holder of `members:order` an Edit
+ * order mode whose grips drag a member to a place or into another class.
+ */
+describe("the Directory's fraternal order on the phone", () => {
+  const ordered = (
+    order: Partial<{ can: boolean; draggable: boolean; drop: unknown }> = {},
+  ) => {
+    const r1 = row("u1", "Aaron Blake", { rank: 1, tied: 1 });
+    const r2 = row("u2", "Andre Whitfield", { rank: 2, tied: 1 });
+    const r3 = row("u3", "Ben Castillo", { rank: 3, tied: 1 });
+    state.classes = [
+      { id: "c1", name: "Spring 2025" },
+      { id: "c2", name: "Fall 2025" },
+    ];
+    const can = order.can ?? true;
+    return directory({
+      sort: "order:asc",
+      sortOptions: [
+        { value: "name:asc", label: "Name", says: "Sorted by name" },
+        {
+          value: "order:asc",
+          label: "Fraternal order",
+          says: "Sorted by fraternal order",
+        },
+      ],
+      can: {
+        invite: false,
+        giveRole: false,
+        order: can,
+        seesPhoneReach: false,
+      },
+      order: {
+        can,
+        draggable: order.draggable ?? can,
+        saving: false,
+        error: null,
+        drop: order.drop ?? vi.fn(),
+      },
+      classSections: [
+        { key: "c1", title: "Spring 2025", rows: [r1, r2] },
+        { key: "c2", title: "Fall 2025", rows: [r3] },
+      ],
+    });
+  };
+  const grips = () =>
+    tree!.root.findAll(
+      (node) => node.props.name === "grip" && typeof node.type !== "string",
+    );
+  const addClass = () =>
+    tree!.root.findAll(
+      (node) =>
+        node.props.accessibilityLabel === "Add Pledge class" &&
+        typeof node.props.onSubmitEditing === "function",
+    );
+  const sortable = () =>
+    tree!.root.find(
+      (node) =>
+        typeof node.props.onMove === "function" &&
+        typeof node.props.onStep === "function",
+    );
+
+  it("leads each row with its place, with no grips and no Edit order for a member who can't order", async () => {
+    state.dir = ordered({ can: false });
+    await draw();
+    expect(text()).toContain("Spring 2025");
+    expect(text()).toContain("Fall 2025");
+    expect(text()).toContain("3");
+    expect(text()).not.toContain("Edit order");
+    expect(grips()).toHaveLength(0);
+  });
+
+  it("opens Edit order with a grip on each member and class, and Done closes it", async () => {
+    state.dir = ordered();
+    await draw();
+    expect(grips()).toHaveLength(0);
+    await press("Edit order");
+    expect(grips()).toHaveLength(5);
+    expect(addClass().length).toBeGreaterThan(0);
+    await press("Done");
+    expect(grips()).toHaveLength(0);
+    expect(text()).toContain("Edit order");
+  });
+
+  it("saves a drop into another class at once, and offers Undo", async () => {
+    const undo = vi.fn().mockResolvedValue(undefined);
+    const drop = vi.fn().mockResolvedValue(undo);
+    state.dir = ordered({ drop });
+    await draw();
+    await press("Edit order");
+    // Aaron (row 1, under Spring's heading) onto the end, under Fall 2025.
+    await act(async () => sortable().props.onMove(1, 4));
+    expect(drop).toHaveBeenCalledWith("u1", "c2", 1);
+    expect(toast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        line: "Moved Aaron Blake",
+        action: expect.objectContaining({ label: "Undo" }),
+      }),
+    );
+    const { action } = toast.mock.calls[0]![0] as {
+      action: { onAction: () => void };
+    };
+    await act(async () => action.onAction());
+    expect(undo).toHaveBeenCalled();
+  });
+
+  it("says someone else changed the order when the save is refused", async () => {
+    const drop = vi.fn().mockRejectedValue({ statusCode: 409 });
+    state.dir = ordered({ drop });
+    await draw();
+    await press("Edit order");
+    await act(async () => sortable().props.onMove(2, 1));
+    expect(drop).toHaveBeenCalledWith("u2", "c1", 0);
+    expect(toast).toHaveBeenCalledWith({
+      line: "Someone changed this order. Reload and try again.",
+    });
+  });
+
+  it("moves a class by its heading's grip", async () => {
+    state.dir = ordered();
+    await draw();
+    await press("Edit order");
+    // Fall 2025's heading (row 3) to the top.
+    await act(async () => sortable().props.onMove(3, 0));
+    expect(state.moveClass).toHaveBeenCalledWith(1, 0);
+  });
+
+  it("keeps the class tools from someone without members:order", async () => {
+    state.dir = ordered({ can: false, draggable: true });
+    await draw();
+    await press("Edit order");
+    expect(addClass()).toHaveLength(0);
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          typeof node.props.accessibilityLabel === "string" &&
+          node.props.accessibilityLabel.startsWith("More for Spring"),
+      ),
+    ).toHaveLength(0);
   });
 });

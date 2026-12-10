@@ -26,6 +26,7 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
+  FRATERNAL_ORDER_WORDS,
   PLEDGE_CLASS_SETTINGS_COPY,
   PLEDGE_CLASSES_MAX,
   TOAST_UNDO_WORD,
@@ -53,17 +54,7 @@ import { MemberRow } from "./member-rows";
  * says the same moments, when they move to `@repo/validation` beside
  * `PLEDGE_CLASS_SETTINGS_COPY`.
  */
-export const ORDER_VIEW_WORDS = {
-  moved: (name: string) => `Moved ${name}`,
-  moveFailed: (name: string) => `Couldn't move ${name}`,
-  /** A 409: the class changed since it was read; the view is put back. */
-  conflict: "Someone changed this order. Reload and try again.",
-  undoFailed: "Couldn't undo the move",
-  renameTitle: (name: string) => `Rename ${name}`,
-  delete: (name: string) => `Delete ${name}`,
-  save: "Save",
-  nameFirst: "Type a name first",
-} as const;
+export const ORDER_VIEW_WORDS = FRATERNAL_ORDER_WORDS;
 
 type Section = {
   /** The class's id, or `"none"` for members with no class. */
@@ -153,6 +144,16 @@ export function OrderView({
       ]),
     [sections],
   );
+  // Where each section's heading sits in `items`; its rows follow it.
+  const heads = useMemo(() => {
+    const out: number[] = [];
+    let next = 0;
+    for (const section of sections) {
+      out.push(next);
+      next += 1 + section.rows.length;
+    }
+    return out;
+  }, [sections]);
   const classCount = sections.filter((s) => s.entry).length;
 
   const refocus = useRefocus();
@@ -182,7 +183,7 @@ export function OrderView({
     }
   }
 
-  function moveClass(section: Section, to: number) {
+  function shiftClassTo(section: Section, to: number) {
     if (!section.entry || refuseOffline()) return;
     const from = classOrder.classes.findIndex((c) => c.id === section.key);
     if (from < 0 || to < 0 || to >= classOrder.classes.length || to === from) {
@@ -200,7 +201,7 @@ export function OrderView({
       if (!item) return;
       const before = items.filter((_, index) => index !== from).slice(0, to);
       if (item.kind === "head") {
-        moveClass(
+        shiftClassTo(
           item.section,
           before.filter((each) => each.kind === "head" && each.section.entry)
             .length,
@@ -232,19 +233,17 @@ export function OrderView({
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       const from = classOrder.classes.findIndex((c) => c.id === section.key);
-      moveClass(section, from + (event.key === "ArrowUp" ? -1 : 1));
+      shiftClassTo(section, from + (event.key === "ArrowUp" ? -1 : 1));
       return;
     }
     fallback(event);
   }
 
-  let index = 0;
   return (
     <>
-      {sections.map((section) => {
-        const headIndex = index++;
-        const rowStart = index;
-        index += section.rows.length;
+      {sections.map((section, place) => {
+        const headIndex = heads[place] ?? 0;
+        const rowStart = headIndex + 1;
         const headDragging = sortable.dragging === headIndex;
         const headGrip =
           draggable && section.entry && classCount > 1
@@ -297,14 +296,16 @@ export function OrderView({
               />
             </div>
             {section.rows.length > 0 ? (
-              <Group
+              <div
+                role="list"
                 aria-label={section.title}
-                // A dragged row is drawn over its neighbours' groups.
-                style={
-                  sortable.dragging !== null
-                    ? { overflow: "visible" }
-                    : undefined
-                }
+                className={cn(
+                  ORDER_GROUP_CLASS,
+                  // A dragged row is drawn over its neighbours' groups.
+                  sortable.dragging === null
+                    ? "fr:overflow-hidden"
+                    : "fr:overflow-visible",
+                )}
               >
                 {section.rows.map((row, offset) => {
                   const at = rowStart + offset;
@@ -353,12 +354,14 @@ export function OrderView({
                     </div>
                   );
                 })}
-              </Group>
+              </div>
             ) : null}
           </section>
         );
       })}
-      {tools ? <AddClass count={classCount} classWord={dir.classWord} /> : null}
+      {tools ? (
+        <NewClassLine count={classCount} classWord={dir.classWord} />
+      ) : null}
       {renaming ? (
         <RenameDialog entry={renaming} onClose={() => setRenaming(null)} />
       ) : null}
@@ -366,6 +369,13 @@ export function OrderView({
     </>
   );
 }
+
+/**
+ * `Group`'s surface, drawn here because a row being dragged has to show
+ * outside its class's group, which `Group` clips.
+ */
+const ORDER_GROUP_CLASS =
+  "fr:rounded-group fr:border fr:border-line fr:bg-raised";
 
 const GRIP_CLASS = cn(
   "fr:grid fr:h-control fr:w-6 fr:shrink-0 fr:cursor-grab fr:touch-none fr:place-items-center fr:rounded-chip fr:border-0 fr:bg-transparent fr:p-0 fr:text-text-faint fr:hover:text-text-muted fr:active:cursor-grabbing fr:disabled:cursor-default",
@@ -425,7 +435,13 @@ function useRefocus(): (key: string) => void {
 }
 
 /** The list's last line: a new class goes at the end, the newest. */
-function AddClass({ count, classWord }: { count: number; classWord: string }) {
+function NewClassLine({
+  count,
+  classWord,
+}: {
+  count: number;
+  classWord: string;
+}) {
   const create = useCreatePledgeClass();
   const refuseOffline = useRefuseOffline();
   const full = count >= PLEDGE_CLASSES_MAX;

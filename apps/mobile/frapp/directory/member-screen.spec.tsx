@@ -92,6 +92,7 @@ function directory(overrides: Record<string, unknown> = {}) {
     chapterName: "Northfield",
     classWord: "Pledge class",
     classNameOf: (id: string | null) => (id ? "Fall 2024" : null),
+    placeOf: () => 7,
     viewerId: "me",
     counts: { actives: 47, alumni: 212, invited: 0 },
     can: { invite: false, giveRole: false, seesPhoneReach: false },

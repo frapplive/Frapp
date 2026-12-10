@@ -111,7 +111,7 @@ export function PledgeClassesView({
           </Skeleton>
         )
       ) : classes.length === 0 ? (
-        <FirstClass classTerm={classTerm} />
+        <FirstClassLine classTerm={classTerm} />
       ) : (
         <>
           <ClassSwitches classes={classes} members={members} item={item} />
@@ -188,7 +188,7 @@ function ClassSwitches({
  * A chapter with no class yet adds its first here: the Directory offers its
  * order view only once a class exists. Every later class is added there.
  */
-function FirstClass({ classTerm }: { classTerm: string }) {
+function FirstClassLine({ classTerm }: { classTerm: string }) {
   const create = useCreatePledgeClass();
   const refuseOffline = useRefuseOffline();
   return (

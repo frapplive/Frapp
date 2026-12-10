@@ -30,12 +30,9 @@ const state = vi.hoisted(() => ({
   createField: vi.fn(),
   deleteField: vi.fn(),
   classes: [] as { id: string; name: string }[] | undefined,
-  moveClass: vi.fn(),
   members: [] as Record<string, unknown>[] | undefined,
-  assign: vi.fn(),
   createClass: vi.fn(),
-  deleteClass: vi.fn(),
-  renameClass: vi.fn(),
+  setMentionable: vi.fn(),
   roles: [
     { id: "r-new", name: "New Member" },
     { id: "r-alum", name: "Alumni" },
@@ -109,24 +106,25 @@ vi.mock("@repo/hooks", async () => {
       classTerm: "Pledge class",
       orderTerm: "Fraternal order",
     }),
-    usePledgeClasses: () => ({ data: state.classes }),
-    usePledgeClassOrder: () => ({
-      read: { data: state.classes, isError: false, refetch: vi.fn() },
-      classes: state.classes ?? [],
-      saving: false,
-      move: state.moveClass,
-    }),
+    usePledgeClasses: () => ({ data: state.classes, isError: false }),
     useMembers: () => ({
       data: state.members,
       isError: false,
       refetch: vi.fn(),
     }),
-    useAssignPledgeClasses: () => mutation(state.assign),
     useCreatePledgeClass: () => mutation(state.createClass),
-    useDeletePledgeClass: () => mutation(state.deleteClass),
-    useRenamePledgeClass: () => mutation(state.renameClass),
-    useGroups: () => ({ data: [] }),
-    useSetGroupMentionable: () => mutation(vi.fn()),
+    useGroups: () => ({
+      data: [
+        {
+          id: "g2",
+          kind: "pledge_class",
+          pledge_class_id: "c2",
+          member_ids: ["u-m1", "u-m2"],
+          mentionable: true,
+        },
+      ],
+    }),
+    useSetGroupMentionable: () => mutation(state.setMentionable),
   };
 });
 
@@ -213,11 +211,8 @@ describe("Members and invites", () => {
       state.updateField,
       state.createField,
       state.deleteField,
-      state.moveClass,
-      state.assign,
       state.createClass,
-      state.deleteClass,
-      state.renameClass,
+      state.setMentionable,
       state.refetchConfig,
       toast,
     ]) {
@@ -527,98 +522,57 @@ describe("Members and invites", () => {
   });
 
   describe("Pledge class", () => {
-    it("opens from its row with each class's count", async () => {
+    it("opens from its row with each class's count and @mention switch", async () => {
       render(<MembersPage context={context()} />);
       await userEvent.click(
         screen.getByRole("button", { name: "Pledge class" }),
       );
-      expect(
-        screen.getByRole("button", { name: "Spring 2026" }),
-      ).toBeInTheDocument();
+      expect(screen.getByText("Spring 2026")).toBeInTheDocument();
       expect(screen.getByText("2 members")).toBeInTheDocument();
       expect(screen.getByText("No members")).toBeInTheDocument();
+      expect(
+        screen.getByRole("switch", { name: "Anyone can @mention Fall 2026" }),
+      ).toBeChecked();
     });
 
-    it("adds a class from the list's last line", async () => {
+    it("saves a class's @mention switch on the flip", async () => {
       render(<MembersPage context={context()} view="classes" />);
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Anyone can @mention Fall 2026" }),
+      );
+      expect(state.setMentionable).toHaveBeenCalledWith({
+        id: "g2",
+        mentionable: false,
+      });
+    });
+
+    // #6529: the order, the class tools and the member editor moved to
+    // the Directory's order view.
+    it("points to the Directory's order view, with no grips or member editor", () => {
+      render(<MembersPage context={context()} view="classes" item="c2" />);
+      expect(
+        screen.getByRole("link", {
+          name: "Order and classes are in the Directory",
+        }),
+      ).toHaveAttribute("href", "/members?sort=order:asc");
+      expect(screen.queryByRole("button", { name: /^Reorder/ })).toBeNull();
+      expect(screen.queryByRole("textbox")).toBeNull();
+      expect(screen.queryByRole("button", { name: /Add a member/ })).toBeNull();
+    });
+
+    it("adds a chapter's first class here, since the order view needs one", async () => {
+      state.classes = [];
+      render(<MembersPage context={context()} view="classes" />);
+      expect(
+        screen.queryByRole("link", {
+          name: "Order and classes are in the Directory",
+        }),
+      ).toBeNull();
       await userEvent.type(
         screen.getByRole("textbox", { name: "Add Pledge class" }),
         "Spring 2027{Enter}",
       );
       expect(state.createClass).toHaveBeenCalledWith("Spring 2027");
-    });
-
-    it("takes a member out of a class at once", async () => {
-      render(<MembersPage context={context()} view="classes" item="c2" />);
-      await userEvent.click(
-        screen.getByRole("button", { name: "More for Alex Rivera" }),
-      );
-      await userEvent.click(
-        await screen.findByRole("menuitem", {
-          name: /Remove Alex Rivera from Fall 2026/,
-        }),
-      );
-      expect(state.assign).toHaveBeenCalledWith([
-        { member_id: "m1", pledge_class_id: null, order_number: 41 },
-      ]);
-    });
-
-    it("adds a member as the class's newest, with the next number", async () => {
-      render(<MembersPage context={context()} view="classes" item="c2" />);
-      await userEvent.click(
-        screen.getByRole("button", { name: /Add a member/ }),
-      );
-      await userEvent.click(
-        await screen.findByRole("option", { name: /Sam Ortiz/ }),
-      );
-      expect(state.assign).toHaveBeenCalledWith([
-        { member_id: "m3", pledge_class_id: "c2", order_number: 43 },
-      ]);
-    });
-
-    it("renames a class once, and puts the name back when it fails", async () => {
-      state.renameClass.mockRejectedValue(new Error("nope"));
-      render(<MembersPage context={context()} view="classes" item="c2" />);
-      const name = screen.getByRole("textbox", { name: "Name" });
-      await userEvent.clear(name);
-      await userEvent.type(name, "Autumn 2026{Enter}");
-      await userEvent.tab();
-      expect(state.renameClass).toHaveBeenCalledTimes(1);
-      expect(state.renameClass).toHaveBeenCalledWith({
-        id: "c2",
-        name: "Autumn 2026",
-      });
-      expect(
-        await screen.findByText("Couldn't rename Fall 2026"),
-      ).toBeInTheDocument();
-      expect(name).toHaveValue("Fall 2026");
-    });
-
-    it("opens the address's class only the first time", async () => {
-      render(<MembersPage context={context()} view="classes" item="c2" />);
-      expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue(
-        "Fall 2026",
-      );
-      await userEvent.click(
-        screen.getByRole("button", { name: "Pledge class" }),
-      );
-      await userEvent.click(
-        screen.getByRole("button", { name: "Members and invites" }),
-      );
-      await userEvent.click(
-        screen.getByRole("button", { name: "Pledge class" }),
-      );
-      expect(
-        screen.getByRole("button", { name: "Spring 2026" }),
-      ).toBeInTheDocument();
-      expect(screen.queryByRole("textbox", { name: "Name" })).toBeNull();
-    });
-
-    it("says a class that is gone", () => {
-      render(<MembersPage context={context()} view="classes" item="zz" />);
-      expect(
-        screen.getByText(/It isn't in the list any more/),
-      ).toBeInTheDocument();
     });
   });
 });

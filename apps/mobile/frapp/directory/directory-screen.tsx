@@ -177,49 +177,54 @@ export function DirectoryScreen({
   return (
     <Screen
       header={
-        // In the give-a-role mode the way back leaves the mode.
-        ordering ? (
-          <Header
-            lead="none"
-            title={ORDER_WORDS.editOrder}
-            action={
+        // In the give-a-role mode the way back leaves the mode, and in Edit
+        // order it closes the mode, as Done does.
+        <Header
+          lead="back"
+          onLead={
+            ordering
+              ? () => setEditing(false)
+              : mode.on
+                ? mode.leave
+                : undefined
+          }
+          title={
+            ordering
+              ? ORDER_WORDS.editOrder
+              : mode.on
+                ? WORDS.giveRoleToSeveral
+                : WORDS.title
+          }
+          views={
+            // A council that can't invite has the one list: no switch.
+            ordering || mode.on || views.length < 2 ? undefined : (
+              <ViewSwitch
+                label={WORDS.lists}
+                views={views}
+                value={list}
+                onChange={setList}
+              />
+            )
+          }
+          action={
+            ordering ? (
               <Button
                 variant="main"
                 size="base"
                 label={ORDER_WORDS.done}
                 onPress={() => setEditing(false)}
               />
-            }
-          />
-        ) : (
-          <Header
-            lead="back"
-            onLead={mode.on ? mode.leave : undefined}
-            title={mode.on ? WORDS.giveRoleToSeveral : WORDS.title}
-            views={
-              // A council that can't invite has the one list: no switch.
-              mode.on || views.length < 2 ? undefined : (
-                <ViewSwitch
-                  label={WORDS.lists}
-                  views={views}
-                  value={list}
-                  onChange={setList}
-                />
-              )
-            }
-            action={
-              !mode.on && dir.can.invite && list === "invited" ? (
-                <IconButton
-                  surface="glass"
-                  symbol="plus"
-                  label={WORDS.invite}
-                  onPress={() => setInviting(true)}
-                />
-              ) : undefined
-            }
-            more={mode.on ? undefined : more}
-          />
-        )
+            ) : !mode.on && dir.can.invite && list === "invited" ? (
+              <IconButton
+                surface="glass"
+                symbol="plus"
+                label={WORDS.invite}
+                onPress={() => setInviting(true)}
+              />
+            ) : undefined
+          }
+          more={mode.on || ordering ? undefined : more}
+        />
       }
       bar={mode.on ? <GiveRoleBar mode={mode} dir={dir} /> : undefined}
     >

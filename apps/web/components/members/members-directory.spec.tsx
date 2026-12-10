@@ -975,7 +975,13 @@ describe("Directory on the greenfield shell", () => {
       index: number,
       pledge_class_id: string | null,
       order_number: number | null,
-    ) => ({ ...MEMBERS[index]!, pledge_class_id, order_number });
+    ) => ({
+      ...MEMBERS[index]!,
+      pledge_class_id,
+      order_number,
+      // Seeded from the number, as the #6529 migration did.
+      fraternal_position: order_number,
+    });
     const names = () =>
       screen
         .getAllByRole("button", { name: /Lovelace|Hopper/ })
@@ -1015,17 +1021,16 @@ describe("Directory on the greenfield shell", () => {
       expect(names()).toEqual(["Grace Hopper", "Ada Lovelace"]);
     });
 
-    it("offers the sort to a chapter that keeps only a chapter-wide number", async () => {
+    // #6529: a typed number no longer makes an order; only classes do.
+    it("doesn't offer the sort to a chapter that keeps only a chapter-wide number", async () => {
       Object.assign(
         membersRead,
         read([withOrder(0, null, 12), withOrder(1, null, 3)]),
       );
       const user = userEvent.setup();
       render(<MembersDirectory />);
-      // No classes, so no class filter; the number alone earns the sort.
       expect(await hasFilterRow(user, "Line")).toBe(false);
-      await pick(user, "Sort", "Roll number");
-      expect(names()).toEqual(["Grace Hopper", "Ada Lovelace"]);
+      expect(await rowOptions(user, "Sort")).not.toContain("Roll number");
     });
 
     it("filters by pledge class, under the chapter's word and in the chapter's order", async () => {

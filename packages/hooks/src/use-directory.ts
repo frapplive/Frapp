@@ -195,22 +195,19 @@ export function useDirectory(input: {
   // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
   // the number a row and a profile show. Alumni and members with no class
   // hold none.
-  const places = useMemo(
-    () => (keepsClasses ? fraternalRank(all, classes) : new Map<string, number>()),
-    [keepsClasses, all, classes],
-  );
-  const setOrder = useSetFraternalOrder();
-  const sortOptions: DirectorySortOption[] = useMemo(
-    () =>
-      directorySorts({
-        list,
-        classWord: keepsClasses ? orderWord : null,
-        points: input.pointsOn,
-        service: input.serviceOn,
-      }),
-    [list, keepsClasses, orderWord, input.pointsOn, input.serviceOn],
-  );
+  // A plain computation: the React compiler memoises it (a manual memo here
+  // couldn't be kept once `classes` is handed to the order view's drop).
+  const sortOptions: DirectorySortOption[] = directorySorts({
+    list,
+    classWord: keepsClasses ? orderWord : null,
+    points: input.pointsOn,
+    service: input.serviceOn,
+  });
   const sort: DirectorySort = offeredSort(input.sort, sortOptions);
+  const places = keepsClasses
+    ? fraternalRank(all, classes)
+    : new Map<string, number>();
+  const setOrder = useSetFraternalOrder();
   const metric = list === "actives" ? sortStanding(sort) : null;
   const standings = useStandings(metric, window);
 

@@ -17,6 +17,7 @@ import {
 import {
   CONTROL_WORDS,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
+  FRATERNAL_ORDER_WORDS,
   PLEDGE_CLASS_SETTINGS_COPY,
   PLEDGE_CLASSES_MAX,
   SORTABLE_WORDS,
@@ -54,21 +55,10 @@ import { toast } from "../ui/toast";
 
 /** The order view's words (#6529). */
 export const ORDER_WORDS = {
-  editOrder: "Edit order",
-  done: "Done",
-  hint: "Drag a member to their place, or into another class. Each move saves at once.",
-  moved: (name: string) => `Moved ${name}`,
-  moveFailed: (name: string) => `Couldn't move ${name}`,
-  conflict: "Someone changed this order. Reload and try again.",
-  undoFailed: "Couldn't undo the move",
+  ...FRATERNAL_ORDER_WORDS,
   rename: PLEDGE_CLASS_SETTINGS_COPY.rename,
-  renameTitle: (name: string) => `Rename ${name}`,
-  save: "Save",
-  nameFirst: "Type a name first",
   moveUp: SORTABLE_WORDS.moveUp,
   moveDown: SORTABLE_WORDS.moveDown,
-  /** Members with no class are ordered by name and hold no place. */
-  noClassLine: "By name, with no number",
 } as const;
 
 /** What a refused write says: a 409 is someone else's change. */
@@ -170,7 +160,8 @@ export function OrderEditor({ dir }: { dir: Directory }) {
 
   const moveClass = (entry: PledgeClass, to: number) => {
     const from = classes.findIndex((each) => each.id === entry.id);
-    if (from < 0 || to < 0 || to >= classes.length || to === from) return;
+    if (!tools || from < 0 || to < 0 || to >= classes.length || to === from)
+      return;
     if (refuseOffline()) return;
     classOrder.move(from, to);
   };
@@ -301,6 +292,8 @@ export function OrderEditor({ dir }: { dir: Directory }) {
         ),
         meta: entry ? memberCountLabel(line.count) : ORDER_WORDS.noClassLine,
         menu,
+        // "No pledge class" is no class to order: no grip.
+        fixed: !entry,
       };
     }
     const { row } = line;
