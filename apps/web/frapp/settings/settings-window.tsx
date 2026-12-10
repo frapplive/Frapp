@@ -63,7 +63,12 @@ import { NotificationsPage } from "./notifications-page";
 export const BUILT_PAGE_VIEWS: Partial<
   Record<
     SettingsPageId,
-    ComponentType<{ context: SettingsPagesContext; view?: SettingsPageView }>
+    ComponentType<{
+      context: SettingsPagesContext;
+      view?: SettingsPageView;
+      /** The tier, role or group a view opens (`?item=`). */
+      item?: string;
+    }>
   >
 > = {
   // 3F2 (#7444).
@@ -102,6 +107,7 @@ export function SettingsWindow({
   area,
   slug,
   view,
+  item,
 }: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
@@ -109,6 +115,8 @@ export function SettingsWindow({
   slug?: string;
   /** A list the page opens of its own (`?view=`), where a search for it lands. */
   view?: SettingsPageView;
+  /** Which tier, role or group the view opens (`?item=`). */
+  item?: string;
 }) {
   const host = useLayerHost();
   const router = useRouter();
@@ -201,7 +209,12 @@ export function SettingsWindow({
                     </Group>
                   </Skeleton>
                 ) : page ? (
-                  <OpenPage page={page} context={context} view={view} />
+                  <OpenPage
+                    page={page}
+                    context={context}
+                    view={view}
+                    item={item}
+                  />
                 ) : (
                   <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
                 )}
@@ -321,16 +334,23 @@ function OpenPage({
   page,
   context,
   view,
+  item,
 }: {
   page: SettingsPage;
   context: SettingsPagesContext;
   view?: SettingsPageView;
+  item?: string;
 }) {
   const Built = BUILT_PAGE_VIEWS[page.id];
   return Built ? (
     // Keyed by its list, so a search that lands on the list opens it even
     // while the page is already showing.
-    <Built key={view ?? "page"} context={context} view={view} />
+    <Built
+      key={`${view ?? "page"}:${item ?? ""}`}
+      context={context}
+      view={view}
+      item={item}
+    />
   ) : (
     <PendingPage page={page} context={context} />
   );

@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
+  settingsPageItem,
   settingsPageSections,
   settingsPageView,
   type SettingsPageId,
@@ -34,15 +35,22 @@ export function SettingsPageScreen({
   id,
   straight = false,
   view,
+  item,
 }: {
   id: string | undefined;
   /** Opened in its list's place (a chair's one area): back is the chapter's page. */
   straight?: boolean;
   /** A list the page opens as its own screen. */
   view?: string;
+  /** The tier, role or group that screen opens. */
+  item?: string;
 }) {
   const Built = id ? BUILT_PAGE_SCREENS[id as SettingsPageId] : undefined;
-  if (Built) return <Built view={settingsPageView(view)} />;
+  if (Built) {
+    return (
+      <Built view={settingsPageView(view)} item={settingsPageItem(item)} />
+    );
+  }
   return <PendingPageScreen id={id} straight={straight} />;
 }
 
@@ -53,7 +61,10 @@ export function SettingsPageScreen({
  * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
  */
 export const BUILT_PAGE_SCREENS: Partial<
-  Record<SettingsPageId, ComponentType<{ view?: SettingsPageView }>>
+  Record<
+    SettingsPageId,
+    ComponentType<{ view?: SettingsPageView; item?: string }>
+  >
 > = {
   // 3F2 (#7444).
   notifications: ({ view }) =>

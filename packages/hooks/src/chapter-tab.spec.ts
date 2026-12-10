@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   BIRTHDAY_POSTS_COPY,
+  CHAPTER_VOCABULARY_FIELDS,
+  CHAPTER_VOCABULARY_KEYS,
+  CHAPTER_VOCABULARY_TERMS,
   birthdayPostChoices,
   chapterArchetypeSwitchPatch,
   chapterIdentityFieldDiff,
@@ -11,6 +14,7 @@ import {
   chapterMarkValue,
   chapterProfileFieldBody,
   chapterProfileSaveBody,
+  chapterVocabularyDraftOf,
   chapterVocabularyFieldPatch,
   chapterVocabularyValue,
   checkFoundedYear,
@@ -262,6 +266,36 @@ describe("Vocabulary", () => {
     expect(chapterVocabularyValue({}, "ifc")).toBe("Defaults");
     expect(chapterVocabularyValue({ pledge: "Associate" }, "ifc")).toBe(
       "Custom",
+    );
+  });
+
+  // #6531: Points is the sixth term, stored as two words.
+  it("adds Points as a sixth term of two words, after today's five", () => {
+    expect(CHAPTER_VOCABULARY_FIELDS.map((field) => field.key)).toEqual([
+      "recruitment",
+      "pledge",
+      "class",
+      "order",
+      "tier",
+    ]);
+    expect(CHAPTER_VOCABULARY_TERMS).toHaveLength(6);
+    expect(CHAPTER_VOCABULARY_TERMS.at(-1)!.title).toBe("Points term");
+    expect(CHAPTER_VOCABULARY_KEYS.slice(-2)).toEqual(["point", "points"]);
+  });
+
+  it("drafts and saves each points word on its own", () => {
+    expect(
+      chapterVocabularyDraftOf({ points: "merits", tier: "Board" }),
+    ).toMatchObject({ point: "", points: "merits", tier: "Board" });
+    expect(chapterVocabularyFieldPatch("point", " merit ")).toEqual({
+      vocabulary: { point: "merit" },
+    });
+  });
+
+  it("reads Custom for a points word, but not for a blank or default one", () => {
+    expect(chapterVocabularyValue({ points: "merits" }, "ifc")).toBe("Custom");
+    expect(chapterVocabularyValue({ point: "point", points: " " }, "ifc")).toBe(
+      "Defaults",
     );
   });
 });
