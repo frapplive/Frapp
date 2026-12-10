@@ -10,8 +10,10 @@
  * grant it (`waitsOn`): a connector, a host or a tool is in the account's own
  * settings, so on the account's person; a secret, a repository or a
  * permission is a credential or a GitHub setting, which only the owner
- * gives (AGENTS.md), so on the owner. It is counted in what waits on them
- * and shown on "Inbox" (home.ts, http/inbox-data.ts).
+ * gives (AGENTS.md), so on the owner. One row per missing thing however
+ * many accounts hit it (`gapGroups`, #7600): one that stopped an agent is a
+ * row of Work's Needs you for whoever it waits on; one every agent went on
+ * without is a row of Health › Access, with no badge.
  *
  * A gap clears when one who can grant it presses "Granted", or by itself
  * when a later session of the same account lists the connector in its
@@ -94,6 +96,72 @@ export const mayGrant = (found: Pick<Gap, "githubId" | "kind">, person: { github
 /** Whether a gap waits on this person: what they can grant, of their own accounts, and for the owner every gap only the owner grants. */
 export const waitsOnPerson = (found: Pick<Gap, "githubId" | "kind">, person: { githubId: number; owner: boolean }) =>
   waitsOn(found.kind) === "owner" ? person.owner : found.githubId === person.githubId;
+
+/**
+ * One missing thing, however many accounts hit it (#7600): the gaps of one kind and one `what` (by `keyOf`), newest report
+ * first. It stopped an agent when any report in it did: then it waits on a person on Work, and otherwise it is Health ›
+ * Access's.
+ */
+export interface GapGroup {
+  key: string;
+  kind: GapKind;
+  /** As the newest report spelled it. */
+  what: string;
+  gaps: readonly Gap[];
+  /** The accounts that hit it, newest first, each once. */
+  accounts: readonly string[];
+  reports: number;
+  lastAt: Date;
+  stopped: boolean;
+}
+
+/** A short, stable hash of a text, so two names a slug would fold together keep apart. */
+const shortHash = (text: string) => {
+  let hash = 0x811c9dc5;
+  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  return hash.toString(36);
+};
+
+/**
+ * A group's anchor and key: `gaps-connector-sentry`. Its own gap's, so a link to one gap lands on the row it is drawn in.
+ * One missing thing is one `keyOf` of one kind; where the slug drops more than a dot, a dash or a space ("g++", a name in another script) a hash of
+ * the whole name is added, so two things never share a row or one Granted.
+ */
+export const gapGroupKey = (gap: Pick<Gap, "kind" | "what">) => {
+  const key = keyOf(gap.what);
+  const slug = key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  // Only what a slug drops loses something: a dot, a dash or a space each becomes a dash, as a reader would expect.
+  return `gaps-${gap.kind}-${/^[a-z0-9 ._-]*$/.test(key) && slug ? slug : `${slug || "x"}-${shortHash(key)}`}`;
+};
+
+/**
+ * The missing things any agent was stopped by, by group key, over every account's open gaps (#7600). Where a person's own
+ * report of one is drawn follows this, not their own reports alone: a thing that stopped any agent is on Work's Needs you
+ * of everyone with a report of it, and only one nobody was stopped by is Health › Access's. So no report is on neither.
+ */
+export const stoppedKeys = (all: readonly Gap[]): Set<string> => new Set(all.filter((one) => !one.couldGoOn).map(gapGroupKey));
+
+/** Open gaps as one row per missing thing, newest report first. Pure, so a spec can hand it any gaps. */
+export function gapGroups(gaps: readonly Gap[]): GapGroup[] {
+  const groups = new Map<string, Gap[]>();
+  for (const one of [...gaps].sort((a, b) => b.lastAt.getTime() - a.lastAt.getTime() || b.id - a.id)) {
+    const key = gapGroupKey(one);
+    groups.set(key, [...(groups.get(key) ?? []), one]);
+  }
+  return [...groups].map(([key, all]) => {
+    const newest = all[0] as Gap;
+    return {
+      key,
+      kind: newest.kind,
+      what: newest.what,
+      gaps: all,
+      accounts: [...new Set(all.map((one) => one.label))],
+      reports: all.reduce((sum, one) => sum + one.reports, 0),
+      lastAt: newest.lastAt,
+      stopped: all.some((one) => !one.couldGoOn),
+    };
+  });
+}
 
 /** What a person reads: who cannot reach what, for which issue, and where it is put right. */
 export const gapSentence = (gap: Pick<Gap, "label" | "kind" | "what" | "neededFor" | "issue">) =>
@@ -211,6 +279,12 @@ export async function openGaps(db: Db, of: { githubId: number; label?: string } 
 export async function gap(db: Db, id: number): Promise<Gap | null> {
   const { rows } = await db.query<GapRecord>(`select ${COLUMNS} from console.access_gaps where id = $1`, [id]);
   return rows[0] ? toGap(rows[0]) : null;
+}
+
+/** Several gaps marked granted at once, in one write: all of them or, if it fails, none (a Granted on a row, #7600). */
+export async function grantGaps(db: Db, ids: readonly number[], by: { login: string }, now: Date): Promise<number> {
+  const { rows } = await db.query("update console.access_gaps set cleared_at = $2, cleared_by = 'person', cleared_by_login = $3 where id = any($1::bigint[]) and cleared_at is null returning id", [ids, now, by.login]);
+  return rows.length;
 }
 
 /** One who may grant it says it is granted. Answers false when it was not open (already granted, or seen). */

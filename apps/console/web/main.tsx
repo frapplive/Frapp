@@ -15,7 +15,7 @@ import "./styles/shell.css";
 import "./styles/kit.css";
 import "./styles/work.css";
 import "./styles/metrics.css";
-import "./styles/inbox.css";
+import "./styles/card.css";
 import "./styles/health.css";
 import "./styles/roadmap.css";
 import "./styles/issues.css";

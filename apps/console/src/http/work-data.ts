@@ -4,16 +4,25 @@
  * closes it are one row; a pull request that closes no issue with a row of its own, and a start that names no issue, are
  * rows alone. Every word a row shows is said here, so the page types none.
  *
+ * Since the Inbox folded into Work (#7600), Needs you also holds what waits on the reader that is no piece of work: an
+ * agent's question, an agent waiting on them, a missing thing that stopped an agent (one row however many accounts hit
+ * it), and a `[human]` issue of theirs; Done today also lists the cards answered today. The sidebar counts exactly these
+ * rows (`waitsOf`, sidebar.ts), so the badge and the section agree.
+ *
  * Pure: the server reads what it joins (start-http.ts `workRead`), so a spec can hand it any state.
  */
 
+import { workTitle, type WorkingAgent } from "../agent-talk.js";
 import { isWorkPlan, type Card } from "../cards.js";
-import { FIX_LABEL, PULL_NOW_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
+import { FIX_LABEL, PULL_NOW_WORD, STATE_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
+import { fixPlace, gapGroups, mayGrant, type GapGroup } from "../gaps.js";
+import { WAITING_WORD, type Waiting } from "../home.js";
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
 import { kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
-import { hrefOf, type PullFacts, type PullRow } from "../work.js";
+import { hrefOf, type IssueRow, type PullFacts, type PullRow } from "../work.js";
 import {
+  agentHref,
   TRACK_STOPS,
   WORK_SECTIONS,
   type StopState,
@@ -28,7 +37,7 @@ import {
   type WorkSymbol,
   type PressChip,
 } from "../../web/routes.js";
-import { inboxCard } from "./inbox-data.js";
+import { answerLine, cardView, resumeLine } from "./card-data.js";
 import { agoInline } from "./pages.js";
 import { count, ordinal } from "./text.js";
 import type { Placed } from "../starts.js";
@@ -60,8 +69,14 @@ export interface WorkInput {
   atATime: number;
   running: readonly WorkStart[];
   line: readonly QueueRow[];
-  /** The open cards this reader may answer. Only a plan's card is a row's; any other stays the Inbox's. */
+  /** The open cards this reader may answer: a plan's card is its issue's row's, any other a row of its own (#7600). */
   cards: readonly Card[];
+  /** What else waits on the reader alone (home.ts `waitingOn`, read with the open cards' issues left out, so a thing waits once). */
+  waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">;
+  /** The issues whose claim the Roadmap's Stuck list offers Restart for (stalls.ts `stuckNow`): an agent's row on one offers it too. */
+  restartable: ReadonlySet<number>;
+  /** The cards answered since the day began, newest first: Done today lists them. */
+  answered: readonly Card[];
   /** The open pull requests, drafts among them. */
   pulls: readonly PullRow[];
   /** What each open pull request's Fix draws (fixes.ts `fixViews`, with its press). */
@@ -78,7 +93,7 @@ export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: stri
   needs_you: { title: "Needs you", empty: "Nothing needs you." },
   running: { title: "Running", empty: "Nothing is running." },
   up_next: { title: "Up next", empty: "Nothing is in line." },
-  done: { title: "Done today", empty: "Nothing merged today." },
+  done: { title: "Done today", empty: "Nothing merged or answered today." },
 };
 
 /** The word each symbol is said with, where the row's own state does not say more. */
@@ -188,7 +203,7 @@ function buttonOf(one: Piece, fix: NonNullable<FixView> | null, mayAnswer: boole
     // A plan whose build never checked in waits for the same yes again (#7087): one press gives it, as the line's "Build it" did.
     const row = one.rows.find((each) => each.kind === "build" && each.state === "needs_yes");
     if (one.card.returned && row) return { kind: "build", row: row.id };
-    return { kind: "review", card: inboxCard(one.card) };
+    return { kind: "review", card: cardView(one.card) };
   }
   if (!one.pull || one.merged) return null;
   if (fix?.kind === "fix") return { kind: "fix", pull: one.pull.number, press: { label: FIX_LABEL[fix.job], job: fix.job } };
@@ -242,7 +257,7 @@ function detailOf(one: Piece, now: Date): string {
 }
 
 /** What a piece waits on, first to last: its row's `after`, the pull request it is stacked on, then its open blockers. */
-function waitsOf(one: Piece, stackedOn: ReadonlyMap<number, string>, keyOfIssue: (issue: number) => string): { key: string; number: number }[] {
+function waitsOfPiece(one: Piece, stackedOn: ReadonlyMap<number, string>, keyOfIssue: (issue: number) => string): { key: string; number: number }[] {
   const waits: { key: string; number: number }[] = [];
   const add = (key: string, number: number) => {
     if (key !== one.key && !waits.some((wait) => wait.key === key)) waits.push({ key, number });
@@ -331,7 +346,144 @@ function inLine(rows: readonly WorkRow[], parentChip: ReadonlyMap<string, WorkCh
   });
 }
 
-const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { review: 0, build: 1, fix: 2, merge: 3 };
+/** Needs you's order (#7600): Review, Answer, Build, Fix, Grant, Merge, then agents waiting, then what only the reader's hands do. */
+const BUTTON_ORDER: Record<NonNullable<WorkButton>["kind"], number> = { review: 0, answer: 1, build: 2, fix: 3, grant: 4, merge: 5, restart: 6, open: 7 };
+const rankOf = (row: WorkRow) => (row.key.startsWith("agent-") ? 6 : row.key.startsWith("hand-") ? 7 : BUTTON_ORDER[row.button?.kind ?? "merge"]);
+
+/** What waits on the reader that is no piece of work (#7600), as Needs you draws it and the sidebar counts it. */
+export interface Waits {
+  /** Open cards that are not a plan reviewed on its issue's row: an agent's question, an incident's finding. */
+  asks: readonly Card[];
+  agents: readonly WorkingAgent[];
+  /** Missing things that stopped an agent, one per thing however many accounts hit it. */
+  gaps: readonly GapGroup[];
+  byHand: readonly IssueRow[];
+}
+
+/** The kinds of `waitingOn` Needs you reads at length, the sidebar too, so the two count the same rows. */
+export const WAITS_READ = ["agents", "gaps", "by_hand", "stuck"] as const;
+
+/** "Shawn", or "3 accounts hit it". */
+const accountsWords = (group: GapGroup) => (group.accounts.length === 1 ? (group.accounts[0] as string) : `${count(group.accounts.length)} accounts hit it`);
+
+/**
+ * One missing thing as Work's and Health › Access's rows both say it (#7600): its title, its line (who hit it, its kind,
+ * what for, how many reports and when), where it is put right, its issue, and the gaps Granted marks for this reader.
+ */
+export function gapRowWords(group: GapGroup, reader: { githubId: number; owner: boolean }, now: Date) {
+  const newest = group.gaps[0] as GapGroup["gaps"][number];
+  return {
+    title: `Cannot reach ${group.what}`,
+    detail: [
+      accountsWords(group),
+      group.kind,
+      `Needed for: ${newest.neededFor}`,
+      group.reports > 1 ? `${count(group.reports)} reports, the newest ${agoInline(group.lastAt, now)}` : agoInline(group.lastAt, now),
+    ].join(" · "),
+    place: fixPlace(group.kind),
+    number: newest.issue,
+    href: newest.issue !== null ? hrefOf({ isPull: false, number: newest.issue }) : null,
+    grant: group.gaps.filter((one) => mayGrant(one, reader)).map((one) => one.id),
+  };
+}
+
+/** The one rule Needs you and the sidebar's number both follow, so the badge is the section's count. */
+export function waitsOf(cards: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">): Waits {
+  return {
+    asks: cards.filter((card) => card.state === "open" && !isWorkPlan(card)),
+    agents: waiting.agents.rows,
+    // A thing any account's agent was stopped by is here for each person with a report of it, the rest Access's (gaps.ts `stoppedKeys`).
+    gaps: gapGroups(waiting.gaps.rows).filter((group) => waiting.stoppedGaps.has(group.key)),
+    byHand: waiting.by_hand.rows,
+  };
+}
+
+export const waitsCount = (waits: Waits): number => waits.asks.length + waits.agents.length + waits.gaps.length + waits.byHand.length;
+
+/** A row that is no piece of work: drawn with a status mark and no track, nothing in its menu. */
+function waitRow(key: string, parts: Pick<WorkRow, "number" | "title" | "href" | "detail" | "button"> & { mark: NonNullable<WorkRow["mark"]> }): WorkRow {
+  return {
+    key,
+    ...parts,
+    symbol: "plan",
+    word: parts.mark.word,
+    track: [],
+    trackWords: "",
+    chip: null,
+    place: null,
+    row: null,
+    start: null,
+    agentHref: null,
+    pull: null,
+    menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
+    parent: null,
+    chips: [],
+    run: null,
+  };
+}
+
+/** Needs you's rows that are no piece of work (#7600), each with its one button. */
+export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader" | "restartable">): WorkRow[] {
+  const reader = { githubId: input.reader, owner: input.owner };
+  // Restart only where the Stuck list offers it for the same claim (#7181): a fresh plan, never beside an open pull request.
+  const restartable = input.restartable;
+  return [
+    ...waits.asks.map((card) =>
+      waitRow(`card-${card.id}`, {
+        number: card.issue,
+        title: card.question,
+        href: hrefOf({ isPull: false, number: card.issue }),
+        mark: { symbol: "wt", word: card.finding ? "Finding waits for an answer" : "Question waits for an answer" },
+        detail: [`#${card.issue}${card.title ? ` ${card.title}` : ""}`, `${card.byLabel} asked`, agoInline(card.askedAt, input.now)].join(" · "),
+        button: { kind: "answer", card: cardView(card) },
+      }),
+    ),
+    ...waits.gaps.map((group) => {
+      const said = gapRowWords(group, reader, input.now);
+      return waitRow(group.key, {
+        number: said.number,
+        title: said.title,
+        href: said.href,
+        mark: { symbol: "bad", word: "Stopped an agent" },
+        detail: `${said.detail} · ${said.place}`,
+        button: said.grant.length ? { kind: "grant", gaps: said.grant } : null,
+      });
+    }),
+    ...waits.agents.map((agent) =>
+      waitRow(`agent-${agent.id}`, {
+        number: agent.workingOn,
+        title: workTitle(agent),
+        href: agentHref(agent.id),
+        mark: { symbol: agent.summary.symbol, word: agent.summary.words },
+        detail: [agent.label, `last call ${agoInline(agent.lastSeenAt, input.now)}`].join(" · "),
+        button: agent.workingOn !== null && restartable.has(agent.workingOn) ? { kind: "restart", issue: agent.workingOn } : { kind: "open", label: "Open agent", href: agentHref(agent.id) },
+      }),
+    ),
+    ...waits.byHand.map((issue) =>
+      waitRow(`hand-${issue.number}`, {
+        number: issue.number,
+        title: issue.title,
+        href: hrefOf({ isPull: false, number: issue.number }),
+        mark: { symbol: "hand", word: WAITING_WORD.by_hand },
+        detail: [STATE_WORD[issue.state], ...(issue.priority ? [issue.priority] : [])].join(" · "),
+        button: { kind: "open", label: `Open #${issue.number}`, href: hrefOf({ isPull: false, number: issue.number }) },
+      }),
+    ),
+  ];
+}
+
+/** A card answered today, as a quiet row of Done today: the question, the answer, who, leading to its issue. */
+function answeredRow(card: Card, now: Date): WorkRow {
+  const resume = resumeLine(card);
+  return waitRow(`answered-${card.id}`, {
+    number: card.issue,
+    title: card.question,
+    href: hrefOf({ isPull: false, number: card.issue }),
+    mark: { symbol: "ok", word: "Answered" },
+    detail: [answerLine(card), ...(card.answeredBy ? [card.answeredBy] : []), `${card.byLabel} asked`, ...(resume ? [resume] : []), ...(card.answeredAt ? [agoInline(card.answeredAt, now)] : [])].join(" · "),
+    button: null,
+  });
+}
 
 /** `GET /work.json`: every piece of work in its section, with every word it shows. */
 export function workData(input: WorkInput): WorkData {
@@ -441,6 +593,7 @@ export function workData(input: WorkInput): WorkData {
       title: one.title ?? (one.number === null ? kindTitle(firstRow?.kind ?? start?.start.kind ?? "plan") : `#${one.number}`),
       href: one.number === null ? null : hrefOf({ isPull: one.isPull, number: one.number }),
       symbol,
+      mark: null,
       word: wordOf(one, fix, symbol),
       detail: detailOf(one, input.now),
       track: TRACK_STOPS.map((name) => ({ name, state: track[name] })),
@@ -459,8 +612,13 @@ export function workData(input: WorkInput): WorkData {
       chips: [],
       run: section === "running" ? runOf(one, input.now) : null,
     };
-    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue) };
+    return { one, row, section, waits: one.merged ? [] : waitsOfPiece(one, stackedOn, keyOfIssue) };
   });
+  // What waits on the reader that is no piece of work, and the cards answered today (#7600): rows of their own.
+  const other = [
+    ...waitRows(waitsOf(input.cards, input.waiting), input).map((row) => ({ row, section: "needs_you" as WorkSection, at: 0 })),
+    ...input.answered.map((card) => ({ row: answeredRow(card, input.now), section: "done" as WorkSection, at: card.answeredAt?.getTime() ?? 0 })),
+  ];
 
   const sectionOf = new Map(built.map((each) => [each.row.key, each.section]));
   const titleOf = (key: string, number: number) => pieces.get(key)?.title ?? input.titles.get(number) ?? `#${number}`;
@@ -479,13 +637,17 @@ export function workData(input: WorkInput): WorkData {
   }
 
   const order = (section: WorkSection) => {
-    const rows = built.filter((each) => each.section === section);
-    if (section === "needs_you") rows.sort((a, b) => BUTTON_ORDER[a.row.button?.kind ?? "merge"] - BUTTON_ORDER[b.row.button?.kind ?? "merge"] || (a.row.number ?? 0) - (b.row.number ?? 0));
+    const rows: { one: Piece; row: WorkRow; at: number }[] = [
+      ...built.filter((each) => each.section === section).map((each) => ({ one: each.one, row: each.row, at: each.one.merged?.mergedAt.getTime() ?? 0 })),
+      ...other.filter((each) => each.section === section).map((each) => ({ one: piece(each.row.key, each.row.number, false), row: each.row, at: each.at })),
+    ];
+    // By kind; pieces of work by number, and the rest in the order they were read (newest question and gap first: the sort is stable).
+    if (section === "needs_you") rows.sort((a, b) => rankOf(a.row) - rankOf(b.row) || (a.row.mark || b.row.mark ? 0 : (a.row.number ?? 0) - (b.row.number ?? 0)));
     // The starts in the order the queue holds them (queue.ts `runningStarts`), then the pull requests that move on their own, newest change first.
     const startAt = (each: (typeof rows)[number]) => (each.one.starts[0] ? input.running.indexOf(each.one.starts[0]) : Number.MAX_SAFE_INTEGER);
     if (section === "running") rows.sort((a, b) => startAt(a) - startAt(b) || (b.one.pull?.changedAt.getTime() ?? 0) - (a.one.pull?.changedAt.getTime() ?? 0));
     if (section === "up_next") rows.sort((a, b) => (a.row.place ?? Number.MAX_SAFE_INTEGER) - (b.row.place ?? Number.MAX_SAFE_INTEGER) || (a.one.rows[0]?.place ?? 0) - (b.one.rows[0]?.place ?? 0));
-    if (section === "done") rows.sort((a, b) => (b.one.merged?.mergedAt.getTime() ?? 0) - (a.one.merged?.mergedAt.getTime() ?? 0));
+    if (section === "done") rows.sort((a, b) => b.at - a.at);
     // Up next stays in queue order, which is what a move names: a row hangs only under the row right above it (or under that
     // row's own parent), and any other wait there stays a chip.
     if (section === "up_next") return inLine(rows.map((each) => each.row), parentChip);

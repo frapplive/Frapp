@@ -8,7 +8,7 @@
 
 import { clock } from "../day.js";
 import { accountState, notPickingUp } from "../facts.js";
-import { waitsOnPerson, type Gap, type Reach } from "../gaps.js";
+import { gapGroupKey, stoppedKeys, waitsOnPerson, type Gap, type Reach } from "../gaps.js";
 import { ACCOUNT_SYMBOL, stateWords } from "../health.js";
 import { REPOSITORY } from "../github.js";
 import {
@@ -28,7 +28,7 @@ import {
 import { STARTS_AN_HOUR } from "../settings.js";
 import { atLimit, recentNoReset, usageOf, type AccountUsage, type UsageWindow } from "../usage.js";
 import { hrefOf } from "../work.js";
-import { accountAnchor, type AccountPress, type AccountRow, type AccountsData, type StartLine } from "../../web/routes.js";
+import { ACCESS_PATH, WORK_PATH, accountAnchor, type AccountPress, type AccountRow, type AccountsData, type StartLine } from "../../web/routes.js";
 import { dayWord, daysFact } from "./charts.js";
 import { agoInline, startLead } from "./pages.js";
 import { START_KIND_WORD, startState } from "./start-pages.js";
@@ -39,6 +39,15 @@ export const LIMIT_HOURS = [1, 2, 3, 5, 12, 24, 48, 72, 168] as const;
 
 /** Said wherever a token would be stored, while the console holds no key to seal one with. */
 export const NO_KEY = "A token can't be kept until the console is connected to GitHub.";
+
+/**
+ * Where a gap that waits on the reader is drawn (#7600): its missing thing's row on Work's Needs you when any account's
+ * report of it stopped an agent (gaps.ts `stoppedKeys`, the rule Work and Access both follow), else its row on Health › Access.
+ */
+function gapHref(gap: Gap, stopped: ReadonlySet<string>): string {
+  const key = gapGroupKey(gap);
+  return `${stopped.has(key) ? WORK_PATH : ACCESS_PATH}#${key}`;
+}
 
 /** One start, as a row: its number (the one a person says, and `list_starts` answers), what it was for, who asked, and how far it got. */
 export function startLine(start: StartRow, now: Date, reader: { login: string }, { withIssue = true }: { withIssue?: boolean } = {}): StartLine {
@@ -121,7 +130,7 @@ function accountRow(account: Account, input: AccountsInput): AccountRow {
     ...(account.ready ? [line(prompt.current ? "Runs the current prompt" : `Saved prompt ${promptWords(prompt)}`, { warn: !prompt.current })] : []),
     line(reach ? `Can reach: ${reach.connectors.length ? reach.connectors.join(", ") : "no connectors"} · ${agoInline(reach.sentAt, now)}` : "Can reach: not reported yet"),
     ...input.gaps.filter(same).map((gap) =>
-      line(`Cannot reach ${gap.what} · ${gap.kind}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}`, { warn: true, href: waitsOnPerson(gap, reader) ? `/inbox#gap-${gap.id}` : null }),
+      line(`Cannot reach ${gap.what} · ${gap.kind}${gap.reports > 1 ? ` · ${gap.reports} reports` : ""}`, { warn: true, href: waitsOnPerson(gap, reader) ? gapHref(gap, stoppedKeys(input.gaps)) : null }),
     ),
     line(`Today ${windowLine(usage.today)}`),
     line(`7 days ${windowLine(usage.lastSevenDays)}`),

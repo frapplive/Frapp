@@ -13,7 +13,7 @@ import { createStarts, sealKey, TASK_PROMPT } from "./starts.js";
 import { INSTRUCTIONS } from "./tools.js";
 import { issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Browser, type Running } from "./testing/harness.js";
-import type { AccountsData, InboxData } from "../web/routes.js";
+import { GRANTED_PATH, type AccessData, type AccountsData, type WorkData, type WorkRow } from "../web/routes.js";
 
 /**
  * What an agent could not reach (#6884), end to end with the official MCP
@@ -84,10 +84,13 @@ const call = async (client: Client, name: string, args: Record<string, unknown> 
 
 const SENTRY = { kind: "connector", what: "Sentry", needed_for: "Reading the new errors for the issue.", could_go_on: false };
 
-/** What the React Inbox reads (#7180). */
-const inboxOf = async (browser: Browser) => (await (await browser.get("/inbox.json")).json()) as InboxData;
-/** "Granted" as the React Inbox presses it. */
-const grant = (browser: Browser, id: number, csrf: string) => browser.post(`/inbox/gaps/${id}/granted`, { csrf }, { Origin: (running as Running).origin, Accept: "application/json" });
+/** The missing things on Work's Needs you (#7600: what stopped an agent, one row each however many accounts hit it). */
+const workGaps = async (browser: Browser): Promise<WorkRow[]> =>
+  (((await (await browser.get("/work.json")).json()) as WorkData).sections.find((section) => section.key === "needs_you")?.rows ?? []).filter((row) => row.key.startsWith("gaps-"));
+/** Health › Access (#7600): what agents went on without. */
+const accessOf = async (browser: Browser) => (await (await browser.get("/health/access.json")).json()) as AccessData;
+/** "Granted" as Work and Access press it: every gap of a row by `ids`. */
+const grant = (browser: Browser, ids: readonly number[], csrf: string) => browser.post(GRANTED_PATH, { csrf, ids: ids.join(",") }, { Origin: (running as Running).origin, Accept: "application/json" });
 
 const signedIn = async (who = OWNER) => {
   const browser = (running as Running).browser();
@@ -96,7 +99,7 @@ const signedIn = async (who = OWNER) => {
 };
 
 describe("report_gap", () => {
-  it("shows one flag for its account's person at once: in the Inbox, and in the sidebar's count", async () => {
+  it("shows one flag for its account's person at once: a row of Work's Needs you, and in the sidebar's count", async () => {
     const { db } = await console_();
     const agent = await session(await account(db, "Account A"));
     await call(agent, "check_in", { issue: 11, state: "working" });
@@ -117,12 +120,15 @@ describe("report_gap", () => {
     expect(tool.waiting[0]).toMatchObject({ kind: "gaps", total: 1 });
 
     const browser = await signedIn();
-    const [row] = (await inboxOf(browser)).hands;
-    expect(row).toMatchObject({ key: "gap-1", title: "Account A cannot reach Sentry", href: "/issues/11", grant: 1, symbol: "bad", word: "Stopped by it" });
+    const [row] = await workGaps(browser);
+    expect(row).toMatchObject({ key: "gaps-connector-sentry", title: "Cannot reach Sentry", href: "/issues/11", button: { kind: "grant", gaps: [1] }, mark: { symbol: "bad", word: "Stopped an agent" }, track: [] });
+    expect(row?.detail).toContain("Account A");
     expect(row?.detail).toContain("Needed for: Reading the new errors for the issue.");
     expect(row?.detail).toContain("Connect it in that account's claude.ai connector settings.");
-    // The sidebar's "Inbox" counts it.
-    expect(((await (await browser.get("/shell.json")).json()) as { inbox: number }).inbox).toBe(1);
+    // It stopped an agent, so it is not Health › Access's.
+    expect((await accessOf(browser)).rows).toEqual([]);
+    // Work's count in the sidebar counts it.
+    expect(((await (await browser.get("/shell.json")).json()) as { work: number }).work).toBe(1);
   });
 
   it("is one row however many sessions report it, with the count and the newest time", async () => {
@@ -201,14 +207,56 @@ describe("report_gap", () => {
     const people = { allowlist: [OWNER, OTHER] };
     expect((await waitingOn(db, personFor(people, { githubId: OWNER.id, login: OWNER.login }), clock)).gaps.total).toBe(1);
     expect((await waitingOn(db, personFor(people, { githubId: OTHER.id, login: OTHER.login }), clock)).gaps.total).toBe(0);
+    // It went on without it: nobody's Work holds it, and Health › Access lists it, with Granted only for the owner.
     const person = await signedIn(OTHER);
-    expect((await inboxOf(person)).hands).toEqual([]);
-    expect((await grant(person, 1, await person.csrf())).status).toBe(403);
+    expect(await workGaps(person)).toEqual([]);
+    expect((await accessOf(person)).rows).toMatchObject([{ key: "gaps-secret-sentry-auth-token", title: "Cannot reach SENTRY_AUTH_TOKEN", grant: [] }]);
+    expect((await grant(person, [1], await person.csrf())).status).toBe(403);
     const owner = await signedIn(OWNER);
-    expect((await inboxOf(owner)).hands).toMatchObject([{ key: "gap-1", grant: 1 }]);
-    const granted = await grant(owner, 1, await owner.csrf());
+    expect(await workGaps(owner)).toEqual([]);
+    const [row] = (await accessOf(owner)).rows;
+    expect(row).toMatchObject({ key: "gaps-secret-sentry-auth-token", href: "/issues/11", grant: [1] });
+    expect(row?.place).toContain("Never in a chat or an issue.");
+    const granted = await grant(owner, row?.grant ?? [], await owner.csrf());
     expect([granted.status, await granted.json()]).toEqual([200, { notice: "Marked granted" }]);
     expect(await openGaps(db)).toHaveLength(0);
+    expect((await accessOf(owner)).rows).toEqual([]);
+  });
+
+  it("is one row however many accounts hit it, and one press grants every gap of it the reader may (#7600)", async () => {
+    const { db } = await console_();
+    const permission = { kind: "permission", what: "Comment on pull requests", needed_for: "Posting the review.", could_go_on: false, issue: 11 };
+    for (const [label, who] of [["Account A", OWNER], ["Account B", OTHER], ["Account C", OTHER]] as const) await call(await session(await account(db, label, who)), "report_gap", permission);
+    // A permission waits on the owner, whichever account hit it.
+    const owner = await signedIn(OWNER);
+    const rows = await workGaps(owner);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ title: "Cannot reach Comment on pull requests", button: { kind: "grant", gaps: [3, 2, 1] } });
+    expect(rows[0]?.detail).toContain("3 accounts hit it");
+    // Nobody else may grant it, and a press of the whole group is refused whole: nothing is marked.
+    const person = await signedIn(OTHER);
+    expect(await workGaps(person)).toEqual([]);
+    expect((await grant(person, [1, 2, 3], await person.csrf())).status).toBe(403);
+    expect(await openGaps(db)).toHaveLength(3);
+    // An id the console does not know refuses the press too, and asking for none is refused.
+    expect((await grant(owner, [1, 99], await owner.csrf())).status).toBe(404);
+    expect((await grant(owner, [], await owner.csrf())).status).toBe(422);
+    expect(await openGaps(db)).toHaveLength(3);
+    const granted = await grant(owner, [3, 2, 1], await owner.csrf());
+    expect([granted.status, await granted.json()]).toEqual([200, { notice: "Marked granted" }]);
+    expect(await openGaps(db)).toHaveLength(0);
+    expect(await workGaps(owner)).toEqual([]);
+  });
+
+  it("links Starting agents' line to the row the gap is drawn in: Work when it stopped an agent, Access when it went on (#7600)", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    await call(agent, "report_gap", SENTRY);
+    await call(agent, "report_gap", { kind: "host", what: "api.example.com", needed_for: "Its API.", could_go_on: true });
+    const page = await (await (await signedIn()).get("/settings/accounts.json")).text();
+    expect(page).toContain('"/work#gaps-connector-sentry"');
+    expect(page).toContain('"/health/access#gaps-host-api-example-com"');
+    expect(page).not.toContain("/inbox");
   });
 
   it("is no longer shown once its connection has been ended", async () => {
@@ -273,18 +321,18 @@ describe("Granted", () => {
     const agent = await session(await account(db, "Account B", OTHER));
     await call(agent, "report_gap", SENTRY);
 
-    // The Inbox lists only what waits on its reader (#7076), so the owner's does not show another person's gap.
+    // Needs you lists only what waits on its reader (#7076, #7600), so the owner's does not show another person's gap.
     const owner = await signedIn(OWNER);
-    expect((await inboxOf(owner)).hands).toEqual([]);
+    expect(await workGaps(owner)).toEqual([]);
 
     const person = await signedIn(OTHER);
-    expect((await inboxOf(person)).hands).toMatchObject([{ key: "gap-1", grant: 1 }]);
-    expect((await person.post("/inbox/gaps/1/granted", {})).status).toBe(403);
-    // A form from a server page still works, and lands on Settings → Accounts, where gaps are listed too.
+    expect(await workGaps(person)).toMatchObject([{ key: "gaps-connector-sentry", button: { kind: "grant", gaps: [1] } }]);
+    expect((await person.post("/gaps/1/granted", {})).status).toBe(403);
+    // A form from a page drawn before #7600 still posts under /inbox/: it works, and lands on Settings → Accounts, where gaps are listed too.
     const granted = await person.post("/inbox/gaps/1/granted", { csrf: await person.csrf() });
     expect([granted.status, granted.headers.get("location")]).toEqual([303, "/settings/accounts?done=granted"]);
     expect(await openGaps(db)).toHaveLength(0);
-    expect((await inboxOf(person)).hands).toEqual([]);
+    expect(await workGaps(person)).toEqual([]);
 
     clock = new Date(NOON.getTime() + 3_600_000);
     const again = await call(agent, "report_gap", SENTRY);
@@ -299,15 +347,15 @@ describe("Granted", () => {
     running = await start({ db, now: () => clock, allowlist: [OWNER, OTHER, third] });
     await call(await session(await account(db, "Account B", OTHER)), "report_gap", SENTRY);
     const browser = await signedIn(third);
-    expect((await inboxOf(browser)).hands).toEqual([]);
-    const refused = await grant(browser, 1, await browser.csrf());
+    expect(await workGaps(browser)).toEqual([]);
+    const refused = await grant(browser, [1], await browser.csrf());
     expect([refused.status, await refused.json()]).toEqual([403, { problem: `${OTHER.login}, whose account it is, or the owner marks this granted.` }]);
     expect(await openGaps(db)).toHaveLength(1);
   });
 });
 
 describe("the Agents page", () => {
-  it("says what an account cannot reach once, in the Inbox, and not on each of its agents' rows (#7187)", async () => {
+  it("says what an account cannot reach once, on Work, and not on each of its agents' rows (#7187)", async () => {
     const { db } = await console_();
     const agent = await session(await account(db, "Account A"));
     await call(agent, "check_in", { issue: 11, state: "blocked", note: "No Sentry connector" });
@@ -316,7 +364,7 @@ describe("the Agents page", () => {
     const page = JSON.stringify(await (await browser.get("/agents.json")).json());
     expect(page).toContain("Blocked: No Sentry connector");
     expect(page).not.toContain("Cannot reach");
-    expect((await inboxOf(browser)).hands.filter((hand) => hand.title === "Account A cannot reach Sentry")).toHaveLength(1);
+    expect((await workGaps(browser)).filter((row) => row.title === "Cannot reach Sentry")).toHaveLength(1);
   });
 });
 

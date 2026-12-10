@@ -14,7 +14,7 @@ export { SYSTEM_SENDER_ID } from '@repo/validation';
  * The most a chat message's client-sent `metadata` may hold, serialized
  * (`SendMessageDto.metadata`). No app sends any today: the keys a message
  * carries there (`attachment_count`, `attachment_photos`, `attachment_videos`, `gif`,
- * `mention_picks`) are the server's own, written after a client's copies are
+ * `mention_picks`, `role_picks`) are the server's own, written after a client's copies are
  * dropped. Every reader of the channel downloads the row, so the field is
  * bounded as `content` is.
  */

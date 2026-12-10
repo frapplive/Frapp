@@ -3,25 +3,36 @@ import * as Device from "expo-device";
 import { Platform } from "react-native";
 
 /**
- * Whether this install is running on a Firebase Test Lab device (#3749).
+ * Whether this install is running on Google Play's pre-launch robot, a
+ * Firebase Test Lab device (#3749).
  *
- * Google Play's pre-launch report runs every uploaded build on Test Lab, and
- * Test Lab marks its devices with the Android system setting
- * `firebase.test.lab` = `"true"`, which Firebase documents as the way an app
- * tells it is under test there, pre-launch reports included
- * (https://firebase.google.com/docs/test-lab/android/android-studio,
- * https://firebase.google.com/docs/test-lab/troubleshooting). Reading
- * `Settings.System` needs native code, so the app's own Expo module
- * (`modules/test-lab`) does it.
+ * Two signals answer, either one enough (the evidence for each is in
+ * `spec/behavior/observability.md` § Test Lab devices):
  *
- * The module is optional on purpose. No store update reaches a binary
- * without it (the module is a native input, so it came with `expo.version`
- * 0.16.0), but Expo Go and a development client built before it run this JS
- * too, and a hard `requireNativeModule` would crash them at launch. A missing
- * module, iOS (Play's pre-launch report is Android), or a read that throws all
- * answer `false`: a real member's phone is never filed as a robot.
+ *  - **A phone maker's name on an x86 CPU.** Play's device is an emulator
+ *    that calls itself a OnePlus phone while listing `x86_64` and `x86`
+ *    instruction sets. No phone maker's Android phone a member carries runs
+ *    on x86, while the x86 Android devices that are real (an Intel
+ *    Chromebook, Android Studio's emulator) carry Google's own brand, so
+ *    those are left alone. And only a store build (`production`, `staging`)
+ *    asks at all: a development or Maestro `e2e` build on an emulator keeps
+ *    its own environment and its PostHog. Read through `expo-device`, so it
+ *    reaches every installed build of this runtime by update.
+ *  - **`firebase.test.lab` = `"true"`.** Firebase's documented marker, read
+ *    by the app's own Expo module (`modules/test-lab`). Play's pre-launch
+ *    device doesn't set it, but a Test Lab run started by hand does.
+ *
+ * The module is optional on purpose: Expo Go and a development client built
+ * before it run this JS too, and a hard `requireNativeModule` would crash
+ * them at launch. iOS, a missing module, and a read that throws all answer
+ * `false`. Apple's review iPhones are told apart in `sentry/options.ts`
+ * instead, from the kernel Sentry reads with each event.
  */
 type TestLabModule = { isTestLab(): boolean };
+
+const EMULATOR_ABIS = new Set(["x86", "x86_64"]);
+/** The build profiles members install from the stores (`eas.json`). */
+const STORE_PROFILES = new Set(["production", "staging"]);
 
 let cached: boolean | undefined;
 
@@ -33,58 +44,33 @@ export function isFirebaseTestLab(): boolean {
 
 function readTestLab(): boolean {
   if (Platform.OS !== "android") return false;
+  return isPhoneMakerOnX86() || readsTestLabSetting();
+}
+
+function isPhoneMakerOnX86(): boolean {
+  if (!STORE_PROFILES.has(process.env.EXPO_PUBLIC_SENTRY_ENVIRONMENT ?? "")) {
+    return false;
+  }
   try {
-    const native = requireOptionalNativeModule<TestLabModule>("FrappTestLab");
-    return typeof native?.isTestLab === "function" && native.isTestLab() === true;
+    const x86 = (Device.supportedCpuArchitectures ?? []).some((abi) =>
+      EMULATOR_ABIS.has(abi),
+    );
+    const brand = Device.brand?.trim().toLowerCase();
+    return x86 && !!brand && brand !== "google";
   } catch {
     return false;
   }
 }
 
-/**
- * Sentry tags that show what this Android device reports about itself, beside
- * {@link isFirebaseTestLab}'s answer (#3749).
- *
- * A diagnostic. Play's pre-launch device reported as `staging` on Frapp
- * Staging 0.16.0 builds 15, 16 and 17, although build 17's Gradle log shows
- * `modules/test-lab` compiled and linked with no minify step: on that device
- * `firebase.test.lab` isn't `"true"`. These tags record what it does carry, so
- * the robot check is keyed on a signal seen on Play's device rather than a
- * guessed one. They come from `expo-device`, which every binary already has,
- * so they reach the robot by update with no new native code:
- *
- *  - `device_is_device`: `false` when Expo's emulator check matches (generic
- *    or `sdk` products, `goldfish` / `ranchu` hardware, among others). Play's
- *    device runs x86 code under a phone's model name, so this is the first
- *    candidate.
- *  - `android_abis`: the CPU instruction sets. Every Play robot event so far
- *    listed x86 ones, which no phone a member carries has.
- *  - `android_product`, `android_design`, `android_fingerprint`: the build
- *    identity, for a signal neither of the above catches.
- *
- * None of it names a person: it describes the phone model and OS build, as
- * Sentry's own device context does. Remove once the robot check uses a proven
- * signal. `{}` on iOS, where Play's robot never runs.
- */
-export function testLabProbeTags(): Record<string, string> {
-  if (Platform.OS !== "android") return {};
-  const tags: Record<string, string> = {
-    test_lab_is_robot: String(isFirebaseTestLab()),
-  };
-  const fields: [string, unknown][] = [
-    ["device_is_device", Device.isDevice],
-    ["android_abis", Device.supportedCpuArchitectures?.join(",")],
-    ["android_product", Device.productName],
-    ["android_design", Device.designName],
-    ["android_fingerprint", Device.osBuildFingerprint],
-  ];
-  for (const [key, value] of fields) {
-    if (typeof value === "string" || typeof value === "boolean") {
-      // Sentry drops a tag value over 200 characters.
-      tags[key] = String(value).slice(0, 200);
-    }
+function readsTestLabSetting(): boolean {
+  try {
+    const native = requireOptionalNativeModule<TestLabModule>("FrappTestLab");
+    return (
+      typeof native?.isTestLab === "function" && native.isTestLab() === true
+    );
+  } catch {
+    return false;
   }
-  return tags;
 }
 
 /** Tests only. */

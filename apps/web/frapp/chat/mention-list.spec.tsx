@@ -73,7 +73,11 @@ const MENTIONS: ComposerMentions = {
   ],
   spacedNames: ["Committee chairs", "Cole Hartman", "Ben Castillo", "Maya Kim"],
   titleOf: (id) =>
-    id === "u1" ? "Recruitment Chair" : id === "u2" ? "Stewardship Chair" : null,
+    id === "u1"
+      ? "Recruitment Chair"
+      : id === "u2"
+        ? "Stewardship Chair"
+        : null,
   avatarFor: () => null,
   avatarTintFor: () => ({ fill: "#333", text: "#eee" }) as never,
 };
@@ -238,7 +242,12 @@ describe("the composer's @ list (R6Composer)", () => {
           placeholder="Message # general"
           draft={draft}
           onDraftChange={setDraft}
-          target={{ kind: "reply", messageId: "m1", name: "Devin", text: "who" }}
+          target={{
+            kind: "reply",
+            messageId: "m1",
+            name: "Devin",
+            text: "who",
+          }}
           onCancelTarget={onCancelTarget}
           onSend={vi.fn()}
           onSaveEdit={async () => undefined}
@@ -332,9 +341,11 @@ describe("the composer's @ list (R6Composer)", () => {
     render(<Harness onSend={onSend} />);
     await user.type(field(), "@maya{Enter}");
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
-      { user_id: "u3", label: "Maya Kim" },
-    ]);
+    expect(onSend).toHaveBeenLastCalledWith(
+      "@Maya Kim",
+      [],
+      [{ user_id: "u3", label: "Maya Kim" }],
+    );
     await user.type(field(), "@Maya Kim again");
     await user.keyboard("{Escape}{Enter}");
     expect(onSend).toHaveBeenLastCalledWith("@Maya Kim again", [], []);
@@ -362,9 +373,11 @@ describe("the composer's @ list (R6Composer)", () => {
     // The draft comes back with its pick.
     expect(field()).toHaveValue("@Maya Kim ");
     await user.keyboard("{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
-      { user_id: "u3", label: "Maya Kim" },
-    ]);
+    expect(onSend).toHaveBeenLastCalledWith(
+      "@Maya Kim",
+      [],
+      [{ user_id: "u3", label: "Maya Kim" }],
+    );
     // Editing the same message again, the given-up pick is gone.
     view.rerender(
       <Harness
@@ -400,9 +413,11 @@ describe("the composer's @ list (R6Composer)", () => {
     view.rerender(<Harness onSend={onSend} onSaveEdit={onSaveEdit} />);
     await user.click(field());
     await user.keyboard("{End}{Enter}");
-    expect(onSend).toHaveBeenLastCalledWith("@Maya Kim", [], [
-      { user_id: "u3", label: "Maya Kim" },
-    ]);
+    expect(onSend).toHaveBeenLastCalledWith(
+      "@Maya Kim",
+      [],
+      [{ user_id: "u3", label: "Maya Kim" }],
+    );
   });
 
   it("sends the person picked in a draft that came back from storage (#6844)", async () => {

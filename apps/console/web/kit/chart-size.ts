@@ -4,7 +4,6 @@
  * console's icon rule sizes every svg (base.css); src/chart-css.spec.ts holds
  * the two together.
  */
-export const FUNNEL_HEIGHT = 200;
 export const CHART_HEIGHT = 180;
 
 /** Horizontal bars (bars.tsx): one row a bar, this many pixels apart, and the most rows drawn. */
