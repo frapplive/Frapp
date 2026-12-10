@@ -42,7 +42,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useViewerUserId: () => "u1",
   useActiveChapterId: () => "ch1",
   useMyPermissions: () => ({
-    data: { permissions: ["events:create", "events:update", "members:view", "tasks:manage"] },
+    data: {
+      permissions: [
+        "events:create",
+        "events:update",
+        "members:view",
+        "tasks:manage",
+      ],
+    },
   }),
   useEventTypes: () => ({ data: [] }),
   useCreateEvent: () => ({ mutateAsync: createEvent }),
@@ -271,7 +278,9 @@ describe("New task", () => {
     );
     expect(reasonOf(create)).toBe(TASK_FORM_WORDS.needsPeople);
     expect(create.getAttribute("aria-disabled")).toBe("true");
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }),
+    );
     await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
     expect(
       main(TASK_FORM_LABELS.give).getAttribute("aria-disabled"),
@@ -292,7 +301,9 @@ describe("New task", () => {
       screen.getByRole("textbox", { name: TASK_FORM_LABELS.name }),
       "Book the venue",
     );
-    await user.click(screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }));
+    await user.click(
+      screen.getByRole("button", { name: TASK_FORM_LABELS.addPeople }),
+    );
     await user.click(screen.getByRole("checkbox", { name: /Maya Kim/ }));
     await user.click(screen.getByRole("checkbox", { name: /Elias Brandt/ }));
     await user.click(main(TASK_FORM_LABELS.give));
@@ -312,7 +323,9 @@ describe("Find a time, inside New event", () => {
   it("is New event's first row from a conversation, and posts its vote here", async () => {
     const user = userEvent.setup();
     const { props } = pane("event");
-    await user.click(screen.getByRole("button", { name: EVENT_FORM_LABELS.findTime }));
+    await user.click(
+      screen.getByRole("button", { name: EVENT_FORM_LABELS.findTime }),
+    );
     await user.type(
       screen.getByRole("textbox", { name: FIND_TIME_FORM_WORDS.name }),
       "Retreat planning",
