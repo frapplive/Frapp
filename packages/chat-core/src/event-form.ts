@@ -254,8 +254,9 @@ export function eventFormDraftOfProposal(
     },
     event.recurrence_rule ?? null,
   );
+  // Typed as the card's field reads it: "1,000" is a thousand.
   return event.point_value === null
-    ? { ...draft, pointsInput: typedPoints.trim() }
+    ? { ...draft, pointsInput: typedPoints.trim().replace(/[,\s]/g, "") }
     : draft;
 }
 

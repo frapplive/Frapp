@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { ACT_COPY } from "@repo/validation";
-import { buildWhoDirectory } from "./task-who-picker";
 import type { AiSuggestion } from "./use-ai-suggestions";
 import {
   askCardEditedTask,
@@ -11,11 +10,13 @@ import {
   askCardResolutionLine,
   askCardResultLink,
   askCardShownAfter,
+  askEventInvitedLine,
   askEventInvitees,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
   askTaskCardEdits,
+  askTaskDueLine,
   type AskTaskCardInput,
 } from "./use-ask-proposal-card";
 
@@ -353,37 +354,34 @@ describe("askCardShownAfter and askCardEditedTask", () => {
 });
 
 describe("askEventInvitees", () => {
-  const directory = buildWhoDirectory({
-    members: [
-      { user_id: "u-me", display_name: "Paul Carlson", role_ids: ["cab"] },
-      { user_id: "u-sam", display_name: "Sam Lee", role_ids: ["cab"] },
-      { user_id: "u-alex", display_name: "Alex Kim", role_ids: ["new"] },
-    ],
-    roles: [
-      { id: "cab", name: "Cabinet", tier_id: null, display_order: 0 },
-      { id: "new", name: "New member", tier_id: null, display_order: 1 },
-    ],
-    tiers: [],
-    groups: [],
-    viewerUserId: "u-me",
-  });
+  // The members read, with their roles; an alumnus advises the Cabinet.
+  const members = [
+    { user_id: "u-me", role_ids: ["cab"] },
+    { user_id: "u-sam", role_ids: ["cab"] },
+    { user_id: "u-alex", role_ids: ["new"] },
+    { user_id: "u-old", role_ids: ["cab"], is_alumni: true },
+    { user_id: "u-gone", role_ids: [], is_alumni: true },
+  ];
+  const roleName = (id: string) =>
+    ({ cab: "Cabinet", new: "New member" })[id] ?? null;
 
-  it("names the role and the people it brings in", () => {
+  it("names the role and every person it brings in, an alumnus who holds it too", () => {
     const invitees = askEventInvitees(
       {
         ...event,
         attendance: { everyone: "not_invited", roles: { cab: "required" } },
       } as NewEvent,
-      directory,
+      members,
+      roleName,
     );
     expect(invitees).toEqual({
       roles: [{ id: "cab", name: "Cabinet" }],
-      people: ["u-me", "u-sam"],
+      people: ["u-me", "u-sam", "u-old"],
       allRequired: true,
     });
   });
 
-  it("brings in everyone but a role set apart, and a person named on their own", () => {
+  it("brings in everyone but a role set apart, and a person named on their own, never an alumnus by everyone alone", () => {
     const invitees = askEventInvitees(
       {
         ...event,
@@ -393,23 +391,40 @@ describe("askEventInvitees", () => {
           people: { "u-alex": "required" },
         },
       } as NewEvent,
-      directory,
+      members,
+      roleName,
     );
-    // The directory's order: the viewer first, then by name.
-    expect(invitees?.people).toEqual(["u-me", "u-alex", "u-sam"]);
+    expect(invitees?.people).toEqual(["u-me", "u-sam", "u-alex"]);
     expect(invitees?.allRequired).toBe(false);
   });
 
-  it("draws nothing for a card with no invite list, or on the calendar only", () => {
-    expect(askEventInvitees(event, directory)).toBeNull();
+  it("draws nothing for a card with no invite list, or on the calendar only, which says it in words", () => {
+    expect(askEventInvitees(event, members, roleName)).toBeNull();
     expect(
       askEventInvitees(
         {
           ...event,
           attendance: { everyone: "optional", roles: {}, calendarOnly: true },
         } as NewEvent,
-        directory,
+        members,
+        roleName,
       ),
     ).toBeNull();
+    expect(askEventInvitedLine(event)).toBe(ACT_COPY.everyone_required);
+    expect(
+      askEventInvitedLine({ ...event, attendance_line: "Cabinet required" }),
+    ).toBe("Cabinet required");
+  });
+});
+
+describe("askTaskDueLine", () => {
+  it("says the day, with the time when it has one", () => {
+    const at = new Date(2099, 11, 4, 21, 0).toISOString();
+    expect(askTaskDueLine({ due_date: "2099-12-04", due_at: at })).toMatch(
+      /, 9:00\sPM$/,
+    );
+    expect(
+      askTaskDueLine({ due_date: "2099-12-04", due_at: null }),
+    ).not.toMatch(/PM/);
   });
 });

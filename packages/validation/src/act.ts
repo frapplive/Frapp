@@ -15,6 +15,7 @@ import {
   type EventTiming,
 } from "./event-timing";
 import { proposedTaskRepeatLine } from "./repeat-draft";
+import { peopleCountLabel } from "./role-summary";
 import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
 import { TASK_FOLLOWER_COPY } from "./task-follower";
 
@@ -304,7 +305,7 @@ export function actInvitedCountLine(
   count: number,
   allRequired: boolean,
 ): string {
-  const people = count === 1 ? "1 person" : `${count} people`;
+  const people = peopleCountLabel(count);
   return allRequired ? `${people}, all required` : people;
 }
 

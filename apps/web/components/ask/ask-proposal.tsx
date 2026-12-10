@@ -32,6 +32,7 @@ import {
   askCardNoteLines,
   askCardResolutionLine,
   askCardResultLink,
+  askEventInvitedLine,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
@@ -718,10 +719,7 @@ function EventFacts({
               .join(" · ") || undefined
           }
         >
-          {event.attendance_line ??
-            (event.is_mandatory
-              ? ACT_COPY.everyone_required
-              : ACT_COPY.everyone_optional)}
+          {askEventInvitedLine(event)}
         </Fact>
         {pointsField ??
           (event.point_value === null ? null : (

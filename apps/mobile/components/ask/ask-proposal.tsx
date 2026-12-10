@@ -20,9 +20,11 @@ import {
   askCardNoteLines,
   askCardResolutionLine,
   askCardResultLink,
+  askEventInvitedLine,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
+  askTaskDueLine,
   memberFallbackLabel,
   useAskCards,
   useAskEventPick,
@@ -55,7 +57,6 @@ import {
   actPointsTotalLine,
   actWhenLine,
   actTaskFactLines,
-  meetingDueLabel,
   taskWhoOf,
   type AskAnswer,
 } from "@repo/validation";
@@ -322,7 +323,7 @@ function CardDetails({
         ) : null}
         {task.due_date ? (
           <Fact glyph="clock" styles={styles}>
-            {dueLine(task)}
+            {askTaskDueLine(task)}
           </Fact>
         ) : null}
         <TaskFacts
@@ -477,10 +478,7 @@ function EventFacts({
         }
         styles={styles}
       >
-        {event.attendance_line ??
-          (event.is_mandatory
-            ? ACT_COPY.everyone_required
-            : ACT_COPY.everyone_optional)}
+        {askEventInvitedLine(event)}
       </Fact>
       {pointsField ??
         (event.point_value === null ? null : (
@@ -851,16 +849,6 @@ function PointsInput({
 }
 
 /** A task's due day written out, with its time when it has one. */
-function dueLine(task: { due_date: string | null; due_at: string | null }) {
-  const day = meetingDueLabel(task.due_date);
-  if (!day || !task.due_at) return day;
-  const at = new Date(task.due_at);
-  if (Number.isNaN(at.getTime())) return day;
-  return `${day}, ${at.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  })}`;
-}
 
 function ActCard({
   suggestion,
@@ -1362,7 +1350,7 @@ function ActCard({
                 />
               </View>
               <Text style={styles.factText}>
-                {task.due_date ? dueLine(task) : ACT_COPY.pick_due}
+                {task.due_date ? askTaskDueLine(task) : ACT_COPY.pick_due}
               </Text>
             </View>
           </Pressable>

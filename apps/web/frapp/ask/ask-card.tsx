@@ -34,6 +34,7 @@ import {
   askCardNoteLines,
   askCardResolutionLine,
   askCardResultLink,
+  askEventInvitedLine,
   askEventInvitees,
   askEventPointsEdit,
   askPointsCardEdits,
@@ -42,10 +43,12 @@ import {
   ASK_TASK_DETAILS_MAX_LENGTH,
   useAskCards,
   useAskEventPick,
+  useAskCardKept,
   useAskProposalCard,
   useChapterRoster,
   useEventTypes,
   useMemberDisplayNames,
+  useMembers,
   useMyPermissions,
   useViewerUserId,
   type ActResponse,
@@ -53,6 +56,8 @@ import {
   type AskCardEdits,
   type AskCardEnd,
   type AskCardEnds,
+  type AskCardFieldProblem,
+  type AskCardFlag,
   type AskCardRoutes,
   type AskProposalResolution,
 } from "@repo/hooks";
@@ -153,6 +158,9 @@ const ROUTES: AskCardRoutes = {
 
 const CARD_CLASS =
   "fr:flex fr:flex-col fr:gap-3 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:px-control-inset fr:py-3";
+
+/** Before the members are read. */
+const NO_MEMBERS: never[] = [];
 
 /** A card under an answer with nothing to say beside it. */
 const NO_NOTES: ActResponse["notes"] = [];
@@ -361,6 +369,7 @@ export function AskCardFold({
       ? Clock
       : CircleX;
   const name = resolution.shown ? askCardHeadline(resolution.shown) : headline;
+  // A card that stopped waiting still says what it was about, quietly.
   return (
     <p
       data-testid="ask-card-fold"
@@ -376,7 +385,7 @@ export function AskCardFold({
       <span className={done ? "fr:text-text" : "fr:text-text-muted"}>
         {askCardResolutionLine(resolution)}
       </span>
-      {name && resolution.kind !== "gone" ? (
+      {name ? (
         link ? (
           <Link
             href={link.href}
@@ -395,7 +404,7 @@ export function AskCardFold({
           </span>
         )
       ) : null}
-      {link && !(name && resolution.kind !== "gone") ? (
+      {link && !name ? (
         <Link
           href={link.href}
           className="fr:font-semibold fr:text-accent-text fr:hover:underline"
@@ -456,11 +465,6 @@ function EventPick({
   );
 }
 
-type FieldProblem = {
-  field: "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
-  error: string;
-} | null;
-
 /** A waiting card: its facts, its Edit, its named action. */
 function LiveCard({
   suggestion,
@@ -472,12 +476,15 @@ function LiveCard({
   ends: AskCardEnds;
 }) {
   const card = useAskProposalCard(suggestion, ends);
-  const { nameFor } = useMemberDisplayNames();
-  const nameOf = (userId: string) => nameFor(userId) ?? ACT_COPY.former_member;
+  const { nameFor, typistLabelFor } = useMemberDisplayNames();
+  // A member with no name set, or before the roster is read, reads as the
+  // timeline names them; only one the read roster doesn't hold has left.
+  const nameOf = (userId: string) =>
+    nameFor(userId) ?? typistLabelFor(userId) ?? ACT_COPY.former_member;
   const noteLines = askCardNoteLines(notes, nameOf);
-  const [editing, setEditing] = useState(false);
-  const [fieldProblem, setFieldProblem] = useState<FieldProblem>(null);
-  const [flag, setFlag] = useState<"members" | "who" | "due" | null>(null);
+  const [editing, setEditing] = useAskCardKept(suggestion.id, "editing", false);
+  const [fieldProblem, setFieldProblem] = useState<AskCardFieldProblem>(null);
+  const [flag, setFlag] = useState<AskCardFlag | null>(null);
   const shared = {
     suggestion,
     card,
@@ -501,10 +508,10 @@ type CardState = {
   card: ReturnType<typeof useAskProposalCard>;
   editing: boolean;
   setEditing: (editing: boolean) => void;
-  fieldProblem: FieldProblem;
-  setFieldProblem: (problem: FieldProblem) => void;
-  flag: "members" | "who" | "due" | null;
-  setFlag: (flag: "members" | "who" | "due" | null) => void;
+  fieldProblem: AskCardFieldProblem;
+  setFieldProblem: (problem: AskCardFieldProblem) => void;
+  flag: AskCardFlag | null;
+  setFlag: (flag: AskCardFlag | null) => void;
   notes: string[];
   nameOf: (userId: string) => string;
 };
@@ -741,9 +748,21 @@ function PointsCard({
   const points = suggestion.points!;
   const me = useViewerUserId();
   const roster = useChapterRoster().data;
-  const [targets, setTargets] = useState<string[]>(points.target_user_ids);
-  const [amount, setAmount] = useState(String(points.amount));
-  const [reason, setReason] = useState(points.reason);
+  const [targets, setTargets] = useAskCardKept<string[]>(
+    suggestion.id,
+    "targets",
+    points.target_user_ids,
+  );
+  const [amount, setAmount] = useAskCardKept(
+    suggestion.id,
+    "amount",
+    String(points.amount),
+  );
+  const [reason, setReason] = useAskCardKept(
+    suggestion.id,
+    "reason",
+    points.reason,
+  );
   const shownAmount = askPointsShownAmount(points, editing, amount);
   const title =
     shownAmount < 0
@@ -891,15 +910,37 @@ function TaskCard({
   const suggestedDue = task.due_date
     ? dueEntryFromTask({ due_date: task.due_date, due_at: task.due_at })
     : "";
-  const [who, setWho] = useState<TaskWho | null>(suggestedWho);
-  const [due, setDue] = useState(suggestedDue);
-  const [taskName, setTaskName] = useState(task.title);
-  const [details, setDetails] = useState(task.description ?? "");
-  const [taskPoints, setTaskPoints] = useState(
+  const [who, setWho] = useAskCardKept<TaskWho | null>(
+    suggestion.id,
+    "who",
+    suggestedWho,
+  );
+  const [due, setDue] = useAskCardKept(suggestion.id, "due", suggestedDue);
+  const [taskName, setTaskName] = useAskCardKept(
+    suggestion.id,
+    "taskName",
+    task.title,
+  );
+  const [details, setDetails] = useAskCardKept(
+    suggestion.id,
+    "details",
+    task.description ?? "",
+  );
+  const [taskPoints, setTaskPoints] = useAskCardKept(
+    suggestion.id,
+    "taskPoints",
     task.point_reward ? String(task.point_reward) : "",
   );
-  const [proof, setProof] = useState<TaskProofKind>(task.proof_kind ?? "none");
-  const [from, setFrom] = useState<string | null>(task.followed_by ?? null);
+  const [proof, setProof] = useAskCardKept<TaskProofKind>(
+    suggestion.id,
+    "proof",
+    task.proof_kind ?? "none",
+  );
+  const [from, setFrom] = useAskCardKept<string | null>(
+    suggestion.id,
+    "from",
+    task.followed_by ?? null,
+  );
   // How a repeating card repeats (#6666), following the due day as it
   // stands, as the task form's Repeat does; with no due day it can't repeat.
   const dueDay = due ? (dueEntryFields(due).due_date ?? null) : null;
@@ -908,7 +949,11 @@ function TaskCard({
       ? taskRepeatRuleOnDay(task.recurrence_rule, dueDay)
       : null;
   const repeatLine = proposedTaskRepeatLine(repeatRule, dueDay);
-  const [repeats, setRepeats] = useState(repeatLine !== null);
+  const [repeats, setRepeats] = useAskCardKept(
+    suggestion.id,
+    "repeats",
+    repeatLine !== null,
+  );
   const repeatsShown = repeats && repeatLine !== null;
   // Up for grabs is from nobody, and so is a repeating task (the task route
   // refuses both).
@@ -1140,11 +1185,24 @@ function EventCard({
   const viewerId = useViewerUserId();
   const types = useEventTypes().data ?? [];
   const type = types.find((one) => one.id === event.event_type_id) ?? null;
-  const whoRead = useWhoDirectory({ enabled: !!event.attendance });
+  const listed = !!event.attendance;
+  const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
+  // The roles' names, from the same reads New task's Who picker makes.
+  const sets = useWhoDirectory({ enabled: listed }).directory.sets;
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const invitees = askEventInvitees(event, whoRead.directory);
+  const invitees = askEventInvitees(
+    event,
+    members.flatMap((member) =>
+      member.user_id ? [{ ...member, user_id: member.user_id }] : [],
+    ),
+    (roleId) => sets.get(roleId)?.name ?? null,
+  );
   // Points typed into the card's empty field (#5148), carried into Edit.
-  const [eventPoints, setEventPoints] = useState("");
+  const [eventPoints, setEventPoints] = useAskCardKept(
+    suggestion.id,
+    "eventPoints",
+    "",
+  );
   // The form, once Edit was pressed: grown in the card (R15Ask).
   const [formOpen, setFormOpen] = useState(false);
   const draftKey = `ask:${suggestion.id}`;
@@ -1185,7 +1243,12 @@ function EventCard({
           seed={seed}
           viewerId={viewerId}
           onClose={() => setFormOpen(false)}
-          onCreated={(eventId) => void card.recordMadeEvent(eventId)}
+          onCreated={(eventId) => {
+            // Folded back at once, so Create can't be pressed again while
+            // the proposal records the event.
+            setFormOpen(false);
+            void card.recordMadeEvent(eventId);
+          }}
         />
       </div>
     );
@@ -1262,12 +1325,7 @@ function EventCard({
               )}
             </>
           ) : (
-            <span>
-              {event.attendance_line ??
-                (event.is_mandatory
-                  ? ACT_COPY.everyone_required
-                  : ACT_COPY.everyone_optional)}
-            </span>
+            <span>{askEventInvitedLine(event)}</span>
           )}
           {actPointsFromLine(event.attendance_from) ? (
             <span className="fr:basis-full fr:text-meta fr:text-text-muted">

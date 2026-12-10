@@ -725,9 +725,9 @@ describe("eventFormDraftOfProposal (#7367)", () => {
 
   it("takes the points typed on the card when it had none of its own", () => {
     expect(
-      eventFormDraftOfProposal({ ...proposed, point_value: null }, " 3 ")
+      eventFormDraftOfProposal({ ...proposed, point_value: null }, " 1,000 ")
         .pointsInput,
-    ).toBe("3");
+    ).toBe("1000");
   });
 
   it("opens a dated card on its days, and a card with no invite list on everyone", () => {

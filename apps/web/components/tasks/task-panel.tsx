@@ -22,6 +22,7 @@ import {
   dueEntryFromTask,
   formatClockShort,
   parseBareDateLocalNoon,
+  dueEntryPassed,
 } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
@@ -79,7 +80,7 @@ import {
 } from "@/components/tasks/task-follower";
 import { cn, guardIntDraft, initials, parseGuardedInt } from "@/lib/utils";
 import type { BoardTask, GroupTileData } from "./board-task";
-import { DueDateField, dueEntryPassed } from "./due-date-field";
+import { DueDateField } from "./due-date-field";
 import { TaskSubtaskList } from "./task-subtasks";
 import { TaskRepeatLine } from "./task-repeat";
 import {

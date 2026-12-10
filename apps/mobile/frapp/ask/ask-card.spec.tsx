@@ -97,8 +97,16 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useEventTypes: () => ({
       data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
     }),
+    useMembers: () => ({
+      data: [
+        { user_id: ME, role_ids: ["cab"] },
+        { user_id: JORDAN, role_ids: ["cab"] },
+        { user_id: SAM, role_ids: [] },
+      ],
+    }),
     useMemberDisplayNames: () => ({
       nameFor: (id: string) => names[id] ?? null,
+      typistLabelFor: () => null,
       avatarFor: () => null,
       avatarTintFor: () => null,
     }),
@@ -146,11 +154,17 @@ vi.mock("../tasks/task-form-screen", async () => {
       seed,
       onCreate,
     }: {
-      seed: { title: string; assigneeIds: string[]; recurrenceRule?: string };
+      seed: {
+        title: string;
+        assigneeIds: string[];
+        recurrenceRule?: string;
+        pointReward?: number | null;
+        proofKind?: string | null;
+      };
       onCreate: (edits: object) => Promise<void>;
     }) => (
       <>
-        <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}`}</Text>
+        <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}, ${seed.pointReward ?? 0} points, proof ${seed.proofKind ?? "none"}`}</Text>
         <Text
           accessibilityLabel="Form create"
           onPress={() => void onCreate({ title: seed.title })}
@@ -162,6 +176,7 @@ vi.mock("../tasks/task-form-screen", async () => {
   };
 });
 
+import { forgetAskCard } from "@repo/hooks";
 import { screenText } from "@/test/screen-text";
 import { FrappUi } from "../ui/provider";
 import {
@@ -248,6 +263,8 @@ let tree: ReactTestRenderer | undefined;
 afterEach(() => {
   act(() => tree?.unmount());
   tree = undefined;
+  // What a card keeps lives past it, by its id; each test starts afresh.
+  forgetAskCard("s-1");
 });
 
 function draw(node: ReactNode) {
@@ -343,13 +360,18 @@ describe("a task card on the phone", () => {
     draw(
       <Turn
         proposal={proposed({
-          task: { ...TASK, recurrence_rule: "FREQ=WEEKLY;BYDAY=FR" } as Task,
+          task: {
+            ...TASK,
+            recurrence_rule: "FREQ=WEEKLY;BYDAY=FR",
+            point_reward: 10,
+            proof_kind: "photo",
+          } as Task,
         })}
       />,
     );
     await press(ACT_COPY.edit);
     expect(words()).toContain(
-      `Task form: Book the formal bus, ${JORDAN}, FREQ=WEEKLY;BYDAY=FR`,
+      `Task form: Book the formal bus, ${JORDAN}, FREQ=WEEKLY;BYDAY=FR, 10 points, proof photo`,
     );
     await press("Form create");
     expect(state.accept).toHaveBeenCalledWith({
@@ -383,6 +405,90 @@ describe("a points card on the phone", () => {
 });
 
 describe("how a card ends on the phone", () => {
+  it("folds a dismissed card to its struck line, from the ···", async () => {
+    draw(<Turn proposal={proposed({ task: TASK })} />);
+    await press("More for Book the formal bus");
+    const dismiss = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === ACT_COPY.dismiss,
+    )[0];
+    expect(dismiss).toBeDefined();
+    await act(async () => dismiss!.props.onPress?.());
+    expect(state.dismiss).toHaveBeenCalledWith("s-1");
+    expect(words()).toContain(ACT_COPY.cancelled);
+    const struck = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.children === "Book the formal bus",
+    );
+    expect(JSON.stringify(struck.map((node) => node.props.style))).toContain(
+      "line-through",
+    );
+  });
+
+  it("brings the card back when the opened form is cancelled", async () => {
+    draw(<Turn proposal={proposed({ new_event: EVENT })} />);
+    await press(ACT_COPY.edit);
+    await press("Form cancel");
+    expect(labelled(ACT_COPY.create_event)).not.toHaveLength(0);
+    expect(words()).not.toContain("Event form:");
+  });
+
+  it("asks which event, and says what it can do instead", async () => {
+    draw(
+      <Turn
+        proposal={
+          {
+            status: "needs_event",
+            notes: [],
+            available_actions: [],
+            event_choice: {
+              amount: 5,
+              reason: "Came",
+              events: [
+                {
+                  id: "e-9",
+                  name: "Chapter",
+                  start_time: "2099-12-01T01:00:00.000Z",
+                },
+              ],
+            },
+          } as unknown as ActResponse
+        }
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.pick_event);
+    act(() => tree!.unmount());
+    draw(
+      <Turn
+        proposal={
+          {
+            status: "no_action",
+            notes: [],
+            available_actions: ["create_task"],
+          } as unknown as ActResponse
+        }
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.no_action);
+    expect(words()).toContain(ACT_COPY.action_labels.create_task);
+  });
+
+  it("shows the notes beside a card (#6702)", () => {
+    draw(
+      <Turn
+        proposal={
+          {
+            ...proposed({ points: POINTS }),
+            notes: [{ type: "self_left_out" }],
+          } as unknown as ActResponse
+        }
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.self_left_out);
+  });
+
   it("says a card that stopped waiting is gone", async () => {
     state.accept.mockRejectedValue({ code: "ai.suggestion.decided" });
     draw(<Turn proposal={proposed({ task: TASK })} />);

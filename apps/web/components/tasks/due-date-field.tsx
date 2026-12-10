@@ -206,6 +206,3 @@ export function DueChip({
     </Popover>
   );
 }
-
-/** Moved to `@repo/formatting` so the new tree reads it too (#7367). */
-export { dueEntryPassed } from "@repo/formatting";

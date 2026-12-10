@@ -1,7 +1,7 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   ActResponse,
   AiSuggestion,
@@ -96,8 +96,16 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useEventTypes: () => ({
       data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
     }),
+    useMembers: () => ({
+      data: [
+        { user_id: ME, role_ids: ["cab"] },
+        { user_id: JORDAN, role_ids: ["cab"] },
+        { user_id: SAM, role_ids: [] },
+      ],
+    }),
     useMemberDisplayNames: () => ({
       nameFor: (id: string) => names[id] ?? null,
+      typistLabelFor: () => null,
       avatarFor: () => null,
       avatarTintFor: () => null,
     }),
@@ -132,7 +140,11 @@ vi.mock("./report-answer-dialog", () => ({
   ),
 }));
 
+import { forgetAskCard } from "@repo/hooks";
 import { AskAnswerCards, AskProposalCard } from "./ask-card";
+
+// What a card keeps lives past it, by its id; each test starts afresh.
+afterEach(() => forgetAskCard("s-1"));
 
 type Event = NonNullable<AiSuggestion["new_event"]>;
 type Task = NonNullable<AiSuggestion["task"]>;
@@ -439,13 +451,53 @@ describe("how a card ends", () => {
     );
   });
 
-  it("says a card that stopped waiting is gone", async () => {
+  it("says a card that stopped waiting is gone, and still what it was about", async () => {
     state.accept.mockRejectedValue({ code: "ai.suggestion.expired" });
     render(<Turn proposal={proposed({ task: TASK })} />);
     await userEvent.click(named(ACT_COPY.create_task));
+    const fold = screen.getByTestId("ask-card-fold");
+    expect(fold).toHaveTextContent(ACT_COPY.gone);
+    expect(fold).toHaveTextContent("Book the formal bus");
+  });
+
+  it("while deciding, dims only the named action, hides the ···, and takes no second press", async () => {
+    let finish: (value: unknown) => void = () => undefined;
+    state.accept.mockReturnValue(new Promise((done) => (finish = done)));
+    render(<Turn proposal={proposed({ task: TASK })} />);
+    await userEvent.click(named(ACT_COPY.create_task));
+    expect(named(ACT_COPY.create_task)).toHaveAttribute("aria-busy", "true");
+    expect(named(ACT_COPY.edit)).toBeDisabled();
+    expect(
+      screen.queryByRole("button", { name: /More for Book the formal bus/ }),
+    ).toBeNull();
+    await userEvent.click(named(ACT_COPY.create_task));
+    expect(state.accept).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ result: null }));
     expect(screen.getByTestId("ask-card-fold")).toHaveTextContent(
-      ACT_COPY.gone,
+      ACT_COPY.done_task,
     );
+  });
+
+  it("shows the notes beside a card: a name read as someone, and the asker left off (#6702)", () => {
+    render(
+      <Turn
+        proposal={
+          {
+            ...proposed({ points: POINTS }),
+            notes: [
+              { type: "matched_name", name: "Jord", user_ids: [JORDAN] },
+              { type: "self_left_out" },
+            ],
+          } as unknown as ActResponse
+        }
+      />,
+    );
+    expect(
+      screen.getByText(
+        '"Jord" was read as Jordan Ellis. Check that is who you meant.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.getByText(ACT_COPY.self_left_out)).toBeInTheDocument();
   });
 
   it("keeps the card with the refusal in its words", async () => {

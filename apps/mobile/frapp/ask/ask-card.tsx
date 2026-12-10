@@ -12,16 +12,20 @@ import {
   askCardNoteLines,
   askCardResolutionLine,
   askCardResultLink,
+  askEventInvitedLine,
   askEventInvitees,
   askEventPointsEdit,
   askPointsCardEdits,
   askPointsShownAmount,
+  askTaskDueLine,
+  useAskCardKept,
   useAskCards,
   useAskEventPick,
   useAskProposalCard,
   useChapterRoster,
   useEventTypes,
   useMemberDisplayNames,
+  useMembers,
   useMyPermissions,
   useViewerUserId,
   type ActResponse,
@@ -29,6 +33,7 @@ import {
   type AskCardEdits,
   type AskCardEnd,
   type AskCardEnds,
+  type AskCardFieldProblem,
   type AskCardRoutes,
   type AskProposalResolution,
 } from "@repo/hooks";
@@ -52,7 +57,6 @@ import {
   actWhenLine,
   actWhenParts,
   can,
-  meetingDueLabel,
   moreLabel,
   taskWhoOf,
   type AskAnswer,
@@ -94,9 +98,10 @@ import { ReportSuggestionSheet } from "../events/report-suggestion-sheet";
 
 /** Where a finished change opens on the phone. */
 const ROUTES: AskCardRoutes = {
-  // The phone has no chapter ledger: points open the standings.
-  ledger: `${PLACE_PATHS.directory}?sort=points`,
-  standings: `${PLACE_PATHS.directory}?sort=points`,
+  // The new app on the phone has no ledger and no standings place yet
+  // (`source-path.ts` says the same for Ask's sources): points link nowhere.
+  ledger: null,
+  standings: null,
   activity: CALENDAR_TASKS_PATH,
   activityLabel: ACT_COPY.open_events,
   events: PLACE_PATHS.calendar,
@@ -118,6 +123,9 @@ const FormsContext = createContext<AskCardForms | null>(null);
 export const AskCardFormsProvider = FormsContext.Provider;
 
 const NO_NOTES: ActResponse["notes"] = [];
+
+/** Before the members are read. */
+const NO_MEMBERS: never[] = [];
 
 /**
  * A turn's own card: the proposal, the choice of event a points request
@@ -321,7 +329,8 @@ export function AskCardFold({
       ? "waiting"
       : "close";
   const name = resolution.shown ? askCardHeadline(resolution.shown) : headline;
-  const named = name && resolution.kind !== "gone" ? name : null;
+  // A card that stopped waiting still says what it was about, quietly.
+  const named = name;
   return (
     <View testID="ask-card-fold" style={styles.fold}>
       <Symbol
@@ -365,11 +374,6 @@ export function AskCardFold({
   );
 }
 
-type FieldProblem = {
-  field: "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
-  error: string;
-} | null;
-
 function LiveCard({
   suggestion,
   notes,
@@ -382,8 +386,11 @@ function LiveCard({
   inChannel: boolean;
 }) {
   const card = useAskProposalCard(suggestion, ends);
-  const { nameFor } = useMemberDisplayNames();
-  const nameOf = (userId: string) => nameFor(userId) ?? ACT_COPY.former_member;
+  const { nameFor, typistLabelFor } = useMemberDisplayNames();
+  // As web's: unnamed, or before the roster is read, as the timeline names
+  // them; only one the read roster doesn't hold has left.
+  const nameOf = (userId: string) =>
+    nameFor(userId) ?? typistLabelFor(userId) ?? ACT_COPY.former_member;
   const shared = {
     suggestion,
     card,
@@ -568,11 +575,24 @@ function PointsCard({ suggestion, card, notes, nameOf, inChannel }: CardState) {
   const points = suggestion.points!;
   const me = useViewerUserId();
   const roster = useChapterRoster().data;
-  const [targets, setTargets] = useState<string[]>(points.target_user_ids);
-  const [editing, setEditing] = useState(false);
-  const [amount, setAmount] = useState(String(points.amount));
-  const [reason, setReason] = useState(points.reason);
-  const [problem, setProblem] = useState<FieldProblem>(null);
+  // Kept past the card, as on web, so a member taken off stays off.
+  const [targets, setTargets] = useAskCardKept<string[]>(
+    suggestion.id,
+    "targets",
+    points.target_user_ids,
+  );
+  const [editing, setEditing] = useAskCardKept(suggestion.id, "editing", false);
+  const [amount, setAmount] = useAskCardKept(
+    suggestion.id,
+    "amount",
+    String(points.amount),
+  );
+  const [reason, setReason] = useAskCardKept(
+    suggestion.id,
+    "reason",
+    points.reason,
+  );
+  const [problem, setProblem] = useState<AskCardFieldProblem>(null);
   const [flagged, setFlagged] = useState(false);
   const shownAmount = askPointsShownAmount(points, editing, amount);
   const title =
@@ -806,7 +826,7 @@ function TaskCard({ suggestion, card, notes, inChannel }: CardState) {
         </FactRow>
         <FactRow symbol="calendar" label={ACT_COPY.field_due}>
           <FactWords>
-            {task.due_date ? meetingDueLabel(task.due_date) : ACT_COPY.pick_due}
+            {task.due_date ? askTaskDueLine(task) : ACT_COPY.pick_due}
           </FactWords>
         </FactRow>
       </View>
@@ -846,10 +866,23 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
   const forms = useContext(FormsContext);
   const types = useEventTypes().data ?? [];
   const type = types.find((one) => one.id === event.event_type_id) ?? null;
-  const whoRead = useWhoDirectory({ enabled: !!event.attendance });
+  const listed = !!event.attendance;
+  const members = useMembers({ enabled: listed }).data ?? NO_MEMBERS;
+  // The roles' names, from the same reads New task's Who picker makes.
+  const sets = useWhoDirectory({ enabled: listed }).directory.sets;
   const { avatarFor, avatarTintFor, nameFor } = useMemberDisplayNames();
-  const invitees = askEventInvitees(event, whoRead.directory);
-  const [eventPoints, setEventPoints] = useState("");
+  const invitees = askEventInvitees(
+    event,
+    members.flatMap((member) =>
+      member.user_id ? [{ ...member, user_id: member.user_id }] : [],
+    ),
+    (roleId) => sets.get(roleId)?.name ?? null,
+  );
+  const [eventPoints, setEventPoints] = useAskCardKept(
+    suggestion.id,
+    "eventPoints",
+    "",
+  );
   const [problem, setProblem] = useState<string | null>(null);
   const when = actWhenParts(event.start_time, event.end_time, undefined, event);
   const noTime = event.timing === "time_tbd";
@@ -959,12 +992,7 @@ function EventCard({ suggestion, card, notes, inChannel }: CardState) {
               )}
             </>
           ) : (
-            <FactWords>
-              {event.attendance_line ??
-                (event.is_mandatory
-                  ? ACT_COPY.everyone_required
-                  : ACT_COPY.everyone_optional)}
-            </FactWords>
+            <FactWords>{askEventInvitedLine(event)}</FactWords>
           )}
           {actPointsFromLine(event.attendance_from) ? (
             <Text style={styles.meta}>

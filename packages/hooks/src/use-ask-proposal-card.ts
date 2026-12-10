@@ -10,9 +10,13 @@ import {
   actNoteLine,
   actPointsDoneLine,
   actPointsEdits,
+  attendanceToWire,
+  eventInvitees,
+  meetingDueLabel,
   sameTaskWho,
   taskWhoSuggestionFields,
   TASK_TITLE_MAX_LENGTH,
+  type EventInviteCandidate,
   type TaskProofKind,
   type TaskWho,
 } from "@repo/validation";
@@ -26,7 +30,6 @@ import {
   type PointsSuggestionEdits,
   type TaskSuggestionEdits,
 } from "./use-ai-suggestions";
-import type { WhoDirectory } from "./task-who-picker";
 import type { AskProposalResolution } from "./use-ask";
 
 /**
@@ -78,10 +81,10 @@ export function askCardResolutionLine(
 
 /** Where each kind of change can be opened, by the screen's own routes. */
 export interface AskCardRoutes {
-  /** The chapter's points ledger, for a role that reads it. */
-  ledger: string;
-  /** Directory's standings, which everyone can read. */
-  standings: string;
+  /** The chapter's points ledger, for a role that reads it; null for none. */
+  ledger: string | null;
+  /** Directory's standings, which everyone can read; null for none. */
+  standings: string | null;
   /** Activity, where tasks live since #5948. */
   activity: string;
   /** What the link to `activity` says, where it isn't Activity. */
@@ -105,9 +108,12 @@ export function askCardResultLink(
   if (resolution.kind !== "done") return null;
   switch (resolution.page) {
     case "points":
-      return canSeeLedger
-        ? { href: routes.ledger, label: ACT_COPY.open_ledger }
-        : { href: routes.standings, label: ACT_COPY.open_standings };
+      if (canSeeLedger && routes.ledger) {
+        return { href: routes.ledger, label: ACT_COPY.open_ledger };
+      }
+      return routes.standings
+        ? { href: routes.standings, label: ACT_COPY.open_standings }
+        : null;
     case "events":
       return resolution.id
         ? { href: routes.event(resolution.id), label: ACT_COPY.open_event }
@@ -161,7 +167,13 @@ export type AskCardField =
 export type AskCardRead<T> =
   | { ok: true; edits: T | undefined }
   | { ok: false; field: AskCardField; error: string }
-  | { ok: false; flag: "members" | "who" | "due" };
+  | { ok: false; flag: AskCardFlag };
+
+/** Something missing that a card says in its own place. */
+export type AskCardFlag = "members" | "who" | "due";
+
+/** A card field's problem, as the card shows it under the field. */
+export type AskCardFieldProblem = { field: AskCardField; error: string } | null;
 
 /**
  * A points card's edits (#5117): the amount and reason typed under Edit,
@@ -396,14 +408,32 @@ export interface AskCardEnds {
  */
 export function useAskProposalCard(
   suggestion: AiSuggestion,
-  ends: AskCardEnds,
+  given: AskCardEnds,
 ) {
+  // A card that ended is drawn as its fold from then on: what was kept for
+  // it while it waited goes.
+  const ends: AskCardEnds = {
+    onDone: (line, page, made) => {
+      forgetAskCard(suggestion.id);
+      given.onDone(line, page, made);
+    },
+    onCancelled: (shown) => {
+      forgetAskCard(suggestion.id);
+      given.onCancelled(shown);
+    },
+    onGone: (shown) => {
+      forgetAskCard(suggestion.id);
+      given.onGone(shown);
+    },
+  };
   const accept = useAcceptAiSuggestion();
   const dismiss = useDismissAiSuggestion();
   const [problem, setProblem] = useState<string | null>(null);
   // Held from the press to the card's end, past the mutation itself, so a
   // second press can't land while the card is ending.
   const [deciding, setDeciding] = useState(false);
+  // Confirm itself is on its way, as against Dismiss or a form's record.
+  const [confirming, setConfirming] = useState(false);
   const busy = deciding || accept.isPending || dismiss.isPending;
 
   async function confirm(
@@ -412,6 +442,7 @@ export function useAskProposalCard(
   ): Promise<void> {
     setProblem(null);
     setDeciding(true);
+    setConfirming(true);
     try {
       const decision = await accept.mutateAsync({
         id: suggestion.id,
@@ -446,6 +477,7 @@ export function useAskProposalCard(
       else setProblem(askCardRefusal(error));
     } finally {
       setDeciding(false);
+      setConfirming(false);
     }
   }
 
@@ -505,7 +537,7 @@ export function useAskProposalCard(
   return {
     busy,
     /** Confirm is on its way: only the named action dims (P4). */
-    accepting: accept.isPending,
+    accepting: confirming || accept.isPending,
     problem,
     setProblem,
     confirm,
@@ -550,7 +582,7 @@ export function useAskEventPick(
 export interface AskEventInvitees {
   /** The roles and tiers it names, in the chapter's names. */
   roles: { id: string; name: string }[];
-  /** Everyone it brings in, by user id, in the directory's order. */
+  /** Everyone it brings in, by user id, in the members' order. */
   people: string[];
   /** Everyone invited must come. */
   allRequired: boolean;
@@ -558,13 +590,16 @@ export interface AskEventInvitees {
 
 /**
  * The roles an event card names and the people each brings in (#6626,
- * #6359), read against the chapter's directory. Null for a card with no
- * invite list (one made before #5853) or one on the calendar only, which
- * the card says in words instead.
+ * #6359), by the event page's own rule (`eventInvitees`), so the card's
+ * count and the made event's Who's coming never disagree (an alumnus is
+ * held only when a role of theirs is named). Null for a card with no invite
+ * list (one made before #5853) or one on the calendar only, which the card
+ * says in words instead ({@link askEventInvitedLine}).
  */
 export function askEventInvitees(
   event: NonNullable<AiSuggestion["new_event"]>,
-  directory: WhoDirectory,
+  members: readonly EventInviteCandidate[],
+  roleName: (roleId: string) => string | null,
 ): AskEventInvitees | null {
   const attendance = event.attendance;
   if (!attendance || attendance.calendarOnly) return null;
@@ -572,30 +607,9 @@ export function askEventInvitees(
   const roles = Object.entries(attendance.roles)
     .filter(([, status]) => invited(status))
     .flatMap(([id]) => {
-      const set = directory.sets.get(id);
-      return set ? [{ id, name: set.name }] : [];
+      const name = roleName(id);
+      return name ? [{ id, name }] : [];
     });
-  const ids = new Set<string>();
-  if (invited(attendance.everyone)) {
-    for (const id of directory.activeIds) ids.add(id);
-  }
-  // A role set apart as not invited takes its members back out of
-  // everyone, an invited role brings its members in, and one named
-  // person's own answer beats both.
-  const roleEntries = Object.entries(attendance.roles);
-  for (const [roleId, status] of roleEntries) {
-    if (invited(status)) continue;
-    for (const id of directory.sets.get(roleId)?.memberIds ?? [])
-      ids.delete(id);
-  }
-  for (const [roleId, status] of roleEntries) {
-    if (!invited(status)) continue;
-    for (const id of directory.sets.get(roleId)?.memberIds ?? []) ids.add(id);
-  }
-  for (const [userId, status] of Object.entries(attendance.people ?? {})) {
-    if (invited(status)) ids.add(userId);
-    else ids.delete(userId);
-  }
   const statuses = [
     ...(invited(attendance.everyone) ? [attendance.everyone] : []),
     ...Object.values(attendance.roles).filter(invited),
@@ -603,8 +617,82 @@ export function askEventInvitees(
   ];
   return {
     roles,
-    people: directory.activeIds.filter((id) => ids.has(id)),
+    people: eventInvitees(attendanceToWire(attendance), members).map(
+      (member) => member.user_id,
+    ),
     allRequired:
       statuses.length > 0 && statuses.every((status) => status === "required"),
   };
+}
+
+/**
+ * Who an event card invites, in words: the card's own line, or for a card
+ * made before invite lists (#5853), everyone, required or not.
+ */
+export function askEventInvitedLine(
+  event: NonNullable<AiSuggestion["new_event"]>,
+): string {
+  return (
+    event.attendance_line ??
+    (event.is_mandatory
+      ? ACT_COPY.everyone_required
+      : ACT_COPY.everyone_optional)
+  );
+}
+
+/**
+ * A task card's due, with its time when it has one: "Friday, 9:00 PM".
+ */
+export function askTaskDueLine(task: {
+  due_date?: string | null;
+  due_at?: string | null;
+}): string {
+  const day = meetingDueLabel(task.due_date ?? null);
+  if (!day || !task.due_at) return day;
+  const at = new Date(task.due_at);
+  if (Number.isNaN(at.getTime())) return day;
+  return `${day}, ${at.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+  })}`;
+}
+
+/**
+ * What an officer changed on a waiting card, kept past the card itself
+ * (#7367): the conversation outlives its page, so a card drawn again (a
+ * source followed and come back from) must not put back a member who was
+ * taken off, or Confirm would give them the points. Kept by the suggestion's
+ * id for the life of the app, as the legacy cards' stores did.
+ */
+const KEPT_CARD_STATE = new Map<string, unknown>();
+
+/** Forgets what was kept for a card: it ended, so nothing will draw it again. */
+export function forgetAskCard(suggestionId: string): void {
+  for (const key of KEPT_CARD_STATE.keys()) {
+    if (key.startsWith(`${suggestionId}:`)) KEPT_CARD_STATE.delete(key);
+  }
+}
+
+/** `useState` for one of a waiting card's fields, kept by its id. */
+export function useAskCardKept<T>(
+  suggestionId: string,
+  field: string,
+  initial: T | (() => T),
+): [T, (next: T | ((was: T) => T)) => void] {
+  const key = `${suggestionId}:${field}`;
+  const [value, setValue] = useState<T>(() =>
+    KEPT_CARD_STATE.has(key)
+      ? (KEPT_CARD_STATE.get(key) as T)
+      : typeof initial === "function"
+        ? (initial as () => T)()
+        : initial,
+  );
+  const set = (next: T | ((was: T) => T)) =>
+    setValue((was) => {
+      const now =
+        typeof next === "function" ? (next as (was: T) => T)(was) : next;
+      KEPT_CARD_STATE.set(key, now);
+      return now;
+    });
+  return [value, set];
 }

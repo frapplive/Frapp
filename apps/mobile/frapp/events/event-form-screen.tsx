@@ -242,7 +242,9 @@ export function NewEventScreen({
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}
-      changed={kept.changed}
+      // From a card, Cancel keeps what was typed for its next Edit, so
+      // there is nothing to warn about losing.
+      changed={seed ? false : kept.changed}
     />
   );
 }
