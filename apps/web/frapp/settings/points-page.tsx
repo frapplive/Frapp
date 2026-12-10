@@ -10,7 +10,6 @@ import {
   POINTS_HOURS_WORDS as WORDS,
   RULE_BOUNDS,
   TAB_GOAL,
-  acceptsDigits,
   goalOfView,
   goalView,
   ruleProblem,
@@ -49,7 +48,7 @@ import {
   StudyZonesView,
 } from "./points-tools";
 import { RowValue } from "./notifications-page";
-import { SavedField } from "./saved-field";
+import { SavedNumberRow } from "./saved-field";
 
 /**
  * Settings › Chapter › Points and hours (3F9, #7451; R12Chapter): three
@@ -186,8 +185,8 @@ function RulesState({
   );
 }
 
-/** One number rule: its field, and the line saying what it does. */
-function RuleField({
+/** A rule's number, as a row that saves on its own (#7573). */
+function RuleRow({
   label,
   line,
   value,
@@ -197,7 +196,7 @@ function RuleField({
   onSave,
 }: {
   label: string;
-  line: string;
+  line?: string;
   value: number;
   min: number;
   max: number;
@@ -205,20 +204,17 @@ function RuleField({
   onSave: (value: number) => Promise<true | string>;
 }) {
   return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <SavedField
-        label={label}
-        value={String(value)}
-        inputMode="numeric"
-        accept={acceptsDigits}
-        required
-        className="fr:w-field-area"
-        disabled={disabled}
-        check={(next) => ruleProblem(next, min, max)}
-        onSave={(next) => onSave(Number(next))}
-      />
-      <Line>{line}</Line>
-    </div>
+    <SavedNumberRow
+      title={label}
+      meta={line}
+      value={String(value)}
+      min={min}
+      max={max}
+      required
+      disabled={disabled}
+      check={(next) => ruleProblem(next, min, max)}
+      onSave={(next) => onSave(Number(next))}
+    />
   );
 }
 
@@ -230,23 +226,25 @@ function PointsRulesGroup() {
   if (!rules.query.data) return <RulesState rules={rules} rows={2} />;
   const locked = !rules.access.manages || isOffline;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
-      <RuleField
-        label={WORDS.adjustmentsLabel}
-        line={WORDS.adjustmentsHint}
-        value={rules.rules.adjustments}
-        {...RULE_BOUNDS.adjustments}
-        disabled={locked}
-        onSave={(value) => rules.saveLimit("adjustments", value)}
-      />
-      <RuleField
-        label={WORDS.flagLabel(rules.term)}
-        line={WORDS.flagHint}
-        value={rules.rules.flag}
-        {...RULE_BOUNDS.flag}
-        disabled={locked}
-        onSave={(value) => rules.saveLimit("flag", value)}
-      />
+    <div className="fr:flex fr:flex-col fr:gap-2">
+      <Group>
+        <RuleRow
+          label={WORDS.adjustmentsLabel}
+          line={WORDS.adjustmentsHint}
+          value={rules.rules.adjustments}
+          {...RULE_BOUNDS.adjustments}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("adjustments", value)}
+        />
+        <RuleRow
+          label={WORDS.flagLabel(rules.term)}
+          line={WORDS.flagHint}
+          value={rules.rules.flag}
+          {...RULE_BOUNDS.flag}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("flag", value)}
+        />
+      </Group>
       <Line>
         {rulesFootnote(rules.access.manages, WORDS.pointsLead(rules.term))}
       </Line>
@@ -263,17 +261,16 @@ function ServiceRulesGroup() {
   const locked = !rules.access.manages || isOffline;
   const proof = rules.rules.proof;
   return (
-    <div className="fr:flex fr:flex-col fr:gap-4">
-      <RuleField
-        label={WORDS.rateLabel(rules.term)}
-        line={WORDS.rateLine(rules.rules.rate, rules.term)}
-        value={rules.rules.rate}
-        {...RULE_BOUNDS.rate}
-        disabled={locked}
-        onSave={(value) => rules.saveRate(value)}
-      />
-      {proof === null ? null : (
-        <Group>
+    <div className="fr:flex fr:flex-col fr:gap-2">
+      <Group>
+        <RuleRow
+          label={WORDS.rateLabel(rules.term)}
+          value={rules.rules.rate}
+          {...RULE_BOUNDS.rate}
+          disabled={locked}
+          onSave={(value) => rules.saveRate(value)}
+        />
+        {proof === null ? null : (
           <Row
             title={WORDS.proofLabel}
             meta={WORDS.proofHint}
@@ -291,8 +288,11 @@ function ServiceRulesGroup() {
               />
             }
           />
-        </Group>
-      )}
+        )}
+      </Group>
+      {/* The rate's worked example is two sentences: under the group, not
+          cut short in a row's one line. */}
+      <Line>{WORDS.rateLine(rules.rules.rate, rules.term)}</Line>
       <Line>{rulesFootnote(rules.access.manages)}</Line>
     </div>
   );

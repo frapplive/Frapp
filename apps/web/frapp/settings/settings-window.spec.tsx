@@ -129,7 +129,12 @@ describe("the Settings window", () => {
       "Frapp Intelligence",
       "Account",
     ]);
-    expect(list().getByText("Elias Brandt")).toBeInTheDocument();
+    expect(
+      list().getByRole("heading", {
+        level: 2,
+        name: "Your settings Elias Brandt",
+      }),
+    ).toBeInTheDocument();
     expect(list().queryByText("Chapter")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 1, name: "Notifications" }),
@@ -208,20 +213,36 @@ describe("the Settings window", () => {
     state.permissions = CHAIR;
     render(<SettingsWindow area="chapter" />);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Chat" }),
+      screen.getByRole("heading", { level: 1, name: "Chapter chat" }),
     ).toBeInTheDocument();
-    expect(list().getByText("Northfield")).toBeInTheDocument();
+    expect(
+      list().getByRole("heading", {
+        level: 2,
+        name: "Chapter settings Northfield",
+      }),
+    ).toBeInTheDocument();
     // Chat is built in the new look (3F7, #7449): its own spec draws it.
     expect(screen.getByText("chapter chat page")).toBeInTheDocument();
   });
 
-  it("gives an exec all twenty, with breaks between the Chapter clusters (R12You)", () => {
+  // #7573: the clusters are named, not split by bare rules, and no two
+  // rows share a name.
+  it("gives an exec all twenty, under named Chapter clusters (R12You)", () => {
     state.permissions = ["*"];
     const { container } = render(
       <SettingsWindow area="chapter" slug="points" />,
     );
-    expect(list().getAllByRole("button")).toHaveLength(20);
-    expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(3);
+    const rows = list()
+      .getAllByRole("button")
+      .map((row) => row.textContent);
+    expect(rows).toHaveLength(20);
+    expect(new Set(rows).size).toBe(20);
+    expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(0);
+    expect(
+      list()
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["General", "People", "Features", "Records"]);
     expect(
       screen.getByRole("heading", { level: 1, name: "Points and hours" }),
     ).toBeInTheDocument();
@@ -266,13 +287,31 @@ describe("the Settings window", () => {
     );
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toMatch(/^\d+ results$/);
-    expect(screen.getByRole("heading", { name: "User" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Chapter" }),
+      screen.getByRole("heading", { name: "Your settings" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Chapter settings" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByText("Points and hours · Points").length,
     ).toBeGreaterThan(0);
+  });
+
+  // #7573: the search stays put while the list scrolls under it.
+  it("keeps search outside the list's scroller", () => {
+    state.permissions = ["*"];
+    const { container } = render(<SettingsWindow area="personal" />);
+    const scroller = container.ownerDocument.querySelector(
+      "[data-settings-list-scroll]",
+    );
+    expect(scroller).not.toBeNull();
+    expect(
+      scroller!.contains(screen.getByPlaceholderText("Search settings")),
+    ).toBe(false);
+    expect(
+      scroller!.contains(list().getByRole("button", { name: "Account" })),
+    ).toBe(true);
   });
 
   it("says when nothing matches", async () => {

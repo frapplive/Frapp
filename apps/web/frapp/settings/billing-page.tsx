@@ -19,7 +19,13 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine, SkeletonRow } from "../ui/states";
+import {
+  EmptyLine,
+  ErrorCard,
+  Skeleton,
+  SkeletonLine,
+  SkeletonRow,
+} from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { BillingInvoices } from "./billing-invoices";
@@ -182,7 +188,11 @@ function PlanRow({ plan }: { plan: Plan }) {
             }
             title={<span id="plan-panel-heading">{plan.name}</span>}
             meta={[label, plan.meta].filter(Boolean).join(" · ")}
-            trailing={plan.action ? <PlanActionSlot plan={plan} action={plan.action} /> : null}
+            trailing={
+              plan.action ? (
+                <PlanActionSlot plan={plan} action={plan.action} />
+              ) : null
+            }
           />
         </Group>
       </section>
@@ -252,10 +262,7 @@ function CancelOrClose({ cancel }: { cancel: Plan["cancel"] }) {
       </>
     );
   return (
-    <section
-      id="plan-cancel-or-close"
-      className="fr:flex fr:flex-col fr:gap-2"
-    >
+    <section id="plan-cancel-or-close" className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={WORDS.cancelTitle} />
       {cancel.kind === "loading" ? (
         <SkeletonLine width="long" size="meta" />

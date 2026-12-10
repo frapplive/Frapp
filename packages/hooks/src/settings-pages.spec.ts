@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_PAGES,
   chapterSettingsPages,
   searchSettingsPages,
@@ -262,5 +263,21 @@ describe("settings only the new Settings has (#6531)", () => {
         (entry) => entry.id,
       ),
     ).toContain("vocab-points");
+  });
+});
+
+// #7573: Paul couldn't tell "Chat" under User from "Chat" under Chapter, nor
+// the two Frapp Intelligence rows, and the Chapter group's clusters were
+// split by bare rules.
+describe("the list's names", () => {
+  it("gives no two pages the same title", () => {
+    const titles = SETTINGS_PAGES.map((page) => page.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("names every Chapter cluster", () => {
+    for (const page of chapterSettingsPages(SETTINGS_PAGES)) {
+      expect(SETTINGS_CLUSTER_NAMES[page.cluster], page.id).toBeTruthy();
+    }
   });
 });

@@ -38,6 +38,7 @@ import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
@@ -602,25 +603,16 @@ function ZoneForm({
               key={rule.key}
               title={rule.label}
               trailing={
-                <span className="fr:flex fr:items-center fr:gap-2">
-                  <TextField
-                    size="base"
-                    inputMode="numeric"
-                    aria-label={rule.label}
-                    className="fr:w-16 fr:text-right fr:tabular-nums"
-                    value={form.draft.rules[rule.key]}
-                    onChange={(event) =>
-                      form.setRule(rule.key, event.target.value)
-                    }
-                  />
-                  <span className="fr:w-14 fr:text-label fr:text-text-muted">
-                    {studyZoneUnit(
-                      rule.unit,
-                      form.draft.rules[rule.key],
-                      form.words,
-                    )}
-                  </span>
-                </span>
+                <NumberField
+                  label={rule.label}
+                  value={form.draft.rules[rule.key]}
+                  onChange={(next) => form.setRule(rule.key, next)}
+                  unit={studyZoneUnit(
+                    rule.unit,
+                    form.draft.rules[rule.key],
+                    form.words,
+                  )}
+                />
               }
             />
           ))}

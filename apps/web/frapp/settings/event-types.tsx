@@ -14,6 +14,7 @@ import { Button } from "../ui/button";
 import { EventDot, eventColorOf } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Group, Row } from "../ui/row";
 import { Choice } from "../ui/segments";
 import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
@@ -219,11 +220,9 @@ function EventTypeForm({
         />
       </Field>
       <Field label={WORDS.points}>
-        <TextField
-          size="base"
-          inputMode="numeric"
+        <NumberField
           value={form.draft.points}
-          onChange={(event) => form.set({ points: event.target.value })}
+          onChange={(points) => form.set({ points })}
         />
       </Field>
       <div className="fr:flex fr:flex-col fr:gap-1.5">

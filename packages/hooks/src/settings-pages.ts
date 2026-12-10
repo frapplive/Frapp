@@ -35,8 +35,9 @@ export type SettingsPage = {
   slug: string;
   title: string;
   /**
-   * Its cluster in the Chapter group: a thin break sits between clusters
-   * (R12You), so the fourteen Chapter rows read as four short lists with no more labels.
+   * Its cluster in the Chapter group, named by `SETTINGS_CLUSTER_NAMES`: the
+   * fourteen Chapter rows read as four short named lists. Until #7573 a bare
+   * rule sat between them (R12You), which Paul found hard to scan.
    */
   cluster: number;
   tabs?: readonly { id: SettingsTabId; title: string }[];
@@ -124,7 +125,9 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     id: "chapter-chat",
     area: "chapter",
     slug: "chat",
-    title: "Chat",
+    // Named for whose it is beside your own Chat (#7573: Paul couldn't
+    // tell the two apart).
+    title: "Chapter chat",
     cluster: 2,
     tabs: [
       { id: "chat", title: "Chat" },
@@ -184,7 +187,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     id: "chapter-intelligence",
     area: "chapter",
     slug: "intelligence",
-    title: "Frapp Intelligence",
+    // Beside your own Frapp Intelligence, as Chapter chat is (#7573).
+    title: "Chapter Intelligence",
     cluster: 2,
   },
   { id: "logs", area: "chapter", slug: "logs", title: "Logs", cluster: 3 },
@@ -197,10 +201,26 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   },
 ];
 
+/**
+ * The Chapter group's clusters, by `cluster`, each a small heading over its
+ * rows (#7573), as Calendly's, Replit's and Descript's settings windows
+ * name theirs: never a bare rule.
+ */
+export const SETTINGS_CLUSTER_NAMES: readonly string[] = [
+  "General",
+  "People",
+  "Features",
+  "Records",
+];
+
 /** The window's and the lists' own words, the same on web and the phone. */
 export const SETTINGS_WINDOW_WORDS = {
-  /** The two groups, named for whose they are (Paul, 2026-11-30). */
-  groups: { personal: "User", chapter: "Chapter" },
+  /**
+   * The two groups, named for whose they are (Paul, 2026-11-30: User and
+   * Chapter; spelled out in #7573, where "User" read as a weak heading).
+   * Web's list names the chapter's group by the chapter itself when known.
+   */
+  groups: { personal: "Your settings", chapter: "Chapter settings" },
   search: SETTINGS_SEARCH_COPY.placeholder,
   none: SETTINGS_SEARCH_COPY.none,
   results: (count: number) => `${count} ${count === 1 ? "result" : "results"}`,

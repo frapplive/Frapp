@@ -5,7 +5,6 @@ import type { FeatureTab, SettingsPageView } from "@repo/hooks";
 import {
   RECRUITMENT_DAYS,
   RECRUITMENT_WORDS as WORDS,
-  acceptDays,
   daysProblem,
   interestFormStatus,
   shownStageCount,
@@ -29,7 +28,7 @@ import {
 import { RowValue } from "./notifications-page";
 import { InterestFormView } from "./recruitment-form";
 import { Footnote, StagesView, TagsView } from "./recruitment-lists";
-import { SavedField } from "./saved-field";
+import { SavedNumberRow } from "./saved-field";
 
 /**
  * Settings › Chapter › Recruitment (3F9, #7451; R12Chapter): today's
@@ -128,21 +127,18 @@ function Rules() {
       return <Row title={rule.readOnly(stored)} meta={WORDS.cantChange} />;
     }
     return (
-      <div className="fr:flex fr:flex-col fr:gap-1 fr:px-control-inset fr:py-2">
-        <SavedField
-          label={`${rule.label} (${WORDS.daysSuffix})`}
-          value={String(stored)}
-          inputMode="numeric"
-          maxLength={2}
-          required
-          accept={acceptDays}
-          check={(next) => daysProblem(kind, next)}
-          disabled={isOffline}
-          onSave={(next) => page.saveDays(kind, next)}
-          className="fr:w-field-area"
-        />
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{rule.hint}</p>
-      </div>
+      <SavedNumberRow
+        title={rule.label}
+        meta={rule.hint}
+        value={String(stored)}
+        unit={WORDS.daysSuffix}
+        min={rule.min}
+        max={rule.max}
+        required
+        check={(next) => daysProblem(kind, next)}
+        disabled={isOffline}
+        onSave={(next) => page.saveDays(kind, next)}
+      />
     );
   };
   return (

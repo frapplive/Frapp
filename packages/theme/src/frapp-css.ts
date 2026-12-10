@@ -1,6 +1,7 @@
 import {
   accent,
   color,
+  container,
   curve,
   emoji,
   eventTypeColor,
@@ -148,6 +149,12 @@ export function frappThemeVars(): readonly (readonly [string, readonly Line[]])[
       "Radius",
       Object.entries(radius).map(
         ([key, value]) => [`--radius-${tokenName(key)}`, px(value)] as const,
+      ),
+    ],
+    [
+      "Container widths",
+      Object.entries(container).map(
+        ([key, value]) => [`--container-${tokenName(key)}`, px(value)] as const,
       ),
     ],
     [
