@@ -28,7 +28,7 @@ const JOBS_TICK_MS = 60_000;
 /** How often answered `ask` cards nobody took are swept for a resume (cards.ts `sweep`). */
 const RESUME_SWEEP_MS = 300_000;
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
-import { MARK_ICO, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
+import { MARK_512_PNG, MARK_ICO, MARK_MASKABLE_PNG, MARK_PNG, MARK_TOUCH_PNG } from "../mark-raster.js";
 import { personFor, WAITING_KINDS, type Person, type WaitingKind } from "../home.js";
 import { createDoor } from "./agent-http.js";
 import { itemTalk } from "./agent-view-http.js";
@@ -91,6 +91,7 @@ import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
+import { MANIFEST_PATH, webManifest } from "./web-manifest.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -163,7 +164,7 @@ export interface AppOptions {
  */
 const SECURITY_HEADERS: Record<string, string> = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   "X-Content-Type-Options": "nosniff",
   // Not `no-referrer`: under that policy a browser sends `Origin: null` with
   // the console's own form posts, which the write check below must refuse.
@@ -229,6 +230,7 @@ const MAX_HOOK_BYTES = 2 * 1024 * 1024;
 const HOOKS_AT_ONCE = 4;
 /** The shape of GitHub's signature header; anything else is refused before a byte of the body is read. */
 const HOOK_SIGNATURE = /^sha256=[0-9a-f]{64}$/;
+const WEB_MANIFEST = webManifest();
 const etagOf = (body: string | Buffer) => `"${createHash("sha256").update(body).digest("base64url").slice(0, 16)}"`;
 const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string }> = {
   "/assets/console.css": { body: STYLES, type: "text/css; charset=utf-8", etag: etagOf(STYLES) },
@@ -238,6 +240,10 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
   "/assets/mark.png": { body: MARK_PNG, type: "image/png", etag: etagOf(MARK_PNG) },
   // A phone's home screen: square and with nothing see-through, because the phone rounds it and paints black where it can see through.
   "/assets/mark-touch.png": { body: MARK_TOUCH_PNG, type: "image/png", etag: etagOf(MARK_TOUCH_PNG) },
+  // The console installed as an app (#7021): its manifest, read before anyone signs in, and the icons it names.
+  [MANIFEST_PATH]: { body: WEB_MANIFEST, type: "application/manifest+json", etag: etagOf(WEB_MANIFEST) },
+  "/assets/mark-512.png": { body: MARK_512_PNG, type: "image/png", etag: etagOf(MARK_512_PNG) },
+  "/assets/mark-maskable.png": { body: MARK_MASKABLE_PNG, type: "image/png", etag: etagOf(MARK_MASKABLE_PNG) },
   // Asked for by address alone, before any page has been read.
   "/favicon.ico": { body: MARK_ICO, type: "image/x-icon", etag: etagOf(MARK_ICO) },
 };

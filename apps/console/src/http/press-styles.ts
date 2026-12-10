@@ -98,13 +98,13 @@ a.r.bsy,a.tb.bsy,.so.bsy,.mi.bsy{background:${ROW_DOWN}}
 .ib.bsy>svg{opacity:0}
 @media (prefers-reduced-motion:reduce){.btn.bsy::after,.ib.bsy::after,.chip.bsy::after,button.opt.bsy::after{animation:none}}
 .nans{margin-left:8px;font-size:12.5px;font-weight:600;color:var(--warn);white-space:nowrap}
-.ld{position:fixed;top:12px;left:312px;right:32px;height:2px;border-radius:2px;overflow:hidden;z-index:60;opacity:0;pointer-events:none}
+.ld{position:fixed;top:calc(12px + var(--sat));left:312px;right:32px;height:2px;border-radius:2px;overflow:hidden;z-index:60;opacity:0;pointer-events:none}
 .ld.on{opacity:1}
 .ld i{display:block;width:30%;height:100%;border-radius:2px;background:var(--acc);transform:translateX(-100%);animation:ld-go 1.1s ease-in-out infinite}
 @keyframes ld-go{from{transform:translateX(-100%)}to{transform:translateX(340%)}}
 @keyframes ld-pulse{0%,100%{opacity:.25}50%{opacity:1}}
 @media (prefers-reduced-motion:reduce){.ld i{width:100%;transform:none;animation:ld-pulse 1.4s ease-in-out infinite}}
-@media (max-width:820px){.ld{top:0;left:0;right:0;border-radius:0}}
+@media (max-width:820px){.ld{top:var(--sat);left:0;right:0;border-radius:0}}
 `;
 
 /**

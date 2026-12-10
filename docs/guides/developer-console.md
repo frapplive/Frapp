@@ -558,6 +558,15 @@ gcloud compute ssh console --project=frapp-console --zone=us-east1-b --tunnel-th
 - **One machine, a free Supabase project** (owner, 2026-12-04; costs and the options ruled out are on the epic).
 - **The backup is made by the server, not by `pg_dump` on the machine.** `pg_dump` has to be at least the database's version, so the machine would carry a second Postgres client to keep in step with Supabase, and a second place that reads the connection string. The server already holds the connection, Postgres converts each row to JSON and back (`row_to_json`, `json_populate_record`), and the restore runs in the test suite on every change. The price is that a copy is built in memory, which suits the little the console stores. Before reading a row the export asks Postgres how much the tables take on disk and refuses past 100 MB, logged as `backup_failed`, at which point the backup needs a streamed copy.
 
+## Install it on a phone
+
+The console can be installed as an app of its own, with its mark as the icon and no browser bars ([#7021](https://github.com/frapplive/Frapp/issues/7021)):
+
+- **iPhone (Safari):** open `https://console.frapp.live`, tap Share, then **Add to Home Screen**. The icon is named "Console".
+- **Android or desktop Chrome:** open the console, then the menu's **Install app** (or the install button in the address bar).
+
+It opens at Work and signs in as it does in the browser. There is no service worker and no push: the pages are live data and are never kept offline, and what needs you still reaches you through the Hub. The pieces are the manifest at `/manifest.webmanifest` (`apps/console/src/http/web-manifest.ts`), the head tags in `PAGE_HEAD` (`app-shell.ts`), and its icons, drawn by `npm run draw:mark -w frapp-console` into `src/mark-raster.ts`. The pages pad themselves away from the notch and the home bar with `env(safe-area-inset-*)`.
+
 ## Running it locally
 
 ```bash
