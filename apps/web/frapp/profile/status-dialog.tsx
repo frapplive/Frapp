@@ -4,10 +4,10 @@ import { useState } from "react";
 import {
   codePointLength,
   CUSTOM_STATUS_MAX,
-  DEFAULT_LINE_DURATION,
+  initialLineDuration,
   LINE_DURATIONS,
-  lineEndsAt,
   lineProblem,
+  lineWrite,
   untilLabel,
   type LineDuration,
 } from "@repo/hooks/member-status";
@@ -44,8 +44,11 @@ function StatusForm({ onClose }: { onClose: () => void }) {
   const current = own.own?.line ?? null;
   const [text, setText] = useState(current ?? "");
   const [clearAfter, setClearAfter] = useState<string>(
-    DEFAULT_LINE_DURATION ?? NEVER,
+    () => initialLineDuration(own.own) ?? NEVER,
   );
+  // Done writes the pick only once it is touched: an unchanged Done just
+  // closes, and never rewrites the stored end time.
+  const [touchedClearAfter, setTouchedClearAfter] = useState(false);
   const [saving, setSaving] = useState(false);
   const problem = lineProblem(text, CUSTOM_STATUS_MAX);
   const trimmed = text.trim();
@@ -61,12 +64,18 @@ function StatusForm({ onClose }: { onClose: () => void }) {
 
   const submit = () => {
     if (problem || saving) return;
-    if (!trimmed) {
-      write(null, null);
+    const next = lineWrite({
+      current,
+      typed: text,
+      touchedClearAfter,
+      clearAfter: (clearAfter === NEVER ? null : clearAfter) as LineDuration,
+      now: new Date(),
+    });
+    if (!next) {
+      onClose();
       return;
     }
-    const duration = (clearAfter === NEVER ? null : clearAfter) as LineDuration;
-    write(trimmed, lineEndsAt(duration, new Date()));
+    write(next.line, next.endsAt);
   };
 
   const endsAt = own.own?.lineEndsAt ?? null;
@@ -135,7 +144,10 @@ function StatusForm({ onClose }: { onClose: () => void }) {
               value: duration ?? NEVER,
               label,
             }))}
-            onChange={setClearAfter}
+            onChange={(next) => {
+              setClearAfter(next);
+              setTouchedClearAfter(true);
+            }}
           />
         </Field>
       </form>

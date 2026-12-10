@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   settings: vi.fn(),
   signOut: vi.fn(),
   leave: vi.fn(),
+  settingsData: { status: "online" } as Record<string, unknown>,
 }));
 
 vi.mock("react-native", async () => {
@@ -63,7 +64,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
       ids.map((id) => ({ id, name: `Role ${id}` })),
   }),
   useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
-  useUserSettings: () => ({ data: { status: "online" } }),
+  useUserSettings: () => ({ data: state.settingsData }),
   useUpdateUserSettings: () => ({
     mutate: state.settings,
     mutateAsync: state.settings,
@@ -149,6 +150,7 @@ beforeEach(() => {
     order_number: 4,
     is_alumni: false,
   };
+  state.settingsData = { status: "online" };
   state.save.mockResolvedValue({});
   state.settings.mockResolvedValue({});
   dropAllKeptDrafts();
@@ -227,6 +229,55 @@ describe("your Profile tab", () => {
       { status: "idle", status_expires_at: null },
       expect.anything(),
     );
+  });
+});
+
+describe("a custom status's Clear after on the phone", () => {
+  // The status sheet's own Done, after the sheet header's.
+  const pressDone = async () => {
+    const done = pressables()
+      .filter((node) => node.props.accessibilityLabel === "Done")
+      .at(-1)!;
+    await act(async () => done.props.onPress());
+  };
+  const NEVER_CLEARS = {
+    status: "online",
+    custom_status: "At practice",
+    custom_status_expires_at: null,
+  };
+
+  it("an unchanged Done just closes, keeping a line that doesn't clear", async () => {
+    state.settingsData = NEVER_CLEARS;
+    await draw(<ProfileScreen />);
+    await press("Status, At practice");
+    expect(
+      pressables().some(
+        (node) => node.props.accessibilityLabel === "Clear after, Don't clear",
+      ),
+    ).toBe(true);
+    await pressDone();
+    expect(state.settings).not.toHaveBeenCalled();
+  });
+
+  it("a changed Clear after alone is written", async () => {
+    state.settingsData = NEVER_CLEARS;
+    await draw(<ProfileScreen />);
+    await press("Status, At practice");
+    await press("Clear after, Don't clear");
+    const hour = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function" &&
+          node.props.accessibilityLabel === "1 hour",
+      )
+      .at(0)!;
+    await act(async () => hour.props.onPress());
+    await pressDone();
+    expect(state.settings).toHaveBeenCalledWith({
+      custom_status: "At practice",
+      custom_status_expires_at: expect.any(String),
+    });
   });
 });
 

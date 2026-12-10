@@ -177,6 +177,54 @@ describe("your page", () => {
   });
 });
 
+describe("a custom status's Clear after", () => {
+  async function openLine() {
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      screen.getByRole("button", { name: /^Status: / }),
+    );
+    await user.click(
+      screen.getByRole("menuitem", { name: "Set a custom status" }),
+    );
+    return user;
+  }
+
+  it("an unchanged Done just closes, keeping a line that doesn't clear", async () => {
+    state.settingsData = {
+      status: "online",
+      custom_status: "At practice",
+      custom_status_expires_at: null,
+    };
+    const user = await openLine();
+    // What is stored shows: this line never clears.
+    expect(
+      screen.getByRole("button", { name: "Clear after Don't clear" }),
+    ).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(state.settings).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a changed Clear after alone is written", async () => {
+    state.settingsData = {
+      status: "online",
+      custom_status: "At practice",
+      custom_status_expires_at: null,
+    };
+    const user = await openLine();
+    await user.click(
+      screen.getByRole("button", { name: "Clear after Don't clear" }),
+    );
+    await user.click(screen.getByRole("option", { name: "1 hour" }));
+    await user.click(screen.getByRole("button", { name: "Done" }));
+    expect(state.settings).toHaveBeenCalledWith({
+      custom_status: "At practice",
+      custom_status_expires_at: expect.any(String),
+    });
+  });
+});
+
 describe("Edit profile", () => {
   async function edit() {
     const user = userEvent.setup();

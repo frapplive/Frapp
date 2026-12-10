@@ -3,10 +3,10 @@ import { StyleSheet, Text, View } from "react-native";
 import {
   codePointLength,
   CUSTOM_STATUS_MAX,
-  DEFAULT_LINE_DURATION,
+  initialLineDuration,
   LINE_DURATIONS,
-  lineEndsAt,
   lineProblem,
+  lineWrite,
   MEMBER_STATUS_HINT,
   MEMBER_STATUS_LABEL,
   type LineDuration,
@@ -48,26 +48,30 @@ function StatusBody({ onClose }: { onClose: () => void }) {
   const current = own.own?.line ?? null;
   const [line, setLine] = useState(current ?? "");
   const [clearAfter, setClearAfter] = useState<string>(
-    DEFAULT_LINE_DURATION ?? NEVER,
+    () => initialLineDuration(own.own) ?? NEVER,
   );
+  // Done writes the pick only once it is touched, as on web: an unchanged
+  // Done just closes, and a changed Clear after alone is written.
+  const [touchedClearAfter, setTouchedClearAfter] = useState(false);
   const [saving, setSaving] = useState(false);
   const problem = lineProblem(line, CUSTOM_STATUS_MAX);
   const trimmed = line.trim();
 
   const done = () => {
     if (problem) return;
-    if (trimmed === (current ?? "")) {
+    const next = lineWrite({
+      current,
+      typed: line,
+      touchedClearAfter,
+      clearAfter: (clearAfter === NEVER ? null : clearAfter) as LineDuration,
+      now: new Date(),
+    });
+    if (!next) {
       onClose();
       return;
     }
     setSaving(true);
-    const duration = (clearAfter === NEVER ? null : clearAfter) as LineDuration;
-    own
-      .setLine(
-        trimmed || null,
-        trimmed ? lineEndsAt(duration, new Date()) : null,
-      )
-      .then(onClose, () => setSaving(false));
+    own.setLine(next.line, next.endsAt).then(onClose, () => setSaving(false));
   };
 
   return (
@@ -102,7 +106,10 @@ function StatusBody({ onClose }: { onClose: () => void }) {
               value: duration ?? NEVER,
               label,
             }))}
-            onChange={setClearAfter}
+            onChange={(next) => {
+              setClearAfter(next);
+              setTouchedClearAfter(true);
+            }}
           />
           <View style={styles.spacer} />
           <Button
