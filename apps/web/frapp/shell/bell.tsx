@@ -59,6 +59,10 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useShellAccess } from "./use-shell-access";
+import {
+  CHAT_REPORTS_HOME,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -83,6 +87,12 @@ type NotificationRow = {
  * a message in it, so a notice about one opens there (`entryAddress`), and
  * only a chat notice that names no conversation falls back to its page here.
  */
+/** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
+const REPORT_QUEUE_PATH = oldSettingsWebPath({
+  to: "page",
+  home: CHAT_REPORTS_HOME,
+});
+
 const PLACE_PAGE: Record<NotificationPlace, string> = {
   chat: CHAT_PATH,
   messages: PLACE_PATHS.messages,
@@ -102,6 +112,8 @@ export function kindPage(
   kind: NotificationKind,
   places?: ReadonlySet<ShellPlace>,
 ): string | null {
+  // A new report opens the report queue in Settings (3F10, #7452).
+  if (kind === "reports") return REPORT_QUEUE_PATH;
   const place = NOTIFICATION_PLACE[kind];
   if (!place) return null;
   if (places && place !== "chat" && place !== "profile" && !places.has(place)) {

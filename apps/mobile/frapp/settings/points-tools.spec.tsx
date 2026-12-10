@@ -211,8 +211,16 @@ describe("the phone's Points and hours tools", () => {
     withProps((props) => props.label === label && "onPress" in props);
   const row = (title: string) =>
     withProps((props) => props.title === title && "onOpen" in props);
+  /** The last picker with this name: a sheet's, over the screen's filter. */
   const picker = (label: string) =>
-    withProps((props) => props.label === label && Array.isArray(props.options));
+    tree!.root
+      .findAll(
+        (node) =>
+          typeof node.type !== "string" &&
+          node.props.label === label &&
+          Array.isArray(node.props.options),
+      )
+      .at(-1)!;
 
   describe("Points ledger", () => {
     it("opens the ledger from its row, and hides it from a role that can't see it", async () => {
@@ -308,7 +316,6 @@ describe("the phone's Points and hours tools", () => {
 
     it("lists reviewed entries and opens proof outside the app", async () => {
       state.proof.mockResolvedValue({ url: "https://storage.example/proof" });
-      const openURL = vi.spyOn(Linking, "openURL").mockResolvedValue(true);
       await draw(<ServiceHistoryScreen />);
       expect(said()).toContain("Alex Rivera");
       expect(said()).not.toContain("Jordan Park");

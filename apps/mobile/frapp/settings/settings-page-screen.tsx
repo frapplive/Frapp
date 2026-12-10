@@ -16,6 +16,7 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { AppearanceScreen } from "./appearance-screen";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
 import {
   ChannelsScreen,
@@ -138,6 +139,8 @@ export const BUILT_PAGE_SCREENS: Partial<
     ),
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+  // 3F10 (#7452): Appearance, moved into your Settings.
+  appearance: () => <AppearanceScreen />,
   // 3F4 (#7446).
   "chapter-profile": ({ view, straight }) => (
     <ChapterProfilePageScreen view={view} straight={straight} />
