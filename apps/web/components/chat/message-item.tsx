@@ -1,5 +1,6 @@
 "use client";
 
+import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import {
   CHAT_TIMEOUT_COPY,
   canTimeOutSender,
@@ -600,12 +601,7 @@ export function MessageItem({
   // same set the notifier used. A viewer's own message lights up too when it
   // reaches them (their own `@here`, a role they hold), as on Discord; only
   // the push and the badge skip a sender's own message (Paul, 2026-11-13).
-  const mentionsViewer =
-    !!viewerId &&
-    // A deleted message no longer counts as a mention anywhere else (the
-    // unread badge skips it, the push is gone), so its tombstone stays plain.
-    !message.is_deleted &&
-    message.mentions.includes(viewerId);
+  const pinged = mentionsViewer(message, viewerId);
   // A flag a member put on the message after it was sent (#3921): Important
   // tints the row in danger red, a lighter flag is only a caption. The view
   // drops a blocked flagger's name, since a Realtime echo carries it raw.
@@ -1721,15 +1717,15 @@ export function MessageItem({
           showHeader ? RUN_START_ROW_PT.bubbles : "[--row-pt:0.125rem]",
           importantRow
             ? IMPORTANT_ROW
-            : mentionsViewer
+            : pinged
               ? ADDRESSED_ROW
               : "hover:bg-surface-1 has-[:focus-visible]:bg-surface-1",
-          isTapRevealed && rowTapClass(importantRow, mentionsViewer),
+          isTapRevealed && rowTapClass(importantRow, pinged),
         )}
         data-density="bubbles"
         data-side={mine ? "self" : "other"}
         data-flag={flagView?.flag}
-        data-mentions-viewer={mentionsViewer || undefined}
+        data-mentions-viewer={pinged || undefined}
         data-status={message._status}
         data-run={showHeader ? "start" : "follow"}
         onPointerDown={(event) => {
@@ -1912,7 +1908,7 @@ export function MessageItem({
         // Pointer feedback, not information, so the ~1.1:1 step is enough.
         importantRow
           ? IMPORTANT_ROW
-          : mentionsViewer
+          : pinged
             ? // A row that @-mentions the viewer wears the chapter accent the
               // way Discord marks one (§11): the accent-subtle fill with a 2px
               // accent bar on its leading edge. It is information, so it stays
@@ -1922,10 +1918,10 @@ export function MessageItem({
               // in the row leaves focus there, and must not hold the lift on after
               // the pointer has gone (the action bar's note below).
               "hover:bg-surface-1 has-[:focus-visible]:bg-surface-1",
-        isTapRevealed && rowTapClass(importantRow, mentionsViewer),
+        isTapRevealed && rowTapClass(importantRow, pinged),
       )}
       data-flag={flagView?.flag}
-      data-mentions-viewer={mentionsViewer || undefined}
+      data-mentions-viewer={pinged || undefined}
       data-status={message._status}
       data-run={showHeader ? "start" : "follow"}
       onPointerDown={(event) => {
@@ -2206,9 +2202,9 @@ const IMPORTANT_ROW =
   "bg-destructive-tint shadow-[inset_2px_0_0_var(--destructive)] hover:bg-destructive-tint-hover has-[:focus-visible]:bg-destructive-tint-hover [&_.text-primary]:text-foreground";
 
 /** The fill a tapped row holds, by which emphasis it wears. */
-function rowTapClass(important: boolean, mentionsViewer: boolean): string {
+function rowTapClass(important: boolean, pinged: boolean): string {
   if (important) return "bg-destructive-tint-hover";
-  return mentionsViewer ? "bg-accent-subtle-hover" : "bg-surface-1";
+  return pinged ? "bg-accent-subtle-hover" : "bg-surface-1";
 }
 
 /**

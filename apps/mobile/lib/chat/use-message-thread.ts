@@ -39,7 +39,11 @@ import {
   type ChatMessage,
   type OutgoingGif,
 } from "@repo/chat-core/types";
-import { cacheFromPage, emptyCache } from "@repo/chat-core/cache";
+import {
+  cacheFromPage,
+  emptyCache,
+  selectMessages,
+} from "@repo/chat-core/cache";
 import { getSupabaseClient } from "@/lib/supabase";
 
 /**
@@ -205,12 +209,8 @@ export function useMessageThread(
   }, [channelId, rootId]);
 
   const cache = replies.data;
-  const messages = useMemo<ChatMessage[]>(() => {
-    if (!cache) return [];
-    return cache.order
-      .map((key) => cache.byId[key])
-      .filter((message): message is ChatMessage => !!message);
-  }, [cache]);
+  // Through the order check every list reads (#7581).
+  const messages = useMemo<ChatMessage[]>(() => selectMessages(cache), [cache]);
 
   // Read through the newest confirmed reply the panel shows, once per new
   // reply. Best-effort: a failure leaves the thread unread, which the next

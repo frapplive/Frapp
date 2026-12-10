@@ -182,6 +182,26 @@ describe("a message on the phone, in the new look", () => {
     tree = undefined;
   });
 
+  it("tints a message that mentions the viewer, and says so (#7581)", () => {
+    const pinged = (tree: ReactTestRenderer) =>
+      tree.root.findAll(
+        (node) => node.props.testID === "message-mentions-viewer",
+      ).length > 0;
+    const label = (tree: ReactTestRenderer) =>
+      JSON.stringify(tree.toJSON()).includes("Mentions you");
+    // A direct @mention, and an @everyone the server expanded to ids.
+    for (const mentions of [["u2"], ["u1", "u2", "u3"]]) {
+      const drawn = draw(message("hey @Riley", { mentions }));
+      expect(pinged(drawn)).toBe(true);
+      expect(label(drawn)).toBe(true);
+    }
+    // Someone else's mention, and a deleted message, stay plain.
+    expect(pinged(draw(message("hey @Sam", { mentions: ["u3"] })))).toBe(false);
+    const deleted = draw(message("", { mentions: ["u2"], is_deleted: true }));
+    expect(pinged(deleted)).toBe(false);
+    expect(label(deleted)).toBe(false);
+  });
+
   it("says why and offers only Delete when its module is off (#5448)", () => {
     const reason =
       "Polls are turned off for your chapter right now. An officer can turn them back on.";

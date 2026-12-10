@@ -20,6 +20,7 @@ import {
   toRawRow,
 } from "./types";
 import { DELETED_MESSAGE_PLACEHOLDER } from "./reply-preview";
+import { compareInstants, normalizeInstant } from "./instant-order";
 
 export function emptyCache(): ChannelCache {
   return { byId: {}, order: [], actionIndex: {} };
@@ -29,26 +30,55 @@ function createdAtOf(cache: ChannelCache, key: string): string {
   return cache.byId[key]?.created_at ?? "";
 }
 
-/** Binary-searches `order` for the insert position keeping it ascending by created_at. */
+/**
+ * Binary-searches `order` for the insert position keeping it ascending by
+ * the instant `created_at` names, never its text (`instant-order.ts`, #7581).
+ * A row at the same instant as one already held goes after it.
+ */
 function insertIndex(cache: ChannelCache, createdAt: string): number {
   const { order } = cache;
   let lo = 0;
   let hi = order.length;
   while (lo < hi) {
     const mid = (lo + hi) >> 1;
-    if (createdAtOf(cache, order[mid]!) <= createdAt) lo = mid + 1;
-    else hi = mid;
+    if (compareInstants(createdAtOf(cache, order[mid]!), createdAt) <= 0) {
+      lo = mid + 1;
+    } else hi = mid;
   }
   return lo;
 }
 
-/** Inserts an already-stored key into `order` at its sorted position. */
+/**
+ * Places an already-stored key in `order` at its sorted position. A key
+ * `order` already holds is moved when its row's time no longer fits between
+ * its neighbours (a re-merge that changed `created_at`), and left where it is
+ * otherwise.
+ */
 function withOrderedKey(cache: ChannelCache, key: string): string[] {
-  if (cache.order.includes(key)) return cache.order;
+  const held = cache.order.indexOf(key);
+  if (held !== -1) {
+    if (fitsAt(cache, held)) return cache.order;
+    const without = cache.order.slice();
+    without.splice(held, 1);
+    return withOrderedKey({ ...cache, order: without }, key);
+  }
   const at = insertIndex(cache, createdAtOf(cache, key));
   const next = cache.order.slice();
   next.splice(at, 0, key);
   return next;
+}
+
+/** Whether the row at `index` is no earlier than the one before it and no later than the one after. */
+function fitsAt(cache: ChannelCache, index: number): boolean {
+  const { order } = cache;
+  const own = createdAtOf(cache, order[index]!);
+  const before = index > 0 ? createdAtOf(cache, order[index - 1]!) : null;
+  const after =
+    index < order.length - 1 ? createdAtOf(cache, order[index + 1]!) : null;
+  return (
+    (before === null || compareInstants(before, own) <= 0) &&
+    (after === null || compareInstants(own, after) <= 0)
+  );
 }
 
 /** Inserts/updates an optimistic message keyed by its client_message_id. */
@@ -57,7 +87,16 @@ export function upsertOptimistic(
   message: ChatMessage,
 ): ChannelCache {
   const key = message.client_message_id;
-  const byId = { ...cache.byId, [key]: message };
+  // A row upserted again is the same send: the outbox hydrate rebuilds every
+  // queued row on each channel open, and a retry re-sends one, each stamped
+  // with the clock at that moment. It keeps the time it was first drawn at,
+  // so it doesn't jump below everything said since (#7581 review).
+  const held = cache.byId[key];
+  const placed =
+    held && held._status !== "confirmed"
+      ? { ...message, created_at: held.created_at }
+      : message;
+  const byId = { ...cache.byId, [key]: placed };
   const base: ChannelCache = { ...cache, byId };
   return { ...base, order: withOrderedKey(base, key) };
 }
@@ -256,7 +295,7 @@ function isAhead(row: RawChatMessage, held: ChatMessage): boolean {
   if (held.is_deleted) return false;
   if (row.is_deleted || row.deleted_at != null) return true;
   if (!row.edited_at) return false;
-  return !held.edited_at || row.edited_at > held.edited_at;
+  return !held.edited_at || compareInstants(row.edited_at, held.edited_at) > 0;
 }
 
 /** The reverse: the held copy carries a delete or an edit `row` doesn't. */
@@ -264,7 +303,7 @@ function isBehind(row: RawChatMessage, held: ChatMessage): boolean {
   if (row.is_deleted || row.deleted_at != null) return false;
   if (held.is_deleted) return true;
   if (!held.edited_at) return false;
-  return !row.edited_at || row.edited_at < held.edited_at;
+  return !row.edited_at || compareInstants(row.edited_at, held.edited_at) < 0;
 }
 
 /** Merges many rows (backfill / initial load). */
@@ -568,17 +607,113 @@ export function applyReactionDelete(
   };
 }
 
-/** Materializes the cache into a created_at-ascending message array for rendering. */
+/**
+ * Told when `selectMessages` found a cache out of order and sorted it (#7581):
+ * the channel's id, and how many rows sat before an earlier one. Ids and
+ * counts only, never a message's content. The apps point it at Sentry, so the
+ * next writer that breaks the order names itself.
+ */
+export type CacheOrderReporter = (report: {
+  channelId: string;
+  misplaced: number;
+}) => void;
+
+let orderReporter: CacheOrderReporter | null = null;
+const reportedChannels = new Set<string>();
+
+/** The two calls of a Sentry SDK (web or React Native) the reporter makes. */
+export interface OrderReportSink {
+  addBreadcrumb(breadcrumb: {
+    category: string;
+    level: "warning";
+    message: string;
+    data: Record<string, unknown>;
+  }): void;
+  captureMessage(
+    message: string,
+    context: {
+      level: "warning";
+      fingerprint: string[];
+      tags: Record<string, string>;
+      extra: Record<string, unknown>;
+    },
+  ): unknown;
+}
+
+/**
+ * The reporter both apps install beside `Sentry.init`: a breadcrumb and one
+ * warning, grouped as one issue however many channels hit it.
+ */
+export function sentryCacheOrderReporter(
+  sentry: OrderReportSink,
+): CacheOrderReporter {
+  return ({ channelId, misplaced }) => {
+    const data = { channel_id: channelId, misplaced };
+    sentry.addBreadcrumb({
+      category: "chat.cache",
+      level: "warning",
+      message: "Message cache out of order; drawn sorted",
+      data,
+    });
+    sentry.captureMessage("Chat: message cache out of order", {
+      level: "warning",
+      fingerprint: ["chat-cache-order"],
+      tags: { area: "chat" },
+      extra: data,
+    });
+  };
+}
+
+/** Sets (or, with `null`, clears) where an out-of-order cache is reported. */
+export function setCacheOrderReporter(reporter: CacheOrderReporter | null) {
+  orderReporter = reporter;
+  reportedChannels.clear();
+}
+
+/**
+ * Materializes the cache into a created_at-ascending message array for
+ * rendering. Every list (web and phone, channels and thread panels) draws
+ * this as it comes, so this is
+ * where the order is made sure of: one pass checks it, and a cache some
+ * writer left out of order is drawn sorted (stably, by instant) and reported
+ * once per channel per session (#7581).
+ */
 export function selectMessages(cache: ChannelCache | undefined): ChatMessage[] {
   if (!cache) return [];
-  return cache.order
+  const messages = cache.order
     .map((key) => cache.byId[key])
     .filter((m): m is ChatMessage => m != null);
+  let misplaced = 0;
+  for (let i = 1; i < messages.length; i += 1) {
+    if (
+      compareInstants(messages[i - 1]!.created_at, messages[i]!.created_at) > 0
+    ) {
+      misplaced += 1;
+    }
+  }
+  if (misplaced === 0) return messages;
+  const channelId = messages[0]!.channel_id;
+  if (orderReporter && !reportedChannels.has(channelId)) {
+    reportedChannels.add(channelId);
+    try {
+      orderReporter({ channelId, misplaced });
+    } catch {
+      // A reporter that throws must never cost the member their list.
+    }
+  }
+  return messages
+    .map((message, index) => ({ message, index }))
+    .sort(
+      (a, b) =>
+        compareInstants(a.message.created_at, b.message.created_at) ||
+        a.index - b.index,
+    )
+    .map(({ message }) => message);
 }
 
 /** Epoch ms of a row's `created_at`; comparing strings breaks on mixed offsets. */
 function timeOf(message: ChatMessage): number {
-  return Date.parse(message.created_at);
+  return Date.parse(normalizeInstant(message.created_at));
 }
 
 /** The newest row the server has confirmed, or `null` when there is none. */
@@ -657,10 +792,17 @@ export function reconcileNewestPage(
   fresh: ChannelCache,
 ): ChannelCache {
   if (!current || current.order.length === 0) return fresh;
-  const lastKey = fresh.order[fresh.order.length - 1];
-  const pageNewest = lastKey ? fresh.byId[lastKey] : undefined;
-  // An empty page says the channel holds nothing, so no cached row is newer.
-  const newestTime = pageNewest ? timeOf(pageNewest) : Number.POSITIVE_INFINITY;
+  // The page's newest readable time. An unreadable one sorts last but dates
+  // nothing, so it can't stand as the page's edge. An empty page (or one with
+  // no readable time) says no cached row is newer.
+  let newestTime = Number.NEGATIVE_INFINITY;
+  for (const key of fresh.order) {
+    const time = timeOf(fresh.byId[key]!);
+    if (time > newestTime) newestTime = time;
+  }
+  if (newestTime === Number.NEGATIVE_INFINITY) {
+    newestTime = Number.POSITIVE_INFINITY;
+  }
 
   const byId = { ...fresh.byId };
   const newer: string[] = [];
@@ -687,12 +829,11 @@ export function reconcileNewestPage(
       actionIndex[actionId] = entry;
     }
   }
-  let next: ChannelCache = {
-    byId,
-    order: [...fresh.order, ...newer],
-    actionIndex,
-  };
-  for (const key of optimistic) {
+  // Every kept row goes into its sorted place: appending the newer ones
+  // assumed they were already in order, and one that wasn't stayed under the
+  // page for good (#7581).
+  let next: ChannelCache = { byId, order: fresh.order, actionIndex };
+  for (const key of [...newer, ...optimistic]) {
     next = { ...next, order: withOrderedKey(next, key) };
   }
   return next;
@@ -784,7 +925,9 @@ export function mergeSincePage(
     return held && isBehind(row, held) ? acc : mergeServerRow(acc, row);
   }, cache);
   if (rows.length < limit) return merged;
-  const oldest = Math.min(...rows.map((row) => Date.parse(row.created_at)));
+  const oldest = Math.min(
+    ...rows.map((row) => Date.parse(normalizeInstant(row.created_at))),
+  );
   return Number.isNaN(oldest) ? merged : trimOlderThan(merged, oldest);
 }
 

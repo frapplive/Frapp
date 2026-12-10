@@ -17,6 +17,7 @@ import {
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
+import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -198,6 +199,9 @@ export const MessageRow = memo(function MessageRow({
   const gif = quiet ? null : (message.gif ?? null);
   const [gifControl, setGifControl] = useState<GifControl | null>(null);
   const shownFiles = hasFiles ? read : null;
+  // A row that pings the viewer wears the chapter's tint and a bar, ahead of
+  // the lit and held fills, as web's does (R6Chat, #7581).
+  const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
   const replies = tombstone ? null : threadReplies(message, kit);
@@ -459,6 +463,7 @@ export const MessageRow = memo(function MessageRow({
               hasFiles ? spokenFiles(message, shownFiles) : null,
               gif ? MESSAGE_WORDS.gif(gif.title) : null,
               edited ? MESSAGE_WORDS.edited : null,
+              pinged ? MESSAGE_WORDS.mentionsYou : null,
               ...reactions.map(({ emoji, users }) =>
                 MESSAGE_WORDS.reactedWith(users.length, emoji),
               ),
@@ -518,10 +523,24 @@ export const MessageRow = memo(function MessageRow({
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
-        lit && styles.lit,
-        held && styles.held,
+        !pinged && lit && styles.lit,
+        !pinged && held && styles.held,
       ]}
     >
+      {pinged ? (
+        // An overlay, so the bar takes no layout room and nothing moves.
+        <View
+          testID="message-mentions-viewer"
+          pointerEvents="none"
+          style={[
+            styles.pinged,
+            {
+              backgroundColor: accent.subtleBg,
+              borderLeftColor: accent.primary,
+            },
+          ]}
+        />
+      ) : null}
       {content}
       {shownFiles ? (
         <PhotoViewer
@@ -867,6 +886,15 @@ const styles = StyleSheet.create({
   held: { backgroundColor: color.held },
   // Web's lit row (`fr:bg-fill-active`).
   lit: { backgroundColor: color.fillActive },
+  // Web's mention row (`fr:border-l-2 fr:bg-accent-subtle-bg`); colours are the accent's.
+  pinged: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderLeftWidth: 2,
+  },
   lead: { width: size.face },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },

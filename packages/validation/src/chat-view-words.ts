@@ -90,6 +90,8 @@ export const MESSAGE_WORDS = {
   /** Over a copy of a message from somewhere else. */
   /** A message the outbox hasn't confirmed yet, for a screen reader. */
   sending: "Sending",
+  /** A message that pings the viewer, for a screen reader (its row is tinted). */
+  mentionsYou: "Mentions you",
   /** A photo's tile, which opens it in the photo viewer. */
   openPhoto: (name: string) => `Open ${name}`,
   /** The photo viewer's place among a message's photos: "2 of 3". */

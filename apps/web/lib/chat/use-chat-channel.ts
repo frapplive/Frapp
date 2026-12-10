@@ -53,6 +53,8 @@ import {
   newestConfirmed,
   reconcileNewestPage,
   selectMessages,
+  sentryCacheOrderReporter,
+  setCacheOrderReporter,
   trimOlderThan,
 } from "@repo/chat-core/cache";
 import {
@@ -122,6 +124,11 @@ import * as Sentry from "@sentry/nextjs";
 import { createDexieOutboxStore } from "./offline-queue";
 import { useChatOutboundScope } from "./chat-scope";
 import { usePersistedChannelTail } from "./use-first-chunk-cache";
+
+// A message cache some writer left out of order is drawn sorted and reported
+// to Sentry (#7581). Set where chat code loads, not at Sentry's init, so the
+// web's first client script doesn't carry chat-core; a no-op without a DSN.
+setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 
 export interface UseChatChannelResult {
   messages: ChatMessage[];
