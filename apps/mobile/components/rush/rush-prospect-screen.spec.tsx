@@ -126,6 +126,19 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useClearRushFollowUp: () => ({ mutate: clearFollowUp, isPending: false }),
 }));
 
+// `useRushEntry` lives in `@repo/hooks/rush-entry` (#6457) and reads these
+// by their own paths, which the barrel mock above doesn't reach.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({
+    data: { permissions: state.permissions },
+  }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
+}));
+
 vi.mock("@/lib/chapter-branding", async () => {
   const { chapterBrandingMock, PURPLE_BRANDING } =
     await import("@/test/chapter-branding");
