@@ -122,6 +122,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     data: options.enabled ? state.list : undefined,
   }),
 }));
+// The route's hand-off to the new look (3B12, #7290) is held by
+// `link-handoff.spec.tsx`; here the screen itself shows.
+vi.mock("@/lib/links/link-handoff", () => ({
+  useMinutesLinkHandoff: () => false,
+}));
 vi.mock("@/components/item-actions-menu", () => ({
   useItemMenu: () => ({
     handleFor: (menu: NonNullable<typeof state.menu>) => ({

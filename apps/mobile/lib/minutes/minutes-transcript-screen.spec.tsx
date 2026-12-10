@@ -25,6 +25,11 @@ const state = vi.hoisted(() => ({
   meeting: {} as Query,
   recording: {} as Query,
 }));
+// The route's hand-off to the new look (3B12, #7290) is held by
+// `link-handoff.spec.tsx`; here the screen itself shows.
+vi.mock("@/lib/links/link-handoff", () => ({
+  useMinutesLinkHandoff: () => false,
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useMeeting: () => state.meeting,
