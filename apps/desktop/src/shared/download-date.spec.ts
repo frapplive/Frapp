@@ -51,4 +51,11 @@ describe("DownloadDates", () => {
     expect(dates.take("https://x.example/0", NOW)).toBeNull();
     expect(dates.take("https://x.example/50", NOW)).toEqual(new Date(50));
   });
+
+  it("finds a note under the download's escaped address", () => {
+    const dates = new DownloadDates();
+    const noted = parsePhotoDownloadDate("https://x.example/a?download=Sam's party.jpg", "2025-06-01T00:00:00Z", NOW)!;
+    dates.note(noted.url, noted.date, NOW);
+    expect(dates.take("https://x.example/a?download=Sam%27s%20party.jpg", NOW)).toEqual(noted.date);
+  });
 });

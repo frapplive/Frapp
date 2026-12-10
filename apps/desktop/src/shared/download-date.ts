@@ -29,16 +29,18 @@ export function parsePhotoDownloadDate(
 ): { url: string; date: Date } | null {
   if (typeof url !== "string" || url.length > 8192) return null;
   if (typeof takenAt !== "string" || takenAt.length > 64) return null;
+  let href: string;
   try {
     const parsed = new URL(url);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+    href = parsed.href;
   } catch {
     return null;
   }
   const date = new Date(takenAt);
   const time = date.getTime();
   if (Number.isNaN(time) || time < 0 || time > now + DAY_MS) return null;
-  return { url, date };
+  return { url: href, date };
 }
 
 /** The dates the page noted, each waiting for its download by address. */
@@ -54,11 +56,24 @@ export class DownloadDates {
     }
   }
 
-  /** The date for a download starting now, once; `null` when none waits. */
+  /**
+   * The date for a download starting now, once; `null` when none waits.
+   * Both sides are compared as the URL parser writes them, so Chromium's
+   * escaping of the download's address still finds the page's note.
+   */
   take(url: string, now: number = Date.now()): Date | null {
-    const noted = this.waiting.get(url);
-    if (!noted) return null;
-    this.waiting.delete(url);
+    const key = canonical(url);
+    const noted = key === null ? undefined : this.waiting.get(key);
+    if (!noted || key === null) return null;
+    this.waiting.delete(key);
     return now - noted.at <= DOWNLOAD_DATE_TTL_MS ? noted.date : null;
+  }
+}
+
+function canonical(url: string): string | null {
+  try {
+    return new URL(url).href;
+  } catch {
+    return null;
   }
 }

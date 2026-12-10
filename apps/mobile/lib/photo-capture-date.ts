@@ -48,7 +48,8 @@ export function base64ToBytes(value: string): Uint8Array {
 export function bytesToBase64(bytes: Uint8Array): string {
   // In slices: one String.fromCharCode per byte of a 1-2 MB photo is slow.
   let binary = "";
-  const step = 0x8000;
+  // 8 KB per call keeps well inside every engine's argument limit.
+  const step = 0x2000;
   for (let i = 0; i < bytes.length; i += step) {
     binary += String.fromCharCode(...bytes.subarray(i, i + step));
   }

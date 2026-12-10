@@ -22,8 +22,7 @@
  * Nothing here decodes pixels, and nothing here uses Node's `Buffer`: it runs
  * in React Native as well as the API.
  *
- * `spec/behavior/chat/README.md` § File and image uploads owns which tags are
- * kept.
+ * `spec/architecture/README.md` § Photo metadata owns which tags are kept.
  */
 
 /** When a photo was taken, as EXIF records it. */
@@ -91,11 +90,25 @@ const SUB_SEC_PATTERN = /^\d{1,9}$/;
  */
 export function isCaptureDate(taken: CaptureDate): boolean {
   if (!DATE_TIME_PATTERN.test(taken.dateTime)) return false;
-  // Some cameras write zeros or blanks for "unknown".
-  if (taken.dateTime.startsWith("0000")) return false;
+  // Some cameras write zeros or blanks for "unknown", and a field out of its
+  // range would roll over into some other real day.
+  const [y, mo, d, h, mi, se] = taken.dateTime.split(/[: ]/).map(Number) as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+  ];
+  if (y < 1 || mo < 1 || mo > 12 || d < 1 || d > daysIn(y, mo)) return false;
+  if (h > 23 || mi > 59 || se > 59) return false;
   if (taken.offset != null && !OFFSET_PATTERN.test(taken.offset)) return false;
   if (taken.subSec != null && !SUB_SEC_PATTERN.test(taken.subSec)) return false;
   return true;
+}
+
+function daysIn(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
 /**
@@ -143,7 +156,11 @@ export function readExif(tiff: Uint8Array): ExifSummary {
   let dateTime: string | null = null;
   let offset: string | null = null;
   let subSec: string | null = null;
-  const readIfd = (ifd: number | null, top: boolean, depth: number): boolean => {
+  const readIfd = (
+    ifd: number | null,
+    top: boolean,
+    depth: number,
+  ): boolean => {
     if (ifd === null || depth > 1) return false;
     const count = u16(ifd);
     if (count === null) return false;
@@ -159,7 +176,8 @@ export function readExif(tiff: Uint8Array): ExifSummary {
       }
       if (!top && tag === DATE_TIME_ORIGINAL) dateTime = ascii(entry);
       if (!top && tag === OFFSET_TIME_ORIGINAL) offset = ascii(entry);
-      if (!top && tag === SUB_SEC_TIME_ORIGINAL) subSec = ascii(entry)?.trim() ?? null;
+      if (!top && tag === SUB_SEC_TIME_ORIGINAL)
+        subSec = ascii(entry)?.trim() ?? null;
       if (top && tag === EXIF_IFD_POINTER) {
         if (!readIfd(u32(entry + 8), false, depth + 1)) return false;
       }
@@ -170,8 +188,10 @@ export function readExif(tiff: Uint8Array): ExifSummary {
   let taken: CaptureDate | null = null;
   if (dateTime !== null) {
     const candidate: CaptureDate = { dateTime };
-    if (offset !== null && OFFSET_PATTERN.test(offset)) candidate.offset = offset;
-    if (subSec !== null && SUB_SEC_PATTERN.test(subSec)) candidate.subSec = subSec;
+    if (offset !== null && OFFSET_PATTERN.test(offset))
+      candidate.offset = offset;
+    if (subSec !== null && SUB_SEC_PATTERN.test(subSec))
+      candidate.subSec = subSec;
     if (isCaptureDate(candidate)) taken = candidate;
   }
   return { orientation, taken, identifies: read ? identifies : true };
@@ -190,8 +210,10 @@ export function minimalTiff(
   const subEntries: { tag: number; text: string }[] = [];
   if (date) {
     subEntries.push({ tag: DATE_TIME_ORIGINAL, text: date.dateTime });
-    if (date.offset) subEntries.push({ tag: OFFSET_TIME_ORIGINAL, text: date.offset });
-    if (date.subSec) subEntries.push({ tag: SUB_SEC_TIME_ORIGINAL, text: date.subSec });
+    if (date.offset)
+      subEntries.push({ tag: OFFSET_TIME_ORIGINAL, text: date.offset });
+    if (date.subSec)
+      subEntries.push({ tag: SUB_SEC_TIME_ORIGINAL, text: date.subSec });
   }
   const topCount = date ? 2 : 1;
   const topSize = 2 + topCount * 12 + 4;
@@ -252,7 +274,8 @@ export function exifPayload(
 ): Uint8Array {
   const tiff = minimalTiff(orientation, taken);
   const out = new Uint8Array(EXIF_HEADER.length + tiff.length);
-  for (let i = 0; i < EXIF_HEADER.length; i++) out[i] = EXIF_HEADER.charCodeAt(i);
+  for (let i = 0; i < EXIF_HEADER.length; i++)
+    out[i] = EXIF_HEADER.charCodeAt(i);
   out.set(tiff, EXIF_HEADER.length);
   return out;
 }
@@ -279,7 +302,8 @@ export function captureDateToDate(taken: CaptureDate): Date | null {
   const [day, time] = taken.dateTime.split(" ") as [string, string];
   const [y, mo, d] = day.split(":").map(Number) as [number, number, number];
   const [h, mi, se] = time.split(":").map(Number) as [number, number, number];
-  const ms = taken.subSec ? Math.round(Number(`0.${taken.subSec}`) * 1000) : 0;
+  // Floored, so 0.9996 s stays in its second rather than writing ".1000".
+  const ms = taken.subSec ? Math.floor(Number(`0.${taken.subSec}`) * 1000) : 0;
   const date = taken.offset
     ? new Date(
         `${String(y).padStart(4, "0")}-${pad(mo)}-${pad(d)}T${pad(h)}:${pad(mi)}:${pad(se)}.${String(ms).padStart(3, "0")}${taken.offset}`,
@@ -347,28 +371,41 @@ interface JpegHeaderSegment {
   end: number;
 }
 
-/** A JPEG's header segments up to its first scan, or `null` if malformed. */
-function jpegHeaderSegments(bytes: Uint8Array): JpegHeaderSegment[] | null {
+/**
+ * A JPEG's header segments up to its first scan, or `null` if malformed.
+ * With `partial`, a head cut off before the scan (a range read) returns the
+ * whole segments it holds rather than `null`.
+ */
+function jpegHeaderSegments(
+  bytes: Uint8Array,
+  partial = false,
+): JpegHeaderSegment[] | null {
   if (!isJpegBytes(bytes)) return null;
   const segments: JpegHeaderSegment[] = [];
   let i = SOI_LENGTH;
   for (;;) {
-    if (i + 3 >= bytes.length || bytes[i] !== 0xff) return null;
+    if (i + 3 >= bytes.length) return partial ? segments : null;
+    if (bytes[i] !== 0xff) return null;
     while (i + 1 < bytes.length && bytes[i + 1] === 0xff) i++;
     const marker = bytes[i + 1]!;
     if (marker === EOI) return null;
     if (marker === SOS) return segments;
     const length = (bytes[i + 2]! << 8) | bytes[i + 3]!;
     const end = i + 2 + length;
-    if (length < 2 || end > bytes.length) return null;
+    if (length < 2) return null;
+    if (end > bytes.length) return partial ? segments : null;
     segments.push({ marker, start: i, end });
     i = end;
   }
 }
 
-/** What a JPEG's own EXIF block says, or `null` when it has none. */
+/**
+ * What a JPEG's own EXIF block says, or `null` when it has none. `bytes` may
+ * be only the file's head (a range read): an EXIF block wholly inside it is
+ * read even when the rest of the header runs past it.
+ */
 export function jpegExif(bytes: Uint8Array): ExifSummary | null {
-  const segments = jpegHeaderSegments(bytes);
+  const segments = jpegHeaderSegments(bytes, true);
   if (!segments) return null;
   for (const segment of segments) {
     if (segment.marker === APP1 && isExifPayload(bytes, segment.start + 4)) {
@@ -426,7 +463,8 @@ export function jpegWithExif(
   const tail = bytes.subarray(copyFrom);
   if (!placed) {
     // Only JFIF (or nothing) before the scan: the block goes just before it.
-    const scan = segments.length > 0 ? segments[segments.length - 1]!.end : SOI_LENGTH;
+    const scan =
+      segments.length > 0 ? segments[segments.length - 1]!.end : SOI_LENGTH;
     parts.push(bytes.subarray(copyFrom, scan), app1, bytes.subarray(scan));
   } else {
     parts.push(tail);

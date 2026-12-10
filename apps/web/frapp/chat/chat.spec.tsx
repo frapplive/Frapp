@@ -182,7 +182,7 @@ describe("Download photo (#7567)", () => {
     )!;
     const fetchPhoto = vi.fn(async (url: string | URL | Request) =>
       String(url).includes("p1")
-        ? new Response(new Blob([dated as BlobPart]), { status: 206 })
+        ? new Response(dated.slice().buffer as ArrayBuffer, { status: 206 })
         : new Response("", { status: 403 }),
     ) as unknown as typeof fetch;
     downloadPhotos([photo(1)], "2026-12-01T10:00:00.000Z", {

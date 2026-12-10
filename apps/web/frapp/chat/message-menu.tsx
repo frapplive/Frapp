@@ -202,7 +202,7 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
  * attachment (`spec/behavior/chat/README.md` § File and image uploads), so
  * nothing here opens a photo as a page. One link per photo, a moment apart:
  * a browser takes a burst of downloads from one click as a pop-up storm and
- * keeps all but the first. Some still ask once to allow several, as they do
+ * keeps only the first. Some still ask once to allow several, as they do
  * for Slack and Teams.
  *
  * A browser dates a download the day it was saved, and nothing a page does

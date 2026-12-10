@@ -15,6 +15,21 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * used emoji, else the four defaults, one press each.
  */
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+// A message's files, as its row reads them for Download (#7567).
+const files = vi.hoisted(() => ({
+  read: vi.fn<
+    (
+      channel: string,
+      message: string,
+      enabled: boolean,
+    ) => { data: unknown[] | undefined }
+  >(() => ({ data: undefined })),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMessageAttachments: (channel: string, message: string, enabled: boolean) =>
+    files.read(channel, message, enabled),
+}));
 
 const VIEWER = "viewer-1";
 const PARTY = String.fromCodePoint(0x1f389);
@@ -292,5 +307,43 @@ describe("a message that didn't send", () => {
     expect(
       screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Download photo's photos (#7567)", () => {
+  it("hands the menu the photos its files read holds, and reads none for a message without files", () => {
+    const menuOf = vi.fn(() => []);
+    files.read.mockReturnValueOnce({
+      data: [
+        {
+          id: "a1",
+          message_id: "m1",
+          filename: "IMG_1.jpg",
+          content_type: "image/jpeg",
+          download_url: "https://storage.example.test/a1",
+        },
+        {
+          id: "a2",
+          message_id: "m1",
+          filename: "notes.pdf",
+          content_type: "application/pdf",
+          download_url: "https://storage.example.test/a2",
+        },
+      ],
+    });
+    draw(message({ attachment_count: 2 }), { menuOf });
+    expect(files.read).toHaveBeenCalledWith("general", "m1", true);
+    expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), [
+      expect.objectContaining({
+        id: "a1",
+        url: "https://storage.example.test/a1",
+      }),
+    ]);
+    cleanup();
+    files.read.mockClear();
+    menuOf.mockClear();
+    draw(message(), { menuOf });
+    expect(files.read).not.toHaveBeenCalled();
+    expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), undefined);
   });
 });

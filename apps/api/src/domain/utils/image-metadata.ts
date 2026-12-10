@@ -17,7 +17,8 @@ import {
  * whole channel where they live. Phones re-encode most photos before upload,
  * which drops all of it, but an older build sent a small JPEG as picked, a
  * browser sends a small one as picked, and nothing stops a client sending
- * whatever it likes. So the server removes it from what was stored.
+ * whatever it likes. So the server removes it from what was stored, keeping
+ * only the orientation and the capture time (below).
  *
  * ## Lossless, by rewriting the container, never the pixels
  *

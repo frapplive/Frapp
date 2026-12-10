@@ -404,9 +404,28 @@ export function useMessageActions(input: MessageActionsInput): {
  * closes on the press, so a toast says how it went ("Saved to Photos"). A
  * photo without a capture time of its own is dated from when the message
  * was sent (`savePhotos`' `sentAt`). Photos access refused for good offers
- * Settings; a no just now says nothing.
+ * Settings; a no just now says nothing. A toast, not the hook's line under
+ * the photo, because the sheet is gone by the time the save ends.
  */
 async function savePhotosOf(
+  message: ChatMessage,
+  photos: readonly ViewerImage[],
+): Promise<void> {
+  // A second press while this message's save runs does nothing, as
+  // `useSavePhotos` holds it: two runs would share one cache file.
+  if (savingMessages.has(message.id)) return;
+  savingMessages.add(message.id);
+  try {
+    await savePhotosNow(message, photos);
+  } finally {
+    savingMessages.delete(message.id);
+  }
+}
+
+/** The messages whose photos are saving from a sheet now. */
+const savingMessages = new Set<string>();
+
+async function savePhotosNow(
   message: ChatMessage,
   photos: readonly ViewerImage[],
 ): Promise<void> {

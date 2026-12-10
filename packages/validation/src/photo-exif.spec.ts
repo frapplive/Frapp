@@ -158,3 +158,25 @@ describe("captureDateToDate", () => {
     );
   });
 });
+
+describe("edge cases found in review", () => {
+  it("refuses a date with a field out of range", () => {
+    expect(isCaptureDate({ dateTime: "2025:13:45 14:30:05" })).toBe(false);
+    expect(isCaptureDate({ dateTime: "2025:02:29 10:00:00" })).toBe(false);
+    expect(isCaptureDate({ dateTime: "2024:02:29 10:00:00" })).toBe(true);
+    expect(isCaptureDate({ dateTime: "2025:06:01 24:00:00" })).toBe(false);
+  });
+
+  it("keeps a fraction just under a second in its second", () => {
+    expect(
+      captureDateToDate({ ...TAKEN, subSec: "9996" })?.toISOString(),
+    ).toBe("2025-06-01T12:30:05.999Z");
+  });
+
+  it("reads EXIF from a head cut off inside a long header", () => {
+    const exif = seg(0xe1, Array.from(exifPayload(1, TAKEN)));
+    const icc = seg(0xe2, [...ascii("ICC_PROFILE\0"), ...new Array(60_000).fill(7)]);
+    const whole = jpeg(JFIF, exif, icc, icc, icc, DQT);
+    expect(jpegExif(whole.subarray(0, 128 * 1024))?.taken).toEqual(TAKEN);
+  });
+});
