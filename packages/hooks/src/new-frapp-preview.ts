@@ -18,12 +18,12 @@ import { useFrappClient } from "./use-frapp-client";
 
 /**
  * The viewer's new Frapp preview switch (cutover Stage 0, #6443;
- * `spec/ui/cutover.md`), for both apps. `allowed` is false for every account
- * not on the staging allowlist, and then no switch is drawn anywhere.
+ * `spec/ui/cutover.md`), for both apps. Since 2026-12-10 the API answers
+ * `allowed: true` for every account; when it is false no switch is drawn.
  */
 export type NewFrappPreview = components["schemas"]["NewFrappPreviewDto"];
 
-/** The API's refusal to turn the preview on for an account off the allowlist. */
+/** The API's refusal to turn the preview on (no longer sent since 2026-12-10). */
 export const NEW_FRAPP_NOT_ALLOWED = "new_frapp.not_allowed";
 
 const FAILURE_TITLE = {
