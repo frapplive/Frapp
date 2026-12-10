@@ -123,8 +123,10 @@ export function ProfilePane({
   const roleIds = member?.role_ids ?? [];
   // The roles you may give yourself, by the rank rules too (#7534), as
   // the Directory's member pane works them out for anyone else.
+  // By your user id (as `?member=` is), so the rule that you always reach
+  // yourself holds even while two reads of your roles briefly disagree.
   const givable = member
-    ? dir.givableRolesFor({ userId: member.id, roleIds })
+    ? dir.givableRolesFor({ userId: profile.id, roleIds })
     : [];
   const canAddRole = dir.can.giveRole && givable.length > 0;
   const addRole = canAddRole && member ? () => setAsking("role") : undefined;

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentProps, type ReactNode } from "react";
 import { Linking, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -148,19 +148,10 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
   const actions = useEntryActions(entry, () => router.back());
   const log = useLogHoursSheet();
   const mayLog = can("service:log", usePermissionList());
-  const header = (
-    <Header
-      lead="back"
-      backTo={OWN_PROFILE_WORDS.hours}
-      thing={WORDS.entryTitle}
-      title={WORDS.entryTitle}
-      more={actions.entries}
-    />
-  );
 
   if (!entry) {
     return (
-      <Screen header={header}>
+      <EntryFrame more={actions.entries}>
         {query.data !== undefined || query.isError ? (
           <EmptyLine line={WORDS.entryGone} />
         ) : (
@@ -168,14 +159,14 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
             <SkeletonRow lead="none" />
           </Skeleton>
         )}
-      </Screen>
+      </EntryFrame>
     );
   }
 
   const symbol = serviceSymbol(entry.status);
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
-    <Screen header={header}>
+    <EntryFrame more={actions.entries}>
       <View style={styles.body}>
         <View style={styles.inset}>
           <Text style={styles.title} accessibilityRole="header">
@@ -240,7 +231,7 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
       </View>
       {actions.dialog}
       {log.sheet}
-    </Screen>
+    </EntryFrame>
   );
 }
 
@@ -265,3 +256,31 @@ const styles = StyleSheet.create({
   comment: { ...text("body"), color: color.text },
   start: { alignItems: "flex-start" },
 });
+
+/**
+ * The entry's screen with its way back to Hours, drawn inline in `header`
+ * so `lib/every-screen-has-a-way-back.spec.ts` can see it.
+ */
+function EntryFrame({
+  more,
+  children,
+}: {
+  more: ComponentProps<typeof Header>["more"];
+  children: ReactNode;
+}) {
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={OWN_PROFILE_WORDS.hours}
+          thing={WORDS.entryTitle}
+          title={WORDS.entryTitle}
+          more={more}
+        />
+      }
+    >
+      {children}
+    </Screen>
+  );
+}

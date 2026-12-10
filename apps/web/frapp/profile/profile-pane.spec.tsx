@@ -447,11 +447,17 @@ describe("Edit profile", () => {
   });
 
   it("Add role stays away when the rank rules leave you no role to give yourself", () => {
+    const givableRolesFor = vi.fn(() => []);
     open({
       can: { invite: false, giveRole: true, seesPhoneReach: false },
       givableRoles: [{ id: "x", name: "Social" }],
-      givableRolesFor: () => [],
+      givableRolesFor,
     });
     expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
+    // Asked about you by your user id, which the rank rules' "you always
+    // reach yourself" compares against the viewer.
+    expect(givableRolesFor).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: MAYA.id }),
+    );
   });
 });
