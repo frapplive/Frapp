@@ -20,7 +20,8 @@ import { color, size, text } from "../theme";
  * fills a kept GIF's star (Feather's lines can't be filled); and
  * `announcement`, web's Lucide megaphone, as Feather has none (#6672); and
  * `grip`, `indent` and `outdent`, web's Lucide grip and indent marks, for
- * a list put in order (#7283).
+ * a list put in order (#7283); and `ask` and `thinkHarder`, web's Lucide
+ * sparkle and lightbulb, for Frapp Intelligence (3E5, #7366).
  */
 const GLYPH = {
   back: "chevron-left",
@@ -50,11 +51,6 @@ const GLYPH = {
   people: "users",
   folder: "folder",
   settings: "settings",
-  /**
-   * Frapp Intelligence. Web draws a sparkle, which Feather doesn't have;
-   * the family's own stage gives both apps one drawing.
-   */
-  ask: "zap",
   news: "gift",
   leave: "log-out",
 
@@ -126,6 +122,15 @@ const GLYPH = {
   excused: "minus-circle",
   absent: "x-circle",
   problem: "alert-circle",
+
+  /** Frapp Intelligence (3E5, #7366): what it read, and its answer's row. */
+  attendance: "user-check",
+  thinking: "loader",
+  send: "arrow-up",
+  thumbsUp: "thumbs-up",
+  thumbsDown: "thumbs-down",
+  download: "download",
+  unavailable: "minus-circle",
 } as const satisfies Record<string, ComponentProps<typeof Feather>["name"]>;
 
 /** Feather's line weight, which the drawn symbols keep unless they say. */
@@ -136,9 +141,32 @@ const STROKE = 2;
  * its path, its line weight, and whether it is filled in its tint.
  */
 const DRAWN: Record<
-  "filter" | "gif" | "starred" | "announcement" | "grip" | "indent" | "outdent",
+  | "filter"
+  | "gif"
+  | "starred"
+  | "announcement"
+  | "grip"
+  | "indent"
+  | "outdent"
+  | "ask"
+  | "thinkHarder",
   { d: string; stroke: number; filled: boolean }
 > = {
+  /**
+   * Frapp Intelligence: web's Lucide sparkle, as Feather has none (3E5,
+   * #7366; it was Feather's `zap` until the family's stage drew it).
+   */
+  ask: {
+    d: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z",
+    stroke: STROKE,
+    filled: false,
+  },
+  /** An answer's Think harder: web's Lucide lightbulb, as Feather has none. */
+  thinkHarder: {
+    d: "M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4",
+    stroke: STROKE,
+    filled: false,
+  },
   /** Web's Lucide grip: six dots, what a row is dragged by (#7283). */
   grip: {
     d: "M8 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 5a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 12a1 1 0 1 0 2 0a1 1 0 1 0-2 0M8 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0M14 19a1 1 0 1 0 2 0a1 1 0 1 0-2 0",

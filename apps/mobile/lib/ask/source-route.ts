@@ -14,7 +14,8 @@ import type { NotificationTarget } from "@/lib/notifications/targets";
  * (`ask.ts`), so a newer server can cite something this build can't open.
  *
  * - A document opens in the in-app browser from where the member is
- *   (`AskSheet` fetches its signed link), so it is `{ document }`, not a route.
+ *   (`useAskSourceOpener` fetches its signed link), so it is
+ *   `{ document }`, not a route.
  * - A backwork file (#5209) is fetched the same way and downloads: the phone
  *   has no Backwork screen yet (#357), and the member wanted the file.
  * - Minutes open the minutes screen.

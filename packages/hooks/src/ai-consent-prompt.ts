@@ -5,9 +5,10 @@ import type { AiConsentState } from "./use-ai";
 
 /**
  * The promise behind an AI entry point's consent gate (`spec/behavior/ai.md`
- * § Consent), for each app to draw Meet Frapp Intelligence over: today's web
- * dialog (`components/ai/meet-frapp-ai.tsx`) and the new tree's
- * (`frapp/ask/meet-dialog.tsx`).
+ * § Consent), for each app to draw Meet Frapp Intelligence over: web's
+ * dialog, today's and the new tree's, and the phone's sheet, today's (its
+ * `useAiConsentGate`) and the new tree's Ask page's. Grep for
+ * `useAiConsentPrompt` for the current list before changing what it settles.
  *
  * `ensureConsent()` resolves `true` at once for a member who has Frapp
  * Intelligence on and `false` when the server has no AI. For anyone else it

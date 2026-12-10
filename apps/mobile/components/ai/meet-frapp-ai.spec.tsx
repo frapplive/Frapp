@@ -223,6 +223,19 @@ describe("useAiConsentGate", () => {
     await expect(asked).resolves.toBe(false);
   });
 
+  it("answers an earlier ask No when a second comes, and keeps the sheet up for it", async () => {
+    const tree = render(<Host />);
+    const first = gate.ensureConsent();
+    await act(async () => {});
+    const second = gate.ensureConsent();
+    await act(async () => {});
+    await expect(first).resolves.toBe(false);
+    expect(modal.present).toHaveBeenCalledTimes(1);
+    expect(modal.dismiss).not.toHaveBeenCalled();
+    await act(async () => button(tree, FRAPP_AI_COPY.continue).props.onPress());
+    await expect(second).resolves.toBe(true);
+  });
+
   it("is a no, with no sheet, where the server has no AI", async () => {
     choice.consent = null;
     render(<Host />);

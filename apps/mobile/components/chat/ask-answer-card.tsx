@@ -10,7 +10,7 @@ import {
   readAskPostedAnswer,
 } from "@repo/validation";
 import { AskPostedBody } from "@/components/ask/ask-turn";
-import { useAskSourceOpener } from "@/components/ask/use-ask-turns";
+import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**

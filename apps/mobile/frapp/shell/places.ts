@@ -425,9 +425,13 @@ export function notificationPath(
   return NOTIFICATION_PATHS[place];
 }
 
-/** A tab's path is opened by going down to the tabs, never pushed over them. */
+/**
+ * A tab's path is opened by going down to the tabs, never pushed over them,
+ * with or without the view it opens on (`CALENDAR_TASKS_PATH`).
+ */
 export function isTabPath(path: string): boolean {
-  return TAB_KEYS.some((key) => TABS[key].path === path);
+  const [page = ""] = path.split("?");
+  return TAB_KEYS.some((key) => TABS[key].path === page);
 }
 
 /**

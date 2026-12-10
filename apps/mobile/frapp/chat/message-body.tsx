@@ -155,6 +155,26 @@ function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
 }
 
 /**
+ * Lays a parsed tree out for one `Text` with the layout web shares
+ * (`layOutMessageBody`), for words drawn by {@link WORD_COMPONENTS} that
+ * aren't a message (an Ask answer).
+ */
+export function rehypeOneText({
+  source,
+  allowed,
+}: {
+  source: string;
+  allowed: ReadonlySet<string>;
+}) {
+  return (root: HastNode): void => {
+    root.children = layOutMessageBody(root.children ?? [], {
+      allowed,
+      source,
+    }).children;
+  };
+}
+
+/**
  * Parses a body. Pure in `content` and `chips`, so a row memoizes it on
  * those alone. `Markdown` is react-markdown's component called as a
  * function: it runs no hooks, and calling it here is what lets the links
@@ -351,7 +371,13 @@ function Code({ children }: { children?: ReactNode }) {
   );
 }
 
-const COMPONENTS: Components = {
+/**
+ * The words' own elements (paragraphs, titles, bold, italic, code, an
+ * emoji, a pinged name), which an Ask answer draws the same way
+ * (`frapp/ask/ask-markdown.tsx`, 3E5), as web's Ask reads chat's
+ * `WORD_ELEMENTS`.
+ */
+export const WORD_COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
   h1: ({ children }) => <Title role="heading">{children}</Title>,
   h2: ({ children }) => <Title role="title">{children}</Title>,
@@ -370,6 +396,10 @@ const COMPONENTS: Components = {
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
   mark: ({ children }) => <Mention>{children}</Mention>,
+};
+
+const COMPONENTS: Components = {
+  ...WORD_COMPONENTS,
   // Only `remarkRecordMentions` makes a `data`: a mentioned record's pill,
   // its kind in `data-record-mention`.
   data: ({ value, children, ...rest }) => {
