@@ -5,9 +5,9 @@ import { codeOf } from "@repo/api-sdk";
 import { suggestTaskDue } from "@repo/formatting";
 import {
   AI_SUGGESTION_COPY,
-  MINUTES_DRAFT_COPY,
   SIMILAR_TASK_COPY,
-  TASK_AUDIENCE_COPY,
+  actionItemWhoLabel,
+  actionItemWhoOf,
   aiSuggestionRefusalLine,
   isModuleEnabled,
   memberLabel,
@@ -15,6 +15,7 @@ import {
   suggestTaskOwner,
   suggestionContext,
   taskWhoSuggestionFields,
+  type ActionItemWho,
 } from "@repo/validation";
 import { type ExistingTask, useSimilarTasks } from "./similar-tasks";
 import {
@@ -49,9 +50,15 @@ import { useMemberDisplayNames, useMembers } from "./use-members";
  * replaces what the minutes said.
  */
 
-/** Who the card shows for a suggestion. */
-export type SuggestedTaskWho =
-  { kind: "invited" } | { kind: "people"; userIds: string[] } | null;
+/**
+ * Who the card shows for a suggestion: an action item's who
+ * (`ActionItemWho`), with null for nobody yet, so the card and the draft's
+ * Tasks tab read and word it one way.
+ */
+export type SuggestedTaskWho = Exclude<
+  ActionItemWho,
+  { kind: "nobody" }
+> | null;
 
 /** What the officer changed on a card before deciding it. */
 export interface SuggestedTaskPick {
@@ -71,14 +78,14 @@ export interface SuggestedTaskGuess {
 export function suggestedTaskWhoOf(
   task: WaitingTaskSuggestion["task"],
 ): SuggestedTaskWho {
-  if (task.meeting_invited) return { kind: "invited" };
-  const several = [...new Set(task.assignee_ids ?? [])];
-  if (several.length > 0 && !task.audience) {
-    return { kind: "people", userIds: several };
-  }
-  return task.assignee_id
-    ? { kind: "people", userIds: [task.assignee_id] }
-    : null;
+  // Read as the action item it came from. A role's or group's audience
+  // never comes from minutes, and its people aren't the item's.
+  const who = actionItemWhoOf({
+    owner_user_id: task.assignee_id ?? null,
+    assignee_ids: task.audience ? null : (task.assignee_ids ?? null),
+    audience: task.meeting_invited ? "invited" : null,
+  });
+  return who.kind === "nobody" ? null : who;
 }
 
 /**
@@ -157,13 +164,57 @@ export function suggestedTaskAccept(
     edits.due_date = values.due;
     edits.due_at = null;
   }
+  const guessed = suggestedTaskGuessed(guess);
+  return {
+    ...(Object.keys(edits).length > 0 ? { task: edits } : {}),
+    ...(guessed ? { guessed } : {}),
+  };
+}
+
+/**
+ * What the card guessed, as an accept reports it for the change log
+ * (2026-12-01), so an overridden guess is told apart from a kept one.
+ */
+export function suggestedTaskGuessed(
+  guess: SuggestedTaskGuess,
+): AiSuggestionGuess | undefined {
   const guessed: AiSuggestionGuess = {
     ...(guess.userId ? { assignee_id: guess.userId } : {}),
     ...(guess.due ? { due_date: guess.due } : {}),
   };
+  return Object.keys(guessed).length > 0 ? guessed : undefined;
+}
+
+/**
+ * Change before creating's accept: exactly what the task form holds, every
+ * field the form shows sent, so a value the form left empty is cleared
+ * rather than kept from the suggestion. Web's and the phone's forms both
+ * send this.
+ */
+export function suggestionEditsFromForm(
+  body: {
+    title: string;
+    description?: string;
+    due_date?: string;
+    due_at?: string;
+    point_reward?: number;
+    proof_kind?: TaskSuggestionEdits["proof_kind"];
+    recurrence_rule?: string;
+  },
+  assigneeIds: readonly string[],
+): TaskSuggestionEdits {
   return {
-    ...(Object.keys(edits).length > 0 ? { task: edits } : {}),
-    ...(Object.keys(guessed).length > 0 ? { guessed } : {}),
+    title: body.title,
+    description: body.description ?? null,
+    ...taskWhoSuggestionFields({
+      kind: "each",
+      target: { kind: "people", userIds: [...assigneeIds] },
+    }),
+    due_date: body.due_date ?? null,
+    due_at: body.due_at ?? null,
+    point_reward: body.point_reward ?? null,
+    proof_kind: body.proof_kind ?? null,
+    recurrence_rule: body.recurrence_rule ?? null,
   };
 }
 
@@ -172,9 +223,7 @@ export function suggestedTaskWhoLabel(
   who: SuggestedTaskWho,
   nameOf: (userId: string) => string,
 ): string | null {
-  if (!who) return null;
-  if (who.kind === "invited") return MINUTES_DRAFT_COPY.everyoneInvited;
-  return TASK_AUDIENCE_COPY.peopleNames(who.userIds.map(nameOf));
+  return actionItemWhoLabel(who ?? { kind: "nobody" }, nameOf);
 }
 
 /** Why an accept or dismiss was refused, in words an officer can act on. */
@@ -227,6 +276,8 @@ export interface SuggestedTaskCard {
   pickWho: (userIds: string[] | null) => void;
   pickDue: (day: string) => void;
   create: () => Promise<SuggestedTaskOutcome | null>;
+  /** What the card guessed, sent with any accept for the change log. */
+  guessed: AiSuggestionGuess | undefined;
   /** Change before creating's own accept, with exactly what the form holds. */
   createWith: (task: TaskSuggestionEdits) => Promise<void>;
   dismiss: () => Promise<SuggestedTaskOutcome | null>;
@@ -362,11 +413,12 @@ export function useSuggestedTaskCard(
         setCreatingId(null);
       }
     },
+    guessed: suggestedTaskGuessed(guess),
     createWith: async (task) => {
       await accept.mutateAsync({
         id: item.id,
         task,
-        guessed: suggestedTaskAccept(item, pick, guess)?.guessed,
+        guessed: suggestedTaskGuessed(guess),
       });
     },
     dismiss: () =>

@@ -2,8 +2,10 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { codeOf, statusOf } from "@repo/api-sdk";
+import { formatClockShort } from "@repo/formatting";
 import {
   BLANK_MINUTES_ROW,
+  MINUTES_PAGE_EDITOR_COPY,
   MINUTES_AUTOSAVE_MS,
   cleanMeetingContent,
   minutesEditDraftOf,
@@ -71,6 +73,24 @@ export interface MinutesEditor {
   /** Read the stored version again and show it, dropping the typing. */
   loadTheirs: () => Promise<boolean>;
   clearFailure: () => void;
+}
+
+/**
+ * Where the minutes' last save stands, the same words wherever a draft is
+ * on screen (the one-page editor, and the event page's draft under its
+ * tabs): "Saving…", "Not saved" once a save failed or was beaten, "Saved at
+ * 9:41 PM", or nothing yet.
+ */
+export function minutesSaveLine(
+  editor: Pick<MinutesEditor, "saving" | "stale" | "failure" | "savedAt">,
+): string | null {
+  if (editor.saving) return MINUTES_PAGE_EDITOR_COPY.saving;
+  if (editor.stale || editor.failure?.kind === "save") {
+    return MINUTES_PAGE_EDITOR_COPY.notSaved;
+  }
+  return editor.savedAt
+    ? MINUTES_PAGE_EDITOR_COPY.savedAt(formatClockShort(editor.savedAt))
+    : null;
 }
 
 export type MinutesEditorRead =

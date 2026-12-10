@@ -12,6 +12,7 @@ import { Plus, X } from "lucide-react";
 import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
 import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
+  minutesSaveLine,
   useMinutesEditor,
   type MinutesEditor,
   type MinutesEditorFailure,
@@ -88,13 +89,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   // else's save refused it.
   const atRisk = !!ready && ready.dirty && (!ready.isDraft || ready.stale);
   const guard = useUnsavedGuard({ changed: atRisk });
-  const dirty = !!ready?.dirty;
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
+  useMinutesLeaveWarning(!!ready?.dirty);
 
   useMinutesFailureToast(ready?.failure ?? null);
 
@@ -156,6 +151,45 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
 }
 
 /**
+ * Typing not yet stored makes closing the tab ask first: here, and on the
+ * event page that holds a draft under its tabs (3B7).
+ */
+export function useMinutesLeaveWarning(dirty: boolean) {
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+}
+
+/**
+ * Someone else saved since these minutes were read: the typing stays on
+ * screen, and Load their version shows theirs (`meetings.md` § Two people
+ * editing). Here, and on the event page's draft (3B7).
+ */
+export function MinutesStaleBanner({
+  editor,
+}: {
+  editor: Pick<MinutesEditor, "stale" | "loadTheirs">;
+}) {
+  if (!editor.stale) return null;
+  return (
+    <div
+      role="alert"
+      className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-3"
+    >
+      <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
+        {MEETING_COPY.stale}
+      </p>
+      <Button size="small" onClick={() => void editor.loadTheirs()}>
+        {MEETING_COPY.loadTheirs}
+      </Button>
+    </div>
+  );
+}
+
+/**
  * Each failure the editor reports, said once as a toast: here, and on the
  * event page that holds a draft under its tabs (3B7).
  */
@@ -210,13 +244,7 @@ function HeaderActions({
       </div>
     );
   }
-  const status = editor.saving
-    ? COPY.saving
-    : editor.stale || editor.failure?.kind === "save"
-      ? COPY.notSaved
-      : editor.savedAt
-        ? COPY.savedAt(formatClockShort(editor.savedAt))
-        : null;
+  const status = minutesSaveLine(editor);
   return (
     <div className="fr:flex fr:items-center fr:gap-3">
       <span
@@ -247,19 +275,7 @@ function EditorBody({ editor }: { editor: MinutesEditor }) {
   return (
     <>
       <EditorHead editor={editor} />
-      {editor.stale ? (
-        <div
-          role="alert"
-          className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-3"
-        >
-          <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-            {MEETING_COPY.stale}
-          </p>
-          <Button size="small" onClick={() => void editor.loadTheirs()}>
-            {MEETING_COPY.loadTheirs}
-          </Button>
-        </div>
-      ) : null}
+      <MinutesStaleBanner editor={editor} />
       <section className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={COPY.inShort} />
         <BulletBox

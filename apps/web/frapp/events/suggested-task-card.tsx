@@ -11,27 +11,21 @@ import {
   X,
 } from "lucide-react";
 import { useMyPermissions } from "@repo/hooks";
-import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { existingTaskLine } from "@repo/hooks/similar-tasks";
 import {
   useSuggestedTaskCard,
   type SuggestedTaskCard as Card,
   type SuggestedTaskOutcome,
-  type SuggestedTaskWho,
 } from "@repo/hooks/suggested-task-card";
 import {
-  ACTION_ITEM_INVITED_ID,
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
   MINUTES_DRAFT_COPY,
   SIMILAR_TASK_COPY,
   can,
   moreLabel,
-  toggleActionItemWho,
-  type ActionItemWho,
 } from "@repo/validation";
 import { ReportAnswerDialog } from "../ask/report-answer-dialog";
-import { WhoFinder } from "../calendar/who-finder";
 import { taskPagePath } from "../tasks/task-paths";
 import type { SuggestionFormSeed } from "../tasks/task-form";
 import { Button } from "../ui/button";
@@ -39,18 +33,11 @@ import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
-import { PickerPill } from "../ui/picker";
+import { ActionItemWhoChip } from "./action-item-who";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
 
 const COPY = AI_SUGGESTION_COPY;
-
-/** The finder's line for everyone the meeting invites, when the minutes said so. */
-const INVITED: WhoChoice = {
-  kind: "role",
-  id: ACTION_ITEM_INVITED_ID,
-  name: MINUTES_DRAFT_COPY.everyoneInvited,
-};
 
 /** A failed press, said as one line. */
 function say(outcome: SuggestedTaskOutcome | null) {
@@ -186,66 +173,34 @@ function Words({ card }: { card: Card }) {
   );
 }
 
-/** The card's who as the finder ticks it: Everyone invited, or people. */
-function asActionItemWho(who: SuggestedTaskWho): ActionItemWho {
-  if (!who) return { kind: "nobody" };
-  return who.kind === "invited"
-    ? who
-    : { kind: "people", userIds: who.userIds };
-}
-
 /**
- * Who: the shared finder, people only, with Everyone invited first when the
- * minutes said so (ticking it puts back what they said). Dashed when Frapp
- * guessed it; outlined in the warning tone once Create task was pressed with
- * nobody on it.
+ * Who: the action item's own chip (`ActionItemWhoChip`), people only, with
+ * Everyone invited first when the minutes said so (ticking it puts back
+ * what they said). Dashed when Frapp guessed it; outlined in the warning
+ * tone once Create task was pressed with nobody on it.
  */
 function WhoChip({ card }: { card: Card }) {
-  const people = useWhoChoices({ roles: false });
-  const invited = !!card.item.task.meeting_invited;
-  const now = asActionItemWho(card.who);
-  const choiceOf = (choice: WhoChoice) =>
-    choice.kind === "role" && choice.id === ACTION_ITEM_INVITED_ID
-      ? ({ kind: "invited" } as const)
-      : ({ kind: "person", userId: choice.id } as const);
-  const label = card.whoGuessed
-    ? COPY.suggestedWho
-    : MINUTES_DRAFT_COPY.who(card.title);
   return (
-    <WhoFinder
-      label={label}
-      peopleOnly
-      choices={invited ? [INVITED, ...people.choices] : people.choices}
-      loading={people.loading}
-      picked={(choice) => {
-        const picked = choiceOf(choice);
-        return picked.kind === "invited"
-          ? now.kind === "invited"
-          : now.kind === "people" && now.userIds.includes(picked.userId);
-      }}
-      onToggle={(choice, on) => {
-        const next = toggleActionItemWho(now, choiceOf(choice), on);
+    <ActionItemWhoChip
+      label={
+        card.whoGuessed ? COPY.suggestedWho : MINUTES_DRAFT_COPY.who(card.title)
+      }
+      placeholder={COPY.who}
+      who={card.who ?? { kind: "nobody" }}
+      offerInvited={!!card.item.task.meeting_invited}
+      onChange={(next) =>
         card.pickWho(
           next.kind === "invited"
             ? null
             : next.kind === "people"
               ? next.userIds
               : [],
-        );
-      }}
-      trigger={
-        <PickerPill
-          size="chip"
-          label={label}
-          shown={card.whoLabel}
-          placeholder={COPY.who}
-          aria-haspopup="dialog"
-          className={cn(
-            card.whoGuessed && "fr:border-dashed",
-            card.flagged && "fr:border-warn-edge",
-          )}
-        />
+        )
       }
+      className={cn(
+        card.whoGuessed && "fr:border-dashed",
+        card.flagged && "fr:border-warn-edge",
+      )}
     />
   );
 }
@@ -275,6 +230,7 @@ function CardMenu({
           // invited is the card's own, so the form opens with nobody.
           assigneeIds: card.who?.kind === "people" ? card.who.userIds : [],
           due: card.due,
+          guessed: card.guessed,
         }),
     },
     ...(card.canAgenda

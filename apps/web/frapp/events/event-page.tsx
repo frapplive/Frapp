@@ -17,7 +17,6 @@ import {
 import {
   EVENT_PAGE_COPY,
   eventWebHref,
-  MEETING_COPY,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
@@ -39,7 +38,11 @@ import {
 } from "../ui/states";
 import { EventAgenda } from "./event-agenda";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
-import { useMinutesFailureToast } from "../minutes/minutes-editor";
+import {
+  MinutesStaleBanner,
+  useMinutesFailureToast,
+  useMinutesLeaveWarning,
+} from "../minutes/minutes-editor";
 import { SuggestionTaskPane, type SuggestionFormSeed } from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
@@ -104,13 +107,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
   // asks first, as the editor does.
-  const draftDirty = !!draft?.editor.dirty;
-  useEffect(() => {
-    if (!draftDirty) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [draftDirty]);
+  useMinutesLeaveWarning(!!draft?.editor.dirty);
 
   // `?excuse=1` (a notification's or a chat card's Can't make it) opens the
   // ask once it can be asked, then leaves the address.
@@ -155,7 +152,14 @@ export function EventPage({ eventId }: { eventId: string }) {
         action={
           page.status === "ready" && draft ? (
             <div className="fr:flex fr:items-center fr:gap-2">
-              <Button onClick={() => openMinutesEditor(draft.meeting.id)}>
+              <Button
+                // A change from the tabs still waiting to save goes first, so
+                // the editor opens on it.
+                onClick={async () => {
+                  await draft.editor.save();
+                  openMinutesEditor(draft.meeting.id);
+                }}
+              >
                 {MINUTES_DRAFT_COPY.edit}
               </Button>
               <Button
@@ -279,21 +283,8 @@ function EventPageBody({
             }
             draft={minutes.status === "draft"}
           />
-          {minutes.status === "draft" && minutes.editor.stale ? (
-            <div
-              role="alert"
-              className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-3"
-            >
-              <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
-                {MEETING_COPY.stale}
-              </p>
-              <Button
-                size="small"
-                onClick={() => void minutes.editor.loadTheirs()}
-              >
-                {MEETING_COPY.loadTheirs}
-              </Button>
-            </div>
+          {minutes.status === "draft" ? (
+            <MinutesStaleBanner editor={minutes.editor} />
           ) : null}
           {page.live || (page.phase === "live" && page.attendanceAction) ? (
             <LiveCard

@@ -38,14 +38,17 @@ import {
   type TranscriptTurn,
   memberLabel,
   minutesDraftTasksOf,
-  MINUTES_PAGE_EDITOR_COPY,
   TASK_AUDIENCE_COPY,
   type MinutesDraftTasks,
 } from "@repo/validation";
 import { useMeetingsOn } from "./chapter-gates";
 import type { EventPage } from "./event-page";
 import { useComingUpTracking } from "./coming-up-tracking";
-import { useMinutesEditorOver, type MinutesEditor } from "./minutes-editor";
+import {
+  minutesSaveLine,
+  useMinutesEditorOver,
+  type MinutesEditor,
+} from "./minutes-editor";
 import { useMemberDisplayNames } from "./use-members";
 import {
   useMeeting,
@@ -308,17 +311,6 @@ function minutesReadOf(
       parts,
     },
   };
-}
-
-/** Where the draft's last save stands, as the editor says it (3B6). */
-function draftSavedLine(editor: MinutesEditor): string | null {
-  if (editor.saving) return MINUTES_PAGE_EDITOR_COPY.saving;
-  if (editor.stale || editor.failure?.kind === "save") {
-    return MINUTES_PAGE_EDITOR_COPY.notSaved;
-  }
-  return editor.savedAt
-    ? MINUTES_PAGE_EDITOR_COPY.savedAt(formatClockShort(editor.savedAt))
-    : null;
 }
 
 /**
@@ -596,9 +588,13 @@ export function useEventMinutes(
   const drafting = useMeetingDraft(draftRow?.id ?? null, {
     enabled: !!draftRow,
   });
+  // Known first: until the draft's state is read, it may be one Frapp is
+  // drafting again over words already there. A failed read shows the tabs.
+  const draftingKnown = drafting.isSuccess || drafting.isError;
   const draftMeeting =
     meeting?.status === "draft" &&
     meeting.can_edit &&
+    draftingKnown &&
     drafting.data?.status !== "drafting" &&
     !isMeetingContentEmpty(readMeetingContent(meeting.content))
       ? meeting
@@ -752,7 +748,7 @@ export function useEventMinutes(
       status: "draft",
       ...draftAnswer,
       editor,
-      savedLine: draftSavedLine(editor),
+      savedLine: minutesSaveLine(editor),
     };
   }
   if (!postedRow) return { status: "none" };

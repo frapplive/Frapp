@@ -28,7 +28,10 @@ import {
   useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
-import { suggestedTaskRefusal } from "@repo/hooks/suggested-task-card";
+import {
+  suggestedTaskRefusal,
+  suggestionEditsFromForm,
+} from "@repo/hooks/suggested-task-card";
 import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
@@ -42,7 +45,6 @@ import {
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskSeriesBody,
-  taskWhoSuggestionFields,
   type TaskProofKind,
 } from "@repo/validation";
 import {
@@ -232,19 +234,7 @@ export function SuggestionTaskScreen({
     setPending(true);
     const body = checked.value;
     try {
-      await onCreate({
-        title: body.title,
-        description: body.description ?? null,
-        ...taskWhoSuggestionFields({
-          kind: "each",
-          target: { kind: "people", userIds: draft.assigneeIds },
-        }),
-        due_date: body.due_date ?? null,
-        due_at: body.due_at ?? null,
-        ...(body.recurrence_rule ? { recurrence_rule: body.recurrence_rule } : {}),
-        ...(body.proof_kind ? { proof_kind: body.proof_kind } : {}),
-        ...(body.point_reward ? { point_reward: body.point_reward } : {}),
-      });
+      await onCreate(suggestionEditsFromForm(body, draft.assigneeIds));
       toast({ line: AI_SUGGESTION_COPY.created });
       onClose();
     } catch (error) {

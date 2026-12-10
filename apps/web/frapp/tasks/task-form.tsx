@@ -30,8 +30,12 @@ import {
   useAcceptAiSuggestion,
   useUpdateTask,
   useViewerUserId,
+  type AiSuggestionGuess,
 } from "@repo/hooks";
-import { suggestedTaskRefusal } from "@repo/hooks/suggested-task-card";
+import {
+  suggestedTaskRefusal,
+  suggestionEditsFromForm,
+} from "@repo/hooks/suggested-task-card";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
@@ -44,7 +48,6 @@ import {
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskSeriesBody,
-  taskWhoSuggestionFields,
   type TaskProofKind,
 } from "@repo/validation";
 import { calendarFormKey } from "@repo/chat-core/event-form";
@@ -185,6 +188,8 @@ export interface SuggestionFormSeed {
   description: string | null;
   assigneeIds: string[];
   due: string | null;
+  /** What the card guessed, for the change log only. */
+  guessed?: AiSuggestionGuess;
 }
 
 /**
@@ -231,19 +236,8 @@ export function SuggestionTaskPane({
     try {
       await accept.mutateAsync({
         id: seed.suggestionId,
-        task: {
-          title: body.title,
-          description: body.description ?? null,
-          ...taskWhoSuggestionFields({
-            kind: "each",
-            target: { kind: "people", userIds: draft.assigneeIds },
-          }),
-          due_date: body.due_date ?? null,
-          due_at: body.due_at ?? null,
-          point_reward: body.point_reward ?? null,
-          proof_kind: body.proof_kind ?? null,
-          recurrence_rule: body.recurrence_rule ?? null,
-        },
+        guessed: seed.guessed,
+        task: suggestionEditsFromForm(body, draft.assigneeIds),
       });
       toast({ line: AI_SUGGESTION_COPY.created });
       onCreated();

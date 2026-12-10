@@ -81,10 +81,11 @@ export function minutesTabSectionLabel(key: MeetingSectionKey): string {
 
 /**
  * The tabs a meeting's page shows: all four once its minutes are posted,
- * and on a draft for whoever may edit it, who reviews it under the same
- * tabs before Post minutes (#6452's step 3B7, #7289; R7Draft, R7Phones 8).
- * A meeting with no minutes has no tabs at all (R15Meetings), and nobody
- * else sees a draft as tabs.
+ * and on a draft its reader may edit (#6452's step 3B7, #7289; R7Draft,
+ * R7Phones 8), where the author reviews it before Post minutes. A meeting
+ * with no minutes has no tabs at all (R15Meetings). The event page narrows
+ * a draft further, to its author's own (`useEventMinutes`): an officer who
+ * may edit someone else's draft gets its row, not its tabs.
  */
 export function minutesTabs(
   minutes:

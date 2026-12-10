@@ -26,6 +26,7 @@ import {
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
   MINUTES_DRAFT_COPY,
+  MINUTES_EDITOR_COPY,
   type MeetingActionItem,
   type MinutesDraftTaskRow,
   type MinutesPart,
@@ -609,6 +610,15 @@ function DraftTaskRow({
         label={MINUTES_DRAFT_COPY.more(row.title)}
         size="base"
         entries={[
+          ...(row.due
+            ? [
+                {
+                  label: MINUTES_EDITOR_COPY.actionItem.removeDue,
+                  icon: "close" as const,
+                  onSelect: () => onChange({ ...item, due_date: null }),
+                },
+              ]
+            : []),
           {
             label: MINUTES_DRAFT_COPY.remove,
             icon: "delete",

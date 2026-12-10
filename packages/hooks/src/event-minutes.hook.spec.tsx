@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   on: true,
   enabled: [] as boolean[],
   drafting: null as unknown,
+  draftingPending: false,
   update: vi.fn(),
 }));
 
@@ -29,6 +30,7 @@ const query = (data: unknown, error: unknown = null) => ({
   data,
   error,
   isError: error !== null,
+  isSuccess: error === null && data !== undefined,
   isFetching: false,
   refetch: vi.fn(),
 });
@@ -56,7 +58,8 @@ vi.mock("./use-meetings", () => ({
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
   useMeetingActionItemTasks: () => query(state.marks),
-  useMeetingDraft: () => query(state.drafting),
+  useMeetingDraft: () =>
+    state.draftingPending ? query(undefined) : query(state.drafting),
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: vi.fn() }),
 }));
@@ -113,6 +116,7 @@ beforeEach(() => {
   state.on = true;
   state.enabled = [];
   state.drafting = null;
+  state.draftingPending = false;
   state.update = vi.fn();
 });
 
@@ -137,7 +141,13 @@ describe("useEventMinutes", () => {
     expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
       "none",
     );
+    // Not read yet: it may be Frapp drafting again over words already there.
     state.drafting = null;
+    state.draftingPending = true;
+    expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
+      "none",
+    );
+    state.draftingPending = false;
     state.meeting = meeting({
       status: "draft",
       can_edit: true,

@@ -26,7 +26,8 @@ const INVITED: WhoChoice = {
  * meeting invites, each ticked in the finder, so an item for several people
  * or for everyone reads true and a pick never wipes them. The draft's Tasks
  * tab and the one-page editor (3B6) both draw it; the phone's twin is
- * `apps/mobile/frapp/events/action-item-who.tsx`.
+ * `apps/mobile/frapp/events/action-item-who.tsx`. The suggested-task card
+ * draws it too, for the people it names.
  */
 export function ActionItemWhoChip({
   who,
@@ -34,6 +35,8 @@ export function ActionItemWhoChip({
   label,
   size = "chip",
   placeholder = MINUTES_DRAFT_COPY.addSomeone,
+  offerInvited = true,
+  className,
 }: {
   who: ActionItemWho;
   onChange: (who: ActionItemWho) => void;
@@ -41,6 +44,13 @@ export function ActionItemWhoChip({
   label: string;
   size?: PickerSize;
   placeholder?: string;
+  /**
+   * Offer Everyone invited as the finder's first line. The suggested-task
+   * card offers it only where the minutes said so (3B7).
+   */
+  offerInvited?: boolean;
+  /** The pill's own look: dashed for Frapp's guess, the warning edge. */
+  className?: string;
 }) {
   const people = useWhoChoices({ roles: false });
   const { nameFor } = useMemberDisplayNames();
@@ -55,7 +65,7 @@ export function ActionItemWhoChip({
     <WhoFinder
       label={label}
       peopleOnly
-      choices={[INVITED, ...people.choices]}
+      choices={offerInvited ? [INVITED, ...people.choices] : people.choices}
       loading={people.loading}
       picked={(choice) => actionItemWhoHas(who, choiceOf(choice))}
       onToggle={(choice, on) =>
@@ -68,6 +78,7 @@ export function ActionItemWhoChip({
           shown={shown}
           placeholder={placeholder}
           aria-haspopup="dialog"
+          className={className}
         />
       }
     />

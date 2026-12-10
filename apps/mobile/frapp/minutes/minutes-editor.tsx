@@ -1,13 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
-import { formatClockShort } from "@repo/formatting";
 import {
   useMemberDisplayNames,
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  minutesSaveLine,
   useMinutesEditor,
   type MinutesEditor,
 } from "@repo/hooks/minutes-editor";
@@ -151,7 +151,6 @@ function Editor({ editor }: { editor: MinutesEditor }) {
   });
 
   useMinutesFailureToast(editor);
-  const { failure } = editor;
 
   // Back goes where the header says: the event, or Calendar for minutes
   // with no meeting (a cold link's stack has the tabs' first place under
@@ -195,13 +194,7 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     : null;
   const day = meeting.event_id ? meetingDayLabel(meeting.event_start_time) : "";
 
-  const saveLine = editor.saving
-    ? MINUTES_PAGE_EDITOR_COPY.saving
-    : editor.stale || failure?.kind === "save"
-      ? MINUTES_PAGE_EDITOR_COPY.notSaved
-      : editor.savedAt
-        ? MINUTES_PAGE_EDITOR_COPY.savedAt(formatClockShort(editor.savedAt))
-        : undefined;
+  const saveLine = minutesSaveLine(editor) ?? undefined;
 
   const post = async () => {
     if (await editor.post()) {

@@ -154,12 +154,25 @@ export function EventScreen({
   return (
     <Screen
       bar={
+        // While the meeting is on, its Minutes bar (Write, Record) keeps the
+        // foot even once the draft has words: Post waits for the meeting to
+        // end. After it, the draft's bar carries Edit attendance beside Post
+        // minutes, since the People tab draws no button for it.
+        minutesBar ??
         (draft ? (
           <ActionBar
             summary={{
               title: MINUTES_DRAFT_COPY.barTitle,
               meta: MINUTES_DRAFT_COPY.barLine,
             }}
+            options={
+              attend ? (
+                <Button
+                  label={attend.label}
+                  onPress={() => router.push(attendancePath(eventId))}
+                />
+              ) : undefined
+            }
             main={{
               label: draft.editor.posting
                 ? MINUTES_DRAFT_COPY.posting
@@ -174,7 +187,6 @@ export function EventScreen({
             }}
           />
         ) : undefined) ??
-        minutesBar ??
         (attend ? (
           <ActionBar
             summary={attend.summary}
@@ -209,8 +221,13 @@ export function EventScreen({
                   {
                     label: MINUTES_PAGE_COPY.editMinutes,
                     icon: "edit",
+                    // A change from the draft's tabs still waiting to save
+                    // goes first, so the editor opens on it rather than on a
+                    // version its own next save would be refused against.
                     onSelect: () =>
-                      router.push(minutesPath(minutes.meeting.id)),
+                      void (draft ? draft.editor.save() : Promise.resolve()).then(
+                        () => router.push(minutesPath(minutes.meeting.id)),
+                      ),
                   },
                 ]
               : undefined

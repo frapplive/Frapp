@@ -13,6 +13,8 @@ import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
  */
 const state = vi.hoisted(() => ({
   permissions: [] as string[],
+  minutesBar: null as unknown,
+  toast: vi.fn(),
   page: { status: "loading" } as EventPage,
   minutes: { status: "none" } as EventMinutes,
   people: null as MinutesPeople | null,
@@ -47,7 +49,11 @@ vi.mock("@repo/hooks/coming-up-tracking", () => ({
 // The Minutes bar is `recording.spec.tsx`'s; it doesn't show here.
 vi.mock("@repo/hooks/meeting-capture", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/meeting-capture")>()),
-  useMinutesBar: () => null,
+  useMinutesBar: () => state.minutesBar,
+}));
+vi.mock("../ui/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../ui/toast")>()),
+  toast: state.toast,
 }));
 vi.mock("@repo/hooks/start-minutes", () => ({
   MinutesStartError: class extends Error {},
@@ -129,6 +135,7 @@ vi.mock("@repo/hooks", async () => {
 
 import { handedEventFormName } from "@repo/chat-core/event-form";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
+import { MINUTES_BAR_WORDS } from "@repo/hooks/meeting-capture";
 import {
   AI_REPORT_COPY,
   AI_SUGGESTION_COPY,
@@ -311,7 +318,7 @@ function draftMinutes(editor: Partial<MinutesEditor> = {}): Draft {
       failure: null,
       edit: vi.fn(),
       addRow: vi.fn(),
-      save: vi.fn(),
+      save: vi.fn(async () => null),
       post: vi.fn(async () => true),
       revert: vi.fn(),
       loadTheirs: vi.fn(async () => true),
@@ -343,6 +350,7 @@ function card(overrides: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
     next: vi.fn(),
     pickWho: vi.fn(),
     pickDue: vi.fn(),
+    guessed: undefined,
     create: vi.fn(async () => ({ ok: true as const, line: AI_SUGGESTION_COPY.created })),
     createWith: vi.fn(async () => undefined),
     dismiss: vi.fn(async () => null),
@@ -880,6 +888,49 @@ describe("an event's screen on the phone", () => {
     });
   });
 
+  it("keeps the meeting's Minutes bar while it is on, even over a draft (3B7)", async () => {
+    state.page = ready({ phase: "live", attendanceAction: "Take attendance" });
+    state.minutes = draftMinutes();
+    state.minutesBar = { line: MINUTES_BAR_WORDS.you, draftId: "m1" };
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(MINUTES_BAR_WORDS.record);
+    expect(text).toContain(MINUTES_BAR_WORDS.write);
+    expect(text).not.toContain(MINUTES_DRAFT_COPY.post);
+    state.minutesBar = null;
+  });
+
+  it("carries Edit attendance beside Post minutes once the meeting is over (3B7)", async () => {
+    state.page = ready({
+      phase: "past",
+      attendanceAction: EVENT_PAGE_WORDS.editAttendance,
+    });
+    state.minutes = draftMinutes();
+    await draw();
+    const text = screenText(tree!);
+    expect(text).toContain(MINUTES_DRAFT_COPY.post);
+    await press(EVENT_PAGE_WORDS.editAttendance);
+    expect(state.push).toHaveBeenCalledWith("/x/attendance?id=e1");
+  });
+
+  it("saves the tabs' change before Edit minutes opens the editor (3B7)", async () => {
+    state.page = ready({ phase: "past" });
+    const minutes = draftMinutes();
+    state.minutes = minutes;
+    await draw();
+    const more = tree!.root.findAll(
+      (node) =>
+        typeof node.props.onPress === "function" &&
+        String(node.props.accessibilityLabel ?? "").startsWith("More"),
+    );
+    await act(async () =>
+      more[0]!.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+    );
+    await press(MINUTES_PAGE_COPY.editMinutes);
+    expect(minutes.editor.save).toHaveBeenCalled();
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
+  });
+
   it("posts the draft from its bar and lands on Tasks (3B7)", async () => {
     state.page = ready({ phase: "past" });
     const minutes = draftMinutes();
@@ -930,6 +981,40 @@ describe("an event's screen on the phone", () => {
     );
     await act(async () => dismiss!.onSelect!());
     expect(shown.dismiss).toHaveBeenCalled();
+  });
+
+  it("sends a suggestion to the next meeting's agenda, with Undo", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted({});
+    const undo = vi.fn(async () => ({ ok: true as const, line: AI_SUGGESTION_COPY.undone }));
+    state.card = card({
+      toAgenda: vi.fn(async () => ({
+        ok: true as const,
+        line: "Added to Chapter, Sunday, December 13",
+        detail: null,
+        meetingId: "e9",
+        undo,
+      })),
+    });
+    await draw();
+    const menu = tree!.root.find(
+      (node) =>
+        Array.isArray(node.props.entries) &&
+        String(node.props.label ?? "").includes("Book the bus"),
+    );
+    const agenda = (menu.props.entries as { label?: string; onSelect?: () => void }[]).find(
+      (entry) => entry.label === AI_SUGGESTION_COPY.toAgenda,
+    );
+    state.toast.mockClear();
+    await act(async () => agenda!.onSelect!());
+    const said = state.toast.mock.calls.at(-1)![0] as {
+      line: string;
+      action: { label: string; onAction: () => void };
+    };
+    expect(said.line).toBe("Added to Chapter, Sunday, December 13");
+    expect(said.action.label).toBe(AI_SUGGESTION_COPY.undo);
+    await act(async () => said.action.onAction());
+    expect(undo).toHaveBeenCalled();
   });
 
   it("offers Report this on a suggestion only to a member who may use AI", async () => {
