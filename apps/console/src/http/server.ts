@@ -189,6 +189,8 @@ const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|
  * `/inbox/` is not a read and is still taken where it was (card-http.ts).
  */
 export function movedFrom(path: string): string | null {
+  // The old Stuck page under it keeps landing on the Roadmap's Stuck list, through its address under the Inbox's.
+  if (path === "/needs-you/stalls") return "/inbox/stalls";
   if (path === "/needs-you" || path.startsWith("/needs-you/") || path === "/inbox") return WORK_PATH;
   if (path === "/inbox/answered") return `${WORK_PATH}#done`;
   if (path === "/work/roadmap") return "/roadmap";

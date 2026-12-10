@@ -9,6 +9,7 @@ import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { incidentFacts, investigateView, investigateViews, startInvestigation, type IncidentKey } from "./investigations.js";
 import { nowLine } from "./issue-now.js";
+import { findingHref } from "./http/pages.js";
 import { createStarts, INCIDENT_BUILD_STEPS, NotStarted, notStartable, sealKey, START_STEPS, type Fire } from "./starts.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
@@ -499,7 +500,8 @@ describe("the button on the pages", () => {
     const after = JSON.parse((await read("/work.json")).html) as WorkData;
     const row = after.sections.flatMap((section) => section.rows).find((one) => one.key === `card-${found.card}`);
     expect(row).toMatchObject({ mark: { word: "Finding waits for an answer" }, button: { kind: "answer", card: { id: found.card } } });
-    // Health's "Finding ready" leads the owner to that row.
-    expect((await read("/health.json")).html).toContain(`/work#card-${found.card}`);
+    // Health's "Finding ready" leads the owner, who answers every finding, to that row, and anyone else to the incident (#7385).
+    expect(findingHref({ card: found.card }, 20, true)).toBe(`/work#card-${found.card}`);
+    expect(findingHref({ card: found.card }, 20, false)).toBe("/issues/20");
   });
 });

@@ -58,11 +58,11 @@ const sidebarOf = (html: string) => /<div class="nv" data-sidebar>[\s\S]*?<\/nav
 const placesOf = (html: string) => [...sidebarOf(html).matchAll(/<a class="rw[^"]*" href="([^"]+)"/g)].map((match) => match[1]);
 
 describe("the sidebar", () => {
-  it("lists Inbox, then the places in order, then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
+  it("lists the places in order (no Inbox since #7600), then Agents for a phone, and puts Settings, MCP gateway and Playbook in the menu", async () => {
     const { browser } = await signedIn();
     // An issue's page, which marks the Roadmap.
     const html = await (await browser.get(SERVER_PAGE)).text();
-    expect(placesOf(html)).toEqual(["/inbox", "/work", "/roadmap", "/metrics", "/health", "/agents"]);
+    expect(placesOf(html)).toEqual(["/work", "/roadmap", "/metrics", "/health", "/agents"]);
     expect(html).toContain('<a class="rw on" href="/roadmap" aria-current="page">');
     const menu = /<details class="menu up">[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
     // Each with its symbol and then its word, and nothing else: Sign out is on Settings.
@@ -185,10 +185,10 @@ describe("the sidebar", () => {
 });
 
 describe("the addresses", () => {
-  it("land on the Inbox from /, and on Work from /hub and every path under it, which has no pages (#7179, #7420)", async () => {
+  it("land on Work from /, and on Work from /hub and every path under it, which has no pages (#7179, #7420)", async () => {
     const { db, browser } = await signedIn();
     const home = await browser.get("/");
-    expect([home.status, home.headers.get("location")]).toEqual([303, "/inbox"]);
+    expect([home.status, home.headers.get("location")]).toEqual([303, "/work"]);
     // The old landing's "Show all" links go where that kind lives now (#6948; Issues since #7076; All issues since #7181).
     expect((await browser.get("/?show=triage")).headers.get("location")).toBe("/roadmap?tab=issues&show=triage");
     expect((await browser.get("/hub?show=triage")).headers.get("location")).toBe("/roadmap?tab=issues&show=triage");
@@ -209,7 +209,7 @@ describe("the addresses", () => {
 
   it("links to the Hub from no page (#7172)", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/inbox", "/roadmap", "/work", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
+    for (const path of ["/roadmap", "/work", "/metrics", "/health", "/agents", "/settings", "/settings/gateway", "/playbook"]) {
       const response = await browser.get(path);
       expect([path, response.status]).toEqual([path, 200]);
       const html = await response.text();
@@ -228,9 +228,11 @@ describe("the addresses", () => {
       ["/work/issues/6861", "/issues/6861"],
       ["/work/pulls/6900", "/pulls/6900"],
       ["/work/related.json?title=x", "/issues/related.json?title=x"],
-      // "Needs you" became the Inbox (#7054).
-      ["/needs-you", "/inbox"],
-      ["/needs-you?done=answered", "/inbox?done=answered"],
+      // "Needs you" became the Inbox (#7054), which folded into Work (#7600).
+      ["/needs-you", "/work"],
+      ["/needs-you?done=answered", "/work?done=answered"],
+      ["/inbox", "/work"],
+      ["/inbox/answered", "/work#done"],
       ["/needs-you/stalls", "/inbox/stalls"],
     ];
     for (const [from, to] of cases) {
@@ -257,7 +259,7 @@ describe("the addresses", () => {
 
   it("answer at their new places", async () => {
     const { browser } = await signedIn();
-    for (const path of ["/roadmap", "/work", "/inbox", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
+    for (const path of ["/roadmap", "/work", "/find?q=x"]) expect([path, (await browser.get(path)).status]).toEqual([path, 200]);
     expect((await browser.get("/work/nothing")).status).toBe(404);
   });
 
@@ -265,7 +267,7 @@ describe("the addresses", () => {
     expect(movedFrom("/work/issues/12")).toBe("/issues/12");
     expect(movedFrom("/work/issues/12/comment")).toBeNull();
     expect(movedFrom("/issues")).toBeNull();
-    expect(movedFrom("/needs-you/3/answer")).toBe("/inbox/3/answer");
+    expect(movedFrom("/needs-you/3/answer")).toBe("/work");
     expect(movedFrom("/needs-youth")).toBeNull();
   });
 });

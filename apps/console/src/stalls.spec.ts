@@ -463,10 +463,10 @@ describe("the pages", () => {
     return { db, github, browser };
   }
 
-  it("shows a stalled claim on its own page, not in the Inbox, and anyone signed in releases it there with one press (#7076)", async () => {
+  it("shows a stalled claim on its own page, not on Work, and anyone signed in releases it there with one press (#7076)", async () => {
     const { db, github, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"], { title: "Quiet work" })], STRANGER);
-    // The Inbox holds only what waits on its reader alone; a stall is a chip on All issues and a press on its own page.
-    expect(await (await browser.get("/inbox")).text()).not.toContain('id="stall-1"');
+    // Work's Needs you holds only what waits on its reader alone; a stall is a chip on All issues and a press on its own page.
+    expect(await (await browser.get("/work.json")).text()).not.toContain("stall-1");
     const all = (await (await browser.get("/roadmap/issues.json")).json()) as IssuesData;
     expect(all.sections.flatMap((section) => section.rows).find((row) => row.number === 1)?.chips).toEqual([{ words: "Stuck", bad: false }, { words: "High", bad: false }]);
     const html = await (await browser.get("/issues/1")).text();
@@ -687,11 +687,11 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(claim?.detail).toBe("#101 · Account A · No activity for 4 hours");
     expect(claim?.press).toEqual({ fix: "restart", words: "Restart", path: "/stalls/101/restart" });
     // Its fix can be refused (a pull request nobody here can fix, a fix already under way), so Give back is always beside it.
-    expect(claim?.giveBack).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/101/release" });
+    expect(claim?.giveBack).toEqual({ fix: "give_back", words: "Give back", path: "/stalls/101/release" });
     const own = data.stuck.rows.find((one) => one.key === "stall-300");
     expect([own?.press, own?.giveBack]).toEqual([
       { fix: "fix_checks", words: "Fix checks", path: "/pulls/405/fix" },
-      { fix: "give_back", words: "Give back", path: "/inbox/stalls/300/release" },
+      { fix: "give_back", words: "Give back", path: "/stalls/300/release" },
     ]);
     expect(row?.giveBack).toBeNull();
     expect(numbersOf(await roadmapJson(browser, "?epic=100")).sort()).toEqual([101, 111, 401]);
@@ -708,11 +708,11 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     await db.query(`update console.github_items set labels = labels || '[{"name": "parked", "color": ""}]'::jsonb where number = 111`);
     expect((await stuckNow(db, after(4))).find((item) => item.number === 111)?.fix).toBe("give_back");
     const parked = (await roadmapJson(browser)).stuck.rows.find((one) => one.number === 111);
-    expect([parked?.press, parked?.giveBack]).toEqual([{ fix: "give_back", words: "Give back", path: "/inbox/stalls/111/release" }, null]);
+    expect([parked?.press, parked?.giveBack]).toEqual([{ fix: "give_back", words: "Give back", path: "/stalls/111/release" }, null]);
     // A claim whose own pull request is open and needs no job is not restarted beside it: it is given back.
     await db.query("update console.github_pulls set checks_failed = 0, checks_passed = 30, failed_checks = '[]'::jsonb, mergeable_state = 'clean' where number = 405");
     const green = (await roadmapJson(browser)).stuck.rows.find((one) => one.number === 300);
-    expect(green?.press).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/300/release" });
+    expect(green?.press).toEqual({ fix: "give_back", words: "Give back", path: "/stalls/300/release" });
   });
 
   it("says so when nothing is stuck", async () => {
@@ -727,7 +727,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
   it("gives a claim back on Give back, says so in JSON, and keeps the issue page's form landing on the issue", async () => {
     const { db, items } = await seeded();
     const { browser, github } = await browserOn(db, items);
-    const pressed = await pressJson(browser, "/inbox/stalls/101/release");
+    const pressed = await pressJson(browser, "/stalls/101/release");
     expect(pressed).toEqual({ status: 200, body: { notice: "Released #101" } });
     expect(labelsOf(github?.issues.get(101))).toEqual(["P2"]);
     expect(numbersOf(await roadmapJson(browser)).sort()).toEqual([111, 201, 300]);
@@ -735,7 +735,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     for (const back of ["https://evil.test/", "/inbox/stalls?epic=100"]) {
       await db.query("update console.stalls set released_at = null, released_by_login = null where number = 300");
       await db.query("update console.github_items set labels = $1::jsonb where number = 300", [JSON.stringify([{ name: "in-progress" }, { name: "P2" }])]);
-      const other = await browser.post("/inbox/stalls/300/release", { csrf: await browser.csrf(), back });
+      const other = await browser.post("/stalls/300/release", { csrf: await browser.csrf(), back });
       expect([back, other.status, other.headers.get("location")?.replace("&again=1", "")]).toEqual([back, 303, "/issues/300?done=released&n=300"]);
     }
   });
@@ -744,8 +744,8 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     const { db } = await seeded();
     // Not connected to GitHub, so the press is refused.
     const { browser } = await browserOn(db, null);
-    expect(await pressJson(browser, "/inbox/stalls/101/release")).toEqual({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be released from here." } });
-    expect(await pressJson(browser, "/inbox/stalls/101/restart")).toEqual({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be restarted from here." } });
+    expect(await pressJson(browser, "/stalls/101/release")).toEqual({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be released from here." } });
+    expect(await pressJson(browser, "/stalls/101/restart")).toEqual({ status: 403, body: { problem: "The console is not connected to GitHub, so nothing can be restarted from here." } });
     expect(numbersOf(await roadmapJson(browser))).toHaveLength(4);
   });
 
@@ -754,11 +754,11 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // #101 is blocked by #102, still open: a restart would be a new plan, which is refused before anything is given back.
     await db.query("update console.github_items set body = 'Blocked by #102' where number = 101");
     const { browser, github } = await browserOn(db, items);
-    const blocked = await pressJson(browser, "/inbox/stalls/101/restart");
+    const blocked = await pressJson(browser, "/stalls/101/restart");
     expect(blocked).toEqual({ status: 409, body: { problem: "#101 is blocked by #102, still open. It can start once it closes." } });
     expect(labelsOf(github?.issues.get(101))).toContain("in-progress");
     // Not blocked: given back, and a fresh plan joins the line in the same press.
-    const restarted = await pressJson(browser, "/inbox/stalls/111/restart");
+    const restarted = await pressJson(browser, "/stalls/111/restart");
     expect(restarted.status).toBe(200);
     // Said on the Roadmap, where it was pressed (#7420), with its row on Work.
     expect(restarted.body).toEqual({ notice: "#111 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) });
@@ -766,9 +766,9 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     const row = Number(/#row-(\d+)$/.exec("href" in restarted.body ? restarted.body.href : "")?.[1]);
     expect((await db.query<{ kind: string; issue: number }>("select kind, issue from console.agent_queue where id = $1", [row])).rows).toEqual([{ kind: "plan", issue: 111 }]);
     // No longer stuck: a second press restarts nothing.
-    expect((await pressJson(browser, "/inbox/stalls/111/restart")).status).toBe(409);
+    expect((await pressJson(browser, "/stalls/111/restart")).status).toBe(409);
     // A press with no token is refused.
-    const forged = await fetch(`${running?.origin}/inbox/stalls/201/restart`, { method: "POST", redirect: "manual", headers: { Accept: "application/json" }, body: new URLSearchParams({}) });
+    const forged = await fetch(`${running?.origin}/stalls/201/restart`, { method: "POST", redirect: "manual", headers: { Accept: "application/json" }, body: new URLSearchParams({}) });
     expect(forged.status).toBeGreaterThanOrEqual(400);
     expect(labelsOf(github?.issues.get(201))).toContain("in-progress");
   });
