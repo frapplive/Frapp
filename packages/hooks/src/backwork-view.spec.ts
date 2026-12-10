@@ -189,14 +189,15 @@ describe("the menu", () => {
     const menu = backworkMenu(rows[0]!, member, { coursesReady: true });
     expect(actions(menu)).toEqual(["download", "details", "name-course"]);
     // The course is named: an uploader only adds a nickname.
-    expect(menu[2]!.label).toBe("Add a nickname for MATH 1010…");
+    expect(menu[2]).toMatchObject({ label: "Add a nickname", detail: "MATH 1010" });
   });
 
   it("names an unnamed course, and waits for the course list first", () => {
     const chem = rows.find((row) => row.resource.id === "b")!;
-    expect(backworkMenu(chem, member, { coursesReady: true })[2]!.label).toBe(
-      "Name the CHEM 2250 course…",
-    );
+    expect(backworkMenu(chem, member, { coursesReady: true })[2]).toMatchObject({
+      label: "Name the course",
+      detail: "CHEM 2250",
+    });
     expect(actions(backworkMenu(chem, member, { coursesReady: false }))).toEqual([
       "download",
       "details",
@@ -215,7 +216,8 @@ describe("the menu", () => {
       "merge-department",
       "delete",
     ]);
-    expect(menu[2]!.label).toBe("Rename the MATH 1010 course…");
+    expect(menu[2]!.label).toBe("Rename the course");
+    expect(menu[3]).toMatchObject({ label: "Rename the professor", detail: "Dr. Alvarez" });
     expect(menu.filter((row) => row.write).map((row) => row.action)).toEqual(
       actions(menu).slice(2),
     );

@@ -35,7 +35,10 @@ const choices = (values: readonly string[]) => [
 
 type Key = DraftColumn;
 
-/** One field, with the AI mark under it while the AI's value is unedited. */
+/**
+ * One field. While the AI's value is unedited its label says so ("Professor,
+ * filled in by AI"), read and heard alike, until someone edits it.
+ */
 function Labelled({
   label,
   ai,
@@ -46,16 +49,8 @@ function Labelled({
   children: ReactNode;
 }) {
   return (
-    <div className="fr:flex fr:min-w-0 fr:flex-col fr:gap-1">
+    <div className="fr:flex fr:min-w-0 fr:flex-col">
       <Field label={ai ? W.aiFilled(label) : label}>{children}</Field>
-      {ai ? (
-        <span
-          aria-hidden="true"
-          className="fr:text-meta fr:font-semibold fr:text-accent-text"
-        >
-          {W.aiMark}
-        </span>
-      ) : null}
     </div>
   );
 }
@@ -118,13 +113,13 @@ function FieldsLayout({
       <Labelled label={W.professor} ai={ai("professor_name")}>
         {text("professor_name", W.professor)}
       </Labelled>
-      <div className="fr:grid fr:grid-cols-2 fr:items-end fr:gap-3">
+      <div className="fr:grid fr:grid-cols-2 fr:items-start fr:gap-3">
         {picker("semester", W.semester, SEMESTERS)}
         <Labelled label={W.year} ai={ai("year")}>
           {text("year", W.year, true)}
         </Labelled>
       </div>
-      <div className="fr:grid fr:grid-cols-2 fr:items-end fr:gap-3">
+      <div className="fr:grid fr:grid-cols-2 fr:items-start fr:gap-3">
         {picker("assignment_type", W.kind, ASSIGNMENT_TYPES)}
         <Labelled label={W.number} ai={ai("assignment_number")}>
           {text("assignment_number", W.number, true)}
@@ -140,11 +135,8 @@ function FieldsLayout({
           onChange={(next) => pick("document_variant", next)}
         />
         {ai("document_variant") ? (
-          <span
-            aria-hidden="true"
-            className="fr:text-meta fr:font-semibold fr:text-accent-text"
-          >
-            {W.aiMark}
+          <span className="fr:text-meta fr:text-text-muted">
+            {W.aiFilled(W.copy)}
           </span>
         ) : null}
       </div>

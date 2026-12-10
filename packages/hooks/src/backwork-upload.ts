@@ -89,7 +89,6 @@ export const BACKWORK_UPLOAD_WORDS = {
   none: "None",
   pick: "Pick",
   /** A draft, open beside the list. */
-  aiMark: "AI",
   aiFilled: (label: string) => `${label}, filled in by AI`,
   redactedLine: "Names blacked out on your device",
   asIsLine: "Uploaded as it is",
@@ -141,7 +140,8 @@ export const BACKWORK_UPLOAD_WORDS = {
     "Your chapter's president has turned off questions and requests, so drafts aren't filled in for you.",
   aiFilling: (count: number) =>
     `Filling in ${count === 1 ? "1 draft" : `${count.toLocaleString("en-US")} drafts`} from ${count === 1 ? "its" : "their"} pages. Check what it fills before you publish.`,
-  aiMarked: "Fields marked AI were filled in from the file. Check them before you publish.",
+  aiMarked:
+    "Fields marked \u201cfilled in by AI\u201d were read from the file. Check them before you publish.",
   uncheckedLine: (count: number) =>
     count === 1
       ? "1 draft was saved without opening it. Check its pages before it's filled in or published."

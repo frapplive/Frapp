@@ -175,16 +175,12 @@ export function BackworkView({
 function DraftsLine({ count }: { count: number }) {
   const router = useRouter();
   return (
-    <EmptyLine
-      className="fr:shrink-0 fr:px-0 fr:py-0"
-      action={
-        <LinkButton onClick={() => router.push(BACKWORK_UPLOAD_PATH)}>
-          {BACKWORK_WORDS.reviewDrafts}
-        </LinkButton>
-      }
-    >
+    <p className="fr:m-0 fr:flex fr:shrink-0 fr:flex-wrap fr:items-center fr:gap-x-2 fr:text-label fr:text-text-muted">
       {BACKWORK_WORDS.drafts(count)}
-    </EmptyLine>
+      <LinkButton onClick={() => router.push(BACKWORK_UPLOAD_PATH)}>
+        {BACKWORK_WORDS.reviewDrafts}
+      </LinkButton>
+    </p>
   );
 }
 
@@ -513,7 +509,8 @@ function useBackworkMenu(
         onSelect: () => act(row, item.action),
         danger: item.destructive,
         disabled: Boolean(item.write && hold),
-        detail: item.write && hold ? hold : undefined,
+        // Why it's greyed while it is; else what it acts on.
+        detail: item.write && hold ? hold : item.detail,
       });
     }
     return list;

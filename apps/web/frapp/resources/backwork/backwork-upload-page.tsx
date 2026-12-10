@@ -466,7 +466,8 @@ function DraftRow({
             )
           }
           title={label}
-          meta={draftRowMeta(draft)}
+          // A draft that can't be published yet says why; one that can, what it is.
+          meta={state.symbol === "done" ? draftRowMeta(draft) : state.word}
           current={current}
           onOpen={selecting ? () => review.toggle(draft.id) : onOpen}
           trailing={

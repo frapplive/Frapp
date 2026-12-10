@@ -293,6 +293,11 @@ export type BackworkMenuRow = {
   label: string;
   /** 0 reading it, 1 the officer's tidying, 2 Delete, each ruled apart. */
   group: 0 | 1 | 2;
+  /**
+   * What it acts on, as the row's quieter second line ("MATH 1010", "Dr.
+   * Alvarez"), so a long name never cuts the action short.
+   */
+  detail?: string;
   /** A paid write: greyed on a lapsed chapter or offline (§ Browsing). */
   write?: true;
   destructive?: true;
@@ -337,10 +342,11 @@ export function backworkMenu(
       rows.push({
         action: "name-course",
         label: !courseName
-          ? `Name the ${course} course…`
+          ? "Name the course"
           : viewer.admin
-            ? `Rename the ${course} course…`
-            : `Add a nickname for ${course}…`,
+            ? "Rename the course"
+            : "Add a nickname",
+        detail: course,
         group: 1,
         write: true,
       });
@@ -350,13 +356,15 @@ export function backworkMenu(
         rows.push(
           {
             action: "rename-professor",
-            label: `Rename ${professor.name}…`,
+            label: "Rename the professor",
+            detail: professor.name,
             group: 1,
             write: true,
           },
           {
             action: "merge-professor",
-            label: `Merge ${professor.name} into…`,
+            label: "Merge the professor into another",
+            detail: professor.name,
             group: 1,
             write: true,
           },
@@ -366,13 +374,15 @@ export function backworkMenu(
         rows.push(
           {
             action: "name-department",
-            label: `Name the ${department.code} department…`,
+            label: "Name the department",
+            detail: department.code,
             group: 1,
             write: true,
           },
           {
             action: "merge-department",
-            label: `Merge ${department.code} into…`,
+            label: "Merge the department into another",
+            detail: department.code,
             group: 1,
             write: true,
           },

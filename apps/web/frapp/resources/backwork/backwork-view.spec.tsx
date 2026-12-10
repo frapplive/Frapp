@@ -255,7 +255,7 @@ describe("the menu", () => {
     const menu = await openMenu("Midterm 2");
     expect(
       within(menu).getAllByRole("menuitem").map((item) => item.textContent),
-    ).toEqual(["Download", "Details", "Add a nickname for MATH 1010…"]);
+    ).toEqual(["Download", "Details", "Add a nicknameMATH 1010"]);
   });
 
   it("gives an admin the tidying and Delete, greyed on a lapsed chapter", async () => {
@@ -265,11 +265,11 @@ describe("the menu", () => {
     expect(items.map((item) => item.textContent?.split("This")[0])).toEqual([
       "Download",
       "Details",
-      "Rename the MATH 1010 course…",
-      "Rename Dr. Alvarez…",
-      "Merge Dr. Alvarez into…",
-      "Name the MATH department…",
-      "Merge MATH into…",
+      "Rename the course",
+      "Rename the professor",
+      "Merge the professor into another",
+      "Name the department",
+      "Merge the department into another",
       "Delete",
     ]);
     expect(items[0]).not.toHaveAttribute("aria-disabled", "true");
