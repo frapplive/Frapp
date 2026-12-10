@@ -29,8 +29,9 @@ import { ACCOUNT_SYMBOL, meterOf, type MeterSaid } from "./health.js";
 import { journeysMerged, journeysPosted, type PostedJourney } from "./journeys.js";
 import { HISTORY_DAYS } from "./meter.js";
 import type { MeterStops } from "./settings.js";
-import { NEVER_PICKED_UP, type Account } from "./starts.js";
+import { failureWords, NEVER_PICKED_UP, type Account } from "./starts.js";
 import { NO_RESET_HOURS } from "./usage.js";
+import { plural } from "./http/text.js";
 import { hrefOf } from "./work.js";
 
 const HOUR = 3_600_000;
@@ -116,8 +117,6 @@ export function spanWords(ms: number): string {
   return `${one(ms / DAY)} days`;
 }
 
-const plural = (value: number, word: string, many = `${word}s`) => `${value.toLocaleString("en-US")} ${value === 1 ? word : many}`;
-
 /** The value at a share of the way along, rounded to the nearer one (0.5 is the median, 0.9 the slowest tenth). */
 export function quantile(values: readonly number[], at: number): number | null {
   if (!values.length) return null;
@@ -135,6 +134,16 @@ const NEVER_WORD: Record<JourneyEnd | "going", string> = {
   never_picked_up: "Not picked up",
   going: "Still going",
 };
+
+/** Why a plan that ended without a pull request did: its pull request closed unmerged, its start failed, or its session finished with none. */
+function endedWhy(journey: PostedJourney): string {
+  if (journey.pulls.length) return "its pull request closed, not merged";
+  const reason = journey.builds.at(-1)?.reason ?? null;
+  return reason ? failureWords(reason) : "its session finished with none";
+}
+
+/** A never-merged plan's row: where it stands, and for one that ended without a pull request, why. */
+const neverWord = (journey: PostedJourney) => (journey.end === "ended_without_pull" ? `${journey.word}: ${endedWhy(journey)}` : journey.word);
 
 /** Where a merged plan's time goes (#7601), in order. */
 const STAGES = [
@@ -157,7 +166,7 @@ const touchedBy = (journey: PostedJourney, key: string) =>
 export function changeOf(now: number, before: number, lowerIsGood: boolean, said: (value: number) => string, points = false): MetricsTile["change"] {
   const dir = now > before ? "up" : now < before ? "down" : "same";
   if (dir === "same") return { word: `Same as the period before`, dir, good: null };
-  const by = points ? `${Math.abs(Math.round(now - before))} points` : before > 0 ? `${Math.round((Math.abs(now - before) / before) * 100)}%` : null;
+  const by = points ? plural(Math.abs(Math.round(now - before)), "point") : before > 0 ? `${Math.round((Math.abs(now - before) / before) * 100)}%` : null;
   const word = `${dir === "up" ? "Up" : "Down"}${by ? ` ${by}` : ""} from ${said(before)}`;
   return { word, dir, good: (dir === "down") === lowerIsGood };
 }
@@ -240,10 +249,15 @@ export function dayPosition(bounds: readonly Date[], at: Date): number {
   return bounds.length;
 }
 
+/** What a merge with no console build counts under: a series on the chart, never an account in the heading. */
+const OUTSIDE = "No console build";
+
 /** The chart's finding, built from a small rule: the account with the most merges, and whether it ran out after it started merging. */
 function headingOf(totals: ReadonlyMap<string, { name: string; dates: readonly Date[] }>, spans: ReadonlyMap<string, readonly { from: Date; to: Date }[]>, days: number, all: number): string {
   if (!all) return `No pull requests merged in these ${days} days`;
-  const [key, top] = [...totals].sort((a, b) => b[1].dates.length - a[1].dates.length || a[1].name.localeCompare(b[1].name))[0]!;
+  const ranked = [...totals].filter(([key]) => key !== OUTSIDE).sort((a, b) => b[1].dates.length - a[1].dates.length || a[1].name.localeCompare(b[1].name));
+  if (!ranked.length) return `${all} merged in ${days} days, none from a console build`;
+  const [key, top] = ranked[0]!;
   const first = top.dates.reduce((a, b) => (a < b ? a : b));
   const out = (spans.get(key) ?? []).filter((span) => span.from > first).at(-1);
   if (out) {
@@ -258,7 +272,9 @@ function headingOf(totals: ReadonlyMap<string, { name: string; dates: readonly D
 /** Metrics for one account (by its shown name), or for all with none named. */
 export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPeriod, at: Date, asked: string | null): MetricsData {
   const known = accountsOf(facts, now);
-  const pick = known.find((one) => one.name === asked) ?? null;
+  // The name the page shows, or a person's name and login written out ("Account A (octo)"), which keeps a pick when another
+  // period holds a second account of the same name, or no longer does.
+  const pick = known.find((one) => one.name === asked) ?? known.find((one) => `${one.label} (${one.login})` === asked) ?? null;
   const name = new Map(known.map((one) => [one.key, one.name]));
   const bounds = dayStartsFor(at, days);
   const from = bounds[0] as Date;
@@ -306,7 +322,7 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
     reasons.set(key, [...(reasons.get(key) ?? []), journey]);
   }
   const never = [...reasons]
-    .map(([key, list]) => ({ key, word: NEVER_WORD[key as keyof typeof NEVER_WORD] ?? key, plans: list.map((journey) => planOf(journey, facts.titles, journey.word)) }))
+    .map(([key, list]) => ({ key, word: NEVER_WORD[key as keyof typeof NEVER_WORD] ?? key, plans: list.map((journey) => planOf(journey, facts.titles, neverWord(journey))) }))
     .sort((a, b) => b.plans.length - a.plans.length || a.word.localeCompare(b.word));
   const neverBefore = postedBefore.filter((journey) => !journey.mergedAt);
   tiles.push({
@@ -341,7 +357,6 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
   const byLogin = new Map(now.accounts.map((account) => [`${account.githubId}\n${account.label}`, accountKey(account.login, account.label)]));
   const spans = new Map<string, { from: Date; to: Date }[]>();
   for (const account of now.accounts) spans.set(byLogin.get(`${account.githubId}\n${account.label}`) as string, outSpans(facts, account.githubId, account.label, at));
-  const OUTSIDE = "No console build";
   const totals = new Map<string, { name: string; dates: Date[] }>();
   const points = bounds.map((bound) => ({ label: dayLabel(dayIn(bound)), count: {} as Record<string, number>, share: {} as Record<string, number> }));
   for (const journey of merged) {
@@ -373,7 +388,7 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
         series: shown,
         from: dayPosition(bounds, start),
         to: dayPosition(bounds, span.to),
-        said: `${shown} out of usage, ${clock(span.from)} to ${span.to >= at ? "now" : clock(span.to)}`,
+        said: `${shown} out of usage, ${eastern(span.from)} to ${span.to >= at ? "now" : eastern(span.to)}`,
       });
     }
   }
@@ -402,7 +417,7 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
         .slice(0, 10)
         .map((one) => planOf(one.journey, facts.titles, spanWords(one.ms))),
     };
-  });
+  }).filter((stage) => stage.plans.length > 0);
 
   // ── The accounts table
   const shownAccounts = known.filter((one) => !pick || one.key === pick.key);
@@ -418,7 +433,8 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
       const meter: AgentsData["accounts"][number]["meter"] = meterOf(said, at, now.stops);
       const weekly = connected ? facts.readings.filter((one) => one.githubId === connected.githubId && one.label === connected.label).map((one) => one.weekly) : [];
       const symbol: StatusSymbol = state ? ACCOUNT_SYMBOL[state.state] : "off";
-      const word = state ? (state.state === "out_of_usage" ? `Full until ${clock(state.until)}` : ACCOUNT_WORD[state.state]) : "Not connected";
+      // A reset is said in the reader's own time, as Room now says it: the page writes the time after the word.
+      const word = state ? (state.state === "out_of_usage" ? "Full" : ACCOUNT_WORD[state.state]) : "Not connected";
       return {
         key: account.key,
         name: account.name,
@@ -428,6 +444,7 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
         neverRan: builds.filter((build) => build.neverRan).length,
         symbol,
         word,
+        until: state?.state === "out_of_usage" ? state.until.toISOString() : null,
         meter,
         week: {
           points: sample(weekly, 60),
@@ -453,8 +470,12 @@ export function metricsOf(facts: MetricsFacts, now: AccountsNow, days: MetricPer
     },
     stages,
     rows,
+    history: `Last ${HISTORY_DAYS} days`,
   };
 }
+
+/** A time in the owner's zone, said with the zone, for a span the chart's hover names. */
+const eastern = (date: Date) => `${clock(date)} Eastern`;
 
 /** At most `most` values, evenly picked, the last always kept: a sparkline needs no more. */
 function sample(values: readonly number[], most: number): number[] {

@@ -1,13 +1,9 @@
 import type { ReactNode } from "react";
 
 import { Link } from "../link.js";
+import type { MetricsChange } from "../routes.js";
 
-/** A tile's change against the period before: its words, its direction, and whether that is good news (null: neither). */
-export interface TileChange {
-  word: string;
-  dir: "up" | "down" | "same";
-  good: boolean | null;
-}
+type TileChange = MetricsChange;
 
 const ARROW: Record<TileChange["dir"], string> = { up: "▲", down: "▼", same: "■" };
 

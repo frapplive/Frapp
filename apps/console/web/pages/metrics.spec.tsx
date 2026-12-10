@@ -51,9 +51,10 @@ const DATA: MetricsData = {
     { key: "review", word: "Pull request open to merged", medianMs: 3_360_000, slowMs: 18_000_000, median: "56 minutes", slow: "5 hours", tip: "Slowest tenth 5 hours · 10 plans", plans: [plan(52, 7012, "5 hours")] },
   ],
   rows: [
-    { key: "a", name: "Account A", builds: 9, merged: 7, landed: "78%", neverRan: 1, symbol: "wt", word: "Full until Jan 1, 18:00", meter: meter(100), week: { points: [10, 30, 60], said: "Weekly use over the last 14 days: from 10% to 60%, at most 60%" } },
-    { key: "b", name: "Account B", builds: 5, merged: 4, landed: "80%", neverRan: 0, symbol: "ok", word: "Ready", meter: meter(20), week: { points: [], said: "No meter readings kept" } },
+    { key: "a", name: "Account A", builds: 9, merged: 7, landed: "78%", neverRan: 1, symbol: "wt", word: "Full", until: "2030-01-01T23:00:00Z", meter: meter(100), week: { points: [10, 30, 60], said: "Weekly use over the last 14 days: from 10% to 60%, at most 60%" } },
+    { key: "b", name: "Account B", builds: 5, merged: 4, landed: "80%", neverRan: 0, symbol: "ok", word: "Ready", until: null, meter: meter(20), week: { points: [], said: "No meter readings kept" } },
   ],
+  history: "Last 14 days",
 };
 
 const ONE: MetricsData = { ...DATA, days: 7, account: "Account B", rows: DATA.rows.slice(1), chart: { ...DATA.chart, series: ["Account B"], bands: [] } };
@@ -83,9 +84,10 @@ describe("the Metrics page", () => {
     expect(screen.getByRole("group", { name: "Where a merged plan's time goes" })).toBeTruthy();
     expect(screen.getAllByRole("link", { name: /^(Waiting for a yes|Building to pull request|Pull request open to merged):/ })).toHaveLength(3);
     const table = screen.getByRole("table");
-    expect(within(table).getAllByRole("row").map((row) => row.querySelector("th")?.textContent)).toEqual(["Account", "Account AFull until Jan 1, 18:00", "Account BReady"]);
+    expect(within(table).getByRole("columnheader", { name: "Last 14 days" })).toBeTruthy();
+    expect(within(table).getAllByRole("row").map((row) => row.querySelector("th")?.textContent)).toEqual(["Account", expect.stringMatching(/^Account AFull until .+/), "Account BReady"]);
     expect(within(table).getByRole("img", { name: "Weekly use over the last 14 days: from 10% to 60%, at most 60%" })).toBeTruthy();
-    expect(within(table).getByRole("img", { name: "Full until Jan 1, 18:00" }).className).toBe("s wt");
+    expect(within(table).getByRole("img", { name: /^Full until / }).className).toBe("s wt");
     expect(screen.getByRole("navigation", { name: "Period" }).textContent).toBe("7 days14 days30 days");
     expect(screen.getByRole("link", { name: "14 days" }).getAttribute("aria-current")).toBe("page");
     expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("");
@@ -100,7 +102,8 @@ describe("the Metrics page", () => {
     await screen.findByRole("group", { name: "Merged by day" });
     fireEvent.change(screen.getByRole("combobox"), { target: { value: "Account B" } });
     await waitFor(() => expect(here(router)).toBe("/metrics?account=Account+B"));
-    expect(screen.getByRole("link", { name: "7 days" }).getAttribute("href")).toBe("/metrics?days=7&account=Account+B");
+    // The links redraw a render after the address moves (#7482): wait for them.
+    await waitFor(() => expect(screen.getByRole("link", { name: "7 days" }).getAttribute("href")).toBe("/metrics?days=7&account=Account+B"));
     fireEvent.click(screen.getByRole("link", { name: "7 days" }));
     await waitFor(() => expect(here(router)).toBe("/metrics?days=7&account=Account+B"));
     await waitFor(() => expect((screen.getByRole("combobox") as HTMLSelectElement).value).toBe("Account B"));

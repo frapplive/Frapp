@@ -599,7 +599,7 @@ export interface MetricsPlan {
   href: string;
 }
 
-/** A tile's change against the period before: its words ("Up 12% from 117"), its direction, and whether that is good news. */
+/** A tile's change against the period before: its words ("Up 12% from 117"), its direction, and whether that is good news (null: neither). */
 export interface MetricsChange {
   word: string;
   dir: "up" | "down" | "same";
@@ -653,10 +653,14 @@ export interface MetricsData {
     neverRan: number;
     symbol: StatusSymbol;
     word: string;
+    /** While it is full: when it has room again (ISO 8601), said after `word` in the reader's own time. */
+    until: string | null;
     meter: AgentsData["accounts"][number]["meter"];
     /** Its weekly use over the kept readings, oldest first, and what pointing at it says. */
     week: { points: readonly number[]; said: string };
   }[];
+  /** The sparkline column's heading: how far back meter readings are kept ("Last 14 days"). */
+  history: string;
 }
 
 /** Metrics' address for a period, an account, the chart's view and an open list, without the parts that are the default. */

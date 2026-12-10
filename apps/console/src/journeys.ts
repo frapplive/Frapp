@@ -567,7 +567,7 @@ function rowOf(row: Row): JourneyRow {
   };
 }
 
-/** The journeys of the plans on `issues`, oldest plan first: step 3's JSON reads and step 11's funnel read this. */
+/** The journeys of the plans on `issues`, oldest plan first: step 3's JSON reads read this. */
 export async function journeysFor(db: Db, issues: readonly number[]): Promise<JourneyRow[]> {
   const { rows } = await db.query<Row>(`select ${COLUMNS} from ${FROM} where j.issue = any($1::int[]) order by j.plan_id`, [[...issues]]);
   return rows.map(rowOf);
@@ -676,7 +676,7 @@ export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: 
     try {
       const list = open ? [...new Set([...asked, ...(await issuesToRefresh(db))])] : asked;
       // A journey written is announced on its own: a plan, card or pull request change reaches it seconds later, and what
-      // reads journeys (the Metrics funnel) would otherwise have read them before they moved. Nothing here hears it back.
+      // reads journeys (the Metrics page) would otherwise have read them before they moved. Nothing here hears it back.
       if (list.length && (await refreshJourneys(db, { issues: list })) > 0) announce(live, ["journeys"]);
     } catch (error) {
       log(JSON.stringify({ event: "journeys_failed", reason: error instanceof Error ? error.message : String(error) }));

@@ -657,12 +657,12 @@ export function createApp(options: AppOptions) {
   // Metrics is read again whenever an agent works or a plan moves, and most of its numbers are counts over days: one
   // read per period serves every account for a while, and the filter is applied to it. A journey written moves those, so
   // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh. The accounts as they
-  // stand now (Room now, each row's Now) are read on their own, kept as briefly as Health › Agents keeps its rows.
+  // stand now (Room now, each row's Now) are read on their own and dropped on "agents", as Health › Agents' rows are.
   async function metricsData(url: URL): Promise<MetricsData> {
     const days = periodOf(url.searchParams.get("days"));
     const [facts, accounts] = await Promise.all([
       cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, () => readMetrics(db, days, now())),
-      cache.kept("metrics:accounts", { areas: [], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
+      cache.kept("metrics:accounts", { areas: ["agents"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
         const [list, read] = await Promise.all([starts.accounts(), accountFacts(db, now())]);
         return { accounts: list, meters: read.meters ?? new Map(), ...(read.stops ? { stops: read.stops } : {}) };
       }),

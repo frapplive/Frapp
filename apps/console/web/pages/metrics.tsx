@@ -201,7 +201,7 @@ export function MetricsPage() {
                     <th scope="col">Never ran</th>
                     <th scope="col">5-hour</th>
                     <th scope="col">Week</th>
-                    <th scope="col">Last 14 days</th>
+                    <th scope="col">{data.history}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -209,10 +209,10 @@ export function MetricsPage() {
                     <tr key={row.key}>
                       <th scope="row">
                         <span className="man">
-                          <StatusMark symbol={row.symbol} word={row.word} />
+                          <StatusMark symbol={row.symbol} word={row.until ? `${row.word} until ${resetWords(row.until, now)}` : row.word} />
                           <Link to={here({ account: row.name, never: null, stage: null })}>{row.name}</Link>
                         </span>
-                        <span className="mt">{row.word}</span>
+                        <span className="mt">{row.until ? `${row.word} until ${resetWords(row.until, now)}` : row.word}</span>
                       </th>
                       <td>{row.builds}</td>
                       <td>{row.merged}</td>
