@@ -463,12 +463,22 @@ export function plusSheetActions<T extends string>(
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean; view?: SettingsPageView } = {},
+  options: {
+    straight?: boolean;
+    view?: SettingsPageView;
+    /** A feature page's tab (3F7, #7449). */
+    tab?: string;
+    /** One permission's Who can, opened from a feature page's row. */
+    can?: string;
+  } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
   // A list a page opens as its own screen (3F2, #7444): Notifications'
-  // Conversations you changed, Chat's Blocked members.
+  // Conversations you changed, Chat's Blocked members, Chapter › Chat's
+  // reports (3F7).
   if (options.view) route = `${route}&view=${options.view}`;
+  if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
+  if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

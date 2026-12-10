@@ -92,7 +92,8 @@ export type SettingsTabId =
  * Conversations you changed, Chat's Blocked members. A setting that is the
  * list opens it, not the page around it.
  */
-export type SettingsPageView = "conversations" | "blocked" | "reports";
+export type SettingsPageView =
+  "conversations" | "blocked" | "channels" | "reports";
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {

@@ -15,6 +15,11 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import {
+  ChannelsScreen,
+  ChapterChatScreen,
+  ReportQueueScreen,
+} from "./chapter-chat-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
   ConversationsYouChangedScreen,
@@ -34,15 +39,30 @@ export function SettingsPageScreen({
   id,
   straight = false,
   view,
+  tab,
+  can,
 }: {
   id: string | undefined;
   /** Opened in its list's place (a chair's one area): back is the chapter's page. */
   straight?: boolean;
   /** A list the page opens as its own screen. */
   view?: string;
+  /** A feature page's tab (3F7, #7449). */
+  tab?: string;
+  /** One permission's Who can on a feature page. */
+  can?: string;
 }) {
   const Built = id ? BUILT_PAGE_SCREENS[id as SettingsPageId] : undefined;
-  if (Built) return <Built view={settingsPageView(view)} />;
+  if (Built) {
+    return (
+      <Built
+        view={settingsPageView(view)}
+        tab={tab}
+        can={can}
+        straight={straight}
+      />
+    );
+  }
   return <PendingPageScreen id={id} straight={straight} />;
 }
 
@@ -52,8 +72,15 @@ export function SettingsPageScreen({
  * (`@repo/hooks`), which the spec holds this to, as web's window holds
  * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
  */
+export type BuiltPageProps = {
+  view?: SettingsPageView;
+  tab?: string;
+  can?: string;
+  straight?: boolean;
+};
+
 export const BUILT_PAGE_SCREENS: Partial<
-  Record<SettingsPageId, ComponentType<{ view?: SettingsPageView }>>
+  Record<SettingsPageId, ComponentType<BuiltPageProps>>
 > = {
   // 3F2 (#7444).
   notifications: ({ view }) =>
@@ -64,6 +91,15 @@ export const BUILT_PAGE_SCREENS: Partial<
     ),
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+  // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
+  "chapter-chat": ({ view, tab, can, straight }) =>
+    view === "reports" ? (
+      <ReportQueueScreen />
+    ) : view === "channels" ? (
+      <ChannelsScreen />
+    ) : (
+      <ChapterChatScreen tab={tab} can={can} straight={straight} />
+    ),
 };
 
 /**

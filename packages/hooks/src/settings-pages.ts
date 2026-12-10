@@ -226,7 +226,10 @@ export function settingsPageBySlug(
 export function settingsPageView(
   value: string | string[] | null | undefined,
 ): SettingsPageView | undefined {
-  return value === "conversations" || value === "blocked" || value === "reports"
+  return value === "conversations" ||
+    value === "blocked" ||
+    value === "channels" ||
+    value === "reports"
     ? value
     : undefined;
 }
