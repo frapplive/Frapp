@@ -23,3 +23,11 @@ export const DOCUMENT_FOLDER_PATH_ELLIPSIS = "…";
  * (`POST /v1/documents/folders` with `inside_folder_id`) must fit in.
  */
 export const DOCUMENT_FOLDER_NAME_MAX = 100;
+
+/**
+ * The chapter's Minutes folder's `minutes_series_key`: what the minutes flow
+ * files the Minutes folder under (a repeating meeting's own folder has its
+ * series key), and what Resources' `?type=minutes` stands in. One constant
+ * for the API and both apps, so a link can't silently miss the folder.
+ */
+export const MINUTES_ROOT_SERIES_KEY = "root";

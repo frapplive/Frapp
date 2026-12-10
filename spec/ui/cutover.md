@@ -640,8 +640,13 @@ Known limits until Stage 1:
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
   `document` since 3C7 (#7299: the file opens in the new viewer), and `panel` and `access` since
   3C6 and 3C9 (#7298, #7301: Upload over a place, and a folder's or a file's Who can see, open in the
-  new page; today's `panel=import` opens plain Resources there); the type filter and a new upload
-  (`type`, `new`) stay on today's page.
+  new page; today's `panel=import` opens plain Resources there), and `type` and `new` since 3C13
+  (#7305: today's Minutes view, `type=minutes`, stands in the Minutes folder's one dated list, and
+  New's Upload, `new=1`, is replaced by Upload over the place); New minutes (`new=minutes`) stays on
+  today's page, which has the only New minutes form (`LEGACY_ADDRESS_VALUES`). On the phone an
+  arrival from outside at today's `documents` (with `type=minutes` or none) or `minutes` route hands
+  off to the new Resources the way Calendar's routes do (`documentsHandoff` in
+  `apps/mobile/lib/links/link-arrival.ts`).
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
   `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's

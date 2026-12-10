@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   failed: false,
   disconnect: vi.fn(),
   offline: false,
+  folders: [] as unknown[],
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -51,6 +52,10 @@ vi.mock("@repo/hooks", async () => {
     }),
   };
 });
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDocumentFolders: () => ({ data: state.folders }),
+}));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
@@ -74,6 +79,7 @@ import {
   DriveScreen,
   ResourcesScreen,
 } from "@/frapp/settings/resources-screen";
+import { router } from "expo-router";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -104,6 +110,9 @@ describe("the phone's Chapter › Resources", () => {
     state.failed = false;
     state.offline = false;
     state.disconnect.mockResolvedValue(undefined);
+    state.folders = [
+      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "manage" },
+    ];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -150,6 +159,25 @@ describe("the phone's Chapter › Resources", () => {
     );
     await act(async () => buttons[buttons.length - 1]!.props.onPress());
     expect(state.disconnect).toHaveBeenCalled();
+  });
+
+  it("opens the connected folder's Who can see and edit, never today's Documents", async () => {
+    await draw(<DriveScreen />);
+    const row = tree!.root.findAll(
+      (each) =>
+        (each.type as unknown) === "Pressable" &&
+        String(each.props.accessibilityLabel ?? "").startsWith("Who sees its files"),
+    )[0];
+    await act(async () => row!.props.onPress());
+    expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-9");
+  });
+
+  it("leaves Who sees its files out until the viewer can manage the folder", async () => {
+    state.folders = [
+      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "view" },
+    ];
+    await draw(<DriveScreen />);
+    expect(screenText(tree!)).not.toContain("Who sees its files");
   });
 
   it("offers Connect while no folder is connected", async () => {

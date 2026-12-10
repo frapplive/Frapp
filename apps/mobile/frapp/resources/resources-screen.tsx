@@ -8,7 +8,7 @@ import {
   isResourcesDayOne,
   minutesFilterRow,
   movableFiles,
-  placeFromParam,
+  placeFromAddress,
   resourcesViews,
   useMinutesList,
   useNowDate,
@@ -61,9 +61,18 @@ const VIEW_LABELS: Record<ResourcesView, string> = {
  *
  * The Minutes folder and a series folder in it are one dated list, as on
  * web (3C10 + 3B10, #7302 and #7284; R7Find, `resources-minutes.tsx`), with
- * its All | Chapter | Exec | Committees in the header's Filter.
+ * its All | Chapter | Exec | Committees in the header's Filter. Today's
+ * Minutes view (`type=minutes`, a hand-off from today's `documents` or
+ * `minutes` route; 3C13, #7305) stands in the Minutes folder
+ * (`placeFromAddress`), every series in its one list.
  */
-export function ResourcesScreen({ folder }: { folder: string | null }) {
+export function ResourcesScreen({
+  folder,
+  type = null,
+}: {
+  folder: string | null;
+  type?: string | null;
+}) {
   const { access } = useShellAccess();
   const views = resourcesViews(access);
   const backwork = backworkViewer(access.permissions);
@@ -77,7 +86,9 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
     picked && views.includes(picked) ? picked : views[0]!;
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
-  const place = data.index ? placeFromParam(data.index, folder) : undefined;
+  const place = data.index
+    ? placeFromAddress(data.index, folder, type)
+    : undefined;
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files (3C6, #7298).
   const [selecting, setSelecting] = useState(false);

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
@@ -12,7 +11,7 @@ import {
 import { CONTROL_WORDS } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { ConnectDriveDialog } from "../resources/drive-status";
-import { settingsPageRoute } from "../shell/places";
+import { resourceAccessPath, settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { Button } from "../ui/button";
@@ -33,7 +32,10 @@ import {
  * Settings › Chapter › Resources on the phone (3F8, #7450; R12Phones): the
  * same tabs, sections, words and order as web's
  * `apps/web/frapp/settings/resources-page.tsx`. Documents' Tools hold the
- * chapter's Google Drive folder, its own screen (`&view=drive`).
+ * chapter's Google Drive folder, its own screen (`&view=drive`), whose Who
+ * sees its files opens the connected folder's Who can see and edit (3C9's
+ * `/x/resource-access`; 3C13, #7505). The phone connects by link: Google's
+ * picker is a web page's (`apps/web/lib/google-drive-picker.ts`).
  */
 export function ResourcesScreen({
   tab,
@@ -87,8 +89,9 @@ function DriveRow() {
 
 /** The folder, its state, and Connect or Disconnect. */
 export function DriveScreen() {
+  const open = useShellNav();
   const { isOffline } = useConnection();
-  const drive = useDriveSettings({ tell });
+  const drive = useDriveSettings({ tell, withRootFolder: true });
   const [connecting, setConnecting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const connection = drive.connection;
@@ -117,6 +120,7 @@ export function DriveScreen() {
       </View>
     );
   } else if (connection) {
+    const root = drive.rootFolder;
     body = (
       <View style={styles.stack}>
         <Footnote>{WORDS.line}</Footnote>
@@ -126,15 +130,18 @@ export function DriveScreen() {
             title={connection.folder_name}
             meta={drive.stateLine ?? undefined}
           />
-          <Row
-            size="base"
-            title={WORDS.access}
-            meta={WORDS.accessLine}
-            trailing={
-              <Symbol name="open" size="small" tint={color.textFaint} />
-            }
-            onOpen={() => router.push({ pathname: "/documents" })}
-          />
+          {/* Until the first pass has made the folder, there is nothing to set. */}
+          {root ? (
+            <Row
+              size="base"
+              title={WORDS.access}
+              meta={WORDS.accessLine}
+              trailing={
+                <Symbol name="open" size="small" tint={color.textFaint} />
+              }
+              onOpen={() => open(resourceAccessPath(root.id))}
+            />
+          ) : null}
         </Group>
         <Button
           size="base"

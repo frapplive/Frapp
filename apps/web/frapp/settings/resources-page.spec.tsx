@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   failed: false,
   disconnect: vi.fn(),
   offline: false,
+  folders: [] as unknown[],
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -25,12 +26,13 @@ vi.mock("./who-can", () => ({
   WhoCanGroup: () => <p>Who can</p>,
   PermissionView: () => null,
 }));
-vi.mock("../resources/drive-status", () => ({
+vi.mock("../resources/drive-connect", () => ({
   ConnectDriveDialog: ({ open }: { open: boolean }) =>
     open ? <p>The connect form</p> : null,
 }));
-vi.mock("../resources/resource-paths", () => ({
-  todaysPage: (path: string) => `/today${path}`,
+vi.mock("@repo/hooks/use-documents", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useDocumentFolders: () => ({ data: state.folders }),
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -92,6 +94,9 @@ describe("Settings › Chapter › Resources", () => {
     state.status = CONNECTED;
     state.failed = false;
     state.offline = false;
+    state.folders = [
+      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "manage" },
+    ];
     state.disconnect.mockReset();
     state.disconnect.mockResolvedValue(undefined);
     toast.mockReset();
@@ -123,6 +128,23 @@ describe("Settings › Chapter › Resources", () => {
     );
     expect(state.disconnect).toHaveBeenCalled();
     expect(toast).toHaveBeenCalledWith({ line: "Google Drive disconnected" });
+  });
+
+  it("opens the connected folder's Who can see and edit in Resources", () => {
+    render(<ResourcesPage view="drive" />);
+    const link = screen.getByRole("link", { name: /Who sees its files/ });
+    expect(link.getAttribute("href")).toBe(
+      "/documents?folder=Chapter+files&access=folder-9",
+    );
+    expect(link.getAttribute("href")).not.toContain("app=");
+  });
+
+  it("leaves Who sees its files out until the viewer can manage the folder", () => {
+    state.folders = [
+      { id: "folder-9", name: "Chapter files", drive_folder_id: "f1", my_level: "edit" },
+    ];
+    render(<ResourcesPage view="drive" />);
+    expect(screen.queryByText("Who sees its files")).toBeNull();
   });
 
   it("offers Connect while no folder is connected", async () => {

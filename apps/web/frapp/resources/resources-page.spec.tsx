@@ -167,10 +167,27 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useGoogleDriveStatus: () => ({ data: state.drive }),
     useSyncGoogleDrive: () => mutation(state.sync),
     useConnectGoogleDrive: () => mutation(state.connect),
+    useConnectPickedGoogleDrive: () => mutation(vi.fn()),
     useGoogleDriveLinkInfo: () => ({ data: { available: false } }),
     useAddGoogleDriveLink: () => mutation(vi.fn()),
+    // Drive's settings over Resources (3C13): its own spec is Settings'.
+    useDriveSettings: () => ({
+      manages: true,
+      rootFolder: null,
+      status: { isPending: false, isError: false },
+      available: true,
+      connection:
+        (state.drive as { connection?: unknown } | undefined)?.connection ?? null,
+      value: null,
+      stateLine: "Synced today",
+      disconnecting: false,
+      disconnect: vi.fn(),
+    }),
   };
 });
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
 
 let nextId = 0;
 
@@ -782,6 +799,32 @@ describe("Upload (3C6)", () => {
   });
 });
 
+// New's Upload (`?new=1`, today's and the new New's) lands on Upload over
+// the place, the one-shot mark replaced so Back never opens it again (3C13).
+describe("New's Upload (3C13)", () => {
+  it("replaces `new=1` with Upload over the top", () => {
+    state.params = new URLSearchParams("new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).toHaveBeenCalledWith("/documents?panel=upload");
+  });
+
+  it("opens Upload over the folder the address stands in", () => {
+    state.params = new URLSearchParams("folder=House&new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).toHaveBeenCalledWith("/documents?folder=House&panel=upload");
+  });
+
+  it("waits for the library before it moves", () => {
+    state.data = resources({
+      ...officerLibrary(),
+      over: { index: null, loading: true },
+    });
+    state.params = new URLSearchParams("new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+});
+
 describe("Who can see and edit (3C9)", () => {
   it("draws a row per tier and role and saves the levels", async () => {
     const library = officerLibrary();
@@ -922,6 +965,30 @@ describe("Google Drive (3C11)", () => {
       screen.getByRole("button", { name: "Can't reach the folder in Google Drive" }),
     );
     expect(screen.queryByRole("button", { name: "Check again now" })).toBeNull();
+  });
+
+  it("sends a Documents officer without Settings to Drive's settings over Resources", async () => {
+    state.data = resources(officerLibrary());
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Up to date with Google Drive" }));
+    expect(screen.getByRole("link", { name: "Drive settings" })).toHaveAttribute(
+      "href",
+      "/documents?panel=drive",
+    );
+  });
+
+  it("draws Drive's settings at ?panel=drive, only for a manager", () => {
+    state.data = resources(officerLibrary());
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.params = new URLSearchParams("panel=drive");
+    const view = render(<ResourcesPage />);
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
+    expect(screen.getByText("Chapter files")).toBeInTheDocument();
+    view.unmount();
+    state.data = resources({ ...officerLibrary(), manages: false });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {
@@ -1224,6 +1291,38 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(
       await screen.findByRole("button", { name: "Spring minutes.pdf" }),
     ).toBeInTheDocument();
+  });
+
+  // Today's Minutes view (3C13, #7305): `/meetings`, a meeting's way back
+  // and New's New minutes all write `/documents?type=minutes`.
+  it("lands today's Minutes view, `type=minutes`, on the one list of every series", () => {
+    state.params = new URLSearchParams("type=minutes");
+    render(<ResourcesPage />);
+    expect(
+      within(section("Posted"))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Chapter, Sunday, November 29", "Cabinet Meeting, Monday, November 23"]);
+    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("starts the top clean after a search in `type=minutes`'s Minutes", () => {
+    state.params = new URLSearchParams("type=minutes");
+    const view = render(<ResourcesPage />);
+    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+      target: { value: "spring" },
+    });
+    state.params = new URLSearchParams();
+    view.rerender(<ResourcesPage />);
+    const field = screen.getByRole("searchbox") as HTMLInputElement;
+    expect(field.value).toBe("");
+  });
+
+  it("leaves New minutes' mark alone: today's page holds that form", () => {
+    state.params = new URLSearchParams("type=minutes&new=minutes");
+    render(<ResourcesPage />);
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("draws a series folder's address as the list for that series", () => {

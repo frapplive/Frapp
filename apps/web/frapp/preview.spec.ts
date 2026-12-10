@@ -12,11 +12,19 @@ import {
 } from "@repo/hooks/settings-old-links";
 import nextConfig from "../next.config.js";
 import { CREATE_CHAPTER_PATH } from "../lib/auth/join-visit";
+import { MINUTES_DOCUMENTS_HREF } from "../components/documents/document-links";
+import { newIntentHref } from "../components/layout/new-intent-href";
+import { newIntentPath, PLACE_PATHS } from "./shell/pages";
+import { uploadPath } from "./resources/resource-paths";
 import {
   ONE_SHOT_ADDRESS_PARAMS,
   WEB_ADDRESS_PARAMS,
   webAddressRow,
 } from "@repo/validation/web-addresses";
+import {
+  DOCUMENTS_TYPE_PARAM,
+  MINUTES_TYPE_PARAM_VALUE,
+} from "@repo/validation/document-links";
 import {
   ACTIVITY_KEPT_PARAMS,
   BACKWORK_KEPT_PARAMS,
@@ -26,6 +34,7 @@ import {
   LEARNED_ADDRESS_PARAMS,
   MOVED_TASK_PARAMS,
   LEGACY_ADDRESS_PARAMS,
+  LEGACY_ADDRESS_VALUES,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
@@ -156,6 +165,12 @@ describe("new Frapp preview routing", () => {
       // the new tree (3C12 and 3C13, #7304 and #7305).
       ["/documents?view=backwork", "/x/documents"],
       ["/backwork/upload", "/x/backwork/upload"],
+      // Today's Minutes view and New's Upload are the new page's (3C13,
+      // #7305): it stands in the Minutes folder, and opens Upload.
+      ["/documents?type=minutes", "/x/documents"],
+      ["/documents?type=x", "/x/documents"],
+      ["/documents?new=1", "/x/documents"],
+      ["/documents?folder=f1&new=1", "/x/documents"],
       // Where Google Calendar's, Discord's and Link a sign-in method's
       // returns land, on Settings' built pages (3F3, #7445).
       ["/preferences?section=apps", "/x/settings/linked-apps"],
@@ -188,7 +203,9 @@ describe("new Frapp preview routing", () => {
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
       "/events?hours=1",
-      "/documents?type=x",
+      // New minutes has no form in the new look yet (3C13, #7305).
+      "/documents?type=minutes&new=minutes",
+      "/documents?new=minutes",
       "/members?new=1",
       "/rush?view=follow-up",
       // One channel's settings, Discord import, a zone, the ledger on one
@@ -327,7 +344,15 @@ describe("new Frapp preview routing", () => {
         "new",
         "edit",
       ],
-      "/documents": ["folder", "document", "panel", "access", "view"],
+      "/documents": [
+        "folder",
+        "document",
+        "panel",
+        "access",
+        "view",
+        "type",
+        "new",
+      ],
       "/rush": ["prospect"],
       "/members": ["tab", "member", "sort"],
       "/settings": [
@@ -782,6 +807,85 @@ describe("Backwork's old links (3C13, #7305)", () => {
     }
     expect(redirectedTo("/documents?view=backwork", ON)).toBeNull();
     expect(redirectedTo("/documents?view=other", "")).toBeNull();
+  });
+});
+
+describe("Resources' old links (3C13, #7305)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+  // Every address the app itself writes into `/documents` with `type` or
+  // `new`, and where it lands with the switch on: Resources reads `type=`
+  // minutes (`placeFromAddress`) and `new=1` (Upload), and today's page
+  // keeps New minutes. The legacy Ask's and the new New's hrefs are held to
+  // these strings by `components/ask/new-actions.spec.tsx` and
+  // `frapp/ask/ask-page.spec.tsx`.
+  const minutesNew = newIntentHref(MINUTES_DOCUMENTS_HREF, "minutes");
+  it.each<[string, string, string | null]>([
+    // `/meetings`, today's minutes page's way back and Ask source links.
+    ["MINUTES_DOCUMENTS_HREF", MINUTES_DOCUMENTS_HREF, "/x/documents"],
+    // Today's Ask's Upload and the new New's Upload.
+    ["today's New Upload", newIntentHref("/documents"), "/x/documents"],
+    ["the new New's Upload", newIntentPath(PLACE_PATHS.resources), "/x/documents"],
+    // Upload's own address, which `new=1` is replaced by.
+    ["Upload over the top", uploadPath(null), "/x/documents"],
+    ["Upload over a folder", uploadPath("House"), "/x/documents"],
+    // Today's Ask's New minutes, `/meetings?new=1` and the new New's.
+    ["today's New minutes", minutesNew, null],
+    [
+      "the new New's New minutes",
+      newIntentPath(
+        `${PLACE_PATHS.resources}?${WEB_ADDRESS_PARAMS.documents.type}=${MINUTES_TYPE_PARAM_VALUE}`,
+        "minutes",
+      ),
+      null,
+    ],
+  ])("%s (%s) is served from %s", (_name, address, served) => {
+    expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
+  });
+
+  it("writes each producer's address as Resources and today's page read it", () => {
+    expect(MINUTES_DOCUMENTS_HREF).toBe("/documents?type=minutes");
+    expect(minutesNew).toBe("/documents?type=minutes&new=minutes");
+    expect(newIntentHref("/documents")).toBe("/documents?new=1");
+    expect(newIntentPath(PLACE_PATHS.resources)).toBe("/documents?new=1");
+    expect(uploadPath(null)).toBe("/documents?panel=upload");
+    expect(WEB_ADDRESS_PARAMS.documents.type).toBe(DOCUMENTS_TYPE_PARAM);
+    expect(ONE_SHOT_ADDRESS_PARAMS.new).toBe("new");
+  });
+
+  it("keeps only a learned key's values on today's page", () => {
+    expect(LEGACY_ADDRESS_VALUES).toEqual({
+      "/documents": { new: ["minutes"] },
+    });
+    const learned: Readonly<Record<string, readonly string[]>> =
+      LEARNED_ADDRESS_PARAMS;
+    for (const [route, values] of Object.entries(LEGACY_ADDRESS_VALUES)) {
+      for (const key of Object.keys(values)) {
+        expect(learned[route]).toContain(key);
+      }
+    }
+    // Matched whole: a value that only starts with one stays served.
+    expect(
+      servedFrom(newFrappRewrites(), "/documents?new=minutes-later", ON),
+    ).toBe("/x/documents");
+  });
+
+  it("leaves today's page at every one of them without the switch, and when marked", () => {
+    for (const address of [
+      MINUTES_DOCUMENTS_HREF,
+      minutesNew,
+      newIntentHref("/documents"),
+    ]) {
+      expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
+      expect(
+        servedFrom(
+          newFrappRewrites(),
+          `${address}&${CURRENT_APP_PARAM}=0`,
+          ON,
+        ),
+      ).toBeNull();
+      expect(redirectedTo(address, ON)).toBeNull();
+      expect(redirectedTo(address, "")).toBeNull();
+    }
   });
 });
 

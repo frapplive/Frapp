@@ -140,6 +140,8 @@ import {
   uploadDocumentVersion,
 } from "@/lib/more/document-upload";
 import { firstParam } from "@/lib/route-params";
+import { arrivedByLink, documentsHandoff } from "@/lib/links/link-arrival";
+import { useLinkHandoff } from "@/lib/links/link-handoff";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
@@ -258,7 +260,25 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * minutes, from their own screen. The screen is titled Resources, as web's
  * page and the You row are (`SECTION_NAMES.resources`).
  */
-export default function DocumentsScreen() {
+export default function DocumentsRoute() {
+  // A link to Documents, or to its Minutes view, from outside the app opens
+  // the new Resources (on its Minutes folder for `type=minutes`) for an
+  // account whose preview switch answers on, as Calendar's old routes do
+  // (3C13, #7305; `lib/links/link-handoff.ts`). The app's own pushes (You's
+  // row, a meeting's way back, `/minutes` opened in the app) never carry the
+  // mark, so they keep today's screen.
+  const params = useLocalSearchParams<{
+    [DOCUMENTS_TYPE_PARAM]?: string | string[];
+    from?: string | string[];
+  }>();
+  const held = useLinkHandoff(
+    documentsHandoff(params[DOCUMENTS_TYPE_PARAM]),
+    arrivedByLink(params.from),
+  );
+  return held ? null : <DocumentsScreen />;
+}
+
+function DocumentsScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const router = useRouter();
