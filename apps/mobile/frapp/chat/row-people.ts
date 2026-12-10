@@ -1,10 +1,9 @@
-import { useMemo } from "react";
-import { hiddenForwardedText, type BlockState } from "@repo/chat-core/blocks";
+import { useLayoutEffect, useMemo, useRef } from "react";
+import type { BlockState } from "@repo/chat-core/blocks";
 import {
   authorProfileUserId,
   mentionedUserId,
 } from "@repo/chat-core/profile-targets";
-import { replyPreviewText } from "@repo/chat-core/reply-preview";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
   resolveAuthorAvatar,
@@ -17,7 +16,12 @@ import {
   useMemberDisplayNames,
   useMentionRoles,
 } from "@repo/hooks";
-import { isDirectChannel, SYSTEM_SENDER_ID } from "@repo/validation";
+import {
+  forwardedFacts,
+  replyQuote,
+  type ReplyQuote,
+} from "@repo/hooks/chat-row-facts";
+import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { memberPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { RowKit } from "./message-row";
@@ -39,7 +43,8 @@ export type PersonFace = Pick<
  * And what today's chat draws that the first rows didn't (#7590): Frapp's
  * crest on its own posts and an imported author's own picture (#1231),
  * whose page a tap on the name, the face or an `@` chip opens (#3726), a
- * forwarded copy's author and channel (#4864), and a reply's quote.
+ * forwarded copy's author and channel (#4864). A reply's quote is
+ * `useReplyQuotes`, read by each row for its own parent.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -48,13 +53,7 @@ export function useRowPeople(input: {
   viewerId: string | null;
 }): Pick<
   RowKit,
-  | "authorOf"
-  | "nameOf"
-  | "flair"
-  | "openProfile"
-  | "mentionedIn"
-  | "forwardOf"
-  | "quoteOf"
+  "authorOf" | "nameOf" | "flair" | "openProfile" | "mentionedIn" | "forwardOf"
 > & {
   faceOf: (userId: string) => PersonFace;
 } {
@@ -76,16 +75,6 @@ export function useRowPeople(input: {
   return useMemo(() => {
     const nameOf = (userId: string) =>
       resolveAuthorLabel({ sender_id: userId }, nameFor, null);
-    const byId = new Map(messages.map((message) => [message.id, message]));
-    const channelName = (id: string | null) => {
-      if (!id || !Array.isArray(channels)) return null;
-      const found = (
-        channels as ReadonlyArray<{ id?: string; name?: string; type?: string }>
-      ).find((row) => row.id === id);
-      return found?.name && !isDirectChannel({ type: found.type ?? "" })
-        ? found.name
-        : null;
-    };
     return {
       authorOf: (message: ChatMessage) => ({
         name: resolveAuthorLabel(message, nameFor, null),
@@ -109,26 +98,8 @@ export function useRowPeople(input: {
       openProfile: (userId: string) => nav(memberPath(userId)),
       mentionedIn: (message: ChatMessage, handle: string) =>
         mentionedUserId(message, handle, nameFor),
-      forwardOf: (message: ChatMessage, blockState: BlockState) => {
-        const copy = message.forwarded_from;
-        if (!copy) return null;
-        return {
-          hidden: hiddenForwardedText(copy, message, blockState, viewerId),
-          author: resolveAuthorLabel(copy, nameFor, viewerId),
-          channel: channelName(copy.channel_id),
-        };
-      },
-      quoteOf: (message: ChatMessage) => {
-        const original = message.reply_to_id
-          ? byId.get(message.reply_to_id)
-          : undefined;
-        return original
-          ? {
-              name: resolveAuthorLabel(original, nameFor, null),
-              text: replyPreviewText(original),
-            }
-          : null;
-      },
+      forwardOf: (message: ChatMessage, blockState: BlockState) =>
+        forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
     };
   }, [
     nameFor,
@@ -140,7 +111,6 @@ export function useRowPeople(input: {
     nav,
     imported,
     channels,
-    messages,
     viewerId,
   ]);
 }
@@ -176,5 +146,67 @@ export function useMentionTargets() {
   return useMemo(
     () => ({ members, roleNames: roles?.map((role) => role.name) }),
     [members, roles],
+  );
+}
+
+/** Where each row reads the quote of the message it answers. */
+export type ReplyQuotes = {
+  /** The quote, or `null` while the message it answers isn't loaded. */
+  get: (messageId: string) => ReplyQuote | null;
+  subscribe: (onChange: () => void) => () => void;
+};
+
+/**
+ * A reply's quote of the message it answers (web's, today's phone chat's),
+ * as the block list leaves it (`replyQuote`), held in a store each row reads
+ * for its own parent (`useSyncExternalStore`), so a new message re-renders
+ * only the rows whose quote it changed, never the whole list. A quote whose
+ * words haven't changed is the same object, so a row's read holds still.
+ */
+export function useReplyQuotes(input: {
+  messages: readonly ChatMessage[];
+  blockState: BlockState;
+  viewerId: string | null;
+}): ReplyQuotes {
+  const { messages, blockState, viewerId } = input;
+  const { nameFor } = useMemberDisplayNames();
+  const latest = useRef({ messages, blockState, viewerId, nameFor });
+  const store = useRef<{
+    byId: Map<string, ChatMessage> | null;
+    held: Map<string, ReplyQuote>;
+    listeners: Set<() => void>;
+  }>({ byId: null, held: new Map(), listeners: new Set() });
+  useLayoutEffect(() => {
+    latest.current = { messages, blockState, viewerId, nameFor };
+    store.current.byId = null;
+    for (const listener of store.current.listeners) listener();
+  }, [messages, blockState, viewerId, nameFor]);
+  return useMemo<ReplyQuotes>(
+    () => ({
+      get: (messageId) => {
+        const now = latest.current;
+        const box = store.current;
+        box.byId ??= new Map(now.messages.map((row) => [row.id, row]));
+        const parent = box.byId.get(messageId);
+        if (!parent) return null;
+        const next = replyQuote(
+          parent,
+          now.nameFor,
+          now.blockState,
+          now.viewerId,
+        );
+        const held = box.held.get(messageId);
+        if (held && held.name === next.name && held.text === next.text) {
+          return held;
+        }
+        box.held.set(messageId, next);
+        return next;
+      },
+      subscribe: (onChange) => {
+        store.current.listeners.add(onChange);
+        return () => store.current.listeners.delete(onChange);
+      },
+    }),
+    [],
   );
 }

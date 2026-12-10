@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { hiddenForwardedText, type BlockState } from "@repo/chat-core/blocks";
+import type { BlockState } from "@repo/chat-core/blocks";
 import {
   authorProfileUserId,
   mentionedUserId,
@@ -14,7 +14,8 @@ import {
   useChannels,
   useMemberDisplayNames,
 } from "@repo/hooks";
-import { isDirectChannel, SYSTEM_SENDER_ID } from "@repo/validation";
+import { forwardedFacts, replyQuote } from "@repo/hooks/chat-row-facts";
+import { SYSTEM_SENDER_ID } from "@repo/validation";
 import type { RowKit } from "./row-kit";
 
 /** Frapp's crest, on a post the system wrote (the chapter's own, #6133). */
@@ -26,15 +27,21 @@ export const SYSTEM_AVATAR_SRC = "/brand/system-avatar.png";
  * `useRowPeople` is: the sender's name, face (Frapp's crest on its own
  * posts, an imported author's own picture, #1231), initials' tint and role
  * colour (#7189), whose profile the name and face open (#3726), who a chip
- * names, and a forwarded copy's author and channel (#4864).
+ * names, a forwarded copy's author and channel (#4864), and a reply's
+ * quote, each as the block list leaves it (`@repo/hooks/chat-row-facts`).
  */
 export function useRowPeople(input: {
   channelId: string;
   messages: readonly ChatMessage[];
+  /** The loaded messages by id, for a reply's quote. */
+  byId: ReadonlyMap<string, ChatMessage>;
   blockState: BlockState;
   viewerId: string | null;
-}): Pick<RowKit, "authorOf" | "nameOf" | "mentionedIn" | "forwardOf"> {
-  const { channelId, messages, blockState, viewerId } = input;
+}): Pick<
+  RowKit,
+  "authorOf" | "nameOf" | "mentionedIn" | "forwardOf" | "quoteOf"
+> {
+  const { channelId, messages, byId, blockState, viewerId } = input;
   const { nameFor, avatarFor, avatarTintFor, roleColorFor } =
     useMemberDisplayNames();
   const imported = useAuthorAvatars(channelId, messages as ChatMessage[]).data;
@@ -44,15 +51,6 @@ export function useRowPeople(input: {
     const listed = nameFor;
     const nameOf = (userId: string) =>
       resolveAuthorLabel({ sender_id: userId }, nameFor, null);
-    const channelName = (id: string | null) => {
-      if (!id || !Array.isArray(channels)) return null;
-      const channel = (
-        channels as ReadonlyArray<{ id?: string; name?: string; type?: string }>
-      ).find((row) => row.id === id);
-      return channel?.name && !isDirectChannel({ type: channel.type ?? "" })
-        ? channel.name
-        : null;
-    };
     return {
       authorOf: (message: ChatMessage) => ({
         name: resolveAuthorLabel(message, nameFor, null),
@@ -67,14 +65,15 @@ export function useRowPeople(input: {
       nameOf,
       mentionedIn: (message: ChatMessage, handle: string) =>
         mentionedUserId(message, handle, listed),
-      forwardOf: (message: ChatMessage) => {
-        const copy = message.forwarded_from;
-        if (!copy) return null;
-        return {
-          hidden: hiddenForwardedText(copy, message, blockState, viewerId),
-          author: resolveAuthorLabel(copy, nameFor, viewerId),
-          channel: channelName(copy.channel_id),
-        };
+      forwardOf: (message: ChatMessage) =>
+        forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
+      quoteOf: (message: ChatMessage) => {
+        const parent = message.reply_to_id
+          ? byId.get(message.reply_to_id)
+          : undefined;
+        return parent
+          ? replyQuote(parent, nameFor, blockState, viewerId)
+          : null;
       },
     };
   }, [
@@ -84,6 +83,7 @@ export function useRowPeople(input: {
     roleColorFor,
     imported,
     channels,
+    byId,
     blockState,
     viewerId,
   ]);

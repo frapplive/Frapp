@@ -14,7 +14,11 @@ import {
 import { PlayGlyph } from "@/components/control-glyphs";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { PLAYER_REFERRER, stayOnPlayer } from "@/lib/chat/video-player";
+import {
+  PLAYER_REFERRER,
+  PLAYER_WEBVIEW_SETTINGS,
+  stayOnPlayer,
+} from "@/lib/chat/video-player";
 import { loadWebView } from "@/lib/webview";
 
 export interface LinkPreviewCardProps {
@@ -197,25 +201,10 @@ function LinkPreviewVideo({
               headers: { Referer: PLAYER_REFERRER },
             }}
             style={StyleSheet.absoluteFill}
-            // Every request reaches `stayOnPlayer`: the library hands one
-            // off the whitelist straight to the OS (`Linking.openURL`), any
-            // scheme, before asking the app, so the whitelist is left open
-            // and `stayOnPlayer` is the one gate.
-            originWhitelist={["*"]}
+            {...PLAYER_WEBVIEW_SETTINGS}
             onShouldStartLoadWithRequest={(request) =>
               stayOnPlayer(request, embed)
             }
-            allowsInlineMediaPlayback
-            allowsFullscreenVideo
-            mediaPlaybackRequiresUserAction={false}
-            javaScriptCanOpenWindowsAutomatically={false}
-            setSupportMultipleWindows={false}
-            allowFileAccess={false}
-            allowFileAccessFromFileURLs={false}
-            allowUniversalAccessFromFileURLs={false}
-            incognito
-            bounces={false}
-            scrollEnabled={false}
           />
         </View>
       );

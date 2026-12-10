@@ -262,8 +262,19 @@ export function Conversation({
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
-  const [asked, setAsked] = useState<AskedPane | null>(null);
-  const [person, setPerson] = useState<string | null>(null);
+  // The pane asked for, or the member whose profile a name, face or chip
+  // opened (#3726): one state, so anything that asks for a pane, or gives
+  // the middle back, replaces a profile too.
+  const [asking, setAsking] = useState<AskedPane | { person: string } | null>(
+    null,
+  );
+  const asked = typeof asking === "string" ? asking : null;
+  const person = typeof asking === "object" && asking ? asking.person : null;
+  const setAsked = setAsking;
+  const setPerson = useCallback(
+    (userId: string | null) => setAsking(userId ? { person: userId } : null),
+    [setAsking],
+  );
   const remembers = !narrow && !direct;
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
@@ -279,22 +290,21 @@ export function Conversation({
     remembers ? setMembersShown(shown) : setMembersHere(shown);
   // Opening is a step in history; closing goes Back over it when this tab
   // pushed it, as today's chat does, so Back never lands on the same page.
-  const openThread = useCallback(
-    (message: ChatMessage) => pushAddress({ [CHAT_THREAD_PARAM]: message.id }),
-    [],
-  );
+  // A thread takes the pane from a profile, which doesn't come back after.
+  const openThread = useCallback((message: ChatMessage) => {
+    setAsking((now) => (typeof now === "object" ? null : now));
+    pushAddress({ [CHAT_THREAD_PARAM]: message.id });
+  }, [setAsking]);
   const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
   const ask = (kind: AskedPane) => {
-    setPerson(null);
     if (side?.kind === "thread") {
       closeThread();
       setAsked(kind);
     } else setAsked(side?.kind === kind ? null : kind);
   };
   const showMembers = () => {
-    setPerson(null);
     if (side?.kind === "thread") closeThread();
     setAsked(null);
     setMembers(true);
@@ -725,6 +735,7 @@ export function Conversation({
   const people = useRowPeople({
     channelId,
     messages: chat.messages,
+    byId,
     blockState,
     viewerId,
   });
@@ -745,14 +756,6 @@ export function Conversation({
       openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
-      quoteOf: (message) => {
-        const original = message.reply_to_id
-          ? byId.get(message.reply_to_id)
-          : undefined;
-        return original
-          ? { name: authorName(original), text: replyPreviewText(original) }
-          : null;
-      },
       menuOf,
       canReply,
       startReply,
@@ -783,7 +786,6 @@ export function Conversation({
       albumOffer,
       viewerId,
       blockState,
-      byId,
       menuOf,
       canReply,
       startReply,
@@ -801,7 +803,6 @@ export function Conversation({
       readers,
       people,
       openProfile,
-      authorName,
     ],
   );
 

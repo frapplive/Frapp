@@ -189,8 +189,6 @@ function Thread({
       viewerId,
       density,
       ...people,
-      // A thread holds no quotes: a reply answers the thread, as on web.
-      quoteOf: undefined,
       // A reply holds no thread of its own.
       openThread: null,
       // As web's: where the member can't reply they can't react either.

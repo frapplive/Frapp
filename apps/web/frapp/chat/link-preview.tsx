@@ -10,6 +10,8 @@ import {
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,
+  VIDEO_PLAYER_ALLOW,
+  VIDEO_PLAYER_SANDBOX,
   type VideoEmbed,
 } from "@repo/validation";
 import { cn } from "../ui/cn";
@@ -115,12 +117,6 @@ function PreviewImage({ src }: { src: string }) {
   );
 }
 
-/** The iframe's permissions: play, full screen, and the player's own links. */
-const PLAYER_ALLOW =
-  "autoplay; encrypted-media; picture-in-picture; fullscreen";
-const PLAYER_SANDBOX =
-  "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox";
-
 /**
  * A video link's thumbnail and play button, then its player (#6410). The
  * player's address is built from the card's provider and id
@@ -156,9 +152,9 @@ function VideoEmbedBox({
           // An iframe's title is its accessible name (WCAG 4.1.2), not a hover box.
           // eslint-disable-next-line no-restricted-syntax
           title={title ? `${provider} video: ${title}` : `${provider} video`}
-          allow={PLAYER_ALLOW}
+          allow={VIDEO_PLAYER_ALLOW}
           allowFullScreen
-          sandbox={PLAYER_SANDBOX}
+          sandbox={VIDEO_PLAYER_SANDBOX}
           referrerPolicy="strict-origin-when-cross-origin"
           className="fr:absolute fr:inset-0 fr:h-full fr:w-full fr:border-0"
         />

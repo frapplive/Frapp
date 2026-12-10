@@ -42,3 +42,25 @@ export function stayOnPlayer(
   if (target.protocol === "https:") void openMessageLink(target.href);
   return false;
 }
+
+/**
+ * The player WebView's fixed settings (#6410, #6430), one home for today's
+ * card and the new look's: every request reaches `stayOnPlayer` (the
+ * library hands one off the whitelist straight to the OS before asking the
+ * app, so the whitelist is left open and `stayOnPlayer` is the one gate), no
+ * windows, no file access, nothing kept between plays.
+ */
+export const PLAYER_WEBVIEW_SETTINGS = {
+  originWhitelist: ["*"] as string[],
+  allowsInlineMediaPlayback: true,
+  allowsFullscreenVideo: true,
+  mediaPlaybackRequiresUserAction: false,
+  javaScriptCanOpenWindowsAutomatically: false,
+  setSupportMultipleWindows: false,
+  allowFileAccess: false,
+  allowFileAccessFromFileURLs: false,
+  allowUniversalAccessFromFileURLs: false,
+  incognito: true,
+  bounces: false,
+  scrollEnabled: false,
+} as const;

@@ -11,7 +11,11 @@ import {
   type VideoEmbed,
 } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
-import { PLAYER_REFERRER, stayOnPlayer } from "@/lib/chat/video-player";
+import {
+  PLAYER_REFERRER,
+  PLAYER_WEBVIEW_SETTINGS,
+  stayOnPlayer,
+} from "@/lib/chat/video-player";
 import { loadWebView } from "@/lib/webview";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { Symbol } from "../ui/symbol";
@@ -164,22 +168,10 @@ function VideoEmbedBox({
             headers: { Referer: PLAYER_REFERRER },
           }}
           style={StyleSheet.absoluteFill}
-          // Every request reaches `stayOnPlayer`, the one gate.
-          originWhitelist={["*"]}
+          {...PLAYER_WEBVIEW_SETTINGS}
           onShouldStartLoadWithRequest={(request) =>
             stayOnPlayer(request, embed)
           }
-          allowsInlineMediaPlayback
-          allowsFullscreenVideo
-          mediaPlaybackRequiresUserAction={false}
-          javaScriptCanOpenWindowsAutomatically={false}
-          setSupportMultipleWindows={false}
-          allowFileAccess={false}
-          allowFileAccessFromFileURLs={false}
-          allowUniversalAccessFromFileURLs={false}
-          incognito
-          bounces={false}
-          scrollEnabled={false}
         />
       </View>
     );

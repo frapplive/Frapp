@@ -121,10 +121,12 @@ export const MessageBody = memo(function MessageBody({
   /** Which `@` words pinged someone (`useMentionChips`). */
   chips: (token: string) => boolean;
   /**
-   * A press on an `@` chip, with its words (`@Alex Brandt`): it opens who
-   * it names (#3726, `mentionedUserId`). Without it a chip is only drawn.
+   * What a press on an `@` chip does, from its words (`@Alex Brandt`): open
+   * who it names (#3726, `mentionedUserId`). `null` for a chip that names
+   * no one (a role, someone who left), which stays a plain mark, as does
+   * every chip without it.
    */
-  onChip?: (handle: string) => void;
+  onChip?: (handle: string) => (() => void) | null;
 }) {
   const flatten = skipsMarkdownParse(content);
   return (
@@ -181,11 +183,15 @@ export const MessageBody = memo(function MessageBody({
           ) : (
             <>{children}</>
           ),
-        mark: ({ className, children }) =>
-          onChip && className === MENTION_CLASS ? (
+        mark: ({ className, children }) => {
+          const open =
+            onChip && className === MENTION_CLASS
+              ? onChip(textOf(children))
+              : null;
+          return open ? (
             <button
               type="button"
-              onClick={() => onChip(textOf(children))}
+              onClick={open}
               className={cn(
                 "fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
                 FOCUS_CLASS,
@@ -195,7 +201,8 @@ export const MessageBody = memo(function MessageBody({
             </button>
           ) : (
             <mark className={className}>{children}</mark>
-          ),
+          );
+        },
         [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
       }}
     >

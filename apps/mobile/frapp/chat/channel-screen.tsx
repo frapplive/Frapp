@@ -88,7 +88,12 @@ import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
-import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
+import {
+  reactionToggle,
+  useMentionTargets,
+  useReplyQuotes,
+  useRowPeople,
+} from "./row-people";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -497,12 +502,19 @@ function Conversation({
   // What sits behind the messages. A task's pill and code paint an opaque
   // fill over it (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel.id);
+  // A reply's quote (#7590), each row reading its own parent.
+  const quotes = useReplyQuotes({
+    messages: chat.messages,
+    blockState,
+    viewerId,
+  });
 
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
       density,
       ...people,
+      quotes,
       openThread: threads ? openThread : null,
       canReact,
       blockState,
@@ -527,6 +539,7 @@ function Conversation({
       viewerId,
       density,
       people,
+      quotes,
       threads,
       openThread,
       canReact,

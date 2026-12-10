@@ -1,4 +1,11 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   Keyboard,
   Pressable,
@@ -53,14 +60,28 @@ import {
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
+import type { ReplyQuotes } from "./row-people";
 import {
   MessageBody,
   linkActions,
+  type ChipPress,
   parseMessageBody,
   runLinkAction,
 } from "./message-body";
 
 export type { RowKit } from "./row-kit";
+
+const NO_QUOTES = () => () => undefined;
+
+/** The quote of the message a reply answers, read for this row alone. */
+function useReplyQuote(
+  quotes: ReplyQuotes | undefined,
+  parentId: string | null,
+) {
+  return useSyncExternalStore(quotes?.subscribe ?? NO_QUOTES, () =>
+    quotes && parentId ? quotes.get(parentId) : null,
+  );
+}
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
@@ -205,8 +226,8 @@ export const MessageRow = memo(function MessageRow({
   const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
   // What today's chat draws around the words (#7590): the reply's quote, a
   // forwarded copy's card, the link's card, and Pinned after the words.
-  const quote =
-    !tombstone && message.reply_to_id ? (kit.quoteOf?.(message) ?? null) : null;
+  const quoting = tombstone ? null : message.reply_to_id;
+  const quote = useReplyQuote(kit.quotes, quoting);
   const forward =
     quiet || !message.forwarded_from
       ? null
@@ -220,15 +241,18 @@ export const MessageRow = memo(function MessageRow({
     () => (openProfile && profileId ? () => openProfile(profileId) : undefined),
     [openProfile, profileId],
   );
-  const onChip = useMemo(
+  const onChip = useMemo<ChipPress | null>(
     () =>
       openProfile && mentionedIn
-        ? (handle: string) => {
-            const id = mentionedIn(message, handle);
-            if (id) openProfile(id);
+        ? {
+            open: (handle) => {
+              const id = mentionedIn(message, handle);
+              return id ? () => openProfile(id) : null;
+            },
+            hold,
           }
         : null,
-    [openProfile, mentionedIn, message],
+    [openProfile, mentionedIn, message, hold],
   );
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
@@ -286,12 +310,17 @@ export const MessageRow = memo(function MessageRow({
       ) : null}
     </View>
   ) : null;
+  // Pinned rides the words' last line; a message with no words (a photo, a
+  // GIF) says it on its own line under them instead, never in a bubble of
+  // its own.
+  const wordless = !parsed || parsed.empty;
+  const pinnedInline = pinnedHere && !wordless;
   const editedMark =
-    edited || pinnedHere ? (
+    edited || pinnedInline ? (
       <Text style={[styles.edited, ink]}>
         {[
           edited ? ` ${MESSAGE_WORDS.edited}` : "",
-          pinnedHere ? ` ${MESSAGE_WORDS.pinned}` : "",
+          pinnedInline ? ` ${MESSAGE_WORDS.pinned}` : "",
         ].join("")}
       </Text>
     ) : null;
@@ -300,6 +329,8 @@ export const MessageRow = memo(function MessageRow({
     <Text
       numberOfLines={inline ? undefined : 1}
       onPress={openAuthor}
+      // Holding the name still opens the row's sheet (#6978).
+      onLongPress={openAuthor ? hold : undefined}
       style={[
         inline ? styles.leadName : styles.name,
         author.roleColor ? { color: author.roleColor } : null,
@@ -406,6 +437,12 @@ export const MessageRow = memo(function MessageRow({
       onControl={setGifControl}
     />
   ) : null;
+  const pinnedLine =
+    pinnedHere && wordless ? (
+      <Text style={[styles.edited, own && styles.pinnedOwn]}>
+        {MESSAGE_WORDS.pinned}
+      </Text>
+    ) : null;
   const summary = replies ? (
     <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
   ) : null;
@@ -435,7 +472,7 @@ export const MessageRow = memo(function MessageRow({
         {quote.text}
       </Text>
     </View>
-  ) : !tombstone && message.reply_to_id && kit.quoteOf ? (
+  ) : quoting && kit.quotes ? (
     <Text style={[styles.quote, styles.quoteWords]}>
       {MESSAGE_WORDS.originalNotLoaded}
     </Text>
@@ -444,7 +481,13 @@ export const MessageRow = memo(function MessageRow({
     forward || preview ? (
       <>
         {forward && message.forwarded_from ? (
-          <ForwardedCard forwarded={message.forwarded_from} facts={forward} />
+          <ForwardedCard
+            forwarded={message.forwarded_from}
+            facts={forward}
+            gif={(copyGif) => (
+              <MessageGifTile gif={copyGif} own={own} onLongPress={hold} />
+            )}
+          />
         ) : null}
         {preview ? (
           <LinkPreviewCard
@@ -493,6 +536,7 @@ export const MessageRow = memo(function MessageRow({
           {extras}
           {filesNode}
           {gifNode}
+          {pinnedLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -514,6 +558,7 @@ export const MessageRow = memo(function MessageRow({
           {extras}
           {filesNode}
           {gifNode}
+          {pinnedLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -1022,6 +1067,7 @@ const styles = StyleSheet.create({
     maxWidth: "100%",
   },
   quoteOwn: { alignSelf: "flex-end" },
+  pinnedOwn: { alignSelf: "flex-end" },
   quoteWords: { ...text("meta"), color: color.textMuted },
   quoteName: { ...text("meta", "semibold"), color: color.text },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },

@@ -1,5 +1,6 @@
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ForwardedFacts } from "./forwarded-card";
+import type { ReplyQuotes } from "./row-people";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { Flair } from "./flair";
@@ -41,10 +42,10 @@ export type RowKit = {
     blockState: BlockState,
   ) => ForwardedFacts | null;
   /**
-   * The message a reply answers, where it is loaded (web's quote); a thread
-   * holds none, so it has no `quoteOf`.
+   * The quotes of the messages replies answer (`useReplyQuotes`); a thread
+   * holds none, so it has none.
    */
-  quoteOf?: (message: ChatMessage) => { name: string; text: string } | null;
+  quotes?: ReplyQuotes;
   /** The Holiday season's flair, read once for the conversation. */
   flair: Flair;
   /**

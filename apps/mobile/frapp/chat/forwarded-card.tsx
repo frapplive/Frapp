@@ -1,3 +1,4 @@
+import { useMemo, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   FORWARDED_LABEL,
@@ -6,21 +7,11 @@ import {
 } from "@repo/chat-core/forwarded";
 import type { ForwardedFrom } from "@repo/chat-core/types";
 import { formatRelativeDayTime } from "@repo/formatting";
+import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { color, radius, size, space, text } from "../theme";
 import { MessageBody, parseMessageBody } from "./message-body";
 
-/** What a forwarded copy's card names beyond the copy itself. */
-export type ForwardedFacts = {
-  /**
-   * The placeholder for a copy the viewer's block list hides
-   * (`hiddenForwardedText`): nothing its author wrote is drawn.
-   */
-  hidden: string | null;
-  /** Who wrote the original, as the roster names them. */
-  author: string;
-  /** The channel it came from, where the viewer's list holds it; else `null`. */
-  channel: string | null;
-};
+export type { ForwardedFacts };
 
 const NO_CHIPS = () => false;
 
@@ -35,18 +26,23 @@ const NO_CHIPS = () => false;
 export function ForwardedCard({
   forwarded,
   facts,
+  gif,
 }: {
   forwarded: ForwardedFrom;
   facts: ForwardedFacts;
+  /** Draws the original's GIF, as the row draws its own. */
+  gif: (gif: NonNullable<ForwardedFrom["gif"]>) => ReactNode;
 }) {
   const placeholder = forwarded.deleted
     ? FORWARDED_ORIGINAL_DELETED
     : facts.hidden;
   const when = formatRelativeDayTime(forwarded.created_at);
   const files = forwardedAttachmentLabel(forwarded.attachment_count);
-  const words = forwarded.content.trim()
-    ? parseMessageBody(forwarded.content, NO_CHIPS)
-    : null;
+  const content = forwarded.content;
+  const words = useMemo(
+    () => (content.trim() ? parseMessageBody(content, NO_CHIPS) : null),
+    [content],
+  );
   return (
     <View testID="forwarded-card" style={styles.card}>
       <Text style={styles.label}>{FORWARDED_LABEL}</Text>
@@ -62,9 +58,7 @@ export function ForwardedCard({
             ) : null}
           </Text>
           {words && !words.empty ? <MessageBody parsed={words} /> : null}
-          {forwarded.gif ? (
-            <Text style={styles.meta}>{forwarded.gif.title}</Text>
-          ) : null}
+          {forwarded.gif ? gif(forwarded.gif) : null}
           {files ? <Text style={styles.meta}>{files}</Text> : null}
         </>
       )}

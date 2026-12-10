@@ -499,6 +499,42 @@ describe("what today's chat draws on a row (#7590)", () => {
     expect(card).toHaveTextContent("2 attachments");
   });
 
+  it("says a forwarded copy's original was deleted, and nothing of it", () => {
+    draw(
+      message({
+        content: "",
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: null,
+          author_name: null,
+          content: "",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: true,
+          sender_blocked: false,
+        },
+      } as Partial<ChatMessage>),
+      {
+        forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }),
+      },
+    );
+    const card = document.querySelector(
+      '[data-slot="forwarded-card"]',
+    ) as HTMLElement;
+    expect(card).toHaveTextContent("Original message was deleted");
+    expect(card).not.toHaveTextContent("Maya Kim");
+  });
+
+  it("leaves a role chip plain: it names no one to open", () => {
+    draw(message({ content: "@Brothers meeting at 8", mentions: ["u1"] }), {
+      openProfile: vi.fn(),
+      mentionedIn: () => null,
+    });
+    expect(screen.queryByRole("button", { name: "@Brothers" })).toBeNull();
+  });
+
   it("says only that a forwarded copy is hidden, when the block list hides it", () => {
     draw(
       message({

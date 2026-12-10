@@ -8,24 +8,11 @@ import {
 import type { ForwardedFrom } from "@repo/chat-core/types";
 import type { ReactNode } from "react";
 import { formatRelativeDayTime } from "@repo/formatting";
+import type { ForwardedFacts } from "@repo/hooks/chat-row-facts";
 import { EmojiText } from "../ui/emoji";
 import { MessageBody } from "./message-body";
 
-/** What a forwarded copy's card names beyond the copy itself. */
-export type ForwardedFacts = {
-  /**
-   * The placeholder for a copy the viewer's block list hides
-   * (`hiddenForwardedText`): nothing its author wrote is drawn.
-   */
-  hidden: string | null;
-  /** Who wrote the original, as the roster names them. */
-  author: string;
-  /**
-   * The channel it came from, where the viewer's channel list holds it and
-   * it isn't a direct conversation; else `null`.
-   */
-  channel: string | null;
-};
+export type { ForwardedFacts };
 
 const NO_CHIPS = () => false;
 

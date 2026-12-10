@@ -304,10 +304,16 @@ function Title({
 const RoleContext = createContext<TypeRoleName>("body");
 
 /**
- * A tap on an `@` chip, with its words (`@Sam`): it opens who it names
- * (#3726, `mentionedUserId`). `null` where a chip is only drawn.
+ * What a tap on an `@` chip does, from its words (`@Sam`): open who it
+ * names (#3726, `mentionedUserId`), or `null` for one that names no one (a
+ * role, someone who left), which stays a plain chip; and the row's press
+ * and hold, which a held chip still opens. `null` where chips are only drawn.
  */
-const ChipPressContext = createContext<((handle: string) => void) | null>(null);
+export type ChipPress = {
+  open: (handle: string) => (() => void) | null;
+  hold?: () => void;
+};
+const ChipPressContext = createContext<ChipPress | null>(null);
 
 /** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
 function EmojiElement({
@@ -329,13 +335,14 @@ function EmojiElement({
 function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
   const accent = useAccent();
   const onAccent = useContext(OnAccentContext);
-  const onChip = useContext(ChipPressContext);
+  const chip = useContext(ChipPressContext);
   const { bold, italic } = useContext(EmphasisContext);
-  const handle = onChip ? textOf(node as HastNode) : "";
+  const open = chip ? chip.open(textOf(node as HastNode)) : null;
   return (
     <Text
-      accessibilityRole={onChip ? "link" : undefined}
-      onPress={onChip ? () => onChip(handle) : undefined}
+      accessibilityRole={open ? "link" : undefined}
+      onPress={open ?? undefined}
+      onLongPress={open ? chip?.hold : undefined}
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: accent.text,
@@ -450,8 +457,8 @@ export function MessageBody({
   trailing?: ReactNode;
   /** Drawn on the viewer's own bubble (`OnAccentContext`). */
   onAccent?: boolean;
-  /** A tap on an `@` chip (`ChipPressContext`). */
-  onChip?: ((handle: string) => void) | null;
+  /** What a tap on an `@` chip does (`ChipPressContext`). */
+  onChip?: ChipPress | null;
 }) {
   const accent = useAccent();
   return (

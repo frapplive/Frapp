@@ -1246,6 +1246,8 @@ describe("a message on the phone, in the new look", () => {
   });
 });
 
+const QUOTE = { name: "Sam Whitlock", text: "Who's driving?" };
+
 /** What today's chat draws around a row's words, ported (#7590). */
 describe("what today's phone chat draws on a row", () => {
   let tree: ReactTestRenderer | undefined;
@@ -1276,7 +1278,11 @@ describe("what today's phone chat draws on a row", () => {
 
   it("quotes the message a reply answers, above its words", () => {
     draw(message("see you there", { reply_to_id: "m0" }), {
-      quoteOf: () => ({ name: "Sam Whitlock", text: "Who's driving?" }),
+      quotes: {
+        // A store hands back the same quote until it changes.
+        get: () => QUOTE,
+        subscribe: () => () => undefined,
+      },
     });
     const [quote] = byTestId("reply-quote");
     expect(drawnText(quote!)).toContain("Sam Whitlock");
@@ -1372,6 +1378,89 @@ describe("what today's phone chat draws on a row", () => {
     expect(drawnText(chip)).toContain("Treasurer");
     act(() => chip.props.onPress());
     expect(openProfile).toHaveBeenLastCalledWith("u7");
+  });
+
+  it("says a forwarded copy's original was deleted, and nothing of it", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: null,
+          author_name: null,
+          content: "",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: true,
+          sender_blocked: false,
+        },
+      }),
+      { forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }) },
+    );
+    const [card] = byTestId("forwarded-card");
+    expect(drawnText(card!)).toContain("Original message was deleted");
+    expect(drawnText(card!)).not.toContain("Maya Kim");
+  });
+
+  it("says only that a hidden copy is hidden", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: "u9",
+          author_name: null,
+          content: "secret",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: true,
+        },
+      }),
+      {
+        forwardOf: () => ({
+          hidden: "Message from a member you blocked",
+          author: "Someone",
+          channel: null,
+        }),
+      },
+    );
+    const words = drawnText(byTestId("forwarded-card")[0]!);
+    expect(words).toContain("Message from a member you blocked");
+    expect(words).not.toContain("secret");
+  });
+
+  it("draws no link card on a deleted message", () => {
+    draw(
+      message("https://example.com", {
+        is_deleted: true,
+        link_preview: {
+          url: "https://example.com",
+          site_name: "Example",
+          title: "Example",
+          description: null,
+          has_image: false,
+          embed: null,
+        },
+      }),
+    );
+    expect(byTestId("link-preview-card")).toHaveLength(0);
+  });
+
+  it("leaves a chip that names no one plain", () => {
+    draw(message("@Treasurer dues", { mentions: ["role:Treasurer"] }), {
+      openProfile: vi.fn(),
+      mentionedIn: () => null,
+    });
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.props.accessibilityRole === "link",
+      ),
+    ).toHaveLength(0);
   });
 
   it("opens nothing from a post no member wrote", () => {

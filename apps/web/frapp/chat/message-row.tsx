@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
@@ -172,6 +172,19 @@ function SentMessageBody({
   const [picking, setPicking] = useState(false);
   const [pickingMore, setPickingMore] = useState(false);
   const chips = useMentionChips(message);
+  // Held still across renders, so the words' memo holds and a row isn't
+  // parsed again each time the conversation changes.
+  const { openProfile, mentionedIn } = kit;
+  const onChip = useMemo(
+    () =>
+      openProfile
+        ? (handle: string) => {
+            const id = mentionedIn(message, handle);
+            return id ? () => openProfile(id) : null;
+          }
+        : undefined,
+    [openProfile, mentionedIn, message],
+  );
   const author = kit.authorOf(message);
   const confirmed = message._status === "confirmed";
   const entries = kit.menuOf(message, photos);
@@ -288,14 +301,7 @@ function SentMessageBody({
             <Words
               message={message}
               chips={chips}
-              onChip={
-                kit.openProfile
-                  ? (handle) => {
-                      const id = kit.mentionedIn(message, handle);
-                      if (id) kit.openProfile?.(id);
-                    }
-                  : undefined
-              }
+              onChip={onChip}
               forward={kit.forwardOf(message)}
             />
             {showsEditedMarker(message) ? (
@@ -452,7 +458,7 @@ export function Words({
   message: ChatMessage;
   chips: (token: string) => boolean;
   /** A press on an `@` chip (`MessageBody`). */
-  onChip?: (handle: string) => void;
+  onChip?: (handle: string) => (() => void) | null;
   /**
    * A forwarded copy's facts, which draw its whole card (#4864); without
    * them a copy is drawn as its words under "Forwarded" (the pinned list).
