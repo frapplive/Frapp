@@ -37,11 +37,12 @@ export interface Expected {
 }
 
 /**
- * The figures before the history has enough: an Opus build was about 15 to 20% of a window and ran 30 to 55 minutes on
- * Burner on 2026-12-09 (six builds took it from 2% to 88% in an hour).
+ * The figures before the history has enough. An Opus build on Burner on 2026-12-09 used about a quarter of a percent of the
+ * window a minute and ran past an hour (the evening's five builds were all still working at 50 to 60 minutes), so a
+ * build is taken to use 22% over 75 minutes.
  */
 export const DEFAULT_USE: Readonly<Record<PaceKind, Expected>> = {
-  build: { use: 18, minutes: 45, learnedFrom: 0 },
+  build: { use: 22, minutes: 75, learnedFrom: 0 },
   chore: { use: 8, minutes: 20, learnedFrom: 0 },
   plan: { use: 4, minutes: 15, learnedFrom: 0 },
 };
@@ -54,6 +55,13 @@ export const LEARN_DAYS = 7;
 export const LEARN_EVERY_MS = 10 * 60_000;
 /** A running start is given at least this long still to run: one past its kind's usual length is not about to stop using. */
 const LEAST_LEFT_MINUTES = 10;
+/** A start still running is taken to have at least this share of its kind's usual run left: past it, it is still working. */
+const LEAST_LEFT_SHARE = 1 / 3;
+/** After this long a running start's own pace (what it used over how long) stands for its kind's. */
+const OWN_RATE_MINUTES = 15;
+/** A start cut off by its account's limit says nothing of how much a whole run uses: one that stopped near a full window is not learned from. */
+const CUT_OFF_PERCENT = 98;
+const CUT_OFF_MS = 10 * 60_000;
 
 /** A reading of an account's usage history. */
 export interface Reading {
@@ -88,6 +96,10 @@ export function attribute(readings: readonly Reading[], spans: readonly Span[]):
   return used;
 }
 
+/** True when the window was (nearly) full around when a start stopped: the limit ended it, not its work. */
+const cutOff = (readings: readonly Reading[], at: Date) =>
+  readings.some((reading) => reading.session >= CUT_OFF_PERCENT && Math.abs(reading.at.getTime() - at.getTime()) <= CUT_OFF_MS);
+
 const median = (values: readonly number[]) => {
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
@@ -106,7 +118,7 @@ export function learn(history: ReadonlyMap<string, { readings: readonly Reading[
     const first = readings[0]!.at;
     const last = readings[readings.length - 1]!.at;
     for (const span of spans) {
-      if (span.finished === false || span.from < first || span.to > last) continue;
+      if (span.finished === false || span.from < first || span.to > last || cutOff(readings, span.to)) continue;
       seen[span.kind].push({ use: used.get(span.id) ?? 0, minutes: (span.to.getTime() - span.from.getTime()) / 60_000 });
     }
   }
@@ -123,6 +135,8 @@ export interface Running {
   kind: PaceKind;
   from: Date;
   used: number;
+  /** Its session said it waits for a person (a plan posted, waiting on a yes): it uses nothing until answered. */
+  idle?: boolean;
 }
 
 /** An account's pace: its 5-hour window, and what its running agents still need of it. */
@@ -143,9 +157,14 @@ const beforeReset = (resetsAt: Date | null, now: Date, minutes: number) =>
 
 /** What a running start still needs of the window before it resets. */
 export function stillNeeded(start: Running, expected: Record<PaceKind, Expected>, resetsAt: Date | null, now: Date): number {
+  if (start.idle) return 0;
   const figure = expected[start.kind];
-  const left = Math.max(LEAST_LEFT_MINUTES, figure.minutes - (now.getTime() - start.from.getTime()) / 60_000);
-  return Math.max(0, figure.use - start.used) * beforeReset(resetsAt, now, left);
+  const ran = Math.max(0, (now.getTime() - start.from.getTime()) / 60_000);
+  // Until it has run a while, its kind's pace; then its own, which says how hard this one works.
+  const rate = ran >= OWN_RATE_MINUTES && start.used > 0 ? start.used / ran : figure.use / Math.max(1, figure.minutes);
+  // What it has left: the rest of its kind's usual run, and never less than a third of one while it still runs.
+  const left = Math.max(LEAST_LEFT_MINUTES, figure.minutes * LEAST_LEFT_SHARE, figure.minutes - ran);
+  return rate * left * beforeReset(resetsAt, now, left);
 }
 
 /** What a new start of a kind is expected to use of the window before it resets. */
@@ -292,7 +311,7 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
       "select github_id, label, limits from console.account_meters where read_at > $1 union all select null, null, value from console.settings where key = $2",
       [new Date(now.getTime() - freshMinutes * 60_000), METER_STOPS_KEY],
     ),
-    db.query<{ id: string | number; kind: string; account_github_id: string | number; account_label: string; created_at: Stamp; taken_at: Stamp | null; resumes: string | null }>(
+    db.query<{ id: string | number; kind: string; account_github_id: string | number; account_label: string; created_at: Stamp; taken_at: Stamp | null; resumes: string | null; state: string | null }>(
       `select r.*, s.taken_at, s.resumes from (${RUNNING_STARTS}) r join console.agent_starts s on s.id = r.id`,
       runningCutoffs(now),
     ),
@@ -324,7 +343,7 @@ export async function readPacing(db: Db, now: Date, freshMinutes: number, keptOn
     const reset = session.resetsAt ? new Date(session.resetsAt) : null;
     const resetsAt = reset && Number.isFinite(reset.getTime()) && reset > now ? reset : null;
     const here = running.filter((row) => paceKey(Number(row.account_github_id), row.account_label) === key);
-    const spans = here.map((row) => ({ id: Number(row.id), kind: paceKind(row.kind, row.resumes), from: new Date(row.taken_at ?? row.created_at), to: now }));
+    const spans = here.map((row) => ({ id: Number(row.id), kind: paceKind(row.kind, row.resumes), from: new Date(row.taken_at ?? row.created_at), to: now, idle: row.kind !== "build" && row.kind !== "resume" && row.state === "waiting_for_review" }));
     const history = readings.filter((row) => paceKey(Number(row.github_id), row.label) === key).map((row) => ({ at: new Date(row.read_at), session: Number(row.session_percent) }));
     const beside = others.filter((row) => !runningIds.has(Number(row.id)) && paceKey(Number(row.account_github_id), row.account_label) === key).map((row) => spanOf(row, now, true));
     const used = attribute(history, [...spans, ...beside]);

@@ -56,6 +56,16 @@ describe("what a start uses, from the usage history", () => {
     expect(learn(new Map([["1\nA", { readings, spans: [...builds.slice(1), { id: 9, kind: "build", from: at(-60), to: at(-20) }] }]])).build).toBe(DEFAULT_USE.build);
   });
 
+  it("does not learn from a start its account's limit cut off", () => {
+    const builds: Span[] = Array.from({ length: LEARN_LEAST }, (_, i) => ({ id: i + 1, kind: "build", from: at(i * 100), to: at(i * 100 + 40) }));
+    // Each ends as its window reaches 100%: the limit stopped it, so its use is no whole run's.
+    const readings = builds.flatMap((span) => [
+      { at: span.from, session: 0 },
+      { at: span.to, session: 100 },
+    ]);
+    expect(learn(new Map([["1\nA", { readings, spans: builds }]])).build).toBe(DEFAULT_USE.build);
+  });
+
   it("shares a rise with a start still running, without learning from it", () => {
     const builds: Span[] = Array.from({ length: LEARN_LEAST }, (_, i) => ({ id: i + 1, kind: "build", from: at(i * 100), to: at(i * 100 + 40) }));
     // Beside each, a plan still running then: each rise is split two ways, and the plan's half is not a learned figure.
@@ -77,26 +87,32 @@ describe("what a start uses, from the usage history", () => {
 describe("room under the 5-hour line", () => {
   const pace = (over: Partial<Pace> = {}): Pace => ({ used: 0, resetsAt: at(300), needed: 0, running: 0, ...over });
 
-  it("takes about five builds into an empty window, as Burner would have on Dec 9, not six", () => {
+  it("takes four builds into an empty window: Burner's five on Dec 9 were all still working at 76%", () => {
     let p = pace({ used: 2 });
     let taken = 0;
     while (hasRoom(p, "build", FIGURES, STOP, NOW)) {
       taken += 1;
       p = { ...p, needed: p.needed + stillNeeded({ id: taken, kind: "build", from: NOW, used: 0 }, FIGURES, p.resetsAt, NOW), running: taken };
     }
-    expect(taken).toBe(5);
-    expect(roomFor(pace({ used: 2 }), "build", FIGURES, STOP, NOW)).toBe(5);
+    expect(taken).toBe(4);
+    expect(roomFor(pace({ used: 2 }), "build", FIGURES, STOP, NOW)).toBe(4);
     // A plan still fits where a build does not.
     expect([hasRoom(pace({ used: 80 }), "build", FIGURES, STOP, NOW), hasRoom(pace({ used: 80 }), "plan", FIGURES, STOP, NOW)]).toEqual([false, true]);
   });
 
-  it("counts a running start's need less what it already used, and only until the reset", () => {
-    expect(stillNeeded({ id: 1, kind: "build", from: at(-20), used: 8 }, FIGURES, at(300), NOW)).toBe(FIGURES.build.use - 8);
-    // Ten minutes left of a window, a build with 25 minutes to go needs only 10/25 of what is left.
-    expect(stillNeeded({ id: 1, kind: "build", from: at(-20), used: 8 }, FIGURES, at(10), NOW)).toBeCloseTo((FIGURES.build.use - 8) * (10 / 25));
-    // Past its kind's usual length it is still given ten minutes.
-    expect(stillNeeded({ id: 1, kind: "build", from: at(-90), used: 2 }, FIGURES, at(5), NOW)).toBeCloseTo((FIGURES.build.use - 2) * (5 / 10));
-    expect(stillNeeded({ id: 1, kind: "build", from: at(-20), used: 30 }, FIGURES, at(300), NOW)).toBe(0);
+  it("reserves a running start's pace for the rest of its run, never less than a third of one, and only until the reset", () => {
+    const build = FIGURES.build;
+    // Five minutes in: its kind's pace, for the 70 minutes of its usual run left.
+    expect(stillNeeded({ id: 1, kind: "build", from: at(-5), used: 1 }, FIGURES, at(300), NOW)).toBeCloseTo((build.use / build.minutes) * 70);
+    // Twenty minutes in, 8% used: its own pace (0.4% a minute) for the 55 minutes left.
+    expect(stillNeeded({ id: 1, kind: "build", from: at(-20), used: 8 }, FIGURES, at(300), NOW)).toBeCloseTo(0.4 * 55);
+    // Ten minutes left of the window: only what falls before the reset.
+    expect(stillNeeded({ id: 1, kind: "build", from: at(-20), used: 8 }, FIGURES, at(10), NOW)).toBeCloseTo(0.4 * 10);
+    // Past its kind's usual length it still works: a third of a run (25 minutes) at its own pace, as Burner's builds at 50 to 60
+    // minutes on Dec 9 were, which the old rule took to be done.
+    expect(stillNeeded({ id: 1, kind: "build", from: at(-90), used: 18 }, FIGURES, at(300), NOW)).toBeCloseTo(0.2 * 25);
+    // A plan waiting on a person's yes uses nothing until answered.
+    expect(stillNeeded({ id: 1, kind: "plan", from: at(-20), used: 3, idle: true }, FIGURES, at(300), NOW)).toBe(0);
   });
 
   it("has room near the reset even when nearly full: the work lands in a fresh window", () => {
@@ -108,8 +124,8 @@ describe("room under the 5-hour line", () => {
 
   it("says when room comes next: now, when a start would need little enough before the reset, or the reset", () => {
     expect(nextRoom(pace({ used: 2 }), "build", FIGURES, STOP, NOW)).toEqual(NOW);
-    // 85% used: 10% slack, a build fits once it needs 10 of 18 before the reset, 25 minutes before it.
-    expect(nextRoom(pace({ used: 85, resetsAt: at(300) }), "build", FIGURES, STOP, NOW)).toEqual(at(300 - 25));
+    // 85% used: 10% slack, a build fits once it needs 10 of its 22 before the reset, 34 minutes before it.
+    expect(nextRoom(pace({ used: 85, resetsAt: at(300) }), "build", FIGURES, STOP, NOW)).toEqual(new Date(at(300).getTime() - (FIGURES.build.minutes * 10 * 60_000) / FIGURES.build.use));
     expect(nextRoom(pace({ used: 50, needed: 50, resetsAt: at(300) }), "build", FIGURES, STOP, NOW)).toEqual(at(300));
     const said = noRoomWords([{ label: "Burner Account", pace: pace({ used: 50, needed: 50, resetsAt: at(300) }) }], "build", { expected: FIGURES, stops: DEFAULT_METER_STOPS }, NOW);
     expect(said.words).toBe("No account has room · next room about 6:25 PM on Burner Account");
@@ -133,14 +149,14 @@ describe("reading each account's pace", () => {
       ]);
     await reading("Burner Account", NOW, 30);
     await reading("Old", at(-60), 10);
-    // Two builds made in Burner, no session yet: each holds its slot and needs a whole build's use.
+    // Two builds made in Burner, no session yet: each holds its slot and needs the rest of a build's run at its kind's pace.
     for (const id of [1, 2])
       await db.query(
         "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, created_at) values ($2, $3, 'Burner Account', 'build', $1, $2, $3, 'started', $4)",
         [id, OWNER.id, OWNER.login, at(-5)],
       );
     const pacing = await readPacing(db, NOW, 10);
-    expect(pacing.paces.get(`${OWNER.id}\nBurner Account`)).toEqual({ used: 30, resetsAt: at(240), needed: 2 * DEFAULT_USE.build.use, running: 2 });
+    expect(pacing.paces.get(`${OWNER.id}\nBurner Account`)).toEqual({ used: 30, resetsAt: at(240), needed: Math.round(2 * (DEFAULT_USE.build.use / DEFAULT_USE.build.minutes) * (DEFAULT_USE.build.minutes - 5)), running: 2 });
     expect(pacing.paces.has(`${OWNER.id}\nOld`)).toBe(false);
     expect(pacing).toMatchObject({ keepRoom: true, stops: DEFAULT_METER_STOPS });
   });
