@@ -108,7 +108,7 @@ import {
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
-import { ownOrigins } from "@/lib/own-link";
+import { ownOrigins } from "@/frapp/chat/own-link";
 
 /** The composer holds only the `/` that opens the slash palette (#3781). */
 function isBareSlash(trimmedText: string): boolean {

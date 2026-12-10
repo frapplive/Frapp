@@ -24,7 +24,7 @@ import {
 } from "@repo/chat-core/markdown";
 import { MENTION_CHIP, MENTION_CHIP_BUTTON } from "../chip";
 import { TaskMentionChip } from "../task-mention-chip";
-import { ownOrigins, ownPath } from "@/lib/own-link";
+import { ownOrigins, ownPath } from "@/frapp/chat/own-link";
 import { cn } from "@/lib/utils";
 
 /**

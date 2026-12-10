@@ -19,7 +19,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
-import { ownOrigins, ownPath } from "@/lib/own-link";
+import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";

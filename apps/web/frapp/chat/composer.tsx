@@ -74,7 +74,7 @@ import {
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
-import { ownOrigins } from "@/lib/own-link";
+import { ownOrigins } from "./own-link";
 
 /**
  * The composer (R6Composer, R15Messages): one row that grows with what is
