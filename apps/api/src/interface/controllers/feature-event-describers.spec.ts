@@ -292,6 +292,34 @@ const CASES: Record<string, Partial<Record<FeatureEventName, Case[]>>> = {
       ],
     ],
   },
+  'MeetingController.send': {
+    'minutes-sent-to-channel': [
+      [
+        'minutes sent with a note',
+        {
+          result: {
+            payload: { content_is_label: false },
+            deduplicated: false,
+          },
+        },
+        { has_note: true },
+      ],
+      [
+        'minutes sent with no note',
+        {
+          result: { payload: { content_is_label: true }, deduplicated: false },
+        },
+        { has_note: false },
+      ],
+      [
+        'a retry that answered the message already sent',
+        {
+          result: { payload: { content_is_label: true }, deduplicated: true },
+        },
+        null,
+      ],
+    ],
+  },
   'ChatController.forwardMessage': {
     'message-forwarded': [
       [
