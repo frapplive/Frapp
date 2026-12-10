@@ -38,8 +38,13 @@ describe("today's settings routes in the new Settings", () => {
       () => settingsPageRoute({ id: "notifications" }),
     ],
     ["/preferences", { page: "chat" }, () => settingsPageRoute({ id: "chat" })],
-    // Not built yet (3F3, #7445): today's screen.
-    ["/preferences", { page: "apps" }, () => null],
+    [
+      "/preferences",
+      { page: "apps" },
+      () => settingsPageRoute({ id: "linked-apps" }),
+    ],
+    // A sign-in's return carries what only today's screen reads.
+    ["/preferences", { page: "apps", discord: "pending" }, () => null],
     ["/chapter-settings", {}, () => PLACE_PATHS.chapterSettings],
     [
       "/chapter-mark",
