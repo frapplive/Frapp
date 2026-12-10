@@ -72,4 +72,31 @@ describe("Chart", () => {
     render(<Chart title="Calls" kind="bar" series={["Calls"]} points={[{ label: "December 4", values: { Calls: 9 } }]} />);
     expect(screen.queryByRole("button")).toBeNull();
   });
+
+  it("stacks a step's series in one bar, from the bottom in the series' order", () => {
+    const { container } = render(<Chart title="Merged by day" kind="bar" stacked series={SERIES} points={POINTS} />);
+    const bars = [...container.querySelectorAll("rect.br")].map((bar) => ({ x: bar.getAttribute("x"), y: Number(bar.getAttribute("y")), h: Number(bar.getAttribute("height")) }));
+    expect(bars).toHaveLength(6);
+    // One bar a step: both series share its x, and the second sits on the first.
+    expect(bars[4]?.x).toBe(bars[5]?.x);
+    expect(bars[5]!.y + bars[5]!.h).toBeCloseTo(bars[4]!.y, 6);
+    // The tallest stack, 8 + 3, fills the plot.
+    expect(bars[5]!.y).toBeCloseTo(12, 6);
+  });
+
+  it("shades a series' bands and names them on the steps under them, with the suffix after each number", () => {
+    const bands = [{ series: "Burner Account", from: 1.5, to: 3, said: "Burner Account out of usage, Dec 5, 12:00 to now" }];
+    const { container } = render(<Chart title="Share" kind="bar" stacked series={SERIES} points={POINTS} bands={bands} suffix="%" />);
+    expect(container.querySelectorAll(".band.k2 rect")).toHaveLength(1);
+    const steps = container.querySelectorAll("rect.hit");
+    expect(steps[0]?.getAttribute("aria-label")).toBe("December 4: Frapp Devs Admin 4%, Burner Account 1%");
+    expect(steps[2]?.getAttribute("aria-label")).toBe("December 6: Frapp Devs Admin 8%, Burner Account 3%. Burner Account out of usage, Dec 5, 12:00 to now");
+    fireEvent.mouseEnter(steps[1] as Element);
+    expect([...container.querySelectorAll(".tip text")].map((text) => text.textContent)).toEqual([
+      "December 5",
+      "Frapp Devs Admin 2%",
+      "Burner Account 0%",
+      "Burner Account out of usage, Dec 5, 12:00 to now",
+    ]);
+  });
 });
