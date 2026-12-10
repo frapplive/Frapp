@@ -173,6 +173,9 @@ function LogHoursDialog({
         setRefusedForProof(true);
         setProblem(WORDS.unmetProof);
       } else {
+        // A path the API turned down (any other 400) can't win again: the
+        // next Send uploads the file afresh, as the phone's sheet does.
+        if (proof && statusOf(error) === 400) onProof({ ...proof, path: null });
         setProblem(`${WORDS.sendFailed}. ${errorCopy(error)}`);
       }
     } finally {

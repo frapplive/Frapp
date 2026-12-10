@@ -130,6 +130,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 import { useRouter } from "expo-router";
 import { ProfileScreen } from "@/frapp/profile/profile-screen";
 import { ServiceEntryScreen } from "@/frapp/profile/service-entry-screen";
+import { color } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -190,6 +191,27 @@ const menuLabels = () =>
     .findAll((node) => node.props.accessibilityRole === "menuitem")
     .filter((node) => (node.type as unknown) === "Pressable")
     .map((node) => node.props.accessibilityLabel as string);
+/** The ink a menu row's word is drawn in. */
+const menuInk = (label: string) => {
+  const row = tree!.root
+    .findAll(
+      (node) =>
+        node.props.accessibilityRole === "menuitem" &&
+        node.props.accessibilityLabel === label &&
+        (node.type as unknown) === "Pressable",
+    )
+    .at(0)!;
+  const word = row.find(
+    (node) => (node.type as unknown) === "Text" && node.props.children === label,
+  );
+  const styles = [word.props.style].flat(Infinity) as ({
+    color?: string;
+  } | null)[];
+  return styles.reduce<string | undefined>(
+    (ink, each) => each?.color ?? ink,
+    undefined,
+  );
+};
 const field = (label: string) =>
   tree!.root.find(
     (node) =>
@@ -200,7 +222,7 @@ const field = (label: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   state.modules = new Set(["points", "hours"]);
-  state.permissions = [];
+  state.permissions = ["service:log"];
   state.workflows = undefined;
   state.entries = [
     entry({ id: "wait", proof_path: "p/1.jpg" }),
@@ -319,6 +341,8 @@ describe("a service entry", () => {
     await draw(<ServiceEntryScreen entryId="wait" />);
     await press("More for Service entry");
     expect(menuLabels()).toEqual(["View proof", "Withdraw"]);
+    expect(menuInk("Withdraw")).toBe(color.bad);
+    expect(menuInk("View proof")).not.toBe(color.bad);
     await press("Withdraw");
     expect(text()).toContain("Withdraw these hours?");
     expect(state.remove).not.toHaveBeenCalled();
@@ -330,9 +354,32 @@ describe("a service entry", () => {
   });
 });
 
+describe("who may log and withdraw", () => {
+  it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {
+    state.permissions = [];
+    await draw(<ProfileScreen />);
+    await press("Hours");
+    expect(text()).not.toContain("Log hours");
+    act(() => tree!.unmount());
+    await draw(<ServiceEntryScreen entryId="no" />);
+    expect(text()).not.toContain("Log it again");
+    act(() => tree!.unmount());
+    await draw(<ServiceEntryScreen entryId="wait" />);
+    await press("More for Service entry");
+    expect(menuLabels()).toEqual(["View proof"]);
+  });
+
+  it("an approver without service:log may still withdraw a waiting entry", async () => {
+    state.permissions = ["service:approve"];
+    await draw(<ServiceEntryScreen entryId="wait" />);
+    await press("More for Service entry");
+    expect(menuLabels()).toEqual(["View proof", "Withdraw"]);
+  });
+});
+
 describe("Log hours", () => {
   it("keeps Send greyed until proof is added when the chapter asks for it", async () => {
-    state.permissions = ["chapter-config:view"];
+    state.permissions = ["service:log", "chapter-config:view"];
     state.workflows = [{ key: "wf_hours_receipt", enabled: true }];
     await draw(<ProfileScreen />);
     await press("Hours");

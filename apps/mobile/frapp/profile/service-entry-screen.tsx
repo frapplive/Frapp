@@ -5,6 +5,7 @@ import {
   useDeleteServiceEntry,
   useGetServiceProofUrl,
   useMemberDisplayNames,
+  usePermissionList,
   useServiceEntries,
   useViewerUserId,
 } from "@repo/hooks";
@@ -19,6 +20,7 @@ import {
   serviceSymbol,
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
+import { can } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -44,6 +46,11 @@ export function useEntryActions(
 ): { entries: MenuEntry[]; viewProof: () => void; dialog: ReactNode } {
   const proofUrl = useGetServiceProofUrl();
   const remove = useDeleteServiceEntry();
+  const permissions = usePermissionList();
+  // The API withdraws for `service:log` or `service:approve`
+  // (`@RequireAnyOfPermissions(SERVICE_LOG, SERVICE_APPROVE)`).
+  const mayWithdraw =
+    can("service:log", permissions) || can("service:approve", permissions);
   const [asking, setAsking] = useState(false);
   const viewProof = () => {
     if (!entry) return;
@@ -70,7 +77,7 @@ export function useEntryActions(
       onSelect: viewProof,
     });
   }
-  if (entry?.status === "PENDING") {
+  if (entry?.status === "PENDING" && mayWithdraw) {
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
@@ -140,6 +147,7 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
   const faces = useMemberDisplayNames();
   const actions = useEntryActions(entry, () => router.back());
   const log = useLogHoursSheet();
+  const mayLog = can("service:log", usePermissionList());
   const header = (
     <Header
       lead="back"
@@ -219,7 +227,7 @@ export function ServiceEntryScreen({ entryId }: { entryId: string }) {
             />
           </Group>
         ) : null}
-        {entry.status === "REJECTED" ? (
+        {entry.status === "REJECTED" && mayLog ? (
           <View style={[styles.inset, styles.start]}>
             <Button
               variant="quiet"

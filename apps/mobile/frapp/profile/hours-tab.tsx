@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import {
   useActivityStanding,
   useMemberDisplayNames,
+  usePermissionList,
   useServiceEntries,
   useStudySessions,
   useViewerUserId,
@@ -20,6 +21,7 @@ import {
   type ServiceEntryModel,
 } from "@repo/hooks/profile-records";
 import { selectSessions } from "@repo/hooks/study/session";
+import { can } from "@repo/validation";
 import { serviceEntryPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -54,6 +56,8 @@ export function HoursTab() {
   });
   const studyQuery = useStudySessions();
   const log = useLogHoursSheet();
+  // Filing an entry is `service:log`, as the legacy log screens gate it.
+  const mayLog = can("service:log", usePermissionList());
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
   const sessions = selectSessions(studyQuery.data);
@@ -94,7 +98,7 @@ export function HoursTab() {
             ]}
           />
         </View>
-        {view === "service" ? (
+        {view === "service" && mayLog ? (
           <Button
             variant="main"
             size="large"

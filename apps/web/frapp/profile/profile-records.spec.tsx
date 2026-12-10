@@ -139,7 +139,7 @@ function open() {
 
 beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
-  state.permissions = [];
+  state.permissions = ["service:log"];
   state.workflows = undefined;
   state.entries = [
     entry({ id: "wait", description: "Campus cleanup", proof_path: "p/1.jpg" }),
@@ -281,6 +281,8 @@ describe("Hours", () => {
       "View proof",
       "Withdraw",
     ]);
+    expect(items[0]).not.toHaveClass("fr:text-bad");
+    expect(items[1]).toHaveClass("fr:text-bad");
     await user.click(items[1]!);
     const ask = screen.getByRole("dialog", { name: "Withdraw these hours?" });
     expect(state.remove).not.toHaveBeenCalled();
@@ -289,10 +291,44 @@ describe("Hours", () => {
   });
 });
 
+describe("who may log and withdraw", () => {
+  it("a member without service:log sees no Log hours, no Log it again, and no Withdraw", async () => {
+    const user = userEvent.setup();
+    state.permissions = [];
+    open();
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
+    await user.click(
+      screen.getByRole("button", { name: "Tabling for the toy drive" }),
+    );
+    expect(screen.queryByRole("button", { name: "Log it again" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Back/ }));
+    await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["View proof"]);
+  });
+
+  it("an approver without service:log may still withdraw a waiting entry", async () => {
+    const user = userEvent.setup();
+    state.permissions = ["service:approve"];
+    open();
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    expect(screen.queryByRole("button", { name: "Log hours" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Campus cleanup" }));
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    const items = within(screen.getByRole("menu")).getAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "View proof",
+      "Withdraw",
+    ]);
+  });
+});
+
 describe("Log hours", () => {
   it("keeps Send greyed until proof is added when the chapter asks for it", async () => {
     const user = userEvent.setup();
-    state.permissions = ["chapter-config:view"];
+    state.permissions = ["service:log", "chapter-config:view"];
     state.workflows = [{ key: "wf_hours_receipt", enabled: true }];
     open();
     await user.click(screen.getByRole("tab", { name: "Hours" }));
@@ -349,5 +385,32 @@ describe("Log hours", () => {
     expect(state.create).toHaveBeenCalledTimes(1);
     expect(send.getAttribute("aria-disabled")).toBe("true");
     expect(within(dialog).getByText("Required")).toBeTruthy();
+  });
+
+  it("uploads the file afresh after the API refuses its proof path", async () => {
+    const user = userEvent.setup();
+    state.create.mockRejectedValueOnce({
+      status: 400,
+      code: "service_entry.proof_path_invalid",
+    });
+    open();
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("button", { name: "Log hours" }));
+    const dialog = screen.getByRole("dialog", { name: "Log service hours" });
+    await user.type(within(dialog).getByLabelText("What you did"), "Food bank");
+    await user.upload(
+      within(dialog).getByLabelText("Add a photo or a file"),
+      new File(["x"], "slip.jpg", { type: "image/jpeg" }),
+    );
+    const send = within(dialog).getByRole("button", {
+      name: "Send for approval",
+    });
+    await user.click(send);
+    expect(state.requestUpload).toHaveBeenCalledTimes(1);
+    expect(state.create).toHaveBeenCalledTimes(1);
+    await user.click(send);
+    expect(state.requestUpload).toHaveBeenCalledTimes(2);
+    expect(state.put).toHaveBeenCalledTimes(2);
+    expect(state.create).toHaveBeenCalledTimes(2);
   });
 });

@@ -8,6 +8,7 @@ import {
   useGeofences,
   useGetServiceProofUrl,
   useMemberDisplayNames,
+  usePermissionList,
   useServiceEntries,
   useStudySessions,
   useViewerUserId,
@@ -29,7 +30,7 @@ import {
 import { OWN_PROFILE_WORDS } from "@repo/hooks/own-profile";
 import { selectSessions } from "@repo/hooks/study/session";
 import { selectZoneNames } from "@repo/hooks/study/zones";
-import { moreLabel } from "@repo/validation";
+import { can, moreLabel } from "@repo/validation";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
@@ -76,6 +77,8 @@ export function HoursTab({
   const studyQuery = useStudySessions();
   const zones = useGeofences({ enabled: zonesOn });
   const log = useLogHours();
+  // Filing an entry is `service:log`, as the legacy log screens gate it.
+  const mayLog = can("service:log", usePermissionList());
   const heads = hoursHeadlines(standing.data);
   const entries = serviceEntries(entriesQuery.data);
   const sessions = selectSessions(studyQuery.data);
@@ -118,7 +121,7 @@ export function HoursTab({
             },
           ]}
         />
-        {view === "service" ? (
+        {view === "service" && mayLog ? (
           <Button
             variant="main"
             size="small"
@@ -287,6 +290,11 @@ function useEntryActions(
 ): { entries: MenuEntry[]; viewProof: () => void; dialog: ReactNode } {
   const proofUrl = useGetServiceProofUrl();
   const remove = useDeleteServiceEntry();
+  const permissions = usePermissionList();
+  // The API withdraws for `service:log` or `service:approve`
+  // (`@RequireAnyOfPermissions(SERVICE_LOG, SERVICE_APPROVE)`).
+  const mayWithdraw =
+    can("service:log", permissions) || can("service:approve", permissions);
   const [asking, setAsking] = useState(false);
   const viewProof = () => {
     proofUrl.mutate(entry.id, {
@@ -312,7 +320,7 @@ function useEntryActions(
       onSelect: viewProof,
     });
   }
-  if (entry.status === "PENDING") {
+  if (entry.status === "PENDING" && mayWithdraw) {
     if (entries.length > 0) entries.push("separator");
     entries.push({
       label: WORDS.withdraw,
@@ -386,6 +394,7 @@ export function ServiceEntryPane({
   const faces = useMemberDisplayNames();
   const actions = useEntryActions(entry, onBack);
   const log = useLogHours();
+  const mayLog = can("service:log", usePermissionList());
   const symbol = serviceSymbol(entry.status);
   const reviewer = entry.reviewedBy ? faces.nameFor(entry.reviewedBy) : null;
   return (
@@ -442,7 +451,7 @@ export function ServiceEntryPane({
               />
             </Group>
           ) : null}
-          {entry.status === "REJECTED" ? (
+          {entry.status === "REJECTED" && mayLog ? (
             <div>
               <Button
                 size="small"
