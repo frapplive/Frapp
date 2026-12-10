@@ -29,8 +29,8 @@ import { fixSymbol, fixWords, type FixView } from "../fixes.js";
 import { NEW_ISSUE_PATH, PRIORITY_WORD } from "./issues-data.js";
 import { markdown } from "./markdown.js";
 import { account, person } from "./who.js";
-import { issuesHref, ROADMAP_PATH, WORK_PATH } from "../../web/routes.js";
-import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, STALLS_PATH, status, writtenDate, type Symbol } from "./pages.js";
+import { issuesHref, ROADMAP_PATH, stallReleasePath, WORK_PATH } from "../../web/routes.js";
+import { ago, agoInline, count, emptyRow, escapeHtml, face, heading, icon, investigateParts, kindMark, menu, post, section, shell, status, writtenDate, type Symbol } from "./pages.js";
 
 
 export const symbolOf = (linked: Pick<Linked, "isPull" | "state">): Symbol =>
@@ -437,7 +437,7 @@ function nowRow(item: Item, acts: ItemActs, toBacklog: string): string {
   const control = !action
     ? ""
     : action.kind === "card"
-      ? `<a class="btn sm" href="${escapeHtml(action.href ?? "/inbox")}">Answer plan ${action.plan}</a>`
+      ? `<a class="btn sm" href="${escapeHtml(action.href ?? WORK_PATH)}">Answer plan ${action.plan}</a>`
       : action.kind === "stall"
         ? releaseButton(item.number, acts.session) + `<a class="btn gh sm" href="#agents">Start another agent</a>`
         : action.kind === "start"
@@ -469,13 +469,13 @@ function confirmRow(item: Item, acts: ItemActs): string {
 
 /**
  * "Release it" on a stuck claim (stalls.ts): anyone signed in gives it back to the board now. It sits on the issue's
- * own page since the Inbox stopped listing stalls (#7076); the address is the one the Inbox's rows posted to (card-http.ts).
+ * own page since the Inbox stopped listing stalls (#7076); the Roadmap's Stuck list posts to the same address (card-http.ts).
  * Pressed on the issue's own page, it lands there again; the Roadmap's Stuck list (#7181) asks for JSON instead.
  */
 export const releaseButton = (number: number, session: Pick<Session, "csrfToken">) =>
   post(
     session,
-    `${STALLS_PATH}/${number}/release`,
+    stallReleasePath(number),
     `<button class="btn gh sm" type="submit" aria-label="Release #${number}">Release it</button>`,
     " data-once",
   );

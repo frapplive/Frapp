@@ -40,9 +40,7 @@ interface ShellAgent {
 /** `GET /shell.json`: who is signed in, the sidebar's counts, and the running agents. */
 export interface ShellData {
   login: string;
-  /** What waits on this person (#7180): open cards they may answer, and the steps only their hands can do. */
-  inbox: number;
-  /** What waits on this person on the Work page (#7420): the rows its Needs you section draws for them. */
+  /** What waits on this person (#7420, #7600): the rows Work's Needs you draws for them, the console's one "you are needed" number. */
   work: number;
   /** True while an incident is open. */
   incident: boolean;
@@ -95,13 +93,19 @@ export interface WorkMenu {
 /**
  * The one button a row has, only when it needs the reader: Review opens the plan's card inside the row, Build answers a
  * plan's card with its building option (`/queue/:row/build`), Fix starts a fix at once, and Merge opens the pull request on
- * GitHub in a new tab.
+ * GitHub in a new tab. Since the Inbox folded into Work (#7600): Answer opens an agent's question inside the row, Granted
+ * marks a missing thing put right (`GRANTED_PATH`, every gap of the group the reader may grant), Restart gives a stuck
+ * claim back and lines up a fresh plan (`stallRestartPath`), and Open leads where its label says (an agent's page, an issue).
  */
 export type WorkButton =
-  | { kind: "review"; card: InboxCard }
+  | { kind: "review"; card: DecisionCard }
+  | { kind: "answer"; card: DecisionCard }
   | { kind: "build"; row: number }
   | { kind: "fix"; pull: number; press: FixPress }
+  | { kind: "grant"; gaps: readonly number[] }
   | { kind: "merge"; href: string }
+  | { kind: "restart"; issue: number }
+  | { kind: "open"; label: string; href: string }
   | null;
 
 /** Something else a row waits on, drawn as a small chip: its number, its title on hover, and where it opens. */
@@ -145,6 +149,12 @@ export interface WorkRow {
   /** Its page in the console. */
   href: string | null;
   symbol: WorkSymbol;
+  /**
+   * On a row that is no piece of work (#7600: an agent's question, an agent waiting, a missing thing, a by-hand issue, an
+   * answer given today): the status symbol and its word it is drawn with in place of `symbol`, and it has no track. Null on
+   * a piece of work.
+   */
+  mark: { symbol: StatusSymbol; word: string } | null;
   /** The symbol's word: the row's state in a few words. */
   word: string;
   /** One quiet line: its kind, account, what it waits on, who asked. */
@@ -197,7 +207,7 @@ export interface WorkData {
 }
 
 /** The Work read: a start, a plan, a card, a pull request or an issue each change a row. */
-export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards"] };
+export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards", "gaps", "stalls"] };
 
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
@@ -215,6 +225,8 @@ export const METER_CONNECT_PATH = `${AGENTS_PATH}/connect`;
 export const USAGE_HISTORY_PATH = `${AGENTS_PATH}/usage.json`;
 /** Its answers: the sign-in link, done (with who signed in, and a problem when the meter did not answer), or why not. */
 export type MeterConnectAnswer = { link: string } | { done: true; email?: string | null; problem?: string } | { problem: string };
+/** Health › Access (#7600): what agents could not reach and went on without, one row per missing thing. */
+export const ACCESS_PATH = `${HEALTH_PATH}/access`;
 export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Overview", to: HEALTH_PATH },
   { label: "Uptime", to: UPTIME_PATH },
@@ -222,6 +234,7 @@ export const HEALTH_TABS: readonly { label: string; to: string }[] = [
   { label: "Errors", to: ERRORS_PATH },
   { label: "Deploys", to: DEPLOYS_PATH },
   { label: "Agents", to: AGENTS_PATH },
+  { label: "Access", to: ACCESS_PATH },
 ];
 
 /** A press or a link a line ends with. `outside` opens another site. */
@@ -502,9 +515,41 @@ export const HEALTH_READ: Read = { key: ["health"], url: `${HEALTH_PATH}.json`, 
 export const UPTIME_READ: Read = { key: ["health", "uptime"], url: `${UPTIME_PATH}.json`, facts: ["health"] };
 export const AGENTS_READ: Read = { key: ["health", "agents"], url: `${AGENTS_PATH}.json`, facts: ["agents", "plans"] };
 
-/** The Inbox's address (#7180), and its page of answered cards. Each read is the same address with `.json`. */
-export const INBOX_PATH = "/inbox";
-export const ANSWERED_PATH = `${INBOX_PATH}/answered`;
+/** One row of Health › Access: a missing thing, however many accounts hit it, and where it is put right. */
+export interface AccessRow {
+  /** Its anchor (src/gaps.ts `gapGroupKey`): Starting agents links a gap here. */
+  key: string;
+  title: string;
+  detail: string;
+  /** Where it is put right (src/gaps.ts `fixPlace`). */
+  place: string;
+  /** The issue it was needed for, when one was named. */
+  href: string | null;
+  /** The gaps Granted marks: the ones the reader may grant. Empty when they may grant none, and then there is no button. */
+  grant: readonly number[];
+}
+
+/** `GET /health/access.json` (#7600): the missing things agents went on without. No badge counts them. */
+export interface AccessData {
+  rows: readonly AccessRow[];
+  empty: string;
+}
+
+/** Access's read: a gap reported, granted or seen granted changes it. */
+export const ACCESS_READ: Read = { key: ["health", "access"], url: `${ACCESS_PATH}.json`, facts: ["gaps"] };
+
+/**
+ * Where a decision card is answered, and a gap or a group of gaps is marked granted (#7600: they were the Inbox's,
+ * `/inbox/…`, which the server still takes from a page drawn before). Each answers JSON with `CardReply`.
+ */
+export const cardAnswerPath = (card: number): string => `/cards/${card}/answer`;
+export const GRANTED_PATH = "/gaps/granted";
+/** Restart on a stuck claim (#7181), from the Roadmap's Stuck list or an agent's row on Work. */
+export const stallRestartPath = (issue: number): string => `/stalls/${issue}/restart`;
+/** Give back on a stuck claim, from the Roadmap's Stuck list or the issue's own page. */
+export const stallReleasePath = (issue: number): string => `/stalls/${issue}/release`;
+/** A card's own place on Work, where its row draws it: what every link to a card leads to (#7385). */
+export const workCardHref = (card: number): string => `${WORK_PATH}#card-${card}`;
 
 /** One side of a plan's change: its label, and the state it names, if any, as a symbol and that symbol's word. */
 interface ChangeSide {
@@ -513,7 +558,7 @@ interface ChangeSide {
 }
 
 /** One card waiting on the reader, with every word it shows. */
-export interface InboxCard {
+export interface DecisionCard {
   id: number;
   issue: number;
   title: string | null;
@@ -539,45 +584,12 @@ export interface InboxCard {
   options: readonly { value: number; label: string; effect: string; recommended: boolean; builds: boolean; leads: string }[];
   /** The plan's words as the console's own safe HTML (src/http/markdown.ts); null for a card with no plan. */
   planHtml: string | null;
-  /** Who answers it, said when the reader may not (cards.ts `mayAnswer`); null when they may. The Inbox lists only cards its reader may answer. */
+  /** Who answers it, said when the reader may not (cards.ts `mayAnswer`); null when they may. Work lists only cards its reader may answer. */
   answeredBy: string | null;
 }
 
-/** One step only the reader's hands can do: an agent waiting on them, a gap only they can grant, or a `[human]` issue of theirs. */
-export interface InboxHand {
-  key: string;
-  title: string;
-  detail: string;
-  symbol: StatusSymbol;
-  word: string;
-  /** Where the row leads: the agent's page, or the issue. Null for a gap that names no issue. */
-  href: string | null;
-  /** The gap a "Granted" press marks, when the reader may; null otherwise. */
-  grant: number | null;
-}
-
-/** `GET /inbox.json`: only what waits on the reader and has no row on the Work page (#7180, #7420). Every word comes from the server. */
-export interface InboxData {
-  words: { decisions: string; hands: string; answered: string };
-  decisions: readonly InboxCard[];
-  hands: readonly InboxHand[];
-  /** How many cards have been answered: the foot's quiet link shows only above zero. */
-  answered: number;
-}
-
-/** `GET /inbox/answered.json`: the newest answered cards, one row each. */
-export interface AnsweredData {
-  title: string;
-  total: number;
-  cards: readonly { id: number; question: string; answer: string; detail: string; issueHref: string }[];
-}
-
-/** What an answer or a Granted press tells the Inbox: where to go, what came of it, or why nothing was done. */
-export type InboxAnswer = { href: string; notice?: string } | { notice: string } | { problem: string };
-
-/** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
-export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, facts: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
-export const ANSWERED_READ: Read = { key: ["inbox", "answered"], url: `${ANSWERED_PATH}.json`, facts: ["cards"] };
+/** What an answer or a Granted press tells the page it was made on: where to go, what came of it, or why nothing was done. */
+export type CardReply = { href: string; notice?: string } | { notice: string } | { problem: string };
 
 /** The Metrics page's address (#7185). Its read is the same address with `.json`. */
 export const METRICS_PATH = "/metrics";
@@ -1394,7 +1406,7 @@ export interface AccountRow {
   /** Its one state, by the rule Health › Agents draws with (src/facts.ts `accountState`). */
   symbol: StatusSymbol;
   word: string;
-  /** The lines under its name: its starts this hour, what it needs, its prompt, what it can reach, its usage. A gap links to its Inbox row only for the person it waits on. */
+  /** The lines under its name: its starts this hour, what it needs, its prompt, what it can reach, its usage. A gap links to its row on Work, or on Health › Access when the agent went on without it, only for the person it waits on. */
   lines: readonly { text: string; warn: boolean; href: string | null }[];
   /** The seven days' tool calls, oldest first, for its small bars; null where usage was not read. */
   days: readonly { day: string; calls: number; said: string }[] | null;
@@ -1480,7 +1492,7 @@ export function connectRead(search: URLSearchParams): Read {
 export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
 
 export interface MovedRoute {
-  id: "find" | "work" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
+  id: "find" | "work" | "metrics" | "health" | "health-access" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1559,8 +1571,8 @@ export interface AgentData {
   /** Its session's own link, which opens only for its account; null when it gave none. */
   sessionLink: string | null;
   callsHref: string;
-  /** Its plan's card while that waits for a yes, drawn as the Inbox draws it. */
-  card: InboxCard | null;
+  /** Its plan's card while that waits for a yes, drawn as Work draws it. */
+  card: DecisionCard | null;
   /** Notes and messages, oldest first. */
   thread: readonly AgentTalk[];
   textMost: number;
@@ -1597,17 +1609,8 @@ export const ROUTES: readonly MovedRoute[] = [
     path: METRICS_PATH,
     read: metricsRead,
   },
-  {
-    id: "inbox",
-    path: INBOX_PATH,
-    read: () => INBOX_READ,
-  },
-  {
-    id: "answered",
-    path: ANSWERED_PATH,
-    read: () => ANSWERED_READ,
-  },
   { id: "health", path: HEALTH_PATH, read: () => HEALTH_READ },
+  { id: "health-access", path: ACCESS_PATH, read: () => ACCESS_READ },
   { id: "health-uptime", path: UPTIME_PATH, read: () => UPTIME_READ },
   { id: "health-agents", path: AGENTS_PATH, read: () => AGENTS_READ },
   { id: "health-speed", path: SPEED_PATH, read: speedRead },

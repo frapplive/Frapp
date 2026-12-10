@@ -67,7 +67,7 @@ import { notStartable } from "./starts.js";
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { OWNER, start, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { PullAt, PullFacts } from "./work.js";
-import type { AgentData, AgentsAtWorkData, InboxAnswer, ShellData } from "../web/routes.js";
+import type { AgentData, AgentsAtWorkData, CardReply, ShellData, WorkData } from "../web/routes.js";
 
 /**
  * What is true of an agent's work, as one sentence (#6875): every case of
@@ -500,7 +500,7 @@ describe("the pages", () => {
     expect(json).toContain("Waiting on the owner's merge of #10");
     expect(json).toContain(`Plan ${(await db.query<{ id: number }>("select id from console.agent_plans")).rows[0]?.id} waits for a yes`);
     const rows = data.groups.flatMap((group) => group.rows);
-    // The row that waits on a plan opens its issue's row on Work, where the plan is reviewed (#7420), not a second inbox.
+    // The row that waits on a plan opens its issue's row on Work, where the plan is reviewed (#7420), not a second list.
     expect(card).toBeGreaterThan(0);
     expect(rows.map((row) => row.href)).toContain("/work#issue-2");
     // A plan session and the build after it are one row.
@@ -539,15 +539,18 @@ describe("the pages", () => {
     expect(text).toContain("Build queued, place 1");
     expect(text).toContain("Closed, no build");
     expect(data.groups.flatMap((group) => group.rows).filter((row) => row.words.includes("waits for a yes"))).toHaveLength(1);
+    // Nor is either on Work's Needs you (#7109, #7600): what waits there is the one plan's Review, on its issue's row, and no agent row.
+    const work = (await (await browser.get("/work.json")).json()) as WorkData;
+    expect(work.sections.find((section) => section.key === "needs_you")?.rows.map((row) => row.key)).toEqual(["issue-2"]);
 
-    // The agent's own page carries the plan's card as the Inbox draws it: its words and its choices, the recommended first.
+    // The agent's own page carries the plan's card as Work draws it: its words and its choices, the recommended first.
     const page = (await (await browser.get(`/agents/${planner}.json`)).json()) as AgentData;
     expect(page.card).toMatchObject({ id: card, question: "Build it?", planHtml: expect.stringContaining("The plan.") });
     expect(page.card?.options.map((option) => option.value).sort()).toEqual([1, 2]);
     // A refused press is told in JSON, so the card says why in place (#7402).
-    const refused = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "9" }, { Origin: (running as Running).origin, Accept: "application/json" });
+    const refused = await browser.post(`/cards/${card}/answer`, { csrf: await browser.csrf(), option: "9" }, { Origin: (running as Running).origin, Accept: "application/json" });
     expect(refused.status).toBe(409);
-    expect((await refused.json()) as InboxAnswer).toEqual({ problem: "That is not one of the card's options." });
+    expect((await refused.json()) as CardReply).toEqual({ problem: "That is not one of the card's options." });
     const pressed = await browser.post(`/inbox/${card}/answer`, { csrf: await browser.csrf(), option: "2" }, { Origin: (running as Running).origin, Accept: "application/json" });
     expect([pressed.status, await pressed.json()]).toEqual([200, { notice: "Answer sent" }]);
     // Answered, the card is gone from the page, and so is the row from Waiting on you.

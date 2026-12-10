@@ -489,7 +489,7 @@ export async function withWork(db: Db, seen: readonly SeenAgent[], now: Date): P
 }
 
 /** One row of agents: the newest session on an issue in one account, and the sessions before it there. */
-/** What an agent is working on, in words: its issue's title, or what it names when the copy holds none. One rule for the Inbox and the Agents pages. */
+/** What an agent is working on, in words: its issue's title, or what it names when the copy holds none. One rule for Work and the Agents pages. */
 export const workTitle = (agent: Pick<WorkingAgent, "work" | "title" | "workingOn">) => agent.work?.title ?? agent.title ?? (agent.workingOn === null ? "No issue named" : `Issue #${agent.workingOn}`);
 
 export interface AgentRow extends WorkingAgent {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { LessonAnswer, LessonData, PlaybookData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 const LIMITS = { text: 600, area: 40, tool: 60, where: 200 };
 
 const LIST: PlaybookData = {

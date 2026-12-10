@@ -1,7 +1,8 @@
 /**
  * What the sidebar shows that changes (pages.ts `Sidebar`): what waits on
- * the person alone in the Inbox, what waits on them on the Work page (#7420),
- * whether an incident is open, and the agents at work. The server reads
+ * the person on the Work page (#7420, #7600: the one "you are needed"
+ * number since the Inbox folded into it), whether an incident is open, and
+ * the agents at work. The server reads
  * it once for each page it draws. Everything here is the console's own
  * database: no GitHub call holds a page for it.
  */
@@ -12,9 +13,10 @@ import { agentsAtWork, rowsOf } from "../agent-talk.js";
 import { isWorkPlan, type Cards } from "../cards.js";
 import { CARDS_MOST } from "./card-http.js";
 import type { Db } from "../db.js";
-import { inboxCount, waitingOn, type Person } from "../home.js";
+import { waitingOn, type Person } from "../home.js";
 import { pullBoard } from "../work.js";
 import { SIDEBAR_AGENTS, type Sidebar, type SidebarAgent } from "./pages.js";
+import { WAITS_READ, waitsCount, waitsOf } from "./work-data.js";
 
 export interface SidebarSource {
   db: Db;
@@ -61,10 +63,10 @@ async function pullsNeedingYou(db: Db, now: Date, saved: SidebarSource["saved"])
 export async function readSidebar({ db, cards, saved }: SidebarSource, person: Person, now: Date): Promise<Sidebar> {
   // Everyone, the owner too, is told what waits to be merged (#7180); it needs nothing else here, so it is read alongside.
   const [open, seen, pulls] = await Promise.all([cards.open(CARDS_MOST, person), agentsAtWork(db, now), pullsNeedingYou(db, now, saved)]);
-  // A plan's card is the Work page's (#7420): its Review is counted there, and every other card in the Inbox.
+  // A plan's card is its issue's row on Work (#7420), counted once per issue; any other card is a row of its own (#7600).
   const plans = new Set(open.filter(isWorkPlan).map((card) => card.issue));
-  // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once.
-  const waiting = await waitingOn(db, person, now, undefined, new Set(open.map((card) => card.issue)));
+  // What waits leaves out an agent whose plan is already one of the cards, so a thing is counted once; read at the length Work reads it.
+  const waiting = await waitingOn(db, person, now, WAITS_READ, new Set(open.map((card) => card.issue)));
   const rows = rowsOf(seen);
   const running: SidebarAgent[] = [...rows.filter((row) => row.summary.now === "waiting_on_you"), ...rows.filter((row) => row.summary.now === "working")].map((agent) => ({
     id: agent.id,
@@ -77,12 +79,11 @@ export async function readSidebar({ db, cards, saved }: SidebarSource, person: P
     needsPerson: agent.summary.who === "owner" ? person.owner : agent.summary.who === "person" && (person.owner || agent.githubId === person.githubId),
   }));
   return {
-    // Only what waits on this person, and exactly what the Inbox draws (home.ts `INBOX_KINDS`, #7180). No badge at zero.
-    inbox: inboxCount(waiting, open.filter((card) => !isWorkPlan(card)).length),
     // Work's Needs you (#7420): a plan waiting for this person's yes (one row per issue), a pull request ready to merge, and
     // one that needs a fix nobody is on. Ready pull requests are told to everyone, as before (Paul, 12-07).
     // A pull request closing a plan's issue is that plan's row, so it is not counted again (work-data.ts).
-    work: plans.size + pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue))).length,
+    // Then what was the Inbox's (#7600), by the rule Needs you draws its rows with (work-data.ts `waitsOf`). No badge at zero.
+    work: plans.size + pulls.filter((pull) => !pull.closes.some((issue) => plans.has(issue))).length + waitsCount(waitsOf(open, waiting)),
     incident: waiting.anyIncident,
     agents: running.slice(0, SIDEBAR_AGENTS),
     moreAgents: Math.max(0, running.length - SIDEBAR_AGENTS),
