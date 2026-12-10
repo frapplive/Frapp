@@ -121,7 +121,7 @@ import {
 } from "@repo/validation";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-import { channelPath, SHELL_PATHS } from "../shell/places";
+import { channelPath, SHELL_PATHS, TABS } from "../shell/places";
 import { AskScreen } from "./ask-screen";
 
 function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
@@ -206,16 +206,29 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     tree = undefined;
   });
 
+  const scrollTo = vi.fn();
   const draw = async () => {
     await act(async () => {
       tree = create(
         <FrappUi>
           <AskScreen />
         </FrappUi>,
+        // The thread's view, which follow-newest scrolls.
+        { createNodeMock: () => ({ scrollTo, focus: vi.fn(), clear: vi.fn() }) },
       );
     });
     return tree!;
   };
+  const unmount = () => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  };
+  const layout = (node: { props: Record<string, unknown> }, at: object) =>
+    act(() =>
+      (node.props.onLayout as (event: object) => void)({
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 0, ...at } },
+      }),
+    );
   const redraw = async () => {
     await act(async () => {
       tree!.update(
@@ -538,6 +551,98 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(state.turnOn).toHaveBeenCalled();
     expect(answered).toBe(true);
     expect(words()).not.toContain(FRAPP_AI_COPY.continue);
+  });
+
+  it("counts swiping Meet Frapp Intelligence away as no, and asks again next time", async () => {
+    state.consent = { answer: null };
+    let gate: (() => Promise<boolean>) | undefined;
+    state.ask.mockImplementation(async (_question, options) => {
+      gate = (options as { gate: () => Promise<boolean> }).gate;
+    });
+    await draw();
+    await act(async () => field().props.onChangeText("who runs formal"));
+    await press(ASK_COPY.send);
+    let answered: boolean | undefined;
+    await act(async () => {
+      void gate!().then((on) => {
+        answered = on;
+      });
+    });
+    // The sheet's scrim: a tap outside closes it.
+    await press("Close");
+    expect(answered).toBe(false);
+    expect(state.notNow).not.toHaveBeenCalled();
+    expect(words()).not.toContain(FRAPP_AI_COPY.continue);
+    await act(async () => {
+      void gate!();
+    });
+    expect(words()).toContain(FRAPP_AI_COPY.continue);
+  });
+
+  it("offers Try again when Frapp couldn't answer on its side (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({ status: "unavailable", reason: "not_available" }),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain(ASK_COPY.unavailable.not_available);
+    await press(ASK_COPY.try_again);
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("keeps what was typed when the member leaves and comes back", async () => {
+    await draw();
+    await act(async () => field().props.onChangeText("half a quest"));
+    unmount();
+    await draw();
+    expect(field().props.value).toBe("half a quest");
+    await act(async () => field().props.onChangeText(""));
+  });
+
+  it("opens an events source on the Calendar tab, going down to it rather than over Ask", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          citations: [],
+          sources: [
+            {
+              id: "e1",
+              kind: "events",
+              title: "Events",
+              detail: null,
+              date: null,
+              target: { type: "page", page: "events" },
+            },
+          ] as AskAnswer["sources"],
+        }),
+      }),
+    ];
+    await draw();
+    await act(async () => source("Source 1: Events")!.props.onPress());
+    expect(router.dismissTo).toHaveBeenCalledWith(TABS.calendar.path);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("puts a new question at the top of the view, and lets go once the member drags", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    const view = hosts("ScrollView")[0]!;
+    // The wash measures itself too; the thread and its newest turn follow.
+    const [, thread, newest] = hosts("View").filter(
+      (node) => typeof node.props.onLayout === "function",
+    );
+    layout(view, { height: 600 });
+    layout(thread!, { y: 8, height: 300 });
+    layout(newest!, { y: 0, height: 300 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 8, animated: false });
+    // Taller than the view: its last line sits at the bottom.
+    layout(newest!, { y: 0, height: 900 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 308, animated: false });
+    scrollTo.mockClear();
+    act(() => view.props.onScrollBeginDrag());
+    layout(newest!, { y: 0, height: 1200 });
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("counts Not now as no", async () => {

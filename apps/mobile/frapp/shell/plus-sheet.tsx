@@ -25,19 +25,16 @@ import { useShellAccess } from "./use-shell-access";
  * most. "What it holds is unchanged; it is redrawn as a sheet": the actions,
  * their order, their words and who may use each are the app's one New list
  * (`availableNewActions`) less Host check-in (`useNewActionKeys`, which
- * the Ask page's buttons read too),
- * and the set shown is the one the member arranged
- * in the current app (`lib/quick-actions`), or its first six.
+ * the Ask page's buttons read too), and the set shown is the one the member
+ * arranged in the current app (`lib/quick-actions`), or its first six.
  *
- * The ask line is a door, not a field: it opens Frapp Intelligence, whose
- * own stage builds the page that takes the words. Until then typing
- * here would lose them, so nothing is typed here (principle 21). It is
- * drawn only for someone who may ask.
+ * The ask line is a door, not a field: it opens Frapp Intelligence's page
+ * (`/x/ask`, 3E5), which takes the words, so nothing is typed here
+ * (principle 21). It is drawn only for someone who may ask.
  *
- * Every tile but Search and Message (which opens New message, #6989)
- * opens the placeholder its family replaces. Not
- * built, and named in the PR: arranging the set (press and hold in the
- * current app), which is the plus's own piece of a later stage.
+ * Where each tile opens is `newActionPath`. Not built: arranging the set
+ * (press and hold in the current app), which is the plus's own piece of a
+ * later stage.
  */
 export function PlusSheet({
   open,

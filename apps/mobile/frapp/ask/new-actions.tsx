@@ -1,9 +1,8 @@
 import { StyleSheet, View } from "react-native";
-import { useRouter } from "expo-router";
 import { NEW_ACTION_LABELS, type NewActionKey } from "@repo/validation";
-import { asRoute } from "@/lib/href";
 import { newActionPath, useNewActionKeys } from "../shell/new-actions";
 import { NEW_ACTION_SYMBOLS } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { space } from "../theme";
 import { Button } from "../ui/button";
 
@@ -25,7 +24,8 @@ export function useAskNewActions(): NewActionKey[] {
  * A member whose role starts none of them gets nothing, not an empty row.
  */
 export function NewActions() {
-  const router = useRouter();
+  // The shell's own navigation: a double tap opens one form, not two.
+  const navigate = useShellNav();
   const actions = useAskNewActions();
   if (actions.length === 0) return null;
   return (
@@ -36,7 +36,7 @@ export function NewActions() {
           size="base"
           symbol={NEW_ACTION_SYMBOLS[key]}
           label={NEW_ACTION_LABELS[key]}
-          onPress={() => router.push(asRoute(newActionPath(key)))}
+          onPress={() => navigate(newActionPath(key))}
         />
       ))}
     </View>

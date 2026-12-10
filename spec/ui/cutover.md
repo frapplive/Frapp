@@ -534,8 +534,9 @@ attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
-changed and Blocked members, 3F2, #7444); every other page (the other places behind the chapter's page,
-What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
+changed and Blocked members, 3F2, #7444), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
+plus's ask line and Search's "Ask about…" push; every other page (the other places behind the
+chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`

@@ -24,13 +24,15 @@ import { askSourceOpening } from "./source-route";
  *
  * A document or a backwork file fetches a fresh signed link and opens it in
  * the in-app browser over wherever the member is. Anything else is a screen:
- * `leave` runs first, then the screen opens. `pathFor` lets a caller name its
- * own screen for a source (the new tree's places); a source it answers
- * `null` for opens today's screen (`askSourceOpening`).
+ * `leave` runs first, then the screen opens. `openHere` lets a caller open
+ * its own screen for a source (the new tree's places, by the shell's own
+ * navigation, so a tab is gone down to and never pushed over itself): it
+ * answers whether it did, and a source it didn't open opens today's screen
+ * (`askSourceOpening`).
  */
 export function useAskSourceOpener(
   leave?: () => void,
-  pathFor?: (source: AskSource) => string | null,
+  openHere?: (source: AskSource) => boolean,
 ): {
   open: (owner: string, source: AskSource) => Promise<void>;
   /** `<owner>:<source id>` while a document's link is fetched. */
@@ -52,8 +54,8 @@ export function useAskSourceOpener(
       if (!opening) return;
       if (opening.kind === "route") {
         leave?.();
-        const path = pathFor?.(source) ?? notificationHref(opening.target);
-        openHref(router, asRoute(path));
+        if (openHere?.(source)) return;
+        openHref(router, asRoute(notificationHref(opening.target)));
         return;
       }
       // One browser at a time: iOS rejects a second presentation.
@@ -81,7 +83,7 @@ export function useAskSourceOpener(
         setOpeningKey(null);
       }
     },
-    [leave, pathFor, openDocument, fetchBackwork, router],
+    [leave, openHere, openDocument, fetchBackwork, router],
   );
   const clearNotice = useCallback(() => setFailedOwner(null), []);
   return { open, openingKey, failedOwner, clearNotice };

@@ -14,7 +14,6 @@ import {
   type LayoutChangeEvent,
   type TextInput,
 } from "react-native";
-import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
@@ -35,13 +34,14 @@ import {
   SHELL_WORDS,
   askSavedLine,
   formatAiAnswerDate,
+  type AskSource,
   type AskSuggestion,
 } from "@repo/validation";
 import { useAskSourceOpener } from "@/lib/ask/use-ask-source-opener";
-import { asRoute } from "@/lib/href";
 import { KeyboardAvoidingArea } from "@/lib/keyboard";
 import { useClearedOnSend } from "@/lib/use-cleared-on-send";
 import { channelPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { color, scrollbar, size, space, text } from "../theme";
 import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
@@ -121,7 +121,6 @@ function AskLoading() {
 }
 
 function AskConversation() {
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { exchanges, working, ask, retry, reset } = useAsk();
   const status = useAskStatus();
@@ -168,7 +167,19 @@ function AskConversation() {
     field.current?.focus();
   }, [starting]);
 
-  const sources = useAskSourceOpener(undefined, askSourcePath);
+  // A source the new tree has a screen for opens it by the shell's own
+  // navigation, so a tab (Calendar) is gone down to, never pushed over Ask.
+  const navigate = useShellNav();
+  const openHere = useCallback(
+    (source: AskSource) => {
+      const path = askSourcePath(source);
+      if (!path) return false;
+      navigate(path);
+      return true;
+    },
+    [navigate],
+  );
+  const sources = useAskSourceOpener(undefined, openHere);
   const { failedOwner, clearNotice } = sources;
   // A source that didn't open says so, as web's toast does.
   useEffect(() => {
@@ -181,9 +192,9 @@ function AskConversation() {
     () => ({
       openSource: (owner, source) => void openSource(owner, source),
       openingKey: sources.openingKey,
-      openChannel: (channelId) => router.push(asRoute(channelPath(channelId))),
+      openChannel: (channelId) => navigate(channelPath(channelId)),
     }),
-    [openSource, sources.openingKey, router],
+    [openSource, sources.openingKey, navigate],
   );
 
   const options = (): AskOptions => ({

@@ -44,6 +44,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { useAccent, useUi } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
+import { askSourceOpening } from "@/lib/ask/source-route";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
@@ -417,8 +418,10 @@ function CountSourceOpens({
 /**
  * How one source opens, the one rule its marker and its chip both follow:
  * whether it opens at all (`canOpenAskSource`), whether its file's link is
- * being fetched, and the press, which counts `source_opened` (not while a
- * file's link is still out: that press opens nothing).
+ * being fetched, and the press, which counts `source_opened`. A file pressed
+ * while another file's link is still out isn't counted: one browser opens
+ * at a time, so that press opens nothing. A screen still opens then, and is
+ * counted.
  */
 function useSourceOpener(source: AskSource | undefined): {
   opens: boolean;
@@ -436,7 +439,8 @@ function useSourceOpener(source: AskSource | undefined): {
     pending,
     open: () => {
       if (!source || !openers || !opens) return;
-      if (!openers.openingKey) opened?.();
+      const file = askSourceOpening(source)?.kind !== "route";
+      if (!(file && openers.openingKey)) opened?.();
       openers.openSource(owner, source);
     },
   };

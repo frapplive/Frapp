@@ -325,9 +325,12 @@ export function useAiConsentGate(): {
   const { ensureConsent, asking, answer } = useAiConsentPrompt(
     choice.readConsent,
   );
+  // Presented once the sheet is there to present: it is drawn only once the
+  // member's standing has been read.
+  const drawn = !!choice.consent;
   useEffect(() => {
-    if (asking) sheetRef.current?.present();
-  }, [asking]);
+    if (asking && drawn) sheetRef.current?.present();
+  }, [asking, drawn]);
 
   const consentSheet = choice.consent ? (
     <MeetFrappAiSheet

@@ -137,3 +137,50 @@ export function aiReportReasonLabel(reason: string): string {
     AI_REPORT_COPY.reasons.other
   );
 }
+
+/** The subjects whose text exists only in the receipt the response carried. */
+export function aiReportSealed(subject: AiReportSubject): boolean {
+  return subject === "ask_answer" || subject === "chat_summary";
+}
+
+/**
+ * Whether a report would keep the AI's text, said before Send on every
+ * "Report this" (web's and the phone's, today's and the new tree's), or
+ * null while the server hasn't said (Send waits, so nobody confirms
+ * unseen). The server's policy (`GET /v1/ai/reports`), read as the query
+ * holds it: if the read fails, the line says the most a report could keep.
+ * An answer or a summary with no receipt keeps none of its text.
+ */
+export function aiReportKeepsText(
+  policy: { data?: { keeps_text: boolean } | null; isError: boolean },
+  subject: AiReportSubject,
+  receipt: string | null | undefined,
+): boolean | null {
+  const serverKeeps = policy.data
+    ? policy.data.keeps_text
+    : policy.isError || policy.data === null
+      ? true
+      : null;
+  if (serverKeeps === null) return null;
+  return serverKeeps && (!aiReportSealed(subject) || !!receipt);
+}
+
+/** What a failed report says, by the server's code (`codeOf` the error). */
+export function aiReportFailureLine(
+  code: string | null | undefined,
+  subject: AiReportSubject,
+): string {
+  const summary = subject === "chat_summary";
+  switch (code) {
+    case "ai.report.too_old":
+      return summary ? AI_REPORT_COPY.summary_too_old : AI_REPORT_COPY.too_old;
+    case "ai.report.receipt_invalid":
+      return summary
+        ? AI_REPORT_COPY.summary_receipt_invalid
+        : AI_REPORT_COPY.receipt_invalid;
+    case "ai.report.not_found":
+      return AI_REPORT_COPY.gone;
+    default:
+      return AI_REPORT_COPY.failed;
+  }
+}

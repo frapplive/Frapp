@@ -29,11 +29,11 @@ const source = (target: AskSource["target"]): AskSource =>
 
 function draw(
   leave?: () => void,
-  pathFor?: (source: AskSource) => string | null,
+  openHere?: (source: AskSource) => boolean,
 ): { current: Opener } {
   const held = { current: undefined as unknown as Opener };
   function Probe() {
-    held.current = useAskSourceOpener(leave, pathFor);
+    held.current = useAskSourceOpener(leave, openHere);
     return null;
   }
   act(() => {
@@ -64,15 +64,48 @@ describe("useAskSourceOpener", () => {
     expect(router.push).toHaveBeenCalledWith("/minutes-details?id=m1");
   });
 
-  it("opens the caller's own screen where it names one", async () => {
-    const opener = draw(undefined, () => "/x/channel?channel=c1");
+  it("lets the caller open its own screen, and opens today's for a source it doesn't", async () => {
+    const openHere = vi.fn(
+      (opened: AskSource) => opened.target?.type === "message",
+    );
+    const opener = draw(undefined, openHere);
     await act(() =>
       opener.current.open(
         "t1",
         source({ type: "message", channel_id: "c1", message_id: "m1" }),
       ),
     );
-    expect(router.push).toHaveBeenCalledWith("/x/channel?channel=c1");
+    expect(openHere).toHaveBeenCalledTimes(1);
+    expect(router.push).not.toHaveBeenCalled();
+    await act(() =>
+      opener.current.open("t1", source({ type: "meeting", meeting_id: "m1" })),
+    );
+    expect(router.push).toHaveBeenCalledWith("/minutes-details?id=m1");
+  });
+
+  it("opens one browser at a time, and names the source whose link is out", async () => {
+    state.documentUrl = "https://files.example/doc";
+    let finish: (() => void) | undefined;
+    vi.mocked(WebBrowser.openBrowserAsync).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ type: "dismiss" } as never);
+        }),
+    );
+    const opener = draw();
+    const doc = source({ type: "document", document_id: "d1", page: null });
+    let first: Promise<void> | undefined;
+    await act(async () => {
+      first = opener.current.open("t1", doc);
+    });
+    expect(opener.current.openingKey).toBe("t1:s1");
+    await act(() => opener.current.open("t2", doc));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      finish?.();
+      await first;
+    });
+    expect(opener.current.openingKey).toBeNull();
   });
 
   it("opens a document's fresh link in the in-app browser", async () => {
