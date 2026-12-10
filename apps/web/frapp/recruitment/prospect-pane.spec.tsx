@@ -43,9 +43,14 @@ const query = (data: unknown) => ({
   refetch: vi.fn(),
 });
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+// Subpath imports escape a barrel mock: each read is mocked at its own path,
+// which the barrel's re-exports and `@repo/hooks/rush-prospect-pane` share.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
   useViewerUserId: () => "me",
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useChapterRoster: () => ({
     data: [
       { user_id: "me", display_name: "Finn Gallagher" },
@@ -57,6 +62,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useRushContacts: () => query(state.contacts),
   useRushNotes: (_id: string, options?: { enabled?: boolean }) => {
     state.notesEnabled.push(options?.enabled ?? true);
@@ -79,10 +87,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetRushFollowUp: () => ({ mutate: vi.fn(), isPending: false }),
   useSetRushOwner: () => ({ mutate: vi.fn(), isPending: false }),
   useRateRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
-  useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
   useCreateRushTag: () => ({ mutate: vi.fn(), isPending: false }),
   useSetRushCandidateTags: () => ({ change: vi.fn(), isPending: false }),
-  useBidRushCandidate: () => ({ mutate: state.extend, isPending: false }),
+  // The bid's writes are called by `@repo/hooks/rush-bid-strip` at their
+  // own paths, which a barrel mock doesn't reach.
   useRecordRushAcceptance: () => ({ mutate: state.accept, isPending: false }),
   useRecordRushDecline: () => ({ mutate: state.decline, isPending: false }),
   useConfirmRushAcceptance: () => ({
@@ -90,6 +98,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
   }),
   useRescindRushBid: () => ({ mutate: state.rescind, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush")>()),
+  useVoteRushCandidate: () => ({ mutate: vi.fn(), isPending: false }),
+  useBidRushCandidate: () => ({ mutate: state.extend, isPending: false }),
 }));
 vi.mock("@repo/hooks/use-interest-form", () => ({
   useCandidateForm: () => query(null),
@@ -312,27 +325,37 @@ describe("ProspectPane", () => {
     state.notes = [note("n1", daysAgo(2, 10))];
     const { unmount } = renderPane();
     expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Note on Owen Bradley" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
     unmount();
 
     // Writes but can't read: the box and the line, and no notes asked for.
     state.notesEnabled = [];
-    const writeOnly = renderPane(ALL.filter((key) => key !== "rush:read_notes"));
+    const writeOnly = renderPane(
+      ALL.filter((key) => key !== "rush:read_notes"),
+    );
     expect(screen.queryByText("Plays club soccer")).toBeNull();
     expect(screen.getByText(/Your role can't read notes/)).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Note on Owen Bradley" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeInTheDocument();
     expect(state.notesEnabled.every((enabled) => !enabled)).toBe(true);
     writeOnly.unmount();
 
     const readOnly = renderPane(ALL.filter((key) => key !== "rush:notes"));
     expect(screen.getByText("Plays club soccer")).toBeInTheDocument();
-    expect(screen.queryByRole("textbox", { name: "Note on Owen Bradley" })).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeNull();
     readOnly.unmount();
 
     // A prospect linked to the viewer's own account: no notes at all.
     renderPane(ALL, prospect({ user_id: "me" }));
     expect(screen.queryByText("Plays club soccer")).toBeNull();
-    expect(screen.queryByRole("textbox", { name: "Note on Owen Bradley" })).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeNull();
     expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
   });
 
@@ -343,7 +366,9 @@ describe("ProspectPane", () => {
     await user.click(
       screen.getByRole("button", { name: "More for Finn Gallagher's note" }),
     );
-    await user.click(await screen.findByRole("menuitem", { name: "Edit note" }));
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Edit note" }),
+    );
     const field = screen.getByRole("textbox", { name: "Edit note" });
     await user.clear(field);
     await user.type(field, "Second take");
@@ -413,7 +438,9 @@ describe("ProspectPane", () => {
       name: "Delete this note?",
     });
     expect(state.deleteNote).not.toHaveBeenCalled();
-    await user.click(within(dialog).getByRole("button", { name: "Delete note" }));
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete note" }),
+    );
     expect(state.deleteNote).toHaveBeenCalledWith(
       { candidateId: "p1", noteId: "n1" },
       expect.anything(),
@@ -424,10 +451,9 @@ describe("ProspectPane", () => {
     const user = userEvent.setup();
     renderPane();
     await user.click(screen.getByRole("button", { name: "Move to Bid ready" }));
-    expect(onMove).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "p1" }),
-      [expect.objectContaining({ key: "bid_ready" })],
-    );
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
+      expect.objectContaining({ key: "bid_ready" }),
+    ]);
   });
 
   it("shows a due follow-up's strip, and Done clears it", async () => {
@@ -452,7 +478,9 @@ describe("ProspectPane", () => {
       screen.getByText("Your chapter's plan has ended.", { selector: "p" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "Log a contact" })).toBeNull();
-    expect(screen.queryByRole("textbox", { name: "Note on Owen Bradley" })).toBeNull();
+    expect(
+      screen.queryByRole("textbox", { name: "Note on Owen Bradley" }),
+    ).toBeNull();
     expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
     expect(
       screen.queryByRole("button", { name: "More for Finn Gallagher's note" }),
@@ -483,7 +511,9 @@ const OPEN_BID = {
 describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
   it("draws an open bid's strip and records an answer from the main button", async () => {
     const user = userEvent.setup();
-    const logged = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const logged = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     renderPane(CHAIR, prospect(OPEN_BID));
     // The bid's dialogs share one fragment, so their keys must differ.
     expect(
@@ -533,7 +563,9 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
       within(dialog).getByRole("button", { name: "Record acceptance" }),
     );
     expect(state.accept).not.toHaveBeenCalled();
-    expect(within(dialog).getByText("Check the email address")).toBeInTheDocument();
+    expect(
+      within(dialog).getByText("Check the email address"),
+    ).toBeInTheDocument();
     await user.clear(field);
     await user.type(field, " owen@example.edu ");
     await user.click(
@@ -616,24 +648,34 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
     expect(
       screen.getByRole("button", { name: "Move to Bid ready" }),
     ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
-    await user.click(await screen.findByRole("menuitem", { name: "Extend bid" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Owen Bradley" }),
+    );
+    await user.click(
+      await screen.findByRole("menuitem", { name: "Extend bid" }),
+    );
     expect(state.extend).toHaveBeenLastCalledWith("p1", expect.anything());
   });
 
   it("offers no bid action without rush:bid, and none to a prospect who is the viewer", () => {
     renderPane(ALL, prospect(OPEN_BID));
     expect(screen.getByText(/^Bid extended/)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Record an answer" }),
+    ).toBeNull();
     cleanup();
     renderPane(CHAIR, prospect({ ...OPEN_BID, user_id: "me" }));
-    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Record an answer" }),
+    ).toBeNull();
   });
 
   it("closes with a reason from More, and reopens a closed prospect to the first stage", async () => {
     const user = userEvent.setup();
     renderPane(ALL, prospect());
-    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Owen Bradley" }),
+    );
     const menu = await screen.findByRole("menu");
     // One Close prospect, not a Move to per closed stage.
     expect(
@@ -710,10 +752,16 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
         bid_answered_at: inDays(0),
       }),
     );
-    expect(screen.getByText(/^Accepted, confirmed by them today/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/^Accepted, confirmed by them today/),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reopen" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Record an answer" })).toBeNull();
-    const more = screen.queryByRole("button", { name: "More for Owen Bradley" });
+    expect(
+      screen.queryByRole("button", { name: "Record an answer" }),
+    ).toBeNull();
+    const more = screen.queryByRole("button", {
+      name: "More for Owen Bradley",
+    });
     if (more) {
       await user.click(more);
       expect(
@@ -787,7 +835,9 @@ describe("ProspectPane's bid and closing (R15Recruit, 3G5)", () => {
         onClose={vi.fn()}
       />,
     );
-    await user.click(screen.getByRole("button", { name: "More for Owen Bradley" }));
+    await user.click(
+      screen.getByRole("button", { name: "More for Owen Bradley" }),
+    );
     await user.click(
       await screen.findByRole("menuitem", { name: "Move to Withdrew" }),
     );
