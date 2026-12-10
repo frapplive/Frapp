@@ -123,7 +123,6 @@ import {
   NEW_ACTION_ORDER,
   PLACEHOLDER_LINE,
   PLUS_SHEET_WORDS,
-  PREVIEW_WORDS,
   SHELL_PLACES,
   SHELL_WORDS,
   SWITCH_CHAPTER_FAILED,
@@ -144,7 +143,6 @@ import {
   notificationPath,
 } from "@/frapp/shell/places";
 import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
-import { ProfileTab } from "@/frapp/shell/profile-tab";
 import { ShellTabBar } from "@/frapp/shell/tab-bar";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -607,45 +605,6 @@ describe("the phone's shell", () => {
       await press("Northfield");
       expect(state.selectChapter).not.toHaveBeenCalled();
       expect(labels("button")).not.toContain("Eastbrook");
-    });
-  });
-
-  describe("the Profile tab", () => {
-    it("opens your Settings, and holds the ways out in its menu", async () => {
-      await draw(<ProfileTab />);
-      expect(screenText(tree!)).toContain(PLACEHOLDER_LINE);
-      await press("Settings");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/settings"]]);
-
-      await press("More for Profile");
-      const menu = tree!.root
-        .findAll((node) => node.props.accessibilityRole === "menuitem")
-        .filter((node) => (node.type as unknown) === "Pressable");
-      expect(menu.map((node) => node.props.accessibilityLabel)).toEqual([
-        "What's new",
-        "Gallery",
-        "Glass test",
-        // The member's own corners and spacing, on its page (#6720).
-        "Appearance",
-        PREVIEW_WORDS.leave,
-        "Sign out",
-      ]);
-      await act(async () => menu[4]!.props.onPress());
-      expect(state.leave).toHaveBeenCalledTimes(1);
-    });
-
-    it("opens Appearance from its menu", async () => {
-      await draw(<ProfileTab />);
-      await press("More for Profile");
-      await press("Appearance");
-      expect(vi.mocked(router.push).mock.calls).toEqual([["/x/appearance"]]);
-    });
-
-    it("signs out from its menu", async () => {
-      await draw(<ProfileTab />);
-      await press("More for Profile");
-      await press("Sign out");
-      expect(state.signOut).toHaveBeenCalledTimes(1);
     });
   });
 

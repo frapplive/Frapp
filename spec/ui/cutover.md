@@ -250,7 +250,7 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
   (`chat/clipboard-files`; added 2026-12-04, #6450). One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
@@ -466,7 +466,9 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
-#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360),
+#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360), the Directory
+(`/members`, 3D2 to 3D4) with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10,
+3D5 and 3D6, #7437 and #7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page) is a placeholder that
@@ -531,7 +533,10 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 in Messages' header and the plus's Message tile, #6720 adds Appearance
 (`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
 attendance (`/x/attendance`, #7006) and 3A8 a task's page (`/x/task`, #7007), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
-(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
+(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D2 to 3D4 the
+Directory (`/x/directory`, #7434) and a member's page (`/x/member?member=<userId>`, #7435), 3D5 and 3D6 (#7437, #7438) the
+Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
+(`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`); every other page (the other places behind the chapter's page,
 What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a

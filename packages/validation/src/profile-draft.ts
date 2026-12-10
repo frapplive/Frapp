@@ -13,8 +13,8 @@
  * - Text that already equals the new value needs no keeping.
  *
  * Missing and empty compare alike, so typing into an empty field and clearing
- * it again isn't an edit. Shared by web `/profile` and the phone's Edit sheet
- * (`rebaseEdits` in `apps/mobile/lib/more/edit-profile.ts`).
+ * it again isn't an edit. Shared by web `/profile` and every Edit profile form
+ * (`rebaseEdits` in `packages/hooks/src/profile-draft.ts`).
  */
 export function keepsTypedValue(
   typed: unknown,

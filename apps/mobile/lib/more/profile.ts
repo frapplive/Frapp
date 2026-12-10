@@ -3,12 +3,9 @@
  * arithmetic are shared with web, in `@repo/hooks` (`profile-stats.ts`), as are
  * the major · company · year line and `formatGraduationYear`.
  */
-import {
-  type BirthdayVisibility,
-  isDisplayNameLocked,
-  parseBirthdayVisibility,
-} from "@repo/validation";
-import { initialsFor, isRecord, num, str } from "./narrow";
+import { ownProfileFields } from "@repo/hooks/own-profile";
+import type { BirthdayVisibility } from "@repo/validation";
+import { initialsFor } from "./narrow";
 
 export interface ViewerProfile {
   displayName: string | null;
@@ -42,30 +39,14 @@ export interface ViewerProfile {
   nameLocked?: boolean;
 }
 
-/** `GET /v1/users/me`, narrowed. Returns `null` before the first payload. */
+/**
+ * `GET /v1/users/me`, narrowed. Returns `null` before the first payload. The
+ * fields are the new Frapp's own Profile's (`ownProfileFields` in
+ * `@repo/hooks/own-profile`), so the two can't read the row apart; the
+ * initials are this screen's.
+ */
 export function selectViewerProfile(data: unknown): ViewerProfile | null {
-  if (!isRecord(data)) return null;
-  const displayName = str(data, "display_name");
-  return {
-    displayName,
-    firstName: str(data, "first_name"),
-    lastName: str(data, "last_name"),
-    initials: initialsFor(displayName),
-    email: str(data, "email"),
-    phone: str(data, "phone"),
-    graduationYear: num(data, "graduation_year"),
-    major: str(data, "major"),
-    pronouns: str(data, "pronouns"),
-    currentCity: str(data, "current_city"),
-    currentCompany: str(data, "current_company"),
-    bio: str(data, "bio"),
-    photoUrl: str(data, "avatar_url"),
-    birthdayMonth: num(data, "birthday_month"),
-    birthdayDay: num(data, "birthday_day"),
-    birthdayYear: num(data, "birthday_year"),
-    birthdayVisibility: parseBirthdayVisibility(
-      str(data, "birthday_visibility"),
-    ),
-    nameLocked: isDisplayNameLocked(data),
-  };
+  const fields = ownProfileFields(data);
+  if (!fields) return null;
+  return { ...fields, initials: initialsFor(fields.displayName) };
 }
