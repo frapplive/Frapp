@@ -1,0 +1,145 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  permissions: ["*"] as string[],
+  loaded: true,
+  failed: false,
+  retry: vi.fn(),
+  channels: [] as unknown[],
+  categories: [] as {
+    id: string;
+    name: string;
+    display_order: number;
+  }[],
+  create: vi.fn(() => true),
+  rename: vi.fn(async () => true),
+  remove: vi.fn(async () => true),
+  move: vi.fn(),
+  save: vi.fn(),
+  offline: false,
+}));
+
+vi.mock("../ui/toast", () => ({ toast: vi.fn() }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useChannelTree: () => ({
+      loaded: state.loaded,
+      failed: state.failed,
+      retry: state.retry,
+      channels: state.channels,
+      categories: state.categories,
+      sections: actual.channelTree(state.channels as never[], state.categories),
+    }),
+    useCategoryActions: () => ({
+      waiting: false,
+      create: state.create,
+      rename: state.rename,
+      remove: state.remove,
+      move: state.move,
+    }),
+    useNewChannelForm: () => ({
+      name: "study",
+      setName: vi.fn(),
+      categoryId: "none",
+      setCategoryId: vi.fn(),
+      isPrivate: false,
+      setPrivate: vi.fn(),
+      problem: null,
+      unmet: null,
+      sending: false,
+      categoryOptions: [{ value: "none", label: "No category" }],
+      save: state.save,
+    }),
+  };
+});
+
+import { ChannelsView } from "./chapter-channels";
+
+const href = (id: string) => `/settings?tab=chat&page=chat-admin&channel=${id}`;
+
+describe("Chapter › Chat › Channels", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.permissions = ["*"];
+    state.loaded = true;
+    state.failed = false;
+    state.offline = false;
+    state.categories = [
+      { id: "k1", name: "Social", display_order: 0 },
+      { id: "k2", name: "Committees", display_order: 1 },
+    ];
+    state.channels = [
+      { id: "c1", name: "general", type: "PUBLIC" },
+      { id: "c2", name: "parties", type: "PUBLIC", category_id: "k1" },
+    ];
+  });
+
+  it("lists each channel under its category, opening its settings where they are today", () => {
+    render(<ChannelsView channelHref={href} />);
+    const social = screen
+      .getByRole("heading", { name: /^Social/ })
+      .closest("section")!;
+    const link = within(social).getByRole("link", { name: /parties/ });
+    expect(link.getAttribute("href")).toBe(href("c2"));
+    expect(screen.getByRole("link", { name: /general/ })).toBeTruthy();
+  });
+
+  it("shows a skeleton while loading and a retry when the read failed", async () => {
+    state.loaded = false;
+    const { rerender } = render(<ChannelsView channelHref={href} />);
+    expect(screen.queryByRole("link")).toBeNull();
+    state.failed = true;
+    rerender(<ChannelsView channelHref={href} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: /Try again|Retry/ }),
+    );
+    expect(state.retry).toHaveBeenCalled();
+  });
+
+  it("adds a category from the list's last line", async () => {
+    render(<ChannelsView channelHref={href} />);
+    const field = screen.getByLabelText("Add a category");
+    await userEvent.type(field, "Rush{Enter}");
+    expect(state.create).toHaveBeenCalledWith("Rush");
+  });
+
+  it("asks before deleting a category", async () => {
+    render(<ChannelsView channelHref={href} />);
+    const row = screen.getAllByText("Social")[0]!.closest("[class*=group]")!;
+    await userEvent.pointer({ keys: "[MouseRight]", target: row });
+    await userEvent.click(
+      await screen.findByRole("menuitem", { name: /Delete/ }),
+    );
+    expect(state.remove).not.toHaveBeenCalled();
+    await userEvent.click(
+      await screen.findByRole("button", { name: "Delete category" }),
+    );
+    expect(state.remove).toHaveBeenCalledWith(
+      expect.objectContaining({ id: "k1" }),
+    );
+  });
+
+  it("offers New channel only to who can make one", async () => {
+    render(<ChannelsView channelHref={href} />);
+    await userEvent.click(screen.getByText("New channel"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create channel" }),
+    );
+    expect(state.save).toHaveBeenCalled();
+  });
+
+  it("hides New channel without channels:create", () => {
+    state.permissions = ["channels:manage"];
+    render(<ChannelsView channelHref={href} />);
+    expect(screen.queryByText("New channel")).toBeNull();
+  });
+});

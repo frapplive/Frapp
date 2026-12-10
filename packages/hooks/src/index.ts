@@ -25,6 +25,7 @@ export * from "./channel-members";
 export * from "./channel-notification-level";
 export * from "./channel-row-actions";
 export * from "./channel-sections";
+export * from "./chapter-channels";
 export * from "./channel-sidebar";
 export * from "./chapter-gates";
 export * from "./chapter-goals";

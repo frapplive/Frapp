@@ -30,6 +30,14 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () =>
     new URLSearchParams(state.tab ? `tab=${state.tab}` : ""),
 }));
+// The Channels view has its own spec (`chapter-channels.spec.tsx`).
+vi.mock("./chapter-channels", () => ({
+  ChannelsView: ({
+    channelHref,
+  }: {
+    channelHref: (channelId: string) => string;
+  }) => <a href={channelHref("c1")}>general</a>,
+}));
 vi.mock("@repo/chat-core/reported-message-reads", () => ({
   reportedMessageTimeline: {},
 }));

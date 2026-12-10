@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Hash } from "lucide-react";
+import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {
   BIRTHDAY_POSTS_COPY,
@@ -62,6 +62,7 @@ import {
   type FeatureTabParts,
   type OpenFeatureView,
 } from "./feature-page";
+import { ChannelsView } from "./chapter-channels";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -150,7 +151,7 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
             open({
               key: "channels",
               title: CHAPTER_CHAT_WORDS.channels,
-              body: <ChannelsList />,
+              body: <ChannelsView channelHref={todayChannelSettings} />,
             })
           }
         />
@@ -201,60 +202,6 @@ function ChannelsRow({ onOpen }: { onOpen: () => void }) {
         </>
       }
     />
-  );
-}
-
-/**
- * The chapter's channels, each opening its own settings where they are
- * today (R12 rule 3: a setting about one thing stays on that thing).
- */
-function ChannelsList() {
-  const { query, rows } = useChannelRows();
-  if (query.data === undefined && query.isError) {
-    return (
-      <ErrorCard
-        title={CHAPTER_CHAT_WORDS.channelsFailed}
-        onRetry={() => void query.refetch()}
-      />
-    );
-  }
-  if (query.data === undefined) {
-    return (
-      <Skeleton label={CHAPTER_CHAT_WORDS.channels}>
-        <Group>
-          <SkeletonRow lead="none" size="compact" />
-          <SkeletonRow lead="none" size="compact" />
-        </Group>
-      </Skeleton>
-    );
-  }
-  if (rows.length === 0)
-    return <EmptyLine>{CHAPTER_CHAT_WORDS.noChannels}</EmptyLine>;
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-1">
-      <Group>
-        {[...rows]
-          .sort((a, b) => a.name.localeCompare(b.name))
-          .map((channel) => (
-            <Row
-              key={channel.id}
-              size="compact"
-              lead={
-                <Hash
-                  aria-hidden="true"
-                  className="fr:size-icon-small fr:text-text-faint"
-                />
-              }
-              title={channel.name}
-              href={todayChannelSettings(channel.id)}
-              trailing={<Opens />}
-            />
-          ))}
-      </Group>
-      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-        {CHAPTER_CHAT_WORDS.channelsLine}
-      </p>
-    </div>
   );
 }
 
