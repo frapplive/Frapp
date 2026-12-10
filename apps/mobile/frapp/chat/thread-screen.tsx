@@ -9,6 +9,7 @@ import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useViewerUserId } from "@repo/hooks";
+import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -418,7 +419,10 @@ function Thread({
         <Header
           lead="back"
           backTo={`# ${channel.name}`}
-          title={SIDE_PANE_WORDS.thread}
+          // The first message's first line (`threadTitle`), "Thread" without.
+          title={
+            threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
+          }
           more={more}
         />
       }

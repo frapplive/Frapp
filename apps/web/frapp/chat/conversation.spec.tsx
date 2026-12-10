@@ -1,3 +1,4 @@
+import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   act,
   cleanup,
@@ -96,6 +97,14 @@ const page = vi.hoisted(() => ({
   drawn: true,
   mark: null as null | { lastReadAt: string; count: number },
   kit: null as unknown,
+  /** `useMentionChips` as a row under the conversation reads it. */
+  chips: null as
+    null | (((token: string) => boolean) & { names?: readonly string[] }),
+  roster: [
+    { user_id: "u2", display_name: "Maya Kim" },
+    { user_id: "u3", display_name: "Sam Whitlock" },
+  ],
+  mentionRoles: [{ name: "New Member" }],
   threadTools: null as unknown,
   edit: vi.fn(async () => undefined),
   /** The channel draft's picks, as `useChatChannel` keeps them (#6844). */
@@ -176,6 +185,8 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useAuthorAvatars: () => ({ data: undefined }),
   useChannels: () => ({ data: [] }),
+  useChapterRoster: () => ({ data: page.roster }),
+  useMentionRoles: () => ({ data: page.mentionRoles }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
   useCurrentChapter: () => ({
     data: { enabled_modules: page.modules },
@@ -342,6 +353,8 @@ vi.mock("./timeline", () => ({
     footer?: ReactNode;
   }) => {
     page.kit = props.kit;
+    // What a row of this timeline would read its `@` words against.
+    page.chips = useMentionChips({ mentions: ["u2"] });
     page.timeline = {
       landing: props.landing,
       jumping: props.jumping,
@@ -868,6 +881,26 @@ describe("older history (#7421)", () => {
     render(<Conversation channel={CHANNEL} />);
     expect(page.loadOlder).not.toHaveBeenCalled();
     expect(screen.getByText(CHANNEL_VIEW_WORDS.empty)).toBeTruthy();
+  });
+});
+
+describe("who a row's @ words name (#7602)", () => {
+  it("reads them against the chapter's names and roles, so a spaced role is chipped whole and a name that pinged no one isn't", () => {
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.chips?.names).toContain("New Member");
+    expect(page.chips?.("New Member")).toBe(true);
+    expect(page.chips?.("Maya")).toBe(true);
+    expect(page.chips?.("Sam")).toBe(false);
+  });
+
+  it("hands a row each replier's face, for a thread's summary", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const kit = page.kit as RowKit;
+    expect(kit.faceOf?.("u2")).toEqual({
+      name: "Person u2",
+      src: null,
+      tint: null,
+    });
   });
 });
 

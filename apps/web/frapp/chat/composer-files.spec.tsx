@@ -188,9 +188,8 @@ describe("the composer's box", () => {
     render(<Harness />);
     const classes: string[] = [];
     for (
-      let node: HTMLElement | null = screen.getByPlaceholderText(
-        "Message # general",
-      );
+      let node: HTMLElement | null =
+        screen.getByPlaceholderText("Message # general");
       node;
       node = node.parentElement
     ) {
@@ -384,18 +383,22 @@ describe("photos waiting above the field", () => {
     );
     await user.type(screen.getByRole("textbox"), "work party pics");
     await user.click(send());
-    expect(onSend).toHaveBeenCalledWith("work party pics", [
-      expect.objectContaining({
-        storagePath: "chat/c1/1.png",
-        filename: "a.png",
-        contentType: "image/png",
-        byteSize: 1200,
-      }),
-      expect.objectContaining({
-        storagePath: "chat/c1/2.png",
-        filename: "b.png",
-      }),
-    ], []);
+    expect(onSend).toHaveBeenCalledWith(
+      "work party pics",
+      [
+        expect.objectContaining({
+          storagePath: "chat/c1/1.png",
+          filename: "a.png",
+          contentType: "image/png",
+          byteSize: 1200,
+        }),
+        expect.objectContaining({
+          storagePath: "chat/c1/2.png",
+          filename: "b.png",
+        }),
+      ],
+      [],
+    );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 

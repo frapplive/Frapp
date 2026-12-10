@@ -17,7 +17,10 @@ import {
   useViewerUserId,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { useMentionChips } from "@repo/hooks/mention-chips";
+import {
+  MentionChipTargetsContext,
+  useMentionChips,
+} from "@repo/hooks/mention-chips";
 import {
   can,
   isDirectChannel,
@@ -36,6 +39,7 @@ import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
+import { useMentionTargets } from "./row-people";
 import { requestJump } from "./jump-request";
 import { MessageBody, parseMessageBody } from "./message-body";
 import { useScreenChannel } from "./screen-channel";
@@ -59,6 +63,7 @@ import { useScreenChannel } from "./screen-channel";
  * (`pinnedByName`).
  */
 export function PinnedScreen({ channelId }: { channelId: string }) {
+  const mentionTargets = useMentionTargets();
   const router = useRouter();
   const { channel } = useScreenChannel(channelId);
   const pins = usePinnedMessages(channelId);
@@ -138,7 +143,11 @@ export function PinnedScreen({ channelId }: { channelId: string }) {
         <Header lead="back" backTo={name} title={SIDE_PANE_WORDS.pinned} />
       }
     >
-      {body}
+      {/* Its rows read their `@` words against the chapter's names and
+          roles, as the channel's do (#7602). */}
+      <MentionChipTargetsContext.Provider value={mentionTargets}>
+        {body}
+      </MentionChipTargetsContext.Provider>
     </Screen>
   );
 }

@@ -568,3 +568,31 @@ describe("what today's chat draws on a row (#7590)", () => {
     expect(card).not.toHaveTextContent("Someone");
   });
 });
+
+describe("the replies a message started (#7602)", () => {
+  const asked = message({
+    thread: {
+      reply_count: 1,
+      last_reply_at: "2026-12-10T20:31:00Z",
+      recent_sender_ids: ["member-3"],
+    },
+  } as Partial<ChatMessage>);
+
+  it("draws who answered as their own face: photo, or initials on their tint", () => {
+    // The picture itself waits on the browser loading it (Radix Avatar), so
+    // the spec reads who the row asked for.
+    const faceOf = vi.fn(() => ({
+      name: "Maya Kim",
+      src: "https://cdn.test/maya.png",
+      tint: null,
+    }));
+    draw(asked, { openThread: vi.fn(), faceOf });
+    expect(faceOf).toHaveBeenCalledWith("member-3");
+  });
+
+  it("falls back to their name where no face is handed over", () => {
+    const nameOf = vi.fn(() => "Jordan Hale");
+    draw(asked, { openThread: vi.fn(), nameOf });
+    expect(nameOf).toHaveBeenCalledWith("member-3");
+  });
+});

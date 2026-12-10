@@ -77,6 +77,15 @@ export type RowKit = {
    */
   nameOf: (userId: string) => string;
   /**
+   * A person's face by id, for who answered a thread: their photo, or their
+   * initials on their own tint (#7602). Left out where no row draws one.
+   */
+  faceOf?: (userId: string) => {
+    name: string;
+    src: string | number | null;
+    tint: { fill: string; text: string } | null;
+  };
+  /**
    * Opens a message's thread, pushed over the conversation (#6979). Absent
    * where threads aren't offered (a direct conversation, the audit log) and
    * inside a thread, where a reply holds no thread of its own.

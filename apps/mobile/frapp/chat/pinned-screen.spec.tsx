@@ -47,6 +47,8 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...names,
     useChapterAccent: () => null,
+    useChapterRoster: () => ({ data: undefined }),
+    useMentionRoles: () => ({ data: undefined }),
     useCurrentChapter: () => ({ data: undefined }),
     useChannels: () => ({
       data: [state.channel],
@@ -77,7 +79,8 @@ vi.mock("@/frapp/ui/toast", async () => ({
   )),
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
-vi.mock("@repo/hooks/mention-chips", () => ({
+vi.mock("@repo/hooks/mention-chips", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/mention-chips")>()),
   useMentionChips: () => () => false,
 }));
 vi.mock("@repo/chat-core/chat-client", () => ({

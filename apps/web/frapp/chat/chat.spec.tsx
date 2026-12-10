@@ -151,9 +151,7 @@ describe("Download photo (#7567)", () => {
           clicked.push({ href: this.href, download: this.download });
         });
       downloadPhotos([photo(1), photo(2)], null, { bridge: null });
-      expect(clicked).toEqual([
-        { href: photo(1).url, download: "IMG_1.jpg" },
-      ]);
+      expect(clicked).toEqual([{ href: photo(1).url, download: "IMG_1.jpg" }]);
       vi.runAllTimers();
       expect(clicked.map((link) => link.download)).toEqual([
         "IMG_1.jpg",
@@ -177,7 +175,9 @@ describe("Download photo (#7567)", () => {
       datePhotoDownload: (url: string, at: string) => noted.push([url, at]),
     };
     const dated = jpegWithExif(
-      Uint8Array.from([0xff, 0xd8, 0xff, 0xdb, 0, 3, 0, 0xff, 0xda, 0, 2, 0x12, 0xff, 0xd9]),
+      Uint8Array.from([
+        0xff, 0xd8, 0xff, 0xdb, 0, 3, 0, 0xff, 0xda, 0, 2, 0x12, 0xff, 0xd9,
+      ]),
       1,
       { dateTime: "2025:06:01 14:30:05", offset: "+02:00" },
     )!;

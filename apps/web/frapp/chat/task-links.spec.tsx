@@ -207,8 +207,7 @@ function StoredHarness({
 }
 
 const field = () => screen.getByRole("textbox") as HTMLTextAreaElement;
-const list = () =>
-  screen.queryByRole("listbox", { name: / to link$/ });
+const list = () => screen.queryByRole("listbox", { name: / to link$/ });
 const options = () =>
   within(list() as HTMLElement)
     .getAllByRole("option")
@@ -608,7 +607,9 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
     );
     const pill = screen.getByRole("link", { name: /Ride list for formal/ });
     expect(pill).toHaveAttribute("href", `/events?task=${RIDE}`);
-    expect(pill.textContent).toBe("Ride list for formal\u00a0· Cole\u00a0Hartman");
+    expect(pill.textContent).toBe(
+      "Ride list for formal\u00a0· Cole\u00a0Hartman",
+    );
   });
 
   it("reads its due against the shared clock, so it turns overdue in place", () => {
@@ -632,7 +633,7 @@ describe("a linked task in a message (R6Composer: lands as a pill)", () => {
     expect(due.className).toContain("fr:text-bad");
   });
 
-  it("reads \"a task\" and opens nothing for a reader who can't see it", () => {
+  it('reads "a task" and opens nothing for a reader who can\'t see it', () => {
     state.mention = { task_id: RIDE, state: "hidden" } as TaskMention;
     render(
       <MessageBody content={taskMentionToken(RIDE)} chips={() => false} />,
