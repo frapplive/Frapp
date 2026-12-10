@@ -1,27 +1,20 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { StyleSheet, View } from "react-native";
 import { useRouter } from "expo-router";
-import { formatDay, localIsoDate } from "@repo/formatting";
 import {
   SEMESTER_PAGE_WORDS,
-  errorCopy,
-  newSemesterForm,
   usePermissionList,
   useSemesterArchives,
   useSemesterDraft,
-  useSemesterPledgeTerm,
-  useSemesterRollover,
   type SettingsPageView,
 } from "@repo/hooks";
+import { semesterRowValues, useNewSemester } from "@repo/hooks/new-semester";
 import {
   CONTROL_WORDS,
   SEMESTER_ROLLOVER_PERMISSIONS,
   SEMESTER_SETTINGS_COPY as COPY,
   can,
   canAll,
-  currentSemesterStart,
-  dayAfter,
-  semesterRolloverOpensOn,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { settingsPageRoute } from "../shell/places";
@@ -84,6 +77,7 @@ function SemesterScreen({
   const open = useShellNav();
   const archives = useSemesterArchives();
   const { status, archives: list } = archives;
+  const { since, opensOn } = semesterRowValues(status, list);
   return (
     <Screen
       header={
@@ -101,17 +95,11 @@ function SemesterScreen({
             <Row
               size="compact"
               title={COPY.currentRow}
-              meta={
-                status === "ready"
-                  ? SEMESTER_PAGE_WORDS.since(currentSemesterStart(list))
-                  : undefined
-              }
+              meta={since ?? undefined}
             />
             {canStart ? (
               <StartRow
-                opensOn={
-                  status === "ready" ? semesterRolloverOpensOn(list) : null
-                }
+                opensOn={opensOn}
                 onOpen={() =>
                   open(
                     settingsPageRoute(
@@ -175,11 +163,7 @@ function StartRow({
     <Row
       size="compact"
       title={COPY.newRow}
-      meta={
-        !started && opensOn
-          ? COPY.opensOn(formatDay(opensOn) ?? opensOn)
-          : undefined
-      }
+      meta={!started && opensOn ? opensOn : undefined}
       trailing={
         started ? (
           <View style={styles.trailing}>
@@ -202,21 +186,6 @@ function StartRow({
 function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
   const router = useRouter();
   const archives = useSemesterArchives();
-  const { draft, started, update, clear } = useSemesterDraft();
-  const pledgeTerm = useSemesterPledgeTerm();
-  const rollover = useSemesterRollover();
-  const { hold } = usePaidWriteHold();
-  const [confirming, setConfirming] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
-  const form = newSemesterForm({
-    draft,
-    status: archives.status,
-    archives: archives.archives,
-    today: localIsoDate(new Date()),
-  });
-  // A draft kept from a viewer who could promote is never sent by one who can't.
-  const promoting = draft.promoteNewMembers && canPromote;
-  const promote = promoting ? { pledgeTerm } : null;
   // Gone back while the start was out: going back again would leave Semester too.
   const mounted = useRef(true);
   useEffect(() => {
@@ -225,54 +194,36 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
       mounted.current = false;
     };
   }, []);
-  const nextDay = form.end ? dayAfter(form.end) : null;
-
-  const start = () => {
-    setConfirming(false);
-    const sent = { name: form.name, promote };
-    rollover
-      .mutateAsync({
-        label: form.name,
-        start_date: form.start,
-        end_date: form.end,
-        promote_new_members: promoting,
-      })
-      .then(() => {
-        clear();
-        toast({
-          line: `${COPY.started}. ${COPY.startedBody(sent.name, sent.promote)}`,
-        });
-        if (!mounted.current) return;
-        if (router.canGoBack()) router.back();
-        else router.replace(settingsPageRoute({ id: "semester" }));
-      })
-      .catch((error: unknown) =>
-        toast({
-          line: `${COPY.failed}. ${errorCopy(error, COPY.failedFallback, {
-            serverWritesForMembers: true,
-          })}`,
-        }),
-      );
-  };
+  const semester = useNewSemester({
+    archives,
+    canPromote,
+    tell: (line) => toast({ line }),
+    onStarted: () => {
+      if (!mounted.current) return;
+      if (router.canGoBack()) router.back();
+      else router.replace(settingsPageRoute({ id: "semester" }));
+    },
+  });
+  const { hold } = usePaidWriteHold();
 
   return (
     <Screen
       header={<Header lead="back" backTo={COPY.title} title={COPY.newTitle} />}
     >
       <View style={styles.form}>
-        {started ? (
+        {semester.started ? (
           <View style={styles.discard}>
             <LinkButton
               label={SEMESTER_PAGE_WORDS.discardDraft}
-              onPress={() => setDiscarding(true)}
+              onPress={() => semester.setDiscarding(true)}
             />
           </View>
         ) : null}
         <Field label={COPY.nameLabel}>
           <TextField
-            value={draft.label}
+            value={semester.draft.label}
             placeholder={COPY.namePlaceholder}
-            onChangeText={(label) => update({ label })}
+            onChangeText={(label) => semester.update({ label })}
           />
         </Field>
         <Group>
@@ -284,9 +235,9 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
                 size="chip"
                 label={COPY.firstDay}
                 placeholder={COPY.firstDayPlaceholder}
-                value={form.start || null}
-                max={form.end || undefined}
-                onChange={(day) => update({ start: day })}
+                value={semester.form.start || null}
+                max={semester.form.end || undefined}
+                onChange={(day) => semester.update({ start: day })}
               />
             }
           />
@@ -298,22 +249,24 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
                 size="chip"
                 label={COPY.lastDay}
                 placeholder={COPY.lastDayPlaceholder}
-                value={form.end || null}
-                min={form.start || undefined}
-                onChange={(day) => update({ end: day })}
+                value={semester.form.end || null}
+                min={semester.form.start || undefined}
+                onChange={(day) => semester.update({ end: day })}
               />
             }
           />
           {canPromote ? (
             <Row
               size="compact"
-              title={COPY.promoteLabel(pledgeTerm)}
+              title={COPY.promoteLabel(semester.pledgeTerm)}
               trailing={
                 <Switch
-                  label={COPY.promoteLabel(pledgeTerm)}
-                  checked={draft.promoteNewMembers}
-                  disabled={hold !== null || rollover.isPending}
-                  onCheckedChange={(on) => update({ promoteNewMembers: on })}
+                  label={COPY.promoteLabel(semester.pledgeTerm)}
+                  checked={semester.draft.promoteNewMembers}
+                  disabled={hold !== null || semester.pending}
+                  onCheckedChange={(on) =>
+                    semester.update({ promoteNewMembers: on })
+                  }
                 />
               }
             />
@@ -323,41 +276,36 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
           <Button
             variant="main"
             label={COPY.submit}
-            unmet={hold ?? form.unmet}
-            pending={rollover.isPending}
-            onPress={() => setConfirming(true)}
+            unmet={hold ?? semester.form.unmet}
+            pending={semester.pending}
+            onPress={() => semester.setConfirming(true)}
           />
         </View>
       </View>
       <Dialog
-        open={confirming}
-        onClose={() => setConfirming(false)}
-        title={COPY.confirmTitle(form.name)}
-        line={COPY.confirmBody(
-          form.name,
-          SEMESTER_PAGE_WORDS.range(form.start, form.end),
-          nextDay ? formatDay(nextDay) : null,
-          promote,
-        )}
+        open={semester.confirming}
+        onClose={() => semester.setConfirming(false)}
+        title={COPY.confirmTitle(semester.form.name)}
+        line={semester.confirmLine}
         actions={
           <>
             <Button
               size="base"
               label={CONTROL_WORDS.cancel}
-              onPress={() => setConfirming(false)}
+              onPress={() => semester.setConfirming(false)}
             />
             <Button
               size="base"
               variant="main"
               label={COPY.submit}
-              onPress={start}
+              onPress={semester.start}
             />
           </>
         }
       />
       <Dialog
-        open={discarding}
-        onClose={() => setDiscarding(false)}
+        open={semester.discarding}
+        onClose={() => semester.setDiscarding(false)}
         title={SEMESTER_PAGE_WORDS.discardTitle}
         line={SEMESTER_PAGE_WORDS.discardLine}
         actions={
@@ -365,16 +313,13 @@ function NewSemesterScreen({ canPromote }: { canPromote: boolean }) {
             <Button
               size="base"
               label={SEMESTER_PAGE_WORDS.keep}
-              onPress={() => setDiscarding(false)}
+              onPress={() => semester.setDiscarding(false)}
             />
             <Button
               size="base"
               variant="quietDanger"
               label={SEMESTER_PAGE_WORDS.discard}
-              onPress={() => {
-                setDiscarding(false);
-                clear();
-              }}
+              onPress={semester.discard}
             />
           </>
         }

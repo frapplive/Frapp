@@ -1,39 +1,36 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Trash2, UserPlus } from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
   dmChannelIdOf,
-  memberFacts,
   useBlockedUserIds,
-  useCorrectMemberProfile,
   useGetOrCreateDm,
-  useGiveRole,
-  useMemberByUserId,
   useMemberDisplayNames,
-  useRemoveMember,
-  useStandings,
   type Directory,
   type MemberFact,
-  memberCorrection,
 } from "@repo/hooks";
-import { cutChips } from "@repo/hooks/member-assignments";
 import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  memberFactCopy,
+  useEditMemberName,
+  useGiveMemberRole,
+  useMemberBody,
+  useMemberPage,
+  useRemoveMemberAsk,
+  type MemberAsk,
+  type MemberPageMember,
+  type MemberPageSay,
+} from "@repo/hooks/member-page";
 import {
   messageRowDescription,
   messageRowState,
   otherRealMemberId,
   startDmFailedTitle,
 } from "@repo/chat-core/message-member";
-import { formatWeekdayDay } from "@repo/formatting";
-import {
-  MEMBER_CONTACT_COPY,
-  needsBaseRole,
-  phoneReachStateLabel,
-} from "@repo/validation";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
@@ -81,11 +78,8 @@ export function MemberPane({
   onClose: () => void;
   back?: { to: string; onBack: () => void };
 }) {
-  const read = useMemberByUserId(userId);
-  const row = dir.rowFor(userId);
-  const profile = read.data;
-  const name = row?.name ?? profile?.display_name ?? "";
-  const [asking, setAsking] = useState<"edit" | "role" | "remove" | null>(null);
+  const page = useMemberPage(userId, dir, MENU_ICONS);
+  const { read, profile, name, member, givable, asking, setAsking } = page;
 
   const header = (more?: readonly MenuEntry[]) => (
     <PaneHeader
@@ -98,7 +92,7 @@ export function MemberPane({
     />
   );
 
-  if (!row && !profile) {
+  if (!member) {
     return (
       <Pane width={back ? "fill" : "side"}>
         {header()}
@@ -116,47 +110,7 @@ export function MemberPane({
     );
   }
 
-  const member = { ...row?.member, ...profile } as NonNullable<typeof profile>;
-  // The roles the viewer may give this member, by the rank rules too.
-  const givable = dir.givableRolesFor({
-    userId,
-    roleIds: member.role_ids ?? [],
-  });
-  const more: MenuEntry[] = [
-    ...(profile?.viewer_can_edit_profile
-      ? [
-          {
-            label: WORDS.editNameAndYear,
-            icon: <Pencil />,
-            onSelect: () => setAsking("edit"),
-          },
-        ]
-      : []),
-    ...(dir.can.giveRole && givable.length > 0
-      ? [
-          {
-            label: WORDS.giveRole,
-            icon: <UserPlus />,
-            onSelect: () => setAsking("role"),
-          },
-        ]
-      : []),
-    ...(profile?.viewer_can_remove
-      ? [
-          "separator" as const,
-          {
-            label: WORDS.removeFrom(dir.chapterName ?? WORDS.title),
-            icon: <Trash2 />,
-            danger: true,
-            onSelect: () => setAsking("remove"),
-          },
-        ]
-      : []),
-  ];
-  // A lone separator before nothing is no menu.
-  const entries = more.filter(
-    (entry, index) => entry !== "separator" || index > 0,
-  );
+  const entries: MenuEntry[] = page.entries;
 
   return (
     <Pane width={back ? "fill" : "side"}>
@@ -201,7 +155,17 @@ export function MemberPane({
   );
 }
 
-type Member = NonNullable<ReturnType<typeof useMemberByUserId>["data"]>;
+const MENU_ICONS: Record<MemberAsk, ReactNode> = {
+  edit: <Pencil />,
+  role: <UserPlus />,
+  remove: <Trash2 />,
+};
+
+/** Web's toasts: the title, then why. */
+const SAY: MemberPageSay = {
+  toast: (line) => toast({ line }),
+  failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
+};
 
 function MemberBody({
   member,
@@ -209,7 +173,7 @@ function MemberBody({
   dir,
   onAddRole,
 }: {
-  member: Member;
+  member: MemberPageMember;
   name: string;
   dir: Directory;
   /** Absent when the viewer may give this member no role. */
@@ -218,8 +182,8 @@ function MemberBody({
   const router = useRouter();
   const faces = useMemberDisplayNames();
   const userId = member.user_id;
-  const alumnus = member.is_alumni === true;
-  const [rolesOpen, setRolesOpen] = useState(false);
+  const body = useMemberBody(member, dir);
+  const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
 
   // Message: another real member you haven't blocked (`message-member`).
   const blockList = useBlockedUserIds();
@@ -243,59 +207,10 @@ function MemberBody({
           else toast({ line: startDmFailedTitle(name) });
         },
         onError: (error) =>
-          toast({ line: `${startDmFailedTitle(name)}. ${errorCopy(error)}` }),
+          toast({ line: SAY.failedLine(startDmFailedTitle(name), error) }),
       },
     );
   };
-
-  // Their line: an office (R8Member), an alumnus's class and city, or for a
-  // member who joined lately how they came in (R8Exec), from the Invited
-  // list an officer reads.
-  const joined = dir.invited.recent.find(
-    (entry) => entry.status === "joined" && entry.joined_user_id === userId,
-  );
-  const joinedDay = formatWeekdayDay(joined?.joined_at ?? member.created_at);
-  const line = alumnus
-    ? (dir.rowFor(userId)?.line ?? null)
-    : member.has_completed_onboarding !== true || joined
-      ? [
-          joinedDay ? WORDS.joinedOn(joinedDay) : null,
-          joined
-            ? joined.reusable
-              ? WORDS.joinedWithLink
-              : joined.invited_by_name.trim()
-                ? WORDS.invitedBy(joined.invited_by_name.trim())
-                : null
-            : null,
-        ]
-          .filter(Boolean)
-          .join(" · ")
-      : dir.titleOf(member.role_ids ?? []);
-
-  const facts = memberFacts({
-    member,
-    className: dir.classNameOf(member.pledge_class_id),
-    classWord: dir.classWord,
-  });
-  const reach = dir.reachOf(userId);
-  const phone = facts.find((fact) => fact.key === "phone")?.raw ?? null;
-  const email = member.email?.trim() || null;
-
-  // Roles, highest first, the Everyone role left out (R8Member: three, then
-  // "N more").
-  const held = dir.heldRolesOf(member.role_ids ?? []);
-  const cut = cutChips(held, rolesOpen);
-  const missingBase =
-    dir.can.giveRole &&
-    !alumnus &&
-    needsBaseRole(dir.roles, member.role_ids ?? []);
-
-  // Points: the semester's total and place, for an active in a chapter that
-  // keeps points (R8Member; the board is readable to every member, as
-  // `GET /v1/points/leaderboard` is to anyone with members:view).
-  const showsPoints = dir.modules.points && !alumnus;
-  const standings = useStandings(showsPoints ? "points" : null, "semester");
-  const rank = showsPoints ? standings.rankOf(userId) : null;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -365,21 +280,12 @@ function MemberBody({
         </Section>
       ) : null}
 
-      {facts.length > 0 || reach ? (
+      {facts.length > 0 || body.reachFact ? (
         <Group aria-label={name}>
           {facts.map((fact) => (
             <FactRow key={fact.key} fact={fact} />
           ))}
-          {reach ? (
-            <FactRow
-              fact={{
-                key: "phone",
-                label: WORDS.phoneApp,
-                value: phoneReachStateLabel(reach.state),
-              }}
-              plain
-            />
-          ) : null}
+          {body.reachFact ? <FactRow fact={body.reachFact} plain /> : null}
         </Group>
       ) : null}
 
@@ -393,7 +299,7 @@ function MemberBody({
               <LinkButton
                 size="meta"
                 aria-expanded={!cut.toggle.expands}
-                onClick={() => setRolesOpen(cut.toggle!.expands)}
+                onClick={() => body.setRolesOpen(cut.toggle!.expands)}
               >
                 {cut.toggle.expands
                   ? WORDS.moreRoles(cut.hidden)
@@ -404,7 +310,7 @@ function MemberBody({
         </Section>
       ) : null}
 
-      {showsPoints && !standings.isLoading && !standings.isError ? (
+      {body.points ? (
         <Group aria-label={WORDS.points}>
           <div
             role="listitem"
@@ -414,10 +320,7 @@ function MemberBody({
               {WORDS.points}
             </span>
             <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
-              {WORDS.pointsLine(
-                standings.figure(standings.totalOf(userId)),
-                rank !== null ? WORDS.placeOf(rank, dir.counts.actives) : null,
-              )}
+              {body.points}
             </span>
           </div>
         </Group>
@@ -456,18 +359,7 @@ function FactRow({
   fact: MemberFact;
   plain?: boolean;
 }) {
-  const copy =
-    plain || (fact.key !== "email" && fact.key !== "phone")
-      ? null
-      : fact.key === "email"
-        ? {
-            label: MEMBER_CONTACT_COPY.copyEmail,
-            failed: MEMBER_CONTACT_COPY.copyEmailFailed,
-          }
-        : {
-            label: MEMBER_CONTACT_COPY.copyPhone,
-            failed: MEMBER_CONTACT_COPY.copyPhoneFailed,
-          };
+  const copy = memberFactCopy(fact, plain);
   return (
     <div
       role="listitem"
@@ -504,45 +396,14 @@ function EditNameDialog({
   name: string;
   year: number | null;
 }) {
-  const [draftName, setDraftName] = useState(name);
-  const [draftYear, setDraftYear] = useState(year ? String(year) : "");
-  const [tried, setTried] = useState(false);
-  const [wasOpen, setWasOpen] = useState(open);
-  // Opened again (by state, which Radix's onOpenChange never reports): it
-  // starts from what is saved, as the phone's does.
-  if (open !== wasOpen) {
-    setWasOpen(open);
-    if (open) {
-      setDraftName(name);
-      setDraftYear(year ? String(year) : "");
-      setTried(false);
-    }
-  }
-  const save = useCorrectMemberProfile();
-  const check = memberCorrection(
-    { name, year },
-    { name: draftName, year: draftYear },
-  );
-  const submit = () => {
-    setTried(true);
-    if (!check.patch) return;
-    // Only what changed is sent (`correctionPatch`); nothing changed closes.
-    if (Object.keys(check.patch).length === 0) {
-      onOpenChange(false);
-      return;
-    }
-    save.mutate(
-      { id: memberId, ...check.patch },
-      {
-        onSuccess: () => {
-          toast({ line: WORDS.saved });
-          onOpenChange(false);
-        },
-        onError: (error) =>
-          toast({ line: `${WORDS.saveFailed}. ${errorCopy(error)}` }),
-      },
-    );
-  };
+  const edit = useEditMemberName({
+    open,
+    close: () => onOpenChange(false),
+    memberId,
+    name,
+    year,
+    say: SAY,
+  });
   return (
     <Dialog
       open={open}
@@ -556,8 +417,8 @@ function EditNameDialog({
           <Button
             variant="main"
             size="small"
-            pending={save.isPending}
-            onClick={submit}
+            pending={edit.pending}
+            onClick={edit.submit}
           >
             {WORDS.save}
           </Button>
@@ -565,16 +426,16 @@ function EditNameDialog({
       }
     >
       <div className="fr:flex fr:flex-col fr:gap-4">
-        <Field label={WORDS.nameLabel} error={tried ? check.nameError : null}>
+        <Field label={WORDS.nameLabel} error={edit.nameError}>
           <TextField
-            value={draftName}
-            onChange={(event) => setDraftName(event.target.value)}
+            value={edit.draftName}
+            onChange={(event) => edit.setDraftName(event.target.value)}
           />
         </Field>
-        <Field label={WORDS.yearLabel} error={tried ? check.yearError : null}>
+        <Field label={WORDS.yearLabel} error={edit.yearError}>
           <TextField
-            value={draftYear}
-            onChange={(event) => setDraftYear(event.target.value)}
+            value={edit.draftYear}
+            onChange={(event) => edit.setDraftYear(event.target.value)}
             inputMode="numeric"
           />
         </Field>
@@ -601,11 +462,14 @@ export function GiveRoleDialog({
   givable: Directory["givableRoles"];
   held: readonly string[];
 }) {
-  const give = useGiveRole();
-  const holds = new Set(held);
-  const options = givable
-    .filter((role) => !holds.has(role.id))
-    .map((role) => ({ value: role.id, label: role.name }));
+  const role = useGiveMemberRole({
+    memberId,
+    dir,
+    givable,
+    held,
+    close: () => onOpenChange(false),
+    say: SAY,
+  });
   return (
     <Dialog
       open={open}
@@ -622,31 +486,9 @@ export function GiveRoleDialog({
         label={WORDS.giveRole}
         placeholder={WORDS.findRole}
         value={null}
-        options={options}
-        disabled={give.isPending}
-        onChange={(roleId) => {
-          const role = dir.roles.find((r) => r.id === roleId)?.name ?? "";
-          give.mutate(
-            { role_id: roleId, member_ids: [memberId] },
-            {
-              onSuccess: ([answer]) => {
-                if (
-                  answer?.outcome === "given" ||
-                  answer?.outcome === "already_held"
-                ) {
-                  toast({ line: WORDS.gaveRole(role, 1) });
-                  onOpenChange(false);
-                } else {
-                  toast({
-                    line: answer?.message ?? WORDS.failed,
-                  });
-                }
-              },
-              onError: (error) =>
-                toast({ line: `${WORDS.failed}. ${errorCopy(error)}` }),
-            },
-          );
-        }}
+        options={role.options}
+        disabled={role.pending}
+        onChange={role.give}
       />
     </Dialog>
   );
@@ -668,7 +510,13 @@ function RemoveDialog({
   chapterName: string;
   onRemoved: () => void;
 }) {
-  const remove = useRemoveMember();
+  const ask = useRemoveMemberAsk({
+    memberId,
+    name,
+    close: () => onOpenChange(false),
+    onRemoved,
+    say: SAY,
+  });
   return (
     <Dialog
       open={open}
@@ -683,20 +531,8 @@ function RemoveDialog({
           <Button
             variant="danger"
             size="small"
-            pending={remove.isPending}
-            onClick={() =>
-              remove.mutate(memberId, {
-                onSuccess: () => {
-                  toast({ line: WORDS.removed(name) });
-                  onOpenChange(false);
-                  onRemoved();
-                },
-                onError: (error) =>
-                  toast({
-                    line: `${WORDS.removeFailed(name)}. ${errorCopy(error)}`,
-                  }),
-              })
-            }
+            pending={ask.pending}
+            onClick={ask.remove}
           >
             {WORDS.remove}
           </Button>

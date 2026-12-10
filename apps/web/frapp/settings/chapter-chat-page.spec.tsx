@@ -55,142 +55,30 @@ vi.mock("@repo/chat-core/reported-message-reads", () => ({
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  const { modulePermissions } = await vi.importActual<
-    typeof import("@repo/hooks/module-settings")
-  >("@repo/hooks/module-settings");
-  const tiers = [
-    { id: "t1", name: "Exec board", permissions: ["polls:create"] },
-    { id: "t2", name: "Members", permissions: [] },
-  ];
+  const { chapterChatHookMocks } =
+    await import("@repo/hooks/chapter-chat-fixtures");
   return {
     ...actual,
-    useFeatureModule: (module?: { key: string; alwaysOn: boolean }) => ({
-      ready: true,
-      on: module ? state.modules[module.key] !== false : true,
-      canManage: state.permissions.includes("*"),
-      pending: false,
-      set: state.setModule,
-    }),
-    useWhoCan: () => ({
-      loading: false,
-      failed: false,
-      retry: vi.fn(),
-      hues: new Map(),
-      rowsFor: (key: string) =>
-        modulePermissions(key).map((entry) => ({
-          permission: entry.permission,
-          label: entry.label,
-          description: entry.description,
-          value: "Exec board",
-        })),
-      viewOf: () => ({
-        canEdit: true,
-        tiers: tiers.map((tier) => ({
-          tier,
-          held: tier.permissions.length > 0,
-          reason: null,
-          pending: false,
-        })),
-        rolesApart: [],
-        addable: [],
-        tierHeading: "Tiers",
-        keptNote: "",
-        setTier: state.setTier,
-        takeAway: vi.fn(),
-        add: vi.fn(),
-      }),
-    }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
-    usePermissionList: () => state.permissions,
+    ...chapterChatHookMocks(state, vi.fn),
     useChannelTree: () => ({
       loaded: state.channels !== undefined,
       channels: state.channels ?? [],
     }),
-    useChannels: () => ({
-      data: state.channels,
-      isError: false,
-      refetch: vi.fn(),
-    }),
-    useChatReports: (status: string, _channel?: string, enabled = true) => {
-      state.reportsAsked.push({ status, enabled });
-      return {
-        data: enabled ? state.reports[status] : undefined,
-        isError: state.reportsError,
-        isPaused: false,
-        error: new TypeError("Failed to fetch"),
-        refetch: vi.fn(),
-      };
-    },
-    useChatReportAttachments: (_id: string, enabled: boolean) =>
-      enabled
-        ? {
-            isPending: false,
-            isError: false,
-            data: [
-              {
-                filename: "flyer.pdf",
-                content_type: "application/pdf",
-                byte_size: 2048,
-                download_url: "https://files.example/flyer.pdf",
-              },
-            ],
-            refetch: vi.fn(),
-          }
-        : {
-            isPending: true,
-            isError: false,
-            data: undefined,
-            refetch: vi.fn(),
-          },
-    useResolveChatReport: () => ({ mutateAsync: state.resolve }),
-    useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
-    useMemberDisplayNames: () => ({
-      nameFor: (id: string) => ({ u1: "Devin Okafor" })[id] ?? null,
-    }),
-    useNow: () => Date.parse("2026-12-09T12:00:00Z"),
-    useOrgConfig: () => ({
-      data: { birthday_channel_id: state.birthday },
-      isError: false,
-    }),
-    usePatchOrgConfig: () => ({ mutateAsync: state.patch }),
-    usePendingConfigKeys: () => new Set(),
   };
 });
 
 import { modulePermissions } from "@repo/hooks/module-settings";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
+import {
+  ANNOUNCEMENTS_CHANNEL as ANNOUNCE,
+  GENERAL_CHANNEL as GENERAL,
+  chatReportFixture as report,
+} from "@repo/hooks/chapter-chat-fixtures";
 import { ChapterChatPage } from "./chapter-chat-page";
 
 const pollsPermissions = () => modulePermissions("polls");
 
-const GENERAL = { id: "c1", name: "general", type: "PUBLIC" };
-const ANNOUNCE = {
-  id: "c2",
-  name: "announcements",
-  type: "PUBLIC",
-  is_read_only: true,
-};
 const AUDIT = { id: "c3", name: "audit-log", type: "text", is_audit_log: true };
-
-function report(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "r1",
-    chapter_id: "ch",
-    message_id: "m1",
-    channel_id: "c1",
-    reported_content: "buy my crypto",
-    reported_sender_id: "u1",
-    reported_author_name: null,
-    reason: "spam",
-    details: null,
-    status: "open",
-    created_at: "2026-12-09T11:00:00Z",
-    resolved_at: null,
-    resolved_by: null,
-    reported_attachments: [],
-    ...overrides,
-  };
-}
 
 /** Settings › Chapter › Chat in the new look (3F7, #7449; R12Chapter). */
 describe("Chapter › Chat", () => {

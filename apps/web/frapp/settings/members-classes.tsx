@@ -1,19 +1,10 @@
 "use client";
 
 import { Trash2, X } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  addableClassMembers,
-  addRow,
-  classAssignments,
-  classMemberCounts,
-  classRowsOf,
-  movedList,
-  movesFromLabel,
-  pledgeClassGroup,
-  renumberRows,
   useAssignPledgeClasses,
   useClassWords,
   useCreatePledgeClass,
@@ -23,21 +14,24 @@ import {
   usePledgeClassOrder,
   useRenamePledgeClass,
   useSetGroupMentionable,
-  type ClassEditorRow,
   type ClassMember,
   type PledgeClass,
 } from "@repo/hooks";
 import {
+  pledgeClassListFootnote,
+  usePledgeClassEditor,
+  usePledgeClassList,
+  usePledgeClassMembers,
+  usePledgeClassRemoval,
+} from "@repo/hooks/members-classes-model";
+import {
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
   PEOPLE_SETTINGS_COPY,
-  PLEDGE_CLASS_ASSIGNMENTS_MAX,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
   PLEDGE_CLASS_SETTINGS_COPY,
   PLEDGE_CLASSES_MAX,
   addPledgeClassLabel,
-  deletePledgeClassConfirm,
-  memberCountLabel,
   moreLabel,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -58,6 +52,10 @@ import {
   useRefuseOffline,
 } from "./members-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
+
+function say(line: string) {
+  toast({ line });
+}
 
 /**
  * Members and invites › Pledge class in the new Frapp (3F6, #7448), opened
@@ -108,6 +106,7 @@ export function PledgeClassesView({
   }
   const read = order.read;
   const saved = read.data ?? [];
+  const footnote = pledgeClassListFootnote(read.data);
 
   if (open && read.data) {
     const entry = saved.find((candidate) => candidate.id === open);
@@ -170,11 +169,7 @@ export function PledgeClassesView({
             onDelete={remove.ask}
           />
         )}
-        {read.data !== undefined && saved.length === 0 ? (
-          <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.empty}</Footnote>
-        ) : saved.length > 1 ? (
-          <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.footnote}</Footnote>
-        ) : null}
+        {footnote ? <Footnote>{footnote}</Footnote> : null}
         {membersRead.isError && !members ? (
           <p className="fr:m-0 fr:flex fr:gap-2 fr:px-1 fr:text-meta fr:text-text-muted">
             {WORDS.membersFailed}
@@ -208,9 +203,13 @@ function ClassList({
 }) {
   const { isOffline } = useNetwork();
   const create = useCreatePledgeClass();
-  const refuseOffline = useRefuseOffline();
-  const counts = useMemo(() => classMemberCounts(members ?? []), [members]);
-  const full = classes.length >= PLEDGE_CLASSES_MAX;
+  const list = usePledgeClassList({
+    classes,
+    members,
+    create,
+    refuseOffline: useRefuseOffline(),
+    say,
+  });
   return (
     <>
       <Sortable
@@ -223,9 +222,7 @@ function ClassList({
           key: entry.id,
           label: entry.name,
           title: <OpenName name={entry.name} onOpen={() => onOpen(entry.id)} />,
-          meta: members
-            ? memberCountLabel(counts.get(entry.id) ?? 0)
-            : undefined,
+          meta: list.countLabel(entry.id),
           menu: [
             {
               label: `Delete ${entry.name}`,
@@ -242,18 +239,13 @@ function ClassList({
           placeholder={addPledgeClassLabel(classTerm)}
           maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
           gripSpace
-          disabled={full || create.isPending}
-          onAdd={(typed) => {
-            const name = typed.trim();
-            if (!name || refuseOffline()) return false;
-            create
-              .mutateAsync(name)
-              .catch(() => toast({ line: WORDS.addFailed(name) }));
-            return true;
-          }}
+          disabled={list.full || create.isPending}
+          onAdd={list.add}
         />
       </Sortable>
-      {full ? <Footnote>{WORDS.classFull(PLEDGE_CLASSES_MAX)}</Footnote> : null}
+      {list.full ? (
+        <Footnote>{WORDS.classFull(PLEDGE_CLASSES_MAX)}</Footnote>
+      ) : null}
     </>
   );
 }
@@ -263,43 +255,32 @@ function useClassRemoval(
   members: readonly ClassMember[] | undefined,
   onDeleted: () => void,
 ) {
-  const del = useDeletePledgeClass();
-  const refuseOffline = useRefuseOffline();
-  const [asking, setAsking] = useState<PledgeClass | null>(null);
-  const [open, setOpen] = useState(false);
-  const count = asking
-    ? members
-      ? (classMemberCounts(members).get(asking.id) ?? 0)
-      : null
-    : null;
-  const words = deletePledgeClassConfirm(asking?.name ?? "", count);
-  const confirm = () => {
-    if (!asking) return;
-    const entry = asking;
-    setOpen(false);
-    if (refuseOffline()) return;
-    del
-      .mutateAsync(entry.id)
-      .then(onDeleted)
-      .catch(() => toast({ line: WORDS.deleteFailed(entry.name) }));
-  };
+  const removal = usePledgeClassRemoval({
+    members,
+    del: useDeletePledgeClass(),
+    refuseOffline: useRefuseOffline(),
+    say,
+    onDeleted,
+    // The class being asked about stays while the dialog fades out.
+    keepWhileClosing: true,
+  });
+  const { words } = removal;
   return {
-    ask: (entry: PledgeClass) => {
-      setAsking(entry);
-      setOpen(true);
-    },
+    ask: removal.ask,
     dialog: (
       <Dialog
-        open={open}
-        onOpenChange={setOpen}
+        open={removal.open}
+        onOpenChange={(next) => {
+          if (!next) removal.close();
+        }}
         title={words.title}
         line={words.body}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setOpen(false)}>
+            <Button variant="quiet" onClick={removal.close}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="danger" onClick={confirm}>
+            <Button variant="danger" onClick={removal.confirm}>
               {words.action}
             </Button>
           </>
@@ -332,11 +313,17 @@ function ClassEditor({
   orderTerm: string;
   onDelete: () => void;
 }) {
-  const rename = useRenamePledgeClass();
-  const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
   const { isOffline } = useNetwork();
-  const mention = pledgeClassGroup(groups.data, pledgeClass.id);
+  const editor = usePledgeClassEditor({
+    pledgeClass,
+    groups: useGroups().data,
+    rename: useRenamePledgeClass(),
+    setMentionable: useSetGroupMentionable(),
+    isOffline,
+    savedOrSaid,
+    say,
+  });
+  const { mention } = editor;
   const menu: MenuEntry[] = [
     {
       label: `Delete ${pledgeClass.name}`,
@@ -363,14 +350,7 @@ function ClassEditor({
         maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
         required
         disabled={isOffline}
-        onSave={(name) =>
-          isOffline
-            ? Promise.resolve(WORDS.offline)
-            : savedOrSaid(
-                () => rename.mutateAsync({ id: pledgeClass.id, name }),
-                WORDS.renameFailed(pledgeClass.name),
-              )
-        }
+        onSave={editor.saveName}
       />
       {mention ? (
         <Group>
@@ -381,12 +361,8 @@ function ClassEditor({
               <Switch
                 label={CLASS_MENTION_COPY.pledgeClass}
                 checked={mention.mentionable}
-                disabled={setMentionable.isPending || isOffline}
-                onCheckedChange={(on) =>
-                  setMentionable
-                    .mutateAsync({ id: mention.id, mentionable: on })
-                    .catch(() => toast({ line: CLASS_MENTION_COPY.saveFailed }))
-                }
+                disabled={editor.mentionPending || isOffline}
+                onCheckedChange={editor.setMention}
               />
             }
           />
@@ -427,36 +403,15 @@ function ClassMembers({
   orderTerm: string;
 }) {
   const assign = useAssignPledgeClasses();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useNetwork();
-  // The rows as just changed, shown until the write and the re-read answer.
-  const [pending, setPending] = useState<ClassEditorRow[] | null>(null);
-  const rows = pending ?? classRowsOf(members, pledgeClass.id, classes);
-  const classNames = useMemo(
-    () => new Map(classes.map((entry) => [entry.id, entry.name])),
-    [classes],
-  );
-  const addable = addableClassMembers(
+  const { rows, addable, ...edit } = usePledgeClassMembers({
+    pledgeClass,
+    classes,
     members,
-    new Set(rows.map((row) => row.memberId)),
-    classNames,
-  );
-
-  const change = (next: ClassEditorRow[]) => {
-    if (refuseOffline()) return;
-    // Worked out against the roster as read, so only what changed is sent.
-    const assignments = classAssignments(pledgeClass.id, next, members);
-    if (!assignments || assignments.length === 0) return;
-    if (assignments.length > PLEDGE_CLASS_ASSIGNMENTS_MAX) {
-      toast({ line: WORDS.tooManyChanges(PLEDGE_CLASS_ASSIGNMENTS_MAX) });
-      return;
-    }
-    setPending(next);
-    assign
-      .mutateAsync(assignments)
-      .catch(() => toast({ line: WORDS.saveClassFailed(pledgeClass.name) }))
-      .finally(() => setPending(null));
-  };
+    assign,
+    refuseOffline: useRefuseOffline(),
+    say,
+  });
 
   return (
     <section id="pledge-class-members" className="fr:flex fr:flex-col fr:gap-1">
@@ -471,19 +426,8 @@ function ClassMembers({
             placeholder={PLEDGE_CLASS_SETTINGS_COPY.addMember}
             value={null}
             disabled={isOffline || assign.isPending || addable.length === 0}
-            options={addable.map((entry) => ({
-              value: entry.member.id,
-              label: entry.name,
-              detail: entry.movesFrom
-                ? movesFromLabel(entry.movesFrom)
-                : undefined,
-            }))}
-            onChange={(memberId) => {
-              const entry = addable.find((each) => each.member.id === memberId);
-              if (entry) {
-                change(addRow(rows, { memberId, name: entry.name }));
-              }
-            }}
+            options={edit.addOptions}
+            onChange={edit.add}
           />
         }
       />
@@ -497,7 +441,7 @@ function ClassMembers({
           movable={!isOffline && rows.length > 1}
           gripSpace
           waiting={assign.isPending}
-          onMove={(from, to) => change(renumberRows(movedList(rows, from, to)))}
+          onMove={edit.move}
           rows={rows.map((row) => ({
             key: row.memberId,
             label: row.name,
@@ -514,8 +458,7 @@ function ClassMembers({
                 icon: <X aria-hidden="true" />,
                 danger: true,
                 disabled: isOffline,
-                onSelect: () =>
-                  change(rows.filter((each) => each.memberId !== row.memberId)),
+                onSelect: () => edit.remove(row.memberId),
               },
             ],
           }))}

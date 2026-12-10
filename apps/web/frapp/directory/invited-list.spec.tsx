@@ -16,8 +16,8 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock("../ui/toast", () => ({ toast: state.toast }));
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useRevokeInvite: () => ({ mutate: state.revoke, isPending: false }),
   useEmailInvites: () => ({ mutate: state.resend, isPending: false }),
 }));

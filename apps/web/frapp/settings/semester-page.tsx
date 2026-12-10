@@ -2,29 +2,20 @@
 
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { formatDay, localIsoDate } from "@repo/formatting";
 import {
   SEMESTER_PAGE_WORDS,
-  errorCopy,
-  newSemesterForm,
   useSemesterArchives,
   useSemesterDraft,
-  useSemesterPledgeTerm,
-  useSemesterRollover,
-  type SemesterArchive,
-  type SemesterArchivesStatus,
   type SettingsPagesContext,
   type SettingsPageView,
 } from "@repo/hooks";
+import { semesterRowValues, useNewSemester } from "@repo/hooks/new-semester";
 import {
   CONTROL_WORDS,
   SEMESTER_ROLLOVER_PERMISSIONS,
   SEMESTER_SETTINGS_COPY as COPY,
   can,
   canAll,
-  currentSemesterStart,
-  dayAfter,
-  semesterRolloverOpensOn,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
@@ -104,6 +95,7 @@ function SemesterOverview({
   onStart: () => void;
 }) {
   const { status, archives: list } = archives;
+  const { since, opensOn } = semesterRowValues(status, list);
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
       <section
@@ -115,17 +107,9 @@ function SemesterOverview({
           <Row
             size="compact"
             title={COPY.currentRow}
-            trailing={
-              status === "ready" ? (
-                <RowValue>
-                  {SEMESTER_PAGE_WORDS.since(currentSemesterStart(list))}
-                </RowValue>
-              ) : null
-            }
+            trailing={since !== null ? <RowValue>{since}</RowValue> : null}
           />
-          {canStart ? (
-            <StartRow status={status} archives={list} onOpen={onStart} />
-          ) : null}
+          {canStart ? <StartRow opensOn={opensOn} onOpen={onStart} /> : null}
         </Group>
       </section>
       <section
@@ -177,16 +161,13 @@ function SemesterOverview({
  * when the month's one new semester is spent, the day it opens again.
  */
 function StartRow({
-  status,
-  archives,
+  opensOn,
   onOpen,
 }: {
-  status: SemesterArchivesStatus;
-  archives: readonly SemesterArchive[];
+  opensOn: string | null;
   onOpen: () => void;
 }) {
   const { started } = useSemesterDraft();
-  const opensOn = status === "ready" ? semesterRolloverOpensOn(archives) : null;
   return (
     <Row
       size="compact"
@@ -197,7 +178,7 @@ function StartRow({
           {started ? (
             <Chip>{SEMESTER_PAGE_WORDS.draft}</Chip>
           ) : opensOn ? (
-            <RowValue>{COPY.opensOn(formatDay(opensOn) ?? opensOn)}</RowValue>
+            <RowValue>{opensOn}</RowValue>
           ) : null}
           <ChevronRight
             aria-hidden="true"
@@ -224,50 +205,13 @@ function NewSemester({
   canPromote: boolean;
   onBack: () => void;
 }) {
-  const { draft, started, update, clear } = useSemesterDraft();
-  const pledgeTerm = useSemesterPledgeTerm();
-  const rollover = useSemesterRollover();
-  const paid = usePaidWriteHold();
-  const [confirming, setConfirming] = useState(false);
-  const [discarding, setDiscarding] = useState(false);
-  const form = newSemesterForm({
-    draft,
-    status: archives.status,
-    archives: archives.archives,
-    today: localIsoDate(new Date()),
+  const semester = useNewSemester({
+    archives,
+    canPromote,
+    tell: (line) => toast({ line }),
+    onStarted: onBack,
   });
-  const hold = paid.hold;
-  // Promoting is sent, and said, only when the switch is shown: a role
-  // without `roles:manage` never sees it, so a remembered draft can't send it.
-  const promoting = draft.promoteNewMembers && canPromote;
-  const promote = promoting ? { pledgeTerm } : null;
-  const nextDay = form.end ? dayAfter(form.end) : null;
-
-  const start = () => {
-    setConfirming(false);
-    const sent = { name: form.name, promote };
-    rollover
-      .mutateAsync({
-        label: form.name,
-        start_date: form.start,
-        end_date: form.end,
-        promote_new_members: promoting,
-      })
-      .then(() => {
-        clear();
-        toast({
-          line: `${COPY.started}. ${COPY.startedBody(sent.name, sent.promote)}`,
-        });
-        onBack();
-      })
-      .catch((error: unknown) =>
-        toast({
-          line: `${COPY.failed}. ${errorCopy(error, COPY.failedFallback, {
-            serverWritesForMembers: true,
-          })}`,
-        }),
-      );
-  };
+  const { hold } = usePaidWriteHold();
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-4">
@@ -280,8 +224,8 @@ function NewSemester({
       <SectionHeader
         title={COPY.newTitle}
         action={
-          started ? (
-            <LinkButton onClick={() => setDiscarding(true)}>
+          semester.started ? (
+            <LinkButton onClick={() => semester.setDiscarding(true)}>
               {SEMESTER_PAGE_WORDS.discardDraft}
             </LinkButton>
           ) : null
@@ -289,9 +233,9 @@ function NewSemester({
       />
       <Field label={COPY.nameLabel}>
         <TextField
-          value={draft.label}
+          value={semester.draft.label}
           placeholder={COPY.namePlaceholder}
-          onChange={(event) => update({ label: event.target.value })}
+          onChange={(event) => semester.update({ label: event.target.value })}
         />
       </Field>
       <Group>
@@ -303,9 +247,9 @@ function NewSemester({
               size="chip"
               label={COPY.firstDay}
               placeholder={COPY.firstDayPlaceholder}
-              value={form.start || null}
-              max={form.end || undefined}
-              onChange={(day) => update({ start: day })}
+              value={semester.form.start || null}
+              max={semester.form.end || undefined}
+              onChange={(day) => semester.update({ start: day })}
             />
           }
         />
@@ -317,22 +261,24 @@ function NewSemester({
               size="chip"
               label={COPY.lastDay}
               placeholder={COPY.lastDayPlaceholder}
-              value={form.end || null}
-              min={form.start || undefined}
-              onChange={(day) => update({ end: day })}
+              value={semester.form.end || null}
+              min={semester.form.start || undefined}
+              onChange={(day) => semester.update({ end: day })}
             />
           }
         />
         {canPromote ? (
           <Row
             size="compact"
-            title={COPY.promoteLabel(pledgeTerm)}
+            title={COPY.promoteLabel(semester.pledgeTerm)}
             trailing={
               <Switch
-                label={COPY.promoteLabel(pledgeTerm)}
-                checked={draft.promoteNewMembers}
-                disabled={hold !== null || rollover.isPending}
-                onCheckedChange={(on) => update({ promoteNewMembers: on })}
+                label={COPY.promoteLabel(semester.pledgeTerm)}
+                checked={semester.draft.promoteNewMembers}
+                disabled={hold !== null || semester.pending}
+                onCheckedChange={(on) =>
+                  semester.update({ promoteNewMembers: on })
+                }
               />
             }
           />
@@ -341,51 +287,46 @@ function NewSemester({
       <div>
         <Button
           variant="main"
-          unmet={hold ?? form.unmet}
-          pending={rollover.isPending}
-          onClick={() => setConfirming(true)}
+          unmet={hold ?? semester.form.unmet}
+          pending={semester.pending}
+          onClick={() => semester.setConfirming(true)}
         >
           {COPY.submit}
         </Button>
       </div>
       <Dialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={COPY.confirmTitle(form.name)}
-        line={COPY.confirmBody(
-          form.name,
-          SEMESTER_PAGE_WORDS.range(form.start, form.end),
-          nextDay ? formatDay(nextDay) : null,
-          promote,
-        )}
+        open={semester.confirming}
+        onOpenChange={semester.setConfirming}
+        title={COPY.confirmTitle(semester.form.name)}
+        line={semester.confirmLine}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
+            <Button
+              variant="quiet"
+              onClick={() => semester.setConfirming(false)}
+            >
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="main" onClick={start}>
+            <Button variant="main" onClick={semester.start}>
               {COPY.submit}
             </Button>
           </>
         }
       />
       <Dialog
-        open={discarding}
-        onOpenChange={setDiscarding}
+        open={semester.discarding}
+        onOpenChange={semester.setDiscarding}
         title={SEMESTER_PAGE_WORDS.discardTitle}
         line={SEMESTER_PAGE_WORDS.discardLine}
         actions={
           <>
-            <Button size="small" onClick={() => setDiscarding(false)}>
+            <Button size="small" onClick={() => semester.setDiscarding(false)}>
               {SEMESTER_PAGE_WORDS.keep}
             </Button>
             <Button
               size="small"
               variant="quietDanger"
-              onClick={() => {
-                setDiscarding(false);
-                clear();
-              }}
+              onClick={semester.discard}
             >
               {SEMESTER_PAGE_WORDS.discard}
             </Button>

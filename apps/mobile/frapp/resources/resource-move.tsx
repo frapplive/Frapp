@@ -1,25 +1,22 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   RESOURCES_WORDS,
-  matchingFolderChoices,
-  moveChoiceNote,
-  moveFolderChoices,
-  placeNamer,
   useMoveDocuments,
-  type FolderChoice,
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { MOVE_DOCUMENT_TITLE } from "@repo/hooks/document-library";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  moveFilesKey,
+  moveResourceTitle,
+  useMoveResource,
+} from "@repo/hooks/use-resource-dialogs";
 import { color, size, space, text } from "../theme";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
 import { EmptyLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
  * Move on the phone (3C6, #7298): web's `resources/resource-move.tsx` as a
@@ -44,15 +41,11 @@ export function MoveResourceSheet({
       open={open}
       onClose={onClose}
       height="tall"
-      title={
-        files.length === 1
-          ? MOVE_DOCUMENT_TITLE
-          : RESOURCES_WORDS.moveMany(files.length)
-      }
+      title={moveResourceTitle(files)}
     >
       {open ? (
         <MoveList
-          key={files.map((file) => file.id).join(",")}
+          key={moveFilesKey(files)}
           files={files}
           data={data}
           onClose={onClose}
@@ -74,36 +67,16 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const move = useMoveDocuments();
-  const folders = data.folderRows ?? [];
-  const choices = moveFolderChoices(
+  const { query, setQuery, error, nowhere, shown, meta, pick } = useMoveResource({
     files,
-    folders,
-    data.viewer,
-    RESOURCES_WORDS.top,
-    data.index ? placeNamer(data.index) : undefined,
-  );
-  const shown = matchingFolderChoices(choices, query);
+    data,
+    onClose,
+    onMoved,
+    move: useMoveDocuments(),
+    toasts: RESOURCE_TOASTS,
+  });
 
-  const pick = (choice: FolderChoice) => {
-    if (move.isPending) return;
-    setError(null);
-    move.mutate(
-      { document_ids: files.map((file) => file.id), folder: choice.name },
-      {
-        onSuccess: () => {
-          toast({ line: RESOURCES_WORDS.moved(choice.label) });
-          onMoved?.();
-          onClose();
-        },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
-      },
-    );
-  };
-
-  if (choices.length === 0) {
+  if (nowhere) {
     return <EmptyLine line={RESOURCES_WORDS.nowhereToMove} />;
   }
   return (
@@ -125,25 +98,22 @@ function MoveList({
         <EmptyLine line={RESOURCES_WORDS.noFolderMatches} />
       ) : (
         <Group>
-          {shown.map((choice) => {
-            const note = moveChoiceNote(files, folders, choice.name);
-            return (
-              <Row
-                key={choice.name ?? "top"}
-                lead={
-                  <Face
-                    name={null}
-                    shape="thing"
-                    size="medium"
-                    symbol={choice.name === null ? "document" : "folder"}
-                  />
-                }
-                title={choice.label}
-                meta={[choice.path, note].filter(Boolean).join(" · ") || undefined}
-                onOpen={() => pick(choice)}
-              />
-            );
-          })}
+          {shown.map((choice) => (
+            <Row
+              key={choice.name ?? "top"}
+              lead={
+                <Face
+                  name={null}
+                  shape="thing"
+                  size="medium"
+                  symbol={choice.name === null ? "document" : "folder"}
+                />
+              }
+              title={choice.label}
+              meta={meta(choice)}
+              onOpen={() => pick(choice)}
+            />
+          ))}
         </Group>
       )}
     </View>

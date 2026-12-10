@@ -7,6 +7,7 @@ import {
   rushFormReferrer,
   rushProspectPickStage,
   rushProspectSideView,
+  rushSignUpRows,
 } from "./rush-prospect-side";
 import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 
@@ -189,5 +190,44 @@ describe("rushFormReferrer", () => {
     expect(
       rushFormReferrer({ referrer_suggestion: null, referrer_text: null }),
     ).toBeNull();
+  });
+});
+
+describe("rushSignUpRows", () => {
+  it("lists class, answers, referrer, phone and email in the board's order, with how to reach them", () => {
+    expect(
+      rushSignUpRows({
+        class_year: 2028,
+        answers: [{ question: "Why us?", answer: "Friends" }],
+        referrer_suggestion: { display_name: "Cole Hartman" },
+        referrer_text: "Cole",
+        phone: "+15185550142",
+        email: "owen@example.edu",
+      }),
+    ).toEqual([
+      { key: "class", label: "Class", value: "2028" },
+      { key: "answer-0", label: "Why us?", value: "Friends" },
+      { key: "referrer", label: "Referred by", value: "Cole Hartman" },
+      {
+        key: "phone",
+        label: "Phone",
+        value: "+15185550142",
+        href: "tel:+15185550142",
+      },
+      {
+        key: "email",
+        label: "Email",
+        value: "owen@example.edu",
+        href: "mailto:owen@example.edu",
+      },
+    ]);
+  });
+
+  it("leaves out what the form didn't get, and always keeps the email", () => {
+    expect(
+      rushSignUpRows({ answers: [], email: "owen@example.edu" }).map(
+        (row) => row.key,
+      ),
+    ).toEqual(["email"]);
   });
 });

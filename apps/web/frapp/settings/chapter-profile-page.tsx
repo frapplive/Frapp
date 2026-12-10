@@ -17,11 +17,11 @@ import {
   type SettingsPageView,
 } from "@repo/hooks";
 import {
-  chapterIdentityValue,
+  chapterAboutRows,
+  chapterProfileFieldSave,
+} from "@repo/hooks/chapter-profile-model";
+import {
   chapterMarkValue,
-  chapterProfileFieldBody,
-  CHAPTER_VOCABULARY_KEYS,
-  chapterVocabularyValue,
   type ChapterProfileFields,
 } from "@repo/hooks/chapter-tab";
 import {
@@ -180,12 +180,7 @@ function Overview({
   );
 }
 
-/**
- * Name, University and Donation link, each saved on its own with only what
- * changed (`chapterProfileFieldBody`), so a name stored before the API's
- * rule never refuses an edit of the link. A cleared link puts the saved one
- * back: the API has no way to clear one.
- */
+/** Name, University and Donation link, each saved on its own (`chapterProfileFieldSave`). */
 function ProfileFields({
   settings,
   profile,
@@ -196,11 +191,7 @@ function ProfileFields({
   const update = useUpdateChapter();
   const { isOffline } = useNetwork();
   const disabled = !settings.canEditProfile || isOffline;
-  const save = (field: keyof ChapterProfileFields) => (next: string) =>
-    savedOrSaid(async () => {
-      const body = chapterProfileFieldBody(profile, field, next);
-      if (Object.keys(body).length > 0) await update.mutateAsync(body);
-    });
+  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       <SavedField
@@ -313,21 +304,7 @@ function AboutRows({
   settings: ChapterProfileSettings;
   onOpen: (view: ChapterProfileView) => void;
 }) {
-  const rows: { view: ChapterProfileView; value: string }[] = [
-    {
-      view: "identity",
-      value: chapterIdentityValue(settings.branding, settings.name),
-    },
-    { view: "type", value: settings.archetype.council },
-    {
-      view: "vocabulary",
-      value: chapterVocabularyValue(
-        settings.vocabulary,
-        settings.archetype.key,
-        CHAPTER_VOCABULARY_KEYS,
-      ),
-    },
-  ];
+  const rows = chapterAboutRows(settings);
   return (
     <Group>
       {rows.map((row) => (

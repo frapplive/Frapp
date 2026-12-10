@@ -1,7 +1,10 @@
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { EventPage as EventPageData } from "@repo/hooks/event-page";
+import {
+  AGENDA_EARLIER as EARLIER,
+  agendaPageFixture as page,
+} from "@repo/hooks/event-agenda-fixtures";
 import type { AgendaSuggestion, EventAgendaItem } from "@repo/validation";
 import { EventAgenda } from "./event-agenda";
 
@@ -12,11 +15,6 @@ import { EventAgenda } from "./event-agenda";
  * The real `useEventAgenda` runs; the reads and the one write it goes
  * through are stood in for at their own paths.
  */
-
-const NOW = Date.parse("2026-12-06T18:00:00.000Z");
-const BEFORE = "2026-12-06T23:48:00.000Z";
-const AFTER = "2026-12-07T00:48:00.000Z";
-const EARLIER = "2026-12-06T17:00:00.000Z";
 
 const state = vi.hoisted(() => ({
   agenda: [] as EventAgendaItem[],
@@ -29,77 +27,31 @@ const state = vi.hoisted(() => ({
   toast: vi.fn(),
 }));
 
-vi.mock("@repo/hooks/use-event-agenda", () => ({
-  useEventListsEditor: (
-    _id: string,
-    _server: unknown,
-    options: { onFailed?: (error: unknown) => void },
-  ) => {
-    state.onFailed = options.onFailed ?? null;
-    return {
-      agenda: state.agenda,
-      attachments: [],
-      attachmentsHidden: 0,
-      saving: false,
-      change: (
-        _field: string,
-        update: (current: EventAgendaItem[]) => EventAgendaItem[],
-      ) => {
-        state.changed = update(state.agenda);
-      },
-      flush: async () => {},
-      settle: async () => {},
-    };
-  },
-}));
-vi.mock("@repo/hooks/chapter-gates", () => ({
-  useMeetingsOn: () => state.meetingsOn,
-}));
-vi.mock("@repo/hooks/use-agenda-suggestions", () => ({
-  useAgendaSuggestions: () => ({
-    suggestions: state.suggestions,
-    aiAvailable: false,
-    loading: false,
-    writing: false,
-    refreshFailed: false,
-    refresh: () => {},
-  }),
-  useAgendaSuggestionActions: () => ({
-    add: state.add,
-    dismiss: state.dismiss,
-    adding: false,
-  }),
-}));
-vi.mock("@repo/hooks/use-members", () => ({
-  useMemberDisplayNames: () => ({
-    nameFor: (id: string) => (id === "u-tess" ? "Tess Vaughn" : null),
-  }),
+vi.mock("@repo/hooks/use-event-agenda", async () =>
+  (await import("@repo/hooks/event-agenda-fixtures")).agendaEditorMock(state),
+);
+vi.mock("@repo/hooks/chapter-gates", async () =>
+  (await import("@repo/hooks/event-agenda-fixtures")).agendaGatesMock(state),
+);
+vi.mock("@repo/hooks/use-agenda-suggestions", async () =>
+  (await import("@repo/hooks/event-agenda-fixtures")).agendaSuggestionsMock(
+    state,
+  ),
+);
+vi.mock("@repo/hooks/use-members", async () => ({
+  ...(await import("@repo/hooks/event-agenda-fixtures")).agendaMembersMock,
 }));
 vi.mock("@repo/hooks/use-user", () => ({
   useViewerUserId: () => "u-me",
 }));
-vi.mock("@repo/hooks/use-now", () => ({
-  useNow: () => NOW,
-}));
+vi.mock("@repo/hooks/use-now", async () => {
+  const { AGENDA_NOW } = await import("@repo/hooks/event-agenda-fixtures");
+  return { useNow: () => AGENDA_NOW };
+});
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
 vi.mock("../ui/toast", () => ({ toast: state.toast }));
-
-type Ready = Extract<EventPageData, { status: "ready" }>;
-
-function page(canEdit: boolean, start = BEFORE): Ready {
-  return {
-    status: "ready",
-    event: {
-      id: "e1",
-      name: "Chapter",
-      start_time: start,
-      end_time: AFTER,
-    } as unknown as Ready["event"],
-    canEdit,
-  } as Ready;
-}
 
 const ITEMS: EventAgendaItem[] = [
   {

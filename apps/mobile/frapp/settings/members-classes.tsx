@@ -1,18 +1,8 @@
-import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  addableClassMembers,
-  addRow,
-  classAssignments,
-  classMemberCounts,
-  classRowsOf,
-  movedList,
-  movesFromLabel,
-  pledgeClassGroup,
-  renumberRows,
   useAssignPledgeClasses,
   useClassWords,
   useCreatePledgeClass,
@@ -22,21 +12,24 @@ import {
   usePledgeClassOrder,
   useRenamePledgeClass,
   useSetGroupMentionable,
-  type ClassEditorRow,
   type ClassMember,
   type PledgeClass,
 } from "@repo/hooks";
 import {
+  pledgeClassListFootnote,
+  usePledgeClassEditor,
+  usePledgeClassList,
+  usePledgeClassMembers,
+  usePledgeClassRemoval,
+} from "@repo/hooks/members-classes-model";
+import {
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
   PEOPLE_SETTINGS_COPY,
-  PLEDGE_CLASS_ASSIGNMENTS_MAX,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
   PLEDGE_CLASS_SETTINGS_COPY,
   PLEDGE_CLASSES_MAX,
   addPledgeClassLabel,
-  deletePledgeClassConfirm,
-  memberCountLabel,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
@@ -61,6 +54,10 @@ import {
   useRefuseOffline,
 } from "./members-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
+
+function say(line: string) {
+  toast({ line });
+}
 
 const classRoute = (item?: string) =>
   settingsPageRoute({ id: "members" }, { view: "classes", item });
@@ -102,12 +99,16 @@ function ClassListScreen() {
   const members = membersRead.data as ClassMember[] | undefined;
   const remove = useClassRemoval(members, () => undefined);
   const create = useCreatePledgeClass();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useConnection();
-  const counts = useMemo(() => classMemberCounts(members ?? []), [members]);
+  const list = usePledgeClassList({
+    classes: order.classes,
+    members,
+    create,
+    refuseOffline: useRefuseOffline(),
+    say,
+  });
   const read = order.read;
-  const saved = read.data ?? [];
-  const full = order.classes.length >= PLEDGE_CLASSES_MAX;
+  const footnote = pledgeClassListFootnote(read.data);
   return (
     <Screen
       header={<Header lead="back" backTo={WORDS.title} title={classTerm} />}
@@ -145,9 +146,7 @@ function ClassListScreen() {
                     onOpen={() => open(classRoute(entry.id))}
                   />
                 ),
-                meta: members
-                  ? memberCountLabel(counts.get(entry.id) ?? 0)
-                  : undefined,
+                meta: list.countLabel(entry.id),
                 menu: [
                   {
                     label: `Delete ${entry.name}`,
@@ -164,26 +163,15 @@ function ClassListScreen() {
                 placeholder={addPledgeClassLabel(classTerm)}
                 maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
                 ruled={order.classes.length > 0}
-                disabled={full || create.isPending}
-                onAdd={(typed) => {
-                  const name = typed.trim();
-                  if (!name || refuseOffline()) return false;
-                  create
-                    .mutateAsync(name)
-                    .catch(() => toast({ line: WORDS.addFailed(name) }));
-                  return true;
-                }}
+                disabled={list.full || create.isPending}
+                onAdd={list.add}
               />
             </Sortable>
           )}
-          {full ? (
+          {list.full ? (
             <Footnote>{WORDS.classFull(PLEDGE_CLASSES_MAX)}</Footnote>
           ) : null}
-          {read.data !== undefined && saved.length === 0 ? (
-            <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.empty}</Footnote>
-          ) : saved.length > 1 ? (
-            <Footnote>{PLEDGE_CLASS_SETTINGS_COPY.footnote}</Footnote>
-          ) : null}
+          {footnote ? <Footnote>{footnote}</Footnote> : null}
           {membersRead.isError && !members ? (
             <View style={styles.section}>
               <Footnote>{WORDS.membersFailed}</Footnote>
@@ -206,28 +194,21 @@ function useClassRemoval(
   members: readonly ClassMember[] | undefined,
   onDeleted: () => void,
 ) {
-  const del = useDeletePledgeClass();
-  const refuseOffline = useRefuseOffline();
-  const [asking, setAsking] = useState<PledgeClass | null>(null);
-  const count =
-    asking && members ? (classMemberCounts(members).get(asking.id) ?? 0) : null;
-  const words = deletePledgeClassConfirm(asking?.name ?? "", count);
-  const confirm = () => {
-    if (!asking) return;
-    const entry = asking;
-    setAsking(null);
-    if (refuseOffline()) return;
-    del
-      .mutateAsync(entry.id)
-      .then(onDeleted)
-      .catch(() => toast({ line: WORDS.deleteFailed(entry.name) }));
-  };
+  const removal = usePledgeClassRemoval({
+    members,
+    del: useDeletePledgeClass(),
+    refuseOffline: useRefuseOffline(),
+    say,
+    onDeleted,
+    keepWhileClosing: false,
+  });
+  const { words } = removal;
   return {
-    ask: setAsking,
+    ask: removal.ask,
     dialog: (
       <Dialog
-        open={asking !== null}
-        onClose={() => setAsking(null)}
+        open={removal.open}
+        onClose={removal.close}
         title={words.title}
         line={words.body}
         actions={
@@ -236,13 +217,13 @@ function useClassRemoval(
               size="base"
               variant="quiet"
               label={CONTROL_WORDS.cancel}
-              onPress={() => setAsking(null)}
+              onPress={removal.close}
             />
             <Button
               size="base"
               variant="danger"
               label={words.action}
-              onPress={confirm}
+              onPress={removal.confirm}
             />
           </>
         }
@@ -259,16 +240,20 @@ function ClassScreen({ id }: { id: string }) {
   const membersRead = useMembers();
   const members = membersRead.data as ClassMember[] | undefined;
   const remove = useClassRemoval(members, () => router.back());
-  const rename = useRenamePledgeClass();
-  const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
   const { isOffline } = useConnection();
   const read = order.read;
   const classes = read.data ?? [];
   const pledgeClass = classes.find((entry) => entry.id === id);
-  const mention = pledgeClass
-    ? pledgeClassGroup(groups.data, pledgeClass.id)
-    : undefined;
+  const editor = usePledgeClassEditor({
+    pledgeClass,
+    groups: useGroups().data,
+    rename: useRenamePledgeClass(),
+    setMentionable: useSetGroupMentionable(),
+    isOffline,
+    savedOrSaid,
+    say,
+  });
+  const { mention } = editor;
   const more: MenuEntry[] | undefined = pledgeClass
     ? [
         {
@@ -316,14 +301,7 @@ function ClassScreen({ id }: { id: string }) {
             required
             maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
             disabled={isOffline}
-            onSave={(name) =>
-              isOffline
-                ? Promise.resolve(WORDS.offline)
-                : savedOrSaid(
-                    () => rename.mutateAsync({ id: pledgeClass.id, name }),
-                    WORDS.renameFailed(pledgeClass.name),
-                  )
-            }
+            onSave={editor.saveName}
           />
           {mention ? (
             <Group>
@@ -334,14 +312,8 @@ function ClassScreen({ id }: { id: string }) {
                   <Switch
                     label={CLASS_MENTION_COPY.pledgeClass}
                     checked={mention.mentionable}
-                    disabled={setMentionable.isPending || isOffline}
-                    onCheckedChange={(on) =>
-                      setMentionable
-                        .mutateAsync({ id: mention.id, mentionable: on })
-                        .catch(() =>
-                          toast({ line: CLASS_MENTION_COPY.saveFailed }),
-                        )
-                    }
+                    disabled={editor.mentionPending || isOffline}
+                    onCheckedChange={editor.setMention}
                   />
                 }
               />
@@ -385,34 +357,15 @@ function ClassMembers({
   orderTerm: string;
 }) {
   const assign = useAssignPledgeClasses();
-  const refuseOffline = useRefuseOffline();
   const { isOffline } = useConnection();
-  const [pending, setPending] = useState<ClassEditorRow[] | null>(null);
-  const rows = pending ?? classRowsOf(members, pledgeClass.id, classes);
-  const classNames = useMemo(
-    () => new Map(classes.map((entry) => [entry.id, entry.name])),
-    [classes],
-  );
-  const addable = addableClassMembers(
+  const { rows, addable, ...edit } = usePledgeClassMembers({
+    pledgeClass,
+    classes,
     members,
-    new Set(rows.map((row) => row.memberId)),
-    classNames,
-  );
-
-  const change = (next: ClassEditorRow[]) => {
-    if (refuseOffline()) return;
-    const assignments = classAssignments(pledgeClass.id, next, members);
-    if (!assignments || assignments.length === 0) return;
-    if (assignments.length > PLEDGE_CLASS_ASSIGNMENTS_MAX) {
-      toast({ line: WORDS.tooManyChanges(PLEDGE_CLASS_ASSIGNMENTS_MAX) });
-      return;
-    }
-    setPending(next);
-    assign
-      .mutateAsync(assignments)
-      .catch(() => toast({ line: WORDS.saveClassFailed(pledgeClass.name) }))
-      .finally(() => setPending(null));
-  };
+    assign,
+    refuseOffline: useRefuseOffline(),
+    say,
+  });
 
   return (
     <View style={styles.section}>
@@ -426,17 +379,8 @@ function ClassMembers({
             placeholder={PLEDGE_CLASS_SETTINGS_COPY.addMember}
             value={null}
             disabled={isOffline || assign.isPending || addable.length === 0}
-            options={addable.map((entry) => ({
-              value: entry.member.id,
-              label: entry.name,
-              detail: entry.movesFrom
-                ? movesFromLabel(entry.movesFrom)
-                : undefined,
-            }))}
-            onChange={(memberId) => {
-              const entry = addable.find((each) => each.member.id === memberId);
-              if (entry) change(addRow(rows, { memberId, name: entry.name }));
-            }}
+            options={edit.addOptions}
+            onChange={edit.add}
           />
         }
       />
@@ -449,7 +393,7 @@ function ClassMembers({
           label={PLEDGE_CLASS_SETTINGS_COPY.members}
           movable={!isOffline && rows.length > 1}
           waiting={assign.isPending}
-          onMove={(from, to) => change(renumberRows(movedList(rows, from, to)))}
+          onMove={edit.move}
           rows={rows.map((row) => ({
             key: row.memberId,
             label: row.name,
@@ -462,8 +406,7 @@ function ClassMembers({
                 icon: "close",
                 danger: true,
                 disabled: isOffline,
-                onSelect: () =>
-                  change(rows.filter((each) => each.memberId !== row.memberId)),
+                onSelect: () => edit.remove(row.memberId),
               },
             ],
           }))}

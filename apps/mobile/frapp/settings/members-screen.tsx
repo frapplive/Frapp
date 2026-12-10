@@ -3,8 +3,6 @@ import { View } from "react-native";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  chapterLinkExpiryLabel,
-  inviteRoleLabel,
   membersPageRows,
   newestPledgeClass,
   useClassWords,
@@ -21,6 +19,12 @@ import {
   type MembersPageRows,
   type SettingsPageView,
 } from "@repo/hooks";
+import {
+  defaultRolePicker,
+  joinLinkControls,
+  saveMembersCanChangeName,
+  type MembersConfigRead,
+} from "@repo/hooks/members-page-model";
 import { useConnection } from "@/lib/connection/use-connection";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { directoryPath, settingsPageRoute } from "../shell/places";
@@ -45,6 +49,10 @@ import {
   useRefuseOffline,
 } from "./members-parts";
 import { SETTINGS_LIST_TITLES } from "./settings-list";
+
+function say(line: string) {
+  toast({ line });
+}
 
 /**
  * Settings › Chapter › Members and invites on the phone (3F6, #7448;
@@ -77,11 +85,6 @@ export function MembersPageScreen({
   return <MembersScreen rows={rows} straight={straight} />;
 }
 
-type ConfigRead = {
-  members_can_change_name?: boolean;
-  default_invite_role_id?: string | null;
-};
-
 export function MembersScreen({
   rows,
   straight = false,
@@ -91,7 +94,7 @@ export function MembersScreen({
 }) {
   const open = useShellNav();
   const read = useOrgConfig({ enabled: rows.defaultRole || rows.names });
-  const config = read.data as ConfigRead | undefined;
+  const config = read.data as MembersConfigRead | undefined;
   const configFailed = !config && read.isError;
   const invites = rows.invited || rows.joinLink || rows.defaultRole;
   const members = rows.fields || rows.classes || rows.names;
@@ -197,16 +200,14 @@ function InvitedRow({ onOpen }: { onOpen: () => void }) {
 function JoinLinkRow() {
   const [open, setOpen] = useState(false);
   const link = useJoinLink({ enabled: true });
-  const roles = useInviteRoleChoices();
-  const refuseOffline = useRefuseOffline();
-  const turn = (next: boolean) => {
-    if (refuseOffline()) return;
-    link.turn(next).catch(() =>
-      toast({
-        line: next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
-      }),
-    );
-  };
+  const controls = joinLinkControls({
+    link,
+    choices: useInviteRoleChoices().choices,
+    refuseOffline: useRefuseOffline(),
+    say,
+    mint: webJoinUrl,
+    copy: copyText,
+  });
   return (
     <>
       <Row
@@ -235,15 +236,13 @@ function JoinLinkRow() {
               <Row
                 size="compact"
                 title={WORDS.joinLink}
-                meta={
-                  !link.on && !link.canMake ? WORDS.joinLinkNoRole : undefined
-                }
+                meta={controls.switchMeta}
                 trailing={
                   <Switch
                     label={WORDS.joinLink}
                     checked={link.on}
-                    disabled={link.pending || (!link.on && !link.canMake)}
-                    onCheckedChange={turn}
+                    disabled={controls.switchDisabled}
+                    onCheckedChange={controls.turn}
                   />
                 }
               />
@@ -251,24 +250,12 @@ function JoinLinkRow() {
                 <Row
                   key={entry.id}
                   size="compact"
-                  title={WORDS.joinLinkRow(
-                    inviteRoleLabel(entry.role, roles.choices),
-                    chapterLinkExpiryLabel(entry),
-                  )}
+                  title={controls.rowTitle(entry)}
                   trailing={
                     <Button
                       size="base"
                       label={WORDS.copyLink}
-                      onPress={() => {
-                        let url: string;
-                        try {
-                          url = webJoinUrl(entry.token);
-                        } catch {
-                          toast({ line: WORDS.copyLinkFailed });
-                          return;
-                        }
-                        copyText(url, WORDS.linkCopied, WORDS.copyLinkFailed);
-                      }}
+                      onPress={() => controls.copyLink(entry)}
                     />
                   }
                 />
@@ -282,50 +269,28 @@ function JoinLinkRow() {
   );
 }
 
-/** "No role" in the picker: an invite with no default joins at Everyone. */
-const NO_ROLE = "none";
-
-/** Role for new invites (#422), picked in place and saved at once. */
+/** Role for new invites (#422), picked in place (`defaultRolePicker`). */
 function DefaultRoleRow({ configuredId }: { configuredId: string | null }) {
-  const reading = useDefaultInviteRole(configuredId, true);
-  const patch = usePatchOrgConfig();
-  const pending = usePendingConfigKeys().has("default_invite_role_id");
-  const { isOffline } = useConnection();
-  const options = [
-    { value: NO_ROLE, label: WORDS.noDefaultRole },
-    ...reading.options.map((role) => ({ value: role.id, label: role.name })),
-  ];
-  const value =
-    reading.selectedId === null
-      ? NO_ROLE
-      : options.some((option) => option.value === reading.selectedId)
-        ? reading.selectedId
-        : null;
+  const picker = defaultRolePicker({
+    reading: useDefaultInviteRole(configuredId, true),
+    pending: usePendingConfigKeys().has("default_invite_role_id"),
+    isOffline: useConnection().isOffline,
+    patch: usePatchOrgConfig(),
+    say,
+  });
   return (
     <Row
       size="compact"
       title={WORDS.defaultRole}
-      meta={
-        reading.dangling
-          ? WORDS.defaultRoleGone
-          : reading.failed
-            ? WORDS.rolesFailed
-            : undefined
-      }
+      meta={picker.meta}
       trailing={
         <Picker<string>
           size="chip"
           label={WORDS.defaultRole}
-          value={value}
-          options={options}
-          disabled={reading.loading || reading.failed || pending || isOffline}
-          onChange={(next) =>
-            patch
-              .mutateAsync({
-                default_invite_role_id: next === NO_ROLE ? null : next,
-              })
-              .catch(() => toast({ line: WORDS.defaultRoleFailed }))
-          }
+          value={picker.value}
+          options={picker.options}
+          disabled={picker.disabled}
+          onChange={picker.onChange}
         />
       }
     />
@@ -374,11 +339,7 @@ function NamesRow({ enabled }: { enabled: boolean }) {
           label={WORDS.names}
           checked={enabled}
           disabled={pending || isOffline}
-          onCheckedChange={(next) =>
-            patch
-              .mutateAsync({ members_can_change_name: next })
-              .catch(() => toast({ line: WORDS.namesFailed }))
-          }
+          onCheckedChange={saveMembersCanChangeName(patch, say)}
         />
       }
     />

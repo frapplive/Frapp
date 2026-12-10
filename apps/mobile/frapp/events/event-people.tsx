@@ -1,12 +1,7 @@
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { EVENT_PEOPLE_SHOWN, useMemberDisplayNames } from "@repo/hooks";
-import {
-  EVENT_PAGE_WORDS,
-  filterEventPeople,
-  type EventPage,
-  type EventPeopleFilter,
-} from "@repo/hooks/event-page";
+import { useMemberDisplayNames } from "@repo/hooks";
+import { EVENT_PAGE_WORDS, type EventPage } from "@repo/hooks/event-page";
+import { useEventPeopleList } from "@repo/hooks/event-people-view";
 import { size, space } from "../theme";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
@@ -26,11 +21,9 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  */
 export function EventPeople({ page }: { page: Ready }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const [filter, setFilter] = useState<EventPeopleFilter>("all");
-  const [open, setOpen] = useState(false);
-  const people = page.people;
+  const list = useEventPeopleList(page);
 
-  if (!people && page.peopleFailed) {
+  if (!list && page.peopleFailed) {
     return (
       <ErrorCard
         title={EVENT_PAGE_WORDS.peopleFailed}
@@ -39,7 +32,7 @@ export function EventPeople({ page }: { page: Ready }) {
       />
     );
   }
-  if (!people) {
+  if (!list) {
     return (
       <Skeleton label={EVENT_PAGE_WORDS.whosComing}>
         <SkeletonRow />
@@ -48,51 +41,24 @@ export function EventPeople({ page }: { page: Ready }) {
     );
   }
 
-  const roster = people.kind === "roster";
-  const shown = roster ? filterEventPeople(people.rows, filter) : people.rows;
-  const visible = open ? shown : shown.slice(0, EVENT_PEOPLE_SHOWN);
-  const options = [
-    { value: "all", label: EVENT_PAGE_WORDS.all, count: people.rows.length },
-    {
-      value: "here",
-      label: EVENT_PAGE_WORDS.hereFilter(page.phase),
-      count: filterEventPeople(people.rows, "here").length,
-    },
-    {
-      value: "not_here",
-      label: EVENT_PAGE_WORDS.notHereFilter(page.phase),
-      count: filterEventPeople(people.rows, "not_here").length,
-    },
-  ] as const;
-
   return (
     <View>
-      <SectionHeader
-        title={roster ? EVENT_PAGE_WORDS.people : EVENT_PAGE_WORDS.whosComing}
-        count={people.count}
-      />
-      {roster ? (
+      <SectionHeader title={list.title} count={list.count} />
+      {list.roster ? (
         <View style={styles.switch}>
-          <Choice<EventPeopleFilter>
+          <Choice
             label={EVENT_PAGE_WORDS.peopleViews}
-            options={options}
-            value={filter}
-            onChange={(next) => {
-              setFilter(next);
-              setOpen(false);
-            }}
+            options={list.options}
+            value={list.filter}
+            onChange={list.choose}
           />
         </View>
       ) : null}
-      {shown.length === 0 ? (
-        <EmptyLine
-          line={
-            roster ? EVENT_PAGE_WORDS.nobodyHere : EVENT_PAGE_WORDS.nobodyYet
-          }
-        />
+      {list.shown.length === 0 ? (
+        <EmptyLine line={list.emptyLine} />
       ) : (
         <Group>
-          {visible.map((person) => (
+          {list.visible.map((person) => (
             <Row
               key={person.userId}
               size="compact"
@@ -109,16 +75,9 @@ export function EventPeople({ page }: { page: Ready }) {
           ))}
         </Group>
       )}
-      {shown.length > EVENT_PEOPLE_SHOWN ? (
+      {list.moreLabel ? (
         <View style={styles.more}>
-          <LinkButton
-            label={
-              open
-                ? EVENT_PAGE_WORDS.showFewer
-                : EVENT_PAGE_WORDS.showAll(shown.length)
-            }
-            onPress={() => setOpen(!open)}
-          />
+          <LinkButton label={list.moreLabel} onPress={list.toggleMore} />
         </View>
       ) : null}
     </View>

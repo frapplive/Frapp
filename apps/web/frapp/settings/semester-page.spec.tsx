@@ -1,14 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-
-type Archive = {
-  id: string;
-  label: string;
-  start_date: string;
-  end_date: string;
-  created_at: string;
-};
+import type { SemesterArchive as Archive } from "@repo/hooks/use-semesters";
 
 const state = vi.hoisted(() => ({
   data: undefined as Archive[] | undefined,
@@ -26,18 +19,9 @@ vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 // The draft rule reads these at their own paths, past the barrel.
-vi.mock("@repo/hooks/use-semesters", () => ({
-  useSemesters: () => ({
-    data: state.data,
-    isError: state.isError,
-    fetchStatus: state.fetchStatus,
-    refetch: state.refetch,
-  }),
-  useSemesterRollover: () => ({
-    mutateAsync: state.rollover,
-    isPending: state.rolloverPending,
-  }),
-}));
+vi.mock("@repo/hooks/use-semesters", async () =>
+  (await import("@repo/hooks/semester-fixtures")).semestersModuleMock(state),
+);
 vi.mock("@repo/hooks/use-chapters", async () => {
   const actual = await vi.importActual<
     typeof import("@repo/hooks/use-chapters")
@@ -51,23 +35,12 @@ vi.mock("@repo/hooks/use-chapters", async () => {
 });
 
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import {
+  FALL_2025 as FALL,
+  SEMESTER_OFFICER as OFFICER,
+  SPRING_2026 as SPRING,
+} from "@repo/hooks/semester-fixtures";
 import { SemesterPage } from "./semester-page";
-
-const OFFICER = ["members:view", "semester:rollover", "roles:manage"];
-const SPRING: Archive = {
-  id: "a1",
-  label: "Spring 2026",
-  start_date: "2026-01-12",
-  end_date: "2026-05-09",
-  created_at: "2026-05-10T12:00:00.000Z",
-};
-const FALL: Archive = {
-  id: "a0",
-  label: "Fall 2025",
-  start_date: "2025-08-25",
-  end_date: "2025-12-13",
-  created_at: "2025-12-14T12:00:00.000Z",
-};
 
 function renderPage(permissions: string[] = OFFICER, view?: "new-semester") {
   return render(<SemesterPage context={{ permissions }} view={view} />);

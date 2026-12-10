@@ -1,0 +1,112 @@
+import type { DirectoryRow } from "./use-directory";
+
+/**
+ * For specs only: a Directory row and a whole `useDirectory` answer, as web's
+ * `directory-page.spec.tsx` and the phone's `directory-screen.spec.tsx` both
+ * stand them in (`@repo/hooks/directory-fixtures`); no product code does.
+ * Each spec passes its own mock maker (`vi.fn`) and keeps what differs as
+ * overrides.
+ */
+
+/** A row of the list: a member with a name, every mark off. */
+export function directoryRowFixture(
+  userId: string,
+  name: string,
+  extra: Partial<DirectoryRow> = {},
+): DirectoryRow {
+  return {
+    member: { id: `m-${userId}`, user_id: userId } as DirectoryRow["member"],
+    name,
+    line: null,
+    lineReady: true,
+    pending: false,
+    rank: null,
+    tied: 0,
+    figure: null,
+    own: false,
+    ...extra,
+  };
+}
+
+/**
+ * The three rows the specs draw: one with a line, one pending, one whose
+ * line is still being worked out. `over` adds to each by its place.
+ */
+export function directoryRowsFixture(
+  over: readonly Partial<DirectoryRow>[] = [],
+): DirectoryRow[] {
+  return [
+    directoryRowFixture("u1", "Aaron Blake", {
+      line: "Spring 2025",
+      ...over[0],
+    }),
+    directoryRowFixture("u2", "Andre Whitfield", {
+      pending: true,
+      line: "New Member",
+      ...over[1],
+    }),
+    directoryRowFixture("u3", "Ben Castillo", { lineReady: false, ...over[2] }),
+  ];
+}
+
+/**
+ * A ready Directory of Actives sorted by name: 47 actives, 212 alumni and
+ * 3 invited, nothing the viewer may do, no filters and no search. `shown`
+ * and `total` count `rows`, whatever `overrides` then puts in their place.
+ */
+export function directoryFixture(
+  {
+    fn,
+    rows = directoryRowsFixture(),
+    showRole = fn(),
+    setQuery = fn(),
+  }: {
+    fn: () => unknown;
+    rows?: readonly DirectoryRow[];
+    showRole?: unknown;
+    setQuery?: unknown;
+  },
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    status: "ready",
+    error: null,
+    retry: fn(),
+    read: { data: [] },
+    chapterName: "Northfield",
+    classWord: "Pledge class",
+    counts: { actives: 47, alumni: 212, invited: 3 },
+    can: { invite: false, giveRole: false, seesPhoneReach: false },
+    modules: { points: true, service: true },
+    roles: [],
+    givableRoles: [],
+    sort: "name:asc",
+    sortOptions: [
+      { value: "name:asc", label: "Name", says: "Sorted by name" },
+      { value: "office", label: "Office", says: "Sorted by office" },
+    ],
+    standing: null,
+    filters: [],
+    filterCount: 0,
+    clearFilters: fn(),
+    showRole,
+    shown: rows.length,
+    total: rows.length,
+    rows,
+    offices: [],
+    classSections: [],
+    search: {
+      query: "",
+      setQuery,
+      on: false,
+      words: [],
+      loading: false,
+      isError: false,
+      retry: fn(),
+      actives: [],
+      alumni: [],
+    },
+    invited: { status: "ready", waiting: [], recent: [] },
+    ...overrides,
+  };
+}

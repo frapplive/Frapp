@@ -6,7 +6,6 @@ import {
   backworkViewer,
   isMinutesPlace,
   isResourcesDayOne,
-  minutesFilterRow,
   movableFiles,
   placeFromAddress,
   resourcesViews,
@@ -16,6 +15,12 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
+import {
+  mayUploadDocuments,
+  minutesFilterRows,
+  resourcesViewOptions,
+  type ResourcesView,
+} from "@repo/hooks/resources-page-model";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -40,13 +45,6 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
-
-type ResourcesView = "documents" | "backwork";
-
-const VIEW_LABELS: Record<ResourcesView, string> = {
-  documents: RESOURCES_WORDS.documents,
-  backwork: RESOURCES_WORDS.backwork,
-};
 
 /**
  * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
@@ -100,16 +98,8 @@ export function ResourcesScreen({
     query,
     now,
   });
-  const minutesFilters = minutesList
-    ? [
-        minutesFilterRow({
-          counts: minutesList.counts,
-          value: minutesFilter,
-          onChange: setMinutesFilter,
-        }),
-      ]
-    : [];
-  const mayUpload = data.viewer.uploads || data.viewer.manages;
+  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
+  const mayUpload = mayUploadDocuments(data.viewer);
 
   let body;
   if (view === "backwork") {
@@ -262,7 +252,7 @@ export function ResourcesScreen({
             place || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={RESOURCES_WORDS.views}
-                views={views.map((value) => ({ value, label: VIEW_LABELS[value] }))}
+                views={resourcesViewOptions(views)}
                 value={view}
                 onChange={setView}
               />

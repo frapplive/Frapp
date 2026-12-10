@@ -82,35 +82,10 @@ const MEMBER_NAMES: Record<string, string> = { "user-tess": "Tess Vaughn" };
 // The Minutes list's reads are this spec's own; its rule is the real one.
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
+  const { minutesListMocks } = await import("@repo/hooks/resources-fixtures");
   return {
     ...actual,
-    useMinutesMeetings: () => ({
-      meetings: state.meetings,
-      byId: new Map(state.meetings.map((row) => [row.id, row])),
-      settled: true,
-      refetch: state.rereadMinutes,
-    }),
-    useMinutesList: ({
-      place,
-      filter,
-      query,
-      now,
-    }: Parameters<typeof actual.useMinutesList>[0]) => ({
-      reread: state.rereadMinutes,
-      list:
-        place && actual.isMinutesPlace(place)
-          ? actual.minutesList({
-              place,
-              meetings: state.meetings,
-              toWrite: state.toWrite,
-              viewerId: "user-viewer",
-              nameFor: (id) => MEMBER_NAMES[id] ?? null,
-              now,
-              filter,
-              query,
-            })
-          : null,
-    }),
+    ...minutesListMocks(state, (id) => MEMBER_NAMES[id] ?? null),
     useChapterAccent: () => null,
     useNow: () => NOW.getTime(),
     useNowDate: () => NOW,
@@ -136,116 +111,44 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 
 import { router } from "expo-router";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
+import {
+  changedLatelyLibrary,
+  documentRow,
+  folderRow,
+  houseLibraryDocuments,
+  r7FindLibrary,
+  r7FindMeetings,
+  r7FindToWrite,
+  resetResourceRowIds,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-let nextId = 0;
-
-function folder(
-  name: string,
-  over: Partial<ResourceFolderRow> = {},
-): ResourceFolderRow {
-  nextId += 1;
-  return {
-    id: `folder-${nextId}`,
-    chapter_id: "chapter-1",
-    name,
-    sort_order: 0,
-    created_at: "2026-11-01T00:00:00Z",
-    pinned_at: null,
-    who_can_see: null,
-    can_edit: [],
-    can_manage: [],
-    my_level: "view",
-    my_can_add: false,
-    drive_folder_id: null,
-    minutes_series_key: null,
-    ...over,
-  };
-}
-
-function doc(
-  title: string,
-  over: Partial<ResourceDocumentRow> = {},
-): ResourceDocumentRow {
-  nextId += 1;
-  return {
-    id: `doc-${nextId}`,
-    chapter_id: "chapter-1",
-    title,
-    description: null,
-    folder: null,
-    storage_path: `chapter-1/${nextId}.pdf`,
-    uploaded_by: "user-uploader",
-    created_at: "2026-11-01T00:00:00Z",
-    content_type: "application/pdf",
-    byte_size: 1024,
-    document_type: null,
-    effective_date: null,
-    pinned_at: null,
-    drive_file_id: null,
-    drive_modified_at: null,
-    drive_url: null,
-    drive_held_folder_id: null,
-    drive_link_status: null,
-    drive_synced_at: null,
-    who_can_see: null,
-    meeting_id: null,
-    ...over,
-  };
-}
-
-const OFFICERS = [
-  { entry: "tier:officers", kind: "tier" as const, name: "Officers" },
-];
-
 function library() {
   const folders = [
-    folder("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
-    folder("Chapter files / Committees", {
+    folderRow("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
+    folderRow("Chapter files / Committees", {
       drive_folder_id: "d-c",
       who_can_see: ["tier:officers"],
     }),
-    folder("House", { my_level: "manage", my_can_add: true }),
-    folder("Minutes", { minutes_series_key: "root" }),
+    folderRow("House", { my_level: "manage", my_can_add: true }),
+    folderRow("Minutes", { minutes_series_key: "root" }),
   ];
-  const documents = [
-    doc("Chapter bylaws", { folder: "House", pinned_at: "2026-11-02T00:00:00Z" }),
-    doc("Rush budget", { folder: "House", created_at: "2025-10-25T12:00:00Z" }),
-    doc("Recording Committee Meeting", {
-      folder: "Minutes",
-      meeting_id: "meeting-1",
-      storage_path: null,
-      uploaded_by: null,
-      content_type: null,
-      created_at: new Date(2026, 10, 20, 12).toISOString(),
-    }),
-  ];
-  return { folders, documents };
+  return { folders, documents: houseLibraryDocuments() };
 }
 
 function resources(
-  {
-    folders,
-    documents,
-  }: { folders: ResourceFolderRow[]; documents: ResourceDocumentRow[] },
+  rows: { folders: ResourceFolderRow[]; documents: ResourceDocumentRow[] },
   manages = true,
   over: Partial<ResourcesData> = {},
 ): ResourcesData {
-  return {
-    index: buildResourceIndex(folders, documents),
-    folderRows: folders,
-    viewer: { userId: "user-me", manages, uploads: manages },
-    audience: (list) => resourceAudienceLabel(list, OFFICERS),
-    loading: false,
-    failed: false,
-    error: undefined,
-    retrying: false,
-    retry: vi.fn(),
-    ...over,
-  };
+  return resourcesDataFixture({
+    ...rows,
+    viewer: { manages, uploads: manages },
+    over: { error: undefined, ...over },
+  });
 }
 
 /**
@@ -257,7 +160,7 @@ describe("the phone's Resources", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    nextId = 0;
+    resetResourceRowIds();
     state.data = resources(library());
     state.permissions = ["backwork:upload"];
     state.hold = null;
@@ -395,12 +298,12 @@ describe("the phone's Resources", () => {
   });
 
   it("opens a tapped photo in the viewer (3C8)", async () => {
-    nextId = 0;
+    resetResourceRowIds();
     const { folders } = library();
     state.data = resources({
       folders,
       documents: [
-        doc("Formal photo", {
+        documentRow("Formal photo", {
           folder: "House",
           content_type: "image/jpeg",
           storage_path: "chapter-1/photo.jpg",
@@ -414,15 +317,7 @@ describe("the phone's Resources", () => {
   });
 
   it("shows three changed lately, then all of them", async () => {
-    const folders = [folder("House", { my_level: "manage" })];
-    const documents = Array.from({ length: 9 }, (_, at) =>
-      doc(`Budget ${at + 1}`, {
-        folder: "House",
-        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
-        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
-      }),
-    );
-    state.data = resources({ folders, documents });
+    state.data = resources(changedLatelyLibrary());
     await draw();
     expect(screenText(tree!)).not.toContain("Budget 6");
     await press("Show all");
@@ -554,100 +449,11 @@ describe("the phone's Resources", () => {
   });
 
   describe("Minutes as one dated list (R7Find)", () => {
-    const meetingDay = (month: number, date: number) =>
-      new Date(2026, month, date, 19).toISOString();
-    const minutesRow = (
-      meetingId: string,
-      inFolder: string,
-      name: string,
-      start: string,
-      over: Partial<NonNullable<ResourceDocumentRow["minutes"]>> = {},
-    ) =>
-      doc(name, {
-        folder: inFolder,
-        meeting_id: meetingId,
-        storage_path: null,
-        uploaded_by: null,
-        content_type: null,
-        minutes: {
-          meeting_id: meetingId,
-          event_name: name,
-          event_start_time: start,
-          meeting_type: "chapter",
-          other_label: null,
-          decision_count: 0,
-          action_item_count: 0,
-          recorded: false,
-          gist: null,
-          ...over,
-        },
-      });
-    const meeting = (
-      id: string,
-      over: Partial<MeetingSummary> & { event_name: string; event_start_time: string },
-    ): MeetingSummary => ({
-      id,
-      event_id: `event-${id}`,
-      meeting_type: "chapter",
-      other_label: null,
-      status: "posted",
-      created_by: "user-viewer",
-      posted_at: over.event_start_time,
-      updated_at: over.event_start_time,
-      series_key: null,
-      series_rule: null,
-      decision_count: 0,
-      action_item_count: 0,
-      recorded: false,
-      gist: null,
-      started: true,
-      recording_by: null,
-      ...over,
-    });
-
     beforeEach(() => {
-      nextId = 0;
-      state.data = resources({
-        folders: [
-          folder("Minutes", { minutes_series_key: "root" }),
-          folder("Minutes / Chapter", { minutes_series_key: "series-chapter" }),
-        ],
-        documents: [
-          minutesRow("m-29", "Minutes / Chapter", "Chapter", meetingDay(10, 29), {
-            decision_count: 6,
-            action_item_count: 18,
-          }),
-          minutesRow("m-23", "Minutes", "Cabinet Meeting", meetingDay(10, 23), {
-            meeting_type: "exec",
-            decision_count: 3,
-          }),
-          doc("Spring minutes.pdf", { folder: "Minutes" }),
-        ],
-      });
-      state.meetings = [
-        meeting("m-29", { event_name: "Chapter", event_start_time: meetingDay(10, 29) }),
-        meeting("m-23", {
-          event_name: "Cabinet Meeting",
-          event_start_time: meetingDay(10, 23),
-          meeting_type: "exec",
-          created_by: "user-tess",
-        }),
-        meeting("m-30", {
-          event_name: "Cabinet Meeting",
-          event_start_time: meetingDay(10, 30),
-          meeting_type: "exec",
-          status: "draft",
-          created_by: "user-tess",
-        }),
-      ];
-      state.toWrite = [
-        {
-          event_id: "event-dec-1",
-          name: "Recruitment Committee",
-          start_time: meetingDay(11, 1),
-          end_time: meetingDay(11, 1),
-        },
-      ];
+      resetResourceRowIds();
+      state.data = resources(r7FindLibrary());
+      state.meetings = r7FindMeetings();
+      state.toWrite = r7FindToWrite();
     });
 
     it("lists the minutes newest first in web's words, the series folder flattened", async () => {

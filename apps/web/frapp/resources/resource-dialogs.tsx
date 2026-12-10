@@ -1,9 +1,8 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import type { FormEvent } from "react";
 import {
   RESOURCES_WORDS,
-  renamedFolderName,
   useCreateDocumentFolder,
   useDeleteDocument,
   useDeleteDocumentFolder,
@@ -12,21 +11,29 @@ import {
   type ResourceDocumentRow,
   type ResourcesPlace,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  deleteResourceWords,
+  newFolderTitle,
+  renameResourceTitle,
+  resourceTargetKey,
+  useDeleteResource,
+  useNewFolder,
+  useRenameResource,
+  type NewFolderTarget,
+  type ResourceTarget,
+  type ResourceToasts,
+} from "@repo/hooks/use-resource-dialogs";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { toast } from "../ui/toast";
 
-/** What a dialog acts on: a file, or a folder's place. */
-export type ResourceTarget =
-  | { type: "file"; doc: ResourceDocumentRow }
-  | { type: "folder"; place: ResourcesPlace };
-
-function targetName(target: ResourceTarget): string {
-  return target.type === "file" ? target.doc.title : target.place.label;
-}
+/** Resources' toasts on web, for the shared dialogs and menu. */
+export const RESOURCE_TOASTS: ResourceToasts = {
+  say: (line) => toast({ line }),
+  sayFailed: (title, reason) => toast({ line: toastLine(title, reason) }),
+};
 
 /**
  * Rename (R4Menus): one field in a short dialog, drawn from the kit's
@@ -44,16 +51,12 @@ export function RenameResourceDialog({
     <Dialog
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={
-        target?.type === "folder"
-          ? RESOURCES_WORDS.renameFolder
-          : RESOURCES_WORDS.renameFile
-      }
+      title={renameResourceTitle(target)}
     >
       {/* Keyed, so each opening starts from the thing's own name. */}
       {target ? (
         <RenameForm
-          key={target.type === "file" ? target.doc.id : target.place.key}
+          key={resourceTargetKey(target)}
           target={target}
           onClose={onClose}
         />
@@ -69,38 +72,17 @@ function RenameForm({
   target: ResourceTarget;
   onClose: () => void;
 }) {
-  const [name, setName] = useState(targetName(target));
-  const [error, setError] = useState<string | null>(null);
-  const renameFile = useUpdateDocument();
-  const renameFolder = useUpdateDocumentFolder();
-  const pending = renameFile.isPending || renameFolder.isPending;
-  const trimmed = name.trim();
-  const unchanged = trimmed === targetName(target).trim();
+  const { name, setName, error, trimmed, pending, save } = useRenameResource({
+    target,
+    onClose,
+    renameFile: useUpdateDocument(),
+    renameFolder: useUpdateDocumentFolder(),
+    toasts: RESOURCE_TOASTS,
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!trimmed || unchanged) {
-      onClose();
-      return;
-    }
-    const done = {
-      onSuccess: () => {
-        toast({ line: RESOURCES_WORDS.renamed });
-        onClose();
-      },
-      onError: (failure: unknown) => setError(errorCopy(failure)),
-    };
-    if (target.type === "file") {
-      renameFile.mutate({ id: target.doc.id, title: trimmed }, done);
-    } else if (target.place.folder) {
-      renameFolder.mutate(
-        {
-          id: target.place.folder.id,
-          name: renamedFolderName(target.place, trimmed),
-        },
-        done,
-      );
-    }
+    save();
   };
 
   return (
@@ -110,10 +92,7 @@ function RenameForm({
           size="base"
           autoFocus
           value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
+          onChange={(event) => setName(event.target.value)}
           onFocus={(event) => event.target.select()}
         />
       </Field>
@@ -153,53 +132,23 @@ export function DeleteResourceDialog({
   /** A file went: the viewer steps back to its folder if it had it open. */
   onDeletedFile?: (doc: ResourceDocumentRow) => void;
 }) {
-  const deleteFile = useDeleteDocument();
-  const deleteFolder = useDeleteDocumentFolder();
-  const pending = deleteFile.isPending || deleteFolder.isPending;
-
-  const confirm = () => {
-    if (!target) return;
-    const failed = (failure: unknown) =>
-      toast({ line: toastLine(RESOURCES_WORDS.cantDelete, errorCopy(failure)) });
-    if (target.type === "file") {
-      const doc = target.doc;
-      deleteFile.mutate(doc.id, {
-        onSuccess: () => {
-          toast({ line: RESOURCES_WORDS.deleted });
-          onClose();
-          onDeletedFile?.(doc);
-        },
-        onError: failed,
-      });
-    } else if (target.place.folder) {
-      const place = target.place;
-      deleteFolder.mutate(place.folder!.id, {
-        onSuccess: () => {
-          toast({ line: RESOURCES_WORDS.deleted });
-          onClose();
-          onDeletedPlace(place);
-        },
-        onError: failed,
-      });
-    }
-  };
+  const { pending, confirm } = useDeleteResource({
+    target,
+    onClose,
+    onDeletedPlace,
+    onDeletedFile,
+    deleteFile: useDeleteDocument(),
+    deleteFolder: useDeleteDocumentFolder(),
+    toasts: RESOURCE_TOASTS,
+  });
+  const words = deleteResourceWords(target);
 
   return (
     <Dialog
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={
-        target
-          ? target.type === "file"
-            ? RESOURCES_WORDS.deleteFile(target.doc.title)
-            : RESOURCES_WORDS.deleteFolder(target.place.label)
-          : ""
-      }
-      line={
-        target?.type === "folder"
-          ? RESOURCES_WORDS.deleteFolderLine
-          : RESOURCES_WORDS.deleteFileLine
-      }
+      title={words.title}
+      line={words.line}
       actions={
         <>
           <Button size="small" onClick={onClose}>
@@ -218,9 +167,6 @@ export function DeleteResourceDialog({
     />
   );
 }
-
-/** Where a new folder goes: the top (`null`), or inside a place's folder. */
-export type NewFolderTarget = { inside: ResourcesPlace | null };
 
 /**
  * New folder (3C6, #7298): one name, at the top or inside a folder
@@ -242,11 +188,7 @@ export function NewFolderDialog({
     <Dialog
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
-      title={
-        target?.inside
-          ? RESOURCES_WORDS.newFolderIn(target.inside.label)
-          : RESOURCES_WORDS.newFolder
-      }
+      title={newFolderTitle(target)}
     >
       {target ? (
         <NewFolderForm
@@ -269,26 +211,17 @@ function NewFolderForm({
   onClose: () => void;
   onMade?: (name: string) => void;
 }) {
-  const [name, setName] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const create = useCreateDocumentFolder();
-  const trimmed = name.trim();
+  const { name, setName, error, trimmed, pending, save } = useNewFolder({
+    target,
+    onClose,
+    onMade,
+    create: useCreateDocumentFolder(),
+    toasts: RESOURCE_TOASTS,
+  });
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!trimmed || create.isPending) return;
-    const inside = target.inside?.folder ?? null;
-    create.mutate(
-      inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },
-      {
-        onSuccess: (made) => {
-          toast({ line: RESOURCES_WORDS.folderMade });
-          onClose();
-          onMade?.(made.name);
-        },
-        onError: (failure: unknown) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
-      },
-    );
+    save();
   };
 
   return (
@@ -298,10 +231,7 @@ function NewFolderForm({
           size="base"
           autoFocus
           value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setError(null);
-          }}
+          onChange={(event) => setName(event.target.value)}
         />
       </Field>
       <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
@@ -312,7 +242,7 @@ function NewFolderForm({
           size="small"
           variant="main"
           type="submit"
-          pending={create.isPending}
+          pending={pending}
           unmet={trimmed ? null : RESOURCES_WORDS.name}
         >
           {RESOURCES_WORDS.newFolder}

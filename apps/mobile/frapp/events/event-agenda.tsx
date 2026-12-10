@@ -3,10 +3,18 @@ import { AccessibilityInfo, StyleSheet, Text, View } from "react-native";
 import {
   AGENDA_PHONE_FOLD,
   AGENDA_WORDS,
-  useEventAgenda,
   type AgendaRowView,
   type EventAgenda,
 } from "@repo/hooks/event-agenda";
+import {
+  agendaHeadingCount,
+  agendaMenu,
+  agendaNewBusinessCount,
+  agendaPartMoves,
+  agendaSuggestionRow,
+  agendaSuggestionsShown,
+  useEventAgendaOnPage,
+} from "@repo/hooks/event-agenda-view";
 import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -43,19 +51,17 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  */
 export function EventAgenda({ page }: { page: Ready }) {
   const hold = usePaidWriteHold();
-  const agenda = useEventAgenda(page, {
-    // A lapsed chapter reads the agenda but gets no controls whose writes
-    // would only be refused.
-    canEdit: page.canEdit && !hold.hold,
-    onProblem: (title, detail) =>
-      toast({ line: detail ? toastLine(title, detail) : title }),
-  });
+  const agenda = useEventAgendaOnPage(page, hold.hold, (title, detail) =>
+    toast({ line: detail ? toastLine(title, detail) : title }),
+  );
   const [unfolded, setUnfolded] = useState(false);
   if (!agenda.visible) return null;
 
   // Only a reader's list folds: an editor orders the whole of it.
   const folds =
-    !agenda.reshape && !agenda.checking && agenda.own.length > AGENDA_PHONE_FOLD;
+    !agenda.reshape &&
+    !agenda.checking &&
+    agenda.own.length > AGENDA_PHONE_FOLD;
   const own =
     folds && !unfolded ? agenda.own.slice(0, AGENDA_PHONE_FOLD) : agenda.own;
 
@@ -64,7 +70,7 @@ export function EventAgenda({ page }: { page: Ready }) {
       <View>
         <SectionHeader
           title={AGENDA_WORDS.heading}
-          count={agenda.progress ?? (agenda.count > 0 ? agenda.count : undefined)}
+          count={agendaHeadingCount(agenda)}
         />
         <AgendaPart
           agenda={agenda}
@@ -99,11 +105,7 @@ export function EventAgenda({ page }: { page: Ready }) {
         <View>
           <SectionHeader
             title={AGENDA_WORDS.newBusiness}
-            count={
-              agenda.newBusiness.length > 0
-                ? agenda.newBusiness.length
-                : undefined
-            }
+            count={agendaNewBusinessCount(agenda.newBusiness)}
           />
           <AgendaPart
             agenda={agenda}
@@ -156,15 +158,7 @@ function AgendaPart({
       rows={rows.map((row) => agendaRow(agenda, row))}
       movable={open && rows.length > 1}
       waiting={agenda.waiting}
-      onMove={(from, to) => {
-        const moved = rows[from]?.item.id;
-        const onto = rows[to]?.item.id;
-        if (moved && onto) agenda.move(moved, onto);
-      }}
-      onStep={(index, direction) => {
-        const id = rows[index]?.item.id;
-        return id ? agenda.step(id, direction) : null;
-      }}
+      {...agendaPartMoves(agenda, rows)}
     >
       {children}
     </Sortable>
@@ -182,27 +176,16 @@ const MENU_ICONS = {
 /** One item as the kit's sortable row, as web's `agendaRow` builds it. */
 function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
   const { item, depth, marker, source } = row;
-  const menu: MenuEntry[] = agenda.menuFor(row).map((entry) =>
-    entry === "separator"
-      ? "separator"
-      : {
-          label: entry.label,
-          icon: MENU_ICONS[entry.key],
-          danger: entry.danger,
-          disabled: entry.disabled,
-          onSelect: () => {
-            entry.onSelect();
-            // Said for a screen reader, as web's keys say it.
-            if (entry.key === "indent" || entry.key === "outdent") {
-              AccessibilityInfo.announceForAccessibility(
-                entry.key === "indent"
-                  ? AGENDA_WORDS.indented(item.text)
-                  : AGENDA_WORDS.outdented(item.text),
-              );
-            }
-          },
-        },
-  );
+  const menu: MenuEntry[] = agendaMenu(agenda, row, MENU_ICONS, (entry) => {
+    // Said for a screen reader, as web's keys say it.
+    if (entry.key === "indent" || entry.key === "outdent") {
+      AccessibilityInfo.announceForAccessibility(
+        entry.key === "indent"
+          ? AGENDA_WORDS.indented(item.text)
+          : AGENDA_WORDS.outdented(item.text),
+      );
+    }
+  });
 
   let lead: ReactNode = (
     <Text style={styles.marker} accessible={false}>
@@ -247,10 +230,8 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
  * it came from, with Add; Dismiss is the row's long press and "...".
  */
 function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
-  const list = agenda.suggestions;
-  if (!list || (list.rows.length === 0 && !list.writing && !list.failed)) {
-    return null;
-  }
+  const list = agendaSuggestionsShown(agenda);
+  if (!list) return null;
   return (
     <View accessibilityLabel={AGENDA_WORDS.suggested}>
       <SectionHeader
@@ -258,7 +239,10 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         count={list.rows.length > 0 ? list.rows.length : undefined}
         action={
           list.canRefresh ? (
-            <LinkButton label={AGENDA_WORDS.suggestAgain} onPress={list.refresh} />
+            <LinkButton
+              label={AGENDA_WORDS.suggestAgain}
+              onPress={list.refresh}
+            />
           ) : undefined
         }
       />
@@ -267,35 +251,35 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
           label={AGENDA_WORDS.suggested}
           movable={false}
           onMove={() => {}}
-          rows={list.rows.map(({ suggestion, source }) => ({
-            key: suggestion.id,
-            label: suggestion.text,
-            title: suggestion.text,
-            meta: source ?? undefined,
-            lead: undefined,
-            menu:
-              list.busy === null
-                ? [
-                    {
-                      label: AGENDA_WORDS.suggestDismiss,
-                      icon: "close",
-                      onSelect: () => list.dismiss(suggestion.id),
-                    },
-                  ]
-                : undefined,
-            trailing: (
-              <Button
-                label={AGENDA_WORDS.suggestAdd}
-                accessibilityLabel={AGENDA_WORDS.suggestAddLabel(
-                  suggestion.text,
-                )}
-                size="base"
-                unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
-                pending={list.busy === suggestion.id}
-                onPress={() => list.add(suggestion.id)}
-              />
-            ),
-          }))}
+          rows={list.rows.map((view) => {
+            const { suggestion } = view;
+            return {
+              ...agendaSuggestionRow(view),
+              lead: undefined,
+              menu:
+                list.busy === null
+                  ? [
+                      {
+                        label: AGENDA_WORDS.suggestDismiss,
+                        icon: "close",
+                        onSelect: () => list.dismiss(suggestion.id),
+                      },
+                    ]
+                  : undefined,
+              trailing: (
+                <Button
+                  label={AGENDA_WORDS.suggestAdd}
+                  accessibilityLabel={AGENDA_WORDS.suggestAddLabel(
+                    suggestion.text,
+                  )}
+                  size="base"
+                  unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
+                  pending={list.busy === suggestion.id}
+                  onPress={() => list.add(suggestion.id)}
+                />
+              ),
+            };
+          })}
         />
       ) : null}
       {list.writing ? (

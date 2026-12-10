@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { serviceEntriesFixture } from "@repo/hooks/profile-records-fixtures";
 import { ProfilePane } from "./profile-pane";
 
 /**
@@ -38,6 +39,10 @@ vi.mock("../chat/chapter-modules", () => ({
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  ...(await import("@repo/hooks/profile-records-fixtures")).profileRecordsMocks(
+    state,
+    () => MAYA_ID,
+  ),
   useCurrentUser: () => ({
     data: {
       id: MAYA_ID,
@@ -47,80 +52,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
     isError: false,
   }),
-  useMemberByUserId: () => ({ data: undefined }),
-  useMemberDisplayNames: () => ({
-    avatarFor: () => null,
-    avatarTintFor: () => null,
-    nameFor: (id: string) => (id === "u-luke" ? "Luke Anders" : null),
-  }),
-  useUserSettings: () => ({ data: { status: "online" } }),
-  useUpdateUserSettings: () => ({ mutate: vi.fn(), isPending: false }),
-  useActiveChapterId: () => "chapter-1",
-  useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
-  useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
-  useRemoveAvatar: () => ({ mutate: vi.fn() }),
-  useViewerUserId: () => MAYA_ID,
-  usePermissionList: () => state.permissions,
-  useOrgConfig: () => ({
-    data: state.workflows ? { workflows: state.workflows } : undefined,
-  }),
-  useMyPoints: () => ({
-    data: {
-      balance: 164,
-      transactions: [
-        {
-          id: "t1",
-          amount: 10,
-          category: "ATTENDANCE",
-          description: "Chapter meeting",
-          created_at: "2026-11-29T20:00:00",
-        },
-        {
-          id: "t2",
-          amount: -5,
-          category: "FINE",
-          description: "Missed house cleanup",
-          created_at: "2026-11-21T15:00:00",
-        },
-      ],
-    },
-    isError: false,
-  }),
-  useActivityStanding: () => ({
-    data: {
-      points: { total: 164, rank: 3, ranked: 23, tied: 1, goal: null },
-      required_events: null,
-      service: {
-        approved_minutes: 180,
-        pending_minutes: 60,
-        goal_minutes: 300,
-      },
-      study: { minutes: 390, week_start: "", goal_minutes: null },
-      unavailable: [],
-    },
-  }),
-  useServiceEntries: () => ({ data: state.entries, isError: false }),
   useStudySessions: () => ({ data: state.sessions, isError: false }),
   useGeofences: () => ({ data: [] }),
-  useCreateServiceEntry: () => ({ mutateAsync: state.create }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
   putSignedUpload: state.put,
-  useDeleteServiceEntry: () => ({ mutate: state.remove, isPending: false }),
-  useGetServiceProofUrl: () => ({ mutate: state.proofUrl }),
 }));
-
-const entry = (overrides: Record<string, unknown>) => ({
-  id: "e",
-  date: "2026-11-22",
-  duration_minutes: 60,
-  description: "Campus cleanup",
-  status: "PENDING",
-  proof_path: null,
-  reviewed_by: null,
-  review_comment: null,
-  created_at: "2026-11-22T18:00:00",
-  ...overrides,
-});
 
 function dir() {
   return {
@@ -143,26 +79,7 @@ beforeEach(() => {
   state.permissions = ["service:log"];
   state.workflows = undefined;
   state.sessions = [];
-  state.entries = [
-    entry({ id: "wait", description: "Campus cleanup", proof_path: "p/1.jpg" }),
-    entry({
-      id: "ok",
-      date: "2026-11-14",
-      duration_minutes: 120,
-      description: "Food bank shift",
-      status: "APPROVED",
-      reviewed_by: "u-luke",
-    }),
-    entry({
-      id: "no",
-      date: "2026-11-01",
-      description: "Tabling for the toy drive",
-      status: "REJECTED",
-      reviewed_by: "u-luke",
-      review_comment: "The toy drive table was a chapter event.",
-      proof_path: "p/2.jpg",
-    }),
-  ];
+  state.entries = serviceEntriesFixture();
   state.create.mockReset().mockResolvedValue({});
   state.requestUpload.mockReset().mockResolvedValue({
     upload_url: "https://upload.test/x",

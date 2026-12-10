@@ -19,16 +19,14 @@ import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushContactThreadWords,
-  rushProspectMeta,
 } from "@repo/hooks/rush-prospect";
 import {
-  rushProspectMoves,
   rushTodayKey,
   useRushNoteComposer,
   useRushNoteLine,
   useRushProspectThread,
   useRushProspectThreadItems,
-  useRushProspectViewer,
+  useRushProspectPage,
   type RushNoteAction,
   type RushNoteLineProps,
   type RushProspectThreadProps,
@@ -186,39 +184,23 @@ function ProspectBody({
   ) => void;
 }) {
   const hold = usePaidWriteHold();
-  const writable = hold.hold === null;
-  const { viewerId, members, viewerName } = useRushProspectViewer();
   const [details, setDetails] = useState(false);
   const today = rushTodayKey();
-  const name = candidate.display_name;
-  const meta = rushProspectMeta(candidate, stages, today);
   const rating = access.viewResults ? rushRatingSummary(candidate) : null;
-
-  const bid = useProspectBid({
+  const page = useRushProspectPage({
     candidate,
     stages,
+    tags,
     access,
-    viewerId,
+    staleDays,
+    today,
     hold: hold.hold,
     onMove,
+    useBid: useProspectBid,
+    moveIcon: "forward" as const,
   });
-  const { main: next, moves: targets } = rushProspectMoves({
-    candidate,
-    stages,
-    access,
-    writable,
-    bidHasAction: bid.action !== null,
-  });
-  const moves: MenuEntry[] = targets.map((stage) => ({
-    label: WORDS.moveTo(stage.label),
-    icon: "forward" as const,
-    onSelect: () => onMove(candidate, [stage]),
-  }));
-  const more: MenuEntry[] = [
-    ...bid.entries,
-    ...moves,
-    ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
-  ];
+  const { name, meta, bid, next } = page;
+  const more: MenuEntry[] = page.more;
 
   const main =
     bid.action ??
@@ -260,30 +242,13 @@ function ProspectBody({
             />
           </View>
         </View>
-        <Thread
-          candidate={candidate}
-          stages={stages}
-          access={access}
-          today={today}
-          viewerId={viewerId}
-          viewerName={viewerName}
-          hold={hold.hold}
-        />
+        <Thread {...page.threadProps} />
       </View>
       <ProspectDetailsSheet
         open={details}
         onClose={() => setDetails(false)}
         title={PROSPECT_PHONE_WORDS.details}
-        candidate={candidate}
-        stages={stages}
-        tags={tags}
-        access={access}
-        staleDays={staleDays}
-        today={today}
-        viewerId={viewerId}
-        members={members}
-        writable={writable}
-        onMove={onMove}
+        {...page.sideProps}
       />
       {bid.dialogs}
     </Screen>

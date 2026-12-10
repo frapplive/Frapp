@@ -1,7 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-import { getArchetype } from "@repo/org-archetypes";
+import {
+  CHAPTER_PROFILE_OVERVIEW_WORDS,
+  chapterProfileSettingsFixture,
+  failedChapterRead,
+} from "@repo/hooks/chapter-profile-fixtures";
 
 const state = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
@@ -33,27 +37,21 @@ vi.mock("@/lib/onboarding/chapter-wizard/chapter-logo", () => ({
   pickAndSetChapterLogo: state.pickLogo,
 }));
 vi.mock("@repo/hooks", async () => {
+  const { chapterProfileHookMocks } =
+    await import("@repo/hooks/chapter-profile-fixtures");
   const actual = await vi.importActual<
     typeof import("@repo/hooks/settings-chapter-profile")
   >("@repo/hooks/settings-chapter-profile");
   return {
     ...actual,
     useChapterAccent: () => null,
-    useChapterProfileSettings: () => state.settings,
-    useUpdateChapter: () => ({ mutateAsync: state.update, isPending: false }),
-    usePatchOrgConfig: () => ({ mutateAsync: state.patch, isPending: false }),
-    usePendingConfigKeys: () => new Set(),
+    ...chapterProfileHookMocks(state),
     useChapterChatBackground: () => ({
       data: { background: "plain", holiday_season: true },
       isError: false,
       refetch: vi.fn(),
     }),
-    useSetChapterChatBackground: () => ({
-      mutateAsync: state.setBackground,
-      isPending: false,
-    }),
     useRequestChatBackgroundPhotoUrl: () => ({ mutateAsync: vi.fn() }),
-    useSetChatBackgroundHolidaySeason: () => ({ mutate: state.holiday }),
     useRequestChapterLogoUploadUrl: () => ({ mutateAsync: vi.fn() }),
     useConfirmChapterLogo: () => ({ mutateAsync: vi.fn() }),
     useRemoveChapterLogo: () => ({ mutateAsync: vi.fn() }),
@@ -65,36 +63,11 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
 function settings(over: Record<string, unknown> = {}) {
-  return {
-    chapterQuery: {
-      data: { name: "Northfield" },
-      isError: false,
-      isFetching: false,
-      refetch: state.refetchChapter,
-    },
-    configQuery: {
-      data: {},
-      isError: false,
-      isFetching: false,
-      refetch: state.refetchConfig,
-    },
-    canManage: true,
-    canEditProfile: true,
-    profile: {
-      name: "Northfield",
-      university: "Northfield State University",
-      donation_url: "",
-    },
-    name: "Northfield",
-    logoUrl: null,
-    accent: "#5B2C83",
-    orgName: null,
-    branding: { designation: "California Eta", founded_at: 1901 },
-    lettersHidden: false,
-    archetype: getArchetype("ifc"),
-    vocabulary: {},
-    ...over,
+  const refetch = {
+    chapter: state.refetchChapter,
+    config: state.refetchConfig,
   };
+  return chapterProfileSettingsFixture(refetch, over);
 }
 
 /** Settings › Chapter › Chapter profile on the phone (3F4, #7446). */
@@ -150,25 +123,9 @@ describe("the phone's Chapter profile", () => {
   it("draws web's fields and rows in web's order, each with its value", async () => {
     await draw(<ChapterProfilePageScreen />);
     const said = screenText(tree!);
-    const order = [
-      "Chapter profile",
-      "Name",
-      "University",
-      "Donation link",
-      "Look",
-      "Chapter mark",
-      "Accent color",
-      "Purple",
-      "Chat background",
-      "Plain",
-      "About the chapter",
-      "Identity and founding",
-      "California Eta",
-      "School and council",
-      "Interfraternity Council",
-      "Vocabulary",
-      "Defaults",
-    ].map((word) => said.indexOf(word));
+    const order = ["Chapter profile", ...CHAPTER_PROFILE_OVERVIEW_WORDS].map(
+      (word) => said.indexOf(word),
+    );
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(said).not.toContain("Birthday posts");
@@ -198,12 +155,7 @@ describe("the phone's Chapter profile", () => {
   it("offers Try again when the chapter didn't load", async () => {
     state.settings = settings({
       profile: undefined,
-      chapterQuery: {
-        isError: true,
-        error: { status: 503 },
-        isFetching: false,
-        refetch: state.refetchChapter,
-      },
+      chapterQuery: failedChapterRead(state.refetchChapter),
     });
     await draw(<ChapterProfilePageScreen />);
     expect(screenText(tree!)).toContain("The chapter profile didn't load");
@@ -213,12 +165,7 @@ describe("the phone's Chapter profile", () => {
 
   it("says in place when the config didn't load", async () => {
     state.settings = settings({
-      configQuery: {
-        isError: true,
-        error: { status: 503 },
-        isFetching: false,
-        refetch: state.refetchConfig,
-      },
+      configQuery: failedChapterRead(state.refetchConfig),
     });
     await draw(<ChapterProfilePageScreen />);
     expect(screenText(tree!)).toContain(
