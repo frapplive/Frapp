@@ -14,12 +14,10 @@ describe("mobileTracePropagationTargets", () => {
       "https://api.frapp.live/v1/health",
     );
     expect(targets).toContain("https://api.frapp.live");
-    expect(targets).toEqual(
-      expect.arrayContaining([...FIRST_PARTY_API_ORIGINS]),
+    expect(targets).toEqual(expect.arrayContaining([...FIRST_PARTY_API_ORIGINS]));
+    expect(targets.some((origin) => /posthog|ingest\.sentry|supabase/i.test(origin))).toBe(
+      false,
     );
-    expect(
-      targets.some((origin) => /posthog|ingest\.sentry|supabase/i.test(origin)),
-    ).toBe(false);
   });
 
   it("does not encode the request-id header as a trace target", () => {

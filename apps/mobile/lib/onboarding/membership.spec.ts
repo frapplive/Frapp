@@ -26,7 +26,9 @@ describe("selectOnboardingMembership", () => {
   });
 
   it("does not guess among several memberships without a claim", () => {
-    expect(selectOnboardingMembership([incomplete, complete], null)).toBeNull();
+    expect(
+      selectOnboardingMembership([incomplete, complete], null),
+    ).toBeNull();
   });
 });
 

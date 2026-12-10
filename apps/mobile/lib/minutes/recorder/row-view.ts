@@ -131,10 +131,7 @@ export function writeOutSettled(
 
 const WRITABLE: RowOptions = { writable: true, keptUntil: null };
 
-const RECORD: RowButton = {
-  label: MEETING_RECORDER_COPY.record,
-  does: "record",
-};
+const RECORD: RowButton = { label: MEETING_RECORDER_COPY.record, does: "record" };
 
 export function recordingRowView(
   meetingId: string,
@@ -207,8 +204,7 @@ export function recordingRowView(
       const failed = keptFailed(local);
       return {
         ...base,
-        text:
-          keptReasonText(local) ?? MEETING_RECORDER_COPY.kept(local.seconds),
+        text: keptReasonText(local) ?? MEETING_RECORDER_COPY.kept(local.seconds),
         tone: keptTone(local),
         primary: {
           label: failed
@@ -396,7 +392,9 @@ function keptOnPhone(local: Kept, options: RowOptions): RecordingRowView {
 /** A recording held on this phone on purpose, waiting on nobody. */
 function heldOnPhone(local: RecorderState): boolean {
   return (
-    local.phase === "kept" && !!local.subject.keepOnPhone && !keptFailed(local)
+    local.phase === "kept" &&
+    !!local.subject.keepOnPhone &&
+    !keptFailed(local)
   );
 }
 
@@ -422,11 +420,7 @@ export function recorderBusy(
 /** What the bar over every other screen says, or null when it has nothing to. */
 export function recordingBarView(
   local: RecorderState,
-): {
-  label: string;
-  description: string;
-  dot: "live" | "paused" | "kept";
-} | null {
+): { label: string; description: string; dot: "live" | "paused" | "kept" } | null {
   switch (local.phase) {
     case "idle":
       return null;

@@ -22,8 +22,7 @@ export const DEAD_LINK_COPY =
   "That sign-in link has expired or was already used. Tap Continue with email to get a code.";
 
 export const START_FAILED_COPY = "Unable to start sign-in. Retry in a moment.";
-export const FINISH_FAILED_COPY =
-  "Unable to finish sign-in. Retry in a moment.";
+export const FINISH_FAILED_COPY = "Unable to finish sign-in. Retry in a moment.";
 
 const OAUTH_COPY = {
   identityCollision: IDENTITY_COLLISION_COPY,
@@ -38,10 +37,7 @@ const OAUTH_COPY = {
  * "The operation couldn't be completed. (com.apple.AuthenticationServices…)".
  */
 export function describeOAuthKickoffError(error: unknown): string {
-  return describeOAuthError(error, {
-    ...OAUTH_COPY,
-    fallback: START_FAILED_COPY,
-  });
+  return describeOAuthError(error, { ...OAUTH_COPY, fallback: START_FAILED_COPY });
 }
 
 /**
@@ -50,10 +46,7 @@ export function describeOAuthKickoffError(error: unknown): string {
  * ("Email link is invalid or has expired"); only its code is read.
  */
 export function describeAuthReturnError(error: unknown): string {
-  return describeOAuthError(error, {
-    ...OAUTH_COPY,
-    fallback: FINISH_FAILED_COPY,
-  });
+  return describeOAuthError(error, { ...OAUTH_COPY, fallback: FINISH_FAILED_COPY });
 }
 
 /**

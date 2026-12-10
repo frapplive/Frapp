@@ -222,15 +222,7 @@ describe("recorderReducer", () => {
     const live = recording(5);
     expect(
       run(
-        [
-          {
-            type: "recovered",
-            subject,
-            seconds: 1,
-            bytes: 1,
-            reason: "stopped",
-          },
-        ],
+        [{ type: "recovered", subject, seconds: 1, bytes: 1, reason: "stopped" }],
         live,
       ),
     ).toBe(live);

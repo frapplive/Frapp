@@ -286,10 +286,7 @@ export function recorderReducer(
       // whose file is no longer there. Never while the microphone is open.
       return state.phase === "starting" || state.phase === "recording"
         ? state
-        : {
-            phase: "idle",
-            refusal: { kind: "lost", meetingId: event.meetingId },
-          };
+        : { phase: "idle", refusal: { kind: "lost", meetingId: event.meetingId } };
 
     case "refusal_cleared":
       return state.phase === "idle" && state.refusal ? IDLE : state;

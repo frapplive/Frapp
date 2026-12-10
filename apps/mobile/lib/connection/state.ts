@@ -20,7 +20,10 @@
 
 import type { ConnectionState } from "@repo/validation";
 
-export { DEGRADED_THRESHOLD, deriveConnectionState } from "@repo/validation";
+export {
+  DEGRADED_THRESHOLD,
+  deriveConnectionState,
+} from "@repo/validation";
 export type { ConnectionState } from "@repo/validation";
 
 /**

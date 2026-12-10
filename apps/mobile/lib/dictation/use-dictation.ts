@@ -105,10 +105,7 @@ export function useDictationLive(live: DictationLive): DictationLiveState {
 
 export interface UseDictationOptions {
   /** The cleanup pass: tidied text, or `null` to keep the words as heard. */
-  clean: (
-    text: string,
-    options: { signal: AbortSignal },
-  ) => Promise<string | null>;
+  clean: (text: string, options: { signal: AbortSignal }) => Promise<string | null>;
   /** The words are ready for the field: `text` tidied, `heard` as spoken. */
   onText: (text: string, heard: string) => void;
   /** Characters the field has left for these words. */

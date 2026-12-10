@@ -966,18 +966,8 @@ describe("Study says where you are before Start", () => {
   ];
   /** Library is alphabetically second, and about 1 km north of Commons. */
   const MAPPED = [
-    {
-      id: "zone-1",
-      name: "Library",
-      is_active: true,
-      coordinates: square(42.74, -73.68),
-    },
-    {
-      id: "zone-2",
-      name: "Commons",
-      is_active: true,
-      coordinates: square(42.73, -73.68),
-    },
+    { id: "zone-1", name: "Library", is_active: true, coordinates: square(42.74, -73.68) },
+    { id: "zone-2", name: "Commons", is_active: true, coordinates: square(42.73, -73.68) },
   ];
   const IN_LIBRARY = { lat: 42.7405, lng: -73.6795 };
 
@@ -999,10 +989,7 @@ describe("Study says where you are before Start", () => {
   it("shows the distance on the card before the tap", async () => {
     zones = MAPPED;
     // Just south of Commons, so Commons is nearest.
-    vi.mocked(readForegroundFix).mockResolvedValue({
-      lat: 42.7295,
-      lng: -73.6795,
-    });
+    vi.mocked(readForegroundFix).mockResolvedValue({ lat: 42.7295, lng: -73.6795 });
     const tree = render();
     await settle();
 
@@ -1097,10 +1084,7 @@ describe("Study says where you are before Start", () => {
     const tree = render();
     await settle();
 
-    expect(readForegroundFix).toHaveBeenCalledWith(
-      "balanced",
-      expect.any(Number),
-    );
+    expect(readForegroundFix).toHaveBeenCalledWith("balanced", expect.any(Number));
     act(() => tree.unmount());
   });
 
@@ -1126,7 +1110,8 @@ describe("Study focus timer and keep screen on", () => {
   const chip = (tree: ReactTestRenderer, label: string) =>
     tree.root.find(
       (node) =>
-        node.props.accessibilityRole === "switch" && node.props.label === label,
+        node.props.accessibilityRole === "switch" &&
+        node.props.label === label,
     );
 
   it("runs the focus timer on the session card without touching the session", async () => {
@@ -1158,8 +1143,9 @@ describe("Study focus timer and keep screen on", () => {
   });
 
   it("holds the screen awake during a session only when asked", async () => {
-    const { activateKeepAwakeAsync, deactivateKeepAwake } =
-      await import("expo-keep-awake");
+    const { activateKeepAwakeAsync, deactivateKeepAwake } = await import(
+      "expo-keep-awake"
+    );
     vi.mocked(activateKeepAwakeAsync).mockClear();
     vi.mocked(deactivateKeepAwake).mockClear();
     sessions = LIVE_SESSION;

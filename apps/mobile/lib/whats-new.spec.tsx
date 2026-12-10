@@ -105,9 +105,7 @@ describe("the quiet mark (#4043)", () => {
   beforeEach(() => {
     resetWhatsNewQuietForTests();
     values = new Map();
-    storage.getItem.mockImplementation(
-      async (key: string) => values.get(key) ?? null,
-    );
+    storage.getItem.mockImplementation(async (key: string) => values.get(key) ?? null);
     storage.setItem.mockImplementation(async (key: string, value: string) => {
       values.set(key, value);
     });

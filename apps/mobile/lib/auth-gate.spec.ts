@@ -23,12 +23,16 @@ const NO_MEMBERSHIPS = {
 
 const incomplete = {
   membershipsStatus: "success" as const,
-  memberships: [{ chapter_id: "chapter-a", has_completed_onboarding: false }],
+  memberships: [
+    { chapter_id: "chapter-a", has_completed_onboarding: false },
+  ],
 };
 
 const complete = {
   membershipsStatus: "success" as const,
-  memberships: [{ chapter_id: "chapter-a", has_completed_onboarding: true }],
+  memberships: [
+    { chapter_id: "chapter-a", has_completed_onboarding: true },
+  ],
 };
 
 const emptyMemberships = {
@@ -375,9 +379,7 @@ describe("the gate's reads, from query state (#2302)", () => {
     // Without errorUpdateCount this reads as a first read and holds, blanking
     // the (auth) screens on every foreground after an outage.
     expect(gate(answered([member]), termsRefetchingAfterFailure)).toBe("tabs");
-    expect(gate(failedRefetch([member]), termsRefetchingAfterFailure)).toBe(
-      "tabs",
-    );
+    expect(gate(failedRefetch([member]), termsRefetchingAfterFailure)).toBe("tabs");
   });
 
   it("keeps failing open while a chapters read that failed (retries spent) refetches", () => {
@@ -387,12 +389,7 @@ describe("the gate's reads, from query state (#2302)", () => {
   it("holds for the first chapters read", () => {
     expect(
       gate(
-        {
-          data: undefined,
-          isError: false,
-          isSuccess: false,
-          errorUpdateCount: 0,
-        },
+        { data: undefined, isError: false, isSuccess: false, errorUpdateCount: 0 },
         termsFirstRead,
       ),
     ).toBe("hold");

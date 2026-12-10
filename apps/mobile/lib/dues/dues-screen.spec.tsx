@@ -470,7 +470,7 @@ describe("Dues after a captured payment", () => {
       last_payment_failure_reason: reason,
     });
 
-    it('ends the hold with "didn\'t go through" when a later list read says it failed', async () => {
+    it("ends the hold with \"didn't go through\" when a later list read says it failed", async () => {
       const tree = mount();
       await tapPay(tree);
       expect(card(tree)).toContain(PENDING_COPY);
@@ -494,10 +494,7 @@ describe("Dues after a captured payment", () => {
       await tapPay(tree);
 
       invoices = [
-        {
-          ...failedFall(DECLINED),
-          last_payment_failed_at: "2020-01-01T00:00:00Z",
-        },
+        { ...failedFall(DECLINED), last_payment_failed_at: "2020-01-01T00:00:00Z" },
       ];
       invoicesReadAt = Date.now() + 1;
       rerender(tree);

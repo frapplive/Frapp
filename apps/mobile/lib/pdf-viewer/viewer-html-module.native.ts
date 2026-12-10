@@ -4,8 +4,6 @@
  */
 export function requireViewerHtml(): string | null {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
-  const page = require("./viewer-html.generated") as {
-    PDF_VIEWER_HTML?: string;
-  };
+  const page = require("./viewer-html.generated") as { PDF_VIEWER_HTML?: string };
   return page.PDF_VIEWER_HTML ?? null;
 }

@@ -104,7 +104,10 @@ export function createLaunchGate({
     const kind = wanted;
     pending = {
       kind,
-      cancel: schedule(() => lift(kind), kind === "ready" ? settleMs : graceMs),
+      cancel: schedule(
+        () => lift(kind),
+        kind === "ready" ? settleMs : graceMs,
+      ),
     };
   }
 
@@ -155,9 +158,7 @@ export const launchGate: LaunchGate = createLaunchGate({
 });
 
 /** Why the gate lifted, or null while the logo still covers the screen. */
-export function useLaunchLifted(
-  gate: LaunchGate = launchGate,
-): LaunchLift | null {
+export function useLaunchLifted(gate: LaunchGate = launchGate): LaunchLift | null {
   return useSyncExternalStore(gate.subscribe, gate.lifted, gate.lifted);
 }
 

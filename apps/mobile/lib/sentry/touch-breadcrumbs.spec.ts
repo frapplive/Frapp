@@ -76,10 +76,7 @@ function labelledControl(): Fiber {
 
 /** A chat row with no label, whose `Text` shows the message body. */
 function unlabelledMessage(): Fiber {
-  const row: Fiber = {
-    elementType: { displayName: "View" },
-    memoizedProps: {},
-  };
+  const row: Fiber = { elementType: { displayName: "View" }, memoizedProps: {} };
   const text = link(row, {
     elementType: { displayName: "Text" },
     memoizedProps: { children: MESSAGE_BODY },

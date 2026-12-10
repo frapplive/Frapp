@@ -27,10 +27,7 @@ describe("readMobileSentryReleaseExtras", () => {
     const { buildMobileSentryOptions } = await import("./options");
     const extras = await extrasWith(true);
     expect(extras.testLab).toBe(true);
-    expect(
-      buildMobileSentryOptions("https://k@o0.ingest.sentry.io/0", extras)
-        .environment,
-    ).toBe("test-lab");
+    expect(buildMobileSentryOptions("https://k@o0.ingest.sentry.io/0", extras).environment).toBe("test-lab");
   });
 
   it("doesn't mark a member's phone as the robot", async () => {
@@ -51,13 +48,9 @@ describe("readMobileSentryReleaseExtras", () => {
     });
     const { buildMobileSentryOptions } = await import("./options");
     const extras = await extrasWith(false);
-    const options = buildMobileSentryOptions(
-      "https://k@o0.ingest.sentry.io/0",
-      extras,
-    );
+    const options = buildMobileSentryOptions("https://k@o0.ingest.sentry.io/0", extras);
     expect(
-      (options.initialScope as { tags?: Record<string, string> } | undefined)
-        ?.tags,
+      (options.initialScope as { tags?: Record<string, string> } | undefined)?.tags,
     ).toEqual({ test_lab_is_robot: "false", android_abis: "x86_64,x86" });
   });
 });

@@ -25,14 +25,7 @@ import { useAskSourceOpener } from "./use-ask-source-opener";
 type Opener = ReturnType<typeof useAskSourceOpener>;
 
 const source = (target: AskSource["target"]): AskSource =>
-  ({
-    id: "s1",
-    kind: "x",
-    title: "t",
-    detail: null,
-    date: null,
-    target,
-  }) as AskSource;
+  ({ id: "s1", kind: "x", title: "t", detail: null, date: null, target }) as AskSource;
 
 function draw(
   leave?: () => void,

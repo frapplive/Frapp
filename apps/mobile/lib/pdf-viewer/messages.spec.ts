@@ -12,9 +12,7 @@ describe("the PDF viewer page's messages (#7300)", () => {
       type: "page",
       page: 12,
     });
-    expect(
-      readViewerMessage('{"type":"error","reason":"InvalidPDFException"}'),
-    ).toEqual({
+    expect(readViewerMessage('{"type":"error","reason":"InvalidPDFException"}')).toEqual({
       type: "error",
       reason: "InvalidPDFException",
     });
@@ -23,9 +21,7 @@ describe("the PDF viewer page's messages (#7300)", () => {
       reason: "unknown",
     });
     expect(readViewerMessage("not json")).toBeNull();
-    expect(
-      readViewerMessage('{"type":"navigate","url":"https://x"}'),
-    ).toBeNull();
+    expect(readViewerMessage('{"type":"navigate","url":"https://x"}')).toBeNull();
     expect(readViewerMessage('{"type":"pages","pages":0}')).toBeNull();
     expect(readViewerMessage('{"type":"page","page":1.5}')).toBeNull();
     expect(readViewerMessage("null")).toBeNull();
@@ -57,9 +53,7 @@ describe("the PDF viewer page's messages (#7300)", () => {
     expect(failed).toEqual({ status: "failed", reason: "download" });
     expect(viewerReducer(failed, { type: "pages", pages: 2 })).toBe(failed);
     const shown = viewerReducer(VIEWER_LOADING, { type: "pages", pages: 2 });
-    expect(
-      viewerReducer(shown, { type: "error", reason: "terminated" }),
-    ).toEqual({
+    expect(viewerReducer(shown, { type: "error", reason: "terminated" })).toEqual({
       status: "failed",
       reason: "terminated",
     });

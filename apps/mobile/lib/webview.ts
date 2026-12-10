@@ -33,8 +33,7 @@ export type {
  */
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",
-  whenUnavailable:
-    "video links open in the browser, and PDFs in the share sheet.",
+  whenUnavailable: "video links open in the browser, and PDFs in the share sheet.",
   load: requireWebView,
 });
 

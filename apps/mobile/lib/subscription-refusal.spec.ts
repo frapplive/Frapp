@@ -21,8 +21,7 @@ function wireError(statusCode: number, message: string) {
   };
 }
 
-const REQUIRED =
-  "Chapter subscription is not active; complete checkout to use this feature.";
+const REQUIRED = "Chapter subscription is not active; complete checkout to use this feature.";
 const CANCELED = "Chapter subscription is canceled; this chapter is read-only.";
 const WRITE_LOCKED =
   "Chapter subscription is past due; write actions are blocked until payment is resolved.";
@@ -87,9 +86,7 @@ describe("subscriptionRefusalOf", () => {
   it("is safe on the shapes a thrown non-API error takes", () => {
     expect(subscriptionRefusalOf(null)).toBeNull();
     expect(subscriptionRefusalOf(undefined)).toBeNull();
-    expect(
-      subscriptionRefusalOf(new Error("Network request failed")),
-    ).toBeNull();
+    expect(subscriptionRefusalOf(new Error("Network request failed"))).toBeNull();
     expect(subscriptionRefusalOf({})).toBeNull();
   });
 });

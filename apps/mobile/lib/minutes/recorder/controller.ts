@@ -272,9 +272,7 @@ export class MeetingRecorderController {
     const died = stored.stage === "recording";
     // An ADTS file states no length, so a recording cut short is measured
     // by its size, and never taken as shorter than what was written down.
-    const seconds = died
-      ? this.measured(stored.seconds, bytes)
-      : stored.seconds;
+    const seconds = died ? this.measured(stored.seconds, bytes) : stored.seconds;
     if (seconds < MIN_MEETING_RECORDING_SECONDS) {
       this.device.remove(uri);
       await this.store.clear(this.identity).catch(ignore);
@@ -308,10 +306,7 @@ export class MeetingRecorderController {
    * Starts recording. `noticeConfirmed` is the officer's tick on the
    * recording notice: without it nothing happens, here as on the server.
    */
-  async start(
-    subject: RecordingSubject,
-    noticeConfirmed: boolean,
-  ): Promise<void> {
+  async start(subject: RecordingSubject, noticeConfirmed: boolean): Promise<void> {
     if (noticeConfirmed !== true || this.state.phase !== "idle") return;
     this.dispatch({ type: "start_requested", subject });
     const refuse = (kind: RecorderProblem, neededBytes?: number) =>
@@ -680,9 +675,7 @@ export class MeetingRecorderController {
     const { meetingId } = this.state.subject;
     if (this.recording) this.device.remove(this.recording.uri);
     if (this.target && this.api) {
-      void this.api
-        .abandon(meetingId, this.target.upload.uploadId)
-        .catch(ignore);
+      void this.api.abandon(meetingId, this.target.upload.uploadId).catch(ignore);
     }
     this.recording = null;
     this.target = null;

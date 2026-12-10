@@ -62,9 +62,9 @@ describe("selectInvoiceRows", () => {
   });
 
   it("drops a row with an unknown status", () => {
-    expect(
-      selectInvoiceRows([invoice({ status: "REFUNDED" })], VIEWER),
-    ).toEqual([]);
+    expect(selectInvoiceRows([invoice({ status: "REFUNDED" })], VIEWER)).toEqual(
+      [],
+    );
   });
 
   it("names an untitled invoice rather than rendering a blank row", () => {
@@ -105,18 +105,15 @@ describe("balance", () => {
     // DRAFT is "not yet sent" (billing.md), so charging for it would be the
     // app inventing a debt; VOID and PAID are settled.
     expect(balanceCents(rows())).toBe(47500);
-    expect(
-      selectOpenInvoices(rows())
-        .map((row) => row.id)
-        .sort(),
-    ).toEqual(["open-1", "open-2"]);
+    expect(selectOpenInvoices(rows()).map((row) => row.id).sort()).toEqual([
+      "open-1",
+      "open-2",
+    ]);
   });
 
   it("keeps PAID and VOID in history and nothing else", () => {
     expect(
-      selectInvoiceHistory(rows())
-        .map((row) => row.id)
-        .sort(),
+      selectInvoiceHistory(rows()).map((row) => row.id).sort(),
     ).toEqual(["paid", "void"]);
   });
 });
@@ -270,11 +267,7 @@ describe("selectNextDueInvoice", () => {
       [
         invoice({ id: "later", due_date: "2026-11-01" }),
         invoice({ id: "sooner", due_date: "2026-09-15" }),
-        invoice({
-          id: "paid-earliest",
-          due_date: "2026-01-01",
-          status: "PAID",
-        }),
+        invoice({ id: "paid-earliest", due_date: "2026-01-01", status: "PAID" }),
       ],
       VIEWER,
     );

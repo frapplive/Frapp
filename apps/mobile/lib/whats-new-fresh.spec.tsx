@@ -27,9 +27,7 @@ describe("startWhatsNewFresh", () => {
   it("remembers the newest entry on a phone with nothing stored", async () => {
     const storage = memory();
     await startWhatsNewFresh(storage);
-    const stored = JSON.parse(
-      storage.data.get(WHATS_NEW_SNAPSHOT_STORAGE_KEY)!,
-    );
+    const stored = JSON.parse(storage.data.get(WHATS_NEW_SNAPSHOT_STORAGE_KEY)!);
     expect(stored.date).toBe(RELEASE_NOTES[0]!.date);
     expect(stored.fresh).toEqual([]);
   });

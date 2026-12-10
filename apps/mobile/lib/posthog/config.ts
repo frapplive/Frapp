@@ -4,10 +4,7 @@ import {
 } from "@repo/observability";
 import { isAnalyticsCaptureOptedOut } from "@repo/observability/identified-posthog";
 import { sanitizeIdentifiedPostHogCapture } from "@repo/observability/next";
-import type {
-  PostHogOptions,
-  PostHogSessionReplayConfig,
-} from "posthog-react-native";
+import type { PostHogOptions, PostHogSessionReplayConfig } from "posthog-react-native";
 
 /**
  * Write-only PostHog project token (`phc_…`). Public by design, like a Sentry

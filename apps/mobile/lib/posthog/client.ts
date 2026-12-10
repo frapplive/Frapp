@@ -88,7 +88,10 @@ export function initMobilePostHog(): void {
     },
     capture(event, properties) {
       if (isAnalyticsCaptureOptedOut()) return;
-      client.capture(event, properties as Parameters<PostHog["capture"]>[1]);
+      client.capture(
+        event,
+        properties as Parameters<PostHog["capture"]>[1],
+      );
     },
     routeView(path) {
       if (isAnalyticsCaptureOptedOut()) return;

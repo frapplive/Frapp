@@ -35,9 +35,7 @@ function readTestLab(): boolean {
   if (Platform.OS !== "android") return false;
   try {
     const native = requireOptionalNativeModule<TestLabModule>("FrappTestLab");
-    return (
-      typeof native?.isTestLab === "function" && native.isTestLab() === true
-    );
+    return typeof native?.isTestLab === "function" && native.isTestLab() === true;
   } catch {
     return false;
   }

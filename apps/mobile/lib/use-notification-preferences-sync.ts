@@ -390,7 +390,8 @@ export function useNotificationPreferencesSync(): NotificationPreferencesSync {
   const serverQuietHoursEnabled = settingsQuery.isSuccess
     ? settingsToQuietHoursEnabled(settingsQuery.data)
     : null;
-  const quietHoursEnabled = serverQuietHoursEnabled ?? cached.quietHoursEnabled;
+  const quietHoursEnabled =
+    serverQuietHoursEnabled ?? cached.quietHoursEnabled;
 
   const categories = useMemo<CategoryState>(() => {
     // Success means the server has spoken for *every* category, including the

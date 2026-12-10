@@ -840,9 +840,9 @@ describe("suggestionEdits", () => {
         full: true,
       }),
     ).toBeUndefined();
-    expect(suggestionEdits(asked as never, form(), { full: true })).toEqual({
-      recurrence_rule: null,
-    });
+    expect(
+      suggestionEdits(asked as never, form(), { full: true }),
+    ).toEqual({ recurrence_rule: null });
     const biweekly = weekly.replace("INTERVAL=1", "INTERVAL=2");
     expect(
       suggestionEdits(asked as never, form({ recurrence_rule: biweekly }), {
