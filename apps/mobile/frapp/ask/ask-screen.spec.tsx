@@ -52,6 +52,8 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
+  useMinutesMeetings: () => ({ byId: new Map() }),
+  minutesOpening: () => ({ kind: "today", meetingId: "" }),
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
     read: async () => null,
@@ -77,6 +79,9 @@ vi.mock("@repo/hooks", () => ({
     return { mode: state.starterMode, starterShown: state.starterShown };
   },
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useActStatus: (options: { enabled: boolean }) => ({
+    data: options.enabled ? ["create_task"] : undefined,
+  }),
   useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
   useChapterAccent: () => null,
   useViewerDisplayName: () => "Jordan",
@@ -214,7 +219,9 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
           <AskScreen />
         </FrappUi>,
         // The thread's view, which follow-newest scrolls.
-        { createNodeMock: () => ({ scrollTo, focus: vi.fn(), clear: vi.fn() }) },
+        {
+          createNodeMock: () => ({ scrollTo, focus: vi.fn(), clear: vi.fn() }),
+        },
       );
     });
     return tree!;
@@ -294,9 +301,9 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     expect(words()).toContain(ASK_COPY.name);
     expect(field().props.accessibilityLabel).toBe(ASK_COPY.placeholder);
     expect(labelled("New event")).not.toHaveLength(0);
-    // The request suggestion waits for the cards (3E7).
+    // The request suggestion is offered with the rest (3E7).
     expect(words()).toContain("When is the next chapter meeting?");
-    expect(words()).not.toContain("Make an event");
+    expect(words()).toContain("Make an event");
     expect(labelled(ASK_COPY.new_conversation)).toHaveLength(0);
     await press("When is the next chapter meeting?");
     expect(state.ask).toHaveBeenCalledWith(
@@ -305,7 +312,20 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
     );
   });
 
-  it("opens on the first-open starter from the phone's own record, without the line about acting", async () => {
+  it("asks with actions, and says Frapp can do things, for a member who may act (3E7)", async () => {
+    state.permissions = [...state.permissions, "ai:act"];
+    state.starterMode = "starter";
+    await draw();
+    expect(state.starterInput?.canAct).toBe(true);
+    await act(async () => field().props.onChangeText("make a task for me"));
+    await press(ASK_COPY.send);
+    expect(state.ask).toHaveBeenCalledWith(
+      "make a task for me",
+      expect.objectContaining({ actions: true }),
+    );
+  });
+
+  it("opens on the first-open starter from the phone's own record, without the line about acting for a member who can't", async () => {
     state.starterMode = "starter";
     await draw();
     expect(words()).toContain(ASK_STARTER.question);
@@ -335,7 +355,9 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
 
   it("holds Send with its reason while a question is answered", async () => {
     state.working = true;
-    state.exchanges = [turn({ phase: "working", answer: null, thoughtMs: undefined })];
+    state.exchanges = [
+      turn({ phase: "working", answer: null, thoughtMs: undefined }),
+    ];
     await draw();
     await act(async () => field().props.onChangeText("and then?"));
     const [send] = labelled(ASK_COPY.send);
@@ -408,7 +430,9 @@ describe("Frapp Intelligence on the phone (3E5)", () => {
   });
 
   it("copies the answer's words without their markdown", async () => {
-    state.exchanges = [turn({ answer: answer({ text: "Formal is **April 11**." }) })];
+    state.exchanges = [
+      turn({ answer: answer({ text: "Formal is **April 11**." }) }),
+    ];
     await draw();
     await press(ASK_COPY.copy_answer);
     expect(state.copied).toEqual(["Formal is April 11."]);

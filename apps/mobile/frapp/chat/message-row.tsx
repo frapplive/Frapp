@@ -20,7 +20,7 @@ import {
   FORWARDED_LABEL,
   FORWARDED_ORIGINAL_DELETED,
 } from "@repo/chat-core/forwarded";
-import { readDrawnCard } from "@repo/chat-core/card-lines";
+import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
 import {
@@ -122,7 +122,8 @@ function useReplyQuote(
  * pushes the thread (#6979); to a screen reader it is read in the row's
  * label and is one of the row's actions.
  *
- * An event, a poll or a task draws its card in place of its words, as on
+ * An event, a poll, a task or posted minutes draws its card in place of its
+ * words, minutes under the note their sender typed (`minutesCardNote`), as on
  * web (`MessageCard`, R6Cards; in Bubbles on the speaker's side, not in a
  * bubble). A card's options and buttons are each their own control, so a
  * row with a card isn't one element to a screen reader: its name, time,
@@ -166,6 +167,10 @@ export const MessageRow = memo(function MessageRow({
       : message.content;
   const quiet = tombstone || message.is_deleted;
   const card = tombstone ? null : readDrawnCard(message);
+  // Minutes draw the sender's note above their card (#7285); with none, the
+  // words are the server's line for older builds, which the card says.
+  const note =
+    card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
   const edited = !quiet && showsEditedMarker(message);
   const chips = useMentionChips(message);
   const parsed = useMemo(
@@ -516,23 +521,21 @@ export const MessageRow = memo(function MessageRow({
         >
           {byline}
           {quoteNode}
-          {cardNode ??
-            (drawn ? (
-              <View
-                testID={own ? "bubble-own" : "bubble-theirs"}
-                style={[
-                  styles.bubble,
-                  own
-                    ? { backgroundColor: accent.primary }
-                    : styles.bubbleTheirs,
-                  tucked(own, startsRun, endsRun),
-                  // A send in flight dims the bubble, not the row (§11).
-                  sending && styles.bubbleSending,
-                ]}
-              >
-                {drawn}
-              </View>
-            ) : null)}
+          {cardNode && !note ? null : drawn ? (
+            <View
+              testID={own ? "bubble-own" : "bubble-theirs"}
+              style={[
+                styles.bubble,
+                own ? { backgroundColor: accent.primary } : styles.bubbleTheirs,
+                tucked(own, startsRun, endsRun),
+                // A send in flight dims the bubble, not the row (§11).
+                sending && styles.bubbleSending,
+              ]}
+            >
+              {drawn}
+            </View>
+          ) : null}
+          {cardNode}
           {extras}
           {filesNode}
           {gifNode}
@@ -552,9 +555,11 @@ export const MessageRow = memo(function MessageRow({
         <View style={styles.words}>
           {byline}
           {quoteNode}
-          {/* Compact's lead rides the words' first line; a card has none. */}
-          {cardNode ? lead : null}
-          {cardNode ?? drawn}
+          {/* Compact's lead rides the words' first line; a card has none,
+              unless minutes carry a note, whose first line it rides. */}
+          {cardNode && !note ? lead : null}
+          {cardNode && !note ? null : drawn}
+          {cardNode}
           {extras}
           {filesNode}
           {gifNode}

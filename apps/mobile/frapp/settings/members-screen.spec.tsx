@@ -1,6 +1,11 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
+import {
+  MEMBERS_OFFICER_PERMISSIONS,
+  classMemberFixture,
+  membersSeedFixture,
+} from "@repo/hooks/members-settings-fixtures";
 
 const state = vi.hoisted(() => ({
   offline: false,
@@ -39,6 +44,8 @@ vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@repo/hooks", async () => {
+  const { membersHookMocks } =
+    await import("@repo/hooks/members-settings-fixtures");
   const members = await vi.importActual<
     typeof import("@repo/hooks/members-settings")
   >("@repo/hooks/members-settings");
@@ -57,12 +64,9 @@ vi.mock("@repo/hooks", async () => {
   const roles = await vi.importActual<
     typeof import("@repo/hooks/invite-role-choices")
   >("@repo/hooks/invite-role-choices");
-  const mutation = (fn: ReturnType<typeof vi.fn>) => ({
-    mutateAsync: fn,
-    isPending: false,
-  });
   return {
     ...editor,
+    ...membersHookMocks(state, vi.fn),
     MEMBERS_PAGE_WORDS: members.MEMBERS_PAGE_WORDS,
     membersPageRows: members.membersPageRows,
     newestPledgeClass: members.newestPledgeClass,
@@ -78,26 +82,9 @@ vi.mock("@repo/hooks", async () => {
       ready: true,
       context: { permissions: state.permissions, platform: "phone" },
     }),
-    useOrgConfig: () => ({
-      data: state.configFailed ? undefined : state.config,
-      isError: state.configFailed,
-      error: { status: 500 },
-      refetch: state.refetchConfig,
-    }),
-    usePatchOrgConfig: () => mutation(state.patch),
-    usePendingConfigKeys: () => new Set(),
     useInvitedList: () => ({
       data: state.invited ? { ...state.invited, recent: [] } : undefined,
     }),
-    useJoinLink: () => ({
-      read: { isError: false, refetch: vi.fn() },
-      links: [],
-      on: state.joinOn,
-      canMake: true,
-      pending: false,
-      turn: state.turn,
-    }),
-    useInviteRoleChoices: () => ({ choices: [], defaultRole: undefined }),
     useDefaultInviteRole: (configuredId: string | null) => ({
       options: [{ id: "r-new", name: "New Member" }],
       selectedId: configuredId,
@@ -105,7 +92,6 @@ vi.mock("@repo/hooks", async () => {
       loading: false,
       failed: false,
     }),
-    useCustomFields: () => ({ data: state.fields }),
     useMemberFieldOrder: () => ({
       read: {
         data: state.fields,
@@ -117,31 +103,6 @@ vi.mock("@repo/hooks", async () => {
       saving: false,
       move: vi.fn(),
     }),
-    useUpdateCustomField: () => mutation(state.updateField),
-    useCreateCustomField: () => mutation(state.createField),
-    useDeleteCustomField: () => mutation(state.deleteField),
-    useClassWords: () => ({
-      classTerm: "Pledge class",
-      orderTerm: "Fraternal order",
-    }),
-    usePledgeClasses: () => ({ data: state.classes }),
-    usePledgeClassOrder: () => ({
-      read: { data: state.classes, isError: false, refetch: vi.fn() },
-      classes: state.classes ?? [],
-      saving: false,
-      move: vi.fn(),
-    }),
-    useMembers: () => ({
-      data: state.members,
-      isError: false,
-      refetch: vi.fn(),
-    }),
-    useAssignPledgeClasses: () => mutation(state.assign),
-    useCreatePledgeClass: () => mutation(state.createClass),
-    useDeletePledgeClass: () => mutation(vi.fn()),
-    useRenamePledgeClass: () => mutation(vi.fn()),
-    useGroups: () => ({ data: [] }),
-    useSetGroupMentionable: () => mutation(vi.fn()),
   };
 });
 
@@ -149,38 +110,9 @@ import { MembersPageScreen } from "@/frapp/settings/members-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-const OFFICER = [
-  "chapter-config:view",
-  "chapter-config:manage",
-  "members:invite",
-  "members:view",
-  "roles:manage",
-];
+const OFFICER = MEMBERS_OFFICER_PERMISSIONS;
 
-const field = (id: string, label: string, sort: number) => ({
-  id,
-  key: label.toLowerCase(),
-  label,
-  type: "text",
-  required: false,
-  sensitive: false,
-  visibility: "chapter",
-  sort,
-  options: null,
-});
-
-const member = (
-  id: string,
-  name: string,
-  pledge_class_id: string | null,
-  order_number: number | null,
-) => ({
-  id,
-  user_id: `u-${id}`,
-  display_name: name,
-  pledge_class_id,
-  order_number,
-});
+const member = classMemberFixture;
 
 /** Members and invites on the phone (3F6, #7448; R15Settings). */
 describe("the phone's Members and invites", () => {
@@ -197,12 +129,8 @@ describe("the phone's Members and invites", () => {
     state.configFailed = false;
     state.joinOn = true;
     state.invited = { waiting: [{ id: "a" }, { id: "b" }, { id: "c" }] };
-    state.fields = [field("f1", "Hometown", 0), field("f2", "Shirt size", 1)];
+    ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
-    state.classes = [
-      { id: "c1", name: "Spring 2026" },
-      { id: "c2", name: "Fall 2026" },
-    ];
     state.members = [
       member("m1", "Alex Rivera", "c2", 41),
       member("m2", "Sam Ortiz", null, null),

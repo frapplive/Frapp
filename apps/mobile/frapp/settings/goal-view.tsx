@@ -1,11 +1,10 @@
 import { StyleSheet, View } from "react-native";
 import {
   POINTS_HOURS_WORDS as WORDS,
-  acceptsDigits,
   goalProblem,
   useGoalSettings,
-  type GoalRoleRow,
 } from "@repo/hooks/points-hours-settings";
+import { goalTypedMax } from "@repo/hooks/module-settings";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import type { GoalMetric } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
@@ -18,7 +17,7 @@ import { Screen } from "../ui/screen";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Footnote } from "./feature-page-screen";
-import { SavedField } from "./saved-field";
+import { SavedNumberRow } from "./saved-field";
 
 const PAGE_TITLE = featurePage("points-and-hours").title;
 
@@ -53,31 +52,52 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
     );
   } else {
     const locked = !goal.access.manages || isOffline;
-    const field = (who: string) => WORDS.goalField(who, goal.unit);
+    const max = goalTypedMax(metric);
     body = (
       <View style={styles.stack}>
         <Footnote>{WORDS.goalLine}</Footnote>
-        <SavedField
-          label={field(WORDS.everyone)}
-          value={goal.everyone}
-          keyboardType="number-pad"
-          accept={acceptsDigits}
-          placeholder={WORDS.noGoal}
-          disabled={locked}
-          check={(next) => goalProblem(metric, next)}
-          onSave={goal.saveEveryone}
-        />
-        {goal.rows.map((row) => (
-          <RoleGoal
-            key={row.roleId}
-            metric={metric}
-            row={row}
-            label={field(row.name)}
-            locked={locked}
-            canRemove={goal.access.manages}
-            goal={goal}
+        <Group>
+          <SavedNumberRow
+            title={WORDS.everyone}
+            value={goal.everyone}
+            unit={goal.unit}
+            max={max}
+            placeholder={WORDS.noGoal}
+            disabled={locked}
+            check={(next) => goalProblem(metric, next)}
+            onSave={goal.saveEveryone}
           />
-        ))}
+          {goal.rows.map((row) => (
+            // A role's own goal: the line over the group says what it does,
+            // once, not under every role (#7573), as web.
+            <SavedNumberRow
+              key={row.roleId}
+              title={row.name}
+              value={row.text}
+              unit={goal.unit}
+              max={max}
+              placeholder={WORDS.noGoal}
+              disabled={locked}
+              check={(next) => goalProblem(metric, next)}
+              onSave={(next) => goal.saveRole(row.roleId, next)}
+              trailing={
+                goal.access.manages && !locked ? (
+                  <IconButton
+                    symbol="close"
+                    size="base"
+                    label={WORDS.removeRole(row.name, goal.label)}
+                    onPress={() =>
+                      void goal.removeRole(row).then((landed) => {
+                        if (landed !== true) toast({ line: landed });
+                      })
+                    }
+                  />
+                ) : null
+              }
+            />
+          ))}
+        </Group>
+        {goal.rows.length > 0 ? <Footnote>{WORDS.roleEmpty}</Footnote> : null}
         {goal.canAdd ? (
           <View style={styles.start}>
             <Picker<string>
@@ -93,11 +113,9 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           </View>
         ) : null}
-        <Footnote>
-          {goal.access.manages
-            ? WORDS.goalFootnote
-            : `${WORDS.goalFootnote} ${WORDS.cantChange}`}
-        </Footnote>
+        {/* The line over the group already says what a goal does (#7573):
+            only someone who can't change it is told so. */}
+        {goal.access.manages ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       </View>
     );
   }
@@ -110,57 +128,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
   );
 }
 
-function RoleGoal({
-  metric,
-  row,
-  label,
-  locked,
-  canRemove,
-  goal,
-}: {
-  metric: GoalMetric;
-  row: GoalRoleRow;
-  label: string;
-  locked: boolean;
-  canRemove: boolean;
-  goal: ReturnType<typeof useGoalSettings>;
-}) {
-  return (
-    <View>
-      <View style={styles.line}>
-        <View style={styles.grow}>
-          <SavedField
-            label={label}
-            value={row.text}
-            keyboardType="number-pad"
-            accept={acceptsDigits}
-            placeholder={WORDS.noGoal}
-            disabled={locked}
-            check={(next) => goalProblem(metric, next)}
-            onSave={(next) => goal.saveRole(row.roleId, next)}
-          />
-        </View>
-        {canRemove && !locked ? (
-          <IconButton
-            symbol="close"
-            size="base"
-            label={WORDS.removeRole(row.name, goal.label)}
-            onPress={() =>
-              void goal.removeRole(row).then((landed) => {
-                if (landed !== true) toast({ line: landed });
-              })
-            }
-          />
-        ) : null}
-      </View>
-      <Footnote>{WORDS.roleHint(row.name)}</Footnote>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   stack: { gap: space[3] },
-  line: { flexDirection: "row", alignItems: "flex-end", gap: space[2] },
-  grow: { flex: 1 },
   start: { alignItems: "flex-start" },
 });

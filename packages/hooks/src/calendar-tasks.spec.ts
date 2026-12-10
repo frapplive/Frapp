@@ -5,6 +5,7 @@ import {
   calendarTaskAccessibleLabel,
   calendarTasksByDay,
   DEFAULT_HIDDEN_CALENDAR_KINDS,
+  openTasksByMeeting,
   parseHiddenCalendarKinds,
   selectCalendarTasks,
   serializeHiddenCalendarKinds,
@@ -327,5 +328,29 @@ describe("tasks due at a time (#5116)", () => {
 describe("the Calendar's default and layers (#5948)", () => {
   it("hides Tasks for a member who never touched the key", () => {
     expect([...DEFAULT_HIDDEN_CALENDAR_KINDS]).toEqual(["tasks"]);
+  });
+});
+
+describe("openTasksByMeeting (3B12, #7290)", () => {
+  it("counts the viewer's open tasks by the minutes they came from, dated or not", () => {
+    const counts = openTasksByMeeting(
+      [
+        task({ meeting_id: "m1" }),
+        task({ meeting_id: "m1", status: "IN_PROGRESS", due_date: null }),
+        task({ meeting_id: "m1", status: "OVERDUE" }),
+        task({ meeting_id: "m2" }),
+        // Done, someone else's, from no minutes: not counted.
+        task({ meeting_id: "m1", status: "COMPLETED" }),
+        task({ meeting_id: "m1", assignee_id: "someone" }),
+        task({ meeting_id: null }),
+      ],
+      ME,
+    );
+    expect(Object.fromEntries(counts)).toEqual({ m1: 3, m2: 1 });
+  });
+
+  it("counts nothing without a viewer or a list", () => {
+    expect(openTasksByMeeting([task({ meeting_id: "m1" })], null).size).toBe(0);
+    expect(openTasksByMeeting(undefined, ME).size).toBe(0);
   });
 });

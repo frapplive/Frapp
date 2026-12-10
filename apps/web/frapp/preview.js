@@ -151,6 +151,24 @@ export const PREFERENCES_RETURNS = Object.freeze({
 });
 
 /**
+ * Today's minutes addresses (3B12, #7290): `/meetings/<id>`, a note-taker's
+ * `/notes` and the `/transcript`, which links, notifications and Copy link
+ * still name. With the switch on, each is served from the new tree's
+ * `/x/meetings/[id]` page, which reads the minutes and replaces itself with
+ * where the new look opens them (`frapp/events/meeting-address.tsx`):
+ * their meeting's page in Calendar, the transcript on it, or a draft in the
+ * editor. Minutes it can't place go back to today's page marked for it
+ * (`CURRENT_APP_PARAM`), which no rewrite takes. Not a `NEW_FRAPP_ROUTES`
+ * entry: `/meetings` itself is no page in either app, and nothing below a
+ * meeting's three addresses is served.
+ */
+export const MEETING_ADDRESSES = Object.freeze([
+  "/meetings/:id",
+  "/meetings/:id/notes",
+  "/meetings/:id/transcript",
+]);
+
+/**
  * The parameters a new page has learned to open, so they no longer keep its
  * address on today's page. The Messages pilot (#6450) opens a conversation
  * named by `channel` on `/chat` and `/messages`, since its second step the
@@ -463,6 +481,12 @@ export function newFrappRewrites() {
       has: [...ON, { type: "query", key: "section", value: section }],
       ...missingParams(),
       destination: `${NEW_FRAPP_PREFIX}${page}`,
+    })),
+    ...MEETING_ADDRESSES.map((source) => ({
+      source,
+      has: ON,
+      ...missingParams(),
+      destination: `${NEW_FRAPP_PREFIX}${source}`,
     })),
   ];
 }

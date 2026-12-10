@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Pencil } from "lucide-react";
+import { Pencil, Send } from "lucide-react";
 import {
   useEventMinutes,
   useMinutesPeople,
@@ -17,6 +17,7 @@ import {
 import {
   EVENT_PAGE_COPY,
   eventWebHref,
+  MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
@@ -43,10 +44,14 @@ import {
   useMinutesFailureToast,
   useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
-import { SuggestionTaskPane, type SuggestionFormSeed } from "../tasks/task-form";
+import {
+  SuggestionTaskPane,
+  type SuggestionFormSeed,
+} from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
+import { SendMinutesPicker } from "./send-minutes-picker";
 import { EventPeople } from "./event-people";
 
 /** The one-shot mark a link uses to open Ask to be excused (`?excuse=1`). */
@@ -80,7 +85,10 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * (`event-agenda.tsx`, #7283), and "Edit minutes" to the ⋯ for whoever may
  * edit them (R15: the event's Edit stays the event's), which opens the
  * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
- * event's form (`&edit=1`, 3A9, #7008).
+ * event's form (`&edit=1`, 3A9, #7008). Every reader of posted minutes
+ * also gets "Send to a channel" in the ⋯ (#7285): it asks where with
+ * Forward's picker, and the conversation picked opens with the minutes'
+ * card waiting above its composer (`send-minutes-picker.tsx`).
  *
  * The reader's own draft (3B7, #7289; R7Draft) takes the header: Edit opens
  * the one-page editor and Post minutes is the one main button, posting with
@@ -103,6 +111,7 @@ export function EventPage({ eventId }: { eventId: string }) {
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [asking, setAsking] = useState(false);
   const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
+  const [sending, setSending] = useState(false);
   const draft = minutes.status === "draft" ? minutes : null;
   useMinutesFailureToast(draft?.editor.failure ?? null);
   // A draft saves itself as typing rests; leaving the tab within that pause
@@ -189,13 +198,22 @@ export function EventPage({ eventId }: { eventId: string }) {
         more={
           page.status !== "ready"
             ? undefined
-            : minutes.status === "posted" && minutes.canEdit
+            : minutes.status === "posted"
               ? [
                   {
-                    label: MINUTES_PAGE_COPY.editMinutes,
-                    icon: <Pencil />,
-                    onSelect: () => openMinutesEditor(minutes.meeting.id),
+                    label: MINUTES_CARD_WORDS.sendToChannel,
+                    icon: <Send />,
+                    onSelect: () => setSending(true),
                   },
+                  ...(minutes.canEdit
+                    ? [
+                        {
+                          label: MINUTES_PAGE_COPY.editMinutes,
+                          icon: <Pencil />,
+                          onSelect: () => openMinutesEditor(minutes.meeting.id),
+                        },
+                      ]
+                    : []),
                 ]
               : draft && editEvent
                 ? [
@@ -220,6 +238,12 @@ export function EventPage({ eventId }: { eventId: string }) {
           onChangeSuggestion={setChanging}
         />
       </PaneBody>
+      {sending && minutes.status === "posted" ? (
+        <SendMinutesPicker
+          meeting={minutes.meeting}
+          onClose={() => setSending(false)}
+        />
+      ) : null}
       {page.status === "ready" ? (
         <AskExcuseDialog
           eventId={eventId}

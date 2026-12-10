@@ -7,13 +7,13 @@ import {
   type RushStage,
 } from "@repo/hooks";
 import {
-  rushBidMenuEntry,
+  rushBidMenus,
   rushProspectStrip,
   useRushAcceptanceForm,
   useRushBidStrip,
   useRushRescindReason,
-  type RushBidRow,
   type RushBidRowKind,
+  type RushProspectBid,
   type RushProspectBidInput,
 } from "@repo/hooks/rush-bid-strip";
 import { CONTROL_WORDS, RUSH_BID_RESCIND_REASON_MAX } from "@repo/validation";
@@ -37,11 +37,6 @@ const ICONS = {
   close: "done",
   reopen: "restart",
 } as const satisfies Record<RushBidRowKind, string>;
-
-const entry = (row: RushBidRow): MenuEntry => rushBidMenuEntry(row, ICONS);
-
-const entryOrSeparator = (row: RushBidRow | "separator"): MenuEntry =>
-  row === "separator" ? row : entry(row);
 
 /**
  * The strip under a prospect's name (R15Recruit), web's `bid-strip.tsx` on
@@ -81,19 +76,13 @@ export function ProspectStrip({
  * are `@repo/hooks/rush-bid-strip`'s `useRushBidStrip`, shared with web;
  * Record an answer opens a sheet here.
  */
-export function useProspectBid(input: RushProspectBidInput): {
-  /** The screen's main button, when the bid or Reopen takes it. */
-  action: ReactNode | null;
-  /** Rows for the header's "...", in the order they go. */
-  entries: MenuEntry[];
-  /** The rescind row, red and last of the "...". */
-  danger: MenuEntry[];
-  /** The answer sheet and the questions. */
-  dialogs: ReactNode;
-} {
+export function useProspectBid(
+  input: RushProspectBidInput,
+): RushProspectBid<ReactNode, MenuEntry> {
   const { candidate, hold } = input;
   const bid = useRushBidStrip({ ...input, onToast: say, onError: failed });
   const { asking, setAsking, name } = bid;
+  const menus = rushBidMenus(bid, ICONS);
 
   let action: ReactNode | null = null;
   if (bid.button === "confirm") {
@@ -149,7 +138,7 @@ export function useProspectBid(input: RushProspectBidInput): {
         onClose={() => setAsking((now) => (now === "answer" ? null : now))}
         title={STRIP.recordAnswer}
         label={`${STRIP.recordAnswer}: ${name}`}
-        entries={bid.answerMenu.map(entryOrSeparator)}
+        entries={menus.answerMenu}
       />
       <RecordAcceptanceDialog
         // Each opening starts empty.
@@ -190,12 +179,7 @@ export function useProspectBid(input: RushProspectBidInput): {
     </>
   );
 
-  return {
-    action,
-    entries: bid.entries.map(entry),
-    danger: bid.danger.map(entry),
-    dialogs,
-  };
+  return { action, entries: menus.entries, danger: menus.danger, dialogs };
 }
 
 /**

@@ -14,6 +14,7 @@ import { DateField, TimeField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { FilterButton } from "../ui/filter-button";
 import { Glass, type GlassMode } from "../ui/glass";
 import { GlassTabBar, type Tab, useFloatingBarRoom } from "../ui/glass-tab-bar";
@@ -703,6 +704,7 @@ export function Forms({ say }: { say: Say }) {
     "Formal moves to Saturday, February 20.\nKitchen crews go from two people to three in the spring.",
   );
   const [query, setQuery] = useState("");
+  const [days, setDays] = useState("7");
   const [left, setLeft] = useState(false);
   const [sort, setSort] = useState<string | null>("class");
   const [role, setRole] = useState<string | null>(null);
@@ -790,6 +792,26 @@ export function Forms({ say }: { say: Say }) {
         <Note>
           Return starts a bullet; Backspace at the start of a line joins it up
         </Note>
+      </Section>
+
+      <Section title="Number">
+        <Group>
+          <Row
+            size="base"
+            wrap
+            title="Needs follow-up after"
+            meta="Days without a logged contact"
+            trailing={
+              <NumberField
+                label="Needs follow-up after"
+                unit="days"
+                max={60}
+                value={days}
+                onChange={setDays}
+              />
+            }
+          />
+        </Group>
       </Section>
 
       <Section title="Search">

@@ -207,7 +207,7 @@ describe("the phone's Chapter › Recruitment", () => {
     await draw(<RecruitmentScreen />);
     const said = screenText(tree!);
     expect(said).toContain("Rules");
-    expect(said).toContain("Needs follow-up after (days)");
+    expect(said).toContain("Needs follow-up after");
     expect(said).toContain("Open");
     expect(said).toContain("7 stages");
     expect(said).toContain("1 tag");

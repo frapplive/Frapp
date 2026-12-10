@@ -106,6 +106,9 @@ export const CHAT_MESSAGE_KINDS = [
   "role_picker",
   // Find a time (#6335): proposed times members answer Yes, If needed or No.
   "find_time",
+  // Posted minutes sent to a channel (#7285): a link with the meeting's
+  // name and day, never the minutes' words. Written only by the server.
+  "minutes",
 ] as const;
 
 export const SendChatMessageSchema = z.object({

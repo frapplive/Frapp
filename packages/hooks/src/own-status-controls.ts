@@ -1,0 +1,98 @@
+import {
+  ownStatusLine,
+  type MemberStatus,
+  type OwnStatus,
+} from "./member-status";
+import { OWN_PROFILE_WORDS } from "./own-profile";
+import { awayWordFor } from "./presence-status";
+import type { useUpdateUserSettings, useUserSettings } from "./use-notifications";
+import type { useOwnStatusAt } from "./use-own-status-at";
+
+/** The statuses a member sets, in the order both apps list them. */
+export const OWN_STATUSES: readonly MemberStatus[] = [
+  "online",
+  "idle",
+  "dnd",
+  "invisible",
+];
+
+/**
+ * Your status, read and written the same way on web (the account menu,
+ * R10MenuB, and your Profile, R9bStatus, #7437) and on the phone (Profile's
+ * sheet, R9bPhones), so they can't drift on what a pick writes or what a
+ * failure says. Each app reads `own` (`useOwnStatusAt`) and `update`
+ * (`useUpdateUserSettings`) and shows the failure in its own toast.
+ *
+ * `line` is what shows under your name: your own words if you wrote some,
+ * else the status in a word. Away, the word comes first, so your line never
+ * hides it (#6680).
+ */
+export function ownStatusControls({
+  own,
+  update,
+  say,
+  lineFailure,
+}: {
+  own: OwnStatus | null;
+  update: ReturnType<typeof useUpdateUserSettings>;
+  /** Shows a line in the app's toast. */
+  say: (line: string) => void;
+  /**
+   * Who says a failed `setLine`: `"here"` says it and still rejects (the
+   * phone's sheet stays open on what was typed); `"caller"` only rejects.
+   */
+  lineFailure: "here" | "caller";
+}) {
+  const status = own?.status ?? null;
+  const away = awayWordFor(status);
+  const failed = () => say(OWN_PROFILE_WORDS.statusFailed);
+  return {
+    own,
+    status,
+    away,
+    line: ownStatusLine(own, away),
+    pending: update.isPending,
+    /** A status until you change it. */
+    setStatus: (next: MemberStatus) =>
+      update.mutate(
+        { status: next, status_expires_at: null },
+        { onError: failed },
+      ),
+    /** Your own line, until `endsAt` (ISO) or until you clear it; `null` clears. */
+    setLine: (text: string | null, endsAt: string | null) => {
+      const saving = update.mutateAsync(
+        text === null
+          ? { custom_status: null, custom_status_expires_at: null }
+          : { custom_status: text, custom_status_expires_at: endsAt },
+      );
+      return lineFailure === "caller"
+        ? saving
+        : saving.catch((error: unknown) => {
+            failed();
+            throw error;
+          });
+    },
+  };
+}
+
+/**
+ * `ownStatusControls` over the app's own reads: each app passes the reads
+ * it imports from `@repo/hooks`, so a spec's mock of them holds.
+ */
+export function useOwnStatusControls(
+  reads: {
+    useUserSettings: typeof useUserSettings;
+    useOwnStatusAt: typeof useOwnStatusAt;
+    useUpdateUserSettings: typeof useUpdateUserSettings;
+  },
+  say: (line: string) => void,
+  lineFailure: "here" | "caller",
+) {
+  const settings = reads.useUserSettings();
+  return ownStatusControls({
+    own: reads.useOwnStatusAt(settings.data ?? null),
+    update: reads.useUpdateUserSettings(),
+    say,
+    lineFailure,
+  });
+}

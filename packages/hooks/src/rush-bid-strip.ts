@@ -137,6 +137,41 @@ export function rushBidMenuEntry<Icon>(
   };
 }
 
+/**
+ * The bid's three menus (`useRushBidStrip`'s rows) as each app's menu
+ * entries, with its own icons: Record an answer's menu, separator kept, the
+ * header's "..." rows, and its red Rescind.
+ */
+export function rushBidMenus<Icon>(
+  bid: {
+    answerMenu: readonly (RushBidRow | "separator")[];
+    entries: readonly RushBidRow[];
+    danger: readonly RushBidRow[];
+  },
+  icons: Record<RushBidRowKind, Icon>,
+) {
+  const entry = (row: RushBidRow) => rushBidMenuEntry(row, icons);
+  return {
+    answerMenu: bid.answerMenu.map((row) =>
+      row === "separator" ? row : entry(row),
+    ),
+    entries: bid.entries.map(entry),
+    danger: bid.danger.map(entry),
+  };
+}
+
+/** What each app's `useProspectBid` hands the prospect's header. */
+export type RushProspectBid<Node, Entry> = {
+  /** The main button, when the bid or Reopen takes it. */
+  action: Node | null;
+  /** Rows for the header's "...", in the order they go. */
+  entries: Entry[];
+  /** The rescind row, red and last of the "...". */
+  danger: Entry[];
+  /** The questions (and, on the phone, the answer sheet) they open. */
+  dialogs: Node;
+};
+
 /** What a prospect's bid is drawn from, on either app. */
 export interface RushProspectBidInput {
   candidate: RushPipelineCandidate;

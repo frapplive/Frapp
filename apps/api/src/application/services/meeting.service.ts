@@ -28,6 +28,7 @@ import {
   type MeetingTabledItem,
   type MeetingSectionKey,
   type MeetingType,
+  type MinutesCardPayload,
   readEventAgenda,
   withAgendaTabled,
 } from '@repo/validation';
@@ -790,6 +791,38 @@ export class MeetingService {
     // learn that an Exec meeting has minutes.
     if (event === false) throw new NotFoundException('Minutes not found');
     return this.view(chapterId, meeting, event, viewerId, access);
+  }
+
+  /**
+   * The card posted minutes make in a channel (#7285): the meeting's name,
+   * day and type, and where it opens, for `ChatService.sendMinutesCard`.
+   * Only posted minutes the sender may read: a draft, a missing id and
+   * minutes the sender's event leaves out are all the same 404 as `get`'s,
+   * so a send can't learn that an Exec meeting has minutes.
+   */
+  async channelCardFor(
+    chapterId: string,
+    id: string,
+    senderId: string,
+  ): Promise<Omit<MinutesCardPayload, 'content_is_label'>> {
+    const meeting = await this.meetingRepo.findById(chapterId, id);
+    if (!meeting || meeting.status !== 'posted') {
+      throw new NotFoundException('Minutes not found');
+    }
+    const access = await this.access(chapterId, senderId);
+    if (
+      (await this.readableEvent(chapterId, meeting, senderId, access)) === false
+    ) {
+      throw new NotFoundException('Minutes not found');
+    }
+    return {
+      meeting_id: meeting.id,
+      event_id: meeting.event_id,
+      title: meeting.event_name,
+      starts_at: meeting.event_start_time,
+      meeting_type: meeting.meeting_type,
+      other_label: meeting.other_label,
+    };
   }
 
   /** Whether the event has minutes at all, a draft or posted, whoever's. */

@@ -12,15 +12,15 @@ import {
   REPORTS_PAGE_WORDS as WORDS,
   flattenReportRow,
   useReportRun,
-  type ReportDates,
-  type ReportPointsWindow,
   type ReportRun,
 } from "@repo/hooks/reports-settings";
 import {
-  POINTS_PERIODS,
-  reportPreviewHeading,
-  type ReportKindKey,
-} from "@repo/validation";
+  reportFilterRows,
+  reportGenerateUnmet,
+  reportPdfDisabled,
+  reportPreviewState,
+} from "@repo/hooks/reports-report-model";
+import { reportPreviewHeading, type ReportKindKey } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
@@ -36,9 +36,6 @@ import {
   exportReportRows,
   type ReportExportFormat,
 } from "./reports-export";
-
-/** The picker's "everyone" value; the run sends nothing for it. */
-const ALL = "__all__";
 
 function tell(line: string) {
   toast({ line });
@@ -80,7 +77,7 @@ export function ReportView({
       <div>
         <Button
           variant="main"
-          unmet={report.busy ? null : (hold ?? report.datesUnmet)}
+          unmet={reportGenerateUnmet(report, hold)}
           pending={report.generating}
           onClick={() => void report.run()}
         >
@@ -93,162 +90,28 @@ export function ReportView({
 }
 
 function Filters({ report }: { report: ReportRun }) {
-  const { kind, filters } = report;
-  const rows = [];
-  if (kind === "attendance") {
-    rows.push(
-      <ListRow
-        key="event"
-        label={WORDS.event}
-        allLabel={WORDS.allEvents}
-        noun="events"
-        value={filters.eventId}
-        onChange={filters.setEventId}
-        list={report.events}
-      />,
-    );
-  }
-  if (kind === "points" || kind === "service") {
-    rows.push(
-      <ListRow
-        key="member"
-        label={WORDS.member}
-        allLabel={WORDS.allMembers}
-        noun="members"
-        value={filters.memberId}
-        onChange={filters.setMemberId}
-        list={report.members}
-      />,
-    );
-  }
-  if (kind === "points") {
-    rows.push(
-      <Row
-        key="window"
-        size="compact"
-        title={WORDS.timeWindow}
-        trailing={
-          <Picker<ReportPointsWindow>
-            size="chip"
-            align="end"
-            label={WORDS.timeWindow}
-            value={filters.pointsWindow}
-            options={POINTS_PERIODS}
-            onChange={filters.setPointsWindow}
-          />
-        }
-      />,
-    );
-  }
-  if (report.usesDates) {
-    rows.push(
-      <Row
-        key="dates"
-        size="compact"
-        title={WORDS.dates}
-        meta={report.customNeedsDate ? WORDS.customNeedsDate : undefined}
-        trailing={
-          <Picker<ReportDates>
-            size="chip"
-            align="end"
-            label={WORDS.dates}
-            value={filters.dates}
-            options={[
-              ...(report.semesterUnavailable
-                ? []
-                : [{ value: "semester" as const, label: WORDS.thisSemester }]),
-              { value: "all", label: WORDS.allTime },
-              { value: "custom", label: WORDS.custom },
-            ]}
-            onChange={filters.setDates}
-          />
-        }
-      />,
-    );
-    if (filters.dates === "custom") {
-      rows.push(
-        <Row
-          key="from"
-          size="compact"
-          title={WORDS.from}
-          className="fr:pl-10"
-          trailing={
-            <DateField
-              size="chip"
-              label={WORDS.from}
-              value={filters.startDate || null}
-              max={filters.endDate || undefined}
-              onChange={filters.setStartDate}
-            />
-          }
-        />,
-        <Row
-          key="to"
-          size="compact"
-          title={WORDS.to}
-          className="fr:pl-10"
-          trailing={
-            <DateField
-              size="chip"
-              label={WORDS.to}
-              value={filters.endDate || null}
-              min={filters.startDate || undefined}
-              onChange={filters.setEndDate}
-            />
-          }
-        />,
-      );
-    }
-  }
-  if (rows.length === 0) return null;
-  return <Group>{rows}</Group>;
-}
-
-/** A named list's picker: All first, then the names; never a typed id. */
-function ListRow({
-  label,
-  allLabel,
-  noun,
-  value,
-  onChange,
-  list,
-}: {
-  label: string;
-  allLabel: string;
-  noun: string;
-  value: string;
-  onChange: (value: string) => void;
-  list: ReportRun["events"];
-}) {
-  const meta = list.isError
-    ? WORDS.listFailed(noun)
-    : !list.isPending && list.options.length === 0
-      ? WORDS.listEmpty(noun)
-      : undefined;
-  return (
+  const rows = reportFilterRows(report).map((row) => (
     <Row
+      key={row.key}
       size="compact"
-      title={label}
-      meta={meta}
+      title={row.title}
+      meta={row.meta}
+      className={row.indented ? "fr:pl-10" : undefined}
       trailing={
-        list.isError ? (
-          <Button size="small" onClick={list.retry}>
+        row.kind === "retry" ? (
+          <Button size="small" onClick={row.retry}>
             {WORDS.retry}
           </Button>
+        ) : row.kind === "date" ? (
+          <DateField size="chip" {...row.field} />
         ) : (
-          <Picker<string>
-            size="chip"
-            align="end"
-            label={label}
-            value={value === "" ? ALL : value}
-            disabled={list.isPending}
-            options={[{ value: ALL, label: allLabel }, ...list.options]}
-            onChange={(next) => onChange(next === ALL ? "" : next)}
-          />
+          <Picker<string> size="chip" align="end" {...row.picker} />
         )
       }
     />
-  );
+  ));
+  if (rows.length === 0) return null;
+  return <Group>{rows}</Group>;
 }
 
 /** The preview: its heading with Export, the cut it carries, its rows. */
@@ -300,16 +163,15 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
       label: WORDS.pdf,
       icon: <FileDown />,
       onSelect: pdf,
-      disabled: hold !== null || report.busy || report.datesUnmet !== null,
+      disabled: reportPdfDisabled(report, hold),
     },
   ];
 
+  const state = reportPreviewState(report, hold);
   let body;
-  if (report.generating || report.pdfPending) {
+  if (state.kind === "loading") {
     body = (
-      <Skeleton
-        label={report.pdfPending ? WORDS.preparingPdf : WORDS.generating}
-      >
+      <Skeleton label={state.label}>
         <Group>
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" />
@@ -317,20 +179,18 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
         </Group>
       </Skeleton>
     );
-  } else if (report.previewError) {
+  } else if (state.kind === "failed") {
     body = (
       <ErrorCard
-        title={WORDS.failed(kind)}
-        body={report.previewError}
-        onRetry={hold ? undefined : () => void report.run()}
+        title={state.title}
+        body={state.body}
+        onRetry={state.retry ? () => void report.run() : undefined}
       />
     );
-  } else if (preview === null) {
-    body = <EmptyLine>{WORDS.idle}</EmptyLine>;
-  } else if (preview.length === 0) {
-    body = <EmptyLine>{WORDS.none}</EmptyLine>;
+  } else if (state.kind === "empty") {
+    body = <EmptyLine>{state.line}</EmptyLine>;
   } else {
-    body = <PreviewTable rows={preview} columns={report.columns} />;
+    body = <PreviewTable rows={state.rows} columns={report.columns} />;
   }
 
   return (

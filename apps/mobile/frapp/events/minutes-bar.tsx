@@ -4,7 +4,7 @@ import { MINUTES_BAR_WORDS, useMinutesBar } from "@repo/hooks/meeting-capture";
 import type { EventPage } from "@repo/hooks/event-page";
 import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { recordingPath } from "../shell/places";
+import { minutesPath, recordingPath } from "../shell/places";
 import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { toast } from "../ui/toast";
@@ -18,9 +18,9 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * (`@repo/hooks/meeting-capture`) says when it shows and what it says.
  *
  * Both start the minutes on this meeting, or open the draft already on it
- * that this officer may write in. Write opens today's minutes screen by its
- * path until the new editor (3B6, #7288) is built; Record opens the new
- * recording screen and asks the recording notice at once.
+ * that this officer may write in. Write opens them in the one-page editor
+ * (3B6, #7288; 3B12, #7290); Record opens the new recording screen and asks
+ * the recording notice at once.
  */
 export function useMinutesBarElement(page: Ready | null) {
   const router = useRouter();
@@ -56,7 +56,7 @@ export function useMinutesBarElement(page: Ready | null) {
     if (how === "record") {
       router.push(recordingPath(id, page!.event.id, { record: true }));
     } else {
-      router.push({ pathname: "/minutes-details", params: { id } });
+      router.push(minutesPath(id));
     }
   }
 

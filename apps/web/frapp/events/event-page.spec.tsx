@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { takeStagedMinutes } from "@repo/chat-core/staged-minutes";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
 import { EventPage } from "./event-page";
 
@@ -21,6 +22,8 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   push: vi.fn(),
   pushAddress: vi.fn(),
+  minutes: { status: "none" } as unknown,
+  go: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -36,10 +39,45 @@ vi.mock("@/lib/address/address", () => ({
 vi.mock("@repo/hooks/minutes-not-yet", () => ({
   useMinutesNotYet: () => ({ status: "hidden" }),
 }));
-// Minutes are `event-minutes.spec.tsx`'s; these events have none.
+// Minutes are `event-minutes.spec.tsx`'s; these events have none, except
+// where Send to a channel (#7285) is checked, whose tabs are drawn by none.
 vi.mock("@repo/hooks/event-minutes", () => ({
-  useEventMinutes: () => ({ status: "none" }),
+  useEventMinutes: () => state.minutes,
   useMinutesPeople: () => null,
+}));
+vi.mock("./event-minutes", () => ({ EventMinutes: () => null }));
+vi.mock("../minutes/minutes-editor", () => ({
+  MinutesStaleBanner: () => null,
+  useMinutesFailureToast: () => undefined,
+  useMinutesLeaveWarning: () => undefined,
+}));
+vi.mock("../shell/open-channel", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../shell/open-channel")>()),
+  useGoToConversation: () => state.go,
+}));
+vi.mock("../chat/forward-picker", () => ({
+  // A stand-in that names what it asks and picks where it is told to: what
+  // the picker lists is its own spec's.
+  ForwardPicker: ({
+    open,
+    title,
+    onPick,
+  }: {
+    open: boolean;
+    title: string;
+    onPick: (to: { id: string; label: string; direct: boolean }) => void;
+  }) =>
+    open ? (
+      <div role="dialog" aria-label={title}>
+        <button
+          onClick={() =>
+            onPick({ id: "c2", label: "#brothers", direct: false })
+          }
+        >
+          to brothers
+        </button>
+      </div>
+    ) : null,
 }));
 // The agenda is `event-agenda.spec.tsx`'s; these events draw none.
 vi.mock("@repo/hooks/event-agenda", async (importOriginal) => ({
@@ -56,6 +94,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSendEventExcuse: () => ({ mutateAsync: state.send, isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: state.edit, isPending: false }),
   useWithdrawEventExcuse: () => ({ mutate: state.withdraw, isPending: false }),
+  useViewerUserId: () => "u1",
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -106,6 +145,9 @@ function ready(overrides: Partial<Ready> = {}): Ready {
 
 beforeEach(() => {
   state.params = new URLSearchParams();
+  state.minutes = { status: "none" };
+  state.go.mockReset();
+  takeStagedMinutes("none");
   for (const fn of [
     state.decide,
     state.send,
@@ -330,5 +372,77 @@ describe("the event page", () => {
     state.page = { status: "gone" };
     render(<EventPage eventId="e1" />);
     expect(screen.getByText(/This event isn't available/)).toBeTruthy();
+  });
+});
+
+describe("Send to a channel on posted minutes (#7285)", () => {
+  const MEETING = {
+    id: "meeting-1",
+    event_name: "Chapter",
+    event_start_time: new Date(2026, 10, 29, 18, 48).toISOString(),
+    meeting_type: "chapter",
+    other_label: null,
+  };
+  const posted = (canEdit: boolean) => ({
+    status: "posted",
+    meeting: MEETING,
+    tabs: [],
+    postedLine: "Minutes posted by Elias Brandt at 10:05 PM",
+    canEdit,
+  });
+
+  it("is offered to a reader who can't edit them, and asks where before anything is sent", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted(false);
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(screen.queryByRole("menuitem", { name: /Edit minutes/ })).toBeNull();
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+    );
+    const picker = screen.getByRole("dialog", { name: "Send minutes to" });
+    await userEvent.click(
+      within(picker).getByRole("button", { name: "to brothers" }),
+    );
+    expect(state.go).toHaveBeenCalledWith("/chat?channel=c2");
+    expect(takeStagedMinutes("c2")).toEqual({
+      meetingId: "meeting-1",
+      name: "Chapter",
+      text: "Sunday, November 29 · Chapter meeting",
+    });
+  });
+
+  it("sits beside Edit minutes for whoever may edit them", async () => {
+    state.page = ready({ phase: "past" });
+    state.minutes = posted(true);
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(
+      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+    ).toBeTruthy();
+    expect(screen.getByRole("menuitem", { name: /Edit minutes/ })).toBeTruthy();
+  });
+
+  it("isn't offered on a draft", async () => {
+    state.page = ready({ phase: "past", canEdit: true });
+    state.minutes = {
+      status: "draft",
+      meeting: MEETING,
+      tabs: [],
+      savedLine: "Saved at 9:41 PM",
+      editor: {
+        failure: null,
+        dirty: false,
+        posting: false,
+        save: vi.fn(),
+        post: vi.fn(),
+      },
+    };
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(screen.getByRole("menuitem", { name: /Edit event/ })).toBeTruthy();
+    expect(
+      screen.queryByRole("menuitem", { name: /Send to a channel/ }),
+    ).toBeNull();
   });
 });

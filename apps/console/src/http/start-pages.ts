@@ -18,7 +18,7 @@ import { agentRow } from "./issue-agents.js";
 import { agoInline, emptyRow, escapeHtml, icon, post, startLead, status, type Symbol } from "./pages.js";
 
 /** Each kind of start in a word: on a start's row, here and on Starting agents (accounts-data.ts). */
-export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume" };
+export const START_KIND_WORD: Record<StartRow["kind"], string> = { test: "Test", plan: "Plan", build: "Build", answer: "Answer", chore: "Fix", investigate: "Investigate", resume: "Resume", job: "Job" };
 
 /**
  * A start's mark follows the work, not the call (#6875 item 11): Anthropic

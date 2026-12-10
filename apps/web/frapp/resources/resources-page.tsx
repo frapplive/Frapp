@@ -9,7 +9,6 @@ import {
   backworkViewer,
   isMinutesPlace,
   isResourcesDayOne,
-  minutesFilterRow,
   placeFromAddress,
   resourcesViews,
   useMinutesList,
@@ -18,6 +17,12 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
+import {
+  mayUploadDocuments,
+  minutesFilterRows,
+  resourcesViewOptions,
+  type ResourcesView,
+} from "@repo/hooks/resources-page-model";
 import {
   MINUTES_TYPE_PARAM_VALUE,
   ONE_SHOT_ADDRESS_PARAMS,
@@ -52,13 +57,6 @@ import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
-
-type ResourcesView = "documents" | "backwork";
-
-const VIEW_LABELS: Record<ResourcesView, string> = {
-  documents: RESOURCES_WORDS.documents,
-  backwork: RESOURCES_WORDS.backwork,
-};
 
 /**
  * Resources in the new look (3C2 to 3C5, #7294 to #7297; boards R4Docs,
@@ -148,17 +146,9 @@ export function ResourcesPage() {
     query,
     now,
   });
-  const minutesFilters = minutesList
-    ? [
-        minutesFilterRow({
-          counts: minutesList.counts,
-          value: minutesFilter,
-          onChange: setMinutesFilter,
-        }),
-      ]
-    : [];
+  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
 
-  const mayUpload = data.viewer.uploads || data.viewer.manages;
+  const mayUpload = mayUploadDocuments(data.viewer);
   // New's Upload (`?new=1`): once the library has read, so the place it
   // stands in is the one Upload opens over.
   const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
@@ -330,7 +320,7 @@ export function ResourcesPage() {
           views.length > 1 ? (
             <ViewSwitch
               label={RESOURCES_WORDS.views}
-              views={views.map((value) => ({ value, label: VIEW_LABELS[value] }))}
+              views={resourcesViewOptions(views)}
               value={view}
               onChange={setView}
             />

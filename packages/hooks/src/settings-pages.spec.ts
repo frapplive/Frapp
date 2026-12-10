@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_PAGES,
   chapterSettingsPages,
   searchSettingsPages,
   settingHomeHint,
   settingsMatchCount,
   settingsOnPage,
-  settingsPageById,
   settingsPageBySlug,
   settingsPageItem,
-  settingsPageSections,
   settingsPageView,
   isSettingsPageBuilt,
   settingNewWebPath,
@@ -182,25 +181,6 @@ describe("the new Settings' pages", () => {
       searchSettingsPages("points", council).map((group) => group.area),
     ).toEqual(["personal"]);
   });
-
-  it("draws a page's settings under its tabs, one row per name", () => {
-    const sections = settingsPageSections(
-      settingsPageById("points-and-hours"),
-      as(["*"]),
-    );
-    expect(sections.map((section) => section.title)).toEqual([
-      "Points",
-      "Service hours",
-      "Study hours",
-    ]);
-    const study = sections[2]!.entries.map((entry) => entry.label);
-    expect(study.filter((label) => label === "Study zones")).toHaveLength(1);
-    expect(
-      settingsPageSections(settingsPageById("roles"), as(["*"])).map(
-        (section) => section.title,
-      ),
-    ).toEqual([""]);
-  });
 });
 
 describe("addresses of a page's own views (3F4–3F6)", () => {
@@ -262,5 +242,21 @@ describe("settings only the new Settings has (#6531)", () => {
         (entry) => entry.id,
       ),
     ).toContain("vocab-points");
+  });
+});
+
+// #7573: Paul couldn't tell "Chat" under User from "Chat" under Chapter, nor
+// the two Frapp Intelligence rows, and the Chapter group's clusters were
+// split by bare rules.
+describe("the list's names", () => {
+  it("gives no two pages the same title", () => {
+    const titles = SETTINGS_PAGES.map((page) => page.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("names every Chapter cluster", () => {
+    for (const page of chapterSettingsPages(SETTINGS_PAGES)) {
+      expect(SETTINGS_CLUSTER_NAMES[page.cluster], page.id).toBeTruthy();
+    }
   });
 });

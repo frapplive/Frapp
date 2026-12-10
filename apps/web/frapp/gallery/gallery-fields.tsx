@@ -6,6 +6,8 @@ import { Button } from "../ui/button";
 import { DateField } from "../ui/date-field";
 import { Dialog } from "../ui/dialog";
 import { Field, SearchField, TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
+import { Group, Row } from "../ui/row";
 import { Picker } from "../ui/picker";
 import { TimeField } from "../ui/time-field";
 import type { GallerySection } from "./gallery-sections";
@@ -41,6 +43,7 @@ function Fields() {
     "Formal moves to Saturday, February 20.\nKitchen crews go from two people to three in the spring.",
   );
   const [query, setQuery] = useState("");
+  const [days, setDays] = useState("7");
   const [typed, setTyped] = useState("de");
   // The error waits for blur: nothing is said while it is being typed (P4.5).
   const phoneError =
@@ -85,6 +88,24 @@ function Fields() {
       </Sample>
       <Sample stack label="BulletBox: Enter splits a line, Backspace at its start joins it up">
         <BulletBox label="In short" value={points} onChange={setPoints} />
+      </Sample>
+      <Sample stack label="NumberField: in a row, with its unit; arrow keys step it">
+        <Group>
+          <Row
+            title="Needs follow-up after"
+            meta="Days without a logged contact"
+            trailing={
+              <NumberField
+                label="Needs follow-up after"
+                unit="days"
+                min={1}
+                max={60}
+                value={days}
+                onChange={setDays}
+              />
+            }
+          />
+        </Group>
       </Sample>
       <div className="fr:grid fr:grid-cols-2 fr:gap-5">
         <Sample stack label="SearchField: empty">

@@ -1,13 +1,17 @@
 import { useEffect } from "react";
 import { useRouter } from "expo-router";
 import {
+  minutesOpening,
   newFrappHandoff,
   useEvent,
+  useMeeting,
   useNewFrappPreview,
   useTask,
+  type MeetingMinutes,
 } from "@repo/hooks";
 import { asRoute } from "@/lib/href";
 import { useLaunchHold } from "@/lib/launch/launch-gate";
+import { eventPath, minutesPartPath, minutesPath } from "@/frapp/shell/places";
 import type { Handoff } from "./link-arrival";
 
 type SwitchRead = Parameters<typeof newFrappHandoff>[0];
@@ -57,6 +61,70 @@ export function useTaskLinkHandoff(
   const taskId = on && subject && "task" in subject ? subject.task : "";
   const task = useTask(taskId);
   return useHandOff(handoff, active, preview, taskId ? task : undefined);
+}
+
+/** Today's two minutes screens an arrival hands off (3B12, #7290). */
+export type MinutesArrivalScreen = "minutes" | "transcript";
+
+/**
+ * Where minutes an arrival names open in the new tree, once read (3B12,
+ * #7290), by the rule every press on minutes reads (`minutesOpening`):
+ * posted minutes on their meeting's screen, the transcript on its own
+ * screen over it (`/x/minutes-part`, 3B4), a draft in the one-page editor
+ * (3B6), whose recording's transcript is there too. Minutes with no event
+ * answer `null` and keep today's screen, which can still show them.
+ */
+export function minutesHandoff(
+  meetingId: string,
+  screen: MinutesArrivalScreen,
+  meeting: Pick<MeetingMinutes, "event_id" | "status">,
+): Handoff | null {
+  const opening = minutesOpening(meetingId, meeting);
+  switch (opening.kind) {
+    case "editor":
+      return { path: minutesPath(meetingId), subject: null };
+    case "event":
+      return {
+        path:
+          screen === "transcript"
+            ? minutesPartPath(opening.eventId, "transcript")
+            : eventPath(opening.eventId),
+        subject: { event: opening.eventId },
+      };
+    case "today":
+      return null;
+  }
+}
+
+/**
+ * `useLinkHandoff` for today's minutes screens (`minutes-details`,
+ * `minutes-transcript`): a push ("Minutes posted", the minutes' reminders)
+ * or a link names the minutes, not their meeting, so the minutes are read
+ * in the active chapter first, and where they open is worked out from them
+ * (`minutesHandoff`). Minutes that are gone, in another chapter, or with no
+ * event keep today's screen, as an event's link does.
+ */
+export function useMinutesLinkHandoff(
+  meetingId: string | null,
+  screen: MinutesArrivalScreen,
+  byLink: boolean,
+): boolean {
+  // The path is known once the minutes are read; until then the hand-off
+  // waits on them as an event's waits on the event.
+  const waiting: Handoff | null = meetingId
+    ? { path: "", subject: null }
+    : null;
+  const { active, preview, on } = useHandoffSwitch(waiting, byLink);
+  const meeting = useMeeting(on ? meetingId : null);
+  const read = meeting.data;
+  const handoff =
+    read && meetingId ? minutesHandoff(meetingId, screen, read) : waiting;
+  return useHandOff(
+    handoff,
+    active && (read === undefined || handoff !== null),
+    preview,
+    on ? meeting : undefined,
+  );
 }
 
 /** The switch, read only for an arrival that has somewhere to go. */

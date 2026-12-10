@@ -5,11 +5,14 @@
  */
 
 import type { ConsoleConfig } from "../config.js";
+import { clock } from "../day.js";
+import { clockOf, EVERY_DAY, scheduleWords } from "../job-list.js";
+import type { JobState } from "../jobs.js";
 import { START_WORD } from "../facts.js";
 import type { Session } from "../sessions.js";
 import { AT_A_TIME_LEAST, AT_A_TIME_MOST, HOURS_LEAST, HOURS_MOST, METER_STOP_LEAST, METER_STOP_MOST, type MeterStops, type StallSettings } from "../settings.js";
-import { ACCOUNTS_PATH, GATEWAY_PATH, PACING_SETTINGS_PATH, QUEUE_SETTINGS_PATH, STALL_SETTINGS_PATH, type SettingsData } from "../../web/routes.js";
-import { writtenDate } from "./pages.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, PACING_SETTINGS_PATH, QUEUE_SETTINGS_PATH, STALL_SETTINGS_PATH, WORK_PATH, type SettingsData, type SettingsJob } from "../../web/routes.js";
+import { ago, writtenDate } from "./pages.js";
 
 export interface SettingsInput {
   session: Pick<Session, "login" | "expiresAt">;
@@ -20,12 +23,40 @@ export interface SettingsInput {
   stalls: StallSettings;
   atATime: number;
   pacing: MeterStops & { keepRoom: boolean };
+  /** The scheduled jobs (jobs.ts `readJobs`). */
+  jobs: readonly JobState[];
   owner: boolean;
+  now: Date;
+}
+
+const RUN_WORDS: Record<NonNullable<JobState["lastRun"]>["state"], string> = { running: "Running", done: "Done", stopped: "Stopped", retried: "Put back in line" };
+
+/** One job as Settings › Jobs draws it (#7584). */
+export function jobRow(job: JobState, now: Date): SettingsJob {
+  const run = job.lastRun;
+  return {
+    slug: job.slug,
+    name: job.name,
+    does: job.does,
+    enabled: job.enabled,
+    weekdays: job.schedule.weekdays.length ? job.schedule.weekdays : EVERY_DAY,
+    at: clockOf(job.schedule.atMinute),
+    when: job.enabled ? `${scheduleWords(job.schedule)} New York time${job.next ? ` · next ${clock(job.next)}` : ""}` : "Off",
+    lastRun: run
+      ? {
+          words: `${RUN_WORDS[run.state]} · ${ago(run.at, now)} in ${run.account}`,
+          // A run still going is on Work; one that ended is read in its session.
+          href: run.state === "running" || run.state === "retried" ? WORK_PATH : run.sessionUrl,
+          outside: run.state !== "running" && run.state !== "retried" && run.sessionUrl !== null,
+        }
+      : null,
+    note: job.waiting ? `A run waits in the start queue${job.waiting.reason ? `: ${job.waiting.reason}` : "."}` : job.note,
+  };
 }
 
 const accounts = (n: number, what: string) => `${n} Claude ${n === 1 ? "account" : "accounts"} ${what}`;
 
-export function settingsData({ session, config, connections, startable, stalls, atATime, pacing, owner }: SettingsInput): SettingsData {
+export function settingsData({ session, config, connections, startable, stalls, atATime, pacing, jobs, owner, now }: SettingsInput): SettingsData {
   const stop = (name: string, label: string, value: number, note: string) => ({ name, label, value, least: METER_STOP_LEAST, most: METER_STOP_MOST, note });
   const hours = (name: string, label: string, value: number, note: string) => ({ name, label, value, least: HOURS_LEAST, most: HOURS_MOST, note });
   return {
@@ -85,6 +116,7 @@ export function settingsData({ session, config, connections, startable, stalls, 
         readOnly: "Only the owner changes these.",
       },
     ],
+    jobs: jobs.map((job) => jobRow(job, now)),
     owner,
   };
 }

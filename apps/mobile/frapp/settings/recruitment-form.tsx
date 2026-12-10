@@ -3,22 +3,24 @@ import { useRouter } from "expo-router";
 import { Share, StyleSheet, Text, View } from "react-native";
 import QRCode from "react-native-qrcode-svg";
 import {
-  INTEREST_QUESTION_TYPES,
   isChoiceQuestion,
-  newInterestFormId,
   withQuestionType,
 } from "@repo/hooks/interest-form-questions";
 import {
   NEW_QUESTION,
   RECRUITMENT_WORDS as WORDS,
   interestFormUrl,
-  newInterestQuestion,
-  questionProblem,
   questionSummary,
   shownFormUrl,
   useInterestFormEditor,
 } from "@repo/hooks/recruitment-settings";
 import type { InterestFormQuestion } from "@repo/hooks/use-interest-form";
+import {
+  INTEREST_QUESTION_KINDS,
+  addQuestionUnmet,
+  useInterestQuestionDraft,
+} from "@repo/hooks/recruitment-form-model";
+import { typedAdder } from "@repo/hooks/recruitment-lists-model";
 import {
   CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
@@ -221,13 +223,7 @@ function FormScreen() {
                 size="base"
                 symbol="plus"
                 label={WORDS.form.addQuestion}
-                unmet={
-                  editor.questionsFull
-                    ? WORDS.questionsFull
-                    : isOffline
-                      ? WORDS.offline
-                      : null
-                }
+                unmet={addQuestionUnmet(editor, isOffline)}
                 onPress={() => step(NEW_QUESTION)}
               />
             </View>
@@ -272,11 +268,7 @@ function FormScreen() {
                   maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
                   disabled={isOffline || editor.adding}
                   ruled={editor.settings.labels.length > 0}
-                  onAdd={(typed) => {
-                    if (!typed.trim()) return false;
-                    void editor.addCode(typed);
-                    return true;
-                  }}
+                  onAdd={typedAdder(editor.addCode)}
                 />
               ) : null}
             </Group>
@@ -354,11 +346,6 @@ function FormScreen() {
   );
 }
 
-const KINDS = INTEREST_QUESTION_TYPES.map((entry) => ({
-  value: entry.type,
-  label: entry.label,
-}));
-
 /**
  * One question as its own screen: its words, kind, options and whether
  * it's required. Each change saves the whole list once the question is
@@ -393,41 +380,22 @@ type Editor = ReturnType<typeof useInterestFormEditor>;
 function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
   const { isOffline } = useConnection();
   const router = useRouter();
-  const saved = editor.questions.find((question) => question.id === item);
-  const [draft, setDraft] = useState<InterestFormQuestion | null>(() =>
-    saved ? saved : item === NEW_QUESTION ? newInterestQuestion() : null,
-  );
-  const [touched, setTouched] = useState(false);
+  const locked = !editor.access.manage || isOffline;
+  const question = useInterestQuestionDraft(item, editor, locked);
+  const { draft } = question;
   const [deleting, setDeleting] = useState(false);
   if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
-  const locked = !editor.access.manage || isOffline;
-  const problem = touched ? questionProblem(draft) : null;
-  const onForm = editor.questions.some((question) => question.id === draft.id);
-  const options = draft.options ?? [];
-  const commit = (next: InterestFormQuestion) => {
-    setDraft(next);
-    setTouched(true);
-    if (locked || questionProblem(next)) return;
-    void editor.saveQuestion(next);
-  };
-  const setOption = (id: string, label: string) =>
-    setDraft({
-      ...draft,
-      options: options.map((option) =>
-        option.id === id ? { ...option, label } : option,
-      ),
-    });
   return (
     <View style={styles.stack}>
-      <Field label={WORDS.questionTitle} error={problem}>
+      <Field label={WORDS.questionTitle} error={question.problem}>
         <TextField
           value={draft.title}
           maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
           placeholder={WORDS.questionPlaceholder}
           disabled={locked}
-          autoFocus={!onForm}
-          onChangeText={(title) => setDraft({ ...draft, title })}
-          onBlur={() => commit(draft)}
+          autoFocus={!question.onForm}
+          onChangeText={question.setTitle}
+          onBlur={() => question.commit(draft)}
         />
       </Field>
       <Group>
@@ -438,9 +406,11 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
             <Picker<InterestFormQuestion["type"]>
               label={WORDS.kind}
               value={draft.type}
-              options={KINDS}
+              options={INTEREST_QUESTION_KINDS}
               disabled={locked}
-              onChange={(type) => commit(withQuestionType(draft, type))}
+              onChange={(type) =>
+                question.commit(withQuestionType(draft, type))
+              }
             />
           }
         />
@@ -452,7 +422,9 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
               label={WORDS.required}
               checked={draft.required}
               disabled={locked}
-              onCheckedChange={(required) => commit({ ...draft, required })}
+              onCheckedChange={(required) =>
+                question.commit({ ...draft, required })
+              }
             />
           }
         />
@@ -460,7 +432,7 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
       {isChoiceQuestion(draft.type) ? (
         <View style={styles.options}>
           <SectionHeader title={WORDS.options} />
-          {options.map((option, at) => (
+          {question.options.map((option, at) => (
             <View key={option.id} style={styles.option}>
               <View style={styles.optionField}>
                 <TextField
@@ -469,21 +441,16 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
                   value={option.label}
                   maxLength={FORM_OPTION_LABEL_MAX_LENGTH}
                   disabled={locked}
-                  onChangeText={(label) => setOption(option.id, label)}
-                  onBlur={() => commit(draft)}
+                  onChangeText={(label) => question.setOption(option.id, label)}
+                  onBlur={() => question.commit(draft)}
                 />
               </View>
-              {locked || options.length <= 1 ? null : (
+              {locked || question.options.length <= 1 ? null : (
                 <IconButton
                   size="base"
                   symbol="close"
                   label={WORDS.removeOption(at + 1)}
-                  onPress={() =>
-                    commit({
-                      ...draft,
-                      options: options.filter((each) => each.id !== option.id),
-                    })
-                  }
+                  onPress={() => question.removeOption(option.id)}
                 />
               )}
             </View>
@@ -494,18 +461,13 @@ function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
               size="base"
               symbol="plus"
               label={WORDS.addOption}
-              onPress={() =>
-                setDraft({
-                  ...draft,
-                  options: [...options, { id: newInterestFormId(), label: "" }],
-                })
-              }
+              onPress={() => question.addOption()}
             />
           )}
         </View>
       ) : null}
       {editor.access.manage ? null : <Footnote>{WORDS.form.readOnly}</Footnote>}
-      {editor.access.manage && onForm ? (
+      {editor.access.manage && question.onForm ? (
         <Button
           variant="quietDanger"
           size="base"

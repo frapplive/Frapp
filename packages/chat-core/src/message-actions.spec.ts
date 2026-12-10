@@ -50,6 +50,12 @@ describe("canActOnMessage", () => {
 });
 
 describe("canEditMessage", () => {
+  it("never offers Edit on a minutes card, whose words may be the server's line (#7285)", () => {
+    expect(canEditMessage({ sender_id: VIEWER, kind: "minutes" }, VIEWER)).toBe(
+      false,
+    );
+  });
+
   it("offers Edit on your own text message", () => {
     expect(canEditMessage({ sender_id: VIEWER, kind: "text" }, VIEWER)).toBe(
       true,
@@ -249,6 +255,16 @@ describe("copyableText", () => {
     expect(copyableText({ ...base, kind: "imported" as const })).toBe(
       "hey **all**",
     );
+  });
+
+  it("copies a minutes card's note, and nothing when its words are the server's line (#7285)", () => {
+    const minutes = { ...base, kind: "minutes" as const };
+    expect(
+      copyableText({ ...minutes, payload: { content_is_label: false } }),
+    ).toBe("hey **all**");
+    expect(
+      copyableText({ ...minutes, payload: { content_is_label: true } }),
+    ).toBeNull();
   });
 
   it("offers nothing for a card, a deleted message or an empty body", () => {

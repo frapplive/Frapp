@@ -1,8 +1,9 @@
 /**
  * What waits above a composer's field in the new chat, on web and on the
  * phone alike (#6990), so the two can't drift: a message being replied to,
- * one of the member's own being edited, or one waiting to be forwarded
- * here (#6524, #7028). Only one waits at a time.
+ * one of the member's own being edited, one waiting to be forwarded
+ * here (#6524, #7028), or posted minutes waiting to be sent here as a card
+ * (#7285). Only one waits at a time.
  */
 export type ComposerTarget =
   /**
@@ -17,7 +18,12 @@ export type ComposerTarget =
    * A message waiting to be forwarded here: who wrote it, where they can be
    * named, and its one line (`forwardTargetLine`).
    */
-  | { kind: "forward"; messageId: string; name: string | null; text: string };
+  | { kind: "forward"; messageId: string; name: string | null; text: string }
+  /**
+   * Posted minutes waiting to be sent here as a card (#7285): the meeting's
+   * name, and the card's line ("Sunday, November 29 · Chapter meeting").
+   */
+  | { kind: "minutes"; meetingId: string; name: string; text: string };
 
 /**
  * Whether an edit would change nothing: the words as shown when it opened,

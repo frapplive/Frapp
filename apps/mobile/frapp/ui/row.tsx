@@ -59,6 +59,18 @@ type RowProps = {
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: string;
   /**
+   * `bad` when the meta line says what went wrong (a number a settings row
+   * couldn't save, #7573): it takes the destructive tone.
+   */
+  metaTone?: "muted" | "bad";
+  /**
+   * The title and the meta line may each take two lines: a settings row
+   * whose title is a sentence ("Flag adjustments of this many points or
+   * more") beside a number box at its end (#7573), on a phone too narrow
+   * for both on one line. Every other row keeps one line (P5.1).
+   */
+  wrap?: boolean;
+  /**
    * At the trailing edge: an arrow, a date, a count, or a control of its
    * own (a status symbol, the one action done most). A control inside it
    * takes its own press; anywhere else on the row opens the thing.
@@ -125,6 +137,8 @@ function RowView({
   title,
   lit,
   meta,
+  metaTone = "muted",
+  wrap = false,
   trailing,
   size: step = "large",
   emphasis = "normal",
@@ -147,7 +161,7 @@ function RowView({
           // An emoji in the title is an image, so the words name themselves
           // where no row around them does (the head of a sheet).
           accessibilityLabel={title}
-          numberOfLines={1}
+          numberOfLines={wrap ? 2 : 1}
           style={[
             styles.title,
             emphasis === "unread" && styles.titleUnread,
@@ -162,7 +176,10 @@ function RowView({
           )}
         </Text>
         {meta ? (
-          <Text numberOfLines={1} style={styles.meta}>
+          <Text
+            numberOfLines={wrap ? 2 : 1}
+            style={[styles.meta, metaTone === "bad" && styles.metaBad]}
+          >
             {meta}
           </Text>
         ) : null}
@@ -384,6 +401,7 @@ const styles = StyleSheet.create({
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
   titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
+  metaBad: { color: color.bad },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,

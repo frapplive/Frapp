@@ -2,6 +2,10 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TakeAttendancePage } from "@repo/hooks/take-attendance-page";
+import {
+  attendancePersonFixture as person,
+  takeAttendanceReadyFixture,
+} from "@repo/hooks/take-attendance-fixtures";
 import { TakeAttendance } from "./take-attendance";
 
 /**
@@ -48,22 +52,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-type Person = Ready["groups"]["marked"][number];
-
-const person = (
-  userId: string,
-  mark: Person["mark"] = null,
-  over: Partial<Person> = {},
-): Person => ({
-  userId,
-  name: userId,
-  fullName: userId,
-  avatarUrl: null,
-  mark,
-  line: null,
-  invited: true,
-  ...over,
-});
 
 function ready(over: Partial<Ready> = {}): Ready {
   const notMarked = [
@@ -84,24 +72,16 @@ function ready(over: Partial<Ready> = {}): Ready {
     }),
     person("Jordan Ellis", "LATE"),
   ];
-  return {
-    status: "ready",
-    event: { id: "e1", name: "Chapter" } as Ready["event"],
-    title: "Take attendance",
-    when: "Today, Sunday, December 6 · 6:48 – 7:48 PM",
-    groups: {
-      notMarked,
-      marked,
-      markAllIds: notMarked.map((entry) => entry.userId),
-      tally: "1 here · 1 late · 5 not marked",
-      total: 7,
-      order: [...notMarked, ...marked].map((entry) => entry.userId),
+  return takeAttendanceReadyFixture(
+    { notMarked, marked },
+    {
+      title: "Take attendance",
+      when: "Today, Sunday, December 6 · 6:48 – 7:48 PM",
+      tap: state.tap,
+      markAllHere: state.markAll,
+      ...over,
     },
-    tap: state.tap,
-    markAllHere: state.markAll,
-    markingAll: false,
-    ...over,
-  };
+  );
 }
 
 beforeEach(() => {

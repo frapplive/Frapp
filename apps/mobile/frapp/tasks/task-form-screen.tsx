@@ -8,6 +8,7 @@ import {
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
+  taskFormDraftOfSeed,
   taskFormDraftOf,
   taskFormSave,
   taskFormUnmet,
@@ -19,6 +20,7 @@ import {
   type TaskFormEdit,
   type TaskFormField,
   type TaskFormStored,
+  type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
   useCreateTask,
@@ -183,12 +185,7 @@ export function NewTaskScreen({
 }
 
 /** What Change before creating opens on: the suggestion as its card stands. */
-export type SuggestionTaskSeed = {
-  title: string;
-  description: string | null;
-  assigneeIds: string[];
-  due: string | null;
-};
+export type SuggestionTaskSeed = TaskFormSeed;
 
 /**
  * Change before creating, from a suggested task's card on a meeting's
@@ -210,14 +207,7 @@ export function SuggestionTaskScreen({
   onCreate: (task: TaskSuggestionEdits) => Promise<void>;
 }) {
   const paid = usePaidWriteHold();
-  const [start] = useState<TaskFormDraft>(() => ({
-    ...taskFormDraftFrom({
-      title: seed.title,
-      assigneeIds: seed.assigneeIds,
-      due: seed.due,
-    }),
-    description: seed.description ?? "",
-  }));
+  const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
   const [draft, setDraft] = useState(start);
   const [problem, setProblem] = useState<Problem>(null);
   const [pending, setPending] = useState(false);

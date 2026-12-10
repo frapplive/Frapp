@@ -38,6 +38,7 @@ import { useShellNav } from "../shell/use-shell-nav";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
@@ -57,7 +58,7 @@ import {
   membersStyles as styles,
   useRefuseOffline,
 } from "./members-parts";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField, SavedNumberRow, savedOrSaid } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 const NEW_FIELD = "new";
@@ -349,33 +350,32 @@ function FieldScreen({ id }: { id: string }) {
                 save({ sensitive }, WORDS.changeFailed(field.label))
               }
             />
+            {field.type === "text" ? (
+              <SavedNumberRow
+                size="compact"
+                title={MEMBER_FIELDS_COPY.maxLength}
+                value={longestAnswerText(field.options?.max_length ?? null)}
+                placeholder={MEMBER_FIELDS_COPY.noLimit}
+                disabled={isOffline}
+                check={(next) =>
+                  parseMaxLength(next) === undefined
+                    ? MEMBER_FIELDS_COPY.maxLengthFloor
+                    : null
+                }
+                onSave={(next) =>
+                  saveTyped(
+                    {
+                      options: withMaxLength(
+                        field.options,
+                        parseMaxLength(next) ?? null,
+                      ),
+                    },
+                    WORDS.changeFailed(field.label),
+                  )
+                }
+              />
+            ) : null}
           </Group>
-          {field.type === "text" ? (
-            <SavedField
-              label={MEMBER_FIELDS_COPY.maxLength}
-              value={longestAnswerText(field.options?.max_length ?? null)}
-              keyboardType="number-pad"
-              placeholder={MEMBER_FIELDS_COPY.noLimit}
-              disabled={isOffline}
-              accept={(next) => /^\d*$/.test(next)}
-              check={(next) =>
-                parseMaxLength(next) === undefined
-                  ? MEMBER_FIELDS_COPY.maxLengthFloor
-                  : null
-              }
-              onSave={(next) =>
-                saveTyped(
-                  {
-                    options: withMaxLength(
-                      field.options,
-                      parseMaxLength(next) ?? null,
-                    ),
-                  },
-                  WORDS.changeFailed(field.label),
-                )
-              }
-            />
-          ) : null}
           {field.type === "select" ? (
             <OptionsList
               choices={field.options?.choices ?? []}
@@ -599,14 +599,10 @@ function NewFieldScreen() {
         </Group>
         {draft.type === "text" ? (
           <Field label={MEMBER_FIELDS_COPY.maxLength}>
-            <TextField
-              size="base"
-              keyboardType="number-pad"
+            <NumberField
               value={draft.maxLength}
               placeholder={MEMBER_FIELDS_COPY.noLimit}
-              onChangeText={(next) => {
-                if (/^\d*$/.test(next)) set({ maxLength: next });
-              }}
+              onChange={(maxLength) => set({ maxLength })}
             />
           </Field>
         ) : null}

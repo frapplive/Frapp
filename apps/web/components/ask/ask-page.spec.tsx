@@ -24,6 +24,12 @@ const state = vi.hoisted(() => ({
   suggestionsEnabled: [] as boolean[],
 }));
 
+// The card's own hook reads it at its module (`use-ask-proposal-card`).
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useViewerUserId: () => "me",
@@ -218,9 +224,9 @@ describe("AskConversation", () => {
       open();
       // Held in place unseen, and out of the accessibility tree.
       expect(
-        screen.queryByText(/^Good (morning|afternoon|evening)/)?.closest(
-          "[aria-hidden='true']",
-        ) ?? null,
+        screen
+          .queryByText(/^Good (morning|afternoon|evening)/)
+          ?.closest("[aria-hidden='true']") ?? null,
       ).not.toBeNull();
       expect(screen.queryByText("Hey Marcus, I'm Frapp.")).toBeNull();
       expect(

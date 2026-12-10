@@ -36,6 +36,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
   useChapterLinks: () => ({ data: { links: state.links } }),
   useCreateChapterLink: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+// The invite writes are mocked where they live, so the Invited list's shared
+// hook (`@repo/hooks/invited-list`) gets them too.
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useEmailInvites: () => ({
     mutate: (...args: unknown[]) => {
       state.send(...args);

@@ -1954,6 +1954,73 @@ export function useUnbookmarkMessage() {
   });
 }
 
+/** What {@link useSendMinutes} sends (#7285). */
+export interface SendMinutesInput {
+  /** The posted minutes' id. */
+  meetingId: string;
+  /** The channel or DM the card goes to. */
+  channelId: string;
+  /** The sender's optional note, posted as the message's text above the card. */
+  content?: string;
+  /**
+   * The idempotency key. Keep one per draft (the same destination and note)
+   * so a retry after a lost response answers the message already sent
+   * instead of sending a second; a fresh one is drawn when omitted.
+   */
+  clientMessageId?: string;
+  /** The members picked from the note's `@` list. Sent only with a note. */
+  mentionPicks?: readonly MentionPick[];
+}
+
+/**
+ * Send posted minutes to a channel or DM as a card (#7285,
+ * `POST /v1/meetings/{id}/send`; `spec/behavior/meetings.md` § Sending
+ * minutes to a channel). The server reads the minutes under their own rule
+ * and writes the card's name and day itself; the client names only which
+ * minutes and where. Answers the new row as a read serves it.
+ */
+export function useSendMinutes() {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["meetings", "send-to-channel"],
+    mutationFn: async ({
+      meetingId,
+      channelId,
+      content,
+      clientMessageId,
+      mentionPicks,
+    }: SendMinutesInput) => {
+      const note = content?.trim() ? content : undefined;
+      const picks =
+        note !== undefined && mentionPicks && mentionPicks.length > 0
+          ? [...mentionPicks]
+          : undefined;
+      const result = await client.POST("/v1/meetings/{id}/send", {
+        params: { path: { id: meetingId } },
+        body: {
+          channel_id: channelId,
+          ...(note !== undefined ? { content: note } : {}),
+          ...(picks !== undefined ? { mention_picks: picks } : {}),
+          client_message_id: clientMessageId ?? randomClientId(),
+        },
+      });
+      throwUnlessOk(result);
+      return result.data!;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: CHANNEL_LATEST_MESSAGES_KEY,
+        exact: true,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: CHANNEL_UNREAD_COUNTS_KEY,
+        exact: true,
+      });
+    },
+  });
+}
+
 /** What {@link useForwardMessage} sends (#4864). */
 export interface ForwardMessageInput {
   /** The original message's server id. */
@@ -1980,9 +2047,9 @@ export interface ForwardMessageInput {
  * Forward a message to a channel or DM, with an optional comment (#4864,
  * `spec/behavior/chat/README.md` § Forward). The server posts it as an
  * ordinary message from the forwarder, so it arrives in the destination's
- * timeline over Realtime like any post; the caller may also merge the
- * returned row into that channel's cache (this package doesn't know chat-core's
- * cache shape).
+ * timeline over Realtime like any post. `useChannelPass`
+ * (`./channel-pass`) wraps it for a conversation: one key per forward as
+ * written, and the returned row merged into that channel's cache.
  *
  * A failure throws with the HTTP status on it (`throwUnlessOk`), so the
  * caller can tell a refusal (403 / 404) from one worth retrying.

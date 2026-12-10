@@ -1,34 +1,17 @@
-import { useMemo, useState } from "react";
 import { View } from "react-native";
 import { useRouter } from "expo-router";
 import {
-  useDeleteRoleTier,
-  useReorderRoleTiers,
-  useUpdateRoleTier,
-} from "@repo/hooks";
-import {
   ROLES_PAGE_WORDS,
-  roleHoldersValue,
-  switchLockedReason,
   useRolesPageData,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
-import {
-  byDisplayOrder,
-  reachesTier,
-  type TierRow,
-} from "@repo/hooks/role-tiers";
-import { lockedReasonFor } from "@repo/hooks/use-roles-data";
-import {
-  CONTROL_WORDS,
-  ROLE_TIER_NAME_MAX_LENGTH,
-  deleteTierConfirm,
-} from "@repo/validation";
+import { type TierRow } from "@repo/hooks/role-tiers";
+import { roleRowValue, rolesViewState } from "@repo/hooks/roles-view-model";
+import { useTierView } from "@repo/hooks/use-tier-view";
+import { ROLE_TIER_NAME_MAX_LENGTH } from "@repo/validation";
 import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color } from "../theme";
-import { Button } from "../ui/button";
-import { Dialog } from "../ui/dialog";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
 import { Group, Row } from "../ui/row";
@@ -37,19 +20,18 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import {
   ColorDot,
+  ConfirmDelete,
   Footnote,
-  GoneLine,
   PermissionSwitches,
   RoleValueTrailing,
-  RolesLoadFailed,
   RowValue,
-  ScreenSkeleton,
+  ScreenFallback,
   failed,
+  menuEntries,
   rolesStyles,
   useOffline,
 } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
-import { useTierPermissionToggle } from "@repo/hooks/use-who-can";
 
 /**
  * A tier, opened, on the phone (3F5, #7447; `view=tier&item=<id>`): the
@@ -60,8 +42,8 @@ import { useTierPermissionToggle } from "@repo/hooks/use-who-can";
  */
 export function TierScreen({ tierId }: { tierId: string | undefined }) {
   const data = useRolesPageData();
-  const { rolesQuery, tiersQuery, tiers, words } = data;
-  const tier = tiers.find((candidate) => candidate.id === tierId) ?? null;
+  const { words } = data;
+  const tier = data.tiers.find((candidate) => candidate.id === tierId) ?? null;
   const header = (title?: string, more?: readonly MenuEntry[]) => (
     <Header
       lead="back"
@@ -70,25 +52,15 @@ export function TierScreen({ tierId }: { tierId: string | undefined }) {
       more={more}
     />
   );
-  if (rolesQuery.isPending || tiersQuery.isPending) {
+  const state = rolesViewState(data, "tiers", tier !== null);
+  if (state !== "ready" || !tier) {
     return (
-      <Screen header={header()}>
-        <ScreenSkeleton />
-      </Screen>
-    );
-  }
-  if (!tiersQuery.data && (tiersQuery.isError || rolesQuery.isError)) {
-    return (
-      <Screen header={header()}>
-        <RolesLoadFailed data={data} />
-      </Screen>
-    );
-  }
-  if (!tier) {
-    return (
-      <Screen header={header()}>
-        <GoneLine what={words.singular} />
-      </Screen>
+      <ScreenFallback
+        state={state}
+        data={data}
+        header={header()}
+        what={words.singular}
+      />
     );
   }
   return <TierBody key={tier.id} data={data} tier={tier} header={header} />;
@@ -103,109 +75,30 @@ function TierBody({
   tier: TierRow;
   header: (title?: string, more?: readonly MenuEntry[]) => React.ReactNode;
 }) {
-  const { roles, tiers, reach, canManage, words, memberCounts, holders, hues } =
-    data;
+  const { words, hues } = data;
   const isOffline = useOffline();
   const router = useRouter();
   const open = useShellNav();
-  const updateTier = useUpdateRoleTier();
-  const reorderTiers = useReorderRoleTiers();
-  const deleteTier = useDeleteRoleTier();
-  const [rolesOpen, setRolesOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const holdersList = useMemo(() => [tier], [tier]);
-  const overlay = useTierPermissionToggle(holdersList, (holder, error) =>
-    failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
-  );
-  const tierRoles = roles
-    .filter((role) => role.tier_id === tier.id)
-    .sort(byDisplayOrder);
-  const editable = canManage && reachesTier(reach, tier);
-  const lockedReason = lockedReasonFor(
-    { canManage, reach },
-    editable,
-    words.singular,
-  );
-  const held = overlay.permissionsOf(tier);
-  const index = tiers.findIndex((candidate) => candidate.id === tier.id);
-  const above = tiers[index - 1];
-  const below = tiers[index + 1];
-
-  const move = (by: -1 | 1) => {
-    const ids = tiers.map((candidate) => candidate.id);
-    const target = index + by;
-    [ids[index], ids[target]] = [ids[target]!, ids[index]!];
-    reorderTiers
-      .mutateAsync(ids)
-      .catch((error: unknown) =>
-        failed(ROLES_PAGE_WORDS.moveFailed(tier.name), error),
-      );
-  };
-
-  const remove = () => {
-    setConfirming(false);
-    deleteTier.mutateAsync(tier.id).then(
-      () => router.back(),
-      (error: unknown) =>
-        failed(ROLES_PAGE_WORDS.deleteFailed(tier.name), error),
-    );
-  };
-
-  const more: MenuEntry[] = editable
-    ? [
-        ...(above && reachesTier(reach, above)
-          ? [
-              {
-                label: ROLES_PAGE_WORDS.moveUp,
-                icon: "pinToTop" as const,
-                disabled: isOffline || reorderTiers.isPending,
-                onSelect: () => move(-1),
-              },
-            ]
-          : []),
-        ...(below && reachesTier(reach, below)
-          ? [
-              {
-                label: ROLES_PAGE_WORDS.moveDown,
-                icon: "unpinFromTop" as const,
-                disabled: isOffline || reorderTiers.isPending,
-                onSelect: () => move(1),
-              },
-            ]
-          : []),
-        "separator",
-        {
-          label: ROLES_PAGE_WORDS.deleteTier(words.singular),
-          icon: "delete",
-          danger: true,
-          detail:
-            tierRoles.length > 0
-              ? ROLES_PAGE_WORDS.deleteTierHasRoles
-              : undefined,
-          disabled: isOffline || tierRoles.length > 0,
-          onSelect: () => setConfirming(true),
-        },
-      ]
-    : [];
-  const confirmWords = deleteTierConfirm(
-    tier.name,
-    words.singular,
-    words.plural,
-  );
+  const view = useTierView(data, tier, {
+    isOffline,
+    failed,
+    onDeleted: () => router.back(),
+  });
+  const { tierRoles, rolesOpen } = view;
 
   return (
-    <Screen header={header(tier.name, more)}>
+    <Screen header={header(tier.name, menuEntries(view.menu))}>
       <View style={rolesStyles.groups}>
-        {lockedReason ? <Footnote>{lockedReason}</Footnote> : null}
+        {view.lockedReason ? <Footnote>{view.lockedReason}</Footnote> : null}
         <SavedField
           label={ROLES_PAGE_WORDS.name}
           value={tier.name}
           required
           maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-          disabled={!editable || isOffline}
+          disabled={!view.editable || isOffline}
           onSave={(name) =>
             savedOrSaid(
-              () => updateTier.mutateAsync({ id: tier.id, body: { name } }),
+              () => view.rename(name),
               ROLES_PAGE_WORDS.renameFailed(tier.name),
             )
           }
@@ -218,14 +111,8 @@ function TierBody({
               <Switch
                 label={ROLES_PAGE_WORDS.mention}
                 checked={tier.mentionable}
-                disabled={!editable || isOffline || updateTier.isPending}
-                onCheckedChange={(on) =>
-                  void updateTier
-                    .mutateAsync({ id: tier.id, body: { mentionable: on } })
-                    .catch((error: unknown) =>
-                      failed(ROLES_PAGE_WORDS.saveFailed(tier.name), error),
-                    )
-                }
+                disabled={view.mentionDisabled}
+                onCheckedChange={view.setMentionable}
               />
             }
           />
@@ -233,7 +120,9 @@ function TierBody({
             size="compact"
             title={ROLES_PAGE_WORDS.rolesInTier(words.singular)}
             onOpen={
-              tierRoles.length > 0 ? () => setRolesOpen(!rolesOpen) : undefined
+              tierRoles.length > 0
+                ? () => view.setRolesOpen(!rolesOpen)
+                : undefined
             }
             trailing={
               <>
@@ -264,55 +153,19 @@ function TierBody({
                     )
                   }
                   trailing={
-                    <RoleValueTrailing
-                      value={roleHoldersValue(
-                        memberCounts ? (memberCounts.get(role.id) ?? 0) : null,
-                        holders.get(role.id) ?? [],
-                      )}
-                    />
+                    <RoleValueTrailing value={roleRowValue(data, role.id)} />
                   }
                 />
               ))
             : null}
         </Group>
-        <PermissionSwitches
-          holderName={tier.name}
-          extra={held}
-          isOn={(permission) => held.includes(permission)}
-          onToggle={(permission, on) =>
-            void overlay.toggle(tier, permission, on)
-          }
-          lockedReason={lockedReason}
-          rowLockedReason={(permission, on) =>
-            switchLockedReason(reach, permission, on)
-          }
-          pendingPermission={
-            overlay.pending?.id === tier.id ? overlay.pending.permission : null
-          }
-          disabled={isOffline}
-        />
+        <PermissionSwitches {...view.switches} />
       </View>
-      <Dialog
-        open={confirming}
-        title={confirmWords.title}
-        line={confirmWords.body}
-        onClose={() => setConfirming(false)}
-        actions={
-          <>
-            <Button
-              label={CONTROL_WORDS.cancel}
-              variant="quiet"
-              size="base"
-              onPress={() => setConfirming(false)}
-            />
-            <Button
-              label={confirmWords.action}
-              variant="danger"
-              size="base"
-              onPress={remove}
-            />
-          </>
-        }
+      <ConfirmDelete
+        open={view.confirming}
+        onClose={() => view.setConfirming(false)}
+        words={view.confirmWords}
+        onConfirm={view.remove}
       />
     </Screen>
   );

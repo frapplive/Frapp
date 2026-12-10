@@ -1,11 +1,7 @@
 import { forwardRef, useImperativeHandle } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type {
-  ResourceDocumentRow,
-  ResourceFolderRow,
-  ResourcesData,
-} from "@repo/hooks";
+import type { ResourcesData } from "@repo/hooks";
 
 const state = vi.hoisted(() => ({
   data: null as unknown,
@@ -75,7 +71,11 @@ vi.mock("@repo/hooks", async (importOriginal) => {
 
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
-import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
+import {
+  houseFileRow,
+  namedFolderRow,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
 import { shareDocumentFile } from "@/lib/more/document-file";
 import { readPdfBase64 } from "@/lib/pdf-viewer/read-file";
 import { VIEWER_BASE_URL } from "@/lib/pdf-viewer/viewer-html";
@@ -93,72 +93,23 @@ const FakeWebView = forwardRef<{ injectJavaScript: (s: string) => void }, WebVie
   },
 );
 
-function folder(name: string): ResourceFolderRow {
-  return {
-    id: `folder-${name}`,
-    chapter_id: "chapter-1",
-    name,
-    sort_order: 0,
-    created_at: "2026-11-01T00:00:00Z",
-    pinned_at: null,
-    who_can_see: null,
-    can_edit: [],
-    can_manage: [],
-    my_level: "view",
-    my_can_add: false,
-    drive_folder_id: null,
-    minutes_series_key: null,
-  };
-}
-
-function doc(
-  id: string,
-  title: string,
-  over: Partial<ResourceDocumentRow> = {},
-): ResourceDocumentRow {
-  return {
-    id,
-    chapter_id: "chapter-1",
-    title,
-    description: null,
-    folder: "House",
-    storage_path: `chapter-1/${id}.pdf`,
-    uploaded_by: "user-uploader",
-    created_at: "2026-11-01T00:00:00Z",
-    content_type: "application/pdf",
-    byte_size: 1024,
-    document_type: null,
-    effective_date: null,
-    pinned_at: null,
-    drive_file_id: null,
-    drive_modified_at: null,
-    drive_url: null,
-    drive_held_folder_id: null,
-    drive_link_status: null,
-    drive_synced_at: null,
-    who_can_see: null,
-    meeting_id: null,
-    ...over,
-  };
-}
-
 const DOCS = [
-  doc("bylaws", "Chapter bylaws"),
-  doc("photo", "Formal photo", {
+  houseFileRow("bylaws", "Chapter bylaws"),
+  houseFileRow("photo", "Formal photo", {
     content_type: "image/jpeg",
     storage_path: "chapter-1/photo.jpg",
   }),
-  doc("budget", "Rush budget", {
+  houseFileRow("budget", "Rush budget", {
     content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     storage_path: "chapter-1/budget.xlsx",
     drive_file_id: "drive-1",
     drive_url: "https://docs.google.com/spreadsheets/d/drive-1",
   }),
-  doc("notes", "Rush notes", {
+  houseFileRow("notes", "Rush notes", {
     content_type: "text/plain",
     storage_path: "chapter-1/notes.txt",
   }),
-  doc("minutes", "Committee meeting", {
+  houseFileRow("minutes", "Committee meeting", {
     meeting_id: "meeting-1",
     content_type: null,
     storage_path: null,
@@ -166,19 +117,12 @@ const DOCS = [
 ];
 
 function resources(over: Partial<ResourcesData> = {}): ResourcesData {
-  const folders = [folder("House")];
-  return {
-    index: buildResourceIndex(folders, DOCS),
-    folderRows: folders,
-    viewer: { userId: "user-me", manages: true, uploads: true },
-    audience: (list) => resourceAudienceLabel(list, []),
-    loading: false,
-    failed: false,
-    error: undefined,
-    retrying: false,
-    retry: vi.fn(),
-    ...over,
-  };
+  return resourcesDataFixture({
+    folders: [namedFolderRow("House")],
+    documents: DOCS,
+    tiers: [],
+    over: { error: undefined, ...over },
+  });
 }
 
 /** A file opened on the phone (3C8, #7300; R4Phones2). */

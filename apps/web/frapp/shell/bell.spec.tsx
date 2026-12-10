@@ -390,4 +390,25 @@ describe("entryAddress", () => {
       }),
     ).toBe("/events");
   });
+
+  it("opens a minutes notice on its meeting's page, never today's minutes (3B12)", () => {
+    const minutes = (target: Record<string, unknown>, places?: Set<never>) =>
+      entryAddress(
+        {
+          id: "n3",
+          title: "Minutes posted",
+          created_at: now,
+          data: { target: { screen: "events", ...target } },
+        },
+        places,
+      );
+    expect(minutes({ eventId: "e1", meetingId: "m1" })).toBe(
+      "/events?event=e1",
+    );
+    // No event named, or an event notice that isn't about minutes.
+    expect(minutes({ meetingId: "m1" })).toBe("/events");
+    expect(minutes({ eventId: "e1" })).toBe("/events");
+    // Calendar off: nowhere, as any Calendar notice.
+    expect(minutes({ eventId: "e1", meetingId: "m1" }, new Set())).toBeNull();
+  });
 });

@@ -4,7 +4,12 @@ import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import type { AskSource, AskWorkStep } from "@repo/validation";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", async () => ({
+  useChapterAccent: () => null,
+  // The one rule for where minutes open (3B12), real.
+  minutesOpening: (await import("@repo/hooks/resources-minutes"))
+    .minutesOpening,
+}));
 
 import { Text } from "react-native";
 import { screenText } from "@/test/screen-text";
@@ -158,8 +163,27 @@ describe("askSourcePath", () => {
       CALENDAR_TASKS_PATH,
     );
     expect(askSourcePath(source({ type: "page", page: "points" }))).toBeNull();
-    expect(
-      askSourcePath(source({ type: "meeting", meeting_id: "m1" })),
-    ).toBeNull();
+    // Minutes not placed yet (their list on its way, or failed): today's
+    // address marked as a link's arrival, whose route hands them on.
+    expect(askSourcePath(source({ type: "meeting", meeting_id: "m1" }))).toBe(
+      "/minutes-details?id=m1&from=link",
+    );
+  });
+
+  it("opens minutes on their meeting's screen, or a draft in the editor (3B12)", () => {
+    const meeting = source({ type: "meeting", meeting_id: "m1" });
+    const minutes = (event_id: string | null, status: "draft" | "posted") =>
+      new Map([["m1", { event_id, status }]]);
+    expect(askSourcePath(meeting, minutes("e1", "posted"))).toBe(
+      "/x/event?id=e1",
+    );
+    expect(askSourcePath(meeting, minutes("e1", "draft"))).toBe(
+      "/x/minutes?id=m1",
+    );
+    // No event: today's address, whose route keeps today's screen for
+    // minutes with no meeting (`minutesHandoff` answers null).
+    expect(askSourcePath(meeting, minutes(null, "posted"))).toBe(
+      "/minutes-details?id=m1&from=link",
+    );
   });
 });

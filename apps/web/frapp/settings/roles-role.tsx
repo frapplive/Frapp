@@ -1,62 +1,35 @@
 "use client";
 
-import {
-  ArrowDown,
-  ArrowUp,
-  Ban,
-  ChevronDown,
-  ChevronRight,
-  Trash2,
-} from "lucide-react";
-import { useMemo, useState } from "react";
-import {
-  useChapterRoleColors,
-  useDeleteRole,
-  useUpdateRole,
-} from "@repo/hooks";
-import { useOverrideOverlay } from "@repo/hooks/permission-overlay";
+import { Ban, ChevronDown, ChevronRight } from "lucide-react";
+import { useChapterRoleColors, useIsPermissionHidden } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
-  overrideFromChoice,
-  overrideRow,
-  permissionGroups,
   roleHoldersValue,
-  switchLockedReason,
-  useStepRole,
   type OverrideChoice,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
 import {
-  isWildcardRole,
   mayGrant,
-  reachesOutside,
-  reachesRole,
-  reachesTier,
   type TieredRole,
   type TierRow,
 } from "@repo/hooks/role-tiers";
-import { lockedReasonFor } from "@repo/hooks/use-roles-data";
-import { useIsPermissionHidden } from "@repo/hooks";
+import { rolesViewState } from "@repo/hooks/roles-view-model";
 import {
-  CONTROL_WORDS,
-  ROLE_COLOR_SWATCHES,
+  roleTierChoices,
+  useRoleColorPicker,
+  useRoleOverrides,
+  useRoleOwnSwitches,
+  useRoleView,
+} from "@repo/hooks/use-role-view";
+import {
   ROLE_NAME_MAX_LENGTH,
-  SELF_ASSIGNABLE_REFUSAL_COPY,
-  SELF_ASSIGNABLE_SWITCH_DESCRIPTION,
-  deleteRoleConfirm,
   isActiveRole,
-  isEveryoneRole,
-  outsideTiersHeading,
   roleColorLabel,
   roleColorOrNull,
-  selfAssignableRefusal,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
-import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
 import { FOCUS_CLASS } from "../ui/focus";
-import type { MenuEntry } from "../ui/menu";
 import { Picker, PickerPill, type PickerOption } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { Group, Row } from "../ui/row";
@@ -65,19 +38,15 @@ import { Switch } from "../ui/switch";
 import { RowValue } from "./notifications-page";
 import {
   ColorDot,
-  GoneLine,
+  ConfirmDelete,
   LockedLine,
   PermissionSwitches,
-  RolesLoadFailed,
+  ViewFallback,
   ViewHead,
-  ViewSkeleton,
   failed,
+  menuEntries,
 } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
-import { useRolePermissionToggle } from "@repo/hooks/use-who-can";
-
-/** The Tier picker's value for "outside the tiers". */
-const OUTSIDE = "outside";
 
 /**
  * A role, opened (R15Settings "A role, opened"; `?view=role&item=<id>`):
@@ -106,31 +75,17 @@ export function RoleView({
   roleId: string | undefined;
   onBack: () => void;
 }) {
-  const { rolesQuery, tiersQuery, roles } = data;
-  const role = roles.find((candidate) => candidate.id === roleId) ?? null;
-  const head = <ViewHead backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />;
-  if (rolesQuery.isPending || tiersQuery.isPending) {
+  const role = data.roles.find((candidate) => candidate.id === roleId) ?? null;
+  const state = rolesViewState(data, "roles", role !== null);
+  if (state !== "ready" || !role) {
     return (
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        {head}
-        <ViewSkeleton />
-      </div>
-    );
-  }
-  if (!rolesQuery.data && (rolesQuery.isError || tiersQuery.isError)) {
-    return (
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        {head}
-        <RolesLoadFailed data={data} />
-      </div>
-    );
-  }
-  if (!role) {
-    return (
-      <div className="fr:flex fr:flex-col fr:gap-4">
-        {head}
-        <GoneLine what="role" backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />
-      </div>
+      <ViewFallback
+        state={state}
+        data={data}
+        head={<ViewHead backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />}
+        what="role"
+        onBack={onBack}
+      />
     );
   }
   return <RoleBody key={role.id} data={data} role={role} onBack={onBack} />;
@@ -145,102 +100,14 @@ function RoleBody({
   role: TieredRole;
   onBack: () => void;
 }) {
-  const { roles, tiers, reach, canManage, words, memberCounts, holders, hues } =
-    data;
+  const { reach, words, hues } = data;
   const { isOffline } = useNetwork();
-  const updateRole = useUpdateRole();
-  const deleteRole = useDeleteRole();
-  const [membersOpen, setMembersOpen] = useState(false);
-  const [confirming, setConfirming] = useState(false);
-  const stepper = useStepRole(
-    roles,
-    tiers,
-    (target) =>
-      canManage &&
-      (isWildcardRole(target)
-        ? reach.wildcard
-        : reachesRole(reach, target, tiers)),
-  );
-
-  const tier = tiers.find((candidate) => candidate.id === role.tier_id) ?? null;
-  const everyone = isEveryoneRole(role);
-  const wildcard = isWildcardRole(role);
-  const editable = canManage && reachesRole(reach, role, tiers);
-  const lockedReason = wildcard
-    ? ROLES_PAGE_WORDS.wildcardLocked
-    : lockedReasonFor({ canManage, reach }, editable, "role");
-  const writable = editable && !isOffline;
-
-  const save = (body: Parameters<typeof updateRole.mutateAsync>[0]["body"]) =>
-    updateRole.mutateAsync({ id: role.id, body }).catch((error: unknown) => {
-      failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
-      throw error;
-    });
-
-  const stepTo = (by: -1 | 1) =>
-    void stepper
-      .step(role, by)
-      .catch((error: unknown) =>
-        failed(ROLES_PAGE_WORDS.moveFailed(role.name), error),
-      );
-
-  const remove = () => {
-    setConfirming(false);
-    deleteRole
-      .mutateAsync(role.id)
-      .then(onBack, (error: unknown) =>
-        failed(ROLES_PAGE_WORDS.deleteFailed(role.name), error),
-      );
-  };
-
-  const menu: MenuEntry[] =
-    editable && !everyone
-      ? [
-          ...(stepper.canStep(role, -1)
-            ? [
-                {
-                  label: ROLES_PAGE_WORDS.moveUp,
-                  icon: <ArrowUp />,
-                  disabled: isOffline,
-                  onSelect: () => stepTo(-1),
-                },
-              ]
-            : []),
-          ...(stepper.canStep(role, 1)
-            ? [
-                {
-                  label: ROLES_PAGE_WORDS.moveDown,
-                  icon: <ArrowDown />,
-                  disabled: isOffline,
-                  onSelect: () => stepTo(1),
-                },
-              ]
-            : []),
-          ...(role.is_system
-            ? []
-            : [
-                "separator" as const,
-                {
-                  label: ROLES_PAGE_WORDS.deleteRole,
-                  icon: <Trash2 />,
-                  danger: true,
-                  disabled: isOffline || deleteRole.isPending,
-                  onSelect: () => setConfirming(true),
-                },
-              ]),
-        ]
-      : [];
-
-  const count = memberCounts ? (memberCounts.get(role.id) ?? 0) : null;
-  const names = holders.get(role.id) ?? [];
-  const confirmWords = deleteRoleConfirm(role.name);
-  const pickRefusal = role.system_key
-    ? null
-    : selfAssignableRefusal({
-        system_key: role.system_key,
-        tier_id: tier?.id ?? null,
-        permissions: role.permissions,
-      });
+  const view = useRoleView(data, role, {
+    isOffline,
+    failed,
+    onDeleted: onBack,
+  });
+  const { everyone, lockedReason, writable, names, membersOpen } = view;
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -249,10 +116,7 @@ function RoleBody({
         onBack={onBack}
         title={role.name}
         lead={<ColorDot hex={hues.get(role.id)} />}
-        menu={menu.filter(
-          (entry, index, all) =>
-            entry !== "separator" || (index > 0 && index < all.length - 1),
-        )}
+        menu={menuEntries(view.menu)}
       />
       {everyone ? (
         <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine>
@@ -266,7 +130,7 @@ function RoleBody({
         disabled={!writable || everyone}
         onSave={(name) =>
           savedOrSaid(
-            () => updateRole.mutateAsync({ id: role.id, body: { name } }),
+            () => view.rename(name),
             ROLES_PAGE_WORDS.renameFailed(role.name),
           )
         }
@@ -280,9 +144,7 @@ function RoleBody({
               data={data}
               role={role}
               disabled={!writable || everyone || isActiveRole(role)}
-              onPick={(tierId) =>
-                void save({ tier_id: tierId }).catch(() => {})
-              }
+              onPick={(tierId) => view.saveQuietly({ tier_id: tierId })}
             />
           }
         />
@@ -292,8 +154,8 @@ function RoleBody({
           trailing={
             <ColorPicker
               value={roleColorOrNull(role.color)}
-              disabled={!writable || updateRole.isPending}
-              onPick={(color) => void save({ color }).catch(() => {})}
+              disabled={!writable || view.saving}
+              onPick={(color) => view.saveQuietly({ color })}
             />
           }
         />
@@ -301,11 +163,13 @@ function RoleBody({
           size="compact"
           title={ROLES_PAGE_WORDS.members}
           onOpen={
-            names.length > 0 ? () => setMembersOpen(!membersOpen) : undefined
+            names.length > 0
+              ? () => view.setMembersOpen(!membersOpen)
+              : undefined
           }
           trailing={
             <>
-              <RowValue>{roleHoldersValue(count, names)}</RowValue>
+              <RowValue>{roleHoldersValue(view.count, names)}</RowValue>
               {names.length > 0 ? (
                 membersOpen ? (
                   <ChevronDown
@@ -329,23 +193,13 @@ function RoleBody({
           : null}
         <Row
           size="compact"
-          title={
-            everyone
-              ? ROLES_PAGE_WORDS.everyoneMention
-              : ROLES_PAGE_WORDS.mention
-          }
+          title={view.mentionWords}
           trailing={
             <Switch
-              label={
-                everyone
-                  ? ROLES_PAGE_WORDS.everyoneMention
-                  : ROLES_PAGE_WORDS.mention
-              }
+              label={view.mentionWords}
               checked={role.mentionable}
-              disabled={!writable || updateRole.isPending}
-              onCheckedChange={(on) =>
-                void save({ mentionable: on }).catch(() => {})
-              }
+              disabled={!writable || view.saving}
+              onCheckedChange={(on) => view.saveQuietly({ mentionable: on })}
             />
           }
         />
@@ -353,32 +207,24 @@ function RoleBody({
           <Row
             size="compact"
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
-            meta={
-              pickRefusal && !role.self_assignable
-                ? SELF_ASSIGNABLE_REFUSAL_COPY[pickRefusal]
-                : SELF_ASSIGNABLE_SWITCH_DESCRIPTION
-            }
+            meta={view.pickableMeta}
             trailing={
               <Switch
                 label={ROLES_PAGE_WORDS.nonChapterBusiness}
                 checked={role.self_assignable}
-                disabled={
-                  !writable ||
-                  updateRole.isPending ||
-                  (!!pickRefusal && !role.self_assignable)
-                }
+                disabled={view.pickableDisabled}
                 onCheckedChange={(on) =>
-                  void save({ self_assignable: on }).catch(() => {})
+                  view.saveQuietly({ self_assignable: on })
                 }
               />
             }
           />
         )}
       </Group>
-      {tier && !wildcard ? (
+      {view.tier && !view.wildcard ? (
         <OverrideList
           role={role}
-          tier={tier}
+          tier={view.tier}
           reachHolds={(permission) => mayGrant(reach, permission)}
           lockedReason={lockedReason}
           disabled={isOffline}
@@ -387,36 +233,22 @@ function RoleBody({
         <OwnSwitches
           data={data}
           role={role}
-          wildcard={wildcard}
+          wildcard={view.wildcard}
           lockedReason={lockedReason}
           disabled={isOffline}
         />
       )}
-      <Dialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={confirmWords.title}
-        line={confirmWords.body}
-        actions={
-          <>
-            <Button variant="quiet" onClick={() => setConfirming(false)}>
-              {CONTROL_WORDS.cancel}
-            </Button>
-            <Button variant="danger" onClick={remove}>
-              {confirmWords.action}
-            </Button>
-          </>
-        }
+      <ConfirmDelete
+        open={view.confirming}
+        onOpenChange={view.setConfirming}
+        words={view.confirmWords}
+        onConfirm={view.remove}
       />
     </div>
   );
 }
 
-/**
- * The role's tier, as a picker: every tier the viewer reaches (and the one
- * it is in), then outside the tiers. A Non-chapter business role stays
- * outside, as the API holds it (#4958).
- */
+/** The role's tier, as a picker (`roleTierChoices`). */
 function TierPicker({
   data,
   role,
@@ -428,30 +260,16 @@ function TierPicker({
   disabled: boolean;
   onPick: (tierId: string | null) => void;
 }) {
-  const { tiers, reach, words } = data;
-  const current =
-    tiers.find((candidate) => candidate.id === role.tier_id)?.id ?? null;
-  const options: PickerOption<string>[] = [
-    ...tiers
-      .filter(
-        (candidate) =>
-          candidate.id === current ||
-          (!role.self_assignable && reachesTier(reach, candidate)),
-      )
-      .map((candidate) => ({ value: candidate.id, label: candidate.name })),
-    ...(current === null || reachesOutside(reach)
-      ? [{ value: OUTSIDE, label: outsideTiersHeading(words.plural) }]
-      : []),
-  ];
+  const choices = roleTierChoices(data, role);
   return (
     <Picker<string>
       size="chip"
       align="end"
-      label={words.Singular}
-      value={current ?? OUTSIDE}
-      options={options}
-      disabled={disabled || options.length < 2}
-      onChange={(next) => onPick(next === OUTSIDE ? null : next)}
+      label={data.words.Singular}
+      value={choices.value}
+      options={choices.options}
+      disabled={disabled || choices.options.length < 2}
+      onChange={(next) => onPick(choices.tierIdOf(next))}
     />
   );
 }
@@ -470,30 +288,11 @@ function ColorPicker({
   disabled: boolean;
   onPick: (color: string | null) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  const chapterColors = useChapterRoleColors();
-  const swatches = useMemo(
-    () => [
-      ...ROLE_COLOR_SWATCHES.map((swatch) => ({
-        hex: swatch.hex as string,
-        label: swatch.label as string,
-      })),
-      ...chapterColors
-        .filter(
-          (hex) =>
-            !ROLE_COLOR_SWATCHES.some(
-              (swatch) => swatch.hex.toUpperCase() === hex.toUpperCase(),
-            ),
-        )
-        .map((hex) => ({ hex, label: roleColorLabel(hex) })),
-    ],
-    [chapterColors],
+  const { open, setOpen, swatches, pick, same } = useRoleColorPicker(
+    value,
+    onPick,
+    useChapterRoleColors(),
   );
-  const pick = (next: string | null) => {
-    setOpen(false);
-    if (next !== value) onPick(next);
-  };
-  const same = (hex: string) => value?.toUpperCase() === hex.toUpperCase();
   return (
     <Popover
       open={open}
@@ -554,15 +353,9 @@ function ColorPicker({
   );
 }
 
-const CHOICE_LABEL: Record<Exclude<OverrideChoice, "tier">, string> = {
-  on: ROLES_PAGE_WORDS.on,
-  off: ROLES_PAGE_WORDS.off,
-};
-
 /**
- * A role in a tier, each permission set apart from its tier where it needs
- * to be, one key of `permission_overrides` per pick, so two quick picks on
- * different rows never overwrite each other.
+ * A role in a tier (`useRoleOverrides`): each permission with what the role
+ * ends up with, and a picker of the three answers.
  */
 function OverrideList({
   role,
@@ -577,25 +370,12 @@ function OverrideList({
   lockedReason: string | null;
   disabled: boolean;
 }) {
-  const updateRole = useUpdateRole();
-  const isHidden = useIsPermissionHidden();
-  const overlay = useOverrideOverlay(
-    role,
-    (permission, value) =>
-      updateRole.mutateAsync({
-        id: role.id,
-        body: { permission_overrides: { [permission]: value } },
-      }),
-    (error) => failed(ROLES_PAGE_WORDS.saveFailed(role.name), error),
-  );
-  const groups = permissionGroups(
-    [
-      ...tier.permissions,
-      ...role.permissions,
-      ...Object.keys(role.permission_overrides),
-    ],
-    isHidden,
-  );
+  const { groups, rowOf, pending, pick } = useRoleOverrides(role, tier, {
+    reachHolds,
+    isHidden: useIsPermissionHidden(),
+    lockedReason,
+    failed,
+  });
   return (
     <>
       {groups.map((group) => (
@@ -603,43 +383,22 @@ function OverrideList({
           <SectionHeader title={group.label} />
           <Group>
             {group.entries.map((entry) => {
-              const row = overrideRow({
-                tierPermissions: tier.permissions,
-                storedOverride: role.permission_overrides[entry.permission],
-                override: overlay.overrideOf(entry.permission),
-                permission: entry.permission,
-                canGive: reachHolds(entry.permission),
-              });
-              const options: PickerOption<OverrideChoice>[] = row.choices.map(
-                (choice) =>
-                  choice === "tier"
-                    ? {
-                        value: "tier",
-                        label: ROLES_PAGE_WORDS.sameAsTier,
-                        detail: row.tierHas
-                          ? ROLES_PAGE_WORDS.on
-                          : ROLES_PAGE_WORDS.off,
-                      }
-                    : { value: choice, label: CHOICE_LABEL[choice] },
-              );
-              // On is offered only to who holds it (#4071): said on the row,
-              // as the tier page says a switch it can't turn on.
-              const onRefused = !lockedReason && !row.choices.includes("on");
+              const row = rowOf(entry.permission);
               return (
                 <Row
                   key={entry.permission}
                   size="compact"
                   title={entry.label}
                   meta={
-                    row.setApart || onRefused ? (
+                    row.setApart || row.onRefused ? (
                       <>
                         {row.setApart ? (
                           <span className="fr:text-accent-text">
                             {ROLES_PAGE_WORDS.setForRole}
                           </span>
                         ) : null}
-                        {row.setApart && onRefused ? " · " : null}
-                        {onRefused ? ROLES_PAGE_WORDS.lockedOwn : null}
+                        {row.setApart && row.onRefused ? " · " : null}
+                        {row.onRefused ? ROLES_PAGE_WORDS.lockedOwn : null}
                       </>
                     ) : undefined
                   }
@@ -647,22 +406,15 @@ function OverrideList({
                     <SetApartPicker
                       label={`${entry.label} for ${role.name}`}
                       value={row.choice}
-                      shown={
-                        row.holds ? ROLES_PAGE_WORDS.on : ROLES_PAGE_WORDS.off
-                      }
+                      shown={row.shown}
                       setApart={row.setApart}
-                      options={options}
+                      options={row.options}
                       disabled={
                         disabled ||
                         Boolean(lockedReason) ||
-                        overlay.pending === entry.permission
+                        pending === entry.permission
                       }
-                      onPick={(choice) =>
-                        void overlay.set(
-                          entry.permission,
-                          overrideFromChoice(choice),
-                        )
-                      }
+                      onPick={(choice) => pick(entry.permission, choice)}
                     />
                   }
                 />
@@ -720,11 +472,7 @@ function SetApartPicker({
   );
 }
 
-/**
- * A role with no tier to follow (outside the tiers, or the President's,
- * which holds everything): one switch per permission, saved as its whole
- * list.
- */
+/** A role with no tier to follow: one switch per permission (`useRoleOwnSwitches`). */
 function OwnSwitches({
   data,
   role,
@@ -738,25 +486,14 @@ function OwnSwitches({
   lockedReason: string | null;
   disabled: boolean;
 }) {
-  const holders = useMemo(() => [role], [role]);
-  const overlay = useRolePermissionToggle(holders, (holder, error) =>
-    failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
-  );
-  const held = overlay.permissionsOf(role);
   return (
     <PermissionSwitches
-      holderName={role.name}
-      extra={wildcard ? [] : held}
-      isOn={(permission) => wildcard || held.includes(permission)}
-      onToggle={(permission, on) => void overlay.toggle(role, permission, on)}
-      lockedReason={lockedReason}
-      rowLockedReason={(permission, on) =>
-        switchLockedReason(data.reach, permission, on, role)
-      }
-      pendingPermission={
-        overlay.pending?.id === role.id ? overlay.pending.permission : null
-      }
-      disabled={disabled}
+      {...useRoleOwnSwitches(data, role, {
+        wildcard,
+        lockedReason,
+        disabled,
+        failed,
+      })}
     />
   );
 }

@@ -19,7 +19,7 @@ import {
   memberLabel,
   notesSaveStatusLine,
 } from "@repo/validation";
-import { minutesPath } from "../shell/places";
+import { minutesPath, recordingPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { TextArea } from "../ui/field";
@@ -30,13 +30,6 @@ import { Sheet } from "../ui/sheet";
 import { Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { toast } from "../ui/toast";
-
-/**
- * The legacy minutes screen's address, which records on the phone until
- * the new recording screen (3B8) replaces it: `record=1` asks to record as
- * it opens. A route, not an import, so the fence holds.
- */
-const RECORD_PATHNAME = "/minutes-details";
 
 /**
  * A meeting with no posted minutes, on its event's screen (cutover 3B5,
@@ -313,9 +306,9 @@ function StartCard({
   };
   const record = async () => {
     const id = await card.byHand();
-    if (id) {
-      router.push({ pathname: RECORD_PATHNAME, params: { id, record: "1" } });
-    }
+    // The new recording screen (3B8), asking the recording notice at once,
+    // as the Minutes bar's Record does (3B12, #7290).
+    if (id) router.push(recordingPath(id, eventId, { record: true }));
   };
 
   return (

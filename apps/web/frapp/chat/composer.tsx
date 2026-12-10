@@ -47,6 +47,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
+  MINUTES_CARD_WORDS,
   recordTokensAsLabels,
   tooLongRefusal,
   type DraftPicks,
@@ -71,6 +72,7 @@ import {
   useMentionList,
   type ComposerMentions,
 } from "./mention-list";
+import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 
 /**
@@ -88,6 +90,9 @@ import { useStagedFiles, type StagedFile } from "./staged-files";
  * has (`@`, `+`, emoji), and Send forwards the two together; it can go with
  * no note at all. A forward carries no photos, GIF or card, so the plus
  * steps aside while one waits. Removing it, or Escape, forwards nothing.
+ * Posted minutes sent here from their event page (#7285) wait the same way,
+ * named by their meeting and day, and Send posts their card with the note
+ * above it.
  *
  * The plus at the field's start (R6Composer, #6450 step 3b) adds a Photo or
  * a GIF. Photos, and a file pasted or dropped on the conversation, go up at
@@ -144,6 +149,7 @@ export function Composer({
   onSend,
   onSaveEdit,
   onForward,
+  onSendMinutes,
   onTyping,
   className = "fr:px-pane-pad fr:pt-3.5 fr:pb-5",
   hold = null,
@@ -190,6 +196,16 @@ export function Composer({
    */
   onForward?: (
     messageId: string,
+    note: string,
+    mentionPicks: MentionPick[],
+  ) => Promise<void>;
+  /**
+   * Sends `target`'s minutes here as a card with the note written under
+   * it, which may be empty. Rejects to keep the minutes and the note
+   * waiting.
+   */
+  onSendMinutes?: (
+    meetingId: string,
     note: string,
     mentionPicks: MentionPick[],
   ) => Promise<void>;
@@ -267,6 +283,9 @@ export function Composer({
   if (!needs && needsSaid) setNeedsSaid(false);
   const editing = target?.kind === "edit" ? target : null;
   const forwarding = target?.kind === "forward" ? target : null;
+  const minutes = target?.kind === "minutes" ? target : null;
+  // What Send carries with the note: a message to forward, or minutes.
+  const carrying = forwarding ?? minutes;
   // While editing, the field holds the message being changed; the draft
   // waits underneath.
   const [editText, setEditText] = useState("");
@@ -297,11 +316,11 @@ export function Composer({
   }
   const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
   const text = editing ? editText : draft;
-  // A forward on its way: the field and the strip wait for its answer, as
-  // today's Forward can't be closed while its request is out. Otherwise a
-  // remove pressed then would look like a cancel the request never heard,
-  // and words written meanwhile would be emptied with the note.
-  const forwardOut = saving && target?.kind === "forward";
+  // A forward (or minutes) on its way: the field and the strip wait for its
+  // answer, as today's Forward can't be closed while its request is out.
+  // Otherwise a remove pressed then would look like a cancel the request
+  // never heard, and words written meanwhile would be emptied with the note.
+  const forwardOut = saving && carrying !== null;
   // Giving up a reply, an edit or a forward takes its line with it.
   const cancelTarget = () => {
     if (forwardOut) return;
@@ -310,7 +329,7 @@ export function Composer({
   };
   // Photos and GIFs join a new message or a reply, never an edit or a
   // forward, and not while nothing can be sent.
-  const wordsOnly = Boolean(editing) || Boolean(forwarding);
+  const wordsOnly = Boolean(editing) || Boolean(carrying);
   const takesPhotos = Boolean(uploadTo) && !wordsOnly && !hold && !busy;
   const takesGif =
     Boolean(onSendGif) && gifs.available && !wordsOnly && !hold && !busy;
@@ -321,8 +340,8 @@ export function Composer({
   // after.
   const files = wordsOnly ? [] : staged.files;
   const uploading = !wordsOnly && staged.uploading;
-  // A forward goes with or without a note.
-  const empty = !forwarding && text.trim().length === 0 && files.length === 0;
+  // A forward, or minutes, go with or without a note.
+  const empty = !carrying && text.trim().length === 0 && files.length === 0;
   // Send can't be pressed: held, nothing written, a photo still going up,
   // or an edit still saving.
   const blocked =
@@ -338,10 +357,18 @@ export function Composer({
         : null);
 
   // A strip opening, or a conversation changing, puts the cursor in the box.
-  const targetKey = target ? `${target.kind}:${target.messageId}` : "";
+  const targetKey = target
+    ? `${target.kind}:${target.kind === "minutes" ? target.meetingId : target.messageId}`
+    : "";
   useEffect(() => {
     if (takesFocus) field.current?.focus();
   }, [targetKey, takesFocus]);
+  // What waits now, for a send's answer to read: another message can be
+  // picked while one is on its way.
+  const waitingKey = useRef(targetKey);
+  useEffect(() => {
+    waitingKey.current = targetKey;
+  }, [targetKey]);
 
   // Grows with its lines, up to its cap, then scrolls.
   useEffect(() => {
@@ -414,8 +441,20 @@ export function Composer({
     const shown = text.trim();
     // Each task picked from the `+` list goes out as its token.
     const sent = mention.bodyFor(shown);
-    if (forwarding) {
-      if (!onForward) return;
+    if (carrying) {
+      const go =
+        carrying.kind === "forward"
+          ? onForward && {
+              id: carrying.messageId,
+              run: onForward,
+              failure: forwardFailureBody,
+            }
+          : onSendMinutes && {
+              id: carrying.meetingId,
+              run: onSendMinutes,
+              failure: minutesSendFailureBody,
+            };
+      if (!go) return;
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
       if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
@@ -424,17 +463,22 @@ export function Composer({
         );
         return;
       }
+      const of = targetKey;
       setSaving(true);
-      void onForward(forwarding.messageId, sent, mention.picksFor(shown))
+      void go
+        .run(go.id, sent, mention.picksFor(shown))
         .then(() => {
+          // The note went with it. The strip goes only if it still holds
+          // what was sent, never one picked while this was on its way, as
+          // the phone's does.
           refreshTaskMentions(sent);
           onDraftChange("");
           mention.clearPicks();
-          onCancelTarget();
+          if (waitingKey.current === of) onCancelTarget();
         })
         // Still waiting, with why it didn't go, in the words today's
-        // Forward says it in.
-        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
+        // Forward (or Send to a channel) says it in.
+        .catch((error: unknown) => setHeld(go.failure(error)))
         .finally(() => setSaving(false));
       return;
     }
@@ -758,6 +802,14 @@ export function Composer({
             <p className="fr:m-0 fr:text-meta fr:text-text-muted">
               {target.kind === "edit" ? (
                 COMPOSER_WORDS.editing
+              ) : target.kind === "minutes" ? (
+                <>
+                  {MINUTES_CARD_WORDS.type}
+                  {" · "}
+                  <span className="fr:font-semibold fr:text-text">
+                    <EmojiText text={target.name} />
+                  </span>
+                </>
               ) : target.name === null ? (
                 COMPOSER_WORDS.forwarding
               ) : (
@@ -783,7 +835,9 @@ export function Composer({
                 ? COMPOSER_WORDS.stopReplying
                 : target.kind === "forward"
                   ? COMPOSER_WORDS.stopForwarding
-                  : COMPOSER_WORDS.stopEditing
+                  : target.kind === "minutes"
+                    ? MINUTES_CARD_WORDS.dontSend
+                    : COMPOSER_WORDS.stopEditing
             }
             size="small"
             aria-disabled={forwardOut || undefined}
