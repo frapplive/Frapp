@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   aiKnown: true,
 }));
 
+// Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
+vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -226,17 +228,15 @@ describe("the phone's Settings lists", () => {
     expect(said).not.toContain("Terms and privacy");
   });
 
-  it("lists a page's settings under its tabs, each opening where it lives today", async () => {
+  it("lists a page's settings, each opening where it lives today", async () => {
     state.permissions = ["*"];
-    await draw(<SettingsPageScreen id="points-and-hours" />);
-    const said = screenText(tree!);
-    expect(said).toContain("Points and hours");
-    expect(said).toContain("Service hours");
-    await press("Service hours rules");
+    await draw(<SettingsPageScreen id="account" />);
+    expect(screenText(tree!)).toContain("Account");
+    await press("Sign out");
     expect(vi.mocked(openSetting)).toHaveBeenCalledWith(
       router,
-      expect.objectContaining({ id: "service-rules" }),
-      expect.objectContaining({ chapterFeatures: true }),
+      expect.objectContaining({ id: "sign-out" }),
+      expect.anything(),
     );
   });
 
@@ -263,19 +263,5 @@ describe("the phone's Settings lists", () => {
     expect(router.push).toHaveBeenCalledWith(
       "/x/settings-page?page=chat&view=blocked",
     );
-  });
-
-  it("says a page only the web dashboard changes is changed there", async () => {
-    state.permissions = ["*"];
-    await draw(<SettingsPageScreen id="billing" />);
-    expect(screenText(tree!)).toContain("Changed on the web dashboard.");
-  });
-
-  it("says so at a page the viewer has nothing on", async () => {
-    await draw(<SettingsPageScreen id="logs" />);
-    expect(screenText(tree!)).toContain(
-      "Your role can't change anything on this page.",
-    );
-    expect(names()).toContain("Back to Chapter settings");
   });
 });

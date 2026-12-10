@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
 import { SHELL_WORDS } from "@repo/validation";
-import { SHELL_PATHS } from "../shell/places";
+import { asRoute } from "@/lib/href";
+import { SHELL_PATHS, settingsPageRoute } from "../shell/places";
 import { ActionBar } from "../ui/action-bar";
 import { Header } from "../ui/header";
 import type { MenuEntry } from "../ui/menu";
@@ -32,7 +33,7 @@ export function Gallery() {
     {
       label: SHELL_WORDS.appearance,
       icon: "edit",
-      onSelect: () => router.push(SHELL_PATHS.appearance),
+      onSelect: () => router.push(asRoute(settingsPageRoute({ id: "appearance" }))),
     },
     {
       label: linked ? "Remove the link" : "Add the link",

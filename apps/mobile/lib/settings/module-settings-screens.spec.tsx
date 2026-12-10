@@ -62,6 +62,12 @@ const h = vi.hoisted(() => ({
   >(),
 }));
 
+// An arrival from outside hands off to the new Frapp (3F10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
 vi.mock("react-native", async () => {
   const { reactNativeStub } = await import("@/test/react-native-stub");
   return reactNativeStub;

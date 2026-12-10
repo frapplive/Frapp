@@ -120,12 +120,6 @@ const PENDING_PAGES: readonly SettingsPageId[] = [
   "linked-apps",
   "intelligence",
   "account",
-  "billing",
-  "points-and-hours",
-  "recruitment",
-  "chapter-intelligence",
-  "logs",
-  "reports",
 ];
 
 /** A schema's own keys, through its optional and nullable wrappers. */

@@ -134,8 +134,6 @@ export const SHELL_PATHS = {
   editProfile: "/x/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
   serviceEntry: "/x/service-entry",
-  /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
-  appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
   newThing: "/x/new",

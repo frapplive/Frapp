@@ -123,7 +123,10 @@ describe("resolveNotificationTarget", () => {
     // ignores and the new Frapp's hand-off opens as its report queue (3F10).
     expect(
       resolveNotificationTarget(payload({ screen: "chat_reports" })),
-    ).toEqual({ pathname: "/notifications", params: { screen: "chat_reports" } });
+    ).toEqual({
+      pathname: "/notifications",
+      params: { screen: "chat_reports" },
+    });
     expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 

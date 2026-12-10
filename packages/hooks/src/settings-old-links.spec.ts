@@ -71,11 +71,17 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     ["tab=rush", "/settings/chapter/recruitment"],
     ["tab=reports", "/settings/chapter/reports"],
     // A page a row opens (`&page=`), and a tool.
-    ["tab=chat&page=chat-admin", "/settings/chapter/chat?tab=chat&view=channels"],
+    [
+      "tab=chat&page=chat-admin",
+      "/settings/chapter/chat?tab=chat&view=channels",
+    ],
     ["tab=chat&page=reports", "/settings/chapter/chat?tab=chat&view=reports"],
     ["tab=chat&page=background", "/settings/chapter/profile?view=background"],
     ["tab=reports&page=reports", "/settings/chapter/reports"],
-    ["tab=points&page=points-ledger", "/settings/chapter/points?tab=points&view=ledger"],
+    [
+      "tab=points&page=points-ledger",
+      "/settings/chapter/points?tab=points&view=ledger",
+    ],
     [
       "tab=hours&page=service-history",
       "/settings/chapter/points?tab=service&view=service-history",
@@ -84,7 +90,10 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
       "tab=geofences&page=study-zones",
       "/settings/chapter/points?tab=study&view=study-zones",
     ],
-    ["tab=hours&page=goal-study", "/settings/chapter/points?tab=study&view=goal-study"],
+    [
+      "tab=hours&page=goal-study",
+      "/settings/chapter/points?tab=study&view=goal-study",
+    ],
     ["tab=meetings&page=sections", "/settings/chapter/meetings?view=sections"],
     ["tab=rush&page=stages", "/settings/chapter/recruitment?view=stages"],
     // A page today's row opens that the new page doesn't: its page.
@@ -118,9 +127,9 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
     "tab=billing&checkout=success",
   ])("keeps /settings?%s on today's page", (search) => {
     expect(web(search)).toBe("today");
-    expect(oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search)))).toBe(
-      "/settings",
-    );
+    expect(
+      oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search))),
+    ).toBe("/settings");
   });
 
   it("leaves the window's own address alone", () => {
@@ -129,9 +138,9 @@ describe("old Chapter settings links on web (/settings?tab=)", () => {
   });
 
   it("opens a new report's link on the report queue", () => {
-    expect(
-      oldSettingsWebPath({ to: "page", home: CHAT_REPORTS_HOME }),
-    ).toBe("/settings/chapter/chat?tab=chat&view=reports");
+    expect(oldSettingsWebPath({ to: "page", home: CHAT_REPORTS_HOME })).toBe(
+      "/settings/chapter/chat?tab=chat&view=reports",
+    );
   });
 });
 
@@ -161,9 +170,9 @@ describe("old personal settings links on web (/preferences?section=)", () => {
     "section=chat&linked=google",
   ])("keeps /preferences?%s on today's page", (search) => {
     expect(web(search)).toBe("today");
-    expect(oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search)))).toBe(
-      "/preferences",
-    );
+    expect(
+      oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search))),
+    ).toBe("/preferences");
   });
 });
 
@@ -228,11 +237,7 @@ describe("old settings routes on the phone", () => {
     ["/chapter-roles", {}, { to: "page", home: { page: "roles" } }],
     ["/chapter-logs", {}, { to: "page", home: { page: "logs" } }],
     ["/chapter-privacy", {}, { to: "page", home: { page: "reports" } }],
-    [
-      "/chapter-ai",
-      {},
-      { to: "page", home: { page: "chapter-intelligence" } },
-    ],
+    ["/chapter-ai", {}, { to: "page", home: { page: "chapter-intelligence" } }],
     [
       "/module-settings",
       { module: "points" },
@@ -243,7 +248,11 @@ describe("old settings routes on the phone", () => {
       { module: "hours", page: "goal-service" },
       {
         to: "page",
-        home: { page: "points-and-hours", tab: "service", view: "goal-service" },
+        home: {
+          page: "points-and-hours",
+          tab: "service",
+          view: "goal-service",
+        },
       },
     ],
     [

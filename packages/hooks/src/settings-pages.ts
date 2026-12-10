@@ -304,7 +304,15 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   "calendar",
   "meetings",
   "resources",
-  // 3F10 (#7452): Appearance, moved into the window.
+  // 3F9 (#7451): Points and hours, Recruitment, chapter Frapp Intelligence.
+  "points-and-hours",
+  "recruitment",
+  "chapter-intelligence",
+  // 3F10 (#7452): Plan and billing, Logs, Reports and data, and Appearance,
+  // moved into the window.
+  "billing",
+  "logs",
+  "reports",
   "appearance",
 ];
 

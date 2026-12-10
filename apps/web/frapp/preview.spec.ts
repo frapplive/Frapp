@@ -668,7 +668,10 @@ describe("Settings' old links (3F10, #7452)", () => {
   it.each([
     // `/settings?…`, Chapter settings' rail.
     ["/settings?tab=org", () => "/settings/chapter/profile"],
-    ["/settings?tab=roles&role=r1", () => "/settings/chapter/roles?view=role&item=r1"],
+    [
+      "/settings?tab=roles&role=r1",
+      () => "/settings/chapter/roles?view=role&item=r1",
+    ],
     ["/settings?tab=chat&tool=x&page=y", () => "today"],
     [
       "/settings?tab=points",

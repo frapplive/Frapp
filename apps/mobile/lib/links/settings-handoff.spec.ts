@@ -5,7 +5,11 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("./link-handoff", () => ({ useLinkHandoff: () => false }));
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
-import { PLACE_PATHS, SHELL_PATHS, settingsPageRoute } from "@/frapp/shell/places";
+import {
+  PLACE_PATHS,
+  SHELL_PATHS,
+  settingsPageRoute,
+} from "@/frapp/shell/places";
 import { resolveNotificationTarget } from "@/lib/notifications/targets";
 import {
   HANDED_OFF_PATHNAMES,
@@ -20,7 +24,13 @@ const built = (id: string, route: string) =>
 
 /** Old settings routes on the phone (3F10, #7452). */
 describe("today's settings routes in the new Settings", () => {
-  it.each<[Parameters<typeof settingsHandoff>[0], Record<string, string>, () => string | null]>([
+  it.each<
+    [
+      Parameters<typeof settingsHandoff>[0],
+      Record<string, string>,
+      () => string | null,
+    ]
+  >([
     ["/preferences", {}, () => SHELL_PATHS.settings],
     [
       "/preferences",
@@ -41,8 +51,16 @@ describe("today's settings routes in the new Settings", () => {
       {},
       () => settingsPageRoute({ id: "chapter-profile" }, { view: "type" }),
     ],
-    ["/chapter-roles", { from: "link" }, () => settingsPageRoute({ id: "roles" })],
-    ["/chapter-logs", {}, () => built("logs", settingsPageRoute({ id: "logs" }))],
+    [
+      "/chapter-roles",
+      { from: "link" },
+      () => settingsPageRoute({ id: "roles" }),
+    ],
+    [
+      "/chapter-logs",
+      {},
+      () => built("logs", settingsPageRoute({ id: "logs" })),
+    ],
     [
       "/chapter-privacy",
       {},

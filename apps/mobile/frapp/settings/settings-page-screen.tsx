@@ -26,6 +26,19 @@ import {
 import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
 import { MeetingSectionsScreen, MeetingsScreen } from "./meetings-screen";
 import { DriveScreen, ResourcesScreen } from "./resources-screen";
+import { PointsScreen } from "./points-screen";
+import { GoalScreen } from "./goal-view";
+import {
+  PointsLedgerScreen,
+  ServiceHistoryScreen,
+  StudyZonesScreen,
+} from "./points-tools";
+import { RecruitmentScreen, RecruitmentViewScreen } from "./recruitment-screen";
+import { ChapterIntelligenceScreen } from "./chapter-intelligence-screen";
+import { BillingScreen } from "./billing-screen";
+import { LogsScreen } from "./logs-screen";
+import { ReportsScreen } from "./reports-screen";
+import { goalOfView } from "@repo/hooks/points-hours-settings";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
   ConversationsYouChangedScreen,
@@ -178,6 +191,26 @@ export const BUILT_PAGE_SCREENS: Partial<
     ) : (
       <ResourcesScreen tab={tab} can={can} straight={straight} />
     ),
+  // 3F9 (#7451): Points and hours, Recruitment, chapter Frapp Intelligence.
+  "points-and-hours": ({ view, tab, can, straight }) => {
+    const metric = goalOfView(view);
+    if (metric) return <GoalScreen metric={metric} />;
+    if (view === "ledger") return <PointsLedgerScreen />;
+    if (view === "service-history") return <ServiceHistoryScreen />;
+    if (view === "study-zones") return <StudyZonesScreen />;
+    return <PointsScreen tab={tab} can={can} straight={straight} />;
+  },
+  recruitment: ({ view, item, can, straight }) =>
+    view === "interest-form" || view === "stages" || view === "tags" ? (
+      <RecruitmentViewScreen view={view} item={item} />
+    ) : (
+      <RecruitmentScreen can={can} straight={straight} />
+    ),
+  "chapter-intelligence": ChapterIntelligenceScreen,
+  // 3F10 (#7452): Plan and billing (read-only on the phone), Logs, Reports.
+  billing: BillingScreen,
+  logs: LogsScreen,
+  reports: ReportsScreen,
 };
 
 /**

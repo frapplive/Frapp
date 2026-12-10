@@ -210,9 +210,7 @@ function chapterLink(query: Query): OldSettingsLink {
       ? onPage(MODULE_HOMES[moduleKey])
       : { to: "group", area: "chapter" };
   }
-  const tool = query.page
-    ? TOOL_VIEWS[`${tab}:${query.page}`]
-    : TAB_HOMES[tab];
+  const tool = query.page ? TOOL_VIEWS[`${tab}:${query.page}`] : TAB_HOMES[tab];
   if (tool) return onPage(tool);
   const home =
     homeFromEntries(
@@ -265,14 +263,18 @@ export function oldSettingsWebLink(query: Query): OldSettingsLink | null {
       : { to: "today" };
   }
   if (!keys.some((key) => key !== "from")) return null;
-  return readsAll(query, READ_ON_SETTINGS) ? chapterLink(query) : { to: "today" };
+  return readsAll(query, READ_ON_SETTINGS)
+    ? chapterLink(query)
+    : { to: "today" };
 }
 
 /**
  * Whether an old web link was to your own settings (`?section=`) or to
  * Chapter settings: where today's page is, for one that stays there.
  */
-export function oldSettingsWebRoute(query: Query): "/preferences" | "/settings" {
+export function oldSettingsWebRoute(
+  query: Query,
+): "/preferences" | "/settings" {
   return query.section !== undefined ? "/preferences" : "/settings";
 }
 
@@ -316,7 +318,9 @@ export type OldPhoneSettingsRoute = (typeof OLD_PHONE_SETTINGS_ROUTES)[number];
  * `apps/mobile`).
  */
 const READ_ON_PHONE = ["setting", "from"] as const;
-const PHONE_ROUTE_PARAMS: Partial<Record<OldPhoneSettingsRoute, readonly string[]>> = {
+const PHONE_ROUTE_PARAMS: Partial<
+  Record<OldPhoneSettingsRoute, readonly string[]>
+> = {
   "/preferences": ["page"],
   "/module-settings": ["module", "page"],
 };
@@ -332,7 +336,9 @@ export function oldPhoneSettingsLink(
 ): OldSettingsLink {
   if (route === "/channel-settings") return { to: "today" };
   // A param the new page doesn't read (a sign-in's return, say) is today's.
-  if (!readsAll(query, [...READ_ON_PHONE, ...(PHONE_ROUTE_PARAMS[route] ?? [])])) {
+  if (
+    !readsAll(query, [...READ_ON_PHONE, ...(PHONE_ROUTE_PARAMS[route] ?? [])])
+  ) {
     return { to: "today" };
   }
   if (route === "/preferences") {
@@ -357,7 +363,9 @@ export function oldPhoneSettingsLink(
   }
   if (route === "/module-settings") {
     const moduleKey = query.module ?? "";
-    const tool = query.page ? TOOL_VIEWS[`${moduleKey}:${query.page}`] : undefined;
+    const tool = query.page
+      ? TOOL_VIEWS[`${moduleKey}:${query.page}`]
+      : undefined;
     if (tool) return onPage(tool);
     const home =
       homeFromEntries(

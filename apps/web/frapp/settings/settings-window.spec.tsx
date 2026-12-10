@@ -26,6 +26,7 @@ vi.mock("@repo/hooks", async () => {
         aiAvailable: true,
         council: state.council,
         isModuleEnabled: () => true,
+        newSettings: true,
       };
       return {
         pages: actual.settingsPagesFor(context),
@@ -51,6 +52,22 @@ vi.mock("./resources-page", () => ({
 }));
 vi.mock("./meetings-page", () => ({
   MeetingsPage: () => <p>meetings page</p>,
+}));
+vi.mock("./points-page", () => ({
+  PointsPage: () => <p>points page</p>,
+}));
+vi.mock("./recruitment-page", () => ({
+  RecruitmentPage: () => <p>recruitment page</p>,
+}));
+vi.mock("./chapter-intelligence-page", () => ({
+  ChapterIntelligencePage: () => <p>chapter intelligence page</p>,
+}));
+vi.mock("./billing-page", () => ({
+  BillingPage: () => <p>billing page</p>,
+}));
+vi.mock("./logs-page", () => ({ LogsPage: () => <p>logs page</p> }));
+vi.mock("./reports-page", () => ({
+  ReportsPage: () => <p>reports page</p>,
 }));
 vi.mock("./calendar-page", () => ({
   CalendarPage: () => <p>calendar page</p>,
@@ -90,7 +107,7 @@ describe("the Settings window", () => {
     state.push.mockReset();
   });
 
-  it("gives a member the five pages under User, opened at the first (R12Member)", () => {
+  it("gives a member the six pages under User, opened at the first (R12Member)", () => {
     render(<SettingsWindow area="personal" />);
     const pages = list()
       .getAllByRole("button")
@@ -98,6 +115,7 @@ describe("the Settings window", () => {
     expect(pages).toEqual([
       "Notifications",
       "Chat",
+      "Appearance",
       "Linked apps",
       "Frapp Intelligence",
       "Account",
@@ -161,7 +179,7 @@ describe("the Settings window", () => {
     state.council = true;
     render(<SettingsWindow area="personal" />);
     expect(list().queryByText("Chapter")).toBeNull();
-    expect(list().getAllByRole("button")).toHaveLength(5);
+    expect(list().getAllByRole("button")).toHaveLength(6);
   });
 
   it("calls nothing someone else's until the AI read answers", () => {
@@ -190,20 +208,17 @@ describe("the Settings window", () => {
     expect(screen.getByText("chapter chat page")).toBeInTheDocument();
   });
 
-  it("gives an exec all nineteen, with breaks between the Chapter clusters (R12You)", () => {
+  it("gives an exec all twenty, with breaks between the Chapter clusters (R12You)", () => {
     state.permissions = ["*"];
     const { container } = render(
       <SettingsWindow area="chapter" slug="points" />,
     );
-    expect(list().getAllByRole("button")).toHaveLength(19);
+    expect(list().getAllByRole("button")).toHaveLength(20);
     expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(3);
     expect(
       screen.getByRole("heading", { level: 1, name: "Points and hours" }),
     ).toBeInTheDocument();
-    // A feature page's settings sit under its tabs.
-    expect(
-      screen.getByRole("heading", { name: "Service hours" }),
-    ).toBeInTheDocument();
+    expect(screen.getByText("points page")).toBeInTheDocument();
   });
 
   it("goes back to the top of the open page when the list opens it again", async () => {
