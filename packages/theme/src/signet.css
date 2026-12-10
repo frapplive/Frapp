@@ -3,11 +3,11 @@
 /*
  * Signet design tokens — the dark-first violet near-black system.
  *
- * This stylesheet is what BOTH web surfaces ship — `apps/web` since the #920
- * shell cutover, `apps/landing` since its token cutover (#2366). A surface
- * imports exactly one stylesheet, because the two systems must not mix on one
- * surface (`spec/ui/design-system/foundations.md` §1), and `signet.css.spec.ts`
- * pins that wiring for both apps.
+ * `apps/web` ships this stylesheet since the #920 shell cutover. `apps/landing`
+ * shipped it from its token cutover (#2366) until it moved to the new look's
+ * `frapp.css` (#6138). A surface imports exactly one stylesheet, because two
+ * systems must not mix on one surface (`spec/ui/design-system/foundations.md`
+ * §1), and `signet.css.spec.ts` pins that wiring for both apps.
  *
  * The legacy bone/bronze counterpart, `globals.css`, was DELETED in that same
  * cutover, along with its package export — a cutover deletes what it replaces,

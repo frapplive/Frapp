@@ -37,7 +37,7 @@ describe("Health › Agents", () => {
     const accounts = [account(PAUL, "Max", { ready: false }), account(SHAWN, "Max", { ready: false })];
     const forPaul = agentsData(accounts, [], NONE, NOON, PAUL).accounts;
     expect(forPaul.map((row) => [row.person, row.action])).toEqual([
-      ["paul", { kind: "setup", label: "Set up", href: "/settings/accounts/setup?label=Max", outside: false }],
+      ["paul", { kind: "setup", label: "Set up", href: "/settings/accounts?setup=Max", outside: false }],
       ["shawn", null],
     ]);
     // Everyone still reads every account's state and why.
@@ -55,8 +55,8 @@ describe("Health › Agents", () => {
   it("counts the starts waiting on an account by its person and its name, not its name alone", () => {
     const waiting = { state: "waiting", account: "Max", accountGithubId: SHAWN } as const;
     const rows = agentsData([account(PAUL, "Max"), account(SHAWN, "Max")], [waiting, waiting] as never, NONE, NOON, PAUL).accounts;
-    expect(rows.map((row) => row.menu.waiting)).toEqual([null, { words: "2 starts waiting in Queue", href: "/queue" }]);
-    expect(rows.map((row) => row.hour)).toEqual(["4 this hour", "4 this hour"]);
+    expect(rows.map((row) => row.menu.waiting)).toEqual([null, { words: "2 starts waiting in line", href: "/work" }]);
+    expect(rows.map((row) => row.running)).toEqual(["0 agents", "0 agents"]);
   });
 
   it("says each state as drawn (#7467 step 3): Full until with the starts paused there, Sign-in ended, not connected, Starts not taken", () => {
@@ -121,11 +121,18 @@ describe("an account's meter on its row (#7467)", () => {
       state: "on",
       readAt: NOW.toISOString(),
       windows: [
-        { name: "5-hour", percent: 0, resetsAt: null, running: false, stop: 80 },
-        { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", running: true, stop: 90 },
+        { name: "5-hour", percent: 0, resetsAt: null, running: false, stop: 80, needed: 0, room: 0 },
+        { name: "Week", percent: 93, resetsAt: "2026-12-11T22:59:59Z", running: true, stop: 90, needed: 0, room: 0 },
       ],
     });
-    expect(meterOf(said, NOW).windows.map((one) => one.stop)).toEqual([85, 95]);
+    // 95% of each since pacing (the pacing page: "replaces today's 85% line").
+    expect(meterOf(said, NOW).windows.map((one) => one.stop)).toEqual([95, 95]);
+    // What running agents still need, and the room left to the stop line, are drawn on a paced 5-hour window only, never
+    // past 100%, and not on a stale reading.
+    expect(meterOf(said, NOW, undefined, 30, true).windows.map((one) => [one.needed, one.room])).toEqual([[30, 65], [0, 0]]);
+    expect(meterOf(said, NOW, undefined, 30).windows.map((one) => [one.needed, one.room])).toEqual([[0, 0], [0, 0]]);
+    expect(meterOf({ ...said, limits: [{ kind: "session", percent: 90, resetsAt: "2026-12-09T07:00:00Z", model: null }] }, NOW, undefined, 30, true).windows[0]).toMatchObject({ needed: 10, room: 0 });
+    expect(meterOf({ ...said, readAt: new Date(NOW.getTime() - 3_600_000) }, NOW, undefined, 30, true).windows[0]?.needed).toBe(0);
     expect(meterOf({ ...said, limits: [{ kind: "session", percent: 1, resetsAt: "not a time", model: null }] }, NOW).windows[0]?.resetsAt).toBeNull();
     // A sign-in whose first reading never came is never read, not read 56 years ago.
     expect(meterOf({ readAt: new Date(0), limits: [] }, NOW)).toMatchObject({ state: "stale", readAt: null });

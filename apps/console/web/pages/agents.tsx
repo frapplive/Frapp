@@ -1,8 +1,9 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 
-import { leave, postForm, ReadFailed } from "../api.js";
+import { postForm, ReadFailed } from "../api.js";
+import { useBack } from "../back.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { CardView, useCardAnswer } from "../kit/card.js";
 import { Menu } from "../kit/menu.js";
@@ -17,6 +18,7 @@ import {
   agentsRead,
   agentsView,
   AGENTS_AT_WORK_PATH,
+  GATEWAY_PATH,
   SHELL_READ,
   type AgentData,
   type AgentsAtWorkData,
@@ -27,9 +29,6 @@ import {
 
 /** How often an open Agents page reads itself again with nothing announced: an agent that stops calling goes from Working to quiet by the clock alone (facts.ts `LIVE_MINUTES`), as the sidebar's read does. */
 const QUIET_CHECK_MS = 60_000;
-
-/** The MCP gateway: the connections and the call log, still a server page. */
-const GATEWAY_PATH = "/settings/gateway";
 
 function AgentRowView({ row }: { row: AgentsRow }) {
   return (
@@ -191,16 +190,6 @@ function MessageBox({ data }: { data: AgentData }) {
   );
 }
 
-/** Where Back goes: where the person came from inside the app, or the Agents page for a link opened from outside it. */
-function useBack() {
-  const navigate = useNavigate();
-  const { key } = useLocation();
-  return () => {
-    if (key !== "default") void navigate(-1);
-    else void navigate(AGENTS_AT_WORK_PATH);
-  };
-}
-
 /**
  * One agent's page (#7402). What it told the console and did: its plan's card while that waits for a yes (answered here,
  * as in the Inbox), one thread of its notes and messages with a box to write to it, its newest calls, its state, what it
@@ -216,12 +205,13 @@ export function AgentPage() {
 
 function AgentView({ id }: { id: string }) {
   const client = useQueryClient();
+  const navigate = useNavigate();
   const read = agentRead(new URLSearchParams(), `${AGENTS_AT_WORK_PATH}/${id}`);
   const { data, error } = useQuery({
     ...queryOf<AgentData>(read),
     refetchInterval: QUIET_CHECK_MS,
   });
-  const back = useBack();
+  const back = useBack(AGENTS_AT_WORK_PATH);
   const reread = () => Promise.all([client.invalidateQueries({ queryKey: read.key }), client.invalidateQueries({ queryKey: SHELL_READ.key })]);
   const { pressing, refused, problem, notice, answer } = useCardAnswer({
     reread,
@@ -244,7 +234,7 @@ function AgentView({ id }: { id: string }) {
           items={[
             {
               label: "Its calls in the log",
-              onPress: () => leave.to(data.callsHref),
+              onPress: () => void navigate(data.callsHref),
             },
             ...(data.sessionLink
               ? [
@@ -329,9 +319,9 @@ function AgentView({ id }: { id: string }) {
             <section className="st" aria-label="Calls">
               <h2 className="sec">
                 Calls<span className="n">{data.calls.total}</span>
-                <a className="tail" href={data.callsHref}>
+                <Link className="tail" to={data.callsHref}>
                   {data.calls.link}
-                </a>
+                </Link>
               </h2>
               <div className="grp">
                 {data.calls.rows.length ? (

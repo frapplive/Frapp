@@ -9,7 +9,8 @@ import type { Db } from "./db.js";
 import { clock } from "./day.js";
 import { isLive, pressNow, requeues, type PressFacts, type PressNow } from "./facts.js";
 import { afterMet, PLACE } from "./plan-standing.js";
-import { RUNNING_STARTS, runningCutoffs, type QueueKind } from "./queue.js";
+import type { QueueKind } from "./queue.js";
+import { RUNNING_STARTS, runningCutoffs } from "./session-ties.js";
 import { SESSION_OF } from "./session-ties.js";
 import { accountWhy, type Account } from "./starts.js";
 
@@ -39,9 +40,9 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
   const issues = [...new Set(targets.map((target) => target.issue))];
   const chores = [...new Set(targets.filter((target) => target.kind === "chore").map((target) => target.issue))];
   const [rows, starts, heads] = await Promise.all([
-    db.query<{ id: string | number; kind: string; issue: number; state: "needs_yes" | "waiting" | "held" | "starting"; after_issue: number | null; after_met: boolean | null; after_pull: string | number | null; reason: string | null; requeued_from: string | number | null; place: string | number | null }>(
-      // The same place and `after` as the Queue page (plan-standing.ts `PLACE`, `afterMet`), read for these targets only.
-      `select q.id, q.kind, q.issue, q.state, q.after_issue, q.reason, q.requeued_from, ${afterMet("q")} as after_met, ` +
+    db.query<{ id: string | number; kind: string; issue: number; state: "needs_yes" | "waiting" | "held" | "starting"; after_issue: number | null; after_met: boolean | null; after_pull: string | number | null; reason: string | null; room_confirm: string | null; requeued_from: string | number | null; place: string | number | null }>(
+      // The same place and `after` as the Work page (plan-standing.ts `PLACE`, `afterMet`), read for these targets only.
+      `select q.id, q.kind, q.issue, q.state, q.after_issue, q.reason, q.room_confirm, q.requeued_from, ${afterMet("q")} as after_met, ` +
         "(select min(p.number) from console.github_items p where q.after_issue is not null and p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[q.after_issue])) as after_pull, " +
         `${PLACE} as place from console.agent_queue q where q.state in ('needs_yes', 'waiting', 'held', 'starting') and q.kind = any($1::text[]) and q.issue = any($2::int[]) order by q.id`,
       [kinds, issues],
@@ -91,7 +92,7 @@ export async function pressesOn(db: Db, targets: readonly PressTarget[], now: Da
     const account = start ? known.find((one) => one.githubId === Number(start.account_github_id) && one.label === start.account_label) : undefined;
     const facts: PressFacts = {
       row: row
-        ? { id: Number(row.id), kind: row.kind, state: row.state, place: num(row.place), after: row.after_issue, afterMet: row.after_met !== false, afterPull: num(row.after_pull), reason: row.reason, requeuedFrom: num(row.requeued_from) }
+        ? { id: Number(row.id), kind: row.kind, state: row.state, place: num(row.place), after: row.after_issue, afterMet: row.after_met !== false, afterPull: num(row.after_pull), reason: row.reason, roomConfirm: row.state === "waiting" ? row.room_confirm : null, requeuedFrom: num(row.requeued_from) }
         : null,
       start: start
         ? {

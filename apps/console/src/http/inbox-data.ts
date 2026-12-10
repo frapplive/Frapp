@@ -1,13 +1,14 @@
 /**
- * What the React Inbox reads (#7180, web/pages/inbox.tsx): the cards that
- * wait on the reader, split into plans and other decisions, and the steps
- * only their hands can do, each with every word it shows. An agent's page
- * (#7402, agents-data.ts) carries its plan's card from `inboxCard` too, so
- * the two draw one card the same way (web/kit/card.tsx).
+ * What the React Inbox reads (#7180, web/pages/inbox.tsx): the decisions
+ * that wait on the reader and the steps only their hands can do, each with
+ * every word it shows. A plan's card is not the Inbox's: it is reviewed on
+ * its row of the Work page (#7420, work-data.ts). That row, and an agent's
+ * page (#7402, agents-data.ts), draw a card from `inboxCard` too, so every
+ * place draws one card the same way (web/kit/card.tsx).
  */
 
 import { workTitle, type WorkingAgent } from "../agent-talk.js";
-import { answerOf, mayAnswer, type Card, type ChangeState } from "../cards.js";
+import { answerOf, isWorkPlan, mayAnswer, type Card, type ChangeState } from "../cards.js";
 import { agoInline } from "./pages.js";
 import { INBOX_WORD, OPTION_LEADS_WORD, STATE_WORD, type Symbol } from "../facts.js";
 import { fixPlace, mayGrant, type Gap } from "../gaps.js";
@@ -59,7 +60,7 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
 export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
 /**
- * Where a press on an option leads: a building option's yes opens its row of the Queue; on an `ask` card (#6887 step
+ * Where a press on an option leads: a building option's yes lines up its build on the Work page; on an `ask` card (#6887 step
  * 2b) the answer is handed to the agent that asked, or starts one that carries on when that agent has stopped; any
  * other starts nothing.
  */
@@ -143,13 +144,14 @@ const byHandHand = (issue: IssueRow): InboxHand => ({
   grant: null,
 });
 
-/** The whole Inbox for one reader: the open cards they may answer, newest first, and what else waits on them alone (home.ts `INBOX_KINDS`). */
+/**
+ * The whole Inbox for one reader: the open decisions they may answer, newest first, and what else waits on them alone
+ * (home.ts `INBOX_KINDS`). A plan's card has a row on the Work page instead (#7420), so it is counted and drawn there.
+ */
 export function inboxData(open: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand">, answered: number, person: Pick<Person, "githubId" | "owner">, now: Date): InboxData {
-  const cards = open.map((card) => inboxCard(card));
   return {
     words: INBOX_WORD,
-    plans: cards.filter((_, index) => open[index]?.planId !== null),
-    decisions: cards.filter((_, index) => open[index]?.planId === null),
+    decisions: open.filter((card) => !isWorkPlan(card)).map((card) => inboxCard(card)),
     hands: [...waiting.agents.rows.map((agent) => agentHand(agent, now)), ...waiting.gaps.rows.map((gap) => gapHand(gap, person, now)), ...waiting.by_hand.rows.map(byHandHand)],
     answered,
   };

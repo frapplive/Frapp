@@ -1,25 +1,22 @@
 /**
- * The call log's HTTP: the one place a call is written (and told to the
- * pages that are listening), the gateway page, one call opened, and the
- * stream. agent-http.ts hands these over; what the log holds is call-log.ts
- * and how it is drawn is call-pages.ts.
+ * The call log's HTTP: the one place a call is written (and told to the pages that are listening), and the MCP
+ * gateway's two reads, the gateway and one call (#7403). agent-http.ts hands these over; what the log holds is
+ * call-log.ts, and what a page shows of it is gateway-data.ts.
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { connections } from "../agent-door.js";
 import { announce, areasForTool, listsForTool } from "../changes.js";
-import { callDetail, calls, callsAfter, countsAsRefused, doorSummary, matches, newestCallId, record, type Call, type CallFilter, type CallRecord } from "../call-log.js";
+import { callDetail, calls, doorSummary, record, type CallRecord } from "../call-log.js";
 import type { ConsoleConfig } from "../config.js";
 import { dayStart } from "../day.js";
 import type { Db } from "../db.js";
-import type { Live, LiveEvent } from "../live.js";
+import type { Live } from "../live.js";
 import type { Session } from "../sessions.js";
 import { toolNamed } from "../tools.js";
-import { gatewayPage } from "./agent-pages.js";
-import { callDetailPart, callPage, callRow, GATEWAY, parseCallFilter, parseId, STREAM_PATH } from "./call-pages.js";
-import { streamTo } from "./live-http.js";
-import { messagePage } from "./pages.js";
+import { callPageHref, callRead, GATEWAY_PATH, gatewayRead, type Read } from "../../web/routes.js";
+import { callData, gatewayData, parseCallFilter, parseId } from "./gateway-data.js";
 
 interface CallLogHost {
   config: ConsoleConfig;
@@ -27,32 +24,19 @@ interface CallLogHost {
   now(): Date;
   log(line: string): void;
   live: Live;
-  contentSecurityPolicy: string;
   send(response: ServerResponse, status: number, body: string, headers?: Record<string, string | string[]>, type?: string): void;
+  keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
 }
 
-/** The topic every call is published to. */
-const TOPIC = "calls";
-/** The most calls a page that was away is sent one by one; past it, the page is told to load itself again. */
-const CAUGHT_UP_MOST = 200;
+/**
+ * The most often "calls" is announced: a busy log records several calls a second, and each open gateway refetches on
+ * hearing it. A call recorded inside the second is told at its end, with the rest of that second's (trailing edge), so
+ * none is missed and no page refetches more than once a second.
+ */
+export const CALLS_ANNOUNCED_MS = 1_000;
 
 export function createCallLog(host: CallLogHost) {
   const { config, db, now, log, send, live } = host;
-
-  /**
-   * What a listening page is sent for one call: its numbers, for the counts
-   * of today, and its row when it passes the page's own filter.
-   */
-  const eventFor = (call: Call, filter: CallFilter, at: Date): LiveEvent => ({
-    event: "call",
-    id: call.id,
-    data: {
-      id: call.id,
-      tool: call.method === "tools/call" ? call.tool : null,
-      refused: countsAsRefused(call),
-      html: matches(call, filter) ? callRow(call, at) : null,
-    },
-  });
 
   /** What a call changed, told to the pages that show it. Only a call that was answered: a refusal changed nothing. */
   const changedBy = (call: CallRecord) => {
@@ -63,8 +47,18 @@ export function createCallLog(host: CallLogHost) {
     announce(live, areasForTool(call.tool), call.target, listsForTool(call.tool));
   };
 
-  // Rows are written one after another, so the order they are told to the pages in is the order of their ids:
-  // a page, and a browser coming back with the last id it saw, can then take "after this one" at its word.
+  let owed: NodeJS.Timeout | null = null;
+  /** "calls", once the second is out: the gateway's reads list it. */
+  const recorded = () => {
+    if (owed) return;
+    owed = setTimeout(() => {
+      owed = null;
+      announce(live, ["calls"]);
+    }, CALLS_ANNOUNCED_MS);
+    owed.unref();
+  };
+
+  // Rows are written one after another, so a call is recorded before the next one is.
   let written: Promise<void> = Promise.resolve();
 
   return {
@@ -73,7 +67,8 @@ export function createCallLog(host: CallLogHost) {
       const at = now();
       written = written.then(async () => {
         try {
-          live.publish(TOPIC, await record(db, call, at));
+          await record(db, call, at);
+          recorded();
         } catch (error) {
           log(JSON.stringify({ event: "call_not_logged", reason: (error as Error).message }));
         }
@@ -84,41 +79,25 @@ export function createCallLog(host: CallLogHost) {
       return written;
     },
 
-    /** The log's pages, for a signed-in person. True when the request was one of them and has been answered. */
+    /** The gateway's reads, for a signed-in person. True when the request was one of them and has been answered. */
     async signedIn(request: IncomingMessage, response: ServerResponse, url: URL, session: Session): Promise<boolean> {
       const path = url.pathname;
-      if (path === GATEWAY) {
+      if (path === `${GATEWAY_PATH}.json`) {
         const filter = parseCallFilter(url.searchParams);
         const before = parseId(url.searchParams.get("before"));
-        // Read before the counts and the rows: the stream starts after it, so a call that lands meanwhile is sent, not lost.
-        const newest = await newestCallId(db);
-        const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter, before === undefined ? {} : { before })]);
-        send(response, 200, gatewayPage(session, { publicUrl: config.publicUrl, connections: open, summary, log: logged, newest, filter, ...(before === undefined ? {} : { before }), now: now() }));
-        return true;
-      }
-      if (path === STREAM_PATH) {
-        const filter = parseCallFilter(url.searchParams);
-        // A browser coming back says the last call it saw; a page starting says the newest it drew.
-        const header = request.headers["last-event-id"];
-        const after = parseId(typeof header === "string" ? header : undefined) ?? parseId(url.searchParams.get("after"));
-        streamTo<Call>(host, request, response, session, {
-          topic: TOPIC,
-          // Read once the page is already listening, so no call falls between the two; one that is in both is sent twice and drawn once.
-          async first() {
-            if (after === undefined) return [];
-            const missed = await callsAfter(db, after, CAUGHT_UP_MOST);
-            return missed.length > CAUGHT_UP_MOST ? [{ event: "reload", data: {} }] : missed.map((call) => eventFor(call, filter, now()));
-          },
-          render: (call) => [eventFor(call, filter, now())],
+        // Only the person a connection acts for is offered its End, so the answer is kept per person.
+        await host.keptJson(request, response, gatewayRead(url.searchParams), String(session.githubId), async () => {
+          const [open, summary, logged] = await Promise.all([connections(db), doorSummary(db, dayStart(now())), calls(db, filter, before === undefined ? {} : { before })]);
+          return gatewayData({ publicUrl: config.publicUrl, connections: open, summary, log: logged, filter, ...(before === undefined ? {} : { before }), githubId: session.githubId, now: now() });
         });
         return true;
       }
-      const one = /^\/settings\/gateway\/calls\/(\d{1,15})$/.exec(path);
+      const one = /^\/settings\/gateway\/calls\/(\d{1,15})\.json$/.exec(path);
       if (!one) return false;
+      // Read first, so a call that is not there is a 404 and not a kept answer.
       const found = await callDetail(db, Number(one[1]));
-      const part = url.searchParams.get("part") === "1";
-      if (!found) send(response, 404, part ? "" : messagePage("Not found", "The log has no such call."));
-      else send(response, 200, part ? callDetailPart(found, now()) : callPage(session, found, now()));
+      if (!found) send(response, 404, JSON.stringify({ problem: "The log has no such call." }), {}, "application/json");
+      else await host.keptJson(request, response, callRead(callPageHref(found.id)), "anyone", async () => callData(found, now()));
       return true;
     },
   };

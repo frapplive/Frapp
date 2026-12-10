@@ -12,6 +12,7 @@ import { FindDialog } from "./find-dialog";
 import {
   OpenChannelProvider,
   chatAddress,
+  useGoToConversation,
   useOpenChannel,
 } from "./open-channel";
 import { CHAT_PATH, PAGE_PATHS, shellPageFor } from "./pages";
@@ -63,6 +64,7 @@ export function FrappShell({ children }: { children: ReactNode }) {
 function ShellBody({ children }: { children: ReactNode }) {
   const pathname = realPathFor(usePathname());
   const router = useRouter();
+  const go = useGoToConversation();
   const form = useWindowForm();
   // A file given the window (R4FileWide) folds the sidebar to its rail.
   const wide = useShellWideState();
@@ -90,7 +92,7 @@ function ShellBody({ children }: { children: ReactNode }) {
         currentRow={page?.row ?? null}
         newOpen={page?.path === PAGE_PATHS.ask}
         openChannelId={onChat ? openChannel.channelId : null}
-        onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
+        onOpenChannel={(channelId) => go(chatAddress(channelId))}
         onNavigate={(path) => router.push(path)}
         onSearch={() => setFinding(true)}
         bell={<Bell onNavigate={(path) => router.push(path)} />}
@@ -103,7 +105,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           open
           onOpenChange={setFinding}
           onNavigate={(path) => router.push(path)}
-          onOpenChannel={(channelId) => router.push(chatAddress(channelId))}
+          onOpenChannel={(channelId) => go(chatAddress(channelId))}
         />
       ) : null}
       <WhatsNewHost />

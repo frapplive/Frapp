@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
   RESOURCES_WORDS,
   renamedFolderName,
+  useCreateDocumentFolder,
   useDeleteDocument,
   useDeleteDocumentFolder,
   useUpdateDocument,
@@ -200,5 +201,101 @@ export function DeleteResourceDialog({
         </>
       }
     />
+  );
+}
+
+/** Where a new folder goes: the top (`null`), or inside a place's folder. */
+export type NewFolderTarget = { inside: ResourcesPlace | null };
+
+/**
+ * New folder (3C6, #7298): web's `NewFolderDialog`, one name, at the top or
+ * inside a folder (`inside_folder_id`). A refusal shows in the API's words.
+ */
+export function NewFolderDialog({
+  target,
+  onClose,
+}: {
+  target: NewFolderTarget | null;
+  onClose: () => void;
+}) {
+  if (!target) return null;
+  return (
+    <NewFolderForm
+      key={target.inside?.key ?? "top"}
+      target={target}
+      onClose={onClose}
+    />
+  );
+}
+
+function NewFolderForm({
+  target,
+  onClose,
+}: {
+  target: NewFolderTarget;
+  onClose: () => void;
+}) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const create = useCreateDocumentFolder();
+  const trimmed = name.trim();
+
+  const save = () => {
+    if (!trimmed || create.isPending) return;
+    const inside = target.inside?.folder ?? null;
+    create.mutate(
+      inside ? { name: trimmed, inside_folder_id: inside.id } : { name: trimmed },
+      {
+        onSuccess: () => {
+          toast({ line: RESOURCES_WORDS.folderMade });
+          onClose();
+        },
+        onError: (failure: unknown) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+      },
+    );
+  };
+
+  return (
+    <Dialog
+      open
+      title={
+        target.inside
+          ? RESOURCES_WORDS.newFolderIn(target.inside.label)
+          : RESOURCES_WORDS.newFolder
+      }
+      onClose={onClose}
+      actions={
+        <>
+          <Button
+            variant="quiet"
+            size="base"
+            label={RESOURCES_WORDS.cancel}
+            onPress={onClose}
+          />
+          <Button
+            variant="main"
+            size="base"
+            label={RESOURCES_WORDS.newFolder}
+            pending={create.isPending}
+            unmet={trimmed ? null : RESOURCES_WORDS.name}
+            onPress={save}
+          />
+        </>
+      }
+    >
+      <Field label={RESOURCES_WORDS.name} error={error}>
+        <TextField
+          size="base"
+          autoFocus
+          value={name}
+          onChangeText={(next) => {
+            setName(next);
+            setError(null);
+          }}
+          onSubmitEditing={save}
+          returnKeyType="done"
+        />
+      </Field>
+    </Dialog>
   );
 }

@@ -204,3 +204,38 @@ export function pushAddressHref(href: string): void {
 export function closeToAddress(href: string): void {
   closeTo(currentAddress(), addressWith(href, {}));
 }
+
+/**
+ * Goes to `href` without asking the server, when it is the page already
+ * open with another query (one conversation to the next on `/chat`), and
+ * says whether it did. Another page needs the router, so it answers
+ * `false` and leaves the address alone.
+ *
+ * `router.push` asks the server for the page again even when only the query
+ * changed: the new app's pages are served from `/x` by a cookie rewrite,
+ * which the browser can't resolve, so every such move went through the
+ * proxy and a function before anything changed on screen (#7518, measured
+ * on staging: 86 to 784 ms a switch before the conversation began to draw).
+ * The History API moves the address in place, as `pushAddress` does.
+ *
+ * A push is a fresh entry, as the router's is: it is not marked as opened
+ * over the one under it, since nothing closes back to the last
+ * conversation. A replace keeps the entry's mark.
+ */
+export function goWithinPage(
+  href: string,
+  mode: "push" | "replace" = "push",
+): boolean {
+  const target = new URL(href, window.location.href);
+  if (
+    target.origin !== window.location.origin ||
+    target.pathname !== window.location.pathname
+  ) {
+    return false;
+  }
+  const to = addressWith(relative(target), {});
+  if (to === currentAddress()) return true;
+  if (mode === "push") window.history.pushState({}, "", to);
+  else window.history.replaceState(ownState(), "", to);
+  return true;
+}

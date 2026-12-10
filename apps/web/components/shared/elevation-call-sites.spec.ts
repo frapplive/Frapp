@@ -173,7 +173,6 @@ describe("no Next surface reads the retired --accent or --secondary alias", () =
     // A config key is a second name for a token: `colorVar("--accent")` under
     // any key would bring the alias back as a class this ban can't spell.
     join(WEB, "tailwind.config.ts"),
-    join(REPO, "apps", "landing", "tailwind.config.ts"),
   ];
 
   it("scans a real corpus, stylesheets and configs included", () => {

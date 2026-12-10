@@ -1,0 +1,104 @@
+/* The Work page (web/pages/work.tsx, #7420): one row per piece of work, with its symbol, title, track, ties and its one
+   button; the slot dots in the header; and the graph of what waits on what, drawn at its real pixel size. */
+.slots{display:inline-flex;gap:5px;align-items:center;margin-left:14px;flex:none}
+.slot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2)}
+.slot.on{background:var(--acc-solid);border-color:var(--acc-solid)}
+
+/* A row: grip and place, symbol, title over its quiet line, track, chips, button, ⋮. */
+.wr{position:relative;display:grid;grid-template-columns:44px 22px minmax(0,1fr) auto auto minmax(112px,auto) 32px;grid-template-areas:"grip icon main track chips end menu" ". . said said said said said";column-gap:12px;row-gap:0}
+.wr>.wgp{grid-area:grip;display:flex;align-items:center;gap:2px;min-width:22px}
+.wr>.wi{grid-area:icon}
+.wr>.wm{grid-area:main;min-width:0;display:flex;flex-direction:column}
+.wr>.wt{grid-area:track;width:276px;display:flex;justify-content:flex-end}
+/* A section's count beside its title. */
+#needs_you .sec .mu,#running .sec .mu,#up_next .sec .mu,.wfold .sec .mu{margin-left:6px;font-weight:500}
+.wr>.wc{grid-area:chips;display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:180px}
+.wr>.we{grid-area:end;display:flex;align-items:center;gap:6px;justify-self:end;min-width:0}
+.wr>.rmenu{grid-area:menu}
+.wr>.wsd{grid-area:said;margin:0 0 8px}
+.wr .tt a{color:inherit;font-weight:600}
+.wr .tt a:hover{color:var(--acc)}
+.wr .btn{height:30px;padding:0 12px;font-size:13px}
+.wpl{font-size:12px;color:var(--mut2);min-width:14px;text-align:right}
+.wr.hit{box-shadow:inset 0 0 0 1px var(--acc-bd);background:var(--acc-bg)}
+/* A row that waits on the row above it hangs under it, on a connector line. */
+.wr.tied{padding-left:40px}
+.wr.tied:before{content:"";position:absolute;left:26px;top:0;width:12px;height:50%;border-left:2px solid var(--line2);border-bottom:2px solid var(--line2);border-bottom-left-radius:8px}
+.chip.tie{height:20px;padding:0 6px;gap:3px;font-family:var(--mono);font-weight:500}
+.chip.tie svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+
+/* The symbol: a plan's page, the pull request's own icon in its state's colour, an agent's clock. */
+.wi{display:grid;place-items:center;width:22px;height:22px;flex:none}
+.wi svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.wi.plan{color:var(--mut)}
+.wi.pr_open{color:var(--ok)}
+.wi.pr_draft{color:var(--mut2)}
+.wi.pr_draft svg{stroke-dasharray:3 2}
+.wi.pr_bad{color:var(--bad)}
+.wi.pr_queue{color:var(--warn)}
+.wi.pr_merged{color:#c4a5ff}
+.wi.agent{color:var(--acc)}
+
+/* The track: six stops on a line. Filled is done, a yellow ring is where it is now, solid yellow waits on you, red is broken. */
+.trk{display:inline-flex;align-items:flex-start}
+.stp{position:relative;display:flex;flex-direction:column;align-items:center;width:46px}
+.stp:not(:first-child):before{content:"";position:absolute;top:5px;right:50%;width:100%;height:2px;background:var(--line2)}
+.stp.done:not(:first-child):before,.stp.now:not(:first-child):before,.stp.yours:not(:first-child):before,.stp.broken:not(:first-child):before{background:var(--mut2)}
+.stp .dot{position:relative;z-index:1;width:12px;height:12px;border-radius:50%;border:2px solid var(--line2);background:var(--card)}
+.stp.done .dot{background:var(--mut);border-color:var(--mut)}
+.stp.now .dot{border-color:var(--acc-solid);box-shadow:0 0 0 2px var(--acc-bg)}
+.stp.yours .dot{background:var(--acc-solid);border-color:var(--acc-solid)}
+.stp.broken .dot{background:var(--bad);border-color:var(--bad)}
+.stp .sn{margin-top:3px;font-size:10px;line-height:1;color:var(--mut2);white-space:nowrap}
+.stp.now .sn,.stp.yours .sn{color:var(--acc)}
+.stp.broken .sn{color:var(--bad)}
+
+/* The plan's card opened inside its row, never over the page. */
+.wrv{padding:4px 14px 14px 48px;border-top:1px solid var(--line);background:rgba(255,255,255,.02)}
+.wfold>summary{cursor:pointer;list-style:none}
+.wfold>summary::-webkit-details-marker{display:none}
+.wfold>summary:before{content:"▸ ";color:var(--mut2)}
+.wfold[open]>summary:before{content:"▾ "}
+
+/* Up next's grip, the lifted row and the drop line, and Start now's question under its row (from the Queue page). */
+.wr[draggable=true]{cursor:grab}
+.grip{width:22px;height:36px;border:0;border-radius:8px;background:none;color:var(--mut2);display:grid;place-items:center;flex:none;cursor:grab}
+.grip:hover{color:#f5f5f5;background:rgba(255,255,255,.08)}
+.grip svg{stroke-width:3}
+.wr.lift{opacity:.55;background:var(--held)}
+.wr.above:before,.wr.under:after{content:"";position:absolute;left:10px;right:10px;height:2px;border-radius:2px;background:var(--acc-solid)}
+.wr.above:before{top:-1px}
+.wr.under:after{bottom:-1px}
+.qc{min-height:44px;padding-left:54px;background:var(--acc-bg);border-top-color:var(--acc-bd)}
+.qc .mt{flex:1;min-width:0;color:#f5f5f5}
+.qc .btn{height:30px;padding:0 12px;font-size:13px}
+.note.bad{color:var(--bad)}
+
+/* What came of a press (#7182), in the button's place or beside it. */
+.chip.press{gap:6px;min-width:0;max-width:260px;padding-left:6px;background:var(--card)}
+.chip.press .el{min-width:0}
+.chip.press .s{width:12px;height:12px}
+
+/* The graph: one SVG at real pixel size, its nodes HTML placed by the drawing's own attributes; it scrolls sideways inside its own box. */
+.wg{overflow-x:auto;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.wge{display:block;overflow:visible;width:auto;height:auto}
+.wge>g>path{fill:none;stroke:var(--mut2);stroke-width:1.5}
+.wge>g>path.open{stroke-dasharray:5 4}
+.wgl{display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--pane);font-size:13px;font-weight:400;color:inherit;min-width:0}
+a.wgl:hover{border-color:var(--acc-bd);color:inherit}
+.wgl .el{min-width:0}
+
+/* Below 720px the track sits under the title, and the button under the track. */
+@media (max-width:720px){
+  .wr{grid-template-columns:auto 22px minmax(0,1fr) 32px;grid-template-areas:"grip icon main menu" ". . track track" ". . chips chips" ". . end end" ". . said said";padding-top:8px;padding-bottom:8px}
+  .wr>.wt{margin-top:6px;overflow-x:auto;max-width:100%;width:auto;justify-content:flex-start}
+  .wr>.wc{justify-content:flex-start;max-width:none;margin-top:4px}
+  .wr>.we{justify-self:start;margin-top:6px;flex-wrap:wrap}
+  .wr.tied{padding-left:28px}
+  .wr.tied:before{left:14px}
+  .stp{width:34px}
+  .wrv{padding-left:14px}
+  .qc{flex-wrap:wrap;padding-left:14px}
+  .qc .mt{flex-basis:100%}
+  .slots{margin-left:8px}
+}

@@ -257,3 +257,35 @@ export function rushRankedFact(
     row.count === 1 ? "rating" : "ratings"
   }`;
 }
+
+/** One tile on the new look's Summary (R14Summary). */
+export interface RushSummaryStat {
+  key: "open" | "needsFollowUp" | "followUpsDue" | "bidsOut" | "accepted";
+  label: string;
+  value: number;
+}
+
+/**
+ * The new look's Summary tiles (R14Summary), in its order and words, for web
+ * and the phone alike. R14Summary says "Due today"; the count is every
+ * follow-up due today or earlier, so it says "Follow-ups due", as the legacy
+ * summary does. `rushDashboardStats` stays the legacy screens' until the
+ * sweep.
+ */
+export function rushSummaryStats(dashboard: RushDashboard): RushSummaryStat[] {
+  return [
+    { key: "open", label: "Open", value: dashboard.open },
+    {
+      key: "needsFollowUp",
+      label: "Need a follow-up",
+      value: dashboard.needsFollowUp,
+    },
+    {
+      key: "followUpsDue",
+      label: "Follow-ups due",
+      value: dashboard.followUpsDue,
+    },
+    { key: "bidsOut", label: "Bids out", value: dashboard.bids.out },
+    { key: "accepted", label: "Accepted", value: dashboard.bids.accepted },
+  ];
+}

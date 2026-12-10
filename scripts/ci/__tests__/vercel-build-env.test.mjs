@@ -445,7 +445,11 @@ describe("infisicalBuildEnv", () => {
     assert.deepEqual(web.appKeys, appConfigKeysFor("frapp-web"));
 
     const landing = infisicalBuildEnv({ label: "frapp-landing", env, baselineNames });
-    assert.deepEqual(Object.keys(landing.appEnv).sort(), ["NEXT_PUBLIC_APP_URL", "SENTRY_AUTH_TOKEN"]);
+    assert.deepEqual(Object.keys(landing.appEnv).sort(), [
+      "NEXT_PUBLIC_API_URL",
+      "NEXT_PUBLIC_APP_URL",
+      "SENTRY_AUTH_TOKEN",
+    ]);
   });
 
   it("carries no backend secret and no step-level credential anywhere", () => {

@@ -31,7 +31,9 @@
 .ak{display:flex;justify-content:flex-end}
 /* A window of an account's meter: its percent, a thin bar with a tick where new starts stop, and its reset or age. */
 .amw{display:flex;flex-direction:column;gap:3px;min-width:0}
-.amp{font-size:13.5px;line-height:16px;font-weight:600;font-variant-numeric:tabular-nums;color:#f5f5f5}
+.amp{display:flex;align-items:baseline;gap:5px;font-size:13.5px;line-height:16px;font-variant-numeric:tabular-nums;color:#f5f5f5}
+.amp b{font-weight:600}
+.amn{font-size:11.5px;color:var(--mut2)}
 .amw.none .amp,.amw.old .amp{color:var(--mut2)}
 .amg{display:block;width:100%;height:6px;stroke:none}
 .amg .amg0{fill:rgba(255,255,255,.08)}
@@ -39,19 +41,17 @@
 .amg.hot .amg1{fill:var(--warn)}
 .amg.full .amg1{fill:var(--bad)}
 .amg .amgt{fill:rgba(255,255,255,.6)}
+/* Pacing: what running agents still need before the reset (striped, the bar's own colour at half) and the room left under the stop line. */
+.amg .amgs{fill:rgba(255,255,255,.42)}
+.amg.hot .amgs{fill:var(--warn)}
+.amg .amgr{fill:none;stroke:color-mix(in srgb,var(--ok) 70%,transparent);stroke-width:.6;stroke-dasharray:2 1.5;vector-effect:non-scaling-stroke}
 .amw.none .amg0{fill:none;stroke:rgba(255,255,255,.14);stroke-dasharray:3 3;stroke-width:1}
 .amr{font-size:11.5px;line-height:14px;color:var(--mut2);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mt.bad{color:var(--bad)}
 /* Connect: the dialog over the page, its two steps and its two buttons. */
-.acd{max-width:420px;width:calc(100% - 32px);padding:18px;border-radius:16px;border:1px solid var(--line2);background:var(--float);color:#f5f5f5;box-shadow:0 20px 60px rgba(0,0,0,.5)}
-.acd::backdrop{background:rgba(0,0,0,.55)}
-.acd form{display:flex;flex-direction:column;gap:14px}
-.acs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;color:var(--mut)}
-.acs li{display:flex;flex-direction:column;gap:4px}
-.acs li::marker{color:var(--mut2)}
-.acf{display:flex;justify-content:flex-end;gap:8px}
-.uhd{max-width:640px}
-.uhd .tt{margin:0 0 12px}
+.mcs{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:12px;color:var(--mut)}
+.mcs li{display:flex;flex-direction:column;gap:4px}
+.mcs li::marker{color:var(--mut2)}
 /* Speed (web/pages/health-tabs.tsx): its switches, and the two small numbers over the bars. */
 .hsws{display:flex;flex-wrap:wrap;gap:10px}
 .hsw{margin-left:0}
@@ -71,4 +71,4 @@
 .ar .ah{display:none}
 .arh{display:none}
 }
-.acw{display:flex;align-items:center;gap:8px;margin:12px 0}
+.mcw{display:flex;align-items:center;gap:8px;margin:12px 0}

@@ -1,0 +1,295 @@
+"use client";
+
+import { useState } from "react";
+import { ChevronRight, QrCode } from "lucide-react";
+import { formatTimeOfDay } from "@repo/formatting";
+import {
+  useAddInterestFormLabel,
+  useInterestFormSettings,
+  useUpdateInterestForm,
+  type RushPipelineCandidate,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  RUSH_SIGNUPS_WORDS as WORDS,
+  rushSignupCodes,
+  rushSignupsToday,
+  type RushSignupCode,
+} from "@repo/hooks/rush-signups";
+import {
+  CONTROL_WORDS,
+  INTEREST_FORM_LABEL_MAX_LENGTH,
+  INTEREST_FORM_LABELS_MAX,
+} from "@repo/validation";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Face } from "../ui/face";
+import { Field, TextField } from "../ui/field";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { toast } from "../ui/toast";
+
+/** How many of today's sign-ups show before "Show all". */
+const TODAY_SHOWN = 3;
+
+/**
+ * Recruitment's Sign-ups (R14Signups, #6457 step 3G6): the interest form,
+ * its codes and today's sign-ups in one view, for everyone who can open
+ * Recruitment (the settings read takes `rush:view`), so a recruiter at the
+ * table can show a code. Opening or closing the form and adding a code are
+ * `rush:manage`'s, as every change to the form is.
+ *
+ * - **Sign-up form:** open or closed, a switch that saves at once, and how
+ *   many questions it asks. Changing the questions is Settings' (3F, #6456).
+ *   "Who hears about a sign-up" isn't drawn: the settings read doesn't
+ *   carry it.
+ * - **Codes:** each code, then the link with no code; New code adds one.
+ *   Picking one opens its QR code beside (`CodeCard`). The board's counts
+ *   per code wait on the pipeline read carrying each prospect's code (B0).
+ * - **Today:** who signed up on the form today, newest first; a row opens
+ *   the prospect. Give to recruiters opens the List on prospects with no
+ *   owner, where Give to works one at a time (giving many is #7477).
+ */
+export function RecruitmentSignups({
+  candidates,
+  today,
+  openCode,
+  onOpenCode,
+  onOpen,
+  onGive,
+  canManage,
+  writable,
+}: {
+  candidates: readonly RushPipelineCandidate[];
+  /** `YYYY-MM-DD` on this device. */
+  today: string;
+  /** The code open beside, by its id (`""` for the link with no code). */
+  openCode: string | null;
+  onOpenCode: (code: RushSignupCode) => void;
+  onOpen: (candidate: RushPipelineCandidate) => void;
+  onGive: () => void;
+  /** `rush:manage`: the switch and New code show. */
+  canManage: boolean;
+  /** No paid-write hold: the switch and New code show. */
+  writable: boolean;
+}) {
+  const settings = useInterestFormSettings();
+  const update = useUpdateInterestForm();
+  const [adding, setAdding] = useState(false);
+  const [showAll, setShowAll] = useState(false);
+  const signups = rushSignupsToday(candidates, today);
+  const shown = showAll ? signups : signups.slice(0, TODAY_SHOWN);
+
+  if (!settings.data) {
+    return settings.isError ? (
+      <ErrorCard
+        title={WORDS.cantLoad}
+        error={settings.error}
+        retrying={settings.isFetching}
+        onRetry={() => void settings.refetch()}
+      />
+    ) : (
+      <Skeleton label={WORDS.form}>
+        <SkeletonRow lead="none" />
+        <SkeletonRow lead="none" />
+      </Skeleton>
+    );
+  }
+  if (!settings.data.offered || !settings.data.form) {
+    return <EmptyLine>{WORDS.notOffered}</EmptyLine>;
+  }
+  const form = settings.data.form;
+  const codes = rushSignupCodes(settings.data);
+  const canChange = canManage && writable;
+  const canAddCode =
+    canChange && settings.data.labels.length < INTEREST_FORM_LABELS_MAX;
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6 fr:pb-6">
+      <Group>
+        <div
+          role="listitem"
+          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:border-b fr:border-line fr:px-4 fr:py-2"
+        >
+          <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:font-semibold fr:text-text">
+            {WORDS.form}
+          </span>
+          <span className="fr:text-meta fr:text-text-muted">
+            {form.is_open ? WORDS.open : WORDS.closed}
+          </span>
+          {canChange ? (
+            <Switch
+              label={WORDS.openSwitch}
+              checked={form.is_open}
+              disabled={update.isPending}
+              onCheckedChange={(open) =>
+                update.mutate(
+                  { is_open: open },
+                  {
+                    onError: (error) =>
+                      toast({
+                        line: `${open ? WORDS.failed.open : WORDS.failed.close}. ${errorCopy(error)}`,
+                      }),
+                  },
+                )
+              }
+            />
+          ) : null}
+        </div>
+        <div
+          role="listitem"
+          className="fr:flex fr:min-h-row fr:items-center fr:gap-3 fr:px-4 fr:py-2"
+        >
+          <span className="fr:min-w-0 fr:flex-1 fr:text-label fr:font-semibold fr:text-text">
+            {WORDS.questions}
+          </span>
+          <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
+            {form.questions.length}
+          </span>
+        </div>
+      </Group>
+
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <SectionHeader
+          title={WORDS.codes}
+          count={settings.data.labels.length}
+          action={
+            canAddCode ? (
+              <LinkButton onClick={() => setAdding(true)}>
+                {WORDS.newCode}
+              </LinkButton>
+            ) : undefined
+          }
+        />
+        <Group>
+          {codes.map((code) => (
+            <Row
+              key={code.id ?? ""}
+              lead={<QrCode aria-hidden="true" className="fr:size-icon" />}
+              title={code.name}
+              current={openCode === (code.id ?? "")}
+              onOpen={() => onOpenCode(code)}
+              trailing={
+                <ChevronRight
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-faint"
+                />
+              }
+            />
+          ))}
+        </Group>
+      </section>
+
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <SectionHeader
+          title={WORDS.today}
+          count={signups.length}
+          action={
+            signups.length > 0 ? (
+              <LinkButton onClick={onGive}>{WORDS.giveToRecruiters}</LinkButton>
+            ) : undefined
+          }
+        />
+        {signups.length === 0 ? (
+          <EmptyLine>{WORDS.noneToday}</EmptyLine>
+        ) : (
+          <Group>
+            {shown.map((candidate) => (
+              <Row
+                key={candidate.id}
+                lead={<Face size="medium" name={candidate.display_name} />}
+                title={candidate.display_name}
+                meta={formatTimeOfDay(candidate.created_at)}
+                onOpen={() => onOpen(candidate)}
+              />
+            ))}
+            {signups.length > shown.length ? (
+              <div role="listitem" className="fr:px-4 fr:py-2.5">
+                <LinkButton onClick={() => setShowAll(true)}>
+                  {WORDS.showAll(signups.length)}
+                </LinkButton>
+              </div>
+            ) : null}
+          </Group>
+        )}
+      </section>
+
+      <NewCodeDialog open={adding} onOpenChange={setAdding} />
+    </div>
+  );
+}
+
+/** New code: one name, in a centred dialog; the API folds it to a slug. */
+function NewCodeDialog({
+  open,
+  onOpenChange,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const add = useAddInterestFormLabel();
+  const [label, setLabel] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
+  const typed = label.trim();
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next && add.isPending) return;
+        setProblem(null);
+        onOpenChange(next);
+      }}
+      title={WORDS.newCode}
+      line={WORDS.newCodeHint}
+      actions={
+        <>
+          <Button variant="quiet" onClick={() => onOpenChange(false)}>
+            {CONTROL_WORDS.cancel}
+          </Button>
+          <Button
+            type="submit"
+            form="recruitment-new-code"
+            variant="main"
+            pending={add.isPending}
+            unmet={typed ? null : WORDS.newCodeField}
+          >
+            {WORDS.addCode}
+          </Button>
+        </>
+      }
+    >
+      <form
+        id="recruitment-new-code"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!typed || add.isPending) return;
+          setProblem(null);
+          add.mutate(typed, {
+            onSuccess: () => {
+              setLabel("");
+              onOpenChange(false);
+            },
+            onError: (error) =>
+              setProblem(`${WORDS.failed.addCode}. ${errorCopy(error)}`),
+          });
+        }}
+      >
+        <Field label={WORDS.newCodeField} error={problem}>
+          <TextField
+            value={label}
+            autoFocus
+            autoComplete="off"
+            maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
+            onChange={(event) => {
+              setLabel(event.target.value);
+              if (problem) setProblem(null);
+            }}
+          />
+        </Field>
+      </form>
+    </Dialog>
+  );
+}

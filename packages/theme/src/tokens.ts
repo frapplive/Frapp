@@ -494,6 +494,11 @@ export const size = {
   photo: 132,
   /** A message's only photo, at its longest edge. */
   photoAlone: 320,
+  /**
+   * A sign-up code's QR beside Recruitment's Sign-ups (R14Signups): big
+   * enough for a phone across a table to read.
+   */
+  qrCode: 264,
   /** The tallest a picker's list grows before it scrolls: eight rows. */
   pickerList: 288,
   /** The button around a status symbol. */
@@ -897,6 +902,8 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a Copy button's check stands in for its symbol once copied. */
+  copiedShown: 2000,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,

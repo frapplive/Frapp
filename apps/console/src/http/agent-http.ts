@@ -16,7 +16,7 @@
 import { randomBytes } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
-import { done } from "./notice.js";
+import { done, NOTICES } from "./notice.js";
 
 import {
   accountNames,
@@ -58,12 +58,21 @@ import { cookie, parseCookies } from "./cookies.js";
 import { setAccountMarks } from "./marks.js";
 import { messagePage, signInPage } from "./pages.js";
 import type { Comments, Writing } from "./work-pages.js";
-import type { Read } from "../../web/routes.js";
+import { GATEWAY_PATH, type GatewayAnswer, type Read } from "../../web/routes.js";
 
 /** Where a person lands once a connection is made. */
 const CONNECTED_PATH = `${CONNECT_PATH}/made`;
 
 /** What the door needs of the server it sits in. */
+/** Why End is refused on a connection that acts for someone else: it ends when they end it, or leave the allowlist. */
+const NOT_YOURS = "This connection acts for someone else. It ends when they end it, or when they leave the allowlist.";
+
+/** True when the connection is live and acts for someone other than `githubId`. */
+async function liveForSomeoneElse(db: Db, id: number, githubId: number): Promise<boolean> {
+  const { rows } = await db.query("select 1 from console.agent_connections where id = $1 and github_id <> $2 and revoked_at is null", [id, githubId]);
+  return rows.length > 0;
+}
+
 export interface DoorHost {
   config: ConsoleConfig;
   db: Db;
@@ -94,6 +103,8 @@ export interface DoorHost {
   live: Live;
   /** A React page's JSON read, kept until what it shows changes (server.ts `keptJson`): the Agents pages' (#7402). */
   keptJson(request: IncomingMessage, response: ServerResponse, read: Read, person: string, body: () => Promise<unknown>): Promise<void>;
+  /** True when a request asks to be answered in JSON (server.ts), as the React pages' writes do. */
+  wantsJson(request: IncomingMessage): boolean;
 }
 
 /** The most a client may send in one message: an issue's body and room around it. */
@@ -380,8 +391,18 @@ export function createDoor(host: DoorHost) {
         await host.requireCsrf(request, session);
         const id = Number(ending[1]);
         // A connection is ended by the person it acts for. Anyone else's stops when its person leaves the allowlist.
-        if (await endConnection(db, id, session.githubId, now())) await audit(db, "agent_connection_ended", session, { connection: id });
-        host.redirect(response, done("/settings/gateway", "connection_ended"));
+        const ended = await endConnection(db, id, session.githubId, now());
+        if (ended) await audit(db, "agent_connection_ended", session, { connection: id });
+        // The gateway's React page (#7403) asks in JSON and is told in place; a form without it lands on the gateway with the line.
+        if (host.wantsJson(request)) {
+          // Someone else's live connection is refused, never told it "already ended" while it still runs.
+          if (!ended && (await liveForSomeoneElse(db, id, session.githubId))) {
+            json(response, 403, { problem: NOT_YOURS } satisfies GatewayAnswer);
+            return true;
+          }
+          // Accepted, with where it is: the same press received again is told it was done (once.ts), not run a second time.
+          json(response, 202, { notice: ended ? NOTICES.connection_ended.done : NOTICES.connection_ended.again } satisfies GatewayAnswer, { Location: GATEWAY_PATH });
+        } else host.redirect(response, done(GATEWAY_PATH, "connection_ended"));
         return true;
       }
       if (path === CONNECTED_PATH && !posting) {

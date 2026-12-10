@@ -436,22 +436,38 @@ export function usePostMeeting() {
     mutationFn: async ({
       id,
       expectedUpdatedAt,
+      createTasks,
     }: {
       id: string;
       expectedUpdatedAt: string;
+      /**
+       * Make each action item that names someone a task as the minutes post
+       * (`spec/behavior/meetings.md` § Tasks made at posting). Only the new
+       * look's draft asks; left out, posting is what it was for the apps
+       * from before it.
+       */
+      createTasks?: boolean;
     }) => {
       const { data, error } = await client.POST("/v1/meetings/{id}/post", {
         params: { path: { id } },
-        body: { expected_updated_at: expectedUpdatedAt },
+        body: {
+          expected_updated_at: expectedUpdatedAt,
+          ...(createTasks ? { create_tasks: true } : {}),
+        },
       });
       if (error) throw error;
       return data;
     },
     onSuccess: (data) => {
       queryClient.setQueryData(meetingKey(chapterId, data.id), data);
-      // Posting is what turns the action items into suggested tasks (#4313).
+      // Posting is what turns the action items into suggested tasks (#4313),
+      // or, when it asks, into tasks (#6449).
       void queryClient.invalidateQueries({
         queryKey: aiSuggestionKeys.all(chapterId),
+      });
+      void queryClient.invalidateQueries({ queryKey: taskKeys.all });
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey.at(-1) === "action-item-tasks",
       });
       // And what files the minutes in Documents (#5949).
       void queryClient.invalidateQueries({

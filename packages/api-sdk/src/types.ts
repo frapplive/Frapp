@@ -5685,6 +5685,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/waitlist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a chapter's address on the waitlist
+         * @description Answers the same way whether or not the address was already on the list. Only a new address is sent the confirmation mail.
+         */
+        post: operations["WaitlistController_join_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/waitlist/details": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the school and organization to a sign-up
+         * @description The token the join answered is the credential. 400 `waitlist.details.invalid` for a token no sign-up holds.
+         */
+        post: operations["WaitlistController_saveDetails_v1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/geofences": {
         parameters: {
             query?: never;
@@ -15113,6 +15153,30 @@ export interface components {
         InterestFormSubmittedDto: {
             chapter_name: string;
         };
+        JoinWaitlistDto: {
+            /**
+             * @description The chapter's contact address.
+             * @example president@example.com
+             */
+            email: string;
+            /**
+             * @description The version of the site the visitor joined from, the same stamp its page views carry.
+             * @example 2026-12-a
+             */
+            siteVersion: string;
+        };
+        WaitlistJoinedDto: {
+            /** @description Lets this visitor add the school and organization (`POST /v1/waitlist/details`). For an address already on the list it only fills details still empty. */
+            token: string;
+        };
+        SaveWaitlistDetailsDto: {
+            /** @description The token the join answered. */
+            token: string;
+            /** @description Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty. */
+            school?: Record<string, never> | null;
+            /** @description The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty. */
+            organization?: Record<string, never> | null;
+        };
         GeofenceCircleDto: {
             lat: number;
             lng: number;
@@ -18011,7 +18075,7 @@ export interface components {
              */
             link: string;
             /** @description Folder to file it in; left out for the top level */
-            folder?: Record<string, never>;
+            folder?: string | null;
             /** @description Who can see the file (#3642): null or left out for the same as its folder, or the tiers, roles and groups named, which narrow the folder's (a member passes both). Not empty. The caller's own tier and every tier above it are always kept. */
             who_can_see?: string[] | null;
         };
@@ -31278,6 +31342,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["InterestFormSubmittedDto"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WaitlistController_join_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinWaitlistDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WaitlistJoinedDto"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponseDto"];
+                };
+            };
+        };
+    };
+    WaitlistController_saveDetails_v1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveWaitlistDetailsDto"];
+            };
+        };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

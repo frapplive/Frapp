@@ -31,7 +31,10 @@ import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 import { markHanded, RESUME_HELD } from "./card-answers.js";
 import { sessionIdIn } from "./session-key.js";
-import { SESSION_OF } from "./session-ties.js";
+import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
+import { STARTS_AN_HOUR } from "./settings.js";
+import { hasRoom, nextRoom, noRoomWords, paceKey, paceKind, readPacing, soonWords, type NoRoom, type Pace } from "./pacing.js";
+import { ACCOUNTS_PATH, GATEWAY_PATH, replaceHref, setupHref } from "../web/routes.js";
 
 /** The most an agent's Hub answer itself holds (#7024): read first, in about three sentences. post_reply checks it with words that say what to move, and the answer steps name it. */
 export const ANSWER_MOST = 400;
@@ -117,12 +120,6 @@ const boundTo = (githubId: number, label: string, url: string) => `${githubId}\n
 // ── What is stored ───────────────────────────────────────────────────────────
 
 /**
- * How many starts one account takes in an hour (Paul, 2026-12-06, #7018). Anthropic allows a
- * task 30 fires an hour, shared with its Run now button and one-shot re-arms, which the console
- * does not count: 25 leaves those 5.
- */
-export const STARTS_AN_HOUR = 25;
-/**
  * The last starts of an account's hour, kept for Hub answers (part 2 of
  * #7024): a plan or build is refused once the hour has STARTS_AN_HOUR -
  * ANSWER_RESERVE counted starts, and an answer may use them all. A reserve
@@ -149,25 +146,6 @@ const ASKED_SECONDS = 60;
 const START_LOCK = 67_680_004;
 /** A session that checked in this long ago or less, and said it is at work, counts as working. */
 const WORKING_MINUTES = 45;
-
-/**
- * For a session `g`: its work is not over. The same facts `isFinished`
- * (facts.ts) reads from `pullOf` (agent-talk.ts), as SQL: its issue is not closed, and
- * the pull request its state is read from has not merged or closed. That is
- * the one made from its branch when there is one (the open one of those, else
- * the newest); else one that closes its issue, where a merged one counts
- * only when it merged after the session started. agent-state.spec.ts runs
- * both on the same cases.
- */
-const BRANCH_PULL = "console.github_items q join console.github_pulls d on d.number = q.number where q.is_pull and g.branch is not null and d.head_ref = g.branch";
-export const WORK_NOT_OVER =
-  "not exists (select 1 from console.github_items w where w.number = g.working_on and not w.is_pull and w.state <> 'open') " +
-  // Its branch's pull request: over when none of them is open and one is merged or closed.
-  `and not (exists (select 1 from ${BRANCH_PULL}) and not exists (select 1 from ${BRANCH_PULL} and q.state = 'open')) ` +
-  // No pull request from its branch: over when none closing its issue is open and one merged after it started.
-  `and not (not exists (select 1 from ${BRANCH_PULL}) ` +
-  "and not exists (select 1 from console.github_items o where o.is_pull and o.state = 'open' and o.closes @> to_jsonb(array[g.working_on])) " +
-  "and exists (select 1 from console.github_items m where m.is_pull and m.merged_at >= g.started_at and m.closes @> to_jsonb(array[g.working_on])))";
 
 /**
  * How long a start may go untaken (its session never called get_start or
@@ -345,16 +323,10 @@ export const promptFields = (account: Pick<Account, "promptVersion">) => {
 /** "has version 1, current is 2", or "has not reported a version": what an out-of-date row says under its name. */
 export const promptWords = (state: PromptState) => (state.has === null ? "has not reported a version" : `has version ${state.has}, current is ${state.now}`);
 
-/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog. One home, read by start-pages.ts too. */
-export const ACCOUNTS_PATH = "/settings/accounts";
-export const SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
-export const REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
-/** The setup for one account, at a step when one is named. */
-export const setupHref = (label: string, step?: number) => `${SETUP_PATH}?${new URLSearchParams({ label, ...(step ? { step: String(step) } : {}) }).toString()}`;
+/** Where the console's pages that fix an account live: Starting agents, its setup and its replace dialog, and the MCP gateway (web/routes.ts, the one table of the app's addresses). */
+export { ACCOUNTS_PATH };
 /** Where a person makes the scheduled task, in their own Claude account. */
 export const TASKS_URL = "https://claude.ai/code/routines";
-/** The MCP gateway: an account's connections to the console, and the call log (call-pages.ts reads it from here). */
-export const GATEWAY_PATH = "/settings/gateway";
 
 /** What an account needs of its person: the sentence a row leads with, and the one place that puts it right. */
 export interface AccountFlag {
@@ -383,7 +355,7 @@ export function accountNeeds(account: Flagged, testing?: Testing): AccountFlag |
     return {
       kind,
       words: account.refusedFor === "http_401" ? "Anthropic did not take the token. Make a new one in this account" : failureWords(account.refusedFor ?? "").replace(/\.$/, ""),
-      fix: { label: "Replace", href: `${REPLACE_PATH}?${new URLSearchParams({ label }).toString()}`, outside: false },
+      fix: { label: "Replace", href: replaceHref(label), outside: false },
     };
   if (kind === "silent") {
     const next = testing ? nextTestWords(nextTest({ ...account, ...testing.facts }), testing.at) : "";
@@ -585,10 +557,15 @@ export class NotStarted extends Error {
   ) {
     super(message);
   }
+  /** For a start no account has room to finish (pacing.ts): what Start now asks before it waives pacing. */
+  confirm: string | null = null;
 }
 
 /** A start no account can take now: it waits in the queue (queue.ts). */
 const noRoom = (message: string, code = "no_room", failed = false) => new NotStarted(message, code, failed, true);
+/** The code of a start that waits because no account has room for it to finish (pacing.ts). */
+export const NO_ROOM_TO_FINISH = "no_room_to_finish";
+const noRoomToFinish = (said: NoRoom) => Object.assign(noRoom(said.words, NO_ROOM_TO_FINISH), { confirm: said.confirm });
 
 /**
  * The steps for a build on an incident (#7059): it builds a fix an investigation found, and the incident stays
@@ -655,6 +632,11 @@ export interface StartAsk {
   /** For a resume (#6887): the answered card it hands over, and the start whose session asked it. */
   card?: number | null;
   resumesStart?: number | null;
+  /**
+   * False when the owner's Start now waived pacing (queue.ts `startNow`): the start goes to the account with the most room
+   * even if its 5-hour window may fill before its agents finish (pacing.ts). Absent, pacing holds.
+   */
+  pace?: false;
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
@@ -1120,8 +1102,22 @@ export function createStarts({
    * starts (#7087), is passed over, and refused when named; a test still goes to a silent one, which is how its person
    * proves its task runs again.
    */
-  async function choose(ask: StartAsk, from: Db): Promise<Account> {
+  async function choose(ask: StartAsk, from: Db, resumes: AnyKind | null = null): Promise<Account> {
     const all = await accounts(from);
+    // Pacing the 5-hour window (pacing.ts): a test is one short session, and a waived start goes where there is the most room.
+    const pacing = ask.kind === "test" ? null : await readPacing(from, now(), METER_FRESH_MINUTES, db);
+    // A resume is paced as what it picks up: a resumed build needs a build's room (claim() reads which).
+    const kind = paceKind(ask.kind, resumes);
+    const paceOf = (account: Account): Pace | null => pacing?.paces.get(paceKey(account.githubId, account.label)) ?? null;
+    const fits = (account: Account) => {
+      const pace = paceOf(account);
+      return !pacing || !pacing.keepRoom || ask.pace === false || !pace || hasRoom(pace, kind, pacing.expected, pacing.stops.session, now());
+    };
+    // The room left under the 5-hour line; an account with no fresh reading is taken to have it all.
+    const slack = (account: Account) => {
+      const pace = paceOf(account);
+      return pace && pacing ? pacing.stops.session - pace.used - pace.needed : 100;
+    };
     if (ask.account) {
       const { githubId, label } = ask.account;
       const named = all.find((account) => account.githubId === githubId && account.label === label);
@@ -1132,6 +1128,14 @@ export function createStarts({
       // A test start goes on: it is how a person checks a start address they just stored, and makes one short session.
       if (ask.kind !== "test" && limited(named)) throw noRoom(heldWords(named));
       if (ask.kind !== "test" && notPickingUp(named)) throw noRoom(`${silentWords(named)} Start in another account, or send a test from Settings.`);
+      const pace = paceOf(named);
+      if (pace && !fits(named)) {
+        const next = nextRoom(pace, kind, pacing!.expected, pacing!.stops.session, now());
+        throw noRoomToFinish({
+          words: `${named.label} has no room for a ${kindWord(ask.kind)} to finish: ${pace.used}% of its 5-hour window used and ${pace.needed}% still needed by its ${pace.running === 1 ? "agent" : `${pace.running} agents`}${next ? ` · next room about ${soonWords(next, now())}` : ""}`,
+          confirm: noRoomWords([{ label: named.label, pace }], kind, pacing!, now()).confirm,
+        });
+      }
       return named;
     }
     // A fix's steps are read only from get_start, so it goes only where the task runs the current prompt (#7052): a preference for another is passed over.
@@ -1149,11 +1153,41 @@ export function createStarts({
           : "Every Claude account that can be started is at its usage limit. Starting agents shows when each lifts.",
       );
     const room = (account: Account) => roomFor(account, ask.kind);
-    const preferred = ask.prefer ? ready.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && room(account) > 0) : undefined;
+    const paced = ready.filter(fits);
+    if (!paced.length && pacing)
+      throw noRoomToFinish(
+        noRoomWords(
+          ready.flatMap((account) => {
+            const pace = paceOf(account);
+            return pace ? [{ label: account.label, pace }] : [];
+          }),
+          kind,
+          pacing,
+          now(),
+        ),
+      );
+    const preferred = ask.prefer ? paced.find((account) => account.githubId === ask.prefer?.githubId && account.label === ask.prefer.label && room(account) > 0) : undefined;
     if (preferred) return preferred;
-    const open = ready.filter((account) => room(account) > 0).sort((a, b) => byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
+    // Waived, the start goes to the account with the most room under the 5-hour line (the pacing page: "starts in the account with the most room").
+    const open = paced
+      .filter((account) => room(account) > 0)
+      .sort((a, b) => (ask.pace === false ? slack(b) - slack(a) : 0) || byOrder(a, b, now()) || room(b) - room(a) || (a.lastStartAt?.getTime() ?? 0) - (b.lastStartAt?.getTime() ?? 0));
     const first = open[0];
     if (!first) {
+      // An account with starts left this hour that pacing passed over: the start waits for room, not for the hour.
+      const unpaced = ready.filter((account) => room(account) > 0 && !fits(account));
+      if (pacing && unpaced.length)
+        throw noRoomToFinish(
+          noRoomWords(
+            unpaced.flatMap((account) => {
+              const pace = paceOf(account);
+              return pace ? [{ label: account.label, pace }] : [];
+            }),
+            kind,
+            pacing,
+            now(),
+          ),
+        );
       // Said as the reserve when that is all that stands in the way: some account still has room, but only for answers.
       if (!usesReserve(ask.kind) && ready.some((account) => account.room > 0))
         throw noRoom(`Every account has made ${STARTS_AN_HOUR - reserve} or more starts in the last hour; the last ${reserve} starts of each hour are kept for Hub answers.`);
@@ -1219,7 +1253,7 @@ export function createStarts({
         );
         if (rows.length) throw new NotStarted(`A ${kindWord(ask.kind)} was asked for on #${ask.issue} in the last ${SAME_START_MINUTES} minutes.`);
       }
-      const account = await choose(ask, tx);
+      const account = await choose(ask, tx, resumes);
       // An account whose task runs an older prompt cannot read a kind the prompt does not name.
       if ((ask.kind === "answer" && !account.promptSeenAt) || (STEPS_ONLY(ask.kind) && !promptCurrent(account).current)) throw new NotStarted(`${account.label}'s task runs an older prompt. ${NOT_SEEN} from Settings.`);
       const { rows: stored } = await tx.query<{ url: string; token_sealed: Buffer }>(

@@ -13,7 +13,7 @@ import { outOfUsageNow, releaseOne, stallCandidates, stalledNow, stallOf, stuckN
 import { fakeGithub, issue, labelsOf, type Stored } from "./testing/fake-github.js";
 import { csrfOf, OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import { TOOLS } from "./tools.js";
-import type { IssuesData, RoadmapAnswer, RoadmapData } from "../web/routes.js";
+import type { IssuesData, RoadmapAnswer, RoadmapData, SettingsData } from "../web/routes.js";
 
 /**
  * A claim nobody works on any more (#6884): flagged at the flag time,
@@ -509,21 +509,36 @@ describe("the pages", () => {
 
   it("lets the owner set the two times on Settings, and shows them to anyone else without a form", async () => {
     const { db, browser } = await signedIn([quietIssue(1, ["in-progress", "P2"])]);
-    const html = await (await browser.get("/settings")).text();
-    expect(textOf(html)).toContain("Stuck");
-    expect(html).toContain('name="flag_hours"');
-    const refused = await browser.post("/settings/stalls", { csrf: csrfOf(html), flag_hours: "6", release_hours: "4" });
-    expect(refused.status).toBe(400);
-    expect(textOf(await refused.text())).toContain("longer than the flag time");
-    const saved = await browser.post("/settings/stalls", { csrf: csrfOf(html), flag_hours: "2", release_hours: "24" });
-    expect(saved.status).toBe(303);
+    const read = async (as: typeof browser) => (await (await as.get("/settings.json")).json()) as SettingsData;
+    const mine = await read(browser);
+    const stuck = mine.forms.find((form) => form.id === "stalls");
+    expect([mine.owner, stuck?.title, stuck?.path, stuck?.fields.map((field) => field.name)]).toEqual([true, "Stuck", "/settings/stalls", ["flag_hours", "release_hours"]]);
+    const csrf = await browser.csrf();
+    const asJson = { Origin: (running as Running).origin, Accept: "application/json" };
+    // Asked in JSON, as the React page asks: why it was not saved, in place.
+    const refused = await browser.post("/settings/stalls", { csrf, flag_hours: "6", release_hours: "4" }, asJson);
+    expect(refused.status).toBe(422);
+    expect(((await refused.json()) as { problem: string }).problem).toContain("longer than the flag time");
+    // Without it, a page of its own says why.
+    const page = await browser.post("/settings/stalls", { csrf, flag_hours: "6", release_hours: "4" });
+    expect(page.status).toBe(422);
+    expect(textOf(await page.text())).toContain("longer than the flag time");
+    const saved = await browser.post("/settings/stalls", { csrf, flag_hours: "2", release_hours: "24" }, asJson);
+    expect([saved.status, await saved.json(), saved.headers.get("location")]).toEqual([202, { notice: "Settings saved" }, "/settings#stalls"]);
     expect(await stallSettings(db)).toMatchObject({ flagHours: 2, releaseHours: 24 });
+    expect((await read(browser)).forms.find((form) => form.id === "stalls")?.fields.map((field) => field.value)).toEqual([2, 24]);
+    // A form without the app lands on Settings with its line.
+    const form = await browser.post("/settings/stalls", { csrf, flag_hours: "2", release_hours: "24" });
+    expect([form.status, form.headers.get("location")]).toEqual([303, "/settings?done=settings_saved#stalls"]);
 
     const teammate = running?.browser();
-    await teammate?.signIn(STRANGER);
-    const theirs = (await (await teammate?.get("/settings"))?.text()) ?? "";
-    expect(theirs).toContain("Only the owner changes these.");
-    expect((await teammate?.post("/settings/stalls", { csrf: csrfOf(theirs), flag_hours: "1", release_hours: "2" }))?.status).toBe(403);
+    if (!teammate) throw new Error("no console");
+    await teammate.signIn(STRANGER);
+    const theirs = await read(teammate);
+    expect([theirs.owner, theirs.forms.find((one) => one.id === "stalls")?.readOnly]).toEqual([false, "Only the owner changes these."]);
+    const notOwner = await teammate.post("/settings/stalls", { csrf: await teammate.csrf(), flag_hours: "1", release_hours: "2" }, asJson);
+    expect(notOwner.status).toBe(403);
+    expect((await teammate.post("/settings/stalls", { csrf: await teammate.csrf(), flag_hours: "1", release_hours: "2" })).status).toBe(403);
     expect(await stallSettings(db)).toMatchObject({ flagHours: 2, releaseHours: 24 });
   });
 });
@@ -734,7 +749,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     expect(numbersOf(await roadmapJson(browser))).toHaveLength(4);
   });
 
-  it("restarts a stuck claim: gives it back and lands a fresh plan on its Queue row, refused first while the issue is blocked (#7181)", async () => {
+  it("restarts a stuck claim: gives it back and lines a fresh plan up on Work, refused first while the issue is blocked (#7181)", async () => {
     const { db, items } = await seeded();
     // #101 is blocked by #102, still open: a restart would be a new plan, which is refused before anything is given back.
     await db.query("update console.github_items set body = 'Blocked by #102' where number = 101");
@@ -745,9 +760,10 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // Not blocked: given back, and a fresh plan joins the line in the same press.
     const restarted = await pressJson(browser, "/inbox/stalls/111/restart");
     expect(restarted.status).toBe(200);
-    expect(restarted.body).toEqual({ href: expect.stringMatching(/^\/queue\?row=\d+$/) });
+    // Said on the Roadmap, where it was pressed (#7420), with its row on Work.
+    expect(restarted.body).toEqual({ notice: "#111 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) });
     expect(labelsOf(github?.issues.get(111))).not.toContain("in-progress");
-    const row = Number(new URLSearchParams(("href" in restarted.body ? restarted.body.href : "").split("?")[1]).get("row"));
+    const row = Number(/#row-(\d+)$/.exec("href" in restarted.body ? restarted.body.href : "")?.[1]);
     expect((await db.query<{ kind: string; issue: number }>("select kind, issue from console.agent_queue where id = $1", [row])).rows).toEqual([{ kind: "plan", issue: 111 }]);
     // No longer stuck: a second press restarts nothing.
     expect((await pressJson(browser, "/inbox/stalls/111/restart")).status).toBe(409);

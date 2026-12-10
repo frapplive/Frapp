@@ -1,0 +1,332 @@
+import { describe, expect, it } from "vitest";
+
+import type { Card } from "../cards.js";
+import type { PressNow } from "../facts.js";
+import type { FixView } from "../fixes.js";
+import type { QueueRow, RunningStart } from "../queue.js";
+import type { PullFacts, PullRow } from "../work.js";
+import type { WorkData, WorkRow, WorkSection } from "../../web/routes.js";
+import { ordinal } from "./text.js";
+import { needsYouCount, placedWords, trackOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
+
+/**
+ * The Work page's read, worked out from state handed in (#7420): one row per piece of work, its section, its track, its
+ * one button, and what it waits on as a parent or a chip. The server's own reads are covered by work-http.spec.ts.
+ */
+
+const NOW = new Date("2026-12-09T17:00:00Z");
+const OWNER = 1;
+const READER = 2;
+const ago = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
+
+const row = (id: number, over: Partial<QueueRow> = {}): QueueRow => ({
+  id,
+  kind: "plan",
+  issue: id,
+  title: `Issue ${id}`,
+  roomConfirm: null,
+  message: null,
+  plan: null,
+  account: null,
+  accountGithubId: null,
+  by: "octo-owner",
+  byGithubId: OWNER,
+  byAgent: null,
+  after: null,
+  afterMet: true,
+  afterPull: null,
+  state: "waiting",
+  reason: null,
+  startId: null,
+  place: id,
+  card: null,
+  requeuedFrom: null,
+  blockedBy: [],
+  createdAt: ago(60),
+  ...over,
+});
+
+const start = (id: number, issue: number | null, over: Partial<RunningStart> = {}, said: Partial<WorkStart["said"]> = {}): WorkStart => ({
+  start: {
+    start: id,
+    kind: "build",
+    issue,
+    title: issue === null ? null : `Issue ${issue}`,
+    account: "Account A",
+    accountGithubId: OWNER,
+    byGithubId: OWNER,
+    startedAt: ago(30),
+    row: null,
+    session: { id: `s${id}`, lastSeenAt: ago(1), state: "working", tiedBy: "get_start" },
+    limitUntil: null,
+    until: ago(-60),
+    why: "",
+    ...over,
+  },
+  said: { words: "Working · last call 1m ago", symbol: "run", reason: null, actions: [], ...said },
+});
+
+const facts = (over: Partial<PullFacts> = {}): PullFacts => ({
+  headRef: "claude/work",
+  baseRef: "main",
+  additions: 10,
+  deletions: 2,
+  files: 1,
+  mergeable: true,
+  mergeableState: "clean",
+  autoMerge: false,
+  checks: { total: 9, passed: 9, failed: 0, running: 0, failedNames: [] },
+  review: "approved",
+  inQueue: false,
+  readAt: ago(1),
+  ...over,
+});
+
+const pull = (number: number, closes: number[], over: Partial<PullFacts> | null = {}, state: PullRow["state"] = "open"): PullRow => ({
+  number,
+  title: `Pull ${number}`,
+  state,
+  author: "octo-owner",
+  closes,
+  askedBy: "Paul",
+  changedAt: ago(5),
+  mergedAt: null,
+  facts: over === null ? null : facts(over),
+  ready: null,
+});
+
+const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
+  ({
+    id,
+    issue,
+    title: `Issue ${issue}`,
+    byGithubId: OWNER,
+    byLogin: "octo-owner",
+    byLabel: "Account A",
+    bySession: "planner",
+    planId: id,
+    planBody: "The plan.",
+    question: `Build the plan for #${issue}?`,
+    options: [{ label: "Build it as written", effect: "Starts the build.", recommended: true, builds: true }],
+    reason: "Small.",
+    state: "open",
+    answerOption: null,
+    answerText: null,
+    answeredBy: null,
+    answeredAt: null,
+    askedAt: ago(10),
+    facts: { outcome: null, changes: [], youWillSee: [], size: null },
+    pull: null,
+    returned: null,
+    carryOn: false,
+    askedFrom: null,
+    answerHandedAt: null,
+    answeredByGithubId: null,
+    resumed: null,
+    resumeWaiting: false,
+    ...over,
+  }) as Card;
+
+const input = (over: Partial<WorkInput> = {}): WorkInput => ({
+  now: NOW,
+  owner: true,
+  reader: OWNER,
+  atATime: 3,
+  running: [],
+  line: [],
+  cards: [],
+  pulls: [],
+  fixes: new Map(),
+  merged: [],
+  titles: new Map(),
+  readAt: ago(2),
+  ...over,
+});
+
+const sectionOf = (data: WorkData, key: WorkSection) => data.sections.find((one) => one.key === key)?.rows ?? [];
+const keys = (data: WorkData, key: WorkSection) => sectionOf(data, key).map((one) => one.key);
+const find = (data: WorkData, key: string): WorkRow | undefined => data.sections.flatMap((one) => one.rows).find((one) => one.key === key);
+const stops = (one: WorkRow | undefined) => Object.fromEntries((one?.track ?? []).map((stop) => [stop.name, stop.state]));
+
+describe("the Work read (#7420)", () => {
+  it("makes one row of an issue's plan, its row in line, its start and the pull request that closes it", () => {
+    const data = workData(
+      input({
+        running: [start(1, 10, { row: 10 })],
+        pulls: [pull(40, [10], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })],
+      }),
+    );
+    const rows = data.sections.flatMap((one) => one.rows);
+    expect(rows.map((one) => one.key)).toEqual(["issue-10"]);
+    expect(find(data, "issue-10")).toMatchObject({ number: 10, title: "Issue 10", href: "/issues/10", symbol: "agent", word: "Working · last call 1m ago", row: 10, start: 1, pull: { number: 40, href: "/pulls/40" } });
+    // An agent is on it: Running, not Up next, and a clock.
+    expect(keys(data, "running")).toEqual(["issue-10"]);
+    expect(stops(find(data, "issue-10"))).toEqual({ Plan: "done", Yes: "done", Build: "done", PR: "done", Checks: "now", Merged: "ahead" });
+    expect(find(data, "issue-10")?.trackWords).toBe("Plan done, Yes done, Build done, PR done, Checks now, Merged ahead");
+  });
+
+  it("sorts rows into Needs you, Running, Up next (numbered in queue order) and Done today, folded", () => {
+    const data = workData(
+      input({
+        cards: [card(7, 1)],
+        line: [row(1, { kind: "build", state: "needs_yes", place: null }), row(3, { place: 2 }), row(2, { place: 1 })],
+        running: [start(9, 4)],
+        pulls: [pull(41, [], { inQueue: true, autoMerge: true }), pull(42, [])],
+        merged: [{ number: 43, title: "Merged one", closes: [], mergedAt: ago(30), askedBy: "Paul" } satisfies MergedPull],
+      }),
+    );
+    expect(keys(data, "needs_you")).toEqual(["issue-1", "pull-42"]);
+    expect(keys(data, "running")).toEqual(["issue-4", "pull-41"]);
+    expect(keys(data, "up_next")).toEqual(["issue-2", "issue-3"]);
+    expect(sectionOf(data, "up_next").map((one) => one.place)).toEqual([1, 2]);
+    expect(keys(data, "done")).toEqual(["pull-43"]);
+    expect(data.sections.map((one) => [one.key, one.title, one.folded])).toEqual([
+      ["needs_you", "Needs you", false],
+      ["running", "Running", false],
+      ["up_next", "Up next", false],
+      ["done", "Done today", true],
+    ]);
+    expect(find(data, "pull-43")).toMatchObject({ symbol: "pr_merged", word: "Merged", button: null });
+    expect(stops(find(data, "pull-43"))).toEqual({ Plan: "done", Yes: "done", Build: "done", PR: "done", Checks: "done", Merged: "done" });
+    expect(needsYouCount(data)).toBe(2);
+    expect([data.atATime, data.running, data.synced]).toEqual([3, 1, "Copied from GitHub 2m ago"]);
+  });
+
+  it("gives a row one button only when it needs the reader: Review a plan they may answer, Build again a returned one, Fix nobody is on, Merge a ready one", () => {
+    const fix: NonNullable<FixView> = { kind: "fix", job: "fix_conflicts" };
+    const data = workData(
+      input({
+        cards: [card(7, 1), card(8, 2, { returned: { start: 12, account: "Account A" } })],
+        line: [row(1, { kind: "build", state: "needs_yes", place: null }), row(2, { kind: "build", state: "needs_yes", place: null })],
+        pulls: [pull(40, [], { mergeable: false, mergeableState: "dirty" }), pull(41, []), pull(44, [], { mergeable: false, mergeableState: "dirty" })],
+        fixes: new Map<number, NonNullable<FixView>>([
+          [40, fix],
+          [44, { kind: "on", job: "fix_conflicts", words: "Account B's agent is on it" }],
+        ]),
+      }),
+    );
+    expect(find(data, "issue-1")?.button).toMatchObject({ kind: "review", card: { id: 7, headline: "Build the plan for #1?", options: [{ label: "Build it as written", builds: true }] } });
+    expect(stops(find(data, "issue-1"))).toMatchObject({ Plan: "done", Yes: "yours", Build: "ahead" });
+    expect(find(data, "issue-2")?.button).toEqual({ kind: "build", row: 2 });
+    expect(find(data, "pull-40")?.button).toEqual({ kind: "fix", pull: 40, press: { label: "Fix conflicts", job: "fix_conflicts" } });
+    expect(stops(find(data, "pull-40"))).toMatchObject({ Checks: "broken", Merged: "ahead" });
+    expect(find(data, "pull-41")?.button).toEqual({ kind: "merge", href: "https://github.com/frapplive/Frapp/pull/41" });
+    expect(stops(find(data, "pull-41"))).toMatchObject({ Checks: "done", Merged: "yours" });
+    // Someone else's agent is on #44: no button, and the row says who.
+    expect(find(data, "pull-44")).toMatchObject({ button: null, word: "Account B's agent is on it", symbol: "pr_bad" });
+    expect(keys(data, "needs_you")).toEqual(["issue-1", "issue-2", "pull-40", "pull-41"]);
+
+    // Read by someone who may not answer the plans: they wait in line, with no button and a Yes that is someone else's.
+    const theirs = workData(input({ owner: false, reader: READER, line: [row(1, { kind: "build", state: "needs_yes", place: null, reason: "Needs your yes." })] }));
+    expect(keys(theirs, "needs_you")).toEqual([]);
+    expect(find(theirs, "issue-1")).toMatchObject({ button: null, menu: { move: false, startNow: false, remove: false } });
+    expect(stops(find(theirs, "issue-1"))).toMatchObject({ Plan: "done", Yes: "now" });
+  });
+
+  it("draws a fix press's chip in the button's place while it is open, and beside the button once it ended; the mark stays the pull request's", () => {
+    const press: PressNow = { state: "starting", words: "Starting in Account A", symbol: "run", href: "/work#row-3", open: true };
+    const open = workData(input({ pulls: [pull(40, [], { mergeable: false, mergeableState: "dirty" })], fixes: new Map([[40, { kind: "pressed", job: "fix_conflicts", press, again: false }]]) }));
+    expect(find(open, "pull-40")).toMatchObject({ chip: { words: "Starting in Account A", open: true }, button: null, symbol: "pr_bad" });
+    expect(stops(find(open, "pull-40")).Checks).toBe("now");
+    const ended: PressNow = { state: "ended", words: "Did not check in", symbol: "bad", href: null, open: false };
+    const again = workData(input({ pulls: [pull(40, [], { mergeable: false, mergeableState: "dirty" })], fixes: new Map([[40, { kind: "pressed", job: "fix_conflicts", press: ended, again: true }]]) }));
+    expect(find(again, "pull-40")).toMatchObject({ chip: { words: "Did not check in", open: false }, button: { kind: "fix", pull: 40 }, symbol: "pr_bad" });
+    expect(stops(find(again, "pull-40")).Checks).toBe("broken");
+  });
+
+  it("hangs a row under what it waits on in the same section, and draws every other wait as a chip, never a sentence", () => {
+    const data = workData(
+      input({
+        line: [row(1, { place: 1 }), row(2, { place: 2, after: 1, afterMet: false }), row(3, { place: 3, after: 1, afterMet: false, blockedBy: [9] })],
+        titles: new Map([[9, "Blocker nine"]]),
+      }),
+    );
+    expect(keys(data, "up_next")).toEqual(["issue-1", "issue-2", "issue-3"]);
+    expect(find(data, "issue-2")).toMatchObject({ parent: "issue-1", chips: [] });
+    expect(find(data, "issue-3")).toMatchObject({ parent: "issue-1", chips: [{ number: 9, title: "Blocker nine", href: "/issues/9" }] });
+    expect(JSON.stringify(data)).not.toMatch(/waits on #/i);
+    // Up next keeps queue order, which is what a move names: a row whose parent is not right above it gets a chip instead.
+    const apartInLine = workData(input({ line: [row(1, { place: 1 }), row(2, { place: 2 }), row(3, { place: null, after: 1, afterMet: false })] }));
+    expect(keys(apartInLine, "up_next")).toEqual(["issue-1", "issue-2", "issue-3"]);
+    expect(find(apartInLine, "issue-3")).toMatchObject({ parent: null, chips: [{ number: 1, title: "Issue 1", href: "/issues/1" }] });
+    // A row whose wait is in another section gets a chip instead of a parent.
+    const apart = workData(input({ running: [start(1, 1)], line: [row(2, { after: 1, afterMet: false })] }));
+    expect(find(apart, "issue-2")).toMatchObject({ parent: null, chips: [{ number: 1, title: "Issue 1", href: "/issues/1" }] });
+  });
+
+  it("hangs a stacked pull request under the one it is stacked on", () => {
+    const data = workData(input({ pulls: [pull(40, [], { headRef: "claude/a", checks: null }), pull(41, [], { headRef: "claude/b", baseRef: "claude/a", checks: null })] }));
+    expect(find(data, "pull-41")).toMatchObject({ parent: "pull-40", chips: [] });
+    expect(keys(data, "running").indexOf("pull-41")).toBe(keys(data, "running").indexOf("pull-40") + 1);
+  });
+
+  it("draws the graph of the open work: a node per row and per wait, an edge solid once its source merged, dashed while open", () => {
+    const data = workData(
+      input({
+        // #3 waited on #50, which is met: #60 closing it merged today. The graph keeps the edge, solid; the list draws no tie.
+        line: [row(2, { after: 1, afterMet: false }), row(3, { after: 50, afterMet: true })],
+        running: [start(1, 1)],
+        // #50 closed today when #60, which closes it, merged.
+        merged: [{ number: 60, title: "Merged base", closes: [50], mergedAt: ago(30), askedBy: "Paul" }],
+      }),
+    );
+    expect(data.graph.nodes.map((one) => one.key).sort()).toEqual(["issue-1", "issue-2", "issue-3", "pull-60"]);
+    expect(data.graph.edges).toEqual(
+      expect.arrayContaining([
+        { from: "issue-1", to: "issue-2", solid: false },
+        { from: "pull-60", to: "issue-3", solid: true },
+      ]),
+    );
+    expect(find(data, "issue-3")).toMatchObject({ parent: null, chips: [] });
+  });
+
+  it("puts a start that names no issue on a row of its own, and a pull request's second one beside the issue's", () => {
+    const data = workData(input({ running: [start(3, null, { kind: "test" })], line: [row(5, { kind: "build" })], pulls: [pull(40, [5]), pull(41, [5])] }));
+    expect(find(data, "start-3")).toMatchObject({ number: null, href: null });
+    expect(find(data, "issue-5")?.pull?.number).toBe(40);
+    expect(find(data, "pull-41")).toBeDefined();
+  });
+});
+
+describe("what a press on a row sends", () => {
+  it("releases the stuck start the reader may release, not the first start on the row", () => {
+    // A fix on #10's pull request runs fine; #10's own build is stuck. Release must free the build.
+    const data = workData(
+      input({
+        running: [start(21, 40, { kind: "chore" }), start(22, 10, {}, { words: "Did not check in", actions: ["release"] })],
+        pulls: [pull(40, [10])],
+      }),
+    );
+    expect(find(data, "issue-10")).toMatchObject({ start: 22, menu: { release: true } });
+  });
+
+  it("keeps a row still in line on its own in Up next, numbered and movable, when its issue also has work running", () => {
+    // #10's build runs; a fix on its pull request was pressed with no slot free and waits in line.
+    const data = workData(input({ running: [start(1, 10)], line: [row(30, { kind: "chore", issue: 40, place: 1, title: null })], pulls: [pull(40, [10], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })] }));
+    expect(keys(data, "running")).toEqual(["issue-10"]);
+    expect(sectionOf(data, "up_next")).toEqual([expect.objectContaining({ key: "row-30", number: 40, title: "Pull 40", href: "/pulls/40", place: 1, row: 30, menu: expect.objectContaining({ move: true }) })]);
+  });
+
+  it("leaves an incident's finding to the Inbox: no row and no Review", () => {
+    const data = workData(input({ cards: [card(7, 1, { finding: true })] }));
+    expect(data.sections.flatMap((one) => one.rows)).toEqual([]);
+  });
+});
+
+describe("the track", () => {
+  it("is on Plan while a plan runs, on Build while a build waits in line, and on PR for a draft", () => {
+    const base = { key: "k", number: 1, isPull: false, title: null, card: null, pull: null, merged: null };
+    expect(trackOf({ ...base, rows: [], starts: [start(1, 1, { kind: "plan" })] }, null, false)).toMatchObject({ Plan: "now", Yes: "ahead" });
+    expect(trackOf({ ...base, rows: [row(1, { kind: "build" })], starts: [] }, null, false)).toMatchObject({ Plan: "done", Yes: "done", Build: "now" });
+    expect(trackOf({ ...base, rows: [], starts: [], pull: pull(40, [1], {}, "draft") }, null, false)).toMatchObject({ Build: "done", PR: "now", Checks: "ahead" });
+  });
+});
+
+describe("where a start went, said in place", () => {
+  it("names the place in line as an ordinal, or that it is running, or already was", () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 101, 111].map(ordinal)).toEqual(["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st", "111th"]);
+    expect(placedWords(7, { state: "waiting", place: 3, reason: null })).toBe("#7 added · 3rd up next");
+    expect(placedWords(7, { state: "waiting", place: null, reason: "Waits for #5 to close" })).toBe("#7 added · Waits for #5 to close");
+    expect(placedWords(7, { state: "waiting", place: 1, reason: null, already: true })).toBe("#7 was already in line, so nothing was added.");
+  });
+});

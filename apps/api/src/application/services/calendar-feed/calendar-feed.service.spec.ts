@@ -1,9 +1,7 @@
 import { NotFoundException, ServiceUnavailableException } from '@nestjs/common';
+import { sha256Hex } from '#domain/utils/token-hash';
 import type { ConfigService } from '@nestjs/config';
-import {
-  CalendarFeedService,
-  calendarFeedTokenHash,
-} from './calendar-feed.service';
+import { CalendarFeedService } from './calendar-feed.service';
 import {
   openAiText,
   parseAiTextKeyRing,
@@ -35,7 +33,7 @@ function feedRow(overrides: Partial<CalendarFeed> = {}): CalendarFeed {
     user_id: USER,
     chapter_id: CHAPTER,
     token,
-    token_hash: calendarFeedTokenHash(token),
+    token_hash: sha256Hex(token),
     token_sealed: null,
     created_at: '2026-11-12T00:00:00.000Z',
     revoked_at: null,
@@ -47,7 +45,7 @@ function feedRow(overrides: Partial<CalendarFeed> = {}): CalendarFeed {
 function sealedRow(token = TOKEN, overrides: Partial<CalendarFeed> = {}) {
   return feedRow({
     token: null,
-    token_hash: calendarFeedTokenHash(token),
+    token_hash: sha256Hex(token),
     token_sealed: sealAiText(RING, token, CONTEXT),
     ...overrides,
   });
@@ -221,7 +219,7 @@ describe('CalendarFeedService.ensure / reset', () => {
       'token_sealed',
       'user_id',
     ]);
-    expect(stored.token_hash).toBe(calendarFeedTokenHash(token));
+    expect(stored.token_hash).toBe(sha256Hex(token));
     expect(stored.token_hash).toMatch(/^[0-9a-f]{64}$/);
     expect(stored.token_sealed).not.toContain(token);
     expect(openAiText(RING, stored.token_sealed, CONTEXT)).toBe(token);
@@ -346,9 +344,7 @@ describe('CalendarFeedService.fetch', () => {
   it('looks a link up by the hash of its token', async () => {
     const { service, feeds } = setup();
     await service.fetch(TOKEN, NOW);
-    expect(feeds.findByTokenHash).toHaveBeenCalledWith(
-      calendarFeedTokenHash(TOKEN),
-    );
+    expect(feeds.findByTokenHash).toHaveBeenCalledWith(sha256Hex(TOKEN));
     expect(feeds.sealLegacy).not.toHaveBeenCalled();
   });
 

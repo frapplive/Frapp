@@ -4,7 +4,7 @@
  * `jobOf`), and the start that does it. A press is the yes, so this kind of start (`chore`)
  * has no plan and no card. Its steps are START_STEPS.chore (starts.ts).
  *
- * One rule decides the button for the Pull requests page, an issue's pull
+ * One rule decides the button for the Work page's rows, an issue's pull
  * request strip, a pull request's own page and the `fix_conflicts` tool, so
  * they cannot disagree: `fixView` draws what `fixRefusal` would allow, from
  * one shape of pull request (`fixPullOf`).
@@ -39,8 +39,19 @@ export type FixView =
 /** What a fix view says in place of the conflict or the failed checks: the work under way, or who is on it. A press says itself, on its chip. */
 export const fixWords = (fix: NonNullable<FixView> | null): string | null => (fix?.kind === "fixing" ? FIXING_WORD[fix.job] : fix?.kind === "on" ? fix.words : null);
 
-/** The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status. Null for the rest. */
-export const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" ? fix.press.symbol : null);
+/**
+ * The symbol a fix view draws in place of the pull request's own: the work under way, or a press's status while it is
+ * open. A press that has ended is history: the mark is the pull request's state now (#7420). Null for the rest.
+ */
+export const fixSymbol = (fix: NonNullable<FixView> | null): Symbol | null => (fix?.kind === "fixing" ? "run" : fix?.kind === "pressed" && fix.press.open ? fix.press.symbol : null);
+
+/**
+ * Whether a fix's "Pushed" is out of date (#7420, Paul 12-08): the pull request was read after the push and needs a fix
+ * again (main moved and it conflicts, or its checks failed). The press is then history, and the row draws what the pull
+ * request needs now, never a green "Pushed".
+ */
+export const pushOutdated = (press: Pick<PressNow, "pushedAt">, pull: FixPull): boolean =>
+  press.pushedAt !== undefined && pull.facts !== null && pull.facts.readAt.getTime() > press.pushedAt.getTime() && jobOf(pull) !== null;
 
 /**
  * Why a pull request gets no button however it stands: it closes a parked
@@ -128,7 +139,7 @@ export async function fixFacts(db: Db, pulls: readonly PullKey[], now: Date, exc
   return { held, live };
 }
 
-/** A pull request as the rule reads it, from a Pull requests row, an issue's pull request, or the copy itself: one shape, so the three cannot disagree. */
+/** A pull request as the rule reads it, from a Work row, an issue's pull request, or the copy itself: one shape, so the three cannot disagree. */
 export const fixPullOf = (pull: { number: number; state: PullState; facts: PullFacts | null; closes: readonly number[]; author: string }): FixPull & PullKey => ({
   number: pull.number,
   state: pull.state,
@@ -142,7 +153,7 @@ export const fixPullOf = (pull: { number: number; state: PullState; facts: PullF
 export async function fixTarget(db: Db, number: number): Promise<(FixPull & PullKey) | null> {
   const found = await item(db, number);
   if (!found?.isPull) return null;
-  // `closes` as the copy keeps it, as the Pull requests row has it: `linked` leaves out what the copy does not hold.
+  // `closes` as the copy keeps it, as the Work row has it: `linked` leaves out what the copy does not hold.
   const { rows } = await db.query<{ closes: number[] | null; author_login: string | null }>("select closes, author_login from console.github_items where number = $1", [number]);
   return fixPullOf({ number, state: found.state as PullState, facts: found.facts, closes: rows[0]?.closes ?? [], author: rows[0]?.author_login ?? "" });
 }
@@ -233,7 +244,8 @@ export async function fixViews(db: Db, pulls: readonly (FixPull & PullKey)[], no
   for (const pull of pulls) {
     const job = jobOf(pull);
     const view = job ? fixView(pull, held.get(pull.number) ?? null, live.get(pull.number)) : null;
-    const press = presses?.get(pull.number);
+    const said = presses?.get(pull.number);
+    const press = said && !pushOutdated(said, pull) ? said : undefined;
     // A press still open takes the button's place whatever else is true, even once its push has cleared what needed a
     // fix (it then says Pushed until its start ends); one that has ended is said beside the button, which is back.
     if (press && held.get(pull.number) !== "outside" && (press.open || view?.kind === "fix")) views.set(pull.number, { kind: "pressed", job, press, again: !press.open && view?.kind === "fix" });

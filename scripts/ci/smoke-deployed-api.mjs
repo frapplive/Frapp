@@ -101,7 +101,8 @@ export const CLIENT_POLICY_PATH = "/v1/client-policy";
 /**
  * Where each environment's dashboard origin is defined. The API admits
  * `PRODUCTION_APP_ORIGIN` in production and `STAGING_APP_ORIGIN` on staging
- * (`CORS_ALLOWED_ORIGINS` in `cors.options.ts`).
+ * (`DASHBOARD_ORIGINS` in `cors.options.ts`; `CORS_ALLOWED_ORIGINS` adds
+ * the marketing site, which this probe does not ask about).
  */
 export const DASHBOARD_ORIGIN_SOURCES = {
   production: { file: "packages/validation/src/invite-token.ts", constant: "PRODUCTION_APP_ORIGIN" },

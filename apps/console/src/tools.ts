@@ -91,9 +91,9 @@ const stuckFields = (stall: Stall | undefined | null, fix: StuckFix | undefined)
 const linkedOf = (linked: Linked) => ({ number: linked.number, title: linked.title, kind: linked.isPull ? "pull_request" : "issue", state: linked.state });
 
 /**
- * A pull request's way to a merge, as the copy last read it: the facts the
- * Pull requests page shows, and its one state (facts.ts `pullNow`), which
- * is also the page's tab (work.ts `pullGroups`). Null for one never read.
+ * A pull request's way to a merge, as the copy last read it: the facts its
+ * row on the Work page shows, and its one state (facts.ts `pullNow`), which
+ * is also its group (work.ts `pullGroups`). Null for one never read.
  */
 const mergingOf = (pull: { state: PullState; facts: PullFacts | null }, fix?: StuckFix) => {
   const { facts } = pull;
@@ -296,7 +296,7 @@ const TRACKER: Tool[] = [
     name: "list_pulls",
     title: "Read the pull requests",
     description:
-      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), and open (it only waits: checks still running or not started, a stack below it; drafts come last here, each with `draft: true`), as the Pull requests page's tabs group them. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
+      "The open pull requests by where they stand (each group's key is its state, with underscores): ready to merge (green, review-clean, not in the merge queue), in the merge queue, needs a fix (with why: failed checks by name, a conflict, changes asked for; `fix` when it is stuck, which is one with a conflict or failed checks and nobody on it), and open (it only waits: checks still running or not started, a stack below it; drafts come last here, each with `draft: true`), by the one rule the Work page's rows use too. Each has its checks, its review, its size, the issues it closes and who asked for it. A pull request whose details have not been read yet has `merging: null`. Merging is not a tool: a person merges, on GitHub.",
     writes: false,
     input: {},
     async run(context) {

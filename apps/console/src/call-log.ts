@@ -33,6 +33,9 @@ const SWEEP_TURNS = 4;
 
 export type Outcome = "ok" | "refused" | "invalid" | "failed";
 export const OUTCOMES: readonly Outcome[] = ["ok", "refused", "invalid", "failed"];
+/** Each outcome in words, and the symbol it is drawn with: the gateway's (src/http/gateway-data.ts) and an agent's calls (src/http/agents-data.ts). */
+export const OUTCOME_WORD: Record<Outcome, string> = { ok: "Done", refused: "Refused", invalid: "Not valid", failed: "Failed" };
+export const OUTCOME_SYMBOL: Record<Outcome, "ok" | "bad" | "wt"> = { ok: "ok", refused: "bad", invalid: "wt", failed: "bad" };
 
 /** The reasons a client's handshake gives by design: its first request has no token, it asks for a stream, it probes for a method. */
 const EXPECTED_REASONS: ReadonlySet<string> = new Set(["no_token", "not_post", "unknown_method"]);
@@ -316,20 +319,6 @@ const toCall = (row: CallRow): Call => ({
   responseBytes: row.response_bytes === null ? null : Number(row.response_bytes),
 });
 
-/** True when a call passes a filter: the same rule `calls` asks of the database, for a call that has just been made. */
-export function matches(call: Call, filter: CallFilter): boolean {
-  if (!filter.everything && call.quiet) return false;
-  if (filter.person && call.login !== filter.person) return false;
-  if (filter.connection !== undefined && call.connectionId !== filter.connection) return false;
-  if (filter.label && call.label !== filter.label) return false;
-  if (filter.session && call.sessionId !== filter.session) return false;
-  if (filter.issue !== undefined && call.target !== filter.issue && call.workingOn !== filter.issue) return false;
-  if (filter.tool && call.tool !== filter.tool) return false;
-  if (filter.outcome && call.outcome !== filter.outcome) return false;
-  if (filter.since && call.at < filter.since) return false;
-  return true;
-}
-
 function conditionOf(filter: CallFilter): { where: string[]; values: unknown[] } {
   const where: string[] = [];
   const values: unknown[] = [];
@@ -384,18 +373,6 @@ export async function calls(db: Db, filter: CallFilter = {}, { before, limit = C
   ]);
   const page = rows.slice(0, size).map(toCall);
   return { rows: page, total, older: rows.length > size ? (page.at(-1)?.id ?? null) : null };
-}
-
-/** The calls after a given one, oldest first: what a page that was away catches up on. */
-/** The newest call's id, 0 for an empty log: where a page drawn now starts listening from, whatever its filter shows. */
-export async function newestCallId(db: Db): Promise<number> {
-  const { rows } = await db.query<{ id: string | number | null }>("select max(id) as id from console.agent_calls");
-  return Number(rows[0]?.id ?? 0);
-}
-
-export async function callsAfter(db: Db, after: number, limit: number): Promise<Call[]> {
-  const { rows } = await db.query<CallRow>(`select ${COLUMNS} from console.agent_calls where id > $1 order by id limit ${Math.max(1, Math.min(limit, CALL_ROWS_MOST)) + 1}`, [after]);
-  return rows.map(toCall);
 }
 
 /** One call with everything recorded about it. */
@@ -465,9 +442,6 @@ export interface DoorSummary {
   people: string[];
   labels: { id: number; label: string }[];
 }
-
-/** True for a call the "Refused or failed" count takes: one that did not end well and was not a client's handshake. */
-export const countsAsRefused = (call: Pick<Call, "outcome" | "quiet">) => call.outcome !== "ok" && !call.quiet;
 
 export async function doorSummary(db: Db, since: Date): Promise<DoorSummary> {
   const [{ rows: today }, { rows: tools }, { rows: who }] = await Promise.all([

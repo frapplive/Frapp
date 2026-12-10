@@ -19,7 +19,7 @@ import { createSavedState, type SavedState } from "../item-now.js";
 import { createLive, type Live } from "../live.js";
 import type { Secrets } from "../secrets.js";
 import { countSessions, createSession, endSession, endSessionsOf, findSession, sameToken, SESSION_HOURS, type Session } from "../sessions.js";
-import { createFire, createStarts, NotStarted, type Fire } from "../starts.js";
+import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } from "../starts.js";
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
@@ -37,18 +37,18 @@ import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, QUEUE_SETTINGS_PATH, settingsPage, signInPage, STALL_SETTINGS_PATH, TAB_ICON, writtenDate, type SettingsData, type Viewer } from "./pages.js";
-import { atATime, parseAtATime, parseHours, setAtATime, setStallHours, stallSettings } from "../settings.js";
+import { CARDS_PATH, messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
+import { settingsData } from "./settings-data.js";
+import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { pullsData } from "./pulls-data.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, periodOf, PULLS_READ, QUEUE_PATH, roadmapHref, SHELL_READ, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, type ErrorFiled, type FindData, type HealthData, type MetricsData, type PullsData, type Read, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
-import { healthFrame } from "./health-pages.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
+import { readPacing } from "../pacing.js";
 import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
 
 /**
@@ -83,11 +83,11 @@ import { createLiveRoute } from "./live-http.js";
 import { fileError, NoSuchError, newErrors, sentryState, SENTRY_SIGNATURE, signedBySentry, type Sentry } from "../sentry.js";
 import { ERRORS_ALL, ERRORS_FIRST, ERRORS_PATH, errorsData, FILE_ERROR_PATH, sentryLines } from "./error-pages.js";
 import { createConnections, type KeySource, type Provider, type SentrySource } from "../connections.js";
-import { connectAction, connectionLines } from "./connect-pages.js";
+import { connectAction, connectionLines } from "./connect-data.js";
 import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
-import { again, done, refusedFor, noticeOf } from "./notice.js";
+import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -171,8 +171,8 @@ const SECURITY_HEADERS: Record<string, string> = {
   "Cache-Control": "no-store",
 };
 
-/** The addresses `work()` answers: Issues, one issue or pull request, and the reads of Pull requests and Find (their pages are React's: web/pages/pulls.tsx, find.tsx). */
-const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
+/** The addresses `work()` answers: Issues, one issue or pull request, and Find's read (its page is React's: web/pages/find.tsx). */
+const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|^\/(?:issues|pulls)\/\d{1,9}$/;
 
 /**
  * Where an address from before the sidebar was laid out again (#6861) is
@@ -182,13 +182,28 @@ const WORK_PATH = /^\/(?:issues|pulls\.json|find\.json)$|^\/issues\/(?:new|relat
  */
 export function movedFrom(path: string): string | null {
   if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
-  if (path === "/work") return "/issues"; // then to the Roadmap's All issues tab
   if (path === "/work/roadmap") return "/roadmap";
-  if (path === "/work/pulls") return "/pulls";
+  if (path === "/work/pulls") return WORK_PATH;
   if (path === "/work/new") return "/issues/new";
   if (path === "/work/related.json") return "/issues/related.json";
   const one = /^\/work\/(issues|pulls)\/(\d{1,9})$/.exec(path);
   return one ? `/${one[1]}/${one[2]}` : null;
+}
+
+/**
+ * Where an address of Queue or Pull requests lands on the Work page (#7420): `/queue?row=12` on that row,
+ * `/pulls?tab=needs_fix` on the section that holds those rows. Only these exact paths: `/pulls/123` stays the pull
+ * request's own page.
+ */
+export function workFrom(path: string, search: URLSearchParams): string | null {
+  if (path === "/queue") {
+    const row = search.get("row") ?? "";
+    return /^\d{1,12}$/.test(row) ? workRowHref(Number(row)) : WORK_PATH;
+  }
+  if (path !== "/pulls") return null;
+  const tab = search.get("tab");
+  // Ready to merge and Needs a fix are what waits on a person; the merge queue and the rest move on their own.
+  return tab === "merge_queue" || tab === "open" ? `${WORK_PATH}#running` : `${WORK_PATH}#needs_you`;
 }
 
 /** What `shell` marks a page that fetches itself again with (pages.ts), taken off a page that answers a form. */
@@ -228,8 +243,8 @@ const COMMENT_ROWS = 100;
 const COMMENTS_FRESH_MS = 60_000;
 /** The longest an item's page waits for its comments when none are kept, before it says they are loading. */
 const COMMENTS_WAIT_MS = 600;
-/** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's or Health's drops it. */
-const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health");
+/** The sidebar's counts come from nearly everything (what waits, ready to merge, agents), so any change but the playbook's, Health's or the call log's drops it. */
+const SIDEBAR_DROPS: readonly Area[] = AREAS.filter((area) => area !== "playbook" && area !== "health" && area !== "calls");
 /**
  * The sidebar is kept a few seconds at most, as before #7177: an agent's running symbol lapses with the clock alone
  * (pages.ts `SidebarAgent.until`), and the page that draws itself again at that moment must not get the old one back.
@@ -247,8 +262,8 @@ const ROUND_TRIP_EVERY_MS = 30_000;
 
 /** Where each kind the old Hub landing listed lives now (#6948, moved again by #7076 and #7180): its "Show all" links, kept working. */
 const SHOWN_AT: Record<WaitingKind, string> = {
-  // Ready pull requests live on Pull requests (#7180), and account warnings on Settings.
-  merge: "/pulls",
+  // Ready pull requests live on Work's Needs you (#7180, #7420), and account warnings on Settings.
+  merge: WORK_PATH,
   agents: "/inbox",
   gaps: "/inbox",
   // Everything stuck is a row of the Roadmap's Stuck list, with its fix (#7181).
@@ -380,7 +395,7 @@ export function createApp(options: AppOptions) {
   /** Where an answer sent the person, for the form's one-time value (once.ts): headers given to `writeHead` cannot be read back. */
   const sentLocation = new WeakMap<ServerResponse, string>();
   /** An answer in JSON: a React page's read, or its write. */
-  const json = (response: ServerResponse, status: number, body: unknown) => send(response, status, JSON.stringify(body), {}, "application/json");
+  const json = (response: ServerResponse, status: number, body: unknown, headers: Record<string, string> = {}) => send(response, status, JSON.stringify(body), headers, "application/json");
   /**
    * A React page's read (web/routes.ts): kept until a fact it shows is announced as changed (`read.facts`), with an ETag
    * that names the one answer kept. A browser that sends it back while that answer still stands is told 304 before
@@ -717,6 +732,9 @@ export function createApp(options: AppOptions) {
 
     if (liveRoute.signedIn(request, response, url, found.session)) return;
     // An address from before the sidebar was laid out again (#6861) lands where its page is now, with its query.
+    // Queue and Pull requests became Work (#7420): an old link lands on its row or its section there.
+    const onWork = reading ? workFrom(path, url.searchParams) : null;
+    if (onWork) return send(response, 301, "", { Location: onWork });
     const moved = reading ? movedFrom(path) : null;
     if (moved) return send(response, 301, "", { Location: moved + url.search });
     // The React pages (#7174): their bundle, the shell page a moved route answers with, and the sidebar's read.
@@ -740,12 +758,11 @@ export function createApp(options: AppOptions) {
     const healthRead = reading ? healthJson(request, response, found.session, url) : null;
     if (healthRead) return healthRead;
     // Every page draws the sidebar, with its counts and the agents at work, a form's answer too.
-    // A redirect, a stream and a piece of a page draw no sidebar either, so they do not read it.
+    // A redirect draws no sidebar either, so it does not read it.
     // The Hub has no pages (#7179): its address and every path under it only redirect (below).
     const hubIsGone = path === "/hub" || path.startsWith("/hub/");
-    const drawsNoSidebar = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json") || path.endsWith("/stream") || url.searchParams.has("part");
-    // What draws a page, a piece of one, or a stream's rows also draws accounts' marks: the connected accounts' names are
-    // read for it (marks.ts). A stream is in this so that the call log, reconnecting after a restart, draws the right ones.
+    const drawsNoSidebar = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json");
+    // What draws a page also draws accounts' marks: the connected accounts' names are read for it (marks.ts).
     const drawsNoMarks = hubIsGone || path === "/" || path === "/auth/logout" || path.endsWith(".json");
     const [read] = await Promise.all([drawsNoSidebar ? undefined : sidebar(found.session), drawsNoMarks ? undefined : accountNames(db).then(setAccountMarks)]);
     // How the last write ended, when the address says (notice.ts): drawn by the frame of the page it landed on.
@@ -753,9 +770,9 @@ export function createApp(options: AppOptions) {
     const session: Viewer = { ...found.session, ...(read ? { sidebar: read } : {}), ...(notice ? { notice } : {}) };
     // A person's change from any page reaches the other pages that are open, theirs and everyone's, from this one
     // place, once it has been answered. What it changed is not worked out per form: an extra refresh costs little.
-    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on the Queue,
+    // Nothing is read from the request and nothing is written: an old link, or a page left open on the Hub, lands on Work,
     // which has the Hub's place in the sidebar. The old landing's "Show all" links (`/hub?show=triage`) still go where that kind lives.
-    if (hubIsGone) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? QUEUE_PATH);
+    if (hubIsGone) return redirect(response, (reading && path === "/hub" ? shownAt(url.searchParams.get("show")) : null) ?? WORK_PATH);
     if (method === "POST" && path !== "/auth/logout") {
       response.once("finish", () => {
         if (response.statusCode < 400) announce(live, AREAS);
@@ -770,6 +787,7 @@ export function createApp(options: AppOptions) {
     if (await meterConnect.signedIn(request, response, url, session)) return;
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
+    if (path === PACING_SETTINGS_PATH && method === "POST") return savePacingSettings(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     if (method === "POST") {
@@ -782,9 +800,12 @@ export function createApp(options: AppOptions) {
     }
     // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
     if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
-    if (WORK_PATH.test(path)) return work(response, session, url);
+    if (ITEM_PATHS.test(path)) return work(response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
-    if (path === "/settings") return showSettings(response, session);
+    if (path === SETTINGS_READ.url) {
+      // The session's own end, and whether the reader is the owner, are in it: kept per session.
+      return keptJson(request, response, SETTINGS_READ, `${found.session.githubId}:${found.session.expiresAt.getTime()}`, () => settingsRead(found.session));
+    }
     throw new HttpError(404, "There is no such page.");
   }
 
@@ -803,15 +824,17 @@ export function createApp(options: AppOptions) {
     if (path === AGENTS_READ.url) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
       return keptJson(request, response, AGENTS_READ, String(person.githubId), async () => {
-        const [accounts, line, facts, running] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now()), queue.runningStarts()]);
+        const [accounts, line, facts, running, pacing] = await Promise.all([starts.accounts(), queue.line(), accountFacts(db, now()), queue.runningStarts(), readPacing(db, now(), METER_FRESH_MINUTES)]);
         // A start paused at its account's limit (#7467): the row says how many wait there for the reset.
         const paused = new Map<string, number>();
+        const runningIn = new Map<string, number>();
         for (const one of running) {
+          runningIn.set(`${one.accountGithubId}\n${one.account}`, (runningIn.get(`${one.accountGithubId}\n${one.account}`) ?? 0) + 1);
           if (!one.limitUntil || one.limitUntil.getTime() <= now().getTime()) continue;
           const key = `${one.accountGithubId}\n${one.account}`;
           paused.set(key, (paused.get(key) ?? 0) + 1);
         }
-        return agentsData(accounts, line, { ...facts, paused }, now(), person.githubId, claudeCli.installed());
+        return agentsData(accounts, line, { ...facts, paused, running: runningIn, pacing }, now(), person.githubId, claudeCli.installed());
       }, by(AGENTS_READ));
     }
     if (path === `${SPEED_PATH}.json`) {
@@ -886,50 +909,56 @@ export function createApp(options: AppOptions) {
     return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now: now() });
   }
 
-  /** Settings: the session, who can sign in, starting agents, the stuck rule and the start queue. */
-  async function settingsData(owner: boolean): Promise<SettingsData> {
-    const [connected, startable, settings, atOnce] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db)]);
-    return { connections: connected.length, startable, stalls: { settings, owner, atATime: atOnce } };
+  /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule, the start queue and pacing. */
+  async function settingsRead(session: Session): Promise<SettingsData> {
+    const [connected, startable, stalls, atOnce, pacing] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db)]);
+    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, owner: personFor(config, session).owner });
   }
 
-  async function showSettings(response: ServerResponse, session: Viewer) {
-    return send(response, 200, settingsPage(session, config, await settingsData(personFor(config, session).owner)));
-  }
-
-  /** Settings drawn again with what was stored, and the reason a save was refused in the notice line. */
-  async function settingsRefused(response: ServerResponse, session: Viewer, owner: boolean, error: NotValid | NotAllowed) {
-    return send(response, error instanceof NotAllowed ? 403 : 400, settingsPage(refusedFor(session, error.message), config, await settingsData(owner)));
-  }
-
-  /** The owner sets the stuck rule's two times (settings.ts); a refusal comes back on Settings with what was stored. */
-  async function saveStallSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
+  /**
+   * One of Settings' two saves, which only the owner makes (settings.ts). The React page asks in JSON and is told in
+   * place; a form sent without it lands on Settings with its line, or is told why on a page of its own.
+   */
+  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<void>) {
     const form = await requireCsrf(request, session);
-    const person = personFor(config, session);
+    const by = { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner };
+    const back = `${SETTINGS_PATH}#${anchor}`;
     try {
+      await save(form, by);
+    } catch (error) {
+      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      const status = error instanceof NotAllowed ? 403 : 422;
+      if (wantsJson(request)) return json(response, status, { problem: error.message } satisfies SettingsAnswer);
+      throw new HttpError(status, error.message);
+    }
+    // Accepted, with where it is: the same form received again is told it was done (once.ts), not run a second time.
+    if (wantsJson(request)) return json(response, 202, { notice: NOTICES.settings_saved.done } satisfies SettingsAnswer, { Location: back });
+    return redirect(response, done(back, "settings_saved"));
+  }
+
+  /** The owner sets the stuck rule's two times (settings.ts). */
+  const saveStallSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "stalls", async (form, by) => {
       const flagHours = parseHours(form.get("flag_hours") ?? "", "The flag time");
       const releaseHours = parseHours(form.get("release_hours") ?? "", "The release time");
-      await setStallHours(db, { githubId: session.githubId, login: session.login, owner: person.owner }, { flagHours, releaseHours }, now());
-    } catch (error) {
-      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      return settingsRefused(response, session, person.owner, error);
-    }
-    return redirect(response, done("/settings#stalls", "settings_saved"));
-  }
+      await setStallHours(db, by, { flagHours, releaseHours }, now());
+    });
 
-  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts); a refusal comes back on Settings. */
-  async function saveQueueSettings(request: IncomingMessage, response: ServerResponse, session: Viewer) {
-    const form = await requireCsrf(request, session);
-    const person = personFor(config, session);
-    try {
-      await setAtATime(db, { githubId: session.githubId, login: session.login, owner: person.owner }, parseAtATime(form.get("at_a_time") ?? ""), now());
-    } catch (error) {
-      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
-      return settingsRefused(response, session, person.owner, error);
-    }
-    // More room may let rows in line start now.
-    queue.nudge();
-    return redirect(response, done("/settings#queue", "settings_saved"));
-  }
+  /** The owner sets how many agents the start queue runs at once (settings.ts, queue.ts). */
+  const saveQueueSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "queue", async (form, by) => {
+      await setAtATime(db, by, parseAtATime(form.get("at_a_time") ?? ""), now());
+      // More room may let rows in line start now.
+      queue.nudge();
+    });
+
+  /** The owner sets pacing and the meter's stop lines (settings.ts, pacing.ts). */
+  const savePacingSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "pacing", async (form, by) => {
+      await setMeterStops(db, by, { session: Number(form.get("stop_session")), weekly: Number(form.get("stop_weekly")), keepRoom: parseKeepRoom(form.get("keep_room") ?? "") }, now());
+      // More room may let rows in line start now.
+      queue.nudge();
+    });
 
   /**
    * An item's comments, which the copy does not hold: read through the App
@@ -1094,8 +1123,7 @@ export function createApp(options: AppOptions) {
     return {
       login: session.login,
       inbox: read.inbox,
-      queue: read.queue,
-      pulls: read.pulls,
+      work: read.work,
       incident: read.incident ?? false,
       agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),
       moreAgents: read.moreAgents,
@@ -1167,6 +1195,7 @@ export function createApp(options: AppOptions) {
     queue,
     cards,
     keptJson,
+    wantsJson,
   });
 
   const playbook = createPlaybook({ db, now, json, send, keptJson, requireCsrf });
@@ -1231,8 +1260,9 @@ export function createApp(options: AppOptions) {
     requireCsrf,
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
     changed: (provider) => options.connectionsChanged?.(provider),
-    // The key dialogs open over Health's frame: its tab row, with the page behind left to the dialog.
-    showHealth: async (response, session, status, over) => send(response, status, healthFrame(session, over)),
+    send,
+    json,
+    wantsJson,
   });
 
   // The official Claude CLI on this machine, which keeps each account's meter sign-in (#7467).
@@ -1271,6 +1301,11 @@ export function createApp(options: AppOptions) {
     redirect,
     requireCsrf,
     showIssue: (response, session, status, found, said) => showItem(response, session, status, found, said),
+    // The Work page's pull requests (#7420): drafts too, and which open ones draw Fix, are being fixed, or show what came of a press (#7182).
+    openPulls: async (at) => {
+      const board = await pullBoard(db, at);
+      return { pulls: [...board.open, ...board.drafts], fixes: await fixesWithPresses(board.open.map(fixPullOf), at), readAt: board.readAt };
+    },
     isOwner: (githubId) => config.allowlist[0]?.id === githubId,
   });
 
@@ -1393,10 +1428,9 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  /** Issues, Pull requests and Find, all read from the console's own copy of GitHub. */
+  /** Issues, one pull request and Find, all read from the console's own copy of GitHub. */
   async function work(response: ServerResponse, session: Session, url: URL) {
     const path = url.pathname;
-    const moment = now();
     // The issues list is the Roadmap's All issues tab (#7181): an old link lands there with its filters.
     if (path === "/issues") return redirect(response, issuesHref(issueQuery(url.searchParams)));
     if (path === "/issues/related.json") {
@@ -1407,14 +1441,6 @@ export function createApp(options: AppOptions) {
       // Without the means to file one, the board says why on its greyed button.
       if (!(await writing()).can) return redirect(response, issuesHref({}));
       return newIssue(response, session, 200);
-    }
-    if (path === PULLS_READ.url) {
-      // The same for everyone: the Fix button is anyone's to press (#7052), so it is kept once for them all.
-      return keptJson(response.req, response, PULLS_READ, "anyone", async (): Promise<PullsData> => {
-        const board = await pullBoard(db, moment);
-        // Which open pull requests draw "Fix conflicts" or "Fix checks", which are being fixed, and what came of a press (#7182).
-        return pullsData(board, moment, await fixesWithPresses(board.open.map(fixPullOf), moment));
-      });
     }
     if (path === "/find.json") {
       const text = (url.searchParams.get("q") ?? "").slice(0, 120);
@@ -1485,7 +1511,7 @@ export function createApp(options: AppOptions) {
     // Health › Speed is of pages and their JSON reads: what a person, or their open tab, waits on. Not a stream, a file or a machine's probe.
     // Only a signed-in person's: a stranger's requests would push them out and put words of the stranger's choosing on Health.
     // A 304 is a JSON read the browser already held, answered before anything is read: not a load anyone waited on.
-    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304 && !path.endsWith("/stream")) {
+    if (meter.signedIn && meter.page && request.method === "GET" && response.statusCode !== 304) {
       timings.record({ path: pathPattern(path), ms, queries: meter.queries });
     }
   }

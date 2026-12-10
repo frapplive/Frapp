@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { authLinkTarget, rootTarget } from "@/lib/auth/root-redirect";
 
 /**
  * The signed-out entry point, which is now only a gate.
@@ -20,6 +21,10 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
  * same `/`. Rendering the frame here instead would remount it, and restart its
  * product panel, on the hop to `/sign-up`.
  *
+ * A real deployment answers `/` in the proxy (`proxy.ts`), with the same
+ * rule from `lib/auth/root-redirect.ts`, so this page runs only where the
+ * proxy can't decide: no Supabase env, or the CI auth bypass (#7463).
+ *
  * The #920 Profile & pre-auth slice deleted what stood here before that: a
  * "Frapp staging" eyebrow over "Run live chapter admin workflows on the web",
  * three feature cards describing the API's scoping model, and a five-step
@@ -31,27 +36,16 @@ export default async function Home({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const query = toQuery(await searchParams);
-  // GoTrue sends a link to the Site URL, which is `/`, whenever its redirect
-  // target is not on the allow list (`docs/ops/deployment/supabase.md`). The
-  // page this replaced mounted a browser client that could still pick such a
-  // link up, so hand its `code` or `token_hash` to the route that exchanges
-  // one rather than dropping it on the hop to `/sign-in`.
-  if (AUTH_LINK_PARAMS.some((name) => query.has(name))) {
-    redirect(`/auth/callback?${query}`);
-  }
+  const link = authLinkTarget(query);
+  if (link) redirect(link);
 
   const supabase = await createSupabaseServerClient();
   const {
     data: { session },
   } = await supabase.auth.getSession();
 
-  if (session) redirect("/chat");
-  // Kept, so a `/?redirectTo=…` still reaches the form that reads it.
-  redirect(query.size > 0 ? `/sign-in?${query}` : "/sign-in");
+  redirect(rootTarget(query, session !== null));
 }
-
-/** What `app/auth/callback/route.ts` reads to finish or report a sign-in link. */
-const AUTH_LINK_PARAMS = ["code", "token_hash", "error_code", "error"] as const;
 
 function toQuery(
   params: Record<string, string | string[] | undefined>,

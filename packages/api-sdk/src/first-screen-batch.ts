@@ -223,8 +223,21 @@ function sweepStash(now: number): void {
 }
 
 /**
- * Drops a session's held answers when it writes: a write may change what a
- * held answer says, and the read its invalidation sends must reach the route.
+ * A write that changes nothing a held answer says: the read stamp a channel
+ * open sends itself. It lands moments into every app open, usually before
+ * What's new takes its companion answer, which forgetting the session there
+ * sent back out as a bootstrap call of its own (#7463). Any other write may
+ * change a held answer, so it drops them. The channel open's held answers
+ * (`channel-open-batch.ts`) keep through the same write.
+ */
+export function isReadStamp(method: string, schemaPath: string): boolean {
+  return method === "POST" && schemaPath === "/v1/channels/{id}/read";
+}
+
+/**
+ * Drops a session's held answers when it writes (any write but
+ * {@link isReadStamp}): a write may change what a held answer says, and the
+ * read its invalidation sends must reach the route.
  */
 function forgetSession(session: string): void {
   for (const key of stash.keys()) {
@@ -304,7 +317,8 @@ function batchFor(
  *
  * A batch also fetches the reads known to follow its own ({@link COMPANIONS})
  * and holds each answer for {@link FIRST_SCREEN_COMPANION_TTL_MS}, for the
- * first read of it only, and never past a write by the same session.
+ * first read of it only, and never past a write by the same session other
+ * than a channel's read stamp ({@link isReadStamp}), which changes none of them.
  *
  * Reads are batched only with reads carrying the same credentials, and
  * chapter reads only with reads for the same chapter, so a batch never
@@ -433,7 +447,7 @@ export function createFirstScreenBatchMiddleware(options: {
       const now = Date.now();
       sweepStash(now);
       if (request.method !== "GET" && request.method !== "HEAD") {
-        forgetSession(session);
+        if (!isReadStamp(request.method, schemaPath)) forgetSession(session);
         return undefined;
       }
       const section = bootstrapSectionFor(

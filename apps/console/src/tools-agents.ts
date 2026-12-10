@@ -12,7 +12,7 @@ import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, started
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
-import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, promptFields, START_KINDS, STARTS_AN_HOUR, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
+import { ACCOUNT_ORDER, ANSWER_RESERVE, kindWord, NotStarted, notStartable, promptFields, START_KINDS, type Account, type Plan, type StartRow, type Starts } from "./starts.js";
 import { notWhileStarting, tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { accountUsage, usageForTool, usageOf, type AccountUsage } from "./usage.js";
 import type { Item } from "./work.js";
@@ -23,7 +23,7 @@ import { journeyAnswer, journeyOfPlan, JOURNEYS_MOST, listJourneys } from "./jou
 import { standingWords } from "./plan-standing.js";
 import type { Placed, Queue } from "./queue.js";
 import { pressesOn, type PressTarget } from "./presses.js";
-import { atATime } from "./settings.js";
+import { atATime, STARTS_AN_HOUR } from "./settings.js";
 
 /** What this family borrows from the tracker's tools, handed over so this file does not import the list it is part of. */
 interface Kit {
@@ -241,8 +241,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
-      "A build added here is that plan's yes: its card in the Inbox closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
-      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Queue page or Cancel on the issue's page. Only the owner reorders the line, on the Queue page; holding a row is not built. Call it only when the person you act for asked for it.",
+      "A build added here is that plan's yes: its card (reviewed on its row of the console's Work page) closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
+      "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Work page or Cancel on the issue's page. Only the owner reorders the line, on the Work page; holding a row is not built. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
       issue: { type: "integer", description: "The issue's number.", min: 1 },
@@ -278,7 +278,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     name: "queue_list",
     title: "The start queue",
     description:
-      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Queue page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
+      'The start queue (#7018): how many agents run now and how many may ("At a time"), and every row still in line, top first, with its place (null for a row that waits after an issue still open: it waits on that, not on a slot, #7353), kind, issue, state and why it waits. running_starts names each start that holds a slot now (#7196), with why: no session of it has reached the console yet (it then holds the slot for two hours from its start), or its newest session called lately and has not stopped, and nobody released it from the Work page (#7353), and tied_by says how that session was matched to the start (get_start, link, or account_and_issue). needs_yes is a build whose plan waits for a person\'s yes; waiting is in line; held is kept back by the owner; starting is being started now. A row with "after" waits until that issue is closed or a pull request closing it merged.',
     writes: false,
     input: {},
     async run(context) {

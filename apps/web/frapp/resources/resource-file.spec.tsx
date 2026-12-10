@@ -78,6 +78,12 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetDocumentPin: () => mutation(),
   useUpdateDocument: () => mutation(),
   useUpdateDocumentFolder: () => mutation(),
+  useRequestDocumentVersionUploadUrl: () => mutation(),
+  useReplaceDocumentFile: () => mutation(),
+  useMoveDocuments: () => mutation(),
+  useCreateDocumentFolder: () => mutation(),
+  useGoogleDriveStatus: () => ({ data: undefined }),
+  useSyncGoogleDrive: () => mutation(),
   useDeleteDocument: () => ({
     ...mutation(),
     mutate: (id: string, options?: { onSuccess?: () => void }) => {

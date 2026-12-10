@@ -34,6 +34,7 @@ export * from "./coming-up-tracking";
 export * from "./conversation-read-cursor";
 export * from "./desktop-downloads";
 export * from "./directory-list";
+export * from "./directory-page";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
@@ -84,7 +85,10 @@ export * from "./read-receipts";
 export * from "./record-mentions";
 // Resources in the new look (cutover 3C, #6453): the one menu, stepping into
 // folders and search, and Changed lately.
+export * from "./resource-access";
+export * from "./resource-folder-picker";
 export * from "./resource-menu";
+export * from "./resource-upload";
 export * from "./resources-browse";
 export * from "./resources-changed";
 export * from "./resources-view";
@@ -171,6 +175,7 @@ export * from "./use-council-chapters";
 export * from "./use-councils";
 export * from "./use-custom-fields";
 export * from "./use-debounced-value";
+export * from "./use-directory";
 export * from "./use-discord-author-link";
 export * from "./use-discord-connection";
 export * from "./use-discord-import";

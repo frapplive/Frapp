@@ -1,5 +1,4 @@
 import { CHART_STYLES } from "./charts.js";
-import { USAGE_STYLES } from "./usage-pages.js";
 import { NOTICE_STYLES, PRESS_STYLES } from "./press-styles.js";
 
 /**
@@ -84,9 +83,6 @@ a.sbr:hover{background:rgba(255,255,255,.05)}
 
 .ib{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:rgba(255,255,255,.82);border:0;background:transparent;padding:0}
 .ib:hover{background:rgba(255,255,255,.08);color:#f5f5f5}
-.ib.cp{width:28px;height:28px}
-.ib.cp svg{width:16px;height:16px}
-.ib.cp.done{color:var(--ok)}
 svg.dots{stroke-width:3}
 .seg{display:inline-flex;padding:3px;border-radius:999px;background:rgba(255,255,255,.05);border:1px solid var(--line);flex:none;margin-left:14px}
 .seg a{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:999px;font-size:13.5px;font-weight:600;color:var(--mut);white-space:nowrap}
@@ -142,11 +138,7 @@ svg.dots{stroke-width:3}
 .tt{font-size:14px;font-weight:600;line-height:20px}
 .mt{font-size:13px;line-height:18px;color:var(--mut)}
 .sm{font-size:12.5px}
-.tb{display:grid;grid-template-columns:var(--cols);align-items:center;gap:14px;padding:4px 14px;min-height:40px;border-top:1px solid var(--line);font-size:13.5px;white-space:nowrap}
-.grp .tb:first-child{border-top:0}
-.tb.th{min-height:20px;border:0;padding:0 15px;margin-bottom:-8px;font-size:12px;color:var(--mut2);font-weight:600}
-.tb>*{min-width:0}
-a.tb,a.r{font-weight:400;color:inherit}
+a.r{font-weight:400;color:inherit}
 a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .so{width:100%;border:0;background:none;text-align:left;font-weight:400}
 .so:hover{background:var(--held)}
@@ -157,8 +149,6 @@ a.tb:hover,a.r:hover{background:var(--held);color:inherit}
 .note{font-size:13px;color:var(--mut2);padding:0 4px}
 
 .chip{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:6px;border:1px solid rgba(255,255,255,.18);font-size:12px;font-weight:600;white-space:nowrap;flex:none;color:var(--mut)}
-/* An address or a number drawn as a chip: the MCP gateway page's address (agent-pages.ts) and a call's number (call-pages.ts). */
-.chip.mono{font-family:var(--mono);font-weight:500}
 .chip.bad{color:var(--bad);border-color:rgba(255,156,156,.4)}
 .chip.on{border-color:var(--acc-bd);background:var(--acc-bg);color:var(--acc)}
 a.chip,button.chip{background:none;cursor:pointer}
@@ -258,8 +248,6 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
 .r[hidden]{display:none}
 .r .k{width:104px;flex:none}
 .r .lb{flex:none}
-/* A label in a filter form, such as the call log's (call-pages.ts): the group's gap is its spacing. */
-form.fg .lb{margin-bottom:0}
 .r .va{flex:1;min-width:0;text-align:right;overflow-wrap:anywhere;padding:4px 0}
 .r .stack2{display:flex;flex-direction:column;gap:4px;min-width:0}
 .cmf{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border-top:1px solid var(--line)}
@@ -304,69 +292,32 @@ form.fg .lb{margin-bottom:0}
 .md pre.wr,.md pre.wr code{white-space:pre-wrap;overflow-wrap:anywhere}
 .md pre.wr code{padding:0;background:none}
 
-.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.tile{padding:12px 16px 14px;border-left:1px solid var(--line);min-width:0}
-.tile:first-child{border-left:0}
 .big{font-size:26px;font-weight:300;line-height:32px;letter-spacing:-.02em}
-.adr{height:28px;padding:0 10px;font-weight:400;color:#f5f5f5;flex:0 1 auto;min-width:0;margin-left:6px;user-select:all}
 .gap{gap:8px}
 /* A row's trailing actions (#6945): beside the words on a wide screen, on their own line under them on a phone (.ac). */
 .ra{display:flex;align-items:center;gap:8px;flex:none}
 .fld.sm{height:32px;width:120px;border-radius:10px}
-.tl{--cols:minmax(0,1fr) minmax(0,1.2fr) 60px 48px}
-.tl .num{text-align:right}
-.lg{--cols:176px minmax(0,150px) minmax(0,1fr) 90px minmax(0,1.2fr) 70px}
 .ag a.tt{color:inherit}
 .ag a.tt:hover{color:var(--acc)}
-.lg .x-ms{text-align:right}
-.lg .x-sym{display:none}
-.fin,.cl{border-top:1px solid var(--line)}
-.fin:first-child,.cl:first-child{border-top:0}
-.fin>summary,.cl>summary{border-top:0}
-.cl>summary::-webkit-details-marker{display:none}
-.cl>summary:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offset:-3px}
-.cl[open]>summary{background:var(--held)}
-.cd{padding:14px 14px 16px;border-top:1px solid var(--line);background:rgba(0,0,0,.2);font-size:13.5px;white-space:normal}
-.cdg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:18px;align-items:start}
-.cdg .sec{padding:0;min-height:28px}
-.pay{display:flex;flex-direction:column;gap:4px;min-width:0}
-.code.wrap{white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px}
-.wr{white-space:pre-wrap;overflow-wrap:anywhere}
-.dlg.su{width:min(600px,calc(100vw - 24px))}
-.dlg.new .hd{flex-wrap:nowrap}
-.dlg.new .hd h2{padding:10px 0}
-.dlg h3{font-size:15px;font-weight:600;line-height:22px}
-.stp{list-style:none;display:flex;gap:6px;margin:0;padding:0 22px 18px;flex:none}
-.stp li{flex:1;min-width:0}
-.stp a{display:flex;align-items:center;gap:7px;padding-top:9px;border-top:2px solid var(--line2);color:var(--mut2);font-size:12.5px;font-weight:600}
-.stp a:hover{color:#f5f5f5}
-.stp a.dn{border-top-color:var(--ok);color:var(--mut)}
-.stp a.on{border-top-color:var(--acc-solid);color:#f5f5f5}
-.stp .n{width:16px;height:16px;border-radius:50%;flex:none;display:grid;place-items:center;font-size:10.5px;line-height:1;background:rgba(255,255,255,.1)}
-.stp a.on .n{background:var(--acc-solid);color:#0b0a0d}
-.fd{display:flex;flex-direction:column;gap:6px}
-.fd .lbl{padding:0 4px}
-.fd .fld{flex:none}
-.su .kv{padding:0 4px}
-.su .kv dd .fa{flex:1 1 100%;font-size:12.5px;margin-top:-4px}
-.su .pr{max-height:176px}
-.ft form{display:flex}
-.su form:invalid button[type=submit]{opacity:.45;pointer-events:none}
-.nbs{--cols:104px minmax(0,1fr) 16px 70px}
-.nb.on{background:var(--held)}
-.nb .x-ms{text-align:right}
-.lv[hidden],[data-live-pause][hidden]{display:none}
+.lv[hidden]{display:none}
 .lv{gap:6px;font-size:12.5px;font-weight:400;color:var(--mut2)}
 .lv .dot{width:8px;height:8px;border-radius:50%;background:var(--mut2)}
 .lv.on .dot{background:var(--ok)}
-.ctr{justify-content:center;padding-top:6px}
+.fin{border-top:1px solid var(--line)}
+.fin:first-child{border-top:0}
+.fin>summary{border-top:0}
+.wr{white-space:pre-wrap;overflow-wrap:anywhere}
+.dlg.new .hd{flex-wrap:nowrap}
+.dlg.new .hd h2{padding:10px 0}
+.dlg h3{font-size:15px;font-weight:600;line-height:22px}
+.fd{display:flex;flex-direction:column;gap:6px}
+.fd .lbl{padding:0 4px}
+.fd .fld{flex:none}
+.ft form{display:flex}
+.su form:invalid button[type=submit]{opacity:.45;pointer-events:none}
 
 @media (max-width:1180px){
   .g21{grid-template-columns:minmax(0,1fr)}
-  .lg{--cols:176px minmax(0,130px) minmax(0,1fr) 80px minmax(0,1fr)}
-  .lg .x-ms{display:none}
-  .cdg{grid-template-columns:minmax(0,1fr)}
-  .nbs{--cols:104px minmax(0,1fr) 16px}
 }
 /* A window too short for the places and the account row: the whole sidebar scrolls again, with no bar. */
 @media (max-height:520px) and (min-width:821px){
@@ -407,10 +358,6 @@ form.fg .lb{margin-bottom:0}
   .seg{margin-left:0;order:3;max-width:100%;overflow:auto}
   .dlg.find{margin-top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
   .cft .el{display:none}
-  .lg{--cols:minmax(0,140px) 20px minmax(0,1fr) 16px}
-  .lg .mono{font-size:12px}
-  .lg .x-about,.lg .x-out,.lg .who .el{display:none}
-  .lg .th span:nth-child(2){visibility:hidden}
   .ag{align-items:flex-start;padding-top:10px;padding-bottom:10px}
   .ag .ttl{align-items:flex-start}
   .ag .tt.el{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2}
@@ -424,13 +371,8 @@ form.fg .lb{margin-bottom:0}
   .ac .bx{flex:1 1 calc(100% - 40px)}
   .ac .bx+.s,.ac .bx+.ubar+.s{margin-left:auto}
   .ac>.ra{flex:1 1 100%;flex-wrap:wrap;row-gap:6px;margin-left:28px}
-  .lg .x-sym{display:block}
-  .tl{--cols:minmax(0,1fr) 60px 40px}
-  .tl .x-what{display:none}
-  .tile{padding:10px 12px 12px}
   .big{font-size:22px;line-height:28px}
-  .adr{order:3;margin-left:0}
 }
 `;
 
-export const STYLES = BASE + USAGE_STYLES + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";
+export const STYLES = BASE + CHART_STYLES + PRESS_STYLES + NOTICE_STYLES + "\n";

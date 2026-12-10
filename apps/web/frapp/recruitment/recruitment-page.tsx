@@ -24,6 +24,7 @@ import {
 import {
   RUSH_CLOSED_STAGES,
   RUSH_NO_FILTERS,
+  RUSH_NO_OWNER,
   rushFilter,
   rushFilterCount,
   rushFilterRows,
@@ -39,7 +40,8 @@ import { useListLayout } from "@repo/hooks/list-layout";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { matchesWordStarts } from "@repo/hooks/fuzzy-match";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
-import { PLACEHOLDER_LINE, WEB_ADDRESS_PARAMS } from "@repo/validation";
+import type { RushSignupCode } from "@repo/hooks/rush-signups";
+import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { useChapterModules, usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
@@ -52,9 +54,12 @@ import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
 import { Board } from "./board";
+import { CodeCard } from "./code-card";
 import { AddProspectDialog, ClosedReasonDialog } from "./dialogs";
 import { ProspectList } from "./list";
 import { ProspectPane } from "./prospect-pane";
+import { RecruitmentSignups } from "./signups";
+import { RecruitmentSummary } from "./summary";
 
 const PROSPECT_PARAM = WEB_ADDRESS_PARAMS.rush.prospect;
 
@@ -70,8 +75,9 @@ const VIEWS = [
 /**
  * Recruitment in the new look (#6457, step 3G1 #7360): under More on web,
  * named in the chapter's own word (Rush, Recruitment, Intake), with Board,
- * List, Summary and Sign-ups in the header (R14Board). Board (3G1) and List
- * (3G2, #7473) are built; Summary and Sign-ups come in 3G6.
+ * List, Summary and Sign-ups in the header (R14Board). Board (3G1), List
+ * (3G2, #7473), Summary and Sign-ups (3G6, #7499). A code picked in
+ * Sign-ups opens its QR code beside, where a prospect would.
  *
  * Filters (3G1b, #7472) are the header's one Filter button: Owner, Tag,
  * Follow-up, and Stage on the List (`@repo/hooks/rush-filter-rows`, which
@@ -118,6 +124,7 @@ export function RecruitmentPage() {
   const [layout, setLayout] = useListLayout("rush");
   const [look, setLook] = useState<"summary" | "signups" | null>(null);
   const view: View = look ?? (layout === "grid" ? "board" : "list");
+  const [openCode, setOpenCode] = useState<RushSignupCode | null>(null);
   const [query, setQuery] = useState("");
   const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
   // Held here, not in the list, so it outlives the list while a narrow
@@ -139,6 +146,7 @@ export function RecruitmentPage() {
   const openProspect = (candidate: RushPipelineCandidate) => {
     // Opening one over another replaces it, so Back closes the pane rather
     // than walking through every prospect looked at.
+    setOpenCode(null);
     const changes = { [PROSPECT_PARAM]: candidate.id };
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
@@ -151,6 +159,7 @@ export function RecruitmentPage() {
     } else {
       setLook(next);
     }
+    if (next !== "signups") setOpenCode(null);
   };
 
   const ready =
@@ -189,8 +198,6 @@ export function RecruitmentPage() {
     ) : (
       <BoardSkeleton />
     );
-  } else if (view !== "board" && view !== "list") {
-    body = <EmptyLine>{PLACEHOLDER_LINE}</EmptyLine>;
   }
 
   const candidates: readonly RushPipelineCandidate[] = data?.candidates ?? [];
@@ -215,6 +222,9 @@ export function RecruitmentPage() {
   const open = data ? rushOpenProspectCount(data.stages, candidates) : 0;
   const closed = candidates.length - open;
   const working = data !== undefined && body === undefined;
+  // Search and the filters narrow the board and the list; Summary and
+  // Sign-ups look at the whole pipeline.
+  const narrows = working && (view === "board" || view === "list");
   const filters =
     working && data
       ? rushFilterRows({
@@ -229,6 +239,10 @@ export function RecruitmentPage() {
         })
       : [];
   const filterCount = rushFilterCount(live, byStage);
+  const giveToRecruiters = () => {
+    setView("list");
+    setPicks({ ...RUSH_NO_FILTERS, owner: RUSH_NO_OWNER });
+  };
   const showClosed = () => {
     setView("list");
     setPicks((current) => ({ ...current, stage: RUSH_CLOSED_STAGES }));
@@ -296,6 +310,20 @@ export function RecruitmentPage() {
       )
     ) : null;
 
+  const codePane =
+    !prospect && openCode && view === "signups" && working ? (
+      <CodeCard
+        key={openCode.id ?? ""}
+        code={openCode}
+        onClose={() => setOpenCode(null)}
+        back={
+          single
+            ? { to: RUSH_BOARD_WORDS.signups, onBack: () => setOpenCode(null) }
+            : undefined
+        }
+      />
+    ) : null;
+
   const dialogs = (
     <>
       {access.add ? (
@@ -316,10 +344,10 @@ export function RecruitmentPage() {
   );
 
   // A narrow window has room for one column: the prospect takes it.
-  if (single && prospect) {
+  if (single && (prospect || codePane)) {
     return (
       <>
-        {prospect}
+        {prospect ?? codePane}
         {dialogs}
       </>
     );
@@ -327,7 +355,7 @@ export function RecruitmentPage() {
 
   return (
     <>
-      <Pane width={prospect ? "narrow" : "fill"}>
+      <Pane width={prospect || codePane ? "narrow" : "fill"}>
         <PaneHeader
           title={term}
           meta={data ? RUSH_BOARD_WORDS.openCount(open) : undefined}
@@ -349,7 +377,7 @@ export function RecruitmentPage() {
             ) : undefined
           }
           search={
-            working && candidates.length > 0
+            narrows && candidates.length > 0
               ? {
                   value: query,
                   onChange: setQuery,
@@ -358,7 +386,7 @@ export function RecruitmentPage() {
               : undefined
           }
           filter={
-            working && candidates.length > 0 ? (
+            narrows && candidates.length > 0 ? (
               <FilterButton count={filterCount}>
                 <FilterRowsBody filters={filters} />
               </FilterButton>
@@ -376,9 +404,30 @@ export function RecruitmentPage() {
           onClose={page.closes ? onClose : undefined}
         />
         <PaneBody>
-          {working ? <ActiveFilterChips filters={filters} /> : null}
+          {narrows ? <ActiveFilterChips filters={filters} /> : null}
           {body ??
-            (data ? (
+            (data && view === "summary" ? (
+              <RecruitmentSummary
+                stages={data.stages}
+                candidates={candidates}
+                viewerId={viewerId}
+                staleDays={data.stale_days}
+                today={today}
+                viewResults={access.viewResults}
+                onOpen={openProspect}
+              />
+            ) : data && view === "signups" ? (
+              <RecruitmentSignups
+                candidates={candidates}
+                today={today}
+                openCode={openCode ? (openCode.id ?? "") : null}
+                onOpenCode={setOpenCode}
+                onOpen={openProspect}
+                onGive={giveToRecruiters}
+                canManage={access.manage}
+                writable={writable}
+              />
+            ) : data ? (
               <>
                 {/* Closed prospects aren't on the board, so a search or a
                   filter that finds only them finds nobody here. */}
@@ -436,7 +485,7 @@ export function RecruitmentPage() {
             ) : null)}
         </PaneBody>
       </Pane>
-      {prospect}
+      {prospect ?? codePane}
       {dialogs}
     </>
   );

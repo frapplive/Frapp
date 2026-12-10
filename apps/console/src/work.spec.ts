@@ -9,7 +9,7 @@ import { OWNER, READ_ONLY, type Running, start, testDatabase, textOf } from "./t
 import { ACTIVE_DAYS, roadmap, SPARK_DAYS } from "./roadmap.js";
 import { stateOf } from "./facts.js";
 import { find, issueBoard, item, parseFilter, pullBoard, pullGroups } from "./work.js";
-import type { HealthData, IssuesData, PullsData, RoadmapData } from "../web/routes.js";
+import type { HealthData, IssuesData, RoadmapData, WorkData } from "../web/routes.js";
 
 const NOON = new Date("2026-12-04T17:00:00Z");
 
@@ -819,8 +819,8 @@ describe("the Work pages", () => {
   it("say so when nothing has been copied yet, on every tab", async () => {
     const { db, page } = await signedIn([]);
     await db.query("update console.github_sync set last_read_at = null");
-    // Pull requests is a React page (#7182): its read says the same, and the page draws it.
-    expect(JSON.parse((await page("/pulls.json")).html)).toMatchObject({ copied: false, synced: "Not copied from GitHub yet" });
+    // Work is a React page (#7420): its read says the same, and the page draws it.
+    expect(JSON.parse((await page("/work.json")).html)).toMatchObject({ synced: "Not copied from GitHub yet" });
     const all = await allIssues(page);
     expect([all.copied, all.notCopied, all.copiedAt]).toEqual([false, "Nothing has been copied from GitHub yet. Health says why.", "Not copied from GitHub yet"]);
     // The Roadmap is a React page (#7181): its read says so, and the page draws it in place of the epics.
@@ -867,9 +867,9 @@ describe("the Work pages", () => {
       { tab: "finished", word: "Finished", count: 1 },
       { tab: "issues", word: "All issues", count: null },
     ]);
-    // Every tile is drawn, a 0 as well as the rest. Ready to merge leads to Pull requests; Stuck has nothing to open.
+    // Every tile is drawn, a 0 as well as the rest. Ready to merge leads to Work; Stuck has nothing to open.
     expect([data.tiles.moving.value, data.tiles.moving.word, data.tiles.agents.value, data.tiles.agents.word]).toEqual([5, "Epics moving", 0, "Agents on them"]);
-    expect(data.tiles.ready).toEqual({ value: 3, word: "Ready to merge", href: "/pulls", button: "Open Pull requests" });
+    expect(data.tiles.ready).toEqual({ value: 3, word: "Ready to merge", href: "/work", button: "Open Work" });
     expect([data.tiles.stuck.value, data.tiles.stuck.word]).toEqual([0, "Stuck"]);
     expect(data.tiles.moving.trend).toHaveLength(7);
     const epic = (number: number) => data.active.find((one) => one.number === number);
@@ -878,10 +878,11 @@ describe("the Work pages", () => {
     expect(epic(10)?.finished[0]).toEqual({ label: expect.stringMatching(/^[A-Z][a-z]+ \d{1,2}$/), value: expect.any(Number) });
     // Each Next says what it does: start a plan, open Pull requests for what is ready to merge, review the plan, fix the pull request.
     expect(epic(10)?.next).toEqual({ kind: "start", issue: 11, title: "Sign-in page", why: expect.any(String), href: "/issues/11" });
-    expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/pulls", button: "Open Pull requests" });
-    expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: `/inbox#card-${card}` });
+    expect(epic(20)?.next).toEqual({ kind: "ready", words: "#22 is ready to merge", pull: 22, href: "/work", button: "Open Work" });
+    expect(epic(30)?.next).toEqual({ kind: "review", issue: 32, href: "/issues/32", cardHref: "/work#issue-32" });
+    expect(card).toBeGreaterThan(0);
     expect(epic(40)?.next).toEqual({ kind: "fix", why: "#42: Conflicts with main", href: "/pulls/42" });
-    expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/pulls", button: "Open Pull requests" });
+    expect(epic(70)?.next).toEqual({ kind: "ready", words: "2 pull requests are ready to merge", pull: null, href: "/work", button: "Open Work" });
     // Stuck is drawn only where something is stuck: the pull request that cannot land is its card's Fix, with no chip (#7173).
     expect(data.active.map((one) => one.stuck)).toEqual([null, null, null, null, null]);
     expect(data.legend.map((one) => one.word)).toEqual(["done", "in review", "building", "ready"]);
@@ -904,7 +905,8 @@ describe("the Work pages", () => {
     const refused = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" }, asJson);
     expect([refused.status, await refused.json()]).toEqual([409, { problem: "#11 is closed." }]);
     const landed = await browser.post("/issues/12/start", { csrf, kind: "plan", account: "" }, asJson);
-    expect([landed.status, await landed.json()]).toEqual([200, { href: expect.stringMatching(/^\/queue\?row=\d+$/) }]);
+    // Said on the Roadmap, which stays where it is (#7420): where the start went, and its row on Work.
+    expect([landed.status, await landed.json()]).toEqual([200, { notice: "#12 added · 1st up next", href: expect.stringMatching(/^\/work#row-\d+$/) }]);
     // A form from the issue's page is shown the refusal on the issue, as before.
     const elsewhere = await browser.post("/issues/11/start", { csrf, kind: "plan", account: "" });
     expect(elsewhere.status).toBe(409);
@@ -940,24 +942,26 @@ describe("the Work pages", () => {
     expect(textOf(await refused.text())).toContain("#11 is blocked by #12 and 2 more, still open. It can start once they close.");
   });
 
-  it("list pull requests in their tabs, a draft last in Open, and no longer the week's merges (#7182)", async () => {
+  it("list open pull requests as rows of Work, a draft among them, and no longer the week's merges (#7182, #7420)", async () => {
     const at = "2026-12-03T17:00:00Z";
     const { page } = await signedIn([
       ...board,
       pull(41, { title: "A draft", draft: true }),
       pull(42, { title: "Merged yesterday", ...closed("completed", at), pull_request: { merged_at: at }, updated_at: "2026-12-04T16:59:00Z" }),
     ]);
-    const data = JSON.parse((await page("/pulls.json")).html) as PullsData;
+    const data = JSON.parse((await page("/work.json")).html) as WorkData;
     // Its checks and review have not been read (github-pulls.spec.ts covers a copy that has them), and the row says so.
-    expect(data.tabs.map((tab) => [tab.tab, tab.rows.map((row) => row.number)])).toEqual([
-      ["ready", []],
-      ["merge_queue", []],
-      ["needs_fix", []],
-      ["open", [40, 41]],
+    const rows = data.sections.flatMap((section) => section.rows.map((row) => [section.key, row] as const));
+    expect(rows.map(([key, row]) => [key, row.pull?.number]).sort()).toEqual([
+      ["running", 40],
+      ["running", 41],
     ]);
-    expect(data.tabs[0]?.empty).toBe("None is ready to merge.");
-    expect(data.tabs[3]?.rows[0]).toMatchObject({ number: 40, title: "Sign-in", why: "Not read from GitHub yet", askedBy: "Paul", href: "/pulls/40", githubHref: "https://github.com/frapplive/Frapp/pull/40" });
-    expect(data.tabs[3]?.rows[1]).toMatchObject({ number: 41, symbol: "dr", word: "Draft" });
+    const row = (number: number) => rows.find(([, one]) => one.pull?.number === number)?.[1];
+    // #40 closes #11, which has no work of its own here, so the pull request is its own row.
+    expect(row(40)).toMatchObject({ number: 40, title: "Sign-in", word: "Open: Not read from GitHub yet", href: "/pulls/40", pull: { githubHref: "https://github.com/frapplive/Frapp/pull/40" } });
+    expect(row(40)?.detail).toContain("Asked by Paul");
+    expect(row(41)).toMatchObject({ number: 41, symbol: "pr_draft", word: "Draft" });
+    expect(row(42)).toBeUndefined();
     expect(data.synced).toBe("Copied from GitHub just now");
   });
 });

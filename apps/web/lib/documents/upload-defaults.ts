@@ -7,6 +7,7 @@
  * is the part that needs nothing but the file name.
  */
 
+import { titleFromFilename } from "@repo/hooks/document-file-upload";
 import { documentTypeKey } from "@repo/validation";
 
 /**
@@ -47,26 +48,6 @@ const TYPE_KEYWORDS: ReadonlyArray<readonly [string, readonly string[]]> = [
  */
 export function typeKey(type: string): string {
   return documentTypeKey(type);
-}
-
-/**
- * A readable title from a file name: the extension dropped, separators turned
- * to spaces, the first letter capitalized and the rest left as typed, so
- * "fall-2026-bylaws-revision.pdf" reads "Fall 2026 bylaws revision" and
- * "IFC_Risk_Policy.docx" keeps its acronym as "IFC Risk Policy".
- */
-export function titleFromFilename(name: string): string {
-  const dot = name.lastIndexOf(".");
-  const stem = dot > 0 ? name.slice(0, dot) : name;
-  const spaced = stem
-    .replace(/[_]+/g, " ")
-    // A hyphen is a separator unless it sits between two digits, where it is
-    // part of a date ("10-12") and stays.
-    .replace(/(?<!\d)-|-(?!\d)/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-  if (!spaced) return name;
-  return spaced.charAt(0).toUpperCase() + spaced.slice(1);
 }
 
 /**

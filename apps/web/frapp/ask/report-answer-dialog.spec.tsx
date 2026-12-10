@@ -71,6 +71,27 @@ describe("ReportAnswerDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("reports a suggested task by its id, its text kept with no receipt (3B7)", async () => {
+    state.report.mockResolvedValue({ already_reported: false });
+    render(
+      <ReportAnswerDialog
+        askId="s-1"
+        subject="ai_suggestion"
+        receipt={null}
+        initialReason="wrong"
+        onClose={vi.fn()}
+        onReported={vi.fn()}
+      />,
+    );
+    expect(screen.getByText("Report this suggestion")).toBeInTheDocument();
+    // A suggestion's text is the server's own: no receipt needed to keep it.
+    expect(screen.getByText(/Sent with your report, encrypted/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(state.report).toHaveBeenCalledWith(
+      expect.objectContaining({ subject: "ai_suggestion", subjectId: "s-1" }),
+    );
+  });
+
   it("says an answer is too old to report, by the server's code", async () => {
     state.report.mockRejectedValue(
       Object.assign(new Error("old"), { code: "ai.report.too_old" }),

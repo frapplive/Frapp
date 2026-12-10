@@ -82,3 +82,4 @@ export * from './task-reminder.entity';
 export * from './task.entity';
 export * from './tenant-slug.entity';
 export * from './user.entity';
+export * from './waitlist.entity';

@@ -5,8 +5,8 @@ import { clock } from "./day.js";
 import type { Db } from "./db.js";
 import { storeItems } from "./github-copy.js";
 import { createQueue, SILENT_SLOT_HOURS, type Placed } from "./queue.js";
-import { DEFAULT_AT_A_TIME, setAtATime } from "./settings.js";
-import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, STARTS_AN_HOUR, type Fire } from "./starts.js";
+import { DEFAULT_AT_A_TIME, setAtATime, setMeterStops, STARTS_AN_HOUR } from "./settings.js";
+import { createStarts, giveBack, GIVE_BACK_MINUTES, METER_FRESH_MINUTES, NotStarted, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { buildInLine } from "./plan-standing.js";
 import { queueRowWords } from "./facts.js";
 import { pressesOn } from "./presses.js";
@@ -228,7 +228,7 @@ describe("the start queue", () => {
 
     expect(await queue.startNow(seven, { ...paul, owner: false }, true)).toEqual({ refused: "not_allowed" });
     // It waits on #8, which is open: refused until the owner was asked and said Start anyway.
-    expect(await queue.startNow(seven, paul, false)).toMatchObject({ refused: "after_unmet", row: { id: seven, after: 8, afterMet: false } });
+    expect(await queue.startNow(seven, paul, false)).toMatchObject({ refused: "asks_first", row: { id: seven, after: 8, afterMet: false } });
     expect((await queue.line()).map((one) => [one.issue, one.after])).toEqual([
       [6, null],
       [7, 8],
@@ -1093,6 +1093,81 @@ describe("the start queue", () => {
   });
 });
 
+describe("pacing the 5-hour window (#7467)", () => {
+  /** Account A's meter, read now: its 5-hour window `percent` used, resetting in `resetIn` minutes. */
+  const read = (db: Db, label: string, at: Date, percent: number, resetIn = 240) =>
+    db.query(
+      "insert into console.account_meters (github_id, label, read_at, full_until, limits) values ($1, $2, $3, null, $4::jsonb) on conflict (github_id, label) do update set read_at = excluded.read_at, limits = excluded.limits",
+      [
+        OWNER.id,
+        label,
+        at,
+        JSON.stringify([
+          { kind: "session", percent, resetsAt: new Date(at.getTime() + resetIn * 60_000).toISOString(), model: null },
+          { kind: "weekly_all", percent: 10, resetsAt: new Date(at.getTime() + 5 * 86_400_000).toISOString(), model: null },
+        ]),
+      ],
+    );
+
+  it("starts only what fits with the running agents' need, waits with when room comes, and Start now asks once then starts it anyway", async () => {
+    const { db, queue, plan, fired } = await desk();
+    // 88% used: a plan (4%) fits, and then a second does not, the first still needing its 4%.
+    await read(db, "Account A", NOON, 88);
+    startedId(await plan(1));
+    expect(fired).toHaveLength(1);
+    expect(await plan(2)).toMatchObject({ state: "waiting" });
+    const [row] = await queue.line();
+    // 88% + the first plan's 4%: 3% slack. A plan fits once it needs 3 of its 4% before the reset, 11 minutes before it (4:00 PM).
+    expect(row).toMatchObject({ issue: 2, reason: "No account has room · next room about 3:48 PM on Account A" });
+    expect(row?.roomConfirm).toBe("Account A's 5-hour window may fill before its agents finish. Any agent cut off pauses and picks up at 4:00 PM. Start anyway?");
+    expect(queueRowWords(row!)).toBe("Waiting");
+    // Start now asks first; Start anyway waives pacing and starts it.
+    expect(await queue.startNow(row!.id, { ...owner, owner: true }, false)).toMatchObject({ refused: "asks_first", row: { id: row!.id } });
+    expect(fired).toHaveLength(1);
+    expect(await queue.startNow(row!.id, { ...owner, owner: true }, true)).toMatchObject({ started: expect.any(Number), issue: 2 });
+    expect(fired).toHaveLength(2);
+  });
+
+  it("goes to an account with room, and passes over one without; with pacing off only the stop line holds", async () => {
+    const { db, queue, plan, fired } = await desk({ labels: ["Account A", "Account B"] });
+    await read(db, "Account A", NOON, 93);
+    await read(db, "Account B", NOON, 10);
+    startedId(await plan(1));
+    expect(JSON.parse(fired[0]?.text ?? "{}").account).toBe("Account B");
+    // Near the reset, the work lands in a fresh window: a nearly full account has room again.
+    await read(db, "Account B", NOON, 94);
+    await read(db, "Account A", NOON, 93, 5);
+    startedId(await plan(2));
+    expect(JSON.parse(fired[1]?.text ?? "{}").account).toBe("Account A");
+    await read(db, "Account A", NOON, 94);
+    expect(await plan(3)).toMatchObject({ state: "waiting" });
+    await setMeterStops(db, { ...owner, owner: true }, { session: 95, weekly: 95, keepRoom: false }, NOON);
+    await queue.runOnce();
+    expect(fired).toHaveLength(3);
+    expect(await queue.line()).toEqual([]);
+  });
+
+  it("waives pacing only on a yes to its own question, and a row passed over at the cap no longer says it waits for room", async () => {
+    const { db, queue, plan, fired } = await desk();
+    await read(db, "Account A", NOON, 88);
+    startedId(await plan(1));
+    // Waits on an open issue, then never reaches the room question: a yes to starting before #9 closes is not a yes to pacing.
+    const after = (await plan(3, { after: 9 })).row;
+    expect(await plan(2)).toMatchObject({ state: "waiting" });
+    expect(await queue.startNow(after, { ...owner, owner: true }, true)).toMatchObject({});
+    const { rows: waived } = await db.query<{ issue: number; pace_waived: boolean }>("select issue, pace_waived from console.agent_queue where issue in (2, 3) order by issue");
+    expect(waived).toEqual([
+      { issue: 2, pace_waived: false },
+      { issue: 3, pace_waived: false },
+    ]);
+    expect(fired).toHaveLength(1);
+    // At the cap the rows are passed over before pacing is asked: what an earlier pass said about room is cleared.
+    await setAtATime(db, { ...owner, owner: true }, 1, NOON);
+    await queue.runOnce();
+    for (const row of await queue.line()) expect(row).toMatchObject({ roomConfirm: null, reason: null });
+  });
+});
+
 describe("what happens after a press (#7182)", () => {
   const limitAt = (db: Db, label: string, until: Date) =>
     db.query("insert into console.account_limits (github_id, label, hit_at, until, set_by_login) values ($1, $2, $3, $4, 'octo') on conflict (github_id, label) do update set until = excluded.until", [OWNER.id, label, NOON, until]);
@@ -1190,7 +1265,7 @@ describe("what happens after a press (#7182)", () => {
     // The open rows and the newest starts: a fix's pull request head times would be the third, and accounts are read only for a start not picked up.
     expect(queries).toBe(2);
     expect(said.get(1)).toMatchObject({ state: "starting", words: "Starting in Account A", open: true });
-    expect(said.get(3)).toMatchObject({ state: "in_line", href: `/queue?row=${waiting.row}`, open: true });
+    expect(said.get(3)).toMatchObject({ state: "in_line", href: `/work#row-${waiting.row}`, open: true });
     expect(said.get(3)?.words).toMatch(/^In line: Waiting for a free slot, number 1 in line\./);
     expect(said.has(4)).toBe(false);
     // Its session checks in working: Working, linking to the agent.

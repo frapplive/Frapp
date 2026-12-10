@@ -116,7 +116,7 @@ export function blockersNamed(issue: BlockFacts): number[] {
 /**
  * The one rule for what still blocks an issue (#7181): the issues it waits for
  * that are still open. An issue with any is never offered as next, a start of
- * it is refused, and a Queue row on it waits. `isOpen` answers from the copy of
+ * it is refused, and a row on Work on it waits. `isOpen` answers from the copy of
  * GitHub: a number it does not hold (deleted, or another repository's) blocks nothing.
  */
 export function blockedBy(issue: BlockFacts, isOpen: (number: number) => boolean): number[] {
@@ -740,7 +740,7 @@ export function startNow(start: { inQueue: boolean; sentAt: Date | null; session
 // ── Queue ────────────────────────────────────────────────────────────────────
 
 /**
- * What a slot's tile on the Queue page says of the start holding it (#7353).
+ * What a slot's tile on the Work page says of the start holding it (#7353).
  * It reads the start's tie to its session (queue.ts `runningStarts`, #7196),
  * never whether the Agents page happens to list that session.
  */
@@ -832,14 +832,16 @@ export interface RowFacts {
   blockedBy?: readonly number[];
   /** What it starts. A fix (`chore`) never waits for a slot (#7417), so it never says it does. */
   kind?: string;
+  /** While no account has room for it to finish (pacing.ts): what Start now asks first. */
+  roomConfirm?: string | null;
 }
 
 /**
- * The one rule for what a row of the line says (#7353): the Queue page and an
+ * The one rule for what a row of the line says (#7353): the Work page and an
  * issue's page. A row whose `after` has not happened says what it waits on;
  * "Waiting for a free slot" is only for a row a slot is all it lacks.
  */
-export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy" | "kind">): string {
+export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "blockedBy" | "kind" | "roomConfirm">): string {
   const waitsOn =
     row.after !== null && !row.afterMet
       ? row.afterPull !== null
@@ -852,6 +854,8 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
   if (row.state === "needs_yes" || row.state === "held") return `${row.state === "held" ? "Held" : "Needs your yes"}${waitsOn ? ` · then ${waitsOn.charAt(0).toLowerCase()}${waitsOn.slice(1)}` : ""}`;
   if (row.state === "starting") return "Starting now";
   if (waitsOn) return waitsOn;
+  // No account has room for it to finish (pacing.ts): the reason after it says when one is likely to.
+  if (row.roomConfirm) return "Waiting";
   // A fix starts past At a time (#7417): only an account with room holds it back, and the reason after it says which.
   if (row.kind === "chore") return "Waiting for an account with room.";
   return row.place !== null ? `Waiting for a free slot, number ${row.place} in line.` : "Waiting for a free slot.";
@@ -859,10 +863,12 @@ export function queueRowWords(row: Pick<RowFacts, "state" | "place" | "after" | 
 
 /**
  * The question "Start now" asks first when a row's `after` has not happened (#7353): "#7177 waits for #7175 (PR #7256),
- * which hasn't merged. Start anyway?". Null when nothing is waited on, so the press starts it at once.
+ * which hasn't merged. Start anyway?", or when no account has room for it to finish (pacing.ts). Null when nothing is
+ * waited on, so the press starts it at once.
  */
-export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afterPull"> & { issue: number | null }): string | null {
-  if (row.after === null || row.afterMet) return null;
+export function startNowConfirm(row: Pick<RowFacts, "after" | "afterMet" | "afterPull" | "roomConfirm"> & { issue: number | null }): string | null {
+  // Waiting for an account with room to finish (pacing.ts): the pacing page's "Start Build #7400 now? Burner's window may fill…".
+  if (row.after === null || row.afterMet) return row.roomConfirm ?? null;
   const who = row.issue === null ? "This row" : `#${row.issue}`;
   return row.afterPull !== null ? `${who} waits for #${row.after} (PR #${row.afterPull}), which hasn't merged. Start anyway?` : `${who} waits for #${row.after}, which is still open. Start anyway?`;
 }
@@ -895,7 +901,7 @@ export const PRESS_ENDED_FIX_WORD = "Ended without a push";
 /** What `pressNow` reads, as presses.ts loads it for many targets at once. */
 export interface PressFacts {
   /** The row of the line still open for it (`RowFacts`' first four states), or null. */
-  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason" | "kind"> & { id: number; requeuedFrom: number | null }) | null;
+  row: (Pick<RowFacts, "state" | "place" | "after" | "afterMet" | "afterPull" | "reason" | "kind" | "roomConfirm"> & { id: number; requeuedFrom: number | null }) | null;
   /** The newest start made for it, or null. */
   start: {
     id: number;
@@ -926,13 +932,15 @@ export interface PressFacts {
 
 export interface PressNow {
   state: PressState;
-  /** The one line the status chip says, built from the Queue page's own words where it can. */
+  /** The one line the status chip says, built from the Work page's own words where it can. */
   words: string;
   symbol: Symbol;
-  /** Where opening the chip goes: the Queue row, or the agent's page. */
+  /** Where opening the chip goes: its row on Work, or the agent's page. */
   href: string | null;
   /** True while a row or a start for it is still open: a second press is handed this, and the button stays hidden. */
   open: boolean;
+  /** For a fix that pushed: when the copy first saw its push. A pull request read as needing a fix after this makes the press history (#7420). */
+  pushedAt?: Date;
 }
 
 /** Sessions that have stopped, as queue.ts `STOPPED` reads them: a build waiting for review still watches its checks. */
@@ -940,7 +948,7 @@ const pressStopped = (kind: string, state: string | null) => state === "done" ||
 
 /**
  * The one rule for a press's status (#7182), in this order. A row still in line is In line (its place and why it waits,
- * as the Queue page says it), or "back in line" when the queue put it back for a start that was not picked up. Else the
+ * as the Work page says it), or "back in line" when the queue put it back for a start that was not picked up. Else the
  * newest start: a fix whose pull request has a head the copy first saw after the start was Pushed; a session that hit its
  * usage limit was Not picked up; one that stopped Ended without a pull request (a fix: without a push), unless a build's
  * pull request or a plan came of it, which needs no status; one still at it is Working. With no session: Starting for
@@ -952,7 +960,7 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
   const row = facts.row;
   const start = facts.start;
   if (row) {
-    const href = `/queue?row=${row.id}`;
+    const href = `/work#row-${row.id}`;
     // The runner is starting it this moment, and has not chosen its account yet.
     if (row.state === "starting") return { state: "starting", words: queueRowWords(row), symbol: "run", href, open: true };
     if (row.requeuedFrom !== null && start && start.id === row.requeuedFrom) {
@@ -965,12 +973,12 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
   const session = start.session;
   const last = session?.lastSeenAt ?? start.sentAt;
   if (!start.holdsSlot && pastFlagTime(last, now)) return null;
-  const queueHref = start.row !== null ? `/queue?row=${start.row}` : "/queue";
+  const queueHref = start.row !== null ? `/work#row-${start.row}` : "/work";
   if (session) {
     const href = `/agents/${session.id}`;
     // A head the copy first saw after the fix's own session began: a push from before the press, read late, is not its push.
     if (start.kind === "chore" && facts.headSeenAt && facts.headSeenAt.getTime() > session.startedAt.getTime())
-      return { state: "pushed", words: `${PRESS_WORD.pushed} at ${clock(facts.headSeenAt)}`, symbol: "ok", href, open: start.holdsSlot };
+      return { state: "pushed", words: `${PRESS_WORD.pushed} at ${clock(facts.headSeenAt)}`, symbol: "ok", href, open: start.holdsSlot, pushedAt: facts.headSeenAt };
     if (session.state === "limit_hit") {
       const until = start.limitUntil && start.limitUntil.getTime() > now.getTime() ? `, out of usage until ${clock(start.limitUntil)}` : "";
       return { state: "not_picked_up", words: `${PRESS_WORD.not_picked_up}: ${start.account} stopped at its usage limit${until}.`, symbol: "bad", href, open: false };
@@ -981,7 +989,7 @@ export function pressNow(facts: PressFacts, now: Date, clock: (at: Date) => stri
       const why = session.note ? firstLine(session.note) : session.state === "blocked" ? "it checked in blocked" : "it gave no reason";
       return { state: "ended", words: `${lead}: ${why}`, symbol: "off", href, open: false };
     }
-    // Its account at its usage limit, the session carries on once it lifts: what the Queue tile says (`queueTileOf`).
+    // Its account at its usage limit, the session carries on once it lifts: what the Work page's Running row says (`queueTileOf`).
     if (start.limitUntil && start.limitUntil.getTime() > now.getTime())
       return { state: "working", words: `${QUEUE_TILE_WORD.paused}, carries on at ${clock(start.limitUntil)}`, symbol: "wt", href, open: start.holdsSlot };
     return { state: "working", words: `${PRESS_WORD.working}, checked in ${clock(session.lastSeenAt)}`, symbol: "run", href, open: start.holdsSlot };
@@ -1109,10 +1117,10 @@ export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" 
  * The Inbox's sections (#7180), in the order it draws them, and its foot: plans waiting for a yes, the other decisions,
  * and the steps only the reader's hands can do. "Answered" is the one quiet link to the cards already answered.
  */
-export const INBOX_WORD = { plans: "Plans waiting for a yes", decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
+export const INBOX_WORD = { decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
-export const OPTION_LEADS_WORD = { build: "Opens its Queue row", none: "Starts nothing" } as const;
+export const OPTION_LEADS_WORD = { build: "Lines up its build on Work", none: "Starts nothing" } as const;
 
 // ── Speed (#7464) ────────────────────────────────────────────────────────────
 

@@ -175,8 +175,9 @@ function numbers(cell: string): number[] {
  * `foundations.md` §7 documents three marketing type roles (`--text-hero`,
  * `--text-display-lg`, `--text-lead`) that `getSignetCssVars()` deliberately
  * does NOT emit. They are not a platform carve-out like `CSS_ONLY` below — they
- * are a SURFACE one. They belong to `apps/landing` alone, are declared in that
- * app's own `globals.css`, and must not reach `signetDarkTokens`, which is what
+ * are a SURFACE one. They belonged to the Signet `apps/landing` alone (the
+ * site left Signet in #6138 and declares none now), and must not reach
+ * `signetDarkTokens`, which is what
  * `apps/mobile` reads: a 72px storefront headline one import away from every
  * product screen is exactly the off-scale defect §7 bans.
  *

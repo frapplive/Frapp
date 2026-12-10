@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import type {
   EventMinutes as EventMinutesData,
   MinutesPeople,
 } from "@repo/hooks/event-minutes";
 import {
+  MEETING_COPY,
   MINUTES_PAGE_COPY,
   minutesTabFromAddress,
   type MinutesPart,
@@ -14,6 +15,10 @@ import { size } from "../theme";
 import { ErrorCard } from "../ui/states";
 import { MinutesNotYet } from "./minutes-not-yet";
 import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
+import {
+  SuggestedTaskCard,
+  type SuggestionChange,
+} from "./suggested-task-card";
 
 /**
  * The minutes' place on an event's screen, web's `EventMinutes`
@@ -24,9 +29,14 @@ import { MinutesTabs, minutesTabsShown } from "./minutes-tabs";
  * Posted minutes draw their tabs (3B2). The phone holds the tab on the
  * screen itself, not in its route: a pushed screen keeps its state while a
  * part is open over it. A Notes row pushes its part (3B4,
- * `minutes-part.tsx`). Every other state of the minutes (none yet, a
- * draft, being written) is `MinutesNotYet`'s (3B5, #7281): the row, the
+ * `minutes-part.tsx`). The reader's own draft draws the same tabs (3B7,
+ * #7289), and posted minutes lead with the suggested-task card for whoever
+ * may create them. Every other state of the minutes (none yet, someone
+ * else's, being drafted) is `MinutesNotYet`'s (3B5, #7281): the row, the
  * start card or the drafting steps.
+ *
+ * The tab is the screen's (`tab`, `onTab`), so posting a draft can land on
+ * Tasks.
  */
 export function EventMinutes({
   minutes,
@@ -35,6 +45,9 @@ export function EventMinutes({
   peopleWaiting,
   onOpenPart,
   onUnsavedNotes,
+  tab: picked,
+  onTab,
+  onChangeSuggestion,
 }: {
   minutes: EventMinutesData;
   /** What People draws while the taker's roster is on its way, or failed. */
@@ -45,8 +58,12 @@ export function EventMinutes({
   event: { id: string; name: string; start: string };
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes?: (unsaved: boolean) => void;
+  /** The tab picked on this screen, or null for the first. */
+  tab: MinutesTab | null;
+  onTab: (tab: MinutesTab) => void;
+  /** A suggested task's Change before creating: the screen opens the form. */
+  onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
-  const [picked, setPicked] = useState<MinutesTab | null>(null);
   if (minutes.status === "error") {
     return (
       <View style={styles.inset}>
@@ -59,7 +76,7 @@ export function EventMinutes({
       </View>
     );
   }
-  if (minutes.status !== "posted") {
+  if (minutes.status !== "posted" && minutes.status !== "draft") {
     return (
       <MinutesNotYet
         eventId={event.id}
@@ -75,14 +92,31 @@ export function EventMinutes({
   );
   if (!tab) return null;
   return (
-    <MinutesTabs
-      minutes={minutes}
-      people={people}
-      peopleWaiting={peopleWaiting}
-      tab={tab}
-      onTab={setPicked}
-      onOpenPart={onOpenPart}
-    />
+    <>
+      {minutes.status === "posted" ? (
+        <SuggestedTaskCard
+          meeting={minutes.meeting}
+          onChangeFirst={onChangeSuggestion}
+        />
+      ) : null}
+      {minutes.status === "draft" && minutes.editor.stale ? (
+        <View style={styles.inset}>
+          <ErrorCard
+            title={MEETING_COPY.stale}
+            retryLabel={MEETING_COPY.loadTheirs}
+            onRetry={() => void minutes.editor.loadTheirs()}
+          />
+        </View>
+      ) : null}
+      <MinutesTabs
+        minutes={minutes}
+        people={people}
+        peopleWaiting={peopleWaiting}
+        tab={tab}
+        onTab={onTab}
+        onOpenPart={onOpenPart}
+      />
+    </>
   );
 }
 

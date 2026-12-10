@@ -8,13 +8,16 @@ import type { Db } from "./db.js";
 import { createActs } from "./github-act.js";
 import { storeItems } from "./github-copy.js";
 import { returnedWords } from "./http/inbox-data.js";
-import { setupDialog, startState } from "./http/start-pages.js";
-import { checkIn } from "./agent-door.js";
-import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, STARTS_AN_HOUR, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { startState } from "./http/start-pages.js";
+import { accountsData } from "./http/accounts-data.js";
+import { accountMarks } from "./http/marks.js";
+import { accountNames, checkIn } from "./agent-door.js";
+import { accountNeeds, ANSWER_RESERVE, createFire, createStarts, GIVE_BACK_MINUTES, giveBack, SILENT_MINUTES, isStartToken, isStartUrl, NotStarted, notStartable, PROMPT_VERSION, promptCurrent, promptWords, sealKey, HOLD_CHECK, START_STEPS, startText, sweepStarts, TASK_PROMPT, type Fire, type Fired } from "./starts.js";
+import { STARTS_AN_HOUR } from "./settings.js";
 import { fakeGithub, issue, type Stored } from "./testing/fake-github.js";
 import { OWNER, signedIn, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
 import type { ToolContext } from "./tool-kit.js";
-import type { AgentData } from "../web/routes.js";
+import type { AccountRow, AccountsAnswer, AccountsData, AgentData, SettingsData } from "../web/routes.js";
 import { toolNamed } from "./tools.js";
 
 /**
@@ -804,142 +807,116 @@ describe("the pages for starting agents", () => {
     await browser.signIn(OWNER);
     const csrf = await browser.csrf();
     const post = (path: string, form: Record<string, string>) => browser.post(path, { csrf, ...form });
+    let pressed = 0;
+    /** A press as the React page sends it: in JSON, with a fresh one-time value. */
+    const press = async (path: string, form: Record<string, string>) => {
+      pressed += 1;
+      const response = await browser.post(path, { csrf, once: `press-once-value-${pressed}`, ...form }, { Origin: running?.origin ?? "", Accept: "application/json" });
+      return { status: response.status, body: (await response.json()) as AccountsAnswer };
+    };
     const read = async (path: string) => {
       const response = await browser.get(path);
       const html = await response.text();
       return { status: response.status, html, text: textOf(html) };
     };
-    return { db, browser, post, read, ...fake, running };
+    const json = async <T,>(path: string, from = browser) => (await (await from.get(path)).json()) as T;
+    const accounts = (from = browser) => json<AccountsData>("/settings/accounts.json", from);
+    const row = async (label: string, from = browser) => (await accounts(from)).accounts.find((one) => one.label === label);
+    const said = (one: AccountRow | undefined) => one?.lines.map((line) => line.text).join(" ") ?? "";
+    return { db, browser, post, press, read, json, accounts, row, said, ...fake, running };
   }
 
   it("store an account's address, start a test agent in it, and show what was started", async () => {
-    const { db, post, read, fired, running: app_ } = await app();
+    const { db, browser, post, press, read, json, accounts, row, said, fired, running: app_ } = await app();
     await connection(db, OWNER, "Account A");
     await connection(db, STRANGER, "Shawn");
 
-    expect((await read("/settings")).text).toContain("Starting agents 0 Claude accounts can be started");
-    const before = await read("/settings/accounts");
-    expect(before.status).toBe(200);
-    expect(before.text).toContain("Account A octo-owner · No start address");
-    expect(before.text).toContain("Shawn octo-stranger · No start address");
-    expect(before.text).toContain("Nothing has been started.");
-    // The prompt a person saves on the task is on the page, to copy.
-    expect(before.html).toContain("routine-fire-payload");
+    expect((await json<SettingsData>("/settings.json")).agents.find((one) => one.key === "accounts")?.detail).toBe("0 Claude accounts can be started");
+    // Starting agents is the app's page (#7405); its read says every word.
+    const page = await read("/settings/accounts");
+    expect([page.status, page.html.includes('<div id="app">')]).toEqual([200, true]);
+    const before = await accounts();
+    expect(said(before.accounts.find((one) => one.label === "Account A"))).toContain("octo-owner · No start address");
+    expect(said(before.accounts.find((one) => one.label === "Shawn"))).toContain("octo-stranger · No start address");
+    expect(before.started).toEqual([]);
+    // The prompt a person saves on the task is on the page, to copy, with its version.
+    expect(before.prompt.text).toContain("routine-fire-payload");
+    expect(before.prompt.version).toBe(`Version ${PROMPT_VERSION}`);
+    expect(before.tasks).toEqual({ href: "https://claude.ai/code/routines", label: "claude.ai/code/routines", repository: "frapplive/Frapp" });
     // A person sets up their own account, and nobody else's: the row's one action opens the setup.
-    expect(before.html).toContain('<a class="btn gh sm" href="/settings/accounts/setup?label=Account+A">Set up</a>');
-    expect(before.html).not.toContain("label=Shawn");
-    expect((await app_.browser().get("/settings/accounts")).status).toBe(303);
-    expect((await app_.browser().get("/settings/accounts/setup?label=Account+A")).status).toBe(303);
-
-    // The setup opens over the page at its first step: where the task is made, and the prompt to save on it.
-    const first = await read("/settings/accounts/setup?label=Account+A");
-    expect(first.status).toBe(200);
-    expect(first.html).toContain('role="dialog" aria-modal="true"');
-    expect(first.text).toContain("Set up Account A");
-    expect(first.text).toContain("1 Task 2 Trigger 3 Start address 4 Test");
-    expect(first.html).toContain('href="/settings/accounts/setup?label=Account+A&amp;step=1" aria-current="step"');
-    expect(first.html).toContain('<a href="https://claude.ai/code/routines" target="_blank" rel="noreferrer">');
-    expect(first.html).toContain('data-copy="You are an agent for the Frapp repository');
-    expect(first.html).toContain('<a class="btn" href="/settings/accounts/setup?label=Account+A&amp;step=2">Next</a>');
-    // The second says what the task is given on Claude, and a step passed is marked done.
-    const second_ = await read("/settings/accounts/setup?label=Account+A&step=2");
-    expect(second_.text).toContain("Repository frapplive/Frapp Trigger API");
-    expect(second_.html).toContain('<a class="dn" href="/settings/accounts/setup?label=Account+A&amp;step=1">');
-    // The third takes the two values Claude hands back, and says where each is found.
-    const third = await read("/settings/accounts/setup?label=Account+A&step=3");
-    expect(third.html).toContain('<form method="post" action="/settings/accounts/address" data-once>');
-    expect(third.html).toContain('name="token" type="password" required');
-    // A typed token is kept nowhere, so the page asks before it is left with one typed.
-    expect(third.html).toMatch(/<input id="token"[^>]* data-ask>/);
-    expect(third.html).toContain('name="url" type="url" required');
-    expect(third.text).toContain("Shown once, in the API token dialog, as soon as the task is created.");
-    expect(third.text).toContain("The Fire URL, in the task's Edit dialog under its API trigger.");
-    // The test is greyed until there is an address to start.
-    const early = await read("/settings/accounts/setup?label=Account+A&step=4");
-    expect(early.text).toContain("It has no start address yet.");
-    expect(early.html).toContain('<button class="btn off" type="submit" disabled>Start a test agent</button>');
-    // The steps on Claude count as passed; the address does not until one is stored.
-    expect(early.html).toContain('<a class="dn" href="/settings/accounts/setup?label=Account+A&amp;step=2">');
-    expect(early.html).toContain('<a class="" href="/settings/accounts/setup?label=Account+A&amp;step=3"><span class="n" aria-hidden="true">3</span>');
-    // Someone else's account, a made-up one and a step that is not one open nothing.
-    expect((await read("/settings/accounts/setup?label=Shawn")).status).toBe(303);
-    expect((await read("/settings/accounts/setup?label=Nobody")).status).toBe(303);
-    expect((await read("/settings/accounts/setup?label=Account+A&step=9")).text).toContain("Make a scheduled task");
+    expect(before.accounts.map((one) => [one.label, one.own, one.presses])).toEqual([
+      ["Account A", true, ["set_up", "mark_limit"]],
+      ["Shawn", false, []],
+    ]);
+    // Signed out, the read tells nothing.
+    expect((await app_.browser().get("/settings/accounts.json")).status).toBe(401);
+    // The setup's address from before #7405 lands on the setup's address now, step and all.
+    const old = await browser.get("/settings/accounts/setup?label=Account+A&step=2");
+    expect([old.status, old.headers.get("location")]).toEqual([303, "/settings/accounts?setup=Account+A&step=2"]);
     // The bare form the setup replaced is gone.
     expect((await read("/settings/accounts/address?label=Account+A")).status).toBe(404);
 
-    // A wrong token comes back on the same step as a sentence, with the address still there and the token gone.
-    const wrong = await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: "sk-ant-oat01-hunter2" });
-    expect(wrong.status).toBe(400);
-    const wrongHtml = await wrong.text();
+    // A wrong token is refused in place with a sentence, and never sent back.
+    const wrong = await press("/settings/accounts/address", { label: "Account A", url: URL_A, token: "sk-ant-oat01-hunter2" });
+    expect(wrong).toEqual({ status: 422, body: { problem: expect.stringContaining("That is not a task's token.") } });
+    expect(JSON.stringify(wrong.body)).not.toContain("hunter2");
+    // A form sent without the app is told on a page of its own.
+    const wrongForm = await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: "sk-ant-oat01-hunter2" });
+    expect(wrongForm.status).toBe(422);
+    const wrongHtml = await wrongForm.text();
     expect(textOf(wrongHtml)).toContain("That is not a task's token.");
-    expect(wrongHtml).toContain('aria-current="step"><span class="n" aria-hidden="true">3</span>');
-    expect(wrongHtml).toContain(`value="${URL_A}"`);
     expect(wrongHtml).not.toContain("hunter2");
-    // Someone else's account takes no address: no setup opens for it, and the page says why.
-    const notMine = await post("/settings/accounts/address", { label: "Shawn", url: URL_A, token: TOKEN_A });
-    expect(notMine.status).toBe(400);
-    const notMineHtml = await notMine.text();
-    expect(notMineHtml).not.toContain('role="dialog" aria-modal="true"');
-    expect(textOf(notMineHtml)).toContain("That is not one of your connected Claude accounts.");
+    // Someone else's account takes no address, and the answer says why.
+    const notMine = await press("/settings/accounts/address", { label: "Shawn", url: URL_A, token: TOKEN_A });
+    expect(notMine).toEqual({ status: 422, body: { problem: "That is not one of your connected Claude accounts." } });
     expect((await db.query("select 1 from console.agent_start_addresses")).rows).toHaveLength(0);
 
     // Saved, the setup goes on to its last step.
     const saved = await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A });
-    expect([saved.status, saved.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=address_stored"]);
-    const last = await read("/settings/accounts/setup?label=Account+A");
-    expect(last.text).toContain("Start a test agent");
-    expect(last.text).toContain("None started yet.");
-    expect(last.html).toContain('<button class="btn" type="submit">Start a test agent</button>');
-    expect(last.html).not.toContain("sk-ant-oat01-a");
-    expect(last.html).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
-    const after = await read("/settings/accounts");
-    expect(after.text).toContain(`Account A octo-owner · 0 of ${STARTS_AN_HOUR} started this hour`);
-    // Stored, but no start has reported the current prompt yet: one symbol says so (#6986).
-    expect(after.html).toContain('aria-label="Out of date"');
-    expect(after.html).not.toContain(">Set up</a>");
-    // Replacing is on the row; removing is in the menu, and opens a dialog that asks for the name.
-    expect(after.html).toContain('<a class="btn gh sm" href="/settings/accounts/replace?label=Account+A">Replace</a>');
-    expect(after.html).toContain('<a class="mi" href="/settings/accounts/remove?label=Account+A">Remove the start address</a>');
-    expect(after.text).toContain("Address stored just now");
-    expect(after.html).not.toContain("sk-ant");
-    expect(after.html).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
-    expect((await read("/settings")).text).toContain("1 Claude account can be started");
+    expect([saved.status, saved.headers.get("location")]).toEqual([303, "/settings/accounts?setup=Account+A&step=4&done=address_stored"]);
+    const after = await accounts();
+    const rowA = after.accounts.find((one) => one.label === "Account A");
+    expect(said(rowA)).toContain(`octo-owner · 0 of ${STARTS_AN_HOUR} started this hour`);
+    expect(said(rowA)).toContain("Address stored just now");
+    // Stored, but no start has reported the current prompt yet: the row says so and offers the prompt to copy (#6986).
+    expect(rowA).toMatchObject({ ready: true, stale: true, lastTest: null, overwrites: "The one stored just now is overwritten." });
+    // Replacing is on the row; starting a test and removing are in its menu.
+    expect(rowA?.presses).toEqual(["replace", "test", "remove", "mark_limit"]);
+    // No stored token or address reaches the read.
+    expect(JSON.stringify(after)).not.toContain("sk-ant-oat01-a");
+    expect(JSON.stringify(after)).not.toContain("trig_01ABCDEFGHJKLMNOPQRSTUVW");
+    expect((await json<SettingsData>("/settings.json")).agents.find((one) => one.key === "accounts")?.detail).toBe("1 Claude account can be started");
 
-    // Started from the setup's last step, the test's answer is shown there, with the way out.
-    const tested = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
-    expect([tested.status, tested.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=test_started&start=1"]);
+    // Started from the setup's last step, the test's answer goes back there, with its line.
+    const tested = await press("/settings/accounts/test", { label: "Account A", from: "setup" });
+    expect(tested).toEqual({ status: 201, body: { href: "/settings/accounts?setup=Account+A&step=4", notice: "Test agent started in Account A" } });
     expect(fired).toHaveLength(1);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "test", issue: null, account: "Account A", started_by: OWNER.login });
-    const finished = await read("/settings/accounts/setup?label=Account+A");
-    expect(finished.html).toContain('<div class="grp"><div class="r t sr"><span class="s ok" role="img" aria-label="Started"');
-    expect(finished.html).toContain('<a class="dn" href="/settings/accounts/setup?label=Account+A&amp;step=3"><span class="s ok" role="img" aria-label="Done"');
-    expect(finished.html).toContain('<a class="btn" href="/settings/accounts">Done</a>');
-    expect(finished.html).toContain('<button class="btn gh" type="submit">Test again</button>');
-    // Replacing a stored address says what a new token does to the old one.
-    expect((await read("/settings/accounts/setup?label=Account+A&step=3")).text).toContain("The one stored here then stops working.");
-    const started = await read("/settings/accounts");
-    expect(started.text).toContain("Started 1");
+    const finished = await row("Account A");
+    // The setup's last step shows it: done, and the way to test again.
+    expect(finished?.lastTest).toMatchObject({ id: 1, symbol: "ok", word: "Started", title: "Test", issue: null });
+    const started = await accounts();
     // A start is shown with its number, the one a person can say.
-    expect(started.text).toContain("Test start 1 · Account A · by octo-owner");
+    expect(started.started.map((one) => [one.title, one.detail])).toEqual([["Test", expect.stringContaining("start 1 · Account A · by octo-owner")]]);
     // The session's page opens only for the account's own person, who is the one signed in here.
-    expect(started.html).toContain('href="https://claude.ai/code/session_01"');
+    expect(started.started[0]?.sessionHref).toBe("https://claude.ai/code/session_01");
 
     // The log says what a person did, and never with what.
     const { rows } = await db.query<{ action: string; detail: unknown }>("select action, detail from console.audit_log where action like 'agent_start%' order by id");
-    expect(rows.map((row) => row.action)).toEqual(["agent_start_address_set", "agent_started"]);
+    expect(rows.map((one) => one.action)).toEqual(["agent_start_address_set", "agent_started"]);
     expect(JSON.stringify(rows)).not.toContain("sk-ant");
 
-    // Another person sees the start, and no link into a session that is not theirs.
+    // Another person sees the start, and no link into a session that is not theirs, and nothing to press on Account A.
     const second = app_.browser();
     await second.signIn(STRANGER);
-    const theirs = await (await second.get("/settings/accounts")).text();
-    expect(textOf(theirs)).toContain("Test start 1 · Account A · by octo-owner");
-    expect(theirs).not.toContain("claude.ai/code/session_01");
-    expect(theirs).not.toContain("label=Account+A");
+    const theirs = await accounts(second);
+    expect(theirs.started.map((one) => [one.title, one.detail])).toEqual([["Test", expect.stringContaining("start 1 · Account A · by octo-owner")]]);
+    expect(theirs.started[0]?.sessionHref).toBeNull();
+    expect(theirs.accounts.find((one) => one.label === "Account A")).toMatchObject({ own: false, presses: [], lastTest: null });
 
-    expect((await post("/settings/accounts/remove", { label: "Account A", typed: "Account A" })).status).toBe(303);
-    expect((await read("/settings/accounts")).text).toContain("Account A octo-owner · No start address");
+    const removed = await press("/settings/accounts/remove", { label: "Account A", typed: "Account A" });
+    expect(removed).toEqual({ status: 202, body: { href: "/settings/accounts", notice: "Start address removed" } });
+    expect(said(await row("Account A"))).toContain("octo-owner · No start address");
     // A change without the form's token is refused.
     expect((await post("/settings/accounts/test", { label: "Account A", csrf: "guessed" })).status).toBe(403);
   });
@@ -972,8 +949,8 @@ describe("the pages for starting agents", () => {
     expect(fired).toHaveLength(0);
 
     const planned = await post("/issues/1/start", { kind: "plan", account: `${OWNER.id}:Account A` });
-    // It lands on its row of the Queue (#7179).
-    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/queue?row=1"]);
+    // It lands on its row on Work (#7179, #7420).
+    expect([planned.status, planned.headers.get("location")]).toEqual([303, "/work#row-1"]);
     expect(JSON.parse(fired[0]?.text ?? "{}")).toMatchObject({ kind: "plan", issue: 1, account: "Account A" });
     expect((await read("/issues/1")).text).toContain("Plan start 1 · Account A · by octo-owner");
 
@@ -1079,9 +1056,10 @@ describe("the pages for starting agents", () => {
     await connection(db, OWNER, "Frapp Devs Admin");
     // A later account whose initials are taken keeps its first letter and takes the next free one.
     await connection(db, STRANGER, "Beta Access");
-    const mark = (html: string, name: string) => new RegExp(` title="${name}">([^<]*)<`).exec(html)?.[1];
-    const page = await read("/settings/accounts");
-    expect([mark(page.html, "Burner Account"), mark(page.html, "Frapp Devs Admin"), mark(page.html, "Beta Access")]).toEqual(["BA", "FD", "BE"]);
+    // The marks the server pages draw accounts with, from the connected names they read for each page (marks.ts).
+    const marks = async () => accountMarks(await accountNames(db));
+    const page = await marks();
+    expect([page.get("Burner Account"), page.get("Frapp Devs Admin"), page.get("Beta Access")]).toEqual(["BA", "FD", "BE"]);
 
     const saved = await post("/settings/accounts/address", { label: "Burner Account", url: URL_A, token: TOKEN_A });
     expect(saved.status).toBe(303);
@@ -1116,131 +1094,111 @@ describe("the pages for starting agents", () => {
     // and gives it up only when none is.
     const again = await connection(db, OWNER, "Burner Account");
     await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [burner, clock]);
-    const kept = await read("/settings/accounts");
-    expect([mark(kept.html, "Burner Account"), mark(kept.html, "Beta Access")]).toEqual(["BA", "BE"]);
+    const kept = await marks();
+    expect([kept.get("Burner Account"), kept.get("Beta Access")]).toEqual(["BA", "BE"]);
     await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [again, clock]);
-    expect(mark((await read("/settings/accounts")).html, "Beta Access")).toBe("BA");
+    expect((await marks()).get("Beta Access")).toBe("BA");
   });
 
   it("replace a start address in one press, and remove one only for its typed name", async () => {
-    const { db, post, read, running: app_ } = await app();
+    const { db, post, press, read, row, said } = await app();
     await connection(db, OWNER, "Burner Account");
     await connection(db, STRANGER, "Laptop");
-    const audited = async () => (await db.query<{ action: string }>("select action from console.audit_log where action like 'agent_start_address%' order by id")).rows.map((row) => row.action);
+    const audited = async () => (await db.query<{ action: string }>("select action from console.audit_log where action like 'agent_start_address%' order by id")).rows.map((one) => one.action);
 
-    // An account with no address has none to replace or remove: both dialogs lead back to the page.
-    expect((await app_.browser().get("/settings/accounts/replace?label=Burner+Account")).status).toBe(303);
+    // An account with no address has none to replace or remove: neither is offered, and a removal ends as one already done.
+    expect((await row("Burner Account"))?.presses).toEqual(["set_up", "mark_limit"]);
     const none = await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account" });
     expect([none.status, none.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_removed"]);
     expect((await post("/settings/accounts/address", { label: "Burner Account", url: URL_A, token: TOKEN_A })).status).toBe(303);
 
-    // Replace: one small form over the page, the same two fields, and no confirm.
+    // Replace: one small form over the page (the app's own address), the same two fields, and no confirm.
     const dialog = await read("/settings/accounts/replace?label=Burner+Account");
-    expect(dialog.status).toBe(200);
-    expect(dialog.html).toContain('role="dialog" aria-modal="true" aria-labelledby="replace"');
-    expect(dialog.text).toContain("Replace the start address of Burner Account");
-    expect(dialog.text).toContain("The one stored just now is overwritten.");
-    expect(dialog.html).not.toContain('class="stp"');
-    // Another person's account opens nothing.
-    expect((await read("/settings/accounts/replace?label=Laptop")).html).not.toContain('role="dialog"');
+    expect([dialog.status, dialog.html.includes('<div id="app">')]).toEqual([200, true]);
+    expect(await row("Burner Account")).toMatchObject({ presses: ["replace", "test", "remove", "mark_limit"], overwrites: "The one stored just now is overwritten." });
+    // Another person's account offers nothing to its reader.
+    expect((await row("Laptop"))?.presses).toEqual([]);
     clock = new Date(NOON.getTime() + 2 * 3_600_000);
     const replaced = await post("/settings/accounts/address", { label: "Burner Account", url: URL_B, token: TOKEN_B, from: "replace" });
     expect([replaced.status, replaced.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_stored"]);
     const { rows } = await db.query<{ url: string }>("select url from console.agent_start_addresses where label = 'Burner Account'");
     expect(rows).toEqual([{ url: URL_B }]);
     clock = new Date(NOON.getTime() + 4 * 3_600_000);
-    expect((await read("/settings/accounts")).text).toContain("Address stored 2h ago");
-    // What is refused comes back in the same dialog, with the address and never the token.
-    const refused = await post("/settings/accounts/address", { label: "Burner Account", url: "https://example.com/fire", token: TOKEN_A, from: "replace" });
-    expect(refused.status).toBe(400);
-    const again = await refused.text();
-    expect(again).toContain('aria-labelledby="replace"');
-    expect(again).toContain('value="https://example.com/fire"');
-    expect(again).not.toContain(TOKEN_A);
+    expect(said(await row("Burner Account"))).toContain("Address stored 2h ago");
+    // What is refused is said in place, and never with the token.
+    const refused = await press("/settings/accounts/address", { label: "Burner Account", url: "https://example.com/fire", token: TOKEN_A, from: "replace" });
+    expect(refused).toEqual({ status: 422, body: { problem: expect.stringContaining("That is not a task's start address.") } });
+    expect(JSON.stringify(refused.body)).not.toContain(TOKEN_A);
 
     // A refusal is still said when the address is gone by the time the form is sent (removed in another tab):
     // it is not answered like a save.
     await db.query("delete from console.agent_start_addresses");
     const gone = await post("/settings/accounts/address", { label: "Burner Account", url: "https://example.com/fire", token: TOKEN_A, from: "replace" });
-    expect(gone.status).toBe(400);
+    expect(gone.status).toBe(422);
     expect(textOf(await gone.text())).toContain("That is not a task's start address.");
     expect((await post("/settings/accounts/address", { label: "Burner Account", url: URL_B, token: TOKEN_B, from: "replace" })).status).toBe(303);
 
-    // Remove: the dialog names the account, says what stops, and asks for the name.
-    const asking = await read("/settings/accounts/remove?label=Burner+Account");
-    expect(asking.text).toContain("Remove the start address of Burner Account");
-    expect(asking.text).toContain("Agents can no longer be started in Burner Account.");
-    expect(asking.html).toContain('data-match="Burner Account"');
-    // The server is the guard: no name, or another one, removes nothing.
+    // Remove: the dialog asks for the name; the server is the guard: no name, or another one, removes nothing.
     for (const typed of [undefined, "", "burner account", "Burner", "Laptop"]) {
-      const kept = await post("/settings/accounts/remove", { label: "Burner Account", ...(typed === undefined ? {} : { typed }) });
-      expect(kept.status, String(typed)).toBe(400);
-      expect(textOf(await kept.text())).toContain("Type Burner Account exactly to remove its start address.");
+      const kept = await press("/settings/accounts/remove", { label: "Burner Account", ...(typed === undefined ? {} : { typed }) });
+      expect(kept, String(typed)).toEqual({ status: 422, body: { problem: "Type Burner Account exactly to remove its start address." } });
     }
-    expect((await read("/settings/accounts")).html).toContain('aria-label="Out of date"');
+    const form = await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner" });
+    expect(form.status).toBe(422);
+    expect(textOf(await form.text())).toContain("Type Burner Account exactly to remove its start address.");
+    expect((await row("Burner Account"))?.ready).toBe(true);
     expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set"]);
     // Nor does the right name without the form's token.
     expect((await post("/settings/accounts/remove", { label: "Burner Account", typed: "Burner Account", csrf: "guessed" })).status).toBe(403);
     const removed = await post("/settings/accounts/remove", { label: "Burner Account", typed: " Burner Account " });
     expect([removed.status, removed.headers.get("location")]).toEqual([303, "/settings/accounts?done=address_removed"]);
-    expect((await read("/settings/accounts")).text).toContain("Burner Account octo-owner · No start address");
+    expect(said(await row("Burner Account"))).toContain("octo-owner · No start address");
     expect(await audited()).toEqual(["agent_start_address_set", "agent_start_address_set", "agent_start_address_set", "agent_start_address_removed"]);
   });
 
   it("say what Anthropic answered when it starts nothing", async () => {
-    const { db, post, read } = await app(undefined, () => ({ ok: false, reason: "http_401" }));
+    const { db, post, press, row, accounts } = await app(undefined, () => ({ ok: false, reason: "http_401" }));
     await connection(db, OWNER, "Account A");
     expect((await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A })).status).toBe(303);
     const refused = await post("/issues/1/start", { kind: "plan", account: "" });
     expect(refused.status).toBe(502);
     expect(textOf(await refused.text())).toContain("Anthropic did not take the token.");
     expect((await post("/settings/accounts/test", { label: "Account A" })).status).toBe(303);
-    const page = await read("/settings/accounts");
-    expect(page.text).toContain("Anthropic did not take the token. Make a new one for the task and store it again.");
-    expect(page.html).toContain('aria-label="Not started"');
+    const failed = (await accounts()).started.find((one) => one.title === "Test");
+    expect(failed?.detail).toContain("Anthropic did not take the token. Make a new one for the task and store it again.");
+    expect(failed).toMatchObject({ symbol: "bad", word: "Not started" });
 
-    // Asked from the setup, the same answer is on its last step, which is not done: the test is still the main button.
-    const fromSetup = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
-    expect([fromSetup.status, fromSetup.headers.get("location")]).toEqual([303, "/settings/accounts/setup?label=Account+A&step=4&done=test_failed&start=3"]);
-    const last = await read("/settings/accounts/setup?label=Account+A");
-    expect(last.html).toContain('<div class="grp"><div class="r t sr"><span class="s bad" role="img" aria-label="Not started"');
-    expect(last.html).toContain('aria-current="step"><span class="n" aria-hidden="true">4</span>');
-    expect(last.html).toContain('<button class="btn" type="submit">Start a test agent</button>');
-    expect(last.html).not.toContain(">Test again<");
-    expect(last.html).not.toContain(">Done</a>");
+    // Asked from the setup, the same answer goes back to its last step, which is not done: its row says so, in the bad state.
+    const fromSetup = await press("/settings/accounts/test", { label: "Account A", from: "setup" });
+    expect(fromSetup).toEqual({ status: 201, body: { href: "/settings/accounts?setup=Account+A&step=4", notice: "The test agent did not start in Account A. Its row says why.", bad: true } });
+    expect((await row("Account A"))?.lastTest).toMatchObject({ id: 3, symbol: "bad", word: "Not started" });
   });
 
   it("say why nothing started when the account is gone by the time the setup's test is pressed", async () => {
-    const { db, post, fired } = await app();
+    const { db, post, press, fired } = await app();
     const id = await connection(db, OWNER, "Account A");
     expect((await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A })).status).toBe(303);
     await db.query("update console.agent_connections set revoked_at = $2 where id = $1", [id, clock]);
+    expect(await press("/settings/accounts/test", { label: "Account A", from: "setup" })).toEqual({ status: 409, body: { problem: "No connected Claude account has that name." } });
     const gone = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
     expect(gone.status).toBe(409);
-    const html = await gone.text();
-    expect(html).not.toContain('role="dialog" aria-modal="true"');
-    expect(textOf(html)).toContain("No connected Claude account has that name.");
+    expect(textOf(await gone.text())).toContain("No connected Claude account has that name.");
     expect(fired).toHaveLength(0);
   });
 
-  it("grey the setup's Save while the console holds no key to seal a token with", () => {
-    const person = { githubId: OWNER.id, login: OWNER.login, csrfToken: "t", expiresAt: NOON };
-    const step = (canStore: boolean) => setupDialog(person, { label: "Account A", step: 3, ready: false, canStore, lastTest: null, now: NOON });
-    expect(step(true)).toContain('<button class="btn" type="submit">Save</button>');
-    expect(step(false)).toContain('<button class="btn off" type="submit" disabled>Save</button>');
-    expect(textOf(step(false))).toContain("A token can't be kept until the console is connected to GitHub.");
+  it("say on the setup that no token can be kept while the console holds no key to seal one with", () => {
+    const data = accountsData({ accounts: [], starts: [], lastTests: new Map(), canStore: false, gaps: [], reach: [], usage: new Map(), reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, now: NOON });
+    expect(data).toMatchObject({ canStore: false, noKey: "A token can't be kept until the console is connected to GitHub." });
   });
 
   it("show the setup's prompt with its version, said not to change again", () => {
-    const person = { githubId: OWNER.id, login: OWNER.login, csrfToken: "t", expiresAt: NOON };
-    const task = textOf(setupDialog(person, { label: "Account A", step: 1, ready: false, canStore: true, lastTest: null, now: NOON }));
-    expect(task).toContain(`Version ${PROMPT_VERSION}`);
-    expect(task).toContain("not expected to change again");
-    expect(task).toContain("prompt_version");
+    const data = accountsData({ accounts: [], starts: [], lastTests: new Map(), canStore: true, gaps: [], reach: [], usage: new Map(), reader: { githubId: OWNER.id, login: OWNER.login, owner: true }, now: NOON });
+    expect(data.prompt.version).toBe(`Version ${PROMPT_VERSION}`);
+    expect(data.prompt.text).toContain("prompt_version");
   });
 
   it("say why a test start was not made when the console itself refused it", async () => {
-    const { db, post, fired } = await app();
+    const { db, post, press, fired } = await app();
     await connection(db, OWNER, "Account A");
     expect((await post("/settings/accounts/address", { label: "Account A", url: URL_A, token: TOKEN_A })).status).toBe(303);
     for (let index = 0; index < STARTS_AN_HOUR; index += 1) expect((await post("/settings/accounts/test", { label: "Account A" })).status).toBe(303);
@@ -1248,16 +1206,13 @@ describe("the pages for starting agents", () => {
     expect(full.status).toBe(409);
     expect(textOf(await full.text())).toContain(`Account A has started ${STARTS_AN_HOUR} agents in the last hour, which is the most for one account.`);
     expect(fired).toHaveLength(STARTS_AN_HOUR);
-    // Asked from the setup, the same refusal is said on its last step.
-    const inSetup = await post("/settings/accounts/test", { label: "Account A", from: "setup" });
+    // Asked from the setup, the same refusal is said there, in place.
+    const inSetup = await press("/settings/accounts/test", { label: "Account A", from: "setup" });
     expect(inSetup.status).toBe(409);
-    const inSetupHtml = await inSetup.text();
-    expect(inSetupHtml).toContain('role="dialog"');
-    expect(textOf(inSetupHtml)).toContain("which is the most for one account.");
+    expect("problem" in inSetup.body && inSetup.body.problem).toContain("which is the most for one account.");
     expect(fired).toHaveLength(STARTS_AN_HOUR);
   });
 });
-
 describe("what an account needs of its person (#6879, `accountNeeds`)", () => {
   const healthy = { label: "Account A", ready: true, signedIn: true, refusedFor: null, silentSince: null, promptVersion: PROMPT_VERSION };
 
@@ -1266,7 +1221,7 @@ describe("what an account needs of its person (#6879, `accountNeeds`)", () => {
   });
 
   it("is one flag for each case, with the one place that puts it right", () => {
-    expect(accountNeeds({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts/setup?label=Account+A", outside: false } });
+    expect(accountNeeds({ ...healthy, ready: false })).toEqual({ kind: "no_address", words: "Set up starting", fix: { label: "Set up", href: "/settings/accounts?setup=Account+A", outside: false } });
     expect(accountNeeds({ ...healthy, signedIn: false })).toEqual({ kind: "signed_out", words: "Sign this account in to the console again: reconnect the console's connector in Claude", fix: { label: "MCP gateway", href: "/settings/gateway", outside: false } });
     expect(accountNeeds({ ...healthy, refusedFor: "http_401" })).toMatchObject({ kind: "start_refused", fix: { label: "Replace", href: "/settings/accounts/replace?label=Account+A" } });
     expect(accountNeeds({ ...healthy, refusedFor: "http_401" })?.words).toBe("Anthropic did not take the token. Make a new one in this account");

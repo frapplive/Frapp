@@ -57,6 +57,23 @@ vi.mock("@repo/hooks/use-meetings", () => ({
   useUpdateMeeting: () => ({ mutateAsync: state.update }),
   usePostMeeting: () => ({ mutateAsync: state.post }),
 }));
+const TESS = "11111111-1111-4111-8111-111111111111";
+const SAM = "22222222-2222-4222-8222-222222222222";
+// The people finder's lines (3A9's `useWhoChoices`), as the who chip opens it.
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "person", id: "u2", name: "Devin Okafor" },
+      { kind: "person", id: TESS, name: "Tess Vaughn" },
+      { kind: "person", id: SAM, name: "Sam Whitlock" },
+    ],
+    memberCount: 3,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // `/events` reads who may open its forms (#7008); none opens here.
@@ -64,7 +81,9 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useViewerUserId: () => "u1",
   useMemberDisplayNames: () => ({
     byId: { u1: "Elias Brandt", u2: "Devin Okafor" },
-    nameFor: (id: string) => (id === "u2" ? "Devin Okafor" : "Elias Brandt"),
+    nameFor: (id: string) =>
+      ({ u2: "Devin Okafor", [TESS]: "Tess Vaughn", [SAM]: "Sam Whitlock" })[id] ??
+      "Elias Brandt",
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
@@ -164,7 +183,8 @@ describe("writing minutes by hand", () => {
     expect(document.activeElement).toBe(task);
     await userEvent.type(task, "Order chairs");
     await userEvent.click(screen.getByRole("button", { name: "Who, Nobody" }));
-    await userEvent.click(screen.getByRole("option", { name: "Devin Okafor" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Devin Okafor" }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
     expect(screen.getByRole("button", { name: "Who, Devin Okafor" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Due, No date" })).toBeTruthy();
 
@@ -176,13 +196,47 @@ describe("writing minutes by hand", () => {
     ).toBeNull();
   });
 
+  it("keeps an item's several people and everyone invited through a pick (3B7)", async () => {
+    state.meeting = minutes({
+      content: {
+        ...EMPTY_MEETING_CONTENT,
+        action_items: [
+          { text: "Bring tables", owner_user_id: null, due_date: null, assignee_ids: [TESS, SAM] },
+          { text: "Submit your form", owner_user_id: null, due_date: null, audience: "invited" },
+        ],
+      },
+    });
+    render(<EventsPlace />);
+    // Read true: neither shows as Nobody.
+    expect(
+      screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Who, Everyone invited" })).toBeTruthy();
+    // Adding one more keeps the two already there.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Who, Tess Vaughn and Sam Whitlock" }),
+    );
+    expect(
+      (screen.getByRole("checkbox", { name: "Tess Vaughn" }) as HTMLInputElement).checked,
+    ).toBe(true);
+    await userEvent.click(screen.getByRole("checkbox", { name: "Devin Okafor" }));
+    await userEvent.click(screen.getByRole("button", { name: "Done" }));
+    expect(
+      screen.getByRole("button", {
+        name: "Who, Tess Vaughn, Sam Whitlock and Devin Okafor",
+      }),
+    ).toBeTruthy();
+  });
+
   it("posts, says so, and goes to the meeting", async () => {
     render(<EventsPlace />);
     await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
     await waitFor(() => expect(state.post).toHaveBeenCalled());
+    // The new look's post makes the named action items tasks (#6449, #7289).
     expect(state.post).toHaveBeenCalledWith({
       id: "m1",
       expectedUpdatedAt: "2026-11-29T22:00:00.000Z",
+      createTasks: true,
     });
     expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
     expect(state.closeTo).toHaveBeenCalledWith("/events?event=e1");

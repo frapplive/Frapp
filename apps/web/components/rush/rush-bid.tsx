@@ -83,22 +83,21 @@ export function RushBidControl({
 
   async function onDecline() {
     const ok = await confirm({
-      title: `Record that ${name} declined?`,
-      description:
-        "This ends the bid. If they change their mind, extend a new one once it's answered.",
+      title: RUSH_BID_WORDS.declineQuestion(name),
+      description: RUSH_BID_WORDS.declineLine,
       confirmLabel: RUSH_BID_WORDS.recordDecline,
     });
     if (!ok) return;
     decline.mutate(
       { candidateId: candidate.id },
-      { onError: fail("Couldn't record the decline") },
+      { onError: fail(RUSH_BID_WORDS.failed.decline) },
     );
   }
 
   async function onRescind() {
     const answer = await confirm({
-      title: `Rescind ${name}'s bid?`,
-      description: "The bid ends, and the reason stays on their record.",
+      title: RUSH_BID_WORDS.rescindQuestion(name),
+      description: RUSH_BID_WORDS.rescindLine,
       confirmLabel: RUSH_BID_WORDS.rescind,
       tone: "destructive",
       comment: { label: RUSH_BID_WORDS.rescindReasonLabel },
@@ -106,12 +105,15 @@ export function RushBidControl({
     if (!answer) return;
     const reason = answer.comment.trim();
     if (!reason) {
-      toast({ title: "Say why the bid is rescinded", variant: "destructive" });
+      toast({
+        title: RUSH_BID_WORDS.rescindReasonMissing,
+        variant: "destructive",
+      });
       return;
     }
     rescind.mutate(
       { candidateId: candidate.id, reason },
-      { onError: fail("Couldn't rescind the bid") },
+      { onError: fail(RUSH_BID_WORDS.failed.rescind) },
     );
   }
 
@@ -148,7 +150,7 @@ export function RushBidControl({
               disabled={off}
               onClick={() =>
                 extend.mutate(candidate.id, {
-                  onError: fail("Couldn't extend the bid"),
+                  onError: fail(RUSH_BID_WORDS.failed.extend),
                 })
               }
             >
@@ -167,12 +169,12 @@ export function RushBidControl({
                   {
                     onSuccess: (bid) =>
                       toast({
-                        title: `${name} accepted`,
+                        title: RUSH_BID_WORDS.confirmed(name),
                         description: bid.invite_sent
-                          ? "They were emailed an invite to join."
-                          : "No invite went out. Invite them from Members.",
+                          ? RUSH_BID_WORDS.confirmedInvited
+                          : RUSH_BID_WORDS.confirmedNotInvited,
                       }),
-                    onError: fail("Couldn't confirm the acceptance"),
+                    onError: fail(RUSH_BID_WORDS.failed.confirm),
                   },
                 )
               }
@@ -258,15 +260,15 @@ function RecordAcceptanceDialog({
           setEmail("");
           onOpenChange(false);
           toast({
-            title: "Acceptance recorded",
+            title: RUSH_BID_WORDS.recorded,
             description: bid.bid_confirm_emailed
-              ? `${candidate.display_name} was emailed a link to confirm.`
-              : "Someone who manages recruitment confirms it.",
+              ? RUSH_BID_WORDS.recordedEmailed(candidate.display_name)
+              : RUSH_BID_WORDS.recordedNotEmailed,
           });
         },
         onError: (error) =>
           toastFailure({
-            title: "Couldn't record the acceptance",
+            title: RUSH_BID_WORDS.failed.accept,
             error,
             fallback: "Retry in a moment.",
           }),
@@ -293,7 +295,7 @@ function RecordAcceptanceDialog({
           <DialogHeader>
             <DialogTitle>{RUSH_BID_WORDS.acceptanceTitle}</DialogTitle>
             <DialogDescription>
-              {`It waits until ${candidate.display_name} confirms it from the email, or someone who manages recruitment does.`}
+              {RUSH_BID_WORDS.acceptanceLine(candidate.display_name)}
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-1.5">

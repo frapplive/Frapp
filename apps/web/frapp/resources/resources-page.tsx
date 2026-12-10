@@ -1,5 +1,6 @@
 "use client";
 
+import { FolderPlus } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useDeferredValue, useState } from "react";
 import {
@@ -17,9 +18,12 @@ import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { FolderAccessPane, FileAccessPane } from "./resource-access";
 import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
-import { folderPath, todaysPage } from "./resource-paths";
+import { folderPath, uploadPath } from "./resource-paths";
+import { ResourceUploadPane } from "./resource-upload";
+import { DriveStatusButton } from "./drive-status";
 import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
@@ -31,9 +35,6 @@ const VIEWS = [
   { value: "documents", label: RESOURCES_WORDS.documents },
   { value: "backwork", label: RESOURCES_WORDS.backwork },
 ] as const satisfies readonly { value: ResourcesView; label: string }[];
-
-/** Today's upload, until the new look builds its own (3C6). */
-const UPLOAD_PATH = todaysPage(PLACE_PATHS.resources, { panel: "upload" });
 
 /**
  * Resources in the new look (3C2 to 3C5, #7294 to #7297; boards R4Docs,
@@ -50,7 +51,11 @@ const UPLOAD_PATH = todaysPage(PLACE_PATHS.resources, { panel: "upload" });
  *
  * `?document=<id>` opens that file in the pane instead (3C7, #7299;
  * `resource-file.tsx`), the address a file's Copy link and a Frapp link to
- * it already name.
+ * it already name. `?panel=upload` turns the pane into Upload over the
+ * place (3C6, #7298), and `?access=<id>` into a folder's Who can see and
+ * edit or a file's Who can see (3C9, #7301): the addresses today's page
+ * opens the same jobs at. The Drive symbol beside the title is 3C11's
+ * (#7303).
  */
 export function ResourcesPage() {
   const router = useRouter();
@@ -63,6 +68,10 @@ export function ResourcesPage() {
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
   const [view, setView] = useState<ResourcesView>("documents");
+  const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
+  const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
+  // Select mode, for a Move of several files: the place it was turned on in.
+  const [selectingAt, setSelectingAt] = useState<string | null>(null);
 
   // What is typed is the place's own: stepping somewhere else starts clean.
   const [typed, setTyped] = useState("");
@@ -86,6 +95,35 @@ export function ResourcesPage() {
 
   if (fileParam) {
     return <ResourceFile id={fileParam} data={data} menu={menu} />;
+  }
+
+  // Back from Upload or Who can see: the place it was opened over.
+  const backToPlace = () => router.push(folderPath(folderParam));
+  // Upload opens for whoever may add a file anywhere: Upload documents, or
+  // Can edit in a folder (Upload here). It waits for the library, so the
+  // folder it stood in is the one it opens on.
+  const mayAddSomewhere =
+    mayUpload || (data.folderRows ?? []).some((row) => row.my_can_add);
+  if (panelParam === "upload" && mayAddSomewhere && data.index) {
+    return (
+      <ResourceUploadPane
+        data={data}
+        folder={place?.folder?.name ?? null}
+        onBack={backToPlace}
+      />
+    );
+  }
+  if (accessParam && data.index) {
+    const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
+    if (accessFolder && accessFolder.my_level === "manage") {
+      return (
+        <FolderAccessPane folder={accessFolder} data={data} onBack={backToPlace} />
+      );
+    }
+    const accessDoc = data.index.documents.find((doc) => doc.id === accessParam);
+    if (accessDoc) {
+      return <FileAccessPane doc={accessDoc} onBack={backToPlace} />;
+    }
   }
 
   let body;
@@ -121,7 +159,7 @@ export function ResourcesPage() {
       </EmptyLine>
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} />;
+    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
     const list = query.trim() ? (
       <ResourcesSearch
@@ -137,6 +175,8 @@ export function ResourcesPage() {
         data={data}
         menu={menu}
         onOpenPlace={open}
+        selecting={selectingAt === place.key}
+        onDoneSelecting={() => setSelectingAt(null)}
       />
     ) : (
       <ResourcesTopView
@@ -156,6 +196,7 @@ export function ResourcesPage() {
             data={data}
             menu={menu}
             onOpenPlace={open}
+            onSelect={() => setSelectingAt(place.key)}
           />
         ) : null}
         <ResourcesSearchField
@@ -181,9 +222,26 @@ export function ResourcesPage() {
             onChange={setView}
           />
         }
+        panes={<DriveStatusButton enabled={data.viewer.manages} />}
+        more={
+          data.viewer.manages && !place && view === "documents"
+            ? [
+                {
+                  label: RESOURCES_WORDS.newFolder,
+                  icon: <FolderPlus />,
+                  onSelect: () => menu.newFolder(null),
+                },
+              ]
+            : undefined
+        }
         action={
           mayUpload ? (
-            <Button variant="main" onClick={() => router.push(UPLOAD_PATH)}>
+            <Button
+              variant="main"
+              onClick={() =>
+                router.push(uploadPath(place?.folder?.name ?? folderParam))
+              }
+            >
               {RESOURCES_WORDS.upload}
             </Button>
           ) : undefined

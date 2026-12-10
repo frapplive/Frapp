@@ -52,7 +52,6 @@ import {
   type RushStage,
   type RushTag,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   readKeptDraft,
   useKeptDraftKeys,
@@ -97,7 +96,8 @@ import { Pane } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Picker } from "../ui/picker";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast } from "../ui/toast";
+import { failed } from "./failed";
+import { ProspectStrip, useProspectBid } from "./bid-strip";
 import { ProspectSide } from "./prospect-side";
 
 /** Below this the side column stacks under the thread: two columns no longer fit. */
@@ -112,16 +112,16 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
   event: <CalendarClock aria-hidden="true" />,
 };
 
-function failed(title: string) {
-  return (error: unknown) => toast({ line: `${title}. ${errorCopy(error)}` });
-}
 
 
 /**
  * One prospect opened beside Recruitment's list (R14Prospect, #6457 steps
- * 3G3 and 3G4). The header names them, says their stage and last contact,
- * and carries the one main move ("Move to Bid ready") with every other
- * stage behind "...". Under it, the thread: a due follow-up's strip with
+ * 3G3 to 3G5). The header names them, says their stage and last contact,
+ * and carries one main button: the bid's (Confirm, Record an answer,
+ * Extend again) or Reopen when they have one (`useProspectBid`), else the
+ * next stage ("Move to Bid ready"). Every other move is behind "...", with
+ * one Close prospect for the closed stages and Rescind red and last. Under
+ * it, the thread: the bid's or closing's strip, a due follow-up's strip with
  * Done, then what has happened, oldest first by day (how they arrived, the
  * contacts members logged, the chapter's notes), then Log a contact and the
  * note composer. The side column holds the rows a recruiter works them by
@@ -171,17 +171,43 @@ export function ProspectPane({
   const name = candidate.display_name;
   const meta = rushProspectMeta(candidate, stages, today);
 
+  const bid = useProspectBid({
+    candidate,
+    stages,
+    access,
+    viewerId,
+    hold: hold.hold,
+    onMove,
+  });
   const next = access.move ? rushNextStage(candidate, stages) : null;
+  // The bid or Reopen takes the main button when it has one; the next
+  // stage then joins the other moves behind "...".
+  const nextIsMain = next !== null && bid.action === null;
+  // An open prospect reaches the closed stages through "...'s" one Close
+  // prospect (`useProspectBid`), which asks which and why; a closed one
+  // moves between them here.
+  const isClosed =
+    stages.find((stage) => stage.key === candidate.stage)?.category ===
+    "closed";
   const moves: MenuEntry[] =
     access.move && writable
       ? rushMoveTargets(candidate, rushMovableStages(stages))
-          .filter((stage) => stage.key !== next?.key)
+          .filter(
+            (stage) =>
+              (isClosed || stage.category !== "closed") &&
+              !(nextIsMain && stage.key === next.key),
+          )
           .map((stage) => ({
             label: WORDS.moveTo(stage.label),
             icon: <ArrowRight />,
             onSelect: () => onMove(candidate, [stage]),
           }))
       : [];
+  const more: MenuEntry[] = [
+    ...bid.entries,
+    ...moves,
+    ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
+  ];
 
   const side = (
     <ProspectSide
@@ -207,7 +233,8 @@ export function ProspectPane({
         lead={back ? undefined : <Face size="medium" name={name} />}
         back={back}
         action={
-          next ? (
+          bid.action ??
+          (nextIsMain ? (
             <Button
               variant="main"
               unmet={hold.hold}
@@ -215,9 +242,9 @@ export function ProspectPane({
             >
               {WORDS.moveTo(next.label)}
             </Button>
-          ) : undefined
+          ) : undefined)
         }
-        more={moves.length > 0 ? moves : undefined}
+        more={more.length > 0 ? more : undefined}
         onClose={onClose}
       />
       <div
@@ -229,6 +256,7 @@ export function ProspectPane({
       >
         <Thread
           candidate={candidate}
+          stages={stages}
           access={access}
           today={today}
           viewerId={viewerId}
@@ -249,6 +277,7 @@ export function ProspectPane({
           {side}
         </aside>
       </div>
+      {bid.dialogs}
     </Pane>
   );
 }
@@ -256,6 +285,7 @@ export function ProspectPane({
 /** The thread column: the strip, what has happened, Log a contact, the composer. */
 function Thread({
   candidate,
+  stages,
   access,
   today,
   viewerId,
@@ -265,6 +295,7 @@ function Thread({
   heading,
 }: {
   candidate: RushPipelineCandidate;
+  stages: readonly RushStage[];
   access: RushPipelineAccess;
   today: string;
   viewerId: string | null;
@@ -296,6 +327,7 @@ function Thread({
           </p>
         </div>
       ) : null}
+      <ProspectStrip candidate={candidate} stages={stages} today={today} />
       {strip ? (
         <div className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-2.5">
           <CircleAlert

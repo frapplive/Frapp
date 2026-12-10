@@ -106,7 +106,7 @@ export const APP_CONFIG_KEYS = Object.freeze({
   }),
   "frapp-landing": Object.freeze({
     appDir: "apps/landing",
-    required: Object.freeze(["NEXT_PUBLIC_APP_URL"]),
+    required: Object.freeze(["NEXT_PUBLIC_API_URL", "NEXT_PUBLIC_APP_URL"]),
     optional: Object.freeze([
       "NEXT_PUBLIC_LANDING_SENTRY_DSN",
       "NEXT_PUBLIC_POSTHOG_HOST",

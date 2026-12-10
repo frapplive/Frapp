@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { checkInput, connectionKey, createConnections, NotConnected, sentryLookup, testCall, vercelLookup, type ConnectionInput } from "./connections.js";
 import type { Db } from "./db.js";
 import { OWNER, start, STRANGER, testDatabase, textOf, type Running } from "./testing/harness.js";
-import type { HealthData, SpeedData } from "../web/routes.js";
+import type { ConnectAnswer, ConnectData, HealthData, SpeedData } from "../web/routes.js";
 
 /** Made-up keys in the providers' shapes, built here so the repository's secret scan does not take them for real ones. */
 const SENTRY_KEY = "c0ffee42".repeat(8);
@@ -248,19 +248,31 @@ async function console_(options: { key?: Buffer | null; source?: "console" | "in
     const browser = running!.browser();
     await browser.signIn(account);
     const csrf = await browser.csrf();
-    const formOnce = async (path: string) => /name="once" value="([^"]+)"/.exec(await (await browser.get(path)).text())?.[1] ?? "";
+    const origin = running!.origin;
     return {
       async page(path: string) {
         const response = await browser.get(path);
         const html = await response.text();
         return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
       },
+      /** The dialog's read (#7405): its status, its words as sent, and its body. */
+      async dialog(provider: string) {
+        const response = await browser.get(`/health/connect.json?provider=${provider}`);
+        const raw = await response.text();
+        return { status: response.status, raw, body: JSON.parse(raw) as ConnectData & { problem?: string } };
+      },
+      /** A form as the server pages sent it: redirected when it worked, a message page when refused. */
       async post(path: string, form: Record<string, string>, once = "") {
         const response = await browser.post(path, { csrf, ...(once ? { once } : {}), ...form });
         const html = await response.text();
         return { status: response.status, html, text: textOf(html), location: response.headers.get("location") };
       },
-      formOnce,
+      /** A press as the React dialog sends it, asking in JSON. */
+      async press(path: string, form: Record<string, string>, once = "") {
+        const response = await browser.post(path, { csrf, ...(once ? { once } : {}), ...form }, { Origin: origin, Accept: "application/json" });
+        const raw = await response.text();
+        return { status: response.status, raw, body: JSON.parse(raw) as ConnectAnswer & { href?: string; notice?: string; problem?: string; found?: string }, location: response.headers.get("location") };
+      },
     };
   };
   return { db, fake, as, changed: () => changed, providersChanged };
@@ -282,46 +294,62 @@ describe("connecting from Health", () => {
     const theirs = await other.page("/health.json");
     expect(linesOf(theirs.html)).toMatch(/PostHog Not connected/);
     expect(theirs.html).not.toContain("/health/connect");
-    expect((await other.page("/health/connect?provider=sentry")).location).toBe("/health");
+    // The dialog's page is the app's for anyone; its read is the owner's alone, and says why to anyone else.
+    const page = await other.page("/health/connect?provider=sentry");
+    expect([page.status, page.html.includes('<div id="app">')]).toEqual([200, true]);
+    const refused = await other.dialog("sentry");
+    // A 200 that says why: the browser takes any 403 on a read as signed out (web/api.ts).
+    expect([refused.status, refused.body]).toEqual([200, { problem: "Only the owner connects Sentry, PostHog and Vercel." }]);
+    expect((await owner.dialog("nonsense")).status).toBe(404);
   });
 
   it("walks the owner through three steps, keeps a key only once its test passed, and never shows it again", async () => {
     const { db, fake, as, changed } = await console_();
     const owner = await as(OWNER);
-    const first = await owner.page("/health/connect?provider=sentry");
+    const page = await owner.page("/health/connect?provider=sentry");
+    expect([page.status, page.html.includes('<div id="app">')]).toEqual([200, true]);
+    const first = await owner.dialog("sentry");
     expect(first.status).toBe(200);
-    expect(first.text).toMatch(/Make a key in Sentry/);
-    expect(first.text).toMatch(/Issue & Event: Read Project: Read Organization: Read/);
-    expect(first.html).toContain('target="_blank"');
-    const paste = await owner.page("/health/connect?provider=sentry&step=2");
-    expect(paste.html).toContain('type="password"');
+    expect(first.body).toMatchObject({ provider: "sentry", name: "Sentry", stored: null, canStore: true });
+    expect(first.body.make.scopes).toEqual(["Issue & Event: Read", "Project: Read", "Organization: Read"]);
+    expect(first.body.make.href).toMatch(/^https:\/\//);
+    expect(first.body.fields).toMatchObject({ key: { label: "Token" }, extra: { label: "Client secret" }, hosts: null });
 
     // A wrong key: Sentry's answer, said where it was pasted, the field empty, and nothing kept.
     const wrong = `${"0".repeat(63)}1`;
-    const refused = await owner.post("/health/connect", { provider: "sentry", key: wrong, extra: "" });
-    expect(refused.status).toBe(400);
-    expect(refused.text).toMatch(/Sentry did not take the key \(HTTP 401\)/);
-    expect(refused.html).not.toContain(wrong);
+    const refused = await owner.press("/health/connect", { provider: "sentry", key: wrong, extra: "" });
+    expect(refused.status).toBe(422);
+    expect(refused.body.problem).toMatch(/Sentry did not take the key \(HTTP 401\)/);
+    expect(refused.raw).not.toContain(wrong);
+    // The same refusal from a form sent without the app is a page of its own.
+    const page422 = await owner.post("/health/connect", { provider: "sentry", key: wrong, extra: "" });
+    expect(page422.status).toBe(422);
+    expect(page422.text).toMatch(/Sentry did not take the key/);
+    expect(page422.html).not.toContain(wrong);
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(0);
 
-    const kept = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY, extra: SENTRY_SECRET });
-    expect(kept.status).toBe(303);
-    expect(kept.location).toMatch(/^\/health\/connect\?provider=sentry&step=3/);
+    const kept = await owner.press("/health/connect", { provider: "sentry", key: SENTRY_KEY, extra: SENTRY_SECRET });
+    expect(kept.status).toBe(202);
+    expect(kept.body).toEqual({ href: "/health/connect?provider=sentry&step=3", notice: "Key tested and kept" });
+    expect(kept.location).toBe("/health/connect?provider=sentry&step=3");
     expect(changed()).toBe(1);
-    const tested = await owner.page(kept.location ?? "");
-    expect(tested.text).toMatch(new RegExp(`Test it Sentry Key …${SENTRY_KEY.slice(-4)}, tested just now`));
-    const again = await owner.post("/health/connect/test", { provider: "sentry" });
-    expect(again.text).toMatch(/Sees frapp-api, frapp-web, frapp-mobile/);
-    expect(fake.calls).toHaveLength(3);
+    const tested = await owner.dialog("sentry");
+    expect(tested.body.stored).toEqual({ hint: SENTRY_KEY.slice(-4), readable: true, host: null, tested: "just now" });
+    expect(tested.body.next).toMatch(/show on Health within a minute/);
+    const again = await owner.press("/health/connect/test", { provider: "sentry" });
+    expect(again.status).toBe(200);
+    expect(again.body.notice).toBe("Passed");
+    expect(again.body.found).toMatch(/Sees frapp-api, frapp-web, frapp-mobile/);
+    expect(fake.calls).toHaveLength(4);
 
     const health = await owner.page("/health.json");
     expect(linesOf(health.html)).toMatch(new RegExp(`Sentry key Connected in the console: Key …${SENTRY_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
     const audit = (await db.query<{ action: string; detail: unknown }>("select action, detail from console.audit_log where action like 'connection_%'")).rows;
     expect(audit).toEqual([{ action: "connection_set", detail: { provider: "sentry", hint: SENTRY_KEY.slice(-4) } }]);
 
-    // The key, and its secret, are in no page, no audit row, no log line and no other table.
-    const everything = [first.html, paste.html, refused.html, tested.html, again.html, health.html, ...running!.logs];
+    // The key, and its secret, are in no read, no answer, no audit row, no log line and no other table.
+    const everything = [page.html, first.raw, refused.raw, page422.html, kept.raw, tested.raw, again.raw, health.html, ...running!.logs];
     for (const text of everything) {
       expect(text).not.toContain(SENTRY_KEY);
       expect(text).not.toContain(SENTRY_SECRET);
@@ -337,25 +365,31 @@ describe("connecting from Health", () => {
   it("connects PostHog in its region, and disconnects it", async () => {
     const { db, fake, as, changed } = await console_();
     const owner = await as(OWNER);
-    const first = await owner.page("/health/connect?provider=posthog");
-    expect(first.text).toMatch(/Make a key in PostHog/);
-    expect(first.text).toMatch(/organization:read user:read project:read query:read/);
+    const first = await owner.dialog("posthog");
+    expect(first.body.name).toBe("PostHog");
+    expect(first.body.make.scopes.join(" ")).toMatch(/organization:read user:read project:read query:read/);
+    expect(first.body.fields.key.label).toBe("Personal API key");
+    expect(first.body.fields.hosts?.map((host) => host.value)).toEqual(["us.posthog.com", "eu.posthog.com"]);
+    // A form sent without the app is redirected to the test step.
     const kept = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "eu.posthog.com" });
-    expect(kept.status).toBe(303);
+    expect([kept.status, kept.location]).toEqual([303, "/health/connect?provider=posthog&step=3&done=provider_connected"]);
     expect(fake.calls[0]?.url).toBe("https://eu.posthog.com/api/projects/");
+    expect((await owner.dialog("posthog")).body.stored?.host).toBe("eu.posthog.com");
     expect(linesOf((await owner.page("/health.json")).html)).toMatch(/PostHog Connected in the console/);
     // Another host than PostHog's two is never called.
-    const elsewhere = await owner.post("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "evil.example.com" });
-    expect(elsewhere.text).toMatch(/Pick the region/);
+    const elsewhere = await owner.press("/health/connect", { provider: "posthog", key: POSTHOG_KEY, host: "evil.example.com" });
+    expect(elsewhere.body.problem).toMatch(/Pick the region/);
     expect(fake.calls).toHaveLength(1);
 
-    const asked = await owner.page("/health/disconnect?provider=posthog");
-    expect(asked.text).toMatch(/Disconnect PostHog/);
-    expect((await owner.page("/health/disconnect?provider=sentry")).location).toBe("/health");
-    const gone = await owner.post("/health/disconnect", { provider: "posthog" });
-    expect(gone.location).toMatch(/^\/health\?done=provider_disconnected/);
+    const asked = await owner.dialog("posthog");
+    expect(asked.body.disconnect).toMatch(new RegExp(`The key ending …${POSTHOG_KEY.slice(-4)} is removed from the console\\. Nothing in the console reads PostHog yet`));
+    expect((await owner.dialog("sentry")).body.disconnect).toBeNull();
+    const gone = await owner.press("/health/disconnect", { provider: "posthog" });
+    expect([gone.status, gone.body, gone.location]).toEqual([202, { href: "/health", notice: "Key removed" }, "/health"]);
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(2);
+    // Without the app, Disconnect lands on Health with its line.
+    expect((await owner.post("/health/disconnect", { provider: "posthog" })).location).toMatch(/^\/health\?done=provider_disconnected/);
     expect((await db.query<{ action: string }>("select action from console.audit_log where action like 'connection_%' order by id")).rows.map((row) => row.action)).toEqual(["connection_set", "connection_removed"]);
   });
 
@@ -379,38 +413,33 @@ describe("connecting from Health", () => {
     const theirs = await (await as(STRANGER)).page("/health.json");
     expect(theirs.html).not.toContain("provider=vercel");
 
-    const first = await owner.page("/health/connect?provider=vercel&step=1");
-    expect(first.text).toMatch(/Make a key in Vercel/);
-    expect(first.text).toMatch(/Press Create Token Name it Frapp console speed Scope to give it Team: Frapp/);
-    expect(first.text).toMatch(/can't be made read only/);
-    expect(first.html).toContain('href="https://vercel.com/account/settings/tokens" target="_blank"');
-    const paste = await owner.page("/health/connect?provider=vercel&step=2");
-    expect(paste.text).toMatch(/Token/);
-    expect(paste.html).not.toContain('name="host"');
+    const first = await owner.dialog("vercel");
+    expect(first.body.make).toMatchObject({ press: "Create Token", name: "Frapp console speed", scopesLabel: "Scope to give it", scopes: ["Team: Frapp"], href: "https://vercel.com/account/settings/tokens" });
+    expect(first.body.make.then).toMatch(/can't be made read only/);
+    expect(first.body.fields).toMatchObject({ key: { label: "Token" }, extra: null, hosts: null });
 
     const wrong = `${"x".repeat(23)}1`;
-    const refused = await owner.post("/health/connect", { provider: "vercel", key: wrong });
-    expect(refused.status).toBe(400);
-    expect(refused.text).toMatch(/Vercel refused the token \(HTTP 403\)/);
-    expect(refused.html).not.toContain(wrong);
-    const kept = await owner.post("/health/connect", { provider: "vercel", key: VERCEL_KEY });
-    expect(kept.location).toMatch(/^\/health\/connect\?provider=vercel&step=3/);
+    const refused = await owner.press("/health/connect", { provider: "vercel", key: wrong });
+    expect(refused.status).toBe(422);
+    expect(refused.body.problem).toMatch(/Vercel refused the token \(HTTP 403\)/);
+    expect(refused.raw).not.toContain(wrong);
+    const kept = await owner.press("/health/connect", { provider: "vercel", key: VERCEL_KEY });
+    expect(kept.body.href).toBe("/health/connect?provider=vercel&step=3");
     expect(changed()).toBe(1);
-    const tested = await owner.page(kept.location ?? "");
-    expect(tested.text).toMatch(new RegExp(`Test it Vercel Key …${VERCEL_KEY.slice(-4)}, tested just now`));
-    expect(tested.text).toMatch(/Speed data reads web speed with it within a minute/);
+    const tested = await owner.dialog("vercel");
+    expect(tested.body.stored).toMatchObject({ hint: VERCEL_KEY.slice(-4), readable: true, tested: "just now" });
+    expect(tested.body.next).toMatch(/Speed data reads web speed with it within a minute/);
     expect(fake.calls.every((call) => call.url === VERCEL_QUERY && call.redirect === "error")).toBe(true);
     const health = await owner.page("/health.json");
     expect(linesOf(health.html)).toMatch(new RegExp(`Vercel key Connected in the console: Key …${VERCEL_KEY.slice(-4)}, by ${OWNER.login}, tested just now Replace Disconnect`));
 
-    const asked = await owner.page("/health/disconnect?provider=vercel");
-    expect(asked.text).toMatch(/VERCEL_READ_TOKEN from Infisical, if one is stored, and otherwise web speed stops reading/);
-    await owner.post("/health/disconnect", { provider: "vercel" });
+    expect(tested.body.disconnect).toMatch(/VERCEL_READ_TOKEN from Infisical, if one is stored, and otherwise web speed stops reading/);
+    const gone = await owner.press("/health/disconnect", { provider: "vercel" });
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
     expect(changed()).toBe(2);
     // Told which provider changed: only Vercel's starts a speed pass at once (main.ts).
     expect(providersChanged).toEqual(["vercel", "vercel"]);
-    for (const text of [first.html, paste.html, refused.html, tested.html, health.html, asked.html, ...running!.logs]) expect(text).not.toContain(VERCEL_KEY);
+    for (const text of [first.raw, refused.raw, kept.raw, tested.raw, health.html, gone.raw, ...running!.logs]) expect(text).not.toContain(VERCEL_KEY);
   });
 
   it("offers Connect Vercel on Speed's Web view to the owner alone, with reads kept, so no one is served the owner's press", async () => {
@@ -440,31 +469,38 @@ describe("connecting from Health", () => {
     const refused = await other.post("/health/connect", { provider: "sentry", key: SENTRY_KEY });
     expect(refused.status).toBe(403);
     expect(refused.text).toMatch(/Only the owner connects/);
+    const asked = await other.press("/health/disconnect", { provider: "sentry" });
+    expect([asked.status, asked.body]).toEqual([403, { problem: "Only the owner connects Sentry, PostHog and Vercel." }]);
     expect(fake.calls).toHaveLength(0);
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
   });
 
-  it("runs one form once: the same form sent twice makes one call", async () => {
+  it("runs one press once: the same press sent twice makes one call", async () => {
     const { fake, as } = await console_();
     const owner = await as(OWNER);
-    const once = await owner.formOnce("/health/connect?provider=sentry&step=2");
-    expect(once).not.toBe("");
-    const first = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
-    const second = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
-    expect(first.status).toBe(303);
-    expect(second.status).toBe(303);
-    // Sent where the first went, marked as already done.
-    expect(second.location).toBe(`${first.location}&again=1`);
+    const once = "connect-sentry-once-0001";
+    const first = await owner.press("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
+    const second = await owner.press("/health/connect", { provider: "sentry", key: SENTRY_KEY }, once);
+    expect(first.status).toBe(202);
+    expect(second.status).toBeLessThan(400);
     expect(fake.calls).toHaveLength(1);
+    // A form sent twice without the app is sent where the first went, marked as already done.
+    const form = "connect-sentry-once-0002";
+    const a = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, form);
+    const b = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY }, form);
+    expect([a.status, b.status]).toEqual([303, 303]);
+    expect(b.location).toBe(`${a.location}&again=1`);
+    expect(fake.calls).toHaveLength(2);
   });
 
   it("says why nothing can be kept while the console holds no key to seal with", async () => {
     const { db, as } = await console_({ key: null });
     const owner = await as(OWNER);
-    const paste = await owner.page("/health/connect?provider=sentry&step=2");
-    expect(paste.text).toMatch(/can't be kept until the console is connected to GitHub/);
-    const refused = await owner.post("/health/connect", { provider: "sentry", key: SENTRY_KEY });
-    expect(refused.status).toBe(400);
+    const asked = await owner.dialog("sentry");
+    expect([asked.body.canStore, asked.body.noKey]).toEqual([false, "A key can't be kept until the console is connected to GitHub."]);
+    const refused = await owner.press("/health/connect", { provider: "sentry", key: SENTRY_KEY });
+    expect(refused.status).toBe(422);
+    expect(refused.body.problem).toMatch(/can't be kept until the console is connected to GitHub/);
     expect((await db.query("select 1 from console.provider_keys")).rows).toHaveLength(0);
   });
 });

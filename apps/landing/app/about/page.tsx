@@ -1,96 +1,92 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LINK_ACCENT } from "../../components/home/styles";
-import { SitePage } from "../../components/site-page";
-import { MISSION } from "../../lib/mission";
+import { SiteShell } from "../../components/site/site-shell";
 import { routeMetadata } from "../../lib/route-metadata";
+import { ROUTES } from "../../lib/site";
 
 export const metadata: Metadata = routeMetadata({
   title: "About · Frapp",
   description:
-    "What Frapp is, who it's for, who builds it, and why: one place where a chapter talks and gets its work done.",
+    "Frapp is made by people who run a chapter. It started inside our own chapter, and our chapter still gets every change first.",
   path: "/about",
 });
 
-/*
- * About (#3817): what Frapp is, who it's for, who builds it, and the mission
- * statement. The copy was drafted for Paul, Winston and Shawn to edit; the
- * draft and its open questions are on the PR that added this page.
- *
- * The homepage's copy rules hold here (`app/page.tsx`): only what ships is
- * claimed, so the product sentence names chat, events, check-in and points and
- * stops; no figure appears that is not a commitment; no em dashes.
- */
-const sections = [
+const HOW = [
   {
-    heading: "What Frapp is",
-    paragraphs: [
-      "Most chapters already run on a group chat. Frapp starts there, with channels, direct messages, mentions and reactions on your phone and on the web.",
-      "When a chapter needs more, events with check-in and the points ledger land in the same conversation members already read, instead of in another app they have to remember to open. Chat is free for every chapter, with no card.",
-    ],
+    head: "Every change runs through our chapter.",
+    body: "We use every change in our own chapter before it ever goes public.",
   },
   {
-    heading: "Who it's for",
-    paragraphs: [
-      "Fraternity and sorority chapters across Greek life: IFC, NPC, NPHC and multicultural chapters, professional, service and honor chapters, and colonies working toward a charter.",
-      "Every chapter runs a little differently, so Frapp is built for the members and officers who keep a chapter going, not for one way of running it.",
-    ],
-  },
-  {
-    heading: "Who builds it",
-    paragraphs: [
-      "Frapp is built by a small, independent team who know chapter life firsthand. We build the app we wanted in our own chapter, and we read what members and officers tell us.",
-    ],
-  },
-  {
-    heading: "Our mission",
-    paragraphs: [MISSION],
+    head: "Less work, not more features.",
+    body: "We judge a feature by how much it takes off someone's plate, and by how well it fits with everything else in the app.",
   },
 ];
 
+/** The About page, from the canvas's `About` board. */
 export default function AboutPage() {
   return (
-    <SitePage
-      title="About Frapp"
-      lead="Frapp is the chat app for fraternity and sorority chapters, with the officer tools built into the conversation."
-    >
-      <div className="space-y-12">
-        {sections.map((section) => (
-          <section key={section.heading} className="space-y-3">
-            <h2 className="text-title">{section.heading}</h2>
-            {section.paragraphs.map((paragraph) => (
-              <p key={paragraph} className="text-body text-muted-foreground">
-                {paragraph}
-              </p>
-            ))}
-          </section>
-        ))}
+    <SiteShell>
+      <section className="wrap page-head" aria-labelledby="about-title">
+        <div className="eyebrow">About</div>
+        <h1 className="d hl" id="about-title" style={{ maxWidth: "13ch" }}>
+          <span>We run a chapter too.</span>
+        </h1>
+        <p className="page-lead">
+          Frapp started inside our own chapter at Rensselaer Polytechnic Institute in Troy, New York.
+        </p>
+      </section>
 
-        <section className="space-y-3">
-          <h2 className="text-title">Get in touch</h2>
-          <p className="text-body text-muted-foreground">
-            Want to help build Frapp, or have an idea for what it should do
-            next? Write to us.
-          </p>
-          <Link href="mailto:team@frapp.live" className={LINK_ACCENT}>
-            team@frapp.live
-          </Link>
-          {/*
-            Contact on About (#3869). Help with an account lives on /support,
-            which answers the questions a member actually has (sign-in,
-            invites, deleting an account) and is the address both app stores
-            list, so About points there rather than restating it.
-          */}
-          <p className="text-body text-muted-foreground">
-            Need help with your account or the app? Support covers signing
-            in, invites, notifications and deleting an account, and the same
-            address reaches a person.
-          </p>
-          <Link href="/support" className={LINK_ACCENT}>
+      <section className="wrap sec">
+        <div className="pop mission">
+          <span className="g" style={{ width: 760, height: 760, left: -200, top: -380, background: "#4b3b86", opacity: 0.9 }} />
+          <span className="g" style={{ width: 520, height: 520, left: 480, bottom: -360, background: "#8f4e3d", opacity: 0.6 }} />
+          <span className="g" style={{ width: 620, height: 620, right: -220, top: -240, background: "#23636e", opacity: 0.8 }} />
+          <div className="mission-text">
+            <div className="lab">What we are building toward</div>
+            <p className="d">Running a chapter should take less work every year.</p>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap sec" aria-labelledby="how-title">
+        <h2 className="lab" id="how-title">
+          How we build
+        </h2>
+        <div className="bls">
+          {HOW.map((b) => (
+            <div key={b.head} className="bl">
+              <h3>{b.head}</h3>
+              <p>{b.body}</p>
+            </div>
+          ))}
+          <div className="bl">
+            <h3>We write down what changed.</h3>
+            <p>
+              Every release gets a note in plain words.{" "}
+              <Link className="go" href={ROUTES.changelog} style={{ marginLeft: 6 }}>
+                What&apos;s new
+              </Link>
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <section className="wrap sec center" aria-labelledby="feedback-title">
+        <h2 className="d big" id="feedback-title">
+          Your feedback is always welcome.
+        </h2>
+        <p className="page-lead" style={{ margin: "22px auto 0", maxWidth: "44ch" }}>
+          We are here to build for you. Tell us what would make your chapter easier to run.
+        </p>
+        <div className="mid" style={{ marginTop: 30, gap: 22, justifyContent: "center", flexWrap: "wrap" }}>
+          <a className="act" href="mailto:team@frapp.live?subject=Feedback%20on%20Frapp">
+            Send feedback
+          </a>
+          <Link className="go" href={ROUTES.support}>
             Get support
           </Link>
-        </section>
-      </div>
-    </SitePage>
+        </div>
+      </section>
+    </SiteShell>
   );
 }

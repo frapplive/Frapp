@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
 import { isUUID } from 'class-validator';
+import { sha256Hex } from '#domain/utils/token-hash';
 import {
   ConflictException,
   Inject,
@@ -167,10 +167,6 @@ export function resolveDevLogConfig(env: Env): DevLogConfig | null {
   if (!tokenHash || !chapterId || !channelId) return null;
   if (!SHA256_HEX.test(tokenHash)) return null;
   return { tokenHash, chapterId, channelId };
-}
-
-export function hashDevLogToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 /** `<url>` is the one bare-link form both clients' markdown turns into a link. */
@@ -404,7 +400,7 @@ export class DevLogService {
     if (!config) throw new NotFoundException();
     if (
       !presented ||
-      !constantTimeEquals(hashDevLogToken(presented), config.tokenHash)
+      !constantTimeEquals(sha256Hex(presented), config.tokenHash)
     ) {
       throw new UnauthorizedException('dev_log.token.invalid');
     }

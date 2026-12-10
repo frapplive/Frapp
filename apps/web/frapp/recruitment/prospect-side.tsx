@@ -5,7 +5,6 @@ import { Plus, Star, ThumbsUp, X } from "lucide-react";
 import {
   RUSH_NEEDS_FOLLOW_UP,
   rushAppliedTags,
-  rushBidLines,
   rushDayInSentence,
   rushFollowUpFor,
   rushOwnerProblem,
@@ -56,7 +55,7 @@ import { Popover } from "../ui/popover";
 import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
-import { toast } from "../ui/toast";
+import { failed } from "./failed";
 
 /** A member the owner picker offers (`rushMemberOptions`). */
 export type ProspectMember = { user_id: string; display_name: string };
@@ -86,19 +85,16 @@ const STEPS = Array.from(
   (_, index) => RUSH_RATING_MIN + index,
 );
 
-function failed(title: string) {
-  return (error: unknown) => toast({ line: `${title}. ${errorCopy(error)}` });
-}
 
 /**
  * A prospect's side column (R14Prospect, #6457 step 3G4): the rows a
- * recruiter works them by (Stage, Owner, Follow-up, Bid), what the chapter
+ * recruiter works them by (Stage, Owner, Follow-up), what the chapter
  * thinks of them, their tags, and what they gave on the sign-up form. Each
  * row is changed in place and saved at once, as the legacy panel's are; a
  * control shows only to a role that may use it (`rushPipelineAccess`), and
  * only while a paid write is open (`writable`), else the row reads its value.
- * The bid is read here only: Bid out, Record and Rescind come in a later
- * step.
+ * The bid is the pane's: its strip under the header and its main button
+ * (`bid-strip.tsx`, step 3G5).
  */
 export function ProspectSide({
   candidate,
@@ -164,11 +160,6 @@ export function ProspectSide({
             />
           </PropertyRow>
         )}
-        {access.bid || candidate.bid_state !== "none" ? (
-          <PropertyRow label={WORDS.bid}>
-            <BidValue candidate={candidate} today={today} />
-          </PropertyRow>
-        ) : null}
       </dl>
 
       {thinks ? (
@@ -506,24 +497,6 @@ function FollowUpNote({
 
 function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
-}
-
-/** The bid, read only: its state first, in `rushBidLines`' words. */
-function BidValue({
-  candidate,
-  today,
-}: {
-  candidate: RushPipelineCandidate;
-  today: string;
-}) {
-  const lines = rushBidLines(candidate, today);
-  if (!lines) return <Value muted>{WORDS.noneYet}</Value>;
-  return (
-    <>
-      <Value>{lines.title}</Value>
-      {lines.detail ? <Value muted>{lines.detail}</Value> : null}
-    </>
-  );
 }
 
 /**

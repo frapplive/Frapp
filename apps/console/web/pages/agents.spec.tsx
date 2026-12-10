@@ -1,7 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { leave } from "../api.js";
 import type { AgentData, AgentsAtWorkData, InboxCard, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
@@ -10,8 +9,7 @@ const EARLIER = "b".repeat(43);
 const SHELL: ShellData = {
   login: "octo-owner",
   inbox: 1,
-  queue: 0,
-  pulls: 0,
+  work: 0,
   incident: false,
   agents: [
     {
@@ -143,7 +141,7 @@ const CARD: InboxCard = {
       effect: "Starts the build.",
       recommended: true,
       builds: true,
-      leads: "Opens its Queue row",
+      leads: "Lines up its build on Work",
     },
     {
       value: 2,
@@ -266,7 +264,7 @@ describe("the Agents page (#7402)", () => {
     const finished = screen.getByText("Finished today").closest("details");
     expect(finished?.open).toBe(false);
     expect(within(finished as HTMLElement).getByText("1")).toBeTruthy();
-    // The one button goes to the MCP gateway, a server page.
+    // The one button goes to the MCP gateway.
     const header = screen.getByRole("heading", { level: 1, name: "Agents" }).closest("header") as HTMLElement;
     expect(within(header).getByRole("link", { name: "MCP gateway" }).getAttribute("href")).toBe("/settings/gateway");
     // The accounts are Health › Agents', not this page's.
@@ -352,14 +350,15 @@ describe("an agent's page (#7402)", () => {
   });
 
   it("has a menu with its calls in the log and its own Claude link, which says it opens a new tab as its account", async () => {
-    await agentPage();
+    const { router } = await agentPage();
     await screen.findByRole("heading", { level: 1, name: "Agents in React" });
-    const went = vi.spyOn(leave, "to").mockImplementation(() => undefined);
     const opened = vi.spyOn(window, "open").mockImplementation(() => null);
     fireEvent.click(screen.getByRole("button", { name: "More for this agent" }));
+    // The MCP gateway is a React page (#7403): its calls open in the app.
     fireEvent.click(screen.getByRole("menuitem", { name: "Its calls in the log" }));
-    expect(went).toHaveBeenCalledWith(`/settings/gateway?session=${ID}#calls`);
-    fireEvent.click(screen.getByRole("button", { name: "More for this agent" }));
+    await waitFor(() => expect(router.state.location.pathname + router.state.location.search).toBe(`/settings/gateway?session=${ID}`));
+    await act(() => router.navigate(-1));
+    fireEvent.click(await screen.findByRole("button", { name: "More for this agent" }));
     fireEvent.click(
       screen.getByRole("menuitem", {
         name: "Open in Claude, as Frapp Devs Admin (new tab)",

@@ -1,46 +1,32 @@
 import "./globals.css";
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import { SEARCH_ROBOTS_METADATA } from "@repo/validation/search-indexing";
 import { PageviewTracker } from "../components/pageview-tracker";
 
 /*
- * Figtree is the Signet typeface (brand-identity.md §3 — Geist is explicitly
- * rejected). Variable file, 400–700: the locked weights are 400/600/700 and
- * foundations.md §7 allows no others. Same vendored file `apps/web` loads.
+ * Figtree, the same vendored variable file the app loads. The site's display
+ * lines are weight 300 and the mark is 800, so the whole axis is declared;
+ * a narrower range would clamp both silently.
  */
 const figtree = localFont({
   src: "../../../packages/theme/fonts/FigtreeVF.woff2",
   variable: "--font-figtree",
-  weight: "400 700",
+  weight: "300 900",
   display: "swap",
 });
 
-/*
- * The DESCRIPTIONS follow the page body's positioning; the TITLES do not move.
- *
- * Both sentences used to sell the ops-consolidation page that #2367 deleted:
- * one named Discord, OmegaFi and Life360, the other listed six modules side by
- * side. Marketing copy rules reach the meta description
- * (`spec/ui/landing/README.md` § Marketing copy rules), so leaving them would
- * have left the page's only surviving "operating system for Greek Life" claim
- * in the tag search engines and link previews read. They now match the hero
- * lead, which is what the Spec sheet's copy deck asks for.
- *
- * The titles keep "Frapp. Ask your chapter anything." deliberately. D8 holds
- * that tagline off the page BODY until Ask can answer, and scopes itself to the
- * body: `spec/ui/brand-identity.md` §1 still locks it as the brand tagline, and
- * a brand tagline in a title tag is not a product claim about a shipped
- * control. The page body closes on "Everything your chapter needs is already in
- * chat." instead.
- */
-const ogDescription =
-  "Frapp is chat first. Events, check-in and points land in the conversation your chapter already reads.";
+const description =
+  "Frapp is a chat app for your chapter, with channels and direct messages. What gets said there turns into events, tasks and answers.";
 
+/*
+ * The home `<head>` carries the brand tagline (`spec/ui/brand-identity.md`
+ * §1), written out three times so the naming check can pin each one; the
+ * page's own headline is the site's (`TAGLINE` in `lib/site.ts`).
+ */
 export const metadata: Metadata = {
   title: "Frapp. Ask your chapter anything.",
-  description:
-    "Frapp is chat first. Events, check-in and points land in the conversation your members already read. Free for chat and members, with no card.",
+  description,
   metadataBase: new URL("https://frapp.live"),
   // Hidden from search while Frapp is in testing (#4758): one switch,
   // `SEARCH_INDEXING_ENABLED` in @repo/validation/search-indexing.mjs, which
@@ -48,24 +34,22 @@ export const metadata: Metadata = {
   robots: SEARCH_ROBOTS_METADATA,
   openGraph: {
     title: "Frapp. Ask your chapter anything.",
-    description: ogDescription,
+    description,
     type: "website",
     url: "https://frapp.live",
-    images: [
-      {
-        url: "/opengraph-image",
-        width: 1200,
-        height: 630,
-        alt: "Frapp. Ask your chapter anything.",
-      },
-    ],
+    images: [{ url: "/opengraph-image", width: 1200, height: 630, alt: "Frapp. Ask your chapter anything." }],
   },
   twitter: {
     card: "summary_large_image",
     title: "Frapp. Ask your chapter anything.",
-    description: ogDescription,
+    description,
     images: ["/opengraph-image"],
   },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0b0a0d",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({
@@ -75,7 +59,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={figtree.variable}>
-      <body className="font-sans antialiased">
+      <body>
         <PageviewTracker />
         {children}
       </body>

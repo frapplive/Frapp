@@ -22,6 +22,14 @@ describe('assertDashboardReturnUrl', () => {
       'production',
     ],
     ['a look-alike host', 'https://app.frapp.live.example.com/', 'production'],
+    // CORS admits the marketing site for its waitlist form (#7520); it is
+    // not the dashboard, so a checkout never returns there.
+    [
+      'the marketing site',
+      'https://www.frapp.live/?checkout=success',
+      'production',
+    ],
+    ['the staging marketing site', 'https://staging.frapp.live/', 'staging'],
     ['not a URL', 'settings', 'staging'],
   ] as const)('refuses %s', (_label, url, env) => {
     expect(() => assertDashboardReturnUrl(url, 'return_url', env)).toThrow(

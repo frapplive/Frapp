@@ -1,14 +1,21 @@
 import { useDeferredValue, useState } from "react";
+import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
   isResourcesDayOne,
+  movableFiles,
   placeFromParam,
   useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
 } from "@repo/hooks";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
+import { asRoute } from "@/lib/href";
+import { resourceUploadPath } from "../shell/places";
+import { Button } from "../ui/button";
+import type { MenuEntry } from "../ui/menu";
+import { DriveStatusButton } from "./drive-status";
 import { size, space } from "../theme";
 import { Header } from "../ui/header";
 import { Screen } from "../ui/screen";
@@ -48,6 +55,9 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   const query = useDeferredValue(typed);
   const place = data.index ? placeFromParam(data.index, folder) : undefined;
   const menu = useResourceMenu(data, place?.key ?? null);
+  // Select mode in this place, for a Move of several files (3C6, #7298).
+  const [selecting, setSelecting] = useState(false);
+  const mayUpload = data.viewer.uploads || data.viewer.manages;
 
   let body;
   if (view === "backwork") {
@@ -84,7 +94,7 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
       />
     );
   } else if (place === undefined && isResourcesDayOne(data.index)) {
-    body = <ResourcesEmpty viewer={data.viewer} />;
+    body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
     const list = query.trim() ? (
       <ResourcesSearch
@@ -96,7 +106,13 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
         now={now}
       />
     ) : place ? (
-      <ResourcesPlaceList place={place} data={data} menu={menu} />
+      <ResourcesPlaceList
+        place={place}
+        data={data}
+        menu={menu}
+        selecting={selecting}
+        onDoneSelecting={() => setSelecting(false)}
+      />
     ) : (
       <ResourcesTopView index={data.index} data={data} menu={menu} />
     );
@@ -117,13 +133,47 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   }
 
   const title = place ? place.label : SHELL_PLACE_NAMES.resources;
+  // The place's own menu, and Select where more than one file can move; at
+  // the top, New folder for whoever may make one there.
+  let more: MenuEntry[] | undefined;
+  if (place) {
+    more = [...menu.folderEntries(place)];
+    if (movableFiles(place, data).length > 1) {
+      more.push("separator", {
+        label: RESOURCES_WORDS.select,
+        icon: "checkIn",
+        onSelect: () => setSelecting(true),
+      });
+    }
+  } else if (data.viewer.manages && view === "documents") {
+    more = [
+      {
+        label: RESOURCES_WORDS.newFolder,
+        icon: "newFolder",
+        onSelect: () => menu.newFolder(null),
+      },
+    ];
+  }
   return (
     <Screen
       header={
         <Header
           lead="back"
           title={title}
-          more={place ? menu.folderEntries(place) : undefined}
+          more={more}
+          status={<DriveStatusButton enabled={data.viewer.manages} />}
+          action={
+            mayUpload && view === "documents" ? (
+              <Button
+                variant="main"
+                size="base"
+                label={RESOURCES_WORDS.upload}
+                onPress={() =>
+                  router.push(asRoute(resourceUploadPath(place?.folder?.name ?? null)))
+                }
+              />
+            ) : undefined
+          }
           views={
             place ? undefined : (
               <ViewSwitch

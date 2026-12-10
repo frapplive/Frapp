@@ -19121,6 +19121,85 @@
         ]
       }
     },
+    "/v1/waitlist": {
+      "post": {
+        "description": "Answers the same way whether or not the address was already on the list. Only a new address is sent the confirmation mail.",
+        "operationId": "WaitlistController_join_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinWaitlistDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitlistJoinedDto"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Put a chapter's address on the waitlist",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
+    "/v1/waitlist/details": {
+      "post": {
+        "description": "The token the join answered is the credential. 400 `waitlist.details.invalid` for a token no sign-up holds.",
+        "operationId": "WaitlistController_saveDetails_v1",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveWaitlistDetailsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "default": {
+            "description": "Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add the school and organization to a sign-up",
+        "tags": [
+          "Waitlist"
+        ]
+      }
+    },
     "/v1/geofences": {
       "get": {
         "operationId": "StudyGeofenceController_list_v1",
@@ -46532,6 +46611,63 @@
           "chapter_name"
         ]
       },
+      "JoinWaitlistDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The chapter's contact address.",
+            "example": "president@example.com",
+            "maxLength": 254
+          },
+          "siteVersion": {
+            "type": "string",
+            "description": "The version of the site the visitor joined from, the same stamp its page views carry.",
+            "example": "2026-12-a",
+            "maxLength": 40
+          }
+        },
+        "required": [
+          "email",
+          "siteVersion"
+        ]
+      },
+      "WaitlistJoinedDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "Lets this visitor add the school and organization (`POST /v1/waitlist/details`). For an address already on the list it only fills details still empty."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
+      "SaveWaitlistDetailsDto": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string",
+            "description": "The token the join answered."
+          },
+          "school": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty."
+          },
+          "organization": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "The chapter or organization. Left out, it stays as it is; blank or null clears it. A token from joining with an address already on the list only fills it while it is empty."
+          }
+        },
+        "required": [
+          "token"
+        ]
+      },
       "GeofenceCircleDto": {
         "type": "object",
         "properties": {
@@ -54187,7 +54323,8 @@
             "example": "https://docs.google.com/document/d/1AbC.../edit"
           },
           "folder": {
-            "type": "object",
+            "type": "string",
+            "nullable": true,
             "description": "Folder to file it in; left out for the top level"
           },
           "who_can_see": {

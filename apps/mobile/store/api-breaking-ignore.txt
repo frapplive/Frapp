@@ -217,3 +217,9 @@ PATCH /v1/chapters/{id}/config request property 'org_archetype' was restricted t
 # only the hook's own definition in packages/hooks/src/use-documents.ts, which apps/mobile never
 # imports (no match under apps/mobile at any listed SHA).
 GET /v1/documents/previews api path removed without deprecation
+
+# #7306 (2026-12-09): AddGoogleDriveLinkDto.folder was always validated as a string (`@IsString()`);
+# its contract said `object` only because the decorator named no type, so the server's behaviour is
+# unchanged. No shipped build calls POST /v1/google-drive-links: its first caller is the new
+# Resources (cutover 3C6, #7298), and `use-google-drive-links.ts` says the routes had none before.
+POST /v1/google-drive-links the 'folder' request property type/format changed from 'object'/'' to 'string'/''

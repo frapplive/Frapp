@@ -11,15 +11,14 @@
  * message with its next call.
  */
 
-import type { Call } from "../call-log.js";
+import { OUTCOME_SYMBOL, OUTCOME_WORD, type Call } from "../call-log.js";
 import type { Card } from "../cards.js";
 import type { Person } from "../home.js";
 import { rowsOf, TEXT_MOST, workTitle, type AgentRow, type Message, type Note, type NoteKind, type WorkingAgent } from "../agent-talk.js";
 import { SESSION_STATES, START_WORD, type SessionState } from "../facts.js";
 import type { AnyKind } from "../starts.js";
 import { hrefOf, type Linked } from "../work.js";
-import { agentHref, INBOX_PATH, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
-import { OUTCOME_SYMBOL, OUTCOME_WORD } from "./call-pages.js";
+import { agentHref, gatewayHref, workIssueHref, type AgentData, type AgentsAtWorkData, type AgentsGroup, type AgentsRow, type AgentsView, type AgentTalk } from "../../web/routes.js";
 import { inboxCard } from "./inbox-data.js";
 import { markdown } from "./markdown.js";
 import { ago, agoInline, startLead, writtenDate } from "./pages.js";
@@ -53,10 +52,10 @@ const GROUP_EMPTY: Record<Exclude<SessionState, "finished">, string> = {
 };
 
 /** Where an agent's calls are read in the log. */
-export const callsHref = (agent: Pick<WorkingAgent, "id">) => `/settings/gateway?session=${agent.id}#calls`;
+export const callsHref = (agent: Pick<WorkingAgent, "id">) => gatewayHref({}, { session: agent.id });
 
-/** Where a row opens: a plan waiting for a yes opens its card in the Inbox, which is where it is answered; anything else the agent's page. */
-export const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card ? `${INBOX_PATH}#card-${agent.planWaiting.card}` : agentHref(agent.id));
+/** Where a row opens: a plan waiting for a yes opens its row on the Work page, where it is reviewed (#7420); anything else the agent's page. */
+export const rowHref = (agent: WorkingAgent) => (agent.planWaiting?.card && agent.workingOn !== null ? workIssueHref(agent.workingOn) : agentHref(agent.id));
 
 /** One row: its work, its account, the sentence for its state, its stages, for whom, and its last call. */
 export function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">>, now: Date): AgentsRow {

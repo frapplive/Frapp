@@ -5,7 +5,7 @@ import { leave } from "../api.js";
 import type { DeploysData, ErrorsData, ShellData, SpeedData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, queue: 0, pulls: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
 
 const choices = (on: string, all: [string, string][]) => all.map(([label, href]) => ({ label, href, on: label === on }));
 const SOURCES: [string, string][] = [

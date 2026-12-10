@@ -1,14 +1,12 @@
 import { INestApplication } from '@nestjs/common';
+import { sha256Hex } from '#domain/utils/token-hash';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
 import {
   CHAT_CHANNEL_REPOSITORY,
   CHAT_MESSAGE_REPOSITORY,
 } from '#domain/repositories/chat.repository.interface';
-import {
-  DEV_LOG_ENV,
-  hashDevLogToken,
-} from '../../application/services/dev-log.service';
+import { DEV_LOG_ENV } from '../../application/services/dev-log.service';
 import { configureApp } from '../../bootstrap';
 import { SUPABASE_CLIENT } from '../../infrastructure/supabase/supabase.provider';
 import { DevLogModule } from '../../modules/dev-log/dev-log.module';
@@ -55,7 +53,7 @@ describe('POST /v1/integrations/dev-log', () => {
   });
 
   beforeEach(() => {
-    process.env[DEV_LOG_ENV.tokenHash] = hashDevLogToken(TOKEN);
+    process.env[DEV_LOG_ENV.tokenHash] = sha256Hex(TOKEN);
     process.env[DEV_LOG_ENV.chapterId] = CHAPTER_ID;
     process.env[DEV_LOG_ENV.channelId] = CHANNEL_ID;
     channelRepo.findById.mockReset().mockResolvedValue({
@@ -98,7 +96,7 @@ describe('POST /v1/integrations/dev-log', () => {
   it.each([
     ['no Authorization header', null],
     ['a wrong token', 'd'.repeat(64)],
-    ['the stored hash instead of the token', hashDevLogToken(TOKEN)],
+    ['the stored hash instead of the token', sha256Hex(TOKEN)],
   ])('refuses %s with 401 and writes nothing', async (_name, token) => {
     await send(MERGED, token).expect(401);
     expect(channelRepo.findById).not.toHaveBeenCalled();

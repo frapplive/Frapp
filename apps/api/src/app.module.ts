@@ -46,6 +46,7 @@ import { PledgeClassModule } from './modules/pledge-class/pledge-class.module';
 import { ChapterGroupModule } from './modules/chapter-group/chapter-group.module';
 import { PhotoAlbumModule } from './modules/photo-album/photo-album.module';
 import { InterestFormModule } from './modules/interest-form/interest-form.module';
+import { WaitlistModule } from './modules/waitlist/waitlist.module';
 import { ChatTimeoutModule } from './modules/chat-timeout/chat-timeout.module';
 import { RushModule } from './modules/rush/rush.module';
 import { NotificationModule } from './modules/notification/notification.module';
@@ -138,6 +139,8 @@ import { validateEnv } from './config/env.validation';
     ChatTimeoutModule,
     RushModule,
     InterestFormModule,
+    // The marketing site's chapter waitlist (#7520).
+    WaitlistModule,
     NotificationModule,
     StudyModule,
     ChapterDocumentModule,

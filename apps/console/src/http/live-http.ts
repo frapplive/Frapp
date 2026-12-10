@@ -1,6 +1,6 @@
 /**
  * `GET /live?facts=…` or `?areas=…`: the one stream every open page listens
- * to (the call log keeps its own). Nothing is replayed after a drop: a page
+ * to, the MCP gateway's call log too (`calls`, src/http/call-http.ts). Nothing is replayed after a drop: a page
  * that comes back refreshes once, which cannot miss anything.
  *
  * - `?facts=` (the React pages, web/live.ts): `changed` with `{facts}` when a
@@ -29,8 +29,7 @@ interface LiveHost {
 }
 
 /**
- * Answers a signed-in person's request with a stream of a topic (live.ts),
- * for every stream the console serves: its headers, the allowlist read
+ * Answers a signed-in person's request with a stream of a topic (live.ts): its headers, the allowlist read
  * again for every event, as it is for every page, and a 503 when the
  * console holds as many streams as it can.
  */
@@ -39,13 +38,12 @@ export function streamTo<T>(
   request: IncomingMessage,
   response: ServerResponse,
   session: Session,
-  { topic, render, first }: { topic: string; render: (published: T) => readonly LiveEvent[]; first?: () => Promise<readonly LiveEvent[]> },
+  { topic, render }: { topic: string; render: (published: T) => readonly LiveEvent[] },
 ): void {
   const streaming = live.stream<T>(request, response, {
     topic,
     headers: { "Content-Security-Policy": contentSecurityPolicy, "X-Content-Type-Options": "nosniff" },
     render: (published) => (isAllowed(config, session.githubId) ? render(published) : []),
-    ...(first ? { first } : {}),
   });
   if (!streaming) send(response, 503, "", { "Retry-After": "30" }, "text/plain");
 }

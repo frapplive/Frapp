@@ -13,7 +13,7 @@ import { Link } from "../link.js";
 import { queryOf } from "../query.js";
 import {
   epicsRead,
-  QUEUE_READ,
+  WORK_READ,
   roadmapHref,
   roadmapTab,
   SHELL_READ,
@@ -343,8 +343,8 @@ function Tiles({ data, stuckHref }: { data: RoadmapData; stuckHref: string }) {
  * Roadmap (#7181): Active, Idle and Finished epics as tabs, and All issues, the list that was Issues' page (issues-tab.tsx). Active has four tiles across the active epics, then a card
  * for each with its progress as one bar, its finished issues a day, who is on it, and the one thing to do next on it.
  * Idle epics are rows with the same Next and, for the owner, Park. The Stuck tile and each epic's "N stuck" chip open
- * the Stuck list on this page, one row per stuck thing with its one fix. A press that starts something lands on its
- * row of the Queue; any other says what came of it here. Every word comes from the server.
+ * the Stuck list on this page, one row per stuck thing with its one fix. Every press says what came of it here, a
+ * start too ("#7420 added · 3rd up next"), and never moves the reader to another page (#7420). Every word comes from the server.
  */
 export function RoadmapPage() {
   const [search] = useSearchParams();
@@ -384,15 +384,16 @@ export function RoadmapPage() {
       } catch {
         said = { problem: "The console did not answer." };
       }
-      if (said && "href" in said) {
-        // The Queue is read afresh when it opens, so the row the start became is there to mark.
-        client.removeQueries({ queryKey: QUEUE_READ.key });
+      // A start says where it went, here on the Roadmap (#7420): "#7420 added · 3rd up next". Only an answer with nothing to
+      // say in place (a second press, asked to go on) still opens where it points.
+      if (said && "href" in said && !("notice" in said && said.notice)) {
+        client.removeQueries({ queryKey: WORK_READ.key });
         await reread();
         setBusy(null);
         void navigate(said.href);
         return;
       }
-      if (said && "notice" in said) setNotice(said.notice);
+      if (said && "notice" in said) setNotice(said.notice ?? null);
       else setProblem(`${refused} ${said && "problem" in said ? said.problem : `The console answered ${status}.`}`);
       await reread();
       setBusy(null);

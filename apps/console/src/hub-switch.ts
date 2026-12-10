@@ -3,7 +3,7 @@
  * not really using it"; his Claude chats are the hub until there is a better
  * system). While false no answer start is made, and no start of an hour is
  * kept back for one (starts.ts `ANSWER_RESERVE`). The Hub's pages are gone
- * (#7179): `/hub` and every path under it go to the Queue, and nothing in the
+ * (#7179): `/hub` and every path under it go to Work, and nothing in the
  * console can ask for an answer. So setting this to true does not bring the
  * Hub back: it would only hold starts back for answers nobody can ask for.
  * The tables, their rows and the agents' message tools are untouched.

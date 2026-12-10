@@ -213,6 +213,8 @@ export * from "./mentions";
 export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
+// A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
+export * from "./minutes-draft-tasks";
 // The minutes' section editor, shared by the web and the phone (#4412).
 export * from "./minutes-edit";
 // What Edit details on minutes sends to the meeting's event (#5562).
@@ -422,6 +424,7 @@ export {
   type UploadKind,
 } from "./upload-allowlists";
 export * from "./video-embed";
+export * from "./waitlist";
 export * from "./web-addresses";
 export * from "./week-start";
 export * from "./welcome-card";

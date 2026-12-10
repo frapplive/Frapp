@@ -1,8 +1,10 @@
 /**
  * Vercel production (`VERCEL_ENV=production`) inlines `NEXT_PUBLIC_APP_URL`
- * into landing CTAs and the `/join` redirect. A staging origin would 500
- * every request (`assertProductionAppOrigin` at render). Unset still falls
- * back to the production app origin at request time.
+ * into Sign in and the `/join` redirect, and `NEXT_PUBLIC_API_URL` into the
+ * waitlist form. A staging app origin would 500 every request
+ * (`assertProductionAppOrigin` at render); a staging API would quietly send
+ * production sign-ups to staging. So the build refuses a set value that is not
+ * the production origin, and an unset API URL (below).
  *
  * Preview (`DEPLOY_TARGET: preview`) and CI `web-production-build` leave
  * `VERCEL_ENV` unset and skip this. Do not import `@repo/validation` from
@@ -11,34 +13,48 @@
  */
 
 export const PRODUCTION_APP_ORIGIN = "https://app.frapp.live";
+export const PRODUCTION_API_ORIGIN = "https://api.frapp.live";
 
 /**
+ * @param {string} name
+ * @param {string} origin
+ * @param {unknown} value
+ */
+function assertOrigin(name, origin, value) {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error(`${name} must be ${origin} in production (got empty).`);
+  }
+  let url;
+  try {
+    url = new URL(value.trim());
+  } catch {
+    throw new Error(`${name} must be ${origin} in production (got unparseable).`);
+  }
+  url.username = "";
+  url.password = "";
+  if (url.origin !== origin) {
+    throw new Error(
+      `${name} must be ${origin} in production (got ${url.protocol}//${url.host}).`,
+    );
+  }
+}
+
+/**
+ * The app URL may be unset (it falls back to the production app at request
+ * time). The API URL may not: the waitlist form has no fallback that would
+ * reach production, so an unset value would send every sign-up to
+ * `localhost`.
+ *
  * @param {{
  *   vercelEnv?: string | null,
  *   appUrl?: string | null,
+ *   apiUrl?: string | null,
  * }} [input]
  */
 export function assertProductionLandingAppEnv(input = {}) {
   if (input.vercelEnv !== "production") return;
-  if (input.appUrl == null) return;
-  if (typeof input.appUrl !== "string" || input.appUrl.trim() === "") {
-    throw new Error(
-      `NEXT_PUBLIC_APP_URL must be ${PRODUCTION_APP_ORIGIN} in production (got empty).`,
-    );
+  if (input.appUrl != null) {
+    assertOrigin("NEXT_PUBLIC_APP_URL", PRODUCTION_APP_ORIGIN, input.appUrl);
   }
-  let url;
-  try {
-    url = new URL(input.appUrl.trim());
-  } catch {
-    throw new Error(
-      `NEXT_PUBLIC_APP_URL must be ${PRODUCTION_APP_ORIGIN} in production (got unparseable).`,
-    );
-  }
-  url.username = "";
-  url.password = "";
-  if (url.origin !== PRODUCTION_APP_ORIGIN) {
-    throw new Error(
-      `NEXT_PUBLIC_APP_URL must be ${PRODUCTION_APP_ORIGIN} in production (got ${url.protocol}//${url.host}).`,
-    );
-  }
+  assertOrigin("NEXT_PUBLIC_API_URL", PRODUCTION_API_ORIGIN, input.apiUrl);
 }

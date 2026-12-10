@@ -1,0 +1,18 @@
+/* Settings (web/pages/settings.tsx, #7405): two columns of sections, the owner's two forms, and Sign out as the last row. */
+.stg .sec .n{margin-left:6px;font-weight:400;color:var(--mut2)}
+.stc{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.stk{display:flex;flex-direction:column;gap:18px;min-width:0}
+.stkv{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px 12px;margin:0;padding:12px 14px;font-size:13.5px}
+.stkv dt{color:var(--mut2)}
+.stkv dd{margin:0;min-width:0}
+.stf{display:flex;flex-direction:column;gap:14px;padding:12px 14px}
+.stf .fg{display:flex;flex-direction:column;gap:6px;min-width:0}
+.stf .lb{font-size:12px;font-weight:600;color:var(--mut2)}
+.stf .fld{max-width:160px}
+.stf .fld input:disabled{color:var(--mut)}
+.stf .note{padding:0}
+.stb{display:flex;align-items:center}
+.sti{width:18px;height:18px;flex:none;color:var(--mut)}
+.sto{width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.sto:hover{background:var(--held)}
+@media (max-width:820px){.stc{grid-template-columns:minmax(0,1fr)}}

@@ -399,7 +399,7 @@ export const MERGED_DAYS = 7;
 
 export interface PullBoard {
   copied: boolean;
-  /** Every open pull request that is not a draft; `pullGroups` sorts them into the Pull requests page's tabs. */
+  /** Every open pull request that is not a draft; `pullGroups` sorts them into their groups. */
   open: PullRow[];
   drafts: PullRow[];
   /** How many merged in the last `MERGED_DAYS` days (`list_pulls` says it). */
@@ -407,14 +407,14 @@ export interface PullBoard {
   readAt: Date | null;
 }
 
-/** The four groups of open pull requests, in the order the Pull requests page's tabs and `list_pulls` give them. */
+/** The four groups of open pull requests, in the order `list_pulls` gives them. */
 export const PULL_GROUPS = ["ready_to_merge", "merge_queue", "needs_fix", "open"] as const;
 export type PullGroup = (typeof PULL_GROUPS)[number];
 
 /**
  * The one grouping of open pull requests (#7182), by facts.ts `pullNow`: ready to merge, in the merge queue, needs a fix,
- * and open, which only waits. A draft is in Open, after the rest, and says it is a draft. The Pull requests page and
- * `list_pulls` both group here, so they cannot disagree.
+ * and open, which only waits. A draft is in Open, after the rest, and says it is a draft. `list_pulls` groups here; the
+ * Work page reads the same state (facts.ts `pullNow`) for each row, so the two cannot disagree.
  */
 export function pullGroups(board: Pick<PullBoard, "open" | "drafts">): Record<PullGroup, PullRow[]> {
   const groups: Record<PullGroup, PullRow[]> = { ready_to_merge: [], merge_queue: [], needs_fix: [], open: [] };
@@ -542,7 +542,7 @@ async function toPulls(db: Db, records: readonly PullRecord[]): Promise<PullRow[
 }
 
 export function pullBoard(db: Db, now: Date): Promise<PullBoard> {
-  // The sidebar, what waits and the Pull requests page each read it; one page reads it once (timing.ts).
+  // The sidebar, what waits and the Work page each read it; one page reads it once (timing.ts).
   return once("pullBoard", () => readPullBoard(db, now));
 }
 

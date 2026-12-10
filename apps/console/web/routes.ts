@@ -42,10 +42,8 @@ export interface ShellData {
   login: string;
   /** What waits on this person (#7180): open cards they may answer, and the steps only their hands can do. */
   inbox: number;
-  /** Starts waiting for a slot. */
-  queue: number;
-  /** Pull requests ready to merge. */
-  pulls: number;
+  /** What waits on this person on the Work page (#7420): the rows its Needs you section draws for them. */
+  work: number;
   /** True while an incident is open. */
   incident: boolean;
   agents: readonly ShellAgent[];
@@ -57,67 +55,133 @@ export interface FindData {
   results: readonly { number: number; title: string; pull: boolean; word: string; symbol: StatusSymbol; href: string }[];
 }
 
-/** The Queue page's address (#7179). Its read is the same address with `.json`. */
-export const QUEUE_PATH = "/queue";
+/** The Work page's address (#7420): Queue and Pull requests in one. Its read is the same address with `.json`. */
+export const WORK_PATH = "/work";
+/** Where a row of the line, or the start it became, is on the Work page: what a start, a yes or a fix lands on. */
+export const workRowHref = (row: number): string => `${WORK_PATH}#row-${row}`;
+/** An issue's row on the Work page: where its plan is reviewed (#7420). */
+export const workIssueHref = (issue: number): string => `${WORK_PATH}#issue-${issue}`;
 
-/** `GET /queue.json`: the starts that hold a slot, and the line under them. Every word a tile or a row says comes from the server. */
-export interface QueueData {
-  /** How many agents run at once: the Settings page's "At a time". One tile per slot, and a tile more for each fix running past it (#7417). */
-  atATime: number;
-  /** True for the owner, who alone reorders the line. */
-  owner: boolean;
-  running: readonly {
-    start: number;
-    /** The row of the line it was started from: what `?row=` names. */
-    row: number | null;
-    kind: string;
-    issue: number | null;
-    title: string | null;
-    issueHref: string | null;
-    account: string;
-    words: string;
-    symbol: StatusSymbol;
-    /** One line saying why it is stuck or paused; null for a tile doing what it should (#7353). */
-    reason: string | null;
-    /** What this reader may press on it: Release on a stuck tile, for its asker or the owner. Never on one that is working. */
-    actions: readonly "release"[];
-    /** When its session last called the console, as ISO 8601; null while none has. */
-    lastSeenAt: string | null;
-    /** Its agent's page, once a session is tied to it; null until then. */
-    agentHref: string | null;
-    /** False while it is paused at its account's usage limit: it keeps its tile but frees its slot (#7467). */
-    holdsSlot: boolean;
-  }[];
-  line: readonly {
-    id: number;
-    kind: string;
-    issue: number | null;
-    title: string | null;
-    /** The account named, or the words for none named. */
-    account: string;
-    by: string;
-    words: string;
-    symbol: StatusSymbol;
-    mayMove: boolean;
-    mayRemove: boolean;
-    /** The owner's "Start now", in the row's ⋮ menu: on a row that waits, never on a hold or a yes still owed (#7353). */
-    mayStartNow: boolean;
-    /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
-    confirm: string | null;
-    /** "Build it" on a build waiting for its plan's yes, for whoever may answer that plan's card (#7353). */
-    mayBuild: boolean;
-    /** Its issue's page, or its card in the Inbox while it waits for a yes. */
-    href: string | null;
-  }[];
+/** The Work page's sections, in order. Done today is folded. */
+export const WORK_SECTIONS = ["needs_you", "running", "up_next", "done"] as const;
+export type WorkSection = (typeof WORK_SECTIONS)[number];
+
+/**
+ * A row's left symbol (#7420): a plan document until a pull request exists, then the pull request's own GitHub-style icon
+ * (open green, draft grey, conflict or failing red, in the merge queue amber, merged purple), and a clock while an agent works.
+ */
+export type WorkSymbol = "plan" | "pr_open" | "pr_draft" | "pr_bad" | "pr_queue" | "pr_merged" | "agent";
+
+/** One stop of a row's track: done, the one it is on now (a ring), waiting on the reader (solid), broken, or still ahead. */
+export type StopState = "done" | "now" | "yours" | "broken" | "ahead";
+export const TRACK_STOPS = ["Plan", "Yes", "Build", "PR", "Checks", "Merged"] as const;
+export type TrackStop = (typeof TRACK_STOPS)[number];
+export interface WorkStop {
+  name: TrackStop;
+  state: StopState;
 }
 
-/** The Queue's read. The line announces "agents" and "plans" (src/queue.ts); a slot frees when a pull request or an issue changes. */
-export const QUEUE_READ: Read = { key: ["queue"], url: `${QUEUE_PATH}.json`, facts: ["agents", "plans", "pulls", "issues"] };
+/** What a row's ⋮ menu holds for this reader, and whether its grip reorders it. */
+export interface WorkMenu {
+  move: boolean;
+  startNow: boolean;
+  /** What "Start now" asks first when the row waits on an issue that has not closed; null when it starts at once. */
+  confirm: string | null;
+  remove: boolean;
+  /** Release on a stuck start, for its asker or the owner. */
+  release: boolean;
+}
+
+/**
+ * The one button a row has, only when it needs the reader: Review opens the plan's card inside the row, Build answers a
+ * plan's card with its building option (`/queue/:row/build`), Fix starts a fix at once, and Merge opens the pull request on
+ * GitHub in a new tab.
+ */
+export type WorkButton =
+  | { kind: "review"; card: InboxCard }
+  | { kind: "build"; row: number }
+  | { kind: "fix"; pull: number; press: FixPress }
+  | { kind: "merge"; href: string }
+  | null;
+
+/** Something else a row waits on, drawn as a small chip: its number, its title on hover, and where it opens. */
+export interface WorkChip {
+  number: number;
+  title: string;
+  href: string;
+}
+
+/** One piece of work: an issue with its plan, its start and its pull request together, or a pull request or a start alone. */
+export interface WorkRow {
+  key: string;
+  /** The issue, or the pull request for a row that is one alone; null for a start that names none. */
+  number: number | null;
+  title: string;
+  /** Its page in the console. */
+  href: string | null;
+  symbol: WorkSymbol;
+  /** The symbol's word: the row's state in a few words. */
+  word: string;
+  /** One quiet line: its kind, account, what it waits on, who asked. */
+  detail: string;
+  track: readonly WorkStop[];
+  /** The track in words, for a screen reader: "Plan done, Yes done, Build now, PR ahead, …". */
+  trackWords: string;
+  button: WorkButton;
+  /** What came of a press on it (#7182), said in its button's place while it is open, beside the button once it ended. */
+  chip: PressChip | null;
+  /** Its place in line, numbered on Up next; null elsewhere. */
+  place: number | null;
+  /** The row of the line it is, or was started from: what `#row-N` and a reorder name. */
+  row: number | null;
+  /** The start that holds a slot for it, which Release frees. */
+  start: number | null;
+  pull: { number: number; href: string; githubHref: string } | null;
+  /** The page of the agent at work on it, once a session is tied to its start; null until then. */
+  agentHref: string | null;
+  menu: WorkMenu;
+  /** The row it hangs under: the one it waits on, when that one is in the same section. Null when it hangs under none. */
+  parent: string | null;
+  /** The rest it waits on, as chips. */
+  chips: readonly WorkChip[];
+}
+
+export interface WorkSectionData {
+  key: WorkSection;
+  title: string;
+  /** What the section says when it holds no row. */
+  empty: string;
+  /** Done today starts folded. */
+  folded: boolean;
+  rows: readonly WorkRow[];
+}
+
+/** The graph view: the open work and what it waits on, left to right. An edge is solid once its source merged, dashed while open. */
+export interface WorkGraph {
+  nodes: readonly { key: string; number: number | null; title: string; symbol: WorkSymbol; word: string }[];
+  edges: readonly { from: string; to: string; solid: boolean }[];
+}
+
+/** `GET /work.json`: every row with every word it shows (#7420). */
+export interface WorkData {
+  /** How many agents run at once (Settings' "At a time"): one slot dot each. */
+  atATime: number;
+  /** How many starts hold a slot now: the filled dots. */
+  running: number;
+  owner: boolean;
+  sections: readonly WorkSectionData[];
+  graph: WorkGraph;
+  /** "Copied from GitHub 3m ago", or that it never was. */
+  synced: string;
+}
+
+/** The Work read: a start, a plan, a card, a pull request or an issue each change a row. */
+export const WORK_READ: Read = { key: ["work"], url: `${WORK_PATH}.json`, facts: ["agents", "plans", "pulls", "issues", "cards"] };
 
 /** Health's address (#7183). Its tabs are addresses under it, each a React page (#7184). */
 export const HEALTH_PATH = "/health";
 
-/** Health's tabs, in order, with where each lives. One list, so the server's frame for the key dialogs (src/http/health-pages.ts) and the React pages draw the same row. */
+/** Health's tabs, in order, with where each lives. */
 export const UPTIME_PATH = `${HEALTH_PATH}/uptime`;
 export const SPEED_PATH = `${HEALTH_PATH}/speed`;
 export const ERRORS_PATH = `${HEALTH_PATH}/errors`;
@@ -222,13 +286,14 @@ export interface AgentsData {
     person: string;
     state: "ready" | "out_of_usage" | "not_picking_up" | "needs_setup";
     symbol: StatusSymbol;
-    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken". */
+    /** The row's one line (#7467 step 3): "Ready", "Full until …", "Sign-in ended · read 3 h ago", "Usage not connected", "Starts not taken", and its 5-hour room
+     * (pacing.ts): "Room for 2 more builds", "Room for plans and fixes", "Room: its window resets in 12 min", "No room for another · next room about 3:48 PM". */
     word: string;
     /** The name's hover: where the state came from, when the meter was read, the model its agents run on. */
     about: string;
     reason: string | null;
-    /** Its starts this hour, "4 this hour". */
-    hour: string;
+    /** The agents running in it, paused ones too: "5 agents". */
+    running: string;
     /** The model its newest agent said it runs on ("Opus 5.5"), null when none has (#7129). */
     model: string | null;
     /** Its own usage meter (#7467): the 5-hour window and the week, each with its percent, reset and where new starts stop. */
@@ -243,6 +308,10 @@ export interface AgentsData {
         /** False for a 5-hour window that is not running (no use since its last reset). */
         running: boolean;
         stop: number;
+        /** What its running agents still need of it before it resets, in percent (pacing.ts); 0 for the week or when not paced. */
+        needed: number;
+        /** The room left for more under the stop line, in percent, drawn only on a paced 5-hour window; else 0. */
+        room: number;
       }[];
     };
     /** The row's one action, in a column of its own, only when something needs a press, and only for its own person. */
@@ -257,7 +326,7 @@ export interface AgentsData {
       history: boolean;
       /** Starting agents' address, for its own person; null for anyone else. */
       starting: string | null;
-      /** "2 starts waiting in Queue" and the Queue's address; null when none. */
+      /** "2 starts waiting in line" and the Work page's address; null when none. */
       waiting: { words: string; href: string } | null;
     };
   }[];
@@ -466,10 +535,9 @@ export interface InboxHand {
   grant: number | null;
 }
 
-/** `GET /inbox.json`: only what waits on the reader (#7180). Every word comes from the server. */
+/** `GET /inbox.json`: only what waits on the reader and has no row on the Work page (#7180, #7420). Every word comes from the server. */
 export interface InboxData {
-  words: { plans: string; decisions: string; hands: string; answered: string };
-  plans: readonly InboxCard[];
+  words: { decisions: string; hands: string; answered: string };
   decisions: readonly InboxCard[];
   hands: readonly InboxHand[];
   /** How many cards have been answered: the foot's quiet link shows only above zero. */
@@ -484,7 +552,7 @@ export interface AnsweredData {
 }
 
 /** What an answer or a Granted press tells the Inbox: where to go, what came of it, or why nothing was done. */
-export type InboxAnswer = { href: string } | { notice: string } | { problem: string };
+export type InboxAnswer = { href: string; notice?: string } | { notice: string } | { problem: string };
 
 /** The Inbox's read: cards, gaps, agents and issues each change what it shows; a pull request changes what an agent waits on. */
 export const INBOX_READ: Read = { key: ["inbox"], url: `${INBOX_PATH}.json`, facts: ["cards", "gaps", "plans", "agents", "issues", "pulls"] };
@@ -558,20 +626,11 @@ export function metricsRead(search: URLSearchParams): Read {
   return { key: ["metrics", String(days), account], url: `${METRICS_PATH}.json?${query}`, facts: ["journeys", "agents"] };
 }
 
-/** The Pull requests page's address (#7182). Its read is the same address with `.json`; its tabs are `?tab=`. */
-export const PULLS_PATH = "/pulls";
-
-/** Its tabs, in order, as `?tab=` names them. Ready to merge is the default and is left out of the address. */
-export const PULL_TABS = ["ready", "merge_queue", "needs_fix", "open"] as const;
-export type PullTab = (typeof PULL_TABS)[number];
-export const pullTab = (asked: string | null): PullTab => PULL_TABS.find((tab) => tab === asked) ?? "ready";
-export const pullsHref = (tab: PullTab): string => (tab === "ready" ? PULLS_PATH : `${PULLS_PATH}?tab=${tab}`);
-
 /** What came of a press, as part 1 of #7182 says it (src/facts.ts `PressNow`): the chip that takes the button's place. */
 export interface PressChip {
   words: string;
   symbol: StatusSymbol;
-  /** Its Queue row or its agent's page. */
+  /** Its row on the Work page, or its agent's page. */
   href: string | null;
   /** True while its row or start is still open: the button stays hidden. */
   open: boolean;
@@ -584,50 +643,10 @@ export interface FixPress {
 }
 
 /**
- * What a Needs a fix row ends with: the button, the chip a press left (with the button back beside it once the fix has
- * ended, `again`), or nothing. Work someone else is doing is said in the row's Review column instead.
- */
-export type PullFix = { kind: "button"; press: FixPress } | { kind: "press"; chip: PressChip; again: FixPress | null } | null;
-
-/** One open pull request's row. Every word is the server's. */
-export interface PullsRow {
-  number: number;
-  title: string;
-  /** Its page in the console (still a server page). */
-  href: string;
-  /** The pull request on github.com. */
-  githubHref: string;
-  symbol: StatusSymbol;
-  word: string;
-  /** Why it is not ready (or what is being done about it), for the line under the title on a phone; null when nothing is said. */
-  why: string | null;
-  checks: { words: string; tone: "" | "bad" | "fa" };
-  review: { words: string; tone: "" | "bad" | "fa" };
-  changes: { added: string; removed: string } | null;
-  askedBy: string;
-  changed: string;
-  fix: PullFix;
-}
-
-/** `GET /pulls.json`: every open pull request, in the four tabs (src/work.ts `pullGroups`). */
-export interface PullsData {
-  /** False until GitHub has been copied: the page says so and links to Health. */
-  copied: boolean;
-  /** "Copied from GitHub 3m ago", or that it never was. */
-  synced: string;
-  /** The repository's pull requests on github.com. */
-  githubHref: string;
-  tabs: readonly { tab: PullTab; label: string; count: number; empty: string; rows: readonly PullsRow[] }[];
-}
-
-/**
- * What a Fix press tells a React page: the chip in the button's place (Pull requests), its Queue row (the Roadmap's Stuck
- * list lands there, as a start does), or why nothing was started.
+ * What a Fix press tells a React page: the chip in the button's place, its row on the Work page, or why nothing was
+ * started.
  */
 export type FixAnswer = { press: PressChip | null; already: boolean; href: string } | { problem: string };
-
-/** The Pull requests read: a pull request changes a row; an agent or a queue row moves a press's chip. */
-export const PULLS_READ: Read = { key: ["pulls"], url: `${PULLS_PATH}.json`, facts: ["pulls", "agents", "plans"] };
 
 /** The Roadmap's address (#7181). Its read is `/roadmap.json`. */
 export const ROADMAP_PATH = "/roadmap";
@@ -715,9 +734,9 @@ export function epicsRead(search: URLSearchParams): Read {
 export type RoadmapNext =
   /** A plan to start: `why` says where in the epic's order it was found (#7181). */
   | { kind: "start"; issue: number; title: string; why: string; href: string }
-  /** Pull requests ready to merge: the words, and Pull requests' address. */
+  /** Pull requests ready to merge: the words, and the Work page's address. */
   | { kind: "ready"; words: string; pull: number | null; href: string; button: string }
-  /** A plan waits for an answer in the Inbox. */
+  /** A plan waits for a yes: its row on the Work page, where Review opens its card. */
   | { kind: "review"; issue: number; href: string; cardHref: string }
   /** A pull request needs a fix before it can merge. */
   | { kind: "fix"; why: string; href: string }
@@ -879,7 +898,7 @@ export interface IssuesData {
 }
 
 /** What a press on the Roadmap tells it: where to go, what came of it, or why nothing was done. */
-export type RoadmapAnswer = { href: string } | { notice: string } | { problem: string } | { again: true; href: string };
+export type RoadmapAnswer = { href: string; notice?: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
 const FIND_KINDS = ["all", "issues", "pulls"] as const;
 export type FindKind = (typeof FIND_KINDS)[number];
@@ -1036,8 +1055,335 @@ export interface LessonData {
 /** What a lesson's write answers: where to go, what came of it, or why nothing was done. */
 export type LessonAnswer = { href: string; notice: string } | { notice: string } | { problem: string } | { again: true; href: string };
 
+/** The MCP gateway's address (#7403): its address, who is connected, the tools, and the log of every call. */
+export const GATEWAY_PATH = "/settings/gateway";
+/** One call's own page. Its read is `/settings/gateway/calls/<id>.json`. */
+export const callPageHref = (id: number): string => `${GATEWAY_PATH}/calls/${id}`;
+/** Where the log is on the gateway: Back from a call opened from outside lands here. */
+export const CALLS_HREF = `${GATEWAY_PATH}#calls`;
+
+/** What the log can be narrowed by, as the address names it; `before` is the page of older calls. The server checks each (src/http/gateway-data.ts). */
+export const CALL_FILTER_KEYS = ["person", "connection", "session", "issue", "tool", "outcome", "all", "before"] as const;
+export type CallFilterKey = (typeof CALL_FILTER_KEYS)[number];
+export type CallQuery = Partial<Record<CallFilterKey, string>>;
+
+/** The log's filter as the address has it, in one order, so two addresses that mean the same share one read. */
+export function callQuery(search: URLSearchParams): CallQuery {
+  const query: CallQuery = {};
+  for (const key of CALL_FILTER_KEYS) {
+    const value = (search.get(key) ?? "").trim();
+    if (value) query[key] = value.slice(0, 80);
+  }
+  return query;
+}
+
+/** The gateway with the filter, one part of it changed or dropped. A new filter starts at the newest calls. */
+export function gatewayHref(query: CallQuery, change: Partial<Record<CallFilterKey, string | null>> = {}, hash = true): string {
+  const merged: Partial<Record<CallFilterKey, string | null>> = { ...query, ...("before" in change ? {} : { before: null }), ...change };
+  const search = new URLSearchParams();
+  for (const key of CALL_FILTER_KEYS) {
+    const value = merged[key];
+    if (value) search.set(key, value);
+  }
+  const text = search.toString();
+  return `${GATEWAY_PATH}${text ? `?${text}` : ""}${hash ? "#calls" : ""}`;
+}
+
+/** The gateway's read. A call recorded announces "calls" (src/http/call-http.ts), at most once a second. */
+export function gatewayRead(search: URLSearchParams): Read {
+  // The page's own cursor is kept: a new filter starts at the newest calls, but this read is the page it is on.
+  const query = callQuery(search);
+  const text = gatewayHref(query, { before: query.before ?? null }, false).slice(GATEWAY_PATH.length);
+  return { key: ["gateway", text], url: `${GATEWAY_PATH}.json${text}`, facts: ["calls"] };
+}
+
+/** The call a page's path names, or null. */
+export function callIn(path: string): number | null {
+  const found = /^\/settings\/gateway\/calls\/(\d{1,15})$/.exec(path);
+  return found ? Number(found[1]) : null;
+}
+
+/** One call's read: a call is written once, but its session's next calls join it as neighbours. */
+export function callRead(path: string): Read {
+  const id = callIn(path) ?? 0;
+  return { key: ["gateway", "call", String(id)], url: `${callPageHref(id)}.json`, facts: ["calls"] };
+}
+
+/** One call as a line: in the log, and as a neighbour on a call's page. */
+export interface CallLine {
+  id: number;
+  href: string;
+  /** "2:14:07 PM" today, "December 3, 2:14:07 PM" before. */
+  when: string;
+  /** The tool it called, or the method of a request that called none (drawn quieter). */
+  what: string;
+  tool: boolean;
+  symbol: StatusSymbol;
+  /** "Done", "Refused: no such tool". */
+  word: string;
+  ok: boolean;
+  ms: string;
+}
+
+/** One row of the log. */
+export interface CallRow extends CallLine {
+  /** The connection that made it, and who it acts for; null when it was not signed in. */
+  who: { label: string; title: string } | null;
+  /** The issue it was about, or the one it was working on (`working`), or none. */
+  about: { number: number; working: boolean } | null;
+}
+
+/** A filter chip: its words, and the address with it added or taken off. */
+export interface CallChoice {
+  label: string;
+  href: string;
+  on: boolean;
+}
+
+/** `GET /settings/gateway.json`: the gateway. Every word is the server's. */
+export interface GatewayData {
+  /** The address a Claude account is given. */
+  address: string;
+  tiles: readonly { label: string; value: string }[];
+  tools: readonly { name: string; title: string; kind: string; today: string; href: string }[];
+  connections: readonly {
+    id: number;
+    label: string;
+    /** Who it acts for, its client, and when it was last used. */
+    detail: string;
+    callsHref: string;
+    /** End this connection: offered only to the person it acts for. */
+    mayEnd: boolean;
+  }[];
+  calls: {
+    /** "Calls", or "Requests" while handshakes are shown too. */
+    title: string;
+    total: string;
+    /** "The newest 50 of 1,203" when there are more than are shown. */
+    tail: string | null;
+    rows: readonly CallRow[];
+    empty: string;
+    /** The next page back, or null at the oldest. */
+    olderHref: string | null;
+    /** Back to the newest calls, shown on an older page; null on the newest. */
+    newestHref: string | null;
+  };
+  /** The filter panel's groups. */
+  filters: readonly { title: string; choices: readonly CallChoice[]; mono: boolean }[];
+  /** The filters in force, each a chip that takes itself off. */
+  chips: readonly { label: string; href: string }[];
+  /** The log with no filter; null while none is in force. */
+  clearHref: string | null;
+  /** The issue filter's number as typed, for its box. */
+  issue: string;
+  note: string;
+}
+
+/** `GET /settings/gateway/calls/<id>.json`: everything recorded about one call. Payloads have no token, code or cookie (src/call-log.ts `withoutSecrets`). */
+export interface CallData extends CallLine {
+  /** The tool's name, or the method's. */
+  title: string;
+  /** Its number in the log, as words: "1,204". */
+  number: string;
+  /** "December 3, 2026, 2:14:07 PM Eastern". */
+  at: string;
+  connection: { label: string; login: string; callsHref: string | null } | null;
+  session: { client: string; protocol: string | null; began: string | null; callsHref: string } | null;
+  request: { method: string; tool: { name: string; href: string } | null; rpcId: string | null };
+  about: { number: number; href: string } | null;
+  workingOn: { number: number; href: string } | null;
+  status: string | null;
+  error: string | null;
+  /** Where its time went: "the tool 12 ms". */
+  parts: readonly string[];
+  sizes: readonly string[];
+  source: string | null;
+  userAgent: string | null;
+  payloads: readonly { title: string; size: string | null; cut: string | null; text: string }[];
+  /** Said in place of the payloads once a tool call's are past their keep. */
+  gone: string | null;
+  /** The calls around it in its session, oldest first. */
+  before: readonly CallLine[];
+  after: readonly CallLine[];
+}
+
+/** What ending a connection tells the page. */
+export type GatewayAnswer = { notice: string } | { problem: string };
+
+/** Settings' address (#7405). Its read is `/settings.json`. */
+export const SETTINGS_PATH = "/settings";
+/** Where the owner saves the stuck rule's two times, and how many agents run at once. */
+export const STALL_SETTINGS_PATH = "/settings/stalls";
+export const QUEUE_SETTINGS_PATH = "/settings/queue";
+/** Settings › Pacing (#7467): keep room for running agents to finish, and the meter's stop lines. */
+export const PACING_SETTINGS_PATH = "/settings/pacing";
+
+/** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
+export interface SettingsField {
+  name: string;
+  label: string;
+  value: number;
+  least: number;
+  most: number;
+  note: string;
+  /** A switch rather than a number: each value the form may send, with its word ("On", "Off"). */
+  choices?: readonly { value: number; label: string }[];
+}
+
+/** `GET /settings.json`: the session, who can sign in, the agents' two pages, the stuck rule and the start queue. Every word is the server's. */
+export interface SettingsData {
+  session: { login: string; ends: string };
+  /** Who can sign in: their GitHub logins. */
+  people: readonly string[];
+  /** The MCP gateway and Starting agents, each with how many accounts it has. */
+  agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
+  /** The stuck rule's two times, how many agents run at once, and pacing (#7467). Only the owner saves them. */
+  forms: readonly { id: "stalls" | "queue" | "pacing"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  owner: boolean;
+}
+
+/** Settings' read. A connection made or ended, an account set up, and a save are each a person's write, which names every list. */
+export const SETTINGS_READ: Read = { key: ["settings"], url: `${SETTINGS_PATH}.json`, facts: ["agents"] };
+
+/** What a save tells the page. */
+export type SettingsAnswer = { notice: string } | { problem: string };
+
+/** Starting agents (#7405): which Claude accounts an agent can be started in, what was started, and the task's prompt. Its read is `/settings/accounts.json`. */
+export const ACCOUNTS_PATH = "/settings/accounts";
+/** The dialogs over it that replace and remove one account's stored start address. */
+export const ACCOUNTS_REPLACE_PATH = `${ACCOUNTS_PATH}/replace`;
+export const ACCOUNTS_REMOVE_PATH = `${ACCOUNTS_PATH}/remove`;
+/** Where its forms post: a start address stored, a test agent started, an account marked at its limit and that mark cleared. */
+export const ACCOUNTS_ADDRESS_PATH = `${ACCOUNTS_PATH}/address`;
+export const ACCOUNTS_TEST_PATH = `${ACCOUNTS_PATH}/test`;
+export const LIMIT_PATH = `${ACCOUNTS_PATH}/limit`;
+export const LIMIT_CLEAR_PATH = `${LIMIT_PATH}/clear`;
+
+/** The setup's steps, in order (Paul, 12-04, #6857: one step a screen). The step is in the address, so Back steps back. */
+export const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const;
+export type SetupStep = 1 | 2 | 3 | 4;
+export const setupStepOf = (asked: string | null): SetupStep | null => (asked === "1" || asked === "2" || asked === "3" || asked === "4" ? (Number(asked) as SetupStep) : null);
+const labelled = (path: string, key: string, label: string, more: Record<string, string> = {}) => `${path}?${new URLSearchParams({ [key]: label, ...more }).toString()}`;
+/** One account's setup, over Starting agents. With no step it opens where the account is: at the test once it has an address. */
+export const setupHref = (label: string, step?: SetupStep): string => labelled(ACCOUNTS_PATH, "setup", label, step ? { step: String(step) } : {});
+export const replaceHref = (label: string): string => labelled(ACCOUNTS_REPLACE_PATH, "label", label);
+export const removeHref = (label: string): string => labelled(ACCOUNTS_REMOVE_PATH, "label", label);
+/** The id of an account's row on Starting agents, so a warning elsewhere (an issue's start warnings) links to it. */
+export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
+
+/** One start, as a row: what it was for, where, who asked, and how far it got. */
+export interface StartLine {
+  id: number;
+  symbol: StatusSymbol;
+  word: string;
+  /** Its issue's title, or its kind ("Test") when it was for none. */
+  title: string;
+  issue: { number: number; href: string } | null;
+  /** "Start 12 · Plan · Frapp Devs Admin · by octo-owner · 2 minutes ago". */
+  detail: string;
+  /** Its session on Claude, which opens only for the account's own person: offered only to them. */
+  sessionHref: string | null;
+}
+
+/** What a reader may press on an account's row: only on their own account. */
+export type AccountPress = "set_up" | "replace" | "test" | "remove" | "mark_limit" | "clear_limit";
+
+/** One Claude account on Starting agents. Every word is the server's (src/http/accounts-data.ts). */
+export interface AccountRow {
+  /** Its row's id, so a warning elsewhere links to it. */
+  anchor: string;
+  label: string;
+  person: string;
+  /** Its one state, by the rule Health › Agents draws with (src/facts.ts `accountState`). */
+  symbol: StatusSymbol;
+  word: string;
+  /** The lines under its name: its starts this hour, what it needs, its prompt, what it can reach, its usage. A gap links to its Inbox row only for the person it waits on. */
+  lines: readonly { text: string; warn: boolean; href: string | null }[];
+  /** The seven days' tool calls, oldest first, for its small bars; null where usage was not read. */
+  days: readonly { day: string; calls: number; said: string }[] | null;
+  daysWords: string;
+  own: boolean;
+  ready: boolean;
+  /** Its saved prompt is older than the console's: the row offers the prompt to copy. */
+  stale: boolean;
+  /** "The one stored 3 days ago is overwritten.", said on Replace; null with none stored. */
+  overwrites: string | null;
+  presses: readonly AccountPress[];
+  /** This reader's newest test start in it, for the setup's last step: on their own accounts only. */
+  lastTest: StartLine | null;
+}
+
+/** `GET /settings/accounts.json`. */
+export interface AccountsData {
+  accounts: readonly AccountRow[];
+  started: readonly StartLine[];
+  /** False while the console holds no key to seal a token with: Save is off, and `noKey` says why. */
+  canStore: boolean;
+  noKey: string;
+  /** The scheduled task's prompt, and its version. */
+  prompt: { text: string; version: string };
+  /** Where the setup's first two steps happen, on Claude. */
+  tasks: { href: string; label: string; repository: string };
+  /** How long a person can mark their account at its limit for, and the one picked first. */
+  limitHours: readonly { value: number; words: string }[];
+  limitDefault: number;
+}
+
+/** Starting agents' read. A start, a plan, an address stored and a gap each name one of these. */
+export const ACCOUNTS_READ: Read = { key: ["accounts"], url: `${ACCOUNTS_PATH}.json`, facts: ["agents", "plans", "gaps"] };
+
+/** What a write on Starting agents tells the page: where to go next with its line, the line alone, or why it was not done. */
+export type AccountsAnswer = { href: string; notice: string; bad?: boolean } | { notice: string; bad?: boolean } | { problem: string };
+
+/** Connecting Sentry, PostHog and Vercel from Health (#7072, #7401): the dialog over Overview, its Test again, and Disconnect. */
+export const CONNECT_PATH = `${HEALTH_PATH}/connect`;
+export const CONNECT_TEST_PATH = `${CONNECT_PATH}/test`;
+export const DISCONNECT_PATH = `${HEALTH_PATH}/disconnect`;
+export const PROVIDERS = ["sentry", "posthog", "vercel"] as const;
+export type ProviderName = (typeof PROVIDERS)[number];
+export const CONNECT_STEPS = ["Make a key", "Paste it", "Test"] as const;
+export type ConnectStep = 1 | 2 | 3;
+export const connectStepOf = (asked: string | null): ConnectStep | null => (asked === "1" || asked === "2" || asked === "3" ? (Number(asked) as ConnectStep) : null);
+export const connectHref = (provider: ProviderName, step?: ConnectStep): string => `${CONNECT_PATH}?${new URLSearchParams({ provider, ...(step ? { step: String(step) } : {}) }).toString()}`;
+export const disconnectHref = (provider: ProviderName): string => `${DISCONNECT_PATH}?${new URLSearchParams({ provider }).toString()}`;
+
+/** `GET /health/connect.json?provider=`: what making a provider's key takes, and what is kept now. A kept key is never sent back, only its last four. */
+export interface ConnectData {
+  provider: ProviderName;
+  name: string;
+  make: { where: string; href: string; press: string; name: string | null; scopesLabel: string; scopes: readonly string[]; then: string };
+  /** What is kept now: the key's last four, whether it can be read (null while the console can't open it yet), its PostHog region, and when it was tested. */
+  stored: { hint: string; readable: boolean | null; host: string | null; tested: string } | null;
+  canStore: boolean;
+  noKey: string;
+  /** The fields step 2 asks for. */
+  fields: {
+    key: { label: string; placeholder: string };
+    extra: { label: string; placeholder: string; note: string } | null;
+    hosts: readonly { value: string; words: string }[] | null;
+  };
+  /** Said once a test passed: what reads with it next. */
+  next: string | null;
+  /** What Disconnect stops, with the kept key's last four; null with no key kept. */
+  disconnect: string | null;
+}
+
+/** What the connect read answers: the dialog's data, or, to anyone but the owner, why it is not theirs. */
+export type ConnectRead = ConnectData | { problem: string };
+
+/** A connect read, by its provider. Health's keys announce "health". */
+export function connectRead(search: URLSearchParams): Read {
+  // The provider is passed as asked: one the console does not connect is the server's 404, which the dialog says, never
+  // another provider's dialog whose presses would act on that provider's key.
+  const asked = search.get("provider") ?? "";
+  return { key: ["health", "connect", asked], url: `${CONNECT_PATH}.json?${new URLSearchParams({ provider: asked }).toString()}`, facts: ["health"] };
+}
+
+/** What a connect write tells the dialog: where to go next with its line, what a test found, or why it was not done. */
+export type ConnectAnswer = { href: string; notice: string } | { notice: string; found?: string } | { problem: string };
+
 export interface MovedRoute {
-  id: "find" | "queue" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "pulls" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit";
+  id: "find" | "work" | "metrics" | "inbox" | "answered" | "health" | "health-uptime" | "health-agents" | "health-speed" | "health-errors" | "health-deploys" | "roadmap" | "agents" | "agent" | "playbook" | "lesson-new" | "lesson" | "lesson-edit" | "gateway" | "call" | "settings" | "accounts" | "accounts-replace" | "accounts-remove" | "health-connect" | "health-disconnect";
   /** `/find`, or with a named part: `/things/:number`. */
   path: string;
   /** What the page reads, from its address's query and, for a page with a named part, its path. */
@@ -1053,7 +1399,7 @@ export const agentsHref = (view: AgentsView): string => (view === "epic" ? `${AG
 /** One agent's page. */
 export const agentHref = (id: string): string => `${AGENTS_AT_WORK_PATH}/${id}`;
 
-/** One row of the Agents page: its work, its state, and where it opens (the plan's Inbox card while one waits, else its page). */
+/** One row of the Agents page: its work, its state, and where it opens (the plan's row on Work while one waits, else its page). */
 export interface AgentsRow {
   id: string;
   href: string;
@@ -1139,7 +1485,7 @@ export function agentRead(_search: URLSearchParams, path = ""): Read {
 /** What a message sent from an agent's page tells it: what came of it, why it was not sent, or that the same press was already sent. */
 export type MessageAnswer = { notice: string } | { problem: string } | { again: true; href: string };
 
-/** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for the queue's count. */
+/** The sidebar's read, on every React page. It listens to what the old sidebar did (src/http/pages.ts `SIDEBAR_AREAS`), and to plans for Work's count; a pull request's change reaches it on its minute's refresh, as Pull requests' count did. */
 export const SHELL_READ: Read = { key: ["shell"], url: "/shell.json", facts: ["agents", "cards", "gaps", "stalls", "talk", "issues", "plans"] };
 
 export const ROUTES: readonly MovedRoute[] = [
@@ -1148,11 +1494,7 @@ export const ROUTES: readonly MovedRoute[] = [
     path: "/find",
     read: findRead,
   },
-  {
-    id: "queue",
-    path: QUEUE_PATH,
-    read: () => QUEUE_READ,
-  },
+  { id: "work", path: WORK_PATH, read: () => WORK_READ },
   {
     id: "metrics",
     path: METRICS_PATH,
@@ -1179,7 +1521,6 @@ export const ROUTES: readonly MovedRoute[] = [
     path: ROADMAP_PATH,
     read: roadmapRead,
   },
-  { id: "pulls", path: PULLS_PATH, read: () => PULLS_READ },
   { id: "agents", path: AGENTS_AT_WORK_PATH, read: agentsRead },
   { id: "agent", path: `${AGENTS_AT_WORK_PATH}/:id`, read: agentRead },
   { id: "playbook", path: PLAYBOOK_PATH, read: playbookRead },
@@ -1188,6 +1529,16 @@ export const ROUTES: readonly MovedRoute[] = [
   { id: "lesson-new", path: NEW_LESSON_PATH, read: () => playbookRead(new URLSearchParams()) },
   { id: "lesson", path: `${PLAYBOOK_PATH}/:id`, read: (_search, path) => lessonRead(path) },
   { id: "lesson-edit", path: `${PLAYBOOK_PATH}/:id/edit`, read: (_search, path) => lessonRead(path) },
+  { id: "settings", path: SETTINGS_PATH, read: () => SETTINGS_READ },
+  // Starting agents, and its dialogs over it: each reads the page's one read.
+  { id: "accounts", path: ACCOUNTS_PATH, read: () => ACCOUNTS_READ },
+  { id: "accounts-replace", path: ACCOUNTS_REPLACE_PATH, read: () => ACCOUNTS_READ },
+  { id: "accounts-remove", path: ACCOUNTS_REMOVE_PATH, read: () => ACCOUNTS_READ },
+  // Health's key dialogs over Overview: the dialog's own read; Overview reads its own as it always does.
+  { id: "health-connect", path: CONNECT_PATH, read: connectRead },
+  { id: "health-disconnect", path: DISCONNECT_PATH, read: connectRead },
+  { id: "gateway", path: GATEWAY_PATH, read: gatewayRead },
+  { id: "call", path: `${GATEWAY_PATH}/calls/:id`, read: (_search, path) => callRead(path) },
 ];
 
 const matches = (pattern: string, path: string) => {

@@ -58,3 +58,54 @@ export function resolveAppOrigin(input: {
   }
   return { origin: own, rejected: requested };
 }
+
+/**
+ * What the window opens on launch: chat, not `/`. `/` is only a redirect, so
+ * opening it cost every launch a hop before chat (#7463). Signed out, the
+ * web app's proxy sends `/chat` to `/sign-in?redirectTo=/chat`, which comes
+ * back to chat after sign-in.
+ */
+export function launchUrl(appOrigin: string): string {
+  return new URL("/chat", appOrigin).toString();
+}
+
+/**
+ * Chromium's net errors that mean the connection, not the page: no network,
+ * no DNS, refused, reset or timed out. Only these say the same address will
+ * load once the computer is back online.
+ */
+const CONNECTION_ERRORS: ReadonlySet<number> = new Set([
+  -7, // TIMED_OUT
+  -21, // NETWORK_CHANGED
+  -100, // CONNECTION_CLOSED
+  -101, // CONNECTION_RESET
+  -102, // CONNECTION_REFUSED
+  -105, // NAME_NOT_RESOLVED
+  -106, // INTERNET_DISCONNECTED
+  -109, // ADDRESS_UNREACHABLE
+  -118, // CONNECTION_TIMED_OUT
+  -137, // NAME_RESOLUTION_FAILED
+]);
+
+/**
+ * What the offline page's Try again loads. The address that failed, so a
+ * member offline on a channel comes back to it, when all three hold: it is
+ * on the web app, it failed for want of a connection (a page that fails by
+ * itself, a redirect loop say, would fail again and keep the member on the
+ * offline page), and it is not a sign-in hand-off under `/auth/`, whose
+ * one-time code the failed load may already have spent. Else the launch
+ * address.
+ */
+export function retryUrl(failedUrl: string, appOrigin: string, errorCode: number): string {
+  let url: URL;
+  try {
+    url = new URL(failedUrl);
+  } catch {
+    return launchUrl(appOrigin);
+  }
+  const retry =
+    url.origin === appOrigin &&
+    CONNECTION_ERRORS.has(errorCode) &&
+    !url.pathname.startsWith("/auth/");
+  return retry ? failedUrl : launchUrl(appOrigin);
+}

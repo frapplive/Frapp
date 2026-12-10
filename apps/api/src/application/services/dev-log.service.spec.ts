@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { sha256Hex } from '#domain/utils/token-hash';
 import { SYSTEM_SENDER_ID } from '#domain/constants/chat';
 import type {
   IChatChannelRepository,
@@ -13,7 +14,6 @@ import {
   DevLogService,
   devLogClientMessageId,
   formatDevLogPost,
-  hashDevLogToken,
   plainText,
   resolveDevLogConfig,
   shippedReleaseNote,
@@ -25,7 +25,7 @@ const TOKEN = 'a'.repeat(64);
 const CHAPTER_ID = '11111111-1111-4111-8111-111111111111';
 const CHANNEL_ID = '22222222-2222-4222-8222-222222222222';
 const ENV = {
-  [DEV_LOG_ENV.tokenHash]: hashDevLogToken(TOKEN),
+  [DEV_LOG_ENV.tokenHash]: sha256Hex(TOKEN),
   [DEV_LOG_ENV.chapterId]: CHAPTER_ID,
   [DEV_LOG_ENV.channelId]: CHANNEL_ID,
 };
@@ -44,7 +44,7 @@ describe('validateDevLogEnv', () => {
   it('accepts a full, well-formed trio', () => {
     expect(validateDevLogEnv(ENV)).toEqual([]);
     expect(resolveDevLogConfig(ENV)).toEqual({
-      tokenHash: hashDevLogToken(TOKEN),
+      tokenHash: sha256Hex(TOKEN),
       chapterId: CHAPTER_ID,
       channelId: CHANNEL_ID,
     });
@@ -52,7 +52,7 @@ describe('validateDevLogEnv', () => {
 
   it('refuses a hash with no channel to post into', () => {
     const problems = validateDevLogEnv({
-      [DEV_LOG_ENV.tokenHash]: hashDevLogToken(TOKEN),
+      [DEV_LOG_ENV.tokenHash]: sha256Hex(TOKEN),
     });
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('set with it');
@@ -459,7 +459,7 @@ describe('DevLogService', () => {
         UnauthorizedException,
       );
       // The stored value is not a credential: leaking it grants nothing.
-      expect(() => service.assertToken(hashDevLogToken(TOKEN))).toThrow(
+      expect(() => service.assertToken(sha256Hex(TOKEN))).toThrow(
         UnauthorizedException,
       );
     });

@@ -20,3 +20,14 @@ describe("a pane header's meta line", () => {
     expect(emojiSources(line)).toEqual([notoPath("🏈")]);
   });
 });
+
+describe("a pane header whose page draws its own title", () => {
+  it("keeps the title for screen readers only (R8Member)", () => {
+    render(<PaneHeader title="Cole Hartman" compact titleHidden />);
+    const heading = screen.getByRole("heading", {
+      level: 1,
+      name: "Cole Hartman",
+    });
+    expect(heading).toHaveClass("fr:sr-only");
+  });
+});

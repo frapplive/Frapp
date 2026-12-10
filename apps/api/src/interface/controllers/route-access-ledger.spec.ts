@@ -103,6 +103,10 @@ const PUBLIC_ROUTES: Record<string, string> = {
     'What a "Withdraw or delete my info" link is for (#5977); the single-purpose emailed token is the credential, and it answers only the chapter\'s name.',
   'PublicInterestFormController.withdraw':
     'Withdraws from a chapter or deletes the recruitment information (#5977); the single-purpose emailed token is the credential, spent by the call.',
+  'WaitlistController.join':
+    "Puts a chapter's address on the marketing site's waitlist (#7520), from frapp.live with no account; it answers the same way, as fast, whether or not the address was on the list, and only a new address is mailed.",
+  'WaitlistController.saveDetails':
+    'Adds the school and organization to a waitlist sign-up (#7520); the 256-bit token the join answered is the credential (only its hash is stored), and a token from joining with an address already on the list only fills details still empty.',
   'DevLogController.post':
     'Posts to the dev-log channel; guarded by DevLogTokenGuard (a shared secret), not a user session.',
 };

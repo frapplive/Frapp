@@ -1,0 +1,220 @@
+/**
+ * `useSuggestedTaskCard` itself (3B7, #7289): one suggestion at a time, the
+ * same place in the list once one is decided, Create task asking for who
+ * before it sends, Add to next meeting's agenda only with Events on, and
+ * every accept carrying the card's guess for the change log.
+ */
+import { act, renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { WaitingTaskSuggestion } from "./use-ai-suggestions";
+
+const JAKE = "11111111-1111-4111-8111-111111111111";
+const SAM = "22222222-2222-4222-8222-222222222222";
+
+const state = vi.hoisted(() => ({
+  items: [] as unknown[],
+  modules: {} as Record<string, boolean>,
+  accept: vi.fn(),
+  dismiss: vi.fn(),
+  toAgenda: vi.fn(),
+  undo: vi.fn(),
+  twin: null as unknown,
+}));
+
+vi.mock("./use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-ai-suggestions")>()),
+  useAiSuggestions: () => ({ data: { items: state.items, has_more: false } }),
+  useAcceptAiSuggestion: () => ({ mutateAsync: state.accept }),
+  useDismissAiSuggestion: () => ({ mutateAsync: state.dismiss }),
+  useSendAiSuggestionToNextAgenda: () => ({ mutateAsync: state.toAgenda }),
+  useUndoAiSuggestionNextAgenda: () => ({ mutateAsync: state.undo }),
+}));
+vi.mock("./similar-tasks", () => ({
+  useSimilarTasks: () => ({
+    twinOf: () => state.twin,
+    keep: vi.fn(),
+    known: true,
+  }),
+}));
+vi.mock("./use-members", () => ({
+  useMembers: () => ({
+    data: [
+      { user_id: JAKE, display_name: "Jake Moreno" },
+      { user_id: SAM, display_name: "Sam Whitlock" },
+    ],
+  }),
+  useMemberDisplayNames: () => ({
+    nameFor: (id: string) =>
+      id === JAKE ? "Jake Moreno" : id === SAM ? "Sam Whitlock" : null,
+  }),
+}));
+vi.mock("./use-chapters", () => ({
+  useCurrentChapter: () => ({ data: { enabled_modules: state.modules } }),
+}));
+
+import { useSuggestedTaskCard } from "./suggested-task-card";
+
+const MEETING = {
+  id: "m1",
+  event_start_time: new Date(Date.now() - 86_400_000).toISOString(),
+};
+
+function suggestion(
+  id: string,
+  task: Partial<WaitingTaskSuggestion["task"]>,
+  quote: string | null = null,
+): WaitingTaskSuggestion {
+  return {
+    id,
+    kind: "task",
+    status: "pending",
+    source: { type: "meeting", id: "m1" },
+    batch_id: "b1",
+    task: { title: `Task ${id}`, description: null, ...task },
+    points: null,
+    new_event: null,
+    quote,
+    edited: false,
+    result_id: null,
+    created_at: MEETING.event_start_time,
+    expires_at: MEETING.event_start_time,
+  } as WaitingTaskSuggestion;
+}
+
+beforeEach(() => {
+  state.items = [];
+  state.modules = {};
+  state.accept = vi.fn(async () => ({}));
+  state.dismiss = vi.fn(async () => ({}));
+  state.toAgenda = vi.fn(async () => ({
+    outcome: "placed",
+    meeting: {
+      id: "e9",
+      name: "Chapter",
+      start_time: "2026-12-13T23:00:00.000Z",
+    },
+    source_name: "Chapter",
+  }));
+  state.undo = vi.fn(async () => undefined);
+  state.twin = null;
+});
+
+describe("useSuggestedTaskCard", () => {
+  it("is null with nothing waiting, or before the minutes are known", () => {
+    expect(
+      renderHook(() => useSuggestedTaskCard(MEETING)).result.current,
+    ).toBeNull();
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    expect(
+      renderHook(() => useSuggestedTaskCard(null)).result.current,
+    ).toBeNull();
+  });
+
+  it("shows one at a time, and stays in place when the last one is decided", () => {
+    state.items = [
+      suggestion("s1", { assignee_id: JAKE }),
+      suggestion("s2", { assignee_ids: [JAKE, SAM] }),
+    ];
+    const { result, rerender } = renderHook(() =>
+      useSuggestedTaskCard(MEETING),
+    );
+    expect(result.current?.count).toBe(2);
+    expect(result.current?.previous).toBeNull();
+    act(() => result.current?.next?.());
+    expect(result.current?.item.id).toBe("s2");
+    expect(result.current?.whoLabel).toBe("Jake Moreno and Sam Whitlock");
+    // The second is decided and drops out: the card falls back, not to nothing.
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    rerender();
+    expect(result.current?.item.id).toBe("s1");
+  });
+
+  it("asks who before Create task sends, then sends the pick", async () => {
+    state.items = [suggestion("s1", {})];
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current!.create();
+    });
+    expect(outcome).toBeNull();
+    expect(state.accept).not.toHaveBeenCalled();
+    expect(result.current?.flagged).toBe(true);
+    act(() => result.current!.pickWho([SAM]));
+    expect(result.current?.flagged).toBe(false);
+    await act(async () => {
+      outcome = await result.current!.create();
+    });
+    expect(outcome).toMatchObject({ ok: true });
+    expect(state.accept).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: "s1",
+        task: expect.objectContaining({ assignee_id: SAM }),
+      }),
+    );
+  });
+
+  it("creates everyone invited as shown, with no who-field", async () => {
+    state.items = [
+      suggestion("s1", { meeting_invited: true, due_date: "2026-12-20" }),
+    ];
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    expect(result.current?.whoLabel).toBe("Everyone invited");
+    await act(async () => {
+      await result.current!.create();
+    });
+    expect(state.accept).toHaveBeenCalledWith({ id: "s1" });
+  });
+
+  it("sends Frapp's guess with Change before creating's accept", async () => {
+    state.items = [suggestion("s1", {}, "Jake to book the bus")];
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    expect(result.current?.whoGuessed).toBe(true);
+    expect(result.current?.guessed?.assignee_id).toBe(JAKE);
+    await act(async () => {
+      await result.current!.createWith({ title: "Book the bus" });
+    });
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s1",
+      task: { title: "Book the bus" },
+      guessed: expect.objectContaining({ assignee_id: JAKE }),
+    });
+  });
+
+  it("offers the next meeting's agenda only with Events on, and undoes it", async () => {
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    state.modules = { events: false };
+    expect(
+      renderHook(() => useSuggestedTaskCard(MEETING)).result.current?.canAgenda,
+    ).toBe(false);
+    state.modules = {};
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    expect(result.current?.canAgenda).toBe(true);
+    const outcome = await act(async () => result.current!.toAgenda());
+    expect(state.toAgenda).toHaveBeenCalledWith("s1");
+    if (!outcome.ok) throw new Error("not placed");
+    expect(outcome.line).toMatch(/^Added to Chapter/);
+    expect(outcome.meetingId).toBe("e9");
+    const undone = outcome.undo;
+    await act(async () => {
+      await undone();
+    });
+    expect(state.undo).toHaveBeenCalledWith("s1");
+  });
+
+  it("says why a refused accept failed", async () => {
+    state.items = [suggestion("s1", { assignee_id: JAKE })];
+    state.accept = vi.fn(async () => {
+      throw { code: "ai.suggestion.decided", status: 409 };
+    });
+    const { result } = renderHook(() => useSuggestedTaskCard(MEETING));
+    let outcome: unknown;
+    await act(async () => {
+      outcome = await result.current!.create();
+    });
+    expect(outcome).toEqual({
+      ok: false,
+      line: "Couldn't create the task",
+      detail: "Another officer already decided this one.",
+    });
+  });
+});

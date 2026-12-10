@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "./offline-page";
 
 describe("offlinePageHtml", () => {
-  it("retries the app's own address", () => {
-    expect(offlinePageHtml("https://app.frapp.live", "Frapp")).toContain('const target = "https://app.frapp.live";');
+  it("retries the address it is given", () => {
+    expect(offlinePageHtml("https://app.frapp.live/chat?channel=c1", "Frapp")).toContain(
+      'const target = "https://app.frapp.live/chat?channel=c1";',
+    );
   });
 
   it("can't be broken out of by the address", () => {

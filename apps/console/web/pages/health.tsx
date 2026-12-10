@@ -1,19 +1,22 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation, useSearchParams } from "react-router";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import { useLocation } from "react-router";
 
 import { getJson, leave, postForm } from "../api.js";
 import { Failed } from "../kit/failed.js";
 import { Button, LinkButton } from "../kit/button.js";
 import { Chart } from "../kit/chart.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
+import { Dialog, DialogBody, DialogFoot, Refusal } from "../kit/dialog.js";
 import { PageHeader } from "../kit/page-header.js";
+import { takeLine } from "../kit/dialog-history.js";
+import { useLanded } from "../landed.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
 import { StatusMark } from "../kit/status-mark.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { AGENTS_PATH, AGENTS_READ, HEALTH_PATH, METER_CONNECT_PATH, type MeterConnectAnswer, HEALTH_READ, HEALTH_TABS, UPTIME_READ, USAGE_HISTORY_PATH, type AgentsData, type HealthData, type HealthLine, type UptimeData, type UsageHistory } from "../routes.js";
+import { AGENTS_PATH, AGENTS_READ, CONNECT_PATH, DISCONNECT_PATH, HEALTH_PATH, METER_CONNECT_PATH, type MeterConnectAnswer, HEALTH_READ, HEALTH_TABS, UPTIME_READ, USAGE_HISTORY_PATH, type AgentsData, type HealthData, type HealthLine, type UptimeData, type UsageHistory } from "../routes.js";
 
 /**
  * Health (#7183): tabs across the top, three of them drawn here. Overview is
@@ -36,7 +39,9 @@ export function useTitle(tab: string) {
  */
 export function Header() {
   const { pathname } = useLocation();
-  return <PageHeader title="Health" tabs={HEALTH_TABS} current={pathname} />;
+  // The key dialogs open over Overview (#7405), whose tab stays marked under them.
+  const over = pathname.startsWith(CONNECT_PATH) || pathname.startsWith(DISCONNECT_PATH);
+  return <PageHeader title="Health" tabs={HEALTH_TABS} current={over ? HEALTH_PATH : pathname} />;
 }
 
 /** A spend against its cap, drawn as a bar under the words: every length an attribute, so no style is written into the page. */
@@ -63,7 +68,8 @@ function LineRow({ line }: { line: HealthLine }) {
       {line.actions.length ? (
         <span className="ra">
           {line.actions.map((action) => (
-            <LinkButton key={action.href} to={action.href} quiet>
+            // A key dialog opens over Overview as one entry of the history, which closing it steps back over (web/kit/dialog-history.ts).
+            <LinkButton key={action.href} to={action.href} quiet state={action.href.startsWith(CONNECT_PATH) || action.href.startsWith(DISCONNECT_PATH) ? { depth: 1, rooted: true } : undefined}>
               {action.label}
             </LinkButton>
           ))}
@@ -108,17 +114,10 @@ export function HealthPage() {
   const { data, isError } = useQuery(queryOf<HealthData>(HEALTH_READ));
   const [pressing, setPressing] = useState<number | null>(null);
   const [said, setSaid] = useState<{ bad: boolean; words: string } | null>(null);
-  // How a server write that landed here ended (Disconnect, notice.ts): read once from the address, then taken off it.
-  const [search, setSearch] = useSearchParams();
-  const [notice, setNotice] = useState<{ kind: "ok" | "bad"; words: string } | null>(null);
-  useEffect(() => {
-    if (!search.has("done")) return;
-    const asked = search.toString();
-    setSearch({}, { replace: true });
-    void getJson<{ notice: { kind: "ok" | "bad"; words: string } | null }>(`/notice.json?${asked}`)
-      .then((body) => setNotice(body.notice))
-      .catch(() => null);
-  }, [search, setSearch]);
+  // How a server write that landed here ended (Disconnect, notice.ts).
+  const notice = useLanded();
+  // What a key dialog closed with (Disconnect), carried to Overview as it steps back to it.
+  const [carried] = useState(() => takeLine(HEALTH_PATH));
 
   /** "Investigate" (#7059): the press is the yes to look. The console says what came of it, and the rows are read again. */
   const investigate = async (number: number) => {
@@ -148,6 +147,10 @@ export function HealthPage() {
         {notice ? (
           <p className={`note${notice.kind === "bad" ? " bad" : ""}`} role="status">
             {notice.words}
+          </p>
+        ) : carried ? (
+          <p className="note" role="status">
+            {carried}
           </p>
         ) : null}
         {said?.words ? (
@@ -273,19 +276,41 @@ const AGE_SHOWN_MS = 2 * MINUTE;
 /**
  * One window of an account's meter, in its own column (#7467 step 3): the percent, a thin bar with a tick where new
  * starts stop, and under it the reset, "not running" for a 5-hour window with no use in it, or the reading's age once it
- * is more than two minutes old.
+ * is more than two minutes old. On the 5-hour window, what its running agents still need before the reset follows
+ * what is used, striped, and the room left for more under the stop line is drawn after it (pacing; the pacing page,
+ * picked as drawn 2026-12-09).
  */
 function MeterCell({ window: one, readAt, now }: { window: MeterWindow; readAt: string | null; now: number }) {
   const used = one.percent === null ? null : Math.min(100, Math.max(0, one.percent));
+  const needed = used === null ? 0 : Math.min(100 - used, Math.max(0, one.needed));
+  const room = used === null ? 0 : Math.min(100 - used - needed, Math.max(0, one.room));
+  const stripes = useId();
   const level = used === null ? "" : used >= 100 ? " full" : used >= one.stop ? " hot" : "";
   const old = readAt !== null && now - Date.parse(readAt) > AGE_SHOWN_MS;
   const under = used === null ? "\u00a0" : old && readAt ? `read ${agoWords(readAt, now)}` : one.resetsAt ? `resets ${resetWords(one.resetsAt, now)}` : one.running ? "\u00a0" : "not running";
-  const said = used === null ? `${one.name}: no reading` : `${one.name}: ${used}% used${under.trim() ? `, ${under}` : ""}; new starts stop at ${one.stop}%`;
+  const said =
+    used === null
+      ? `${one.name}: no reading`
+      : `${one.name}: ${used}% used${needed ? `, ${needed}% still needed by running agents` : ""}${under.trim() ? `, ${under}` : ""}; new starts stop at ${one.stop}%`;
   return (
     <span className={`amw${used === null ? " none" : ""}${old ? " old" : ""}`} title={said}>
-      <b className="amp">{used === null ? "–" : `${used}%`}</b>
+      <span className="amp">
+        <b>{used === null ? "–" : `${used}%`}</b>
+        {needed ? <span className="amn">+{needed}%</span> : null}
+      </span>
       <svg className={`amg${level}`} viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label={said}>
         <rect className="amg0" x="0" y="0" width="100" height="6" rx="3" />
+        {room ? <rect className="amgr" x={(used ?? 0) + needed} y="0.5" width={room} height="5" rx="2.5" /> : null}
+        {needed ? (
+          <>
+            <defs>
+              <pattern id={stripes} width="2.5" height="6" patternUnits="userSpaceOnUse" patternTransform="skewX(-35)">
+                <rect className="amgs" x="0" y="0" width="1.25" height="6" />
+              </pattern>
+            </defs>
+            <rect className="amgn" x={used ?? 0} y="0" width={needed} height="6" fill={`url(#${stripes})`} />
+          </>
+        ) : null}
         {used ? <rect className="amg1" x="0" y="0" width={used} height="6" rx="3" /> : null}
         <rect className="amgt" x={one.stop - 0.4} y="0" width="0.8" height="6" />
       </svg>
@@ -294,28 +319,17 @@ function MeterCell({ window: one, readAt, now }: { window: MeterWindow; readAt: 
   );
 }
 
-/** A dialog drawn modal where the browser can: the page behind takes no click and Escape closes it. */
-function useModal(box: { current: HTMLDialogElement | null }) {
-  useEffect(() => {
-    const dialog = box.current;
-    if (!dialog || dialog.open) return;
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-  }, [box]);
-}
-
 /**
  * Show usage: the console starts the account's sign-in and gives the claude.ai link; signed in there as that account, its
- * person pastes the code it shows, and the row fills in. The token never reaches this page.
+ * person pastes the code it shows, and the row fills in. The token never reaches this page. On the kit's dialog, so Esc,
+ * ✕ and Cancel close it the same as every other dialog in the console.
  */
 function ConnectDialog({ account, link, onClose }: { account: Account; link: string; onClose: (done: boolean) => void }) {
-  const box = useRef<HTMLDialogElement>(null);
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   // Once the sign-in is stored, who signed in (and whether the meter answered) is shown before the dialog closes.
   const [done, setDone] = useState<{ email: string | null } | null>(null);
-  useModal(box);
   const finish = async (event: FormEvent) => {
     event.preventDefault();
     setBusy(true);
@@ -333,36 +347,33 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
     setBusy(false);
   };
   return (
-    <dialog ref={box} className="acd" aria-label={`Show ${account.label}'s usage`} onClose={() => onClose(done !== null)}>
+    <Dialog title={`Show ${account.label}'s usage`} onClose={() => onClose(done !== null)}>
       <form onSubmit={(event) => void finish(event)}>
-        <h2 className="tt">Show {account.label}&apos;s usage</h2>
-        {done ? (
-          <p className="acw">
-            <StatusMark symbol={problem ? "wt" : "ok"} word={problem ? "Signed in, usage not read" : "Signed in"} />
-            <span>{done.email ?? "Signed in"}</span>
-          </p>
-        ) : (
-          <>
-            <p className="mt">Sign in as this Claude account so the console can read its usage.</p>
-            <ol className="acs">
-              <li>
-                <Link to={link}>Open claude.ai</Link>
-                <span className="mt">Sign in as {account.label}</span>
-              </li>
-              <li>
-                <label className="fld">
-                  <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
-                </label>
-              </li>
-            </ol>
-          </>
-        )}
-        {problem ? (
-          <p className="note bad" role="alert">
-            {problem}
-          </p>
-        ) : null}
-        <span className="acf">
+        <DialogBody>
+          {done ? (
+            <p className="mcw">
+              <StatusMark symbol={problem ? "wt" : "ok"} word={problem ? "Signed in, usage not read" : "Signed in"} />
+              <span>{done.email ?? "Signed in"}</span>
+            </p>
+          ) : (
+            <>
+              <p className="mt">Sign in as this Claude account so the console can read its usage.</p>
+              <ol className="mcs">
+                <li>
+                  <Link to={link}>Open claude.ai</Link>
+                  <span className="mt">Sign in as {account.label}</span>
+                </li>
+                <li>
+                  <label className="fld">
+                    <input value={code} onChange={(event) => setCode(event.target.value)} placeholder="Paste the code" aria-label="Code" autoComplete="off" spellCheck={false} />
+                  </label>
+                </li>
+              </ol>
+            </>
+          )}
+          <Refusal problem={problem} />
+        </DialogBody>
+        <DialogFoot>
           {done ? (
             <Button onPress={() => onClose(true)}>Done</Button>
           ) : (
@@ -375,34 +386,33 @@ function ConnectDialog({ account, link, onClose }: { account: Account; link: str
               </Button>
             </>
           )}
-        </span>
+        </DialogFoot>
       </form>
-    </dialog>
+    </Dialog>
   );
 }
 
 /** The usage history: both windows over the last 14 days, as read each minute and kept when they moved (meter.ts). */
 function UsageDialog({ account, onClose }: { account: Account; onClose: () => void }) {
-  const box = useRef<HTMLDialogElement>(null);
   const { data, isError } = useQuery({
     queryKey: ["health", "usage", account.person, account.label],
     queryFn: ({ signal }) => getJson<UsageHistory>(`${USAGE_HISTORY_PATH}?${new URLSearchParams({ label: account.label, person: account.person })}`, signal),
   });
-  useModal(box);
   const at = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
   const points = (data?.points ?? []).map((one) => ({ label: at.format(new Date(one.at)), values: { "5-hour": one.session, Week: one.weekly } }));
   return (
-    <dialog ref={box} className="acd uhd" aria-label={`${account.label}'s usage`} onClose={onClose}>
-      <h2 className="tt">{account.label}&apos;s usage</h2>
-      <Failed failed={isError} />
-      {data && points.length < 2 ? <p className="mt">Not enough readings yet.</p> : null}
-      {points.length >= 2 ? (
-        <Chart title={`${account.label}'s 5-hour and weekly usage`} kind="line" series={["5-hour", "Week"]} points={points} goal={data ? { value: data.stops.weekly, label: `Week stops at ${data.stops.weekly}%` } : undefined} />
-      ) : null}
-      <span className="acf">
+    <Dialog title={`${account.label}'s usage`} onClose={onClose}>
+      <DialogBody>
+        <Failed failed={isError} />
+        {data && points.length < 2 ? <p className="mt">Not enough readings yet.</p> : null}
+        {points.length >= 2 ? (
+          <Chart title={`${account.label}'s 5-hour and weekly usage`} kind="line" series={["5-hour", "Week"]} points={points} goal={data ? { value: data.stops.weekly, label: `Week stops at ${data.stops.weekly}%` } : undefined} />
+        ) : null}
+      </DialogBody>
+      <DialogFoot>
         <Button onPress={onClose}>Done</Button>
-      </span>
-    </dialog>
+      </DialogFoot>
+    </Dialog>
   );
 }
 
@@ -469,7 +479,7 @@ function AccountRow({ account, now }: { account: Account; now: number }) {
         <MeterCell key={one.name} window={one} readAt={account.meter.readAt} now={now} />
       ))}
       <span className="ah">
-        <span className="ahn">{account.hour}</span>
+        <span className="ahn">{account.running}</span>
         <span className="mt el">{account.model ?? "\u00a0"}</span>
       </span>
       <span className="aa">{button}</span>
@@ -508,7 +518,7 @@ export function AgentsPage() {
               <span className="bx">Account</span>
               <span className="amw">5-hour</span>
               <span className="amw">Week</span>
-              <span className="ah">Starts</span>
+              <span className="ah">Running</span>
               <span className="aa" />
               <span className="ak" />
             </div>

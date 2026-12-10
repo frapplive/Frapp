@@ -1,0 +1,24 @@
+/* Starting agents (web/pages/accounts.tsx, #7405): an account's row with its lines, small bars and presses, the starts
+   made, and the task's prompt. */
+.acc .sec .n{margin-left:6px;font-weight:400;color:var(--mut2)}
+.acc .sec .tail{margin-left:auto;color:var(--acc);font-weight:600;display:inline-flex;align-items:center}
+.acg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.acr{flex-wrap:wrap;align-items:flex-start;padding-top:10px;padding-bottom:10px}
+/* At most the row less its 28px face and 12px gap, so on a phone the words stay beside the face (#6945). */
+.acr>.bx{flex:1 1 min(260px,calc(100% - 40px));gap:1px}
+.acr>.s{margin-top:4px}
+.acw{color:var(--warn)}
+.acr .mt a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.acb{flex:none;display:block;width:80px;height:28px;color:var(--acc-solid);fill:currentColor;margin-top:4px}
+.acb .z{fill:var(--line2)}
+.aca{display:inline-flex;align-items:center;gap:6px;flex:none}
+.aca .btn{height:32px;padding:0 14px;font-size:13.5px}
+.alim{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px;font-size:13px}
+.alim select{height:30px;border-radius:8px;border:1px solid var(--line2);background:rgba(255,255,255,.04);color:#f5f5f5;font:inherit;font-size:13px;padding:0 6px}
+.alim .btn{height:30px;padding:0 12px;font-size:13px}
+.acs .btn{height:30px;padding:0 12px;font-size:13px}
+.acp{font-family:var(--mono);font-size:12.5px;line-height:20px;margin:0;padding:12px 14px;white-space:pre-wrap;overflow-wrap:anywhere;color:rgba(255,255,255,.84);max-height:520px;overflow:auto}
+@media (max-width:820px){
+  .acg{grid-template-columns:minmax(0,1fr)}
+  .acb{order:3;margin-left:40px}
+}

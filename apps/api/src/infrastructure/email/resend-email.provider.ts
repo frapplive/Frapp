@@ -7,6 +7,7 @@ import type {
   SendInviteEmailParams,
   SendBidConfirmEmailParams,
   SendSchoolCodeEmailParams,
+  SendWaitlistJoinedEmailParams,
 } from '#domain/adapters/email.interface';
 import { logThrowable } from '../observability/log-throwable';
 
@@ -301,6 +302,41 @@ async function refusalReason(response: Response): Promise<string> {
   }
 }
 
+/** Where a reply to the waitlist mail goes; replying takes a chapter off the list. */
+export const WAITLIST_REPLY_TO = 'team@frapp.live';
+
+export const WAITLIST_JOINED_SUBJECT = 'You are on the Frapp waitlist';
+
+function waitlistJoinedLines(params: SendWaitlistJoinedEmailParams): string[] {
+  return [
+    'Your chapter is on the Frapp waitlist.',
+    `The first ${params.foundingCount} chapters on the list are founding chapters, and their first semester is free. We set them up in the order they joined, and we will email you when your chapter can start.`,
+    'To come off the list, reply to this email.',
+  ];
+}
+
+function waitlistJoinedEmailHtml(
+  params: SendWaitlistJoinedEmailParams,
+): string {
+  return (
+    EMAIL_WRAP_OPEN +
+    `<h1 style="margin:0 0 12px;font-size:24px;line-height:1.25">You are on the list</h1>` +
+    waitlistJoinedLines(params)
+      .map(
+        (line) =>
+          `<p style="margin:0 0 12px;font-size:16px">${escapeHtml(line)}</p>`,
+      )
+      .join('') +
+    `</div>`
+  );
+}
+
+function waitlistJoinedEmailText(
+  params: SendWaitlistJoinedEmailParams,
+): string {
+  return `You are on the list\n\n${waitlistJoinedLines(params).join('\n\n')}`;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -391,6 +427,18 @@ export class ResendEmailProvider implements IEmailProvider {
     }));
   }
 
+  sendWaitlistJoinedEmail(
+    params: SendWaitlistJoinedEmailParams,
+  ): Promise<boolean> {
+    return this.send('waitlist', () => ({
+      to: params.to,
+      subject: WAITLIST_JOINED_SUBJECT,
+      html: waitlistJoinedEmailHtml(params),
+      text: waitlistJoinedEmailText(params),
+      reply_to: WAITLIST_REPLY_TO,
+    }));
+  }
+
   /**
    * One POST to Resend. The message is built inside the `try`, so a throw
    * while building it is a `false` like any other failure, never an escape
@@ -398,7 +446,14 @@ export class ResendEmailProvider implements IEmailProvider {
    */
   private async send(
     kind: string,
-    build: () => { to: string; subject: string; html: string; text: string },
+    build: () => {
+      to: string;
+      subject: string;
+      html: string;
+      text: string;
+      /** Resend's field name; only the waitlist mail sets one. */
+      reply_to?: string;
+    },
   ): Promise<boolean> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);

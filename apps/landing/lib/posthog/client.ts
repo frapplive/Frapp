@@ -14,9 +14,11 @@ import {
   LANDING_CTA_EVENT,
   LANDING_CTA_SET,
   LANDING_CTA_SURFACE_SET,
+  LANDING_WAITLIST_EVENT,
   type LandingCta,
   type LandingCtaSurface,
 } from "./events";
+import { SITE_VERSION } from "../site";
 
 export type { LandingCta, LandingCtaSurface } from "./events";
 
@@ -95,7 +97,13 @@ function capture(
 ): void {
   const adapter = currentAdapter();
   if (!adapter) return;
-  adapter.capture(event, sanitizeAnonymousPostHogProperties(properties));
+  adapter.capture(
+    event,
+    sanitizeAnonymousPostHogProperties({
+      ...properties,
+      site_version: SITE_VERSION,
+    }),
+  );
 }
 
 /**
@@ -117,6 +125,17 @@ export function captureLandingCta(
     return;
   }
   capture(LANDING_CTA_EVENT, { cta, surface });
+}
+
+/**
+ * A sign-up the API took. Only where it happened and the site version; the
+ * email never reaches analytics.
+ */
+export function captureWaitlistJoined(
+  surface: LandingCtaSurface | string,
+): void {
+  if (!LANDING_CTA_SURFACE_SET.has(surface)) return;
+  capture(LANDING_WAITLIST_EVENT, { surface });
 }
 
 /**
@@ -145,7 +164,10 @@ export function initLandingPostHog(): void {
   if (typeof window === "undefined") return;
   liveInitialized = true;
   posthog.init(key, buildLandingPostHogInitOptions());
-  posthog.register({ environment: landingPostHogEnvironment() });
+  posthog.register({
+    environment: landingPostHogEnvironment(),
+    site_version: SITE_VERSION,
+  });
   liveAdapter = {
     capture(event, properties) {
       posthog.capture(event, properties);

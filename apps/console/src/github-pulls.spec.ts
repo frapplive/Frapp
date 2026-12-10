@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 
 import type { Db } from "./db.js";
-import type { PullsData, PullTab } from "../web/routes.js";
+import type { WorkData, WorkSection } from "../web/routes.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { copyState, createGithubCopy, type GithubIssue } from "./github-copy.js";
 import { checksOf, DUE_AT_MOST, queuedIn, reviewOf } from "./github-pulls.js";
@@ -728,51 +728,51 @@ describe("the Pull requests tab and a pull request's page", () => {
     github.state.queue = [41];
     await github.copy.refresh();
     const page = await pages(github);
-    const data = JSON.parse((await page("/pulls.json")).html) as PullsData;
-    const tab = (name: PullTab) => data.tabs.find((one) => one.tab === name);
-    const row = (number: number) => data.tabs.flatMap((one) => one.rows).find((one) => one.number === number);
+    const data = JSON.parse((await page("/work.json")).html) as WorkData;
+    const numbers = (key: WorkSection) => (data.sections.find((one) => one.key === key)?.rows ?? []).map((one) => one.number).sort();
+    const row = (number: number) => data.sections.flatMap((one) => one.rows).find((one) => one.number === number);
+    const stop = (number: number, name: string) => row(number)?.track.find((one) => one.name === name)?.state;
 
-    expect(data.tabs.map((one) => [one.label, one.count, one.rows.map((r) => r.number)])).toEqual([
-      ["Ready to merge", 1, [40]],
-      ["Merge queue", 1, [41]],
-      ["Needs a fix", 2, [42, 43]],
-      // Only waits: checks running, not read yet; the draft last. The week's merges are no longer listed.
-      ["Open", 3, [44, 45, 46]],
-    ]);
-    expect(row(40)).toMatchObject({ title: "Hide deleted messages", href: "/pulls/40", githubHref: "https://github.com/frapplive/Frapp/pull/40", symbol: "ok", word: "Ready to merge", checks: { words: "30 of 30", tone: "" }, review: { words: "Approved", tone: "" }, askedBy: "Paul", changed: "1h ago", why: null });
-    expect(row(40)?.changes?.added).toBe("+212");
-    expect(row(41)).toMatchObject({ symbol: "wt", word: "Merge queue", review: { words: "None yet" } });
+    // One home for every open pull request (#7420): the one ready to merge waits on a person; the rest move on their own
+    // (nobody here has a Claude connection, so no row offers a Fix).
+    expect(numbers("needs_you")).toEqual([40]);
+    expect(numbers("running")).toEqual([41, 42, 43, 44, 45, 46]);
+    expect(row(40)).toMatchObject({ title: "Hide deleted messages", href: "/pulls/40", symbol: "pr_open", word: "Ready to merge", button: { kind: "merge", href: "https://github.com/frapplive/Frapp/pull/40" } });
+    expect(row(40)?.pull).toEqual({ number: 40, href: "/pulls/40", githubHref: "https://github.com/frapplive/Frapp/pull/40" });
+    expect(row(40)?.detail).toContain("checks passing · Approved · +212");
+    expect(stop(40, "Merged")).toBe("yours");
+    expect(row(41)).toMatchObject({ symbol: "pr_queue", word: "Merge queue", button: null });
+    expect(stop(41, "Merged")).toBe("now");
     // The symbol says which, and for one that needs a fix, why; a failure reads differently from a wait.
-    expect(row(42)).toMatchObject({ symbol: "bad", word: "Needs a fix: 1 of 30 checks failed", why: "1 of 30 checks failed", checks: { words: "1 of 30 failed", tone: "bad" }, changes: { added: "+1,074", removed: "\u221230" } });
-    expect(row(43)).toMatchObject({ symbol: "bad", why: "Conflicts with main", review: { words: "Conflicts with main", tone: "bad" } });
-    expect(row(44)).toMatchObject({ symbol: "wt", word: "Open: Checks running, 21 of 30 passed", why: "Checks running, 21 of 30 passed", checks: { words: "21 of 30, running" } });
-    expect(row(45)).toMatchObject({ why: "Not read from GitHub yet", checks: { words: "", tone: "fa" }, changes: null });
-    expect(row(46)).toMatchObject({ symbol: "dr", word: "Draft", checks: { words: "Not started" } });
-    expect(row(47)).toBeUndefined();
-    // Merging stays on GitHub: no row ends with anything but a Fix.
-    expect(data.tabs.flatMap((one) => one.rows).every((one) => one.fix === null || one.fix.kind !== "button" || one.fix.press.label.startsWith("Fix"))).toBe(true);
-    expect(tab("ready")?.empty).toBe("None is ready to merge.");
-    // The sidebar's badge on Pull requests is the Ready to merge tab's count, from the same test (facts.ts `isReadyToMerge`).
-    expect((JSON.parse((await page("/shell.json")).html) as { pulls: number }).pulls).toBe(tab("ready")?.count);
+    expect(row(42)).toMatchObject({ symbol: "pr_bad", word: "Needs a fix: 1 of 30 checks failed" });
+    expect(row(42)?.detail).toContain("+1,074 \u221230");
+    expect(stop(42, "Checks")).toBe("broken");
+    expect(row(43)).toMatchObject({ symbol: "pr_bad", word: "Needs a fix: Conflicts with main" });
+    expect(row(44)).toMatchObject({ symbol: "pr_open", word: "Open: Checks running, 21 of 30 passed" });
+    expect(stop(44, "Checks")).toBe("now");
+    expect(row(45)).toMatchObject({ word: "Open: Not read from GitHub yet" });
+    expect(row(46)).toMatchObject({ symbol: "pr_draft", word: "Draft" });
+    expect(stop(46, "PR")).toBe("now");
+    expect([...numbers("needs_you"), ...numbers("running"), ...numbers("up_next")]).not.toContain(47);
+    // The sidebar's count on Work is Needs you's, from the same test (facts.ts `isReadyToMerge`).
+    expect((JSON.parse((await page("/shell.json")).html) as { work: number }).work).toBe(numbers("needs_you").length);
   });
 
-  it("say so when nothing is ready, and when nothing is open", async () => {
+  it("say so when nothing needs you, and when nothing is open", async () => {
     const github = await copying([pull(40), { ...pull(11), pull_request: null }], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [] }) });
     await github.copy.refresh();
     const page = await pages(github);
-    const read = async () => JSON.parse((await page("/pulls.json")).html) as PullsData;
+    const read = async () => JSON.parse((await page("/work.json")).html) as WorkData;
     const first = await read();
-    expect(first.tabs.map((one) => [one.tab, one.count])).toEqual([
-      ["ready", 0],
-      ["merge_queue", 0],
-      ["needs_fix", 0],
-      ["open", 1],
+    expect(first.sections.map((one) => [one.key, one.rows.length, one.empty])).toEqual([
+      ["needs_you", 0, "Nothing needs you."],
+      ["running", 1, "Nothing is running."],
+      ["up_next", 0, "Nothing is in line."],
+      ["done", 0, "Nothing merged today."],
     ]);
-    expect(first.tabs[0]?.empty).toBe("None is ready to merge.");
     await github.db.query("delete from console.github_items where number = 40");
     const second = await read();
-    expect(second.tabs[0]?.empty).toBe("No pull request is open.");
-    expect(second.tabs.every((one) => one.count === 0)).toBe(true);
+    expect(second.sections.every((one) => one.rows.length === 0)).toBe(true);
   });
 
   it("show a pull request's checks, review, base and queue on its page, with the failed checks by name", async () => {

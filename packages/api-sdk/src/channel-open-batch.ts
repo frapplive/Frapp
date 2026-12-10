@@ -1,6 +1,7 @@
 import type { Middleware } from "openapi-fetch";
 import {
   FIRST_SCREEN_BATCH_WINDOW_MS,
+  isReadStamp,
   jsonResponse,
   sessionOf,
 } from "./first-screen-batch";
@@ -230,15 +231,6 @@ function sweep(now: number): void {
 }
 
 /**
- * A write that leaves every held open true: the read stamp an open sends
- * itself. Any other write may change what an open said (a reaction, a rename,
- * a member added), so it drops them.
- */
-function keepsOpens(method: string, schemaPath: string): boolean {
-  return method === "POST" && schemaPath === "/v1/channels/{id}/read";
-}
-
-/**
  * This part's answer from a held open, or undefined when it should go to its
  * route.
  *
@@ -344,7 +336,7 @@ function withoutOpenHeader(request: Request): {
  * channel the member can't read, whose own routes then answer the 403 or 404
  * the screen knows how to show), a part it already handed out or had nothing
  * for (`answerFrom`), or anything after a write by the same session other
- * than the read stamp (`keepsOpens`). An open asked for before such a write
+ * than the read stamp (`isReadStamp`). An open asked for before such a write
  * still answers the reads that were waiting on it, as their own routes would
  * have had they raced the write, but is not held.
  *
@@ -430,7 +422,10 @@ export function createChannelOpenMiddleware(options: {
       const session = sessionOf(request);
       sweep(Date.now());
       if (request.method !== "GET" && request.method !== "HEAD") {
-        if (!keepsOpens(request.method, schemaPath)) forgetSession(session);
+        // The read stamp an open sends itself leaves every held open true. Any
+        // other write may change what an open said (a reaction, a rename, a
+        // member added), so it drops them.
+        if (!isReadStamp(request.method, schemaPath)) forgetSession(session);
         return passOn;
       }
       const read = channelOpenPartFor(

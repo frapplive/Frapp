@@ -215,6 +215,9 @@ describe("the phone shell's table of where things open", () => {
         PLACE_PATHS.calendar,
         PLACE_PATHS.resources,
         PLACE_PATHS.recruitment,
+        SHELL_PATHS.resourceUpload,
+        SHELL_PATHS.resourceAccess,
+        SHELL_PATHS.resourceFile,
       ].sort(),
     );
   });

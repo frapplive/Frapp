@@ -164,11 +164,18 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   ]),
   // Resources stands in a folder (3C2, #7294): `folder` names it by its
   // place's key, or, on a link from before, by its full name; and opens a
-  // file in its viewer (3C7, #7299) by `document`.
-  "/documents": Object.freeze(["folder", "document"]),
+  // file in its viewer (3C7, #7299) by `document`; Upload over a place
+  // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
+  // (`access`, 3C9, #7301) are the new page's too.
+  "/documents": Object.freeze(["folder", "document", "panel", "access"]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
+  // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
+  // (`tab`), the sort that also groups (`sort`, today's values where one
+  // exists), and a member open beside the list (`member`). Today's `new`
+  // stays on today's page.
+  "/members": Object.freeze(["tab", "member", "sort"]),
 });
 
 /**
@@ -282,8 +289,8 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
-  "/documents": Object.freeze(["access", "type", "panel", "new"]),
-  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  "/documents": Object.freeze(["type", "new"]),
+  "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
   "/settings": Object.freeze([

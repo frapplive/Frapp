@@ -1,8 +1,8 @@
 /**
  * Health › Agents (#7183): one row per connected Claude account, with its one
  * state in the glossary's words (facts.ts `accountState`), where that fact
- * came from, its starts this hour, the starts waiting on it in the queue and
- * the starts lost to it this week. Every word the tab shows is written here,
+ * came from, the agents running in it, its room in the 5-hour window (pacing.ts),
+ * the starts waiting on it in the queue and the starts lost to it this week. Every word the tab shows is written here,
  * so the page types none.
  *
  * "Out of usage" is what an agent reported with `limit_hit`, what a person
@@ -17,8 +17,9 @@ import type { QueueRow } from "./queue.js";
 import type { MeterLimit } from "./claude-cli.js";
 import { DEFAULT_METER_STOPS, METER_STOPS_KEY, meterStopsOf, type MeterStops } from "./settings.js";
 import { accountNeeds, ACCOUNTS_PATH, METER_FRESH_MINUTES, atWords, NEVER_PICKED_UP, nextTest, nextTestWords, type Account } from "./starts.js";
-import { QUEUE_PATH, type AgentsData, type StatusSymbol } from "../web/routes.js";
+import { WORK_PATH, type AgentsData, type StatusSymbol } from "../web/routes.js";
 import { plural } from "./http/text.js";
+import { hasRoom, nextRoom, paceKey, roomFor, soonWords, type Pacing } from "./pacing.js";
 
 /** How far back "lost to it" counts. */
 export const LOST_DAYS = 7;
@@ -80,12 +81,35 @@ export function modelWords(model: string): string {
  * reader no longer hears from it. Starts not taken is three untaken starts while its meter has room (starts.ts
  * `SILENT_SINCE`); an account with no meter connected still says so, with when it last took a start.
  */
-export function rowWords(state: AccountState, meter: AgentsData["accounts"][number]["meter"], paused: number, now: Date): string {
+export function rowWords(state: AccountState, meter: AgentsData["accounts"][number]["meter"], paused: number, now: Date, room: string | null = null): string {
   if (state.state === "needs_setup") return stateWords(state);
   if (meter.state === "stale") return meter.readAt ? `Sign-in ended · read ${agoWords(new Date(meter.readAt), now)}` : "Usage not read yet";
   if (state.state === "out_of_usage") return `Full until ${atWords(state.until)}${paused ? ` · ${paused} paused` : ""}`;
   if (state.state === "not_picking_up") return meter.state === "on" ? "Starts not taken" : `Usage not connected · no start taken since ${atWords(state.since)}`;
-  return meter.state === "none" ? "Usage not connected" : "Ready";
+  return meter.state === "none" ? "Usage not connected" : (room ?? "Ready");
+}
+
+/**
+ * What the row says of its room under the 5-hour line (pacing.ts; the pacing page, picked as drawn 2026-12-09): "No room
+ * for another · next room about 2:40 PM", "Room: its window resets in 8 min" when only the reset makes room, or
+ * "Room for 2 more builds". Null without a fresh reading, or when the owner turned pacing off.
+ */
+export function roomWords(pacing: Pacing | undefined, key: string, now: Date): string | null {
+  const pace = pacing?.keepRoom ? pacing.paces.get(key) : undefined;
+  if (!pacing || !pace) return null;
+  const stop = pacing.stops.session;
+  // A plan is the smallest start: with no room for one, nothing goes there.
+  if (!hasRoom(pace, "plan", pacing.expected, stop, now)) {
+    const next = nextRoom(pace, "plan", pacing.expected, stop, now);
+    return `No room for another${next ? ` · next room about ${soonWords(next, now)}` : ""}`;
+  }
+  const builds = roomFor(pace, "build", pacing.expected, stop, now);
+  if (builds === 0) return "Room for plans and fixes";
+  // The window is nearly over: it resets before a build would finish, so what a build uses lands mostly in the next one, and a
+  // count of builds here would be one the window cannot hold.
+  if (pace.resetsAt && (pace.resetsAt.getTime() - now.getTime() < pacing.expected.build.minutes * 60_000 || pace.used + pace.needed + pacing.expected.build.use > stop))
+    return `Room: its window resets in ${Math.max(1, Math.round((pace.resetsAt.getTime() - now.getTime()) / 60_000))} min`;
+  return builds === Infinity ? "Ready" : `Room for ${plural(builds, "more build", "more builds")}`;
 }
 
 /**
@@ -104,10 +128,13 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
       const waiting = line.filter((row) => row.accountGithubId === account.githubId && row.account === account.label && row.state === "waiting").length;
       const lost = facts.lost.get(key) ?? 0;
       const next = nextTestWords(nextTest(account), now);
-      const meter = meterOf(facts.meters?.get(key) ?? null, now, facts.stops);
+      const pace = facts.pacing?.keepRoom ? facts.pacing.paces.get(paceKey(account.githubId, account.label)) : undefined;
+      // Only an account starts can go to is paced on its row: one out of usage or needing its person draws no room.
+      const meter = meterOf(facts.meters?.get(key) ?? null, now, facts.stops, pace?.needed ?? 0, pace !== undefined && state.state === "ready");
       const paused = facts.paused?.get(key) ?? 0;
       const model = facts.models?.get(key) ?? null;
-      const word = rowWords(state, meter, paused, now);
+      const word = rowWords(state, meter, paused, now, roomWords(facts.pacing, paceKey(account.githubId, account.label), now));
+      const running = facts.running?.get(key) ?? 0;
       // Connecting acts on a sign-in kept for its own person (#7467): only they are offered it, and only where the machine has the CLI.
       const signIn = mine && cliInstalled;
       // One action, only when something needs a press: a setup step first, then the usage sign-in, then a test for starts not taken.
@@ -141,7 +168,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
         word,
         about,
         reason: needs?.words ?? null,
-        hour: `${account.startedLastHour} this hour`,
+        running: plural(running, "agent", "agents"),
         model,
         meter,
         action,
@@ -153,7 +180,7 @@ export function agentsData(accounts: readonly Account[], line: readonly QueueRow
           disconnect: signIn && meter.state !== "none",
           history: meter.state !== "none",
           starting: mine ? ACCOUNTS_PATH : null,
-          waiting: waiting ? { words: `${plural(waiting, "start", "starts")} waiting in Queue`, href: QUEUE_PATH } : null,
+          waiting: waiting ? { words: `${plural(waiting, "start", "starts")} waiting in line`, href: WORK_PATH } : null,
         },
       };
     }),
@@ -172,7 +199,7 @@ export interface MeterSaid {
  * hearing from the account, which is its sign-in ending or the meter refusing: its last reading is still drawn, with its
  * age; "none" when it was never connected.
  */
-export function meterOf(said: MeterSaid | null, now: Date, stops: MeterStops = DEFAULT_METER_STOPS): AgentsData["accounts"][number]["meter"] {
+export function meterOf(said: MeterSaid | null, now: Date, stops: MeterStops = DEFAULT_METER_STOPS, needed = 0, paced = false): AgentsData["accounts"][number]["meter"] {
   const state = !said ? "none" : now.getTime() - said.readAt.getTime() <= METER_FRESH_MINUTES * 60_000 ? "on" : "stale";
   const window = (kind: string, name: string, stop: number) => {
     const one = said?.limits.find((limit) => limit.kind === kind);
@@ -180,10 +207,15 @@ export function meterOf(said: MeterSaid | null, now: Date, stops: MeterStops = D
     const reset = one?.resetsAt && Number.isFinite(Date.parse(one.resetsAt)) ? one.resetsAt : null;
     // A reset already past says nothing about now: the window has started over, so a stale reading does not draw it.
     const resetsAt = reset && Date.parse(reset) > now.getTime() ? reset : null;
-    // Down, never up: 84.6% is below an 85% stop line, and starting still sends agents there (meter.ts compares the exact value).
+    // Down, never up: 94.6% is below a 95% stop line, and starting still sends agents there (meter.ts compares the exact value).
     const percent = one ? Math.floor(one.percent) : null;
     // A 5-hour window with no reset time has no use in it since it last reset: it is not running.
-    return { name, percent, resetsAt, running: one ? Boolean(one.resetsAt) || one.percent > 0 : false, stop };
+    // On a paced 5-hour window (pacing.ts): what its running agents still need before it resets, drawn striped after what
+    // is used, and the room left for more up to the stop line.
+    const pacedHere = paced && kind === "session" && percent !== null && state === "on";
+    const need = pacedHere && percent !== null ? Math.max(0, Math.min(100 - percent, needed)) : 0;
+    const room = pacedHere && percent !== null ? Math.max(0, stop - percent - need) : 0;
+    return { name, percent, resetsAt, running: one ? Boolean(one.resetsAt) || one.percent > 0 : false, stop, needed: need, room };
   };
   // A sign-in whose first reading never came is kept with a reading at time 0 (meter-connect-http.ts): never read.
   return { state, readAt: said && said.readAt.getTime() > 0 ? said.readAt.toISOString() : null, windows: [window("session", "5-hour", stops.session), window("weekly_all", "Week", stops.weekly)] };
@@ -202,6 +234,10 @@ export interface AccountFacts {
   paused?: ReadonlyMap<string, number>;
   /** The model its newest agent said it runs on, as people say it (#7129), by `githubId\nlabel`. */
   models?: ReadonlyMap<string, string>;
+  /** Agents running in it now, paused ones too (queue.ts `runningStarts`), by `githubId\nlabel`. */
+  running?: ReadonlyMap<string, number>;
+  /** Each account's 5-hour pace (pacing.ts `readPacing`); absent where the caller read none. */
+  pacing?: Pacing;
 }
 
 /** How far back an agent's word on its model counts for its account's row. */

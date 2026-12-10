@@ -466,7 +466,8 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
-#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360),
+#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360), the Directory
+(built 2026-12-09, #7434 to #7436),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
@@ -534,7 +535,9 @@ attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
-changed and Blocked members, 3F2, #7444), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
+changed and Blocked members, 3F2, #7444), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to
+#7436) with a member's page pushed over it (`/x/member?member=<userId>`, which a channel's members,
+who reacted and Search's people open too), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
 plus's ask line and Search's "Ask about…" push; every other page (the other places behind the
 chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
@@ -614,10 +617,15 @@ Known limits until Stage 1:
   for today's app, `/events?task=` and `/events?view=tasks` go back to Activity
   (`movedActivityRedirects`).
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
-  `document` since 3C7 (#7299: the file opens in the new viewer); a file's Who can see, the Minutes
-  filter, a panel and a new upload stay on today's page.
+  `document` since 3C7 (#7299: the file opens in the new viewer), and `panel` and `access` since
+  3C6 and 3C9 (#7298, #7301: Upload over a place, and a folder's or a file's Who can see, open in the
+  new page; today's `panel=import` opens plain Resources there); the type filter and a new upload
+  (`type`, `new`) stay on today's page.
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
+  `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
+  Actives, Alumni or Invited list, a member open beside it, and its sort); a new invite (`new`)
+  stays on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
@@ -712,11 +720,12 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
    code, and the features the cutover removes (the epic names Groups: its screens and API here, its
    tables after that API is live, by the rule in step 7). The Signet theme goes only once nothing
    outside the app reads it. Checked 2026-12-01 with
-   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site,
-   which is outside the cutover, draws from it (its stylesheet, its typed tokens and the shared
-   Tailwind preset), and two of the desktop app's specs import it. So the sweep moves those off it
-   first, or leaves the theme's modules, `packages/theme/src/signet.spec.ts` and the page that spec
-   reads (`spec/ui/design-system/foundations.md`) for the PR that does. The spec pages and sections
+   `git grep -l -E "@repo/theme/(signet|tailwind)" -- apps/landing apps/desktop`: the marketing site
+   and two of the desktop app's specs drew from it then. Checked again 2026-12-09: neither does now,
+   since the site moved to the new look's `frapp.css` (#6138). What still reads the theme from
+   outside the app is `packages/theme`'s own specs, which hold `signet.css` to the web app and
+   `packages/theme/src/signet.spec.ts` to the page it reads
+   (`spec/ui/design-system/foundations.md`); the sweep deletes them with the theme. The spec pages and sections
    the sweep deletes or rewrites are listed on
    [#6461](https://github.com/frapplive/Frapp/issues/6461#issuecomment-7325261357), and each legacy
    page says the same at its own top.

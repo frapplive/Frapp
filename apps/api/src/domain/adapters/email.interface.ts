@@ -57,6 +57,13 @@ export interface SendInterestFormPushedUpEmailParams {
   councilName: string;
 }
 
+/** The marketing site's waitlist confirmation (#7520). */
+export interface SendWaitlistJoinedEmailParams {
+  to: string;
+  /** How many chapters are founding chapters (`FOUNDING_CHAPTER_COUNT`). */
+  foundingCount: number;
+}
+
 export interface SendBidConfirmEmailParams {
   /** The PNM's address, as the member who recorded the acceptance gave it. */
   to: string;
@@ -108,4 +115,11 @@ export interface IEmailProvider {
    * never throws, `false` when it didn't go out.
    */
   sendBidConfirmEmail(params: SendBidConfirmEmailParams): Promise<boolean>;
+  /**
+   * "You are on the Frapp waitlist", once per address (#7520). Same
+   * contract: never throws, `false` when it didn't go out.
+   */
+  sendWaitlistJoinedEmail(
+    params: SendWaitlistJoinedEmailParams,
+  ): Promise<boolean>;
 }

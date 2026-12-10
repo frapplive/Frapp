@@ -161,6 +161,9 @@ Stage 5 removes it from the code. FIJI chapters never see Greek letters.
 
 ## The landing
 
-The marketing site is not part of the cutover's fence. It keeps its own boards in
-[`spec/ui/landing/reference/`](../../../spec/ui/landing/reference/README.md), which bind `apps/landing`,
-and [`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md) carries its decisions.
+The marketing site is not part of the cutover's fence, but it is on the new look: since 2026-12-09
+`apps/landing` imports `@repo/theme/frapp.css` and no Signet stylesheet (#6138). It is built from an
+approved canvas that is not committed, and
+[`spec/ui/landing/README.md`](../../../spec/ui/landing/README.md) carries its picks and rules. Its
+scenes draw the app's screens on the shared tokens, so a picked board that changes a screen the site
+draws means the matching scene changes too.

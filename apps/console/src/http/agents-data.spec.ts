@@ -103,6 +103,7 @@ const card = {
   pull: null,
   returned: null,
   carryOn: false,
+    finding: false,
   askedFrom: null,
   answerHandedAt: null,
   answeredByGithubId: null,

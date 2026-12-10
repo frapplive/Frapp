@@ -33,6 +33,7 @@ import { Face } from "../ui/face";
 import { CardLine, CardLink, CardShell, CardTitle, CardType } from "../ui/message-card";
 import { Glass } from "../ui/glass";
 import { Viewer, ViewerClose } from "../ui/viewer";
+import { CopyButton } from "../ui/copy-button";
 import { IconButton, IconLink } from "../ui/icon-button";
 import { ContextMenu, Menu, MoreMenu, type MenuEntry } from "../ui/menu";
 import { FilterButton, NewButton, PaneHeader } from "../ui/pane-header";
@@ -132,6 +133,9 @@ function IconButtons() {
       </Sample>
       <Sample label="disabled">
         <IconButton label="Download" disabled><Download aria-hidden="true" /></IconButton>
+      </Sample>
+      <Sample label="CopyButton: copies its value; a check for two seconds">
+        <CopyButton value="cole.hartman@example.edu" label="Copy email" failed="Select the email and copy it manually." />
       </Sample>
       <Sample label="IconLink: a link that saves its file, drawn as an icon button">
         <IconLink label="Download" href="data:text/plain,Northfield" download="northfield.txt">

@@ -59,6 +59,8 @@ const TENANT_SCOPE_BACKLOG: Record<string, string> = {
     'staging_app_builds lists Frapp Staging binaries (#6487), app-wide release data with no chapter column.',
   'supabase-chat-thread.repository.ts':
     'thread replies and chat_thread_follows are message-scoped like reactions (#3785); ChatThreadService authorizes the channel inside the chapter, then resolves the root in that channel, before any call. Backlog.',
+  'supabase-waitlist.repository.ts':
+    'waitlist_signups holds marketing-site sign-ups (#7520), written before any account or chapter exists; it has no chapter column. Its behaviour is in `supabase-waitlist.repository.behavior.spec.ts`.',
   'supabase-activation-milestone.repository.ts':
     'chapter-scoped and upsert-only; low blast radius, and no hook call site in the query-key migration. Backlog.',
 };

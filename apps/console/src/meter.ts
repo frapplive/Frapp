@@ -4,7 +4,7 @@
  * CLI (claude-cli.ts) and keeps the reading in `console.account_meters`
  * (migrations/0039). Starting reads it (starts.ts `readAccounts`, facts.ts
  * `meterFull`): an account whose 5-hour use or weekly use is at its stop line
- * or more (settings.ts `meterStops`: 85% and 95% unless the owner set others) takes no new start
+ * or more (settings.ts `meterStops`: 95% of each unless the owner set others; pacing.ts keeps room below it) takes no new start
  * until the latest reset among its full windows, so what already runs in it has
  * the rest (Paul, 2026-12-09: "prevent new agents on an account when within a certain range 95% for weekly and 85% for 5 hour").
  *

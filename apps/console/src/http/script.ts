@@ -3,17 +3,15 @@ import { NOTICE_PARAMS } from "./notice.js";
  * The console's one script, served from its own address and nowhere else.
  * It adds what a page cannot do by itself: the Find menu over any page, its
  * keys, closing an open menu on a click elsewhere, every press showing it
- * is working until the next page draws and sending a form only once, a copy button, a button held off until a name is typed, the related issues under a new issue's title, the
- * call log's rows that open and arrive as calls are made, and every other
+ * is working until the next page draws and sending a form only once, the related issues under a new issue's title, and every other
  * page fetching itself again when what it shows changes. Every
  * server page works without it (menus are `details`; Find's own page, `/find`, is a React page since #7176 and needs its bundle,
  * and the server itself files no second copy of an issue just filed, or
  * still being filed).
  *
- * Results are put into the page as text, never as markup. The exceptions
- * are the call log and a page fetching itself again: a row, what it opens
- * to and a page's pane are the server's own pages' markup, fetched from the
- * console's own address and parsed without running anything.
+ * Results are put into the page as text, never as markup. The exception is
+ * a page fetching itself again: its pane is the server's own page's markup,
+ * fetched from the console's own address and parsed without running anything.
  */
 export const SCRIPT = `(() => {
   "use strict";
@@ -34,12 +32,6 @@ export const SCRIPT = `(() => {
   // A press opening another tab or window leaves this page as it is.
   function elsewhere(target) {
     return !!target && target.toLowerCase() !== "_self";
-  }
-  // A typed token makes the page ask before it is left (input[data-ask], below). A press anywhere else may then be answered
-  // with Stay, which no event reports, so it is not marked: nothing is left greyed on a page that never went.
-  function mayStay(form) {
-    const ask = document.querySelector("input[data-ask]");
-    return !!ask && !!ask.value && ask.form !== form;
   }
   function bar() {
     let line = document.querySelector("body > .ld");
@@ -128,7 +120,7 @@ export const SCRIPT = `(() => {
   // Every form, once nothing else has taken its send over.
   document.addEventListener("submit", (event) => {
     const form = event.target instanceof HTMLFormElement ? event.target : null;
-    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target")) || mayStay(form)) return;
+    if (!form || event.defaultPrevented || elsewhere(form.getAttribute("target"))) return;
     form.dataset.sent = "1";
     // What is being sent no longer needs keeping; a refusal comes back from the server with it.
     if (form.hasAttribute("data-once") && form.querySelector("input[data-related]")) {
@@ -193,24 +185,6 @@ export const SCRIPT = `(() => {
     idle();
     for (const field of document.querySelectorAll("form input[name=once]")) field.value = freshValue();
   });
-  // A copy button puts its text on the clipboard and says so for a moment, in its own title.
-  document.addEventListener("click", (event) => {
-    const button = event.target instanceof Element ? event.target.closest("button[data-copy],button[data-copy-from]") : null;
-    if (!button || !navigator.clipboard) return;
-    const said = button.getAttribute("title");
-    // Its own text, or the text of the element it names.
-    const from = button.hasAttribute("data-copy") ? null : document.getElementById(button.getAttribute("data-copy-from"));
-    navigator.clipboard.writeText(from ? from.textContent : button.getAttribute("data-copy") || "").then(() => {
-      button.classList.add("done");
-      button.setAttribute("title", "Copied");
-      button.setAttribute("aria-label", "Copied");
-      window.setTimeout(() => {
-        button.classList.remove("done");
-        button.setAttribute("title", said);
-        button.setAttribute("aria-label", said);
-      }, 1600);
-    }, () => {});
-  });
   // A dialog that is a page of its own closes on Escape by going where its close button goes.
   const leave = document.querySelector("a[data-esc]");
   if (leave) {
@@ -218,30 +192,6 @@ export const SCRIPT = `(() => {
       const find = document.getElementById("find");
       if (event.key === "Escape" && !(find && find.open)) window.location.assign(leave.href);
     });
-  }
-  // A typed token is kept nowhere and Claude shows it once, so leaving with one typed asks first (the browser's own question).
-  const unkept = document.querySelector("input[data-ask]");
-  if (unkept && unkept.form) {
-    let sending = false;
-    unkept.form.addEventListener("submit", () => {
-      sending = true;
-    });
-    window.addEventListener("beforeunload", (event) => {
-      if (!sending && unkept.value) event.preventDefault();
-    });
-  }
-  // A field that must match a name before its form is sent (removing a start address): the button stays off until it does.
-  // The server checks the same thing, so this only saves a press that would be refused.
-  const match = document.querySelector("input[data-match]");
-  const guarded = match && match.form ? match.form.querySelector("button[type=submit]") : null;
-  if (match && guarded) {
-    const check = () => {
-      const same = match.value.trim() === match.getAttribute("data-match");
-      guarded.disabled = !same;
-      guarded.classList.toggle("off", !same);
-    };
-    match.addEventListener("input", check);
-    check();
   }
   // New issue: the open issues whose titles look like the one being typed.
   const title = document.querySelector("input[data-related]");
@@ -317,25 +267,6 @@ export const SCRIPT = `(() => {
     });
   }
 
-  // The server's own markup, as nodes. Nothing in it runs.
-  const nodesOf = (html) => [...new DOMParser().parseFromString(html, "text/html").body.childNodes];
-  // A call in the log opens in place; what was recorded about it is fetched the first time.
-  document.addEventListener("toggle", (event) => {
-    const row = event.target instanceof HTMLDetailsElement && event.target.hasAttribute("data-call") ? event.target : null;
-    if (!row || !row.open || row.dataset.got) return;
-    row.dataset.got = "1";
-    fetch("/settings/gateway/calls/" + row.dataset.call + "?part=1", { headers: { Accept: "text/html" }, credentials: "same-origin" })
-      .then((response) => {
-        // Signed out, or the session ended: the page says so on the next load.
-        if (response.redirected || response.status === 401 || response.status === 403) return window.location.reload();
-        if (!response.ok) throw new Error("not read");
-        return response.text().then((html) => row.querySelector(".cd").replaceChildren(...nodesOf(html)));
-      })
-      .catch(() => {
-        // The link to the call's own page is still there, and the next opening asks again.
-        delete row.dataset.got;
-      });
-  }, true);
   // A stream from the console (live.ts). A browser comes back by itself from a dropped connection; from a refusal
   // (the console full, or restarting) it does not, so that is tried again here, further apart each time and
   // never given up: after five it says "Not live" and carries on trying once a minute. \`address\` is asked each
@@ -374,67 +305,6 @@ export const SCRIPT = `(() => {
     };
     return { start, stop, live: () => source !== null && source.readyState === 1 };
   };
-  // The log is live: a call made while the page is open is put at its top, and today's counts go up.
-  const live = document.querySelector("[data-live]");
-  if (live && typeof window.EventSource === "function") {
-    const list = live.querySelector("[data-live-list]");
-    const state = live.querySelector("[data-live-state]");
-    const pause = live.querySelector("[data-live-pause]");
-    const ROWS_MOST = 500;
-    let last = Number(live.dataset.liveLast) || 0;
-    // A call can be sent twice (caught up on, and published as the stream opened); it is counted and drawn once.
-    const seen = new Set();
-    let paused = false;
-    const say = (word, on) => {
-      state.hidden = false;
-      state.classList.toggle("on", on);
-      state.lastElementChild.textContent = word;
-    };
-    const add = (node) => {
-      // A count shown as "10,000+" has stopped counting.
-      if (!node || /[^0-9,]/.test(node.textContent)) return;
-      node.textContent = (Number(node.textContent.replace(/,/g, "")) + 1).toLocaleString("en-US");
-    };
-    const stream = liveSource(() => live.dataset.live + (live.dataset.live.includes("?") ? "&" : "?") + "after=" + last, {
-      // More was missed than is sent one by one.
-      reload: () => window.location.reload(),
-      call: (event) => {
-        const call = JSON.parse(event.data);
-        if (!(call.id > 0) || seen.has(call.id) || document.getElementById("call-" + call.id)) return;
-        seen.add(call.id);
-        if (seen.size > 2000) seen.delete(seen.values().next().value);
-        if (call.id > last) last = call.id;
-        if (call.tool) {
-          add(document.querySelector('[data-tally="calls"]'));
-          add(document.querySelector('[data-tally-tool="' + call.tool.replace(/[^a-z_]/g, "") + '"]'));
-        }
-        if (call.refused) add(document.querySelector('[data-tally="refused"]'));
-        if (!call.html) return;
-        const empty = list.querySelector("[data-live-empty]");
-        if (empty) empty.remove();
-        list.prepend(...nodesOf(call.html));
-        add(live.querySelector("[data-live-count]"));
-        // The page holds a bounded number of rows; an open one is left where it is.
-        const rows = list.querySelectorAll("details.cl");
-        for (let at = rows.length - 1; at >= ROWS_MOST && !rows[at].open; at -= 1) rows[at].remove();
-      },
-    }, (word, on) => {
-      if (!paused) say(word, on);
-    });
-    pause.hidden = false;
-    pause.addEventListener("click", () => {
-      paused = !paused;
-      pause.textContent = paused ? "Resume" : "Pause";
-      if (paused) {
-        stream.stop();
-        say("Paused", false);
-      } else {
-        stream.start();
-      }
-    });
-    stream.start();
-  }
-
   // The sidebar's agents scroll with no bar (styles.ts): a fade at the list's foot says more is below, and only then.
   const fade = () => {
     const list = document.querySelector("nav.sd .sbl");
@@ -452,7 +322,7 @@ export const SCRIPT = `(() => {
   // keys are, and what they are typing. A page under a dialog, and one that answered a form, carry no areas and
   // stay as they are.
   const pane = document.querySelector("main.pane[data-live-areas]");
-  if (pane && !live && typeof window.EventSource === "function") {
+  if (pane && typeof window.EventSource === "function") {
     const shown = pane.querySelector("[data-page-live]");
     const FOCUSABLE = "a[href], button, summary, input, select, textarea, [tabindex]";
     let wait = 0;
@@ -634,7 +504,7 @@ export const SCRIPT = `(() => {
   document.addEventListener("click", (event) => {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target")) || mayStay(null)) return;
+    if (!link || link.hasAttribute("download") || link.hasAttribute("data-find") || elsewhere(link.getAttribute("target"))) return;
     const href = link.getAttribute("href") || "";
     if (href.startsWith("#")) return;
     const to = new URL(link.href, document.baseURI);

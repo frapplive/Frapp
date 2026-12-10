@@ -296,4 +296,33 @@ describe('ResendEmailProvider', () => {
       await expect(provider.sendSchoolCodeEmail(school)).resolves.toBe(false);
     });
   });
+
+  it('sends the waitlist confirmation with the founding offer and a reply-to (#7520)', async () => {
+    const fetchMock = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(null, { status: 200 }));
+    const provider = new ResendEmailProvider({
+      apiKey: 're_test',
+      fromAddress: 'Frapp <invites@mail.frapp.live>',
+    });
+
+    await expect(
+      provider.sendWaitlistJoinedEmail({
+        to: 'president@example.com',
+        foundingCount: 25,
+      }),
+    ).resolves.toBe(true);
+
+    const body = JSON.parse((fetchMock.mock.calls[0][1] as any).body);
+    expect(body.to).toBe('president@example.com');
+    expect(body.subject).toBe('You are on the Frapp waitlist');
+    expect(body.reply_to).toBe('team@frapp.live');
+    for (const part of [body.text, body.html]) {
+      expect(part).toContain(
+        'The first 25 chapters on the list are founding chapters, and their first semester is free.',
+      );
+      expect(part).toContain('To come off the list, reply to this email.');
+      expect(part).not.toContain('Signet');
+    }
+  });
 });

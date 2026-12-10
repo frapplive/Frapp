@@ -1,0 +1,67 @@
+/* The MCP gateway and one call (web/pages/gateway.tsx, #7403): the address with its copy button, today's tiles, the
+   tools and the accounts side by side, the log as a table whose rows open in place, and one call's facts and payloads. */
+.gw .sec .n{margin-left:6px;font-weight:400;color:var(--mut2);font-variant-numeric:tabular-nums}
+.gw .sec .tail{margin-left:auto;display:inline-flex;align-items:center;gap:10px;font-weight:600}
+.gw .num{font-variant-numeric:tabular-nums}
+.gw .fa{color:var(--mut2)}
+.gw .sm{font-size:12.5px;font-weight:500}
+.gwh{display:inline-flex;align-items:center;gap:4px;min-width:0}
+.gwh .chip{max-width:min(420px,60vw)}
+.cpy.done{color:var(--ok)}
+.gwt{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.gwtile{padding:12px 16px 14px;border-left:1px solid var(--line);min-width:0}
+.gwtile:first-child{border-left:0}
+.gwtile .big{font-size:26px;font-weight:300;line-height:34px}
+.gwg{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;align-items:start}
+.gwtl{display:grid;grid-template-columns:minmax(0,170px) minmax(0,1fr) 56px 48px;align-items:center;gap:12px;min-height:40px;padding:4px 14px;border-top:1px solid var(--line);font-size:13.5px;font-weight:400;color:inherit}
+.gwtl:first-child{border-top:0}
+.gwtl:hover{background:var(--held);color:inherit}
+.gwtl .num{text-align:right}
+.gwst .btn{height:30px;padding:0 12px;font-size:13px}
+.gwst .btn.on{border-color:var(--acc-bd);background:var(--acc-bg);color:var(--acc)}
+.gwi{display:flex;align-items:center;gap:8px}
+.gwi .fld{width:140px}
+.gwi .btn{height:32px;padding:0 14px;font-size:13.5px}
+.gwlog{display:flex;flex-direction:column;gap:4px;min-width:0}
+.gwl{display:grid;grid-template-columns:150px minmax(0,150px) minmax(0,1fr) 72px minmax(0,1.2fr) 70px;align-items:center;gap:14px;min-height:40px;padding:4px 14px;font-size:13.5px;white-space:nowrap;cursor:pointer;list-style:none}
+.gwl>*{min-width:0}
+.gwth{min-height:20px;cursor:default;font-size:12px;color:var(--mut2);font-weight:600}
+.gwc{border-top:1px solid var(--line)}
+.gwc:first-child{border-top:0}
+.gwc[open]>summary{background:var(--held)}
+.gwl:hover{background:var(--held)}
+.gwth:hover{background:none}
+.gww{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.gwo{display:inline-flex;align-items:center;gap:8px;min-width:0}
+.gwm{text-align:right}
+.gwmore{display:flex;justify-content:center}
+.gwmore .btn{height:32px;padding:0 14px;font-size:13.5px}
+.gwd{padding:12px 14px;border-top:1px solid var(--line)}
+.grp.gwd{border-top:1px solid var(--line)}
+.gwf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.gws{display:flex;flex-direction:column;gap:14px;min-width:0}
+.gwkv{display:grid;grid-template-columns:112px minmax(0,1fr);gap:10px 12px;margin:0;font-size:13.5px;align-items:start}
+.gwkv dt{color:var(--mut2)}
+.gwkv dd{margin:0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
+.gwwr{overflow-wrap:anywhere;white-space:normal}
+.gwn{display:grid;grid-template-columns:150px minmax(0,1fr) 16px 70px;align-items:center;gap:12px;min-height:36px;padding:4px 14px;border-top:1px solid var(--line);font-size:13px;font-weight:400;color:inherit}
+.gwn:first-child{border-top:0}
+a.gwn:hover{background:var(--held);color:inherit}
+.gwn.on{background:var(--acc-bg)}
+.gwp{font-family:var(--mono);font-size:12.5px;line-height:20px;background:#0f0e12;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0;white-space:pre-wrap;overflow-wrap:anywhere;max-height:320px;overflow:auto;color:rgba(255,255,255,.84)}
+/* On a phone: the tiles and the two columns stack, and a row keeps its time, tool, mark and took. */
+@media (max-width:820px){
+  .gwg,.gwf{grid-template-columns:minmax(0,1fr)}
+  .gwl{grid-template-columns:minmax(0,92px) minmax(0,1fr) 22px 56px;gap:10px}
+  .gwl>:nth-child(2),.gwl .gwa{display:none}
+  .gwl .gwo>span:last-child{display:none}
+  .gwtl{grid-template-columns:minmax(0,1fr) 48px}
+  .gwtl .gwtw,.gwtl .gwtk{display:none}
+  .gwkv{grid-template-columns:88px minmax(0,1fr)}
+  .gwn{grid-template-columns:minmax(0,92px) minmax(0,1fr) 16px 56px}
+}
+@media (max-width:520px){
+  .gwt{grid-template-columns:minmax(0,1fr)}
+  .gwtile{border-left:0;border-top:1px solid var(--line)}
+  .gwtile:first-child{border-top:0}
+}

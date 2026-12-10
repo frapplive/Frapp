@@ -338,7 +338,7 @@ describe("ProspectSide", () => {
     expect(state.createTag).toHaveBeenCalledWith("Legacy", expect.anything());
   });
 
-  it("reads the bid and offers no bid action", () => {
+  it("leaves the bid to the pane's strip", () => {
     renderSide({
       permissions: CHAIR,
       candidate: prospect({
@@ -346,10 +346,8 @@ describe("ProspectSide", () => {
         bid_answered_by_name: "Dana",
       }),
     });
-    expect(screen.getByText(/^Declined, recorded by Dana/)).toBeInTheDocument();
-    for (const action of ["Extend bid", "Record acceptance", "Rescind bid"]) {
-      expect(screen.queryByRole("button", { name: action })).toBeNull();
-    }
+    expect(screen.queryByText(/^Declined, recorded by Dana/)).toBeNull();
+    expect(screen.queryByText("Bid")).toBeNull();
   });
 
   it("shows the sign-up form's answers for a prospect who signed up", () => {

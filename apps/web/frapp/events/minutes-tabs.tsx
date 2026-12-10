@@ -4,10 +4,18 @@ import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
 import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
-import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import {
+  CalendarX,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Trash2,
+} from "lucide-react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
   filterMinutesTasks,
+  type DraftMinutes,
+  type EventMinutes,
   type MinutesComingUpRow,
   type MinutesDecisionRow,
   type MinutesPartRow,
@@ -24,15 +32,23 @@ import {
   MINUTES_TASKS_SHOWN,
   minutesDecisionsCut,
   minutesPreviewCuts,
+  MINUTES_EDITOR_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
+  MINUTES_DRAFT_COPY,
   eventWebHref,
+  moreLabel,
+  withActionItemWho,
+  type MeetingActionItem,
+  type MinutesDraftTaskRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
+import { DateField } from "../ui/date-field";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -43,6 +59,13 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { ActionItemWhoChip } from "./action-item-who";
+
+/** Minutes drawn under the tabs: posted, or the reader's own draft (3B7). */
+export type TabbedEventMinutes = Extract<
+  EventMinutes,
+  { status: "posted" } | { status: "draft" }
+>;
 
 /**
  * A posted meeting's tabs on its event page (cutover 3B2 and 3B3, #7280 and
@@ -54,6 +77,11 @@ import { StatusSymbol } from "../ui/status-symbol";
  *
  * A Notes row opens its part on its own page (3B4, `minutes-part.tsx`).
  * People's Edit attendance opens `?attend=1` over the page (3A7).
+ *
+ * The reader's own draft is reviewed under the same tabs before it posts
+ * (3B7, #7289; R7Draft): Summary and Notes as they will read, Coming up
+ * read only, and Tasks as the action items stand, each with a name and a
+ * date to set, saved through the one-page editor's own save.
  */
 export function MinutesTabs({
   minutes,
@@ -64,7 +92,7 @@ export function MinutesTabs({
   onOpenPart,
   onAttend,
 }: {
-  minutes: PostedMinutes;
+  minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
@@ -75,9 +103,19 @@ export function MinutesTabs({
   onAttend: () => void;
 }) {
   const content = {
-    summary: <MinutesSummary summary={minutes.summary} />,
+    summary: (
+      <MinutesSummary
+        summary={minutes.summary}
+        draft={minutes.status === "draft"}
+      />
+    ),
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
-    tasks: <MinutesTasksTab tasks={minutes.tasks} />,
+    tasks:
+      minutes.status === "draft" ? (
+        <DraftTasksTab minutes={minutes} />
+      ) : (
+        <MinutesTasksTab tasks={minutes.tasks} />
+      ),
     people: people ? (
       <MinutesPeopleTab
         people={people}
@@ -112,8 +150,16 @@ export function minutesTabsShown(
 /** No dates are read for the create check: only who may make an event. */
 const NO_DATES: readonly { date: string; text: string }[] = [];
 
-function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
-  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
+function MinutesSummary({
+  summary,
+  draft,
+}: {
+  summary: PostedMinutes["summary"];
+  /** A draft adds nothing to the calendar before it posts. */
+  draft: boolean;
+}) {
+  const canAddEvents =
+    useComingUpTracking(NO_DATES).canCreateEvents && !draft;
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -470,6 +516,108 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
         ) : null,
       )}
     </>
+  );
+}
+
+/**
+ * A draft's Tasks (R7Draft): Has someone, what becomes a task when it
+ * posts, then Nobody named, what stays in the minutes; three of each, then
+ * Show all. Each row's who and date are chips, and ⋯ removes it. Every
+ * change is the draft's own edit, which saves itself as the editor does.
+ */
+function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
+  const { tasks, editor } = minutes;
+  const copy = MINUTES_DRAFT_COPY;
+  const items = editor.draft.content.action_items;
+  const change = (
+    index: number,
+    next: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) =>
+    editor.edit({
+      action_items: items.flatMap((item, at) => {
+        if (at !== index) return [item];
+        const changed = next(item);
+        return changed ? [changed] : [];
+      }),
+    });
+  const render = (row: MinutesDraftTaskRow) => (
+    <DraftTaskRow
+      key={row.index}
+      row={row}
+      onChange={(next) => change(row.index, next)}
+    />
+  );
+  if (tasks.total === 0) return <EmptyLine>{copy.none}</EmptyLine>;
+  return (
+    <>
+      {tasks.named.length > 0 ? (
+        <CutSection
+          title={copy.hasSomeone}
+          count={tasks.named.length}
+          rows={tasks.named}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+      {tasks.nobody.length > 0 ? (
+        <CutSection
+          title={copy.nobodyNamed}
+          count={`${tasks.nobody.length} · ${copy.notYetTasks}`}
+          rows={tasks.nobody}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function DraftTaskRow({
+  row,
+  onChange,
+}: {
+  row: MinutesDraftTaskRow;
+  onChange: (next: (item: MeetingActionItem) => MeetingActionItem | null) => void;
+}) {
+  const copy = MINUTES_DRAFT_COPY;
+  const entries: MenuEntry[] = [
+    ...(row.due
+      ? [
+          {
+            label: MINUTES_EDITOR_COPY.actionItem.removeDue,
+            icon: <CalendarX />,
+            onSelect: () => onChange((item) => ({ ...item, due_date: null })),
+          } satisfies MenuEntry,
+        ]
+      : []),
+    {
+      label: copy.remove,
+      icon: <Trash2 />,
+      danger: true,
+      onSelect: () => onChange(() => null),
+    },
+  ];
+  return (
+    <Row
+      title={row.title}
+      trailing={
+        <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+          <ActionItemWhoChip
+            label={copy.who(row.title)}
+            who={row.who}
+            onChange={(who) => onChange((item) => withActionItemWho(item, who))}
+          />
+          <DateField
+            size="chip"
+            label={copy.due(row.title)}
+            placeholder={copy.addDate}
+            value={row.due}
+            onChange={(due_date) => onChange((item) => ({ ...item, due_date }))}
+          />
+          <MoreMenu size="small" label={moreLabel(row.title)} entries={entries} />
+        </span>
+      }
+    />
   );
 }
 

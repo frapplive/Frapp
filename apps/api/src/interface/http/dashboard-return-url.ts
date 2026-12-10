@@ -1,5 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
-import { CORS_ALLOWED_ORIGINS } from './cors.options';
+import { DASHBOARD_ORIGINS } from './cors.options';
 import {
   deploymentEnvironment,
   type DeploymentEnvironment,
@@ -23,7 +23,7 @@ export function assertDashboardReturnUrl(
   } catch {
     origin = null;
   }
-  if (!origin || !CORS_ALLOWED_ORIGINS[environment].includes(origin)) {
+  if (!origin || !DASHBOARD_ORIGINS[environment].includes(origin)) {
     throw new BadRequestException(
       `${field} must be a Frapp dashboard address.`,
     );

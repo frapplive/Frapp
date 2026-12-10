@@ -5,11 +5,11 @@ import {
   releaseNoteGroups,
 } from "@repo/validation";
 import { ReleaseNoteChangeCard } from "../../components/changelog/release-note-change-card";
-import { SitePage } from "../../components/site-page";
+import { ProsePage } from "../../components/site/prose-page";
 import { routeMetadata } from "../../lib/route-metadata";
 
 export const metadata: Metadata = routeMetadata({
-  title: "Changelog · Frapp",
+  title: "What's new · Frapp",
   description:
     "What's new in Frapp: the changes that reached members, newest first, in the same words the app's What's new uses.",
   path: "/changelog",
@@ -31,37 +31,25 @@ export const metadata: Metadata = routeMetadata({
  */
 export default function ChangelogPage() {
   return (
-    <SitePage
-      title="Changelog"
-      lead="What's new in Frapp, newest first. These are the same updates members see under What's new in the app."
+    <ProsePage
+      title="What's new"
+      lead="The same updates members see under What's new in the app, newest first."
     >
       {RELEASE_NOTES.length === 0 ? (
-        <p className="text-body text-muted-foreground">Nothing here yet.</p>
+        <p>Nothing here yet.</p>
       ) : (
-        <ol className="space-y-12">
+        <ol className="notes">
           {RELEASE_NOTES.map((note) => (
-            <li
-              key={`${note.date}-${note.title}`}
-              className="border-t border-border pt-8"
-            >
+            <li key={`${note.date}-${note.title}`}>
               <article aria-labelledby={`note-${note.date}`}>
-                <time
-                  dateTime={note.date}
-                  className="text-caption text-muted-foreground"
-                >
+                <time dateTime={note.date} className="prose-lead">
                   {formatReleaseNoteDate(note.date)}
                 </time>
-                <h2 id={`note-${note.date}`} className="mt-2 text-title">
-                  {note.title}
-                </h2>
+                <h2 id={`note-${note.date}`}>{note.title}</h2>
                 {releaseNoteGroups(note).map((group) => (
-                  <section key={group.place} className="mt-4">
-                    {group.label ? (
-                      <h3 className="mb-3 text-caption font-medium text-foreground">
-                        {group.label}
-                      </h3>
-                    ) : null}
-                    <ul className="space-y-2">
+                  <section key={group.place}>
+                    {group.label ? <h3 className="note-place">{group.label}</h3> : null}
+                    <ul className="note-cards">
                       {group.lines.map((change) => (
                         <ReleaseNoteChangeCard key={change} line={change} />
                       ))}
@@ -73,6 +61,6 @@ export default function ChangelogPage() {
           ))}
         </ol>
       )}
-    </SitePage>
+    </ProsePage>
   );
 }

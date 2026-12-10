@@ -1,20 +1,24 @@
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import {
   RESOURCES_WORDS,
+  movableFiles,
   placeAudience,
   documentChangedAt,
   resourceFileRowMeta,
   resourceFolderLine,
   resourcePath,
   useNowDate,
+  type ResourceDocumentRow,
   type ResourcesData,
   type ResourcesPlace,
 } from "@repo/hooks";
 import { fileKind } from "@repo/hooks/document-library";
 import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Checkbox } from "../ui/checkbox";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
@@ -75,18 +79,35 @@ export function ResourcesPlaceHead({
   );
 }
 
-/** What a folder holds: web's `ResourcesPlaceList`, folders then files. */
+/**
+ * What a folder holds: web's `ResourcesPlaceList`, folders then files. In
+ * select mode (from the header's More, 3C6, #7298) each movable file takes
+ * a tick, and Move moves the ticked ones.
+ */
 export function ResourcesPlaceList({
   place,
   data,
   menu,
+  selecting = false,
+  onDoneSelecting,
 }: {
   place: ResourcesPlace;
   data: ResourcesData;
   menu: ReturnType<typeof useResourceMenu>;
+  selecting?: boolean;
+  onDoneSelecting?: () => void;
 }) {
   const now = useNowDate();
   const index = data.index!;
+  if (selecting) {
+    return (
+      <SelectedFiles
+        files={movableFiles(place, data)}
+        menu={menu}
+        onDone={() => onDoneSelecting?.()}
+      />
+    );
+  }
   return (
     <Group>
       {place.folders.length === 0 && place.files.length === 0 ? (
@@ -114,7 +135,62 @@ export function ResourcesPlaceList({
   );
 }
 
+function SelectedFiles({
+  files,
+  menu,
+  onDone,
+}: {
+  files: readonly ResourceDocumentRow[];
+  menu: ReturnType<typeof useResourceMenu>;
+  onDone: () => void;
+}) {
+  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const chosen = files.filter((doc) => picked.has(doc.id));
+  return (
+    <View style={styles.selecting}>
+      <View style={styles.bar}>
+        <Text style={styles.count}>{RESOURCES_WORDS.selected(chosen.length)}</Text>
+        <LinkButton label={RESOURCES_WORDS.doneSelecting} onPress={onDone} />
+        <Button
+          variant="main"
+          size="base"
+          label={RESOURCES_WORDS.moveMany(chosen.length)}
+          unmet={chosen.length > 0 ? null : RESOURCES_WORDS.select}
+          onPress={() => menu.moveFiles(chosen, onDone)}
+        />
+      </View>
+      <View style={styles.ticks}>
+        {files.map((doc) => (
+          <Checkbox
+            key={doc.id}
+            checked={picked.has(doc.id)}
+            onCheckedChange={(on) =>
+              setPicked((current) => {
+                const next = new Set(current);
+                if (on) next.add(doc.id);
+                else next.delete(doc.id);
+                return next;
+              })
+            }
+          >
+            {doc.title}
+          </Checkbox>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  selecting: { gap: space[3] },
+  bar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space[3],
+    paddingHorizontal: size.screenInset,
+  },
+  count: { ...text("label"), color: color.text, flex: 1 },
+  ticks: { paddingHorizontal: size.screenInset, gap: space[3] },
   head: { paddingHorizontal: size.screenInset, gap: space[1] },
   path: {
     flexDirection: "row",

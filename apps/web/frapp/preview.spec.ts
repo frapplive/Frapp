@@ -141,6 +141,9 @@ describe("new Frapp preview routing", () => {
       ["/events?event=x&edit=1", "/x/events"],
       // Resources opens a file in its viewer (3C7, #7299).
       ["/documents?document=x", "/x/documents"],
+      // Upload and Who can see are the new page's (3C6 #7298, 3C9 #7301).
+      ["/documents?folder=f1&panel=upload", "/x/documents"],
+      ["/documents?access=x", "/x/documents"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -150,8 +153,8 @@ describe("new Frapp preview routing", () => {
       "/messagesx",
       // A link or a notification that names a thing opens today's page.
       "/events?hours=1",
-      "/documents?access=x",
-      "/members?member=x",
+      "/documents?type=x",
+      "/members?new=1",
       "/rush?view=follow-up",
       "/settings?page=roles",
       // Pages the new tree doesn't serve.
@@ -274,10 +277,16 @@ describe("new Frapp preview routing", () => {
         "new",
         "edit",
       ],
-      "/documents": ["folder", "document"],
+      "/documents": ["folder", "document", "panel", "access"],
       "/rush": ["prospect"],
+      "/members": ["tab", "member", "sort"],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
+    expect(Object.values(WEB_ADDRESS_PARAMS.members)).toEqual([
+      "tab",
+      "member",
+      "sort",
+    ]);
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");
