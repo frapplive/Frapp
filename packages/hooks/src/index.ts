@@ -75,6 +75,7 @@ export * from "./member-avatar-color";
 export * from "./member-avatar-paint";
 export * from "./member-phone-reach";
 export * from "./member-threads";
+export * from "./members-settings";
 export * from "./name-conversation";
 // The new Frapp preview switch (cutover Stage 0, #6443).
 export * from "./new-frapp-preview";
@@ -101,6 +102,7 @@ export * from "./resources-browse";
 export * from "./resources-changed";
 export * from "./resources-minutes";
 export * from "./resources-view";
+export * from "./roles-page";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
@@ -109,10 +111,13 @@ export * from "./rush-pipeline";
 export * from "./rush-work";
 export * from "./scheduled-message-times";
 export * from "./search-analytics";
+export * from "./semester-draft";
 export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 export * from "./service-points-preview";
 export * from "./service-totals";
+// The new Settings' Chapter profile page (3F4, #7446).
+export * from "./settings-chapter-profile";
 // The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
 export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).

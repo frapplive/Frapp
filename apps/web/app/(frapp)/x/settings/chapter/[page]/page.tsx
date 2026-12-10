@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
   settingsPageBySlug,
+  settingsPageItem,
   settingsPageView,
 } from "@repo/hooks/settings-pages";
 import { SettingsWindow } from "@/frapp/settings/settings-window";
@@ -11,7 +12,10 @@ const PATH = "/settings/chapter/[page]";
 
 type Props = {
   params: Promise<{ page: string }>;
-  searchParams: Promise<{ view?: string | string[] }>;
+  searchParams: Promise<{
+    view?: string | string[];
+    item?: string | string[];
+  }>;
 };
 
 // The window's name: the naming walk reads static titles only
@@ -26,9 +30,16 @@ export default async function NewFrappChapterSettingsPage({
 }: Props) {
   const { page } = await params;
   if (!settingsPageBySlug("chapter", page)) notFound();
-  // `?view=`: a list the page opens of its own (Chat's report queue, 3F7).
-  const { view } = await searchParams;
+  // `?view=`: a page the page opens of its own, where a search for it lands
+  // (Chat's report queue, 3F7); `?item=`: the tier, role or group it opens
+  // (3F4–3F6).
+  const { view, item } = await searchParams;
   return (
-    <SettingsWindow area="chapter" slug={page} view={settingsPageView(view)} />
+    <SettingsWindow
+      area="chapter"
+      slug={page}
+      view={settingsPageView(view)}
+      item={settingsPageItem(item)}
+    />
   );
 }

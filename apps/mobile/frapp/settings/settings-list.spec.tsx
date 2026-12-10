@@ -181,6 +181,28 @@ describe("the phone's Settings lists", () => {
     );
   });
 
+  it("holds a built Chapter page in its shape until the grants are read", async () => {
+    state.permissions = undefined;
+    await draw(<SettingsPageScreen id="members" view="fields" />);
+    expect(screenText(tree!)).not.toContain("Your role can't");
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === "Members and invites",
+      ).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("keeps a built page opened in its list's place from naming the list", async () => {
+    state.permissions = undefined;
+    await draw(<SettingsPageScreen id="roles" />);
+    expect(names()).toContain("Back to Chapter settings");
+    act(() => tree!.unmount());
+    await draw(<SettingsPageScreen id="roles" straight />);
+    expect(names()).not.toContain("Back to Chapter settings");
+  });
+
   it("calls nothing someone else's until the AI read answers", async () => {
     state.aiKnown = false;
     await draw(<SettingsPageScreen id="intelligence" />);
@@ -250,7 +272,7 @@ describe("the phone's Settings lists", () => {
   });
 
   it("says so at a page the viewer has nothing on", async () => {
-    await draw(<SettingsPageScreen id="roles" />);
+    await draw(<SettingsPageScreen id="logs" />);
     expect(screenText(tree!)).toContain(
       "Your role can't change anything on this page.",
     );

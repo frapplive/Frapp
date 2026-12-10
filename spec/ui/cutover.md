@@ -469,7 +469,11 @@ with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 an
 #7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
-settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=` with `&view=reports` for the report queue) is a placeholder that
+settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
+Semester, Roles and permissions, and Members and invites built 2026-12-10, #7446 to #7448, each page's
+own pages opening inside the window, where a link lands with `?view=` and, for a tier or a role,
+`&item=<id>`; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=`
+with `&view=reports` for the report queue) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -536,13 +540,15 @@ Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
-changed and Blocked members, 3F2, #7444; Chapter › Chat's report queue and channel list, and a
-feature page's tab and one permission's Who can at `&tab=` and `&can=`, 3F7, #7449), 3D2 to 3D4 the
-Directory (`/x/directory`, #7434 to #7436) with a member's page pushed over it
-(`/x/member?member=<userId>`, which a channel's members, who reacted and Search's people open too),
-and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…"
-push; every other page (the other places behind the chapter's page, What's new, and whatever else a
-tile of the plus starts) is a placeholder with a
+changed and Blocked members, 3F2, #7444; Chapter profile's, Semester's, Roles and permissions' and
+Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role, field or class one
+opens at `&item=<id>`; Chapter › Chat's report queue and channel list, and a feature page's tab and
+one permission's Who can at `&tab=` and `&can=`, 3F7, #7449), 3D2 to 3D4 the Directory
+(`/x/directory`, #7434 to #7436) with a member's page pushed over it (`/x/member?member=<userId>`,
+which a channel's members, who reacted and Search's people open too), and 3E5 Frapp Intelligence
+(`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…" push; every other page (the
+other places behind the chapter's page, What's new, and whatever else a tile of the plus starts) is a
+placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`

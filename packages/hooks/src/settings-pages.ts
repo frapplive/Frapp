@@ -1,5 +1,6 @@
 import {
   SETTINGS_INDEX,
+  SETTINGS_PAGE_VIEWS,
   SETTINGS_SEARCH_COPY,
   isSettingListed,
   searchSettings,
@@ -226,15 +227,20 @@ export function settingsPageBySlug(
 export function settingsPageView(
   value: string | string[] | null | undefined,
 ): SettingsPageView | undefined {
-  return value === "conversations" ||
-    value === "blocked" ||
-    value === "channels" ||
-    value === "reports" ||
-    value === "event-types" ||
-    value === "sections" ||
-    value === "drive"
-    ? value
+  return typeof value === "string" &&
+    (SETTINGS_PAGE_VIEWS as readonly string[]).includes(value)
+    ? (value as SettingsPageView)
     : undefined;
+}
+
+/**
+ * A `?item=` value: which tier, role or group a view opens (3F5, #7447),
+ * beside `?view=`. An id is opaque here; the page finds it or says it's gone.
+ */
+export function settingsPageItem(
+  value: string | string[] | null | undefined,
+): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
 /** The web address of a page, under the `/settings` the shell serves. */
@@ -273,6 +279,13 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
   "notifications",
   "chat",
+  // 3F4 (#7446): Chapter profile and Semester.
+  "chapter-profile",
+  "semester",
+  // 3F5 (#7447): Roles and permissions.
+  "roles",
+  // 3F6 (#7448): Members and invites.
+  "members",
   // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
   "chapter-chat",
   // 3F8 (#7450): Calendar, Meetings and Resources.

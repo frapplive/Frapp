@@ -227,6 +227,20 @@ export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
+/** The Directory's name for the list it opens on: `invited`. */
+export const DIRECTORY_LIST_PARAM = "list";
+
+/**
+ * The Directory, `/x/directory`, or opened on Invited
+ * (`/x/directory?list=invited`), as Members and invites' "Invited, not
+ * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ */
+export function directoryPath(list?: "invited"): string {
+  return list
+    ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
+    : PLACE_PATHS.directory;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 
@@ -516,6 +530,8 @@ export function settingsPageRoute(
   options: {
     straight?: boolean;
     view?: SettingsPageView;
+    /** The tier, role or group that screen opens (3F5, #7447). */
+    item?: string;
     /** A feature page's tab (3F7, #7449). */
     tab?: string;
     /** One permission's Who can, opened from a feature page's row. */
@@ -527,6 +543,8 @@ export function settingsPageRoute(
   // Conversations you changed, Chat's Blocked members, Chapter › Chat's
   // reports (3F7).
   if (options.view) route = `${route}&view=${options.view}`;
+  // The tier, role or group that screen opens (3F5, #7447).
+  if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
   if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
   if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
   // A chair's one area, opened in the list's place: its back goes to the

@@ -8,12 +8,20 @@ import {
   settingsOnPage,
   settingsPageById,
   settingsPageBySlug,
+  settingsPageItem,
   settingsPageSections,
+  settingsPageView,
+  settingNewWebPath,
   settingsPagePath,
   settingsPagesFor,
   type SettingsPagesContext,
 } from "./settings-pages";
-import { settingEntryById } from "./settings-search";
+import {
+  SETTINGS_INDEX,
+  SETTINGS_PAGE_VIEWS,
+  searchSettings,
+  settingEntryById,
+} from "./settings-search";
 
 const on = () => true;
 const as = (permissions: string[]): SettingsPagesContext => ({
@@ -173,5 +181,46 @@ describe("the new Settings' pages", () => {
         (section) => section.title,
       ),
     ).toEqual([""]);
+  });
+});
+
+describe("addresses of a page's own views (3F4–3F6)", () => {
+  it.each(SETTINGS_PAGE_VIEWS)("reads ?view=%s", (view) => {
+    expect(settingsPageView(view)).toBe(view);
+  });
+
+  it("drops a view that isn't one, and reads ?item= as given", () => {
+    expect(settingsPageView("nope")).toBeUndefined();
+    expect(settingsPageView(["mark"])).toBeUndefined();
+    expect(settingsPageItem("tier-1")).toBe("tier-1");
+    expect(settingsPageItem(" ")).toBeUndefined();
+    expect(settingsPageItem(["a", "b"])).toBeUndefined();
+  });
+
+  it.each(
+    SETTINGS_INDEX.filter((entry) => entry.home.view).map(
+      (entry) => [entry.id, entry] as const,
+    ),
+  )("%s lands on its view in the new window", (_id, entry) => {
+    expect(settingNewWebPath(entry)).toMatch(
+      new RegExp(`\\?view=${entry.home.view}$`),
+    );
+    expect(settingsPageView(entry.home.view)).toBe(entry.home.view);
+  });
+});
+
+describe("settings only the new Settings has (#6531)", () => {
+  const all = { permissions: ["*"], aiAvailable: true, isModuleEnabled: on };
+  const found = (ctx: Parameters<typeof searchSettings>[1]) =>
+    searchSettings("points term", ctx).map((match) => match.entry.id);
+
+  it("lists the Points term in the new Settings only", () => {
+    expect(found({ ...all, newSettings: true })).toContain("vocab-points");
+    expect(found(all)).not.toContain("vocab-points");
+    expect(
+      settingsOnPage("chapter-profile", { ...all, newSettings: true }).map(
+        (entry) => entry.id,
+      ),
+    ).toContain("vocab-points");
   });
 });

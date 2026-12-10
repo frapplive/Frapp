@@ -35,12 +35,16 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { ChapterProfilePage } from "./chapter-profile-page";
 import { ChapterChatPage } from "./chapter-chat-page";
 import { CalendarPage } from "./calendar-page";
 import { MeetingsPage } from "./meetings-page";
 import { ResourcesPage } from "./resources-page";
 import { ChatPage } from "./chat-page";
+import { MembersPage } from "./members-page";
 import { NotificationsPage } from "./notifications-page";
+import { RolesPage } from "./roles-page";
+import { SemesterPage } from "./semester-page";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -67,12 +71,24 @@ import { NotificationsPage } from "./notifications-page";
 export const BUILT_PAGE_VIEWS: Partial<
   Record<
     SettingsPageId,
-    ComponentType<{ context: SettingsPagesContext; view?: SettingsPageView }>
+    ComponentType<{
+      context: SettingsPagesContext;
+      view?: SettingsPageView;
+      /** The tier, role or group a view opens (`?item=`). */
+      item?: string;
+    }>
   >
 > = {
   // 3F2 (#7444).
   notifications: NotificationsPage,
   chat: ChatPage,
+  // 3F4 (#7446).
+  "chapter-profile": ChapterProfilePage,
+  semester: SemesterPage,
+  // 3F5 (#7447).
+  roles: RolesPage,
+  // 3F6 (#7448).
+  members: MembersPage,
   // 3F7 (#7449).
   "chapter-chat": ChapterChatPage,
   // 3F8 (#7450).
@@ -112,6 +128,7 @@ export function SettingsWindow({
   area,
   slug,
   view,
+  item,
 }: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
@@ -119,11 +136,17 @@ export function SettingsWindow({
   slug?: string;
   /** A list the page opens of its own (`?view=`), where a search for it lands. */
   view?: SettingsPageView;
+  /** Which tier, role or group the view opens (`?item=`). */
+  item?: string;
 }) {
   const host = useLayerHost();
   const router = useRouter();
   const { pages, context, ready } = useSettingsPages("web");
   const [typed, setTyped] = useState("");
+  // Bumped each time the list opens a page: pressing the page that's open
+  // goes back to its top even while one of its own pages shows, where the
+  // address (and so the page's key) doesn't change.
+  const [opening, setOpening] = useState(0);
   const userName =
     (useCurrentUser().data as { display_name?: string | null } | undefined)
       ?.display_name ?? "";
@@ -178,6 +201,7 @@ export function SettingsWindow({
                 chapterName={chapterName}
                 onOpen={(next) => {
                   setTyped("");
+                  setOpening((count) => count + 1);
                   router.push(settingsPagePath(next));
                 }}
               />
@@ -211,7 +235,13 @@ export function SettingsWindow({
                     </Group>
                   </Skeleton>
                 ) : page ? (
-                  <OpenPage page={page} context={context} view={view} />
+                  <OpenPage
+                    key={opening}
+                    page={page}
+                    context={context}
+                    view={view}
+                    item={item}
+                  />
                 ) : (
                   <EmptyLine>{SETTINGS_WINDOW_WORDS.notYours}</EmptyLine>
                 )}
@@ -331,16 +361,23 @@ function OpenPage({
   page,
   context,
   view,
+  item,
 }: {
   page: SettingsPage;
   context: SettingsPagesContext;
   view?: SettingsPageView;
+  item?: string;
 }) {
   const Built = BUILT_PAGE_VIEWS[page.id];
   return Built ? (
     // Keyed by its list, so a search that lands on the list opens it even
     // while the page is already showing.
-    <Built key={view ?? "page"} context={context} view={view} />
+    <Built
+      key={`${view ?? "page"}:${item ?? ""}`}
+      context={context}
+      view={view}
+      item={item}
+    />
   ) : (
     <PendingPage page={page} context={context} />
   );

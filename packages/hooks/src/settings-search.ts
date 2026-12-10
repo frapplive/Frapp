@@ -88,18 +88,41 @@ export type SettingsTabId =
   | "backwork";
 
 /**
- * A list a built page opens of its own (3F2, #7444): Notifications'
+ * A list or page a built page opens of its own (3F2, #7444): Notifications'
  * Conversations you changed, Chat's Blocked members. A setting that is the
- * list opens it, not the page around it.
+ * list opens it, not the page around it. Web opens it inside the window,
+ * the phone as a screen of its own (`?view=`); a tier, a role or a group
+ * names which with `?item=` beside it.
  */
-export type SettingsPageView =
-  | "conversations"
-  | "blocked"
-  | "channels"
-  | "reports"
-  | "event-types"
-  | "sections"
-  | "drive";
+export const SETTINGS_PAGE_VIEWS = [
+  "conversations",
+  "blocked",
+  // 3F4 (#7446): Chapter profile's pages, and Semester's Start a new semester.
+  "mark",
+  "accent",
+  "background",
+  "identity",
+  "type",
+  "vocabulary",
+  "new-semester",
+  // 3F5 (#7447): Roles and permissions' pages.
+  "tier",
+  "role",
+  "groups",
+  "transfer",
+  // 3F6 (#7448): Members and invites' lists.
+  "fields",
+  "classes",
+  // 3F7 (#7449): Chapter › Chat's channels and report queue.
+  "channels",
+  "reports",
+  // 3F8 (#7450): Calendar's event types, Meetings' sections, Resources' Drive.
+  "event-types",
+  "sections",
+  "drive",
+] as const;
+
+export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {
@@ -144,6 +167,12 @@ export type SettingEntry = {
   module?: string;
   /** Listed only while this module isn't off for every chapter in the beta. */
   betaModule?: string;
+  /**
+   * Listed only in the new Settings (`newSettings` on the context): a
+   * setting today's frozen pages don't have, such as the Points term
+   * (#6531), so today's search never sends anyone to a page without it.
+   */
+  newSettingsOnly?: true;
   /** Listed only where the server has AI. */
   needsAi?: boolean;
   web?: {
@@ -320,7 +349,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Logo",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "mark" },
     keywords: ["crest", "image", "picture", "icon", "emblem", "chapter mark"],
     requires: CONFIG,
     web: {
@@ -339,7 +368,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Short name",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "mark" },
     keywords: ["nickname", "abbreviation", "chapter mark"],
     requires: CONFIG,
     web: {
@@ -358,7 +387,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Accent color",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "accent" },
     keywords: ["color", "colour", "theme", "brand", "branding", "tint"],
     requires: CONFIG,
     web: { page: "org", anchor: "settings-accent", params: { page: "accent" } },
@@ -371,7 +400,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chat background",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "background" },
     keywords: ["wallpaper", "background", "chat theme", "pattern"],
     requires: CONFIG,
     web: { page: "chat", params: { page: "background" } },
@@ -382,7 +411,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Greek letters",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "identity" },
     keywords: ["letters", "symbols"],
     requires: CONFIG,
     web: { page: "org", anchor: "greek-letters", params: { page: "identity" } },
@@ -397,7 +426,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter designation",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "identity" },
     keywords: ["chapter letters", "which chapter"],
     requires: CONFIG,
     web: { page: "org", anchor: "designation", params: { page: "identity" } },
@@ -412,7 +441,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "School (short)",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "identity" },
     keywords: ["school abbreviation", "university short name"],
     requires: CONFIG,
     web: { page: "org", anchor: "school-short", params: { page: "identity" } },
@@ -427,7 +456,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Founded year",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "identity" },
     keywords: ["founding", "founded", "established", "charter", "since"],
     requires: CONFIG,
     web: { page: "org", anchor: "founded-year", params: { page: "identity" } },
@@ -442,7 +471,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Organization type",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "type" },
     keywords: [
       "archetype",
       "fraternity",
@@ -471,7 +500,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Vocabulary",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: ["words", "terms", "terminology", "naming", "language"],
     requires: CONFIG,
     web: {
@@ -490,7 +519,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Recruitment process",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: ["rush", "intake", "vocabulary"],
     requires: CONFIG,
     web: {
@@ -509,7 +538,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "New member term",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: [
       "pledge",
       "new member",
@@ -535,7 +564,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Cohort label",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: ["pledge class", "line", "class", "cohort", "vocabulary"],
     requires: CONFIG,
     web: { page: "org", anchor: "vocab-class", params: { page: "vocabulary" } },
@@ -550,7 +579,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Member order number",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: [
       "roll number",
       "bond number",
@@ -572,13 +601,36 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Role tier",
     area: "chapter",
     section: "Chapter",
-    home: { page: "chapter-profile" },
+    home: { page: "chapter-profile", view: "vocabulary" },
     keywords: ["tier", "rank", "officer level", "vocabulary"],
     requires: CONFIG,
     web: { page: "org", anchor: "vocab-tier", params: { page: "vocabulary" } },
     phone: {
       screen: "/chapter-vocabulary",
       anchor: "vocab-tier",
+      chapterOnly: true,
+    },
+  },
+  {
+    // The sixth term (#6531): one point and many, stored as two words. Only
+    // the new Settings has it (`newSettingsOnly`); today's Vocabulary pages
+    // keep their five, so today's search doesn't list it.
+    id: "vocab-points",
+    label: "Points term",
+    area: "chapter",
+    section: "Chapter",
+    home: { page: "chapter-profile", view: "vocabulary" },
+    newSettingsOnly: true,
+    keywords: ["point", "merits", "stars", "what we call points", "vocabulary"],
+    requires: CONFIG,
+    web: {
+      page: "org",
+      anchor: "settings-vocabulary",
+      params: { page: "vocabulary" },
+    },
+    phone: {
+      screen: "/chapter-settings",
+      anchor: "vocabulary",
       chapterOnly: true,
     },
   },
@@ -623,7 +675,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Start a new semester",
     area: "chapter",
     section: "Semester",
-    home: { page: "semester" },
+    home: { page: "semester", view: "new-semester" },
     keywords: [
       "rollover",
       "new term",
@@ -789,7 +841,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Transfer presidency",
     area: "chapter",
     section: "Roles",
-    home: { page: "roles" },
+    home: { page: "roles", view: "transfer" },
     keywords: ["president", "hand over", "successor", "new president"],
     requires: "president",
     web: { page: "roles", anchor: "settings-transfer-presidency" },
@@ -799,7 +851,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Pledge class",
     area: "chapter",
     section: "Pledge class",
-    home: { page: "members" },
+    home: { page: "members", view: "classes" },
     keywords: [
       "line",
       "class",
@@ -820,7 +872,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Member fields",
     area: "chapter",
     section: "Member fields",
-    home: { page: "members" },
+    home: { page: "members", view: "fields" },
     keywords: [
       "custom fields",
       "profile fields",
@@ -1312,6 +1364,11 @@ export type SettingsSearchContext = {
   platform?: "web" | "phone";
   /** Whether the server has AI (`aiAvailableFrom`), `true` only. */
   aiAvailable?: boolean;
+  /**
+   * Whether the new Settings is asking (`useSettingsPages`): only it lists
+   * the settings today's pages don't have (`newSettingsOnly`).
+   */
+  newSettings?: boolean;
   /** A module's switch; undefined while unresolved, which lists nothing gated. */
   isModuleEnabled?: (moduleKey: string) => boolean;
   /** Only this area, for a page that searches its own settings. */
@@ -1342,6 +1399,7 @@ export function isSettingListed(
 ): boolean {
   if (ctx.area && entry.area !== ctx.area) return false;
   if (ctx.platform === "web" && !entry.web) return false;
+  if (entry.newSettingsOnly && !ctx.newSettings) return false;
   if (entry.needsAi && ctx.aiAvailable !== true) return false;
   if (entry.betaModule && isBetaOffModule(entry.betaModule)) return false;
   if (entry.module) {
