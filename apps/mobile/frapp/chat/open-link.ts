@@ -1,14 +1,8 @@
 import { router } from "expo-router";
 import {
-  DOCUMENT_LINK_PARAM,
-  DOCUMENT_LINK_PATH,
-  EVENT_LINK_PARAM,
-  EVENT_LINK_PATH,
-  TASK_MENTION_PATH,
-  WEB_ADDRESS_PARAMS,
   frappPathForLink,
+  recordMentionAddress,
   recordOfMentionHref,
-  type RecordMentionTarget,
 } from "@repo/validation";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { currentPathname } from "@/lib/current-pathname";
@@ -31,59 +25,10 @@ import { SHELL_PATHS } from "../shell/places";
 export function frappLinkPath(href: string): string | null {
   const own = webAppOrigin();
   const mention = recordOfMentionHref(href, [own]);
-  return frappPathForLink(mention ? addressOf(mention, own) : href, [own]);
-}
-
-/** A mentioned record's dashboard address on `origin`. */
-function addressOf({ kind, id }: RecordMentionTarget, origin: string): string {
-  const [path, param] =
-    kind === "event"
-      ? [EVENT_LINK_PATH, EVENT_LINK_PARAM]
-      : kind === "task"
-        ? [TASK_MENTION_PATH, WEB_ADDRESS_PARAMS.activity.task]
-        : [DOCUMENT_LINK_PATH, DOCUMENT_LINK_PARAM];
-  return `${origin}${path}?${param}=${encodeURIComponent(id)}`;
-}
-
-/** `frappLinkPath`, when it leads to `pathname`. */
-function linkPathTo(href: string, pathname: string): string | null {
-  const path = frappLinkPath(href);
-  return path?.startsWith(`${pathname}?`) ? path : null;
-}
-
-/**
- * Where a chat link leads in the new look (#6851): the conversation's own
- * screen, `/x/channel?channel=…&message=…`, a thread's (`/x/thread`, #6979)
- * for a link into one, or `null` for any link that isn't one to a
- * conversation, a channel's or a direct one's (step 4e, #6981). The message
- * a link names rides in the path, and the screen goes to it as it opens
- * (`message-jump.ts`, #6993).
- */
-export function channelLinkPath(href: string): string | null {
-  return (
-    linkPathTo(href, SHELL_PATHS.thread) ??
-    linkPathTo(href, SHELL_PATHS.channel)
+  return frappPathForLink(
+    mention ? recordMentionAddress(mention.kind, mention.id, own) : href,
+    [own],
   );
-}
-
-/**
- * Where an event's link leads in the new look (#7005): its own screen,
- * `/x/event?id=…`, for a mention of the event or a dashboard link to it
- * (`/events?event=…`, with `excuse=1` kept). An editor, a day or the hours
- * aren't on the new screen yet: those stay on the dashboard page.
- */
-export function eventLinkPath(href: string): string | null {
-  return linkPathTo(href, SHELL_PATHS.event);
-}
-
-/**
- * Where a task's link leads in the new look (#7007): its own screen,
- * `/x/task?id=…`, for a mention of the task or a dashboard link to it
- * (Activity's `?task=`, `?review=`, `?extension=`, and Calendar's
- * `/events?task=`).
- */
-export function taskLinkPath(href: string): string | null {
-  return linkPathTo(href, SHELL_PATHS.task);
 }
 
 /**

@@ -159,11 +159,52 @@ describe("new-look phone screens (#7609)", () => {
   const ID = "11111111-2222-4333-8444-555555555555";
   const OWN = "https://app.staging.frapp.live";
 
+  /**
+   * Every parameter a page owns that is not a record's id: a view, a tab, a
+   * panel, a mode. A new parameter fails the next test until it is named
+   * here or in its row's `ids`, so no id slips past the screen check.
+   */
+  const NOT_IDS: Record<string, readonly string[]> = {
+    "/documents": ["type", "panel", "view"],
+    "/events": [
+      "day",
+      "edit",
+      "hours",
+      "excuse",
+      "attend",
+      "tab",
+      "part",
+      "view",
+      "whose",
+    ],
+    "/activity": ["view"],
+    "/members": ["tab", "sort"],
+    "/rush": ["view"],
+    "/photos": ["panel"],
+    "/profile": ["open"],
+    "/preferences": ["section"],
+    "/settings": ["tab", "page", "tool", "groups", "from", "focus"],
+    "/backwork": ["panel"],
+  };
+
+  it("names every parameter as a record's id or not", () => {
+    for (const row of WEB_ADDRESSES) {
+      for (const param of row.params) {
+        const isId = (row.ids ?? []).includes(param);
+        const isNot = (NOT_IDS[row.path] ?? []).includes(param);
+        expect(
+          isId !== isNot,
+          `${row.path}?${param}= is ${isId ? "both" : "neither"} an id and not one`,
+        ).toBe(true);
+      }
+    }
+  });
+
   it("gives every record id a screen, or says why not", () => {
     for (const row of WEB_ADDRESSES) {
       for (const id of row.ids ?? []) {
-        const opened = (row.frapp ?? []).some((target) =>
-          target.when.includes(id),
+        const opened = (row.frapp ?? []).some(
+          (target) => target.when.includes(id) || id in target.params,
         );
         const reason = row.frappMissing?.[id]?.trim();
         expect(
@@ -195,6 +236,7 @@ describe("new-look phone screens (#7609)", () => {
     [`/documents?document=${ID}`, `/x/resource-file?id=${ID}`],
     [`/documents?folder=f1&document=${ID}`, `/x/resource-file?id=${ID}`],
     [`/documents?folder=${ID}`, `/x/resources?folder=${ID}`],
+    [`/documents?folder=f1&access=${ID}`, `/x/resource-access?id=${ID}`],
     ["/documents?folder=+", "/x/resources?folder=%20"],
     [`/events?event=${ID}`, `/x/event?id=${ID}`],
     [`/events?event=${ID}&excuse=1`, `/x/event?id=${ID}&excuse=1`],
@@ -208,6 +250,8 @@ describe("new-look phone screens (#7609)", () => {
     [`/rush?prospect=${ID}`, `/x/prospect?prospect=${ID}`],
     [`/photos?album=${ID}`, `/photo-album?id=${ID}`],
     [`/chat?channel=c1`, "/x/channel?channel=c1"],
+    [`/chat?channel=c1&utm_source=slack`, "/x/channel?channel=c1"],
+    [`/events?view=tasks&event=${ID}`, `/x/event?id=${ID}`],
     [`/chat?channel=c1&message=m1`, "/x/channel?channel=c1&message=m1"],
     [`/messages?channel=c1&thread=t1`, "/x/thread?channel=c1&thread=t1"],
   ])("opens %s at %s", (address, path) => {

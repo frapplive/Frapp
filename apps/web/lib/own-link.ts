@@ -9,9 +9,15 @@ export function ownOrigins(): string[] {
   return typeof window === "undefined" ? [] : [window.location.origin];
 }
 
+import { webAddressRow } from "@repo/validation";
+
 /**
- * A link to this dashboard itself, as the path it opens in this window, or
- * `null` for anything else. A Frapp link clicked in chat stays in the window,
+ * A link to one of this dashboard's pages, as the path it opens in this
+ * window, or `null` for anything else. Only a path the address table owns
+ * (`webAddressRow`): a route handler on the same origin (`/auth/callback`)
+ * stays an ordinary link, so a message can never make a reader's browser run
+ * it, and callers render with `prefetch={false}` so nothing is fetched before
+ * a click. A Frapp link clicked in chat stays in the window,
  * as Slack and Linear open their own links in place: a new tab would lose the
  * member's place, and the desktop app, which catches every new window,
  * reloaded the whole app for it (`apps/desktop/src/main/index.ts`).
@@ -20,10 +26,12 @@ export function ownPath(href: string): string | null {
   if (typeof window === "undefined") return null;
   let url: URL;
   try {
-    url = new URL(href);
+    // Relative too: an imported Discord channel mention is `/chat?channel=…`.
+    url = new URL(href, window.location.href);
   } catch {
     return null;
   }
   if (url.origin !== window.location.origin) return null;
+  if (!webAddressRow(url.pathname)) return null;
   return `${url.pathname}${url.search}${url.hash}`;
 }

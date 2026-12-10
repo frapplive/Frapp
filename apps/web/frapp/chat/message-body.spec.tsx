@@ -57,6 +57,13 @@ describe("a Frapp link in the words (#7609)", () => {
     expect(link?.getAttribute("target")).toBeNull();
   });
 
+  it("keeps a same-origin route that is no dashboard page an ordinary link", () => {
+    const callback = `${window.location.origin}/auth/callback?code=x`;
+    const link = body(`[x](${callback})`).querySelector("a");
+    expect(link?.getAttribute("href")).toBe(callback);
+    expect(link?.getAttribute("target")).toBe("_blank");
+  });
+
   it("keeps a new tab for any other site", () => {
     const link = body("[x](https://example.com/a)").querySelector("a");
     expect(link?.getAttribute("target")).toBe("_blank");

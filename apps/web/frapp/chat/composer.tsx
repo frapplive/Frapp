@@ -74,6 +74,7 @@ import {
 } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
+import { ownOrigins } from "@/lib/own-link";
 
 /**
  * The composer (R6Composer, R15Messages): one row that grows with what is
@@ -308,13 +309,18 @@ export function Composer({
   if (editingId !== filledFor) {
     setFilledFor(editingId);
     if (editing) {
-      const shown = recordTokensAsLabels(editing.text, linkLabelFor);
+      const shown = recordTokensAsLabels(
+        editing.text,
+        linkLabelFor,
+        undefined,
+        ownOrigins(),
+      );
       setEditText(shown.text);
       setEditOpened(shown.text);
       setEditSeed({ scope: editScope(editing.messageId), tasks: shown.picks });
     }
   }
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
   const text = editing ? editText : draft;
   // A forward (or minutes) on its way: the field and the strip wait for its
   // answer, as today's Forward can't be closed while its request is out.

@@ -180,7 +180,19 @@ export function recordMentionToken(
   kind: RecordMentionKind,
   id: string,
 ): string {
-  return `${tokenPrefix(kind)}${id.toLowerCase()}`;
+  return recordMentionAddress(kind, id);
+}
+
+/**
+ * A record's own address on `origin`: the token's shape on another
+ * dashboard, such as the build's own, where a link to the record opens.
+ */
+export function recordMentionAddress(
+  kind: RecordMentionKind,
+  id: string,
+  origin: string = PRODUCTION_APP_ORIGIN,
+): string {
+  return `${tokenPrefix(kind, origin.replace(/\/+$/, ""))}${id.toLowerCase()}`;
 }
 
 /**
@@ -439,6 +451,24 @@ export function withNewRecordPick<P extends { label: string }>(
   return [...kept, pick];
 }
 
+/** `content` with each token on one of `origins` rewritten on production's. */
+function withProductionTokens(
+  content: string,
+  origins: readonly string[],
+): string {
+  if (origins.length === 0) return content;
+  const spans = findRecordMentionSpans(mentionableProse(content), origins);
+  let out = "";
+  let cursor = 0;
+  for (const span of spans) {
+    out +=
+      content.slice(cursor, span.start) +
+      recordMentionToken(span.kind, span.id);
+    cursor = span.end;
+  }
+  return out + content.slice(cursor);
+}
+
 /**
  * A sent body as a plain-text composer shows it for an edit (#6509): each
  * token a pill draws becomes the label a `+` pick would have written
@@ -460,10 +490,12 @@ export function recordTokensAsLabels(
   kinds: readonly RecordMentionKind[] = RECORD_MENTION_KINDS,
   origins: readonly string[] = [],
 ): { text: string; picks: RecordMentionPick[] } {
-  const spans = findRecordMentionSpans(
-    mentionableProse(content),
-    origins,
-  ).filter((span) => kinds.includes(span.kind));
+  // A token on the reader's own origin (#7609) is read as production's, so
+  // its label saves back as the minted token.
+  content = withProductionTokens(content, origins);
+  const spans = findRecordMentionSpans(mentionableProse(content)).filter(
+    (span) => kinds.includes(span.kind),
+  );
   let kept: { span: RecordMentionSpan; label: string }[] = [];
   let result = { text: content, picks: [] as RecordMentionPick[] };
   for (const span of spans) {

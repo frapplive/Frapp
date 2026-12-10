@@ -148,6 +148,7 @@ import {
   type MessageMenuReveal,
 } from "@/lib/chat/message-menu-room";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
 /** The typing line's line height, as s05's (`chat-thread.tsx`) says why. */
 const TYPING_LINE_HEIGHT = 16;
@@ -468,7 +469,7 @@ export function MessageThreadScreen({
   );
   const { edit } = writes;
   // The sender's own task chips read again once a send counted its reminder.
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend([webAppOrigin()]);
   // Edit opens in this composer, as it does in the channel's: the same strip,
   // the same unchanged-save and empty-save rules (`useComposerStaging`).
   const taskLabelFor = useTaskMentionLabelFor();

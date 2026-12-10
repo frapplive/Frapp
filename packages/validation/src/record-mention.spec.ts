@@ -369,6 +369,17 @@ describe("a token on the reader's own origin (#7609)", () => {
     });
   });
 
+  it("edits a token on the own origin as its label, saving production's", () => {
+    const shown = recordTokensAsLabels(
+      `read ${stagingDoc}`,
+      () => "+Bylaws",
+      undefined,
+      [STAGING],
+    );
+    expect(shown.text).toBe("read +Bylaws");
+    expect(withRecordPicksApplied(shown.text, shown.picks)).toBe(`read ${doc}`);
+  });
+
   it("never changes what is minted", () => {
     expect(recordMentionToken("document", C)).toBe(doc);
   });

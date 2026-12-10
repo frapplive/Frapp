@@ -89,12 +89,17 @@ export const TASK_MENTION_REFRESH_AFTER_SEND_MS = 2_500;
  * task reads are refreshed shortly after, so the sender sees the "Reminded N
  * times" their own message just added.
  */
-export function useRefreshTaskMentionsAfterSend(): (content: string) => void {
+export function useRefreshTaskMentionsAfterSend(
+  /** The app's own dashboard origin, whose task links count too (#7609). */
+  origins: readonly string[] = [],
+): (content: string) => void {
   const queryClient = useQueryClient();
   const chapterId = useActiveChapterId();
+  const originsKey = origins.join(" ");
   return useCallback(
     (content: string) => {
-      if (!hasTaskMention(content)) return;
+      if (!hasTaskMention(content, originsKey ? originsKey.split(" ") : []))
+        return;
       setTimeout(() => {
         void queryClient.invalidateQueries({
           queryKey: taskMentionKeys.chapter(chapterId),
@@ -104,7 +109,7 @@ export function useRefreshTaskMentionsAfterSend(): (content: string) => void {
         });
       }, TASK_MENTION_REFRESH_AFTER_SEND_MS);
     },
-    [queryClient, chapterId],
+    [queryClient, chapterId, originsKey],
   );
 }
 

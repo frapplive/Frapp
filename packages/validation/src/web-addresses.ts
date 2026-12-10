@@ -217,6 +217,18 @@ export interface WebAddressRow {
 
 const P = WEB_ADDRESS_PARAMS;
 
+/** Chapter settings' parameters that name one record. */
+const SETTINGS_IDS = [
+  P.settings.channel,
+  P.settings.role,
+  P.settings.tier,
+  P.settings.group,
+  P.settings.member,
+  P.settings.class,
+  P.settings.field,
+  P.settings.zone,
+];
+
 /**
  * A conversation's new-look screens (#6851, #6979), for `/chat` and
  * `/messages` alike: a thread pushed on its own, or the conversation, going
@@ -253,7 +265,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/chat",
     params: Object.values(P.chat),
-    ids: [P.chat.channel],
+    ids: [P.chat.channel, P.chat.thread, P.chat.message],
     frapp: conversationScreens(P.chat),
     phone: [
       {
@@ -284,7 +296,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/messages",
     params: Object.values(P.messages),
-    ids: [P.messages.channel],
+    ids: [P.messages.channel, P.messages.thread, P.messages.message],
     frapp: conversationScreens(P.messages),
     phone: [
       {
@@ -302,7 +314,7 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/documents",
     params: Object.values(P.documents),
-    ids: [P.documents.document, P.documents.folder],
+    ids: [P.documents.document, P.documents.access, P.documents.folder],
     frapp: [
       // A file opened (3C8, #7300). Web's address may keep the folder it
       // was opened from, which the file screen doesn't need.
@@ -310,6 +322,13 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.documents.document],
         pathname: "/x/resource-file",
         params: { [P.documents.document]: "id" },
+        implied: [P.documents.folder],
+      },
+      // Who can see and edit a file (3C9, #7301), over its folder.
+      {
+        when: [P.documents.access],
+        pathname: "/x/resource-access",
+        params: { [P.documents.access]: "id" },
         implied: [P.documents.folder],
       },
       // A place in Resources (3C3, #7295): the same key on both apps
@@ -340,6 +359,8 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
         when: [P.events.event],
         pathname: "/x/event",
         params: { [P.events.event]: "id", [P.events.excuse]: "excuse" },
+        // The Calendar view the event was opened over.
+        implied: [P.events.view, P.events.whose],
       },
       // Minutes in the one-page editor (#7288).
       {
@@ -384,7 +405,20 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
   {
     path: "/activity",
     params: Object.values(P.activity),
-    ids: [P.activity.task, P.activity.review, P.activity.extension],
+    ids: [
+      P.activity.task,
+      P.activity.review,
+      P.activity.extension,
+      P.activity.group,
+      P.activity.posting,
+      P.activity.item,
+    ],
+    frappMissing: Object.fromEntries(
+      [P.activity.group, P.activity.posting, P.activity.item].map((param) => [
+        param,
+        "The new-look phone has no screen that opens a task group, a posting or an Activity item by id yet: the link stays a web page there.",
+      ]),
+    ),
     // A task's own screen (#7007), whichever of Activity's ways named it.
     frapp: [P.activity.task, P.activity.review, P.activity.extension].map(
       (param) => ({
@@ -498,21 +532,9 @@ export const WEB_ADDRESSES: readonly WebAddressRow[] = [
     // `focus=description` too: one channel's settings opened on its
     // Description, as web's "Add a description" does (#6553).
     params: [...Object.values(P.settings), ONE_SHOT_ADDRESS_PARAMS.focus],
-    ids: [
-      P.settings.channel,
-      P.settings.role,
-      P.settings.tier,
-      P.settings.group,
-      P.settings.member,
-    ],
+    ids: SETTINGS_IDS,
     frappMissing: Object.fromEntries(
-      [
-        P.settings.channel,
-        P.settings.role,
-        P.settings.tier,
-        P.settings.group,
-        P.settings.member,
-      ].map((param) => [
+      SETTINGS_IDS.map((param) => [
         param,
         "New-look Settings opens a page by its own key and item (`/x/settings-page?page=&item=`), not by this address; a settings link stays a web page there.",
       ]),
@@ -604,8 +626,9 @@ export function phoneAddressFor(
 /**
  * The new-look phone screen a web address opens (#7609), or `null` when the
  * page has none for it: the first `frapp` row whose `when` parameters are all
- * present, and only when the address carries nothing that screen doesn't
- * name or imply. Values are trimmed, and an empty one counts as absent.
+ * present, and only when the address carries nothing else the page owns
+ * that the screen doesn't name or imply. A parameter the page doesn't own is
+ * ignored. Values are trimmed, and an empty one counts as absent.
  */
 export function frappAddressFor(
   pathname: string,
@@ -616,6 +639,9 @@ export function frappAddressFor(
   const raw = typeof search === "string" ? new URLSearchParams(search) : search;
   const query = new Map<string, string>();
   for (const [name, value] of raw) {
+    // A parameter the page doesn't own (a tracker's `utm_source` added to a
+    // copied link) means nothing to it, here or on the dashboard.
+    if (!row.params.includes(name)) continue;
     // No folder is a space (`DOCUMENTS_NO_FOLDER_PARAM_VALUE`), kept whole.
     if (
       name === WEB_ADDRESS_PARAMS.documents.folder &&

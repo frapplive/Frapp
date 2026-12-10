@@ -14,7 +14,7 @@ import {
   recordMentionToken,
 } from "@repo/validation";
 import { SHELL_PATHS, threadPath } from "../shell/places";
-import { channelLinkPath, frappLinkPath, openBodyLink } from "./open-link";
+import { frappLinkPath, openBodyLink } from "./open-link";
 
 const CHANNEL = `${SHELL_PATHS.channel}?${CHAT_LINK_CHANNEL_PARAM}=c1`;
 const AT_MESSAGE = `${CHANNEL}&${CHAT_LINK_MESSAGE_PARAM}=m1`;
@@ -33,16 +33,16 @@ beforeEach(() => {
 describe("a link in a message, on the phone's new chat", () => {
   it("reads a chat link as the channel's new screen, on its message", () => {
     expect(
-      channelLinkPath("https://app.frapp.live/chat?channel=c1&message=m1"),
+      frappLinkPath("https://app.frapp.live/chat?channel=c1&message=m1"),
     ).toBe(AT_MESSAGE);
-    expect(channelLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
+    expect(frappLinkPath("https://app.frapp.live/chat?channel=c1")).toBe(
       CHANNEL,
     );
   });
 
   it("opens a thread's link on the thread's own screen, pushed over the conversation (#6979)", () => {
     const href = "https://app.frapp.live/chat?channel=c1&thread=m1&message=r9";
-    expect(channelLinkPath(href)).toBe(threadPath("c1", "m1"));
+    expect(frappLinkPath(href)).toBe(threadPath("c1", "m1"));
     route.pathname = SHELL_PATHS.channel;
     openBodyLink(href);
     expect(router.push).toHaveBeenCalledWith(threadPath("c1", "m1"));
@@ -50,11 +50,11 @@ describe("a link in a message, on the phone's new chat", () => {
   });
 
   it("reads a direct conversation's link as the same new screen (#6981)", () => {
-    expect(channelLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
+    expect(frappLinkPath("https://app.frapp.live/messages?channel=c1")).toBe(
       CHANNEL,
     );
     expect(
-      channelLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
+      frappLinkPath("https://app.frapp.live/messages?channel=c1&message=m1"),
     ).toBe(AT_MESSAGE);
     route.pathname = "/x/messages";
     openBodyLink("https://app.frapp.live/messages?channel=c1");
@@ -64,17 +64,16 @@ describe("a link in a message, on the phone's new chat", () => {
 
   it("leaves the Messages page itself to the browser: it names no conversation", () => {
     const href = "https://app.frapp.live/messages";
-    expect(channelLinkPath(href)).toBeNull();
+    expect(frappLinkPath(href)).toBeNull();
   });
 
-  it("is no chat link for another page, another site, or a link with no channel", () => {
+  it("is no chat link for another site, or a link with no channel", () => {
     for (const href of [
-      "https://app.frapp.live/events?event=e1",
       "https://app.frapp.live/chat?message=m1",
       "https://example.com/chat?channel=c1",
       "not a link",
     ]) {
-      expect(channelLinkPath(href)).toBeNull();
+      expect(frappLinkPath(href)).toBeNull();
     }
   });
 
@@ -199,4 +198,12 @@ describe("a record's link, on the phone's new chat (#7609)", () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(WebBrowser.openBrowserAsync).toHaveBeenLastCalledWith(href);
   });
+});
+
+it("keeps a copied link in the app when something added a parameter the page doesn't own", () => {
+  expect(
+    frappLinkPath(
+      "https://app.frapp.live/chat?channel=c1&message=m1&utm_source=slack",
+    ),
+  ).toBe(AT_MESSAGE);
 });

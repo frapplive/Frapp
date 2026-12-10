@@ -181,7 +181,7 @@ export const MessageBody = memo(function MessageBody({
           if (!href || !isSafeHref(href)) return <>{children}</>;
           const inPlace = ownPath(href);
           return inPlace ? (
-            <Link href={inPlace} className={LINK_CLASS}>
+            <Link href={inPlace} prefetch={false} className={LINK_CLASS}>
               {children}
             </Link>
           ) : (

@@ -248,6 +248,7 @@ export const MessageMarkdown = memo(function MessageMarkdown({
             return (
               <Link
                 href={inPlace}
+                prefetch={false}
                 className="break-words underline underline-offset-2"
               >
                 {children}

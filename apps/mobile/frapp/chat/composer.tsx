@@ -41,6 +41,7 @@ import { MentionList } from "./mention-list";
 import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { StagedPhotos } from "./staged-photos";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 
 const PLUS_REACH = touchReach(size.controlSmall, { width: size.controlSmall });
 
@@ -243,7 +244,9 @@ export function Composer({
   } | null>(null);
   const editingId = editing?.messageId ?? null;
   if (editing && edit?.of !== editingId) {
-    const shown = recordTokensAsLabels(editing.text, linkLabelFor);
+    const shown = recordTokensAsLabels(editing.text, linkLabelFor, undefined, [
+      webAppOrigin(),
+    ]);
     setEdit({
       of: editing.messageId,
       opened: shown.text,
