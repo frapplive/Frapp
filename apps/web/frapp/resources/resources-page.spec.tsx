@@ -11,6 +11,8 @@ import {
   buildResourceIndex,
   resourceAudienceLabel,
   type ResourceDocumentRow,
+  type ActivityMinutesToWrite,
+  type MeetingSummary,
   type ResourceFolderRow,
   type ResourcesData,
 } from "@repo/hooks";
@@ -49,6 +51,11 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   enabledModules: {} as Record<string, boolean>,
   hold: null as string | null,
+  /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
+  meetings: [] as MeetingSummary[],
+  toWrite: [] as ActivityMinutesToWrite[],
+  startMinutes: vi.fn(),
+  rereadMinutes: vi.fn(),
 }));
 
 // Who has which view, and whether a paid write can be made: the shell's
@@ -87,42 +94,80 @@ vi.mock("@repo/hooks/document-file-upload", async (importOriginal) => ({
   putDocumentFile: vi.fn(async () => "chapter-1/new.pdf"),
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useNow: () => NOW.getTime(),
-  useNowDate: () => NOW,
-  useResourcesData: () => state.data,
-  useDocumentDownloadUrl: () => mutation(vi.fn()),
-  useSetDocumentPin: () => mutation(state.pin),
-  useUpdateDocument: () => mutation(state.rename),
-  useUpdateDocumentFolder: () => mutation(state.rename),
-  useDeleteDocument: () => mutation(state.deleteFile),
-  useDeleteDocumentFolder: () => mutation(state.deleteFolder),
-  useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
-  useReplaceDocumentFile: () => ({
-    ...mutation(vi.fn()),
-    mutateAsync: state.replaceFile,
-  }),
-  useDocumentFolders: () => ({ refetch: state.reread }),
-  useRequestDocumentUploadUrl: () => mutation(vi.fn()),
-  useConfirmDocumentUpload: () => mutation(vi.fn()),
-  useMoveDocuments: () => mutation(state.move),
-  useCreateDocumentFolder: () => mutation(state.createFolder),
-  useSetFolderLevels: () => mutation(state.setLevels),
-  useSetDocumentAccess: () => mutation(state.setFileAccess),
-  useDocumentAccessOptions: () => ({
-    data: state.accessOptions,
-    isSuccess: state.accessOptions !== undefined,
-    isError: false,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
-  useGoogleDriveStatus: () => ({ data: state.drive }),
-  useSyncGoogleDrive: () => mutation(state.sync),
-  useConnectGoogleDrive: () => mutation(state.connect),
-  useGoogleDriveLinkInfo: () => ({ data: { available: false } }),
-  useAddGoogleDriveLink: () => mutation(vi.fn()),
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
 }));
+
+const MEMBER_NAMES: Record<string, string> = { "user-tess": "Tess Vaughn" };
+
+// The Minutes list's reads are this spec's own; its rule is the real one.
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    ...actual,
+    useMinutesMeetings: () => ({
+      meetings: state.meetings,
+      byId: new Map(state.meetings.map((row) => [row.id, row])),
+      settled: true,
+      refetch: state.rereadMinutes,
+    }),
+    useMinutesList: ({
+      place,
+      filter,
+      query,
+      now,
+    }: Parameters<typeof actual.useMinutesList>[0]) => ({
+      reread: state.rereadMinutes,
+      list:
+        place && actual.isMinutesPlace(place)
+          ? actual.minutesList({
+              place,
+              meetings: state.meetings,
+              toWrite: state.toWrite,
+              viewerId: "user-viewer",
+              nameFor: (id) => MEMBER_NAMES[id] ?? null,
+              now,
+              filter,
+              query,
+            })
+          : null,
+    }),
+    useNow: () => NOW.getTime(),
+    useNowDate: () => NOW,
+    useResourcesData: () => state.data,
+    useDocumentDownloadUrl: () => mutation(vi.fn()),
+    useSetDocumentPin: () => mutation(state.pin),
+    useUpdateDocument: () => mutation(state.rename),
+    useUpdateDocumentFolder: () => mutation(state.rename),
+    useDeleteDocument: () => mutation(state.deleteFile),
+    useDeleteDocumentFolder: () => mutation(state.deleteFolder),
+    useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
+    useReplaceDocumentFile: () => ({
+      ...mutation(vi.fn()),
+      mutateAsync: state.replaceFile,
+    }),
+    useDocumentFolders: () => ({ refetch: state.reread }),
+    useRequestDocumentUploadUrl: () => mutation(vi.fn()),
+    useConfirmDocumentUpload: () => mutation(vi.fn()),
+    useMoveDocuments: () => mutation(state.move),
+    useCreateDocumentFolder: () => mutation(state.createFolder),
+    useSetFolderLevels: () => mutation(state.setLevels),
+    useSetDocumentAccess: () => mutation(state.setFileAccess),
+    useDocumentAccessOptions: () => ({
+      data: state.accessOptions,
+      isSuccess: state.accessOptions !== undefined,
+      isError: false,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
+    useGoogleDriveStatus: () => ({ data: state.drive }),
+    useSyncGoogleDrive: () => mutation(state.sync),
+    useConnectGoogleDrive: () => mutation(state.connect),
+    useGoogleDriveLinkInfo: () => ({ data: { available: false } }),
+    useAddGoogleDriveLink: () => mutation(vi.fn()),
+  };
+});
 
 let nextId = 0;
 
@@ -283,6 +328,12 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+beforeEach(() => {
+  state.meetings = [];
+  state.toWrite = [];
+  state.startMinutes.mockReset();
+});
 
 const section = (title: string) =>
   screen.getByRole("heading", { name: title }).closest("section")!;
@@ -936,5 +987,263 @@ describe("Show all", () => {
     expect(list()).toHaveLength(7);
     await userEvent.click(screen.getByRole("button", { name: "Show all 9" }));
     expect(list()).toHaveLength(9);
+  });
+});
+
+/** A day in 2026 at 7 PM local, as a meeting's start. */
+const meetingDay = (month: number, date: number) =>
+  new Date(2026, month, date, 19).toISOString();
+
+function minutesRow(
+  meetingId: string,
+  folder: string,
+  name: string,
+  start: string,
+  over: Partial<NonNullable<ResourceDocumentRow["minutes"]>> = {},
+): ResourceDocumentRow {
+  return doc(name, {
+    folder,
+    meeting_id: meetingId,
+    storage_path: null,
+    uploaded_by: null,
+    content_type: null,
+    minutes: {
+      meeting_id: meetingId,
+      event_name: name,
+      event_start_time: start,
+      meeting_type: "chapter",
+      other_label: null,
+      decision_count: 0,
+      action_item_count: 0,
+      recorded: false,
+      gist: null,
+      ...over,
+    },
+  });
+}
+
+function meeting(
+  id: string,
+  over: Partial<MeetingSummary> & { event_name: string; event_start_time: string },
+): MeetingSummary {
+  return {
+    id,
+    event_id: `event-${id}`,
+    meeting_type: "chapter",
+    other_label: null,
+    status: "posted",
+    created_by: "user-viewer",
+    posted_at: over.event_start_time,
+    updated_at: over.event_start_time,
+    series_key: null,
+    series_rule: null,
+    decision_count: 0,
+    action_item_count: 0,
+    recorded: false,
+    gist: null,
+    started: true,
+    recording_by: null,
+    ...over,
+  };
+}
+
+/** R7Find's Minutes folder: a series inside it, a draft, a file. */
+function minutesLibrary() {
+  const folders = [
+    folder("Minutes", { minutes_series_key: "root", my_level: "manage" }),
+    folder("Minutes / Chapter", { minutes_series_key: "series-chapter" }),
+  ];
+  const documents = [
+    minutesRow("m-29", "Minutes / Chapter", "Chapter", meetingDay(10, 29), {
+      decision_count: 6,
+      action_item_count: 18,
+      gist: "Formal moved to the Saturday",
+    }),
+    minutesRow("m-23", "Minutes", "Cabinet Meeting", meetingDay(10, 23), {
+      meeting_type: "exec",
+      decision_count: 3,
+      action_item_count: 9,
+    }),
+    doc("Spring minutes.pdf", { folder: "Minutes" }),
+  ];
+  return { folders, documents };
+}
+
+describe("Minutes as one dated list (R7Find)", () => {
+  beforeEach(() => {
+    state.data = resources(minutesLibrary());
+    state.params = new URLSearchParams("folder=Minutes");
+    state.meetings = [
+      meeting("m-29", {
+        event_name: "Chapter",
+        event_start_time: meetingDay(10, 29),
+        series_key: "series-chapter",
+      }),
+      meeting("m-23", {
+        event_name: "Cabinet Meeting",
+        event_start_time: meetingDay(10, 23),
+        meeting_type: "exec",
+        created_by: "user-tess",
+      }),
+      meeting("m-30", {
+        event_name: "Cabinet Meeting",
+        event_start_time: meetingDay(10, 30),
+        meeting_type: "exec",
+        status: "draft",
+        created_by: "user-tess",
+      }),
+    ];
+    state.toWrite = [
+      {
+        event_id: "event-dec-1",
+        name: "Recruitment Committee",
+        start_time: meetingDay(11, 1),
+        end_time: meetingDay(11, 1),
+      },
+    ];
+  });
+
+  it("lists every minutes newest first, the day in each title, series folders flattened", () => {
+    render(<ResourcesPage />);
+    expect(
+      within(section("Posted"))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Chapter, Sunday, November 29", "Cabinet Meeting, Monday, November 23"]);
+    expect(screen.getByText("6 decisions · 18 action items")).toBeInTheDocument();
+    expect(screen.getByText("3 decisions · 9 action items")).toBeInTheDocument();
+    // Its minutes are in the one list; the series folder keeps its row, and
+    // its menu, under Series.
+    expect(within(section("Series")).getByRole("button", { name: "Chapter" })).toBeInTheDocument();
+    // Whatever else is in the folder stays under the list.
+    expect(within(section("Files")).getByRole("button", { name: "Spring minutes.pdf" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+  });
+
+  it("finds November 29's in two presses: Minutes, then the row, at its meeting", async () => {
+    state.params = new URLSearchParams();
+    const { unmount } = render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Minutes" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?folder=Minutes");
+    unmount();
+    state.params = new URLSearchParams("folder=Minutes");
+    render(<ResourcesPage />);
+    expect(
+      screen.getByRole("link", { name: "Chapter, Sunday, November 29" }),
+    ).toHaveAttribute("href", "/events?event=event-m-29");
+  });
+
+  it("puts drafts and meetings with none under Not posted yet", async () => {
+    state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "Recruitment Committee", existing: false });
+    render(<ResourcesPage />);
+    const waiting = section("Not posted yet");
+    expect(
+      within(waiting).getByRole("link", { name: "Cabinet Meeting, Monday, November 30" }),
+    ).toHaveAttribute("href", "/events?minutes=m-30");
+    expect(within(waiting).getByText("Tess Vaughn is drafting")).toBeInTheDocument();
+    expect(
+      within(waiting).getByRole("link", { name: "Recruitment Committee, Tuesday, December 1" }),
+    ).toHaveAttribute("href", "/events?event=event-dec-1");
+    await userEvent.click(within(waiting).getByRole("button", { name: "Write minutes" }));
+    expect(state.startMinutes).toHaveBeenCalledWith({
+      kind: "event",
+      event: { id: "event-dec-1", name: "Recruitment Committee" },
+    });
+    expect(state.push).toHaveBeenCalledWith("/events?minutes=m-new");
+  });
+
+  it("starts one set of minutes at a time, and reads again when they're taken", async () => {
+    let finish: (value: unknown) => void = () => {};
+    state.startMinutes.mockImplementation(
+      () => new Promise((resolve) => (finish = resolve)),
+    );
+    render(<ResourcesPage />);
+    const write = screen.getByRole("button", { name: "Write minutes" });
+    fireEvent.click(write);
+    fireEvent.click(write);
+    expect(state.startMinutes).toHaveBeenCalledTimes(1);
+    finish({ id: "m-new", eventName: "x", existing: false });
+    await screen.findByRole("button", { name: "Write minutes" });
+    const { MinutesStartError } = await import("@repo/hooks/start-minutes");
+    state.startMinutes.mockRejectedValueOnce(new MinutesStartError("Already started", true));
+    await userEvent.click(screen.getByRole("button", { name: "Write minutes" }));
+    expect(state.rereadMinutes).toHaveBeenCalled();
+  });
+
+  it("opens minutes from anywhere in Resources at their meeting, and copies their own link", async () => {
+    state.params = new URLSearchParams();
+    state.data = resources({
+      folders: [folder("Minutes", { minutes_series_key: "root" })],
+      documents: [
+        {
+          ...minutesRow("m-29", "Minutes", "Chapter", meetingDay(11, 5), {
+            decision_count: 1,
+          }),
+          // Filed yesterday, so Changed lately lists it.
+          created_at: new Date(2026, 11, 7, 12).toISOString(),
+        },
+      ],
+    });
+    render(<ResourcesPage />);
+    // Changed lately lists the minutes row; its press goes through the menu.
+    await userEvent.click(screen.getAllByRole("button", { name: "Chapter" })[0]!);
+    expect(state.push).toHaveBeenCalledWith("/events?event=event-m-29");
+  });
+
+  it("filters by meeting type from the header's Filter, never a switch over the list", async () => {
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("radiogroup")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: /^Filter/ }));
+    await userEvent.click(screen.getByRole("button", { name: /Meetings/ }));
+    await userEvent.click(await screen.findByRole("option", { name: "Exec 2" }));
+    expect(screen.queryByRole("link", { name: "Chapter, Sunday, November 29" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Cabinet Meeting, Monday, November 23" })).toBeInTheDocument();
+    // The chip says what is on, and its X puts it back.
+    await userEvent.click(screen.getByRole("button", { name: "Remove filter Meetings: Exec" }));
+    expect(screen.getByRole("link", { name: "Chapter, Sunday, November 29" })).toBeInTheDocument();
+  });
+
+  it("searches the titles and the In short line only", async () => {
+    render(<ResourcesPage />);
+    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+      target: { value: "formal" },
+    });
+    expect(await screen.findByRole("link", { name: "Chapter, Sunday, November 29" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cabinet Meeting, Monday, November 23" })).toBeNull();
+    // The meta line's words are not searched; the folder's files' names are.
+    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+      target: { value: "decisions" },
+    });
+    expect(await screen.findByText("Nothing here matches")).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+      target: { value: "spring" },
+    });
+    expect(
+      await screen.findByRole("button", { name: "Spring minutes.pdf" }),
+    ).toBeInTheDocument();
+  });
+
+  it("draws a series folder's address as the list for that series", () => {
+    state.params = new URLSearchParams("folder=Minutes / Chapter");
+    render(<ResourcesPage />);
+    expect(
+      within(section("Posted"))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Chapter, Sunday, November 29"]);
+  });
+
+  it("says so when the folder holds no minutes yet", () => {
+    state.data = resources({
+      folders: [folder("Minutes", { minutes_series_key: "root" })],
+      documents: [],
+    });
+    state.meetings = [];
+    state.toWrite = [];
+    render(<ResourcesPage />);
+    expect(
+      screen.getByText("No minutes yet. Minutes are filed here once they're posted."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Filter/ })).toBeNull();
   });
 });

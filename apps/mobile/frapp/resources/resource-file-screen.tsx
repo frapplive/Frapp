@@ -15,6 +15,7 @@ import {
 } from "@repo/hooks";
 import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
+import { asRoute } from "@/lib/href";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Header } from "../ui/header";
@@ -54,11 +55,13 @@ export function ResourceFileScreen({
   const index = data.index;
   const doc = index?.documents.find((row) => row.id === id) ?? null;
   const minutes = doc?.meeting_id ?? null;
+  // Minutes are no file: their address opens them where Resources' rows
+  // do, once the minutes read says where that is.
+  const minutesRoute =
+    minutes && menu.minutesSettled ? menu.minutesRoute(minutes) : null;
   useEffect(() => {
-    if (minutes) {
-      router.replace({ pathname: "/minutes-details", params: { id: minutes } });
-    }
-  }, [minutes]);
+    if (minutesRoute) router.replace(asRoute(minutesRoute));
+  }, [minutesRoute]);
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const backTo = place?.label ?? RESOURCES_WORDS.documents;

@@ -9,7 +9,9 @@ import {
   fileMenu,
   folderMenu,
   menuFolderOf,
+  minutesOpening,
   useDocumentDownloadUrl,
+  useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
@@ -44,7 +46,7 @@ import {
   resourceUploadPath,
   resourcesPath,
 } from "../shell/places";
-import { fileOpening } from "./open-file";
+import { fileOpening, minutesOpeningRoute } from "./open-file";
 import { canDrawPdf } from "./pdf-file";
 import { ResourceDetails } from "./resource-details";
 import {
@@ -97,11 +99,6 @@ export function menuEntries(
   return entries;
 }
 
-/** A meeting's minutes: today's screen, until 3B builds its own. */
-function openMinutes(meetingId: string) {
-  router.push({ pathname: "/minutes-details", params: { id: meetingId } });
-}
-
 function copyLink(path: string) {
   copyText(
     `${webAppOrigin()}${path}`,
@@ -132,8 +129,8 @@ type Dialog =
  *
  * A tap opens a PDF or a photo in the phone's viewer (3C8, #7300; web's is
  * 3C7), hands any other file to the share sheet, as today's Documents
- * screen does, and opens minutes on their meeting's screen until 3B builds
- * its own (`open-file.ts`). Upload
+ * screen does, and opens minutes on their meeting's screen (3C10, #7302;
+ * `minutesOpeningRoute` in `open-file.ts`). Upload
  * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
  * New folder and Move open a dialog and a sheet, and Upload a new version
  * picks the file and sends it.
@@ -148,6 +145,13 @@ export function useResourceMenu(
   const setPin = useSetDocumentPin();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
+  // Which meeting each minutes row files, for where a tap on it goes.
+  // Read only where some minutes are in the library.
+  const minutesMeetings = useMinutesMeetings({
+    enabled: !!data.index?.documents.some((doc) => doc.meeting_id),
+  });
+  const minutesOf = (meetingId: string) =>
+    minutesOpening(meetingId, minutesMeetings.byId.get(meetingId));
 
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.
@@ -179,7 +183,9 @@ export function useResourceMenu(
   const openFile = (doc: ResourceDocumentRow) => {
     switch (fileOpening(doc, { drawsPdf: canDrawPdf() })) {
       case "minutes":
-        if (doc.meeting_id) openMinutes(doc.meeting_id);
+        if (doc.meeting_id) {
+          router.push(asRoute(minutesOpeningRoute(minutesOf(doc.meeting_id))));
+        }
         return;
       case "viewer":
         // Opening a file drops a sheet still on its way from an earlier
@@ -355,6 +361,9 @@ export function useResourceMenu(
     fileEntries,
     folderEntries,
     openFile,
+    /** Where minutes open, once the minutes read has settled. */
+    minutesRoute: (meetingId: string) => minutesOpeningRoute(minutesOf(meetingId)),
+    minutesSettled: minutesMeetings.settled,
     shareFile,
     moveFiles,
     newFolder,

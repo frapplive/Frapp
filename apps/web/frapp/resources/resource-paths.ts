@@ -1,7 +1,6 @@
 import {
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
-  minutesWebHref,
 } from "@repo/validation";
 import { currentAppAddress } from "../preview.js";
 import { PLACE_PATHS } from "../shell/pages";
@@ -14,9 +13,6 @@ import { PLACE_PATHS } from "../shell/pages";
  * opens (`placeFromParam`).
  */
 export const folderPath = documentsFolderWebHref;
-
-/** A meeting's minutes, at today's page until 3B builds its own. */
-export const minutesPath = minutesWebHref;
 
 /** Resources standing in `folder` (a full name, a key, or null), plus `extra`. */
 function folderWith(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
-import { fileOpening } from "./open-file";
+import { fileOpening, minutesOpeningRoute } from "./open-file";
 
 function file(content_type: string | null, over: Record<string, unknown> = {}) {
   return {
@@ -50,5 +50,19 @@ describe("what a tap on a file does on the phone (#7300)", () => {
     expect(fileOpening(sheet, drawsPdf)).toBe("share");
     expect(fileOpening(file("text/plain"), drawsPdf)).toBe("share");
     expect(fileOpening(file("image/svg+xml"), drawsPdf)).toBe("share");
+  });
+});
+
+describe("minutesOpeningRoute", () => {
+  it("opens the meeting's screen, the editor, or today's minutes screen", () => {
+    expect(minutesOpeningRoute({ kind: "event", eventId: "e-1" })).toBe(
+      "/x/event?id=e-1",
+    );
+    expect(minutesOpeningRoute({ kind: "editor", meetingId: "m-1" })).toBe(
+      "/x/minutes?id=m-1",
+    );
+    expect(minutesOpeningRoute({ kind: "today", meetingId: "m-1" })).toBe(
+      "/minutes-details?id=m-1",
+    );
   });
 });

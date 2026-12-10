@@ -1,6 +1,8 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  ActivityMinutesToWrite,
+  MeetingSummary,
   ResourceDocumentRow,
   ResourceFolderRow,
   ResourcesData,
@@ -21,6 +23,11 @@ const state = vi.hoisted(() => ({
   backwork: [] as unknown[],
   drafts: [] as unknown[],
   fetchBackwork: vi.fn(async (id: string) => ({ id, downloadUrl: "https://files.test/a" })),
+  /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
+  meetings: [] as MeetingSummary[],
+  toWrite: [] as ActivityMinutesToWrite[],
+  startMinutes: vi.fn(),
+  rereadMinutes: vi.fn(),
 }));
 
 vi.mock("@/frapp/shell/use-shell-access", () => ({
@@ -65,29 +72,67 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
   mutateAsync: vi.fn(async () => ({})),
   isPending: false,
 });
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChapterAccent: () => null,
-  useNow: () => NOW.getTime(),
-  useNowDate: () => NOW,
-  useResourcesData: () => state.data,
-  useDocumentDownloadUrl: () => mutation(vi.fn()),
-  useSetDocumentPin: () => mutation(state.pin),
-  useUpdateDocument: () => mutation(vi.fn()),
-  useUpdateDocumentFolder: () => mutation(vi.fn()),
-  useDeleteDocument: () => mutation(state.deleteFile),
-  useDeleteDocumentFolder: () => mutation(vi.fn()),
-  useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
-  useReplaceDocumentFile: () => mutation(vi.fn()),
-  useMoveDocuments: () => mutation(state.move),
-  useCreateDocumentFolder: () => mutation(state.createFolder),
-  useGoogleDriveStatus: () => ({
-    data: { available: true, service_account_email: null, picker: null, connection: null },
-  }),
-  useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
-  useSyncGoogleDrive: () => mutation(vi.fn()),
-  useConnectGoogleDrive: () => mutation(vi.fn()),
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
 }));
+
+const MEMBER_NAMES: Record<string, string> = { "user-tess": "Tess Vaughn" };
+
+// The Minutes list's reads are this spec's own; its rule is the real one.
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  return {
+    ...actual,
+    useMinutesMeetings: () => ({
+      meetings: state.meetings,
+      byId: new Map(state.meetings.map((row) => [row.id, row])),
+      settled: true,
+      refetch: state.rereadMinutes,
+    }),
+    useMinutesList: ({
+      place,
+      filter,
+      query,
+      now,
+    }: Parameters<typeof actual.useMinutesList>[0]) => ({
+      reread: state.rereadMinutes,
+      list:
+        place && actual.isMinutesPlace(place)
+          ? actual.minutesList({
+              place,
+              meetings: state.meetings,
+              toWrite: state.toWrite,
+              viewerId: "user-viewer",
+              nameFor: (id) => MEMBER_NAMES[id] ?? null,
+              now,
+              filter,
+              query,
+            })
+          : null,
+    }),
+    useChapterAccent: () => null,
+    useNow: () => NOW.getTime(),
+    useNowDate: () => NOW,
+    useResourcesData: () => state.data,
+    useDocumentDownloadUrl: () => mutation(vi.fn()),
+    useSetDocumentPin: () => mutation(state.pin),
+    useUpdateDocument: () => mutation(vi.fn()),
+    useUpdateDocumentFolder: () => mutation(vi.fn()),
+    useDeleteDocument: () => mutation(state.deleteFile),
+    useDeleteDocumentFolder: () => mutation(vi.fn()),
+    useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
+    useReplaceDocumentFile: () => mutation(vi.fn()),
+    useMoveDocuments: () => mutation(state.move),
+    useCreateDocumentFolder: () => mutation(state.createFolder),
+    useGoogleDriveStatus: () => ({
+      data: { available: true, service_account_email: null, picker: null, connection: null },
+    }),
+    useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
+    useSyncGoogleDrive: () => mutation(vi.fn()),
+    useConnectGoogleDrive: () => mutation(vi.fn()),
+  };
+});
 
 import { router } from "expo-router";
 import { shareDocumentFile } from "@/lib/more/document-file";
@@ -505,6 +550,164 @@ describe("the phone's Resources", () => {
       expect(screenText(tree!)).toContain(
         "1 of your uploads is a draft only you can see. Finish them on the web.",
       );
+    });
+  });
+
+  describe("Minutes as one dated list (R7Find)", () => {
+    const meetingDay = (month: number, date: number) =>
+      new Date(2026, month, date, 19).toISOString();
+    const minutesRow = (
+      meetingId: string,
+      inFolder: string,
+      name: string,
+      start: string,
+      over: Partial<NonNullable<ResourceDocumentRow["minutes"]>> = {},
+    ) =>
+      doc(name, {
+        folder: inFolder,
+        meeting_id: meetingId,
+        storage_path: null,
+        uploaded_by: null,
+        content_type: null,
+        minutes: {
+          meeting_id: meetingId,
+          event_name: name,
+          event_start_time: start,
+          meeting_type: "chapter",
+          other_label: null,
+          decision_count: 0,
+          action_item_count: 0,
+          recorded: false,
+          gist: null,
+          ...over,
+        },
+      });
+    const meeting = (
+      id: string,
+      over: Partial<MeetingSummary> & { event_name: string; event_start_time: string },
+    ): MeetingSummary => ({
+      id,
+      event_id: `event-${id}`,
+      meeting_type: "chapter",
+      other_label: null,
+      status: "posted",
+      created_by: "user-viewer",
+      posted_at: over.event_start_time,
+      updated_at: over.event_start_time,
+      series_key: null,
+      series_rule: null,
+      decision_count: 0,
+      action_item_count: 0,
+      recorded: false,
+      gist: null,
+      started: true,
+      recording_by: null,
+      ...over,
+    });
+
+    beforeEach(() => {
+      nextId = 0;
+      state.data = resources({
+        folders: [
+          folder("Minutes", { minutes_series_key: "root" }),
+          folder("Minutes / Chapter", { minutes_series_key: "series-chapter" }),
+        ],
+        documents: [
+          minutesRow("m-29", "Minutes / Chapter", "Chapter", meetingDay(10, 29), {
+            decision_count: 6,
+            action_item_count: 18,
+          }),
+          minutesRow("m-23", "Minutes", "Cabinet Meeting", meetingDay(10, 23), {
+            meeting_type: "exec",
+            decision_count: 3,
+          }),
+          doc("Spring minutes.pdf", { folder: "Minutes" }),
+        ],
+      });
+      state.meetings = [
+        meeting("m-29", { event_name: "Chapter", event_start_time: meetingDay(10, 29) }),
+        meeting("m-23", {
+          event_name: "Cabinet Meeting",
+          event_start_time: meetingDay(10, 23),
+          meeting_type: "exec",
+          created_by: "user-tess",
+        }),
+        meeting("m-30", {
+          event_name: "Cabinet Meeting",
+          event_start_time: meetingDay(10, 30),
+          meeting_type: "exec",
+          status: "draft",
+          created_by: "user-tess",
+        }),
+      ];
+      state.toWrite = [
+        {
+          event_id: "event-dec-1",
+          name: "Recruitment Committee",
+          start_time: meetingDay(11, 1),
+          end_time: meetingDay(11, 1),
+        },
+      ];
+    });
+
+    it("lists the minutes newest first in web's words, the series folder flattened", async () => {
+      await draw("folder-1");
+      const text = screenText(tree!);
+      expect(text).toContain("Not posted yet");
+      expect(text).toContain("Recruitment Committee, Tuesday, December 1");
+      expect(text).toContain("Tess Vaughn is drafting");
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("6 decisions · 18 action items");
+      expect(text).toContain("3 decisions");
+      expect(text).not.toContain("Posted by");
+      expect(text.indexOf("November 29")).toBeLessThan(text.indexOf("November 23"));
+      expect(text).toContain("Spring minutes.pdf");
+      expect(named("Chapter,")).toBeDefined();
+      // The series folder keeps its row, and its menu, under Series.
+      expect(text).toContain("Series");
+    });
+
+    it("opens posted minutes at their meeting and a draft in the editor", async () => {
+      await draw("folder-1");
+      await press("Chapter, Sunday, November 29");
+      expect(router.push).toHaveBeenCalledWith("/x/event?id=event-m-29");
+      await press("Cabinet Meeting, Monday, November 30");
+      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-30");
+    });
+
+    it("starts minutes on a meeting with none with Write minutes", async () => {
+      state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "x", existing: false });
+      await draw("folder-1");
+      await press("Write minutes");
+      expect(state.startMinutes).toHaveBeenCalledWith({
+        kind: "event",
+        event: { id: "event-dec-1", name: "Recruitment Committee" },
+      });
+      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    });
+
+    it("filters by meeting type from the header's Filter", async () => {
+      await draw("folder-1");
+      await press("Filter");
+      // The sheet's Meetings picker, offering each type with its count.
+      const picker = tree!.root.find(
+        (node) => node.props.label === "Meetings" && !!node.props.options,
+      );
+      expect(
+        (picker.props.options as { label: string }[]).map((option) => option.label),
+      ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
+      await act(async () => picker.props.onChange("exec"));
+      const text = screenText(tree!);
+      expect(text).not.toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("Cabinet Meeting, Monday, November 23");
+      expect(text).toContain("Meetings: Exec");
+    });
+
+    it("draws a series folder as the list for that series", async () => {
+      await draw("folder-2");
+      const text = screenText(tree!);
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).not.toContain("November 23");
     });
   });
 });

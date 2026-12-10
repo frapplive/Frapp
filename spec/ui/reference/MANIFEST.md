@@ -857,6 +857,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 | [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | Meetings and minutes | **picked** | Web | The draft before it is posted, the note-taker: Tasks |
 | [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Meetings and minutes | **picked** | Web | Resources: minutes as one dated list, an exec |
 
+*Built 2026-12-10 (#7302, #7284): R7Find's All | Chapter | Cabinet | Committees sits in the header's Filter, as the 2026-12-01 ruling on switches over a list asks (above), each option with its count, and the exec type reads Frapp's own word, Exec. Its rows say "action items", the minutes' own word until they become tasks, and leave out the board's "Posted by", "Written by hand" and "Started … at", which no list read carries yet. The series folders stay as rows under the list, so their menu stays in reach.*
+
 **Paul's words and picks** (canvas note `s-r7-paul`)
 
 > Paul, November 30, 8:48 AM: picked "Meetings and minutes" as the next screen.

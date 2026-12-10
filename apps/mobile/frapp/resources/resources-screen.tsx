@@ -4,20 +4,26 @@ import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
   backworkViewer,
+  isMinutesPlace,
   isResourcesDayOne,
+  minutesFilterRow,
   movableFiles,
   placeFromParam,
   resourcesViews,
+  useMinutesList,
   useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
+  type MinutesListFilter,
 } from "@repo/hooks";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { asRoute } from "@/lib/href";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
 import { useShellAccess } from "../shell/use-shell-access";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
+import { FilterButton } from "../ui/filter-button";
 import type { MenuEntry } from "../ui/menu";
 import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
@@ -30,6 +36,7 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { useResourceMenu } from "./resource-menu";
 import { openPlace } from "./resource-rows";
 import { ResourcesEmpty } from "./resources-empty";
+import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
@@ -51,6 +58,10 @@ const VIEW_LABELS: Record<ResourcesView, string> = {
  * What each part lists is worked out once for both apps
  * (`@repo/hooks/resources-view`). Backwork is the second view, for whoever
  * may browse it (`resourcesViews`; 3C12, #7304, `backwork-view.tsx`).
+ *
+ * The Minutes folder and a series folder in it are one dated list, as on
+ * web (3C10 + 3B10, #7302 and #7284; R7Find, `resources-minutes.tsx`), with
+ * its All | Chapter | Exec | Committees in the header's Filter.
  */
 export function ResourcesScreen({ folder }: { folder: string | null }) {
   const { access } = useShellAccess();
@@ -70,6 +81,23 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   const menu = useResourceMenu(data, place?.key ?? null);
   // Select mode in this place, for a Move of several files (3C6, #7298).
   const [selecting, setSelecting] = useState(false);
+  // The Minutes folder's dated list (R7Find), null anywhere else.
+  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
+  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+    place: place ?? null,
+    filter: minutesFilter,
+    query,
+    now,
+  });
+  const minutesFilters = minutesList
+    ? [
+        minutesFilterRow({
+          counts: minutesList.counts,
+          value: minutesFilter,
+          onChange: setMinutesFilter,
+        }),
+      ]
+    : [];
   const mayUpload = data.viewer.uploads || data.viewer.manages;
 
   let body;
@@ -109,7 +137,28 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   } else if (place === undefined && isResourcesDayOne(data.index)) {
     body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
-    const list = query.trim() ? (
+    const list =
+      minutesList && place && isMinutesPlace(place) && !selecting ? (
+        <>
+          {minutesFilter !== "all" ? (
+            <View style={styles.inset}>
+              <ActiveFilterChips filters={minutesFilters} />
+            </View>
+          ) : null}
+          <ResourcesMinutes
+            list={minutesList}
+            index={data.index}
+            data={data}
+            menu={menu}
+            filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reread={rereadMinutes}
+            onClearFilter={() => {
+              setMinutesFilter("all");
+              setTyped("");
+            }}
+          />
+        </>
+      ) : query.trim() ? (
       <ResourcesSearch
         index={data.index}
         library={library}
@@ -174,6 +223,13 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
           lead="back"
           title={title}
           more={more}
+          filter={
+            view === "documents" && minutesList && minutesList.total > 0 ? (
+              <FilterButton count={minutesFilter === "all" ? 0 : 1}>
+                <FilterRowsBody filters={minutesFilters} />
+              </FilterButton>
+            ) : undefined
+          }
           status={
             view === "documents" ? (
               <DriveStatusButton enabled={data.viewer.manages} />

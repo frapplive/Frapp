@@ -1,5 +1,7 @@
+import type { MinutesOpening } from "@repo/hooks";
 import { previewKind } from "@repo/hooks/preview-kind";
 import { MAX_VIEWER_BYTES } from "@/lib/pdf-viewer/read-file";
+import { eventPath, minutesPath } from "../shell/places";
 
 /** What a tap on a file does on the phone. */
 export type FileOpening = "minutes" | "viewer" | "share";
@@ -39,4 +41,21 @@ export function fileOpening(
 ): FileOpening {
   if (doc.meeting_id) return "minutes";
   return viewerDraws(doc, { drawsPdf }) ? "viewer" : "share";
+}
+
+/**
+ * Where a tap on minutes goes on the phone (3C10, #7302;
+ * `minutesOpening`): posted minutes on their meeting's screen (3B2), a
+ * draft in the one-page editor (3B6), and minutes whose meeting is gone on
+ * today's minutes screen.
+ */
+export function minutesOpeningRoute(opening: MinutesOpening): string {
+  switch (opening.kind) {
+    case "event":
+      return eventPath(opening.eventId);
+    case "editor":
+      return minutesPath(opening.meetingId);
+    case "today":
+      return `/minutes-details?id=${encodeURIComponent(opening.meetingId)}`;
+  }
 }

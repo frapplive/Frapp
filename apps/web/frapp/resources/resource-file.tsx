@@ -24,7 +24,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import type { useResourceMenu } from "./resource-menu";
-import { folderPath, minutesPath } from "./resource-paths";
+import { folderPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";
 
 type ResourceMenu = ReturnType<typeof useResourceMenu>;
@@ -58,9 +58,13 @@ export function ResourceFile({
   const index = data.index;
   const doc = index?.documents.find((row) => row.id === id) ?? null;
   const minutes = doc?.meeting_id ?? null;
+  // Minutes are no file: their address opens them where Resources' rows
+  // do, once the minutes read says where that is.
+  const minutesHref =
+    doc && minutes && menu.minutesSettled ? menu.fileHref(doc) : null;
   useEffect(() => {
-    if (minutes) router.replace(minutesPath(minutes));
-  }, [minutes, router]);
+    if (minutesHref) router.replace(minutesHref);
+  }, [minutesHref, router]);
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const back = {
