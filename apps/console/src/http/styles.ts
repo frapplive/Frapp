@@ -234,7 +234,7 @@ dialog{color:inherit}
 .dlg[open]{display:flex;flex-direction:column}
 .dlg::backdrop{background:rgba(6,5,8,.62)}
 .scrim{position:fixed;inset:0;background:rgba(6,5,8,.62);z-index:8}
-.dlg.new{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(660px,calc(100vw - 24px));max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);display:flex;flex-direction:column}
+.dlg.new{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;width:min(660px,calc(100vw - 24px - 2 * max(var(--sal),var(--sar))));max-height:calc(100vh - 24px - 2 * max(var(--sat),var(--sab)));max-height:calc(100dvh - 24px - 2 * max(var(--sat),var(--sab)));display:flex;flex-direction:column}
 .dlg.new>form{display:flex;flex-direction:column;min-height:0}
 .dlg .hd{min-height:60px;padding:0 12px 0 22px}
 .dlg h2{font-size:17px;font-weight:600;line-height:24px}
@@ -359,7 +359,7 @@ select.chip.pk:focus-visible{outline:3px solid rgba(255,255,255,.7);outline-offs
   .sd .acts .fx{display:block}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}
   .seg{margin-left:0;order:3;max-width:100%;overflow:auto}
-  .dlg.find{margin-top:12px;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px)}
+  .dlg.find{margin-top:calc(12px + var(--sat));max-height:calc(100vh - 24px - var(--sat) - var(--sab));max-height:calc(100dvh - 24px - var(--sat) - var(--sab))}
   .cft .el{display:none}
   .ag{align-items:flex-start;padding-top:10px;padding-bottom:10px}
   .ag .ttl{align-items:flex-start}

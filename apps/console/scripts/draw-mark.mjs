@@ -55,6 +55,7 @@ const lines = (png) =>
 const PANE = "#141317";
 /** How wide the mark is drawn inside the 512-dot maskable icon: its corners stay inside the middle circle, 80% across (409.6 dots), since 288 × √2 ≈ 407. */
 const MASKABLE_MARK = 288;
+if (MASKABLE_MARK * Math.SQRT2 > 0.8 * 512) throw new Error("The maskable icon's mark would reach outside the middle 80% a launcher keeps.");
 
 const svg = await tabIcon();
 // A phone paints black wherever a home-screen icon is see-through, then rounds the corners itself: that one is drawn square and full.
@@ -83,7 +84,8 @@ writeFileSync(
   `/**
  * The console's mark as pictures made of dots, for the places that cannot
  * draw the SVG (\`TAB_ICON\` in http/pages.ts): a browser or a crawler asking for
- * \`/favicon.ico\`, a phone's home screen, and an MCP client showing the server
+ * \`/favicon.ico\`, a phone's home screen, an installed app's launcher and
+ * splash screen (http/web-manifest.ts), and an MCP client showing the server
  * in a list. Kept here as text so the server needs no file beside it.
  *
  * Written by \`node apps/console/scripts/draw-mark.mjs\`. Do not edit it by

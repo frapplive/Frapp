@@ -91,7 +91,7 @@ import { createConnectRoutes } from "./connect-http.js";
 import type { GithubState } from "../github-link.js";
 import { claimOnce, OutcomeUnknown, outcomeOf, Replayed, StillWorking, type Claimed } from "../once.js";
 import { again, done, NOTICES, refusedFor, noticeOf } from "./notice.js";
-import { MANIFEST_PATH, webManifest } from "./web-manifest.js";
+import { MANIFEST_PATH, MARK_512_PATH, MARK_MASKABLE_PATH, webManifest } from "./web-manifest.js";
 import { createTimings, currentMeter, detached, logFields, metered, meteredDb, onGithub, pathPattern, serverTiming, type Meter, type Timings } from "../timing.js";
 import { speedReads } from "../speed.js";
 import { GRANT_ISSUE, uptimeView } from "../uptime.js";
@@ -242,8 +242,8 @@ const ASSETS: Record<string, { body: string | Buffer; type: string; etag: string
   "/assets/mark-touch.png": { body: MARK_TOUCH_PNG, type: "image/png", etag: etagOf(MARK_TOUCH_PNG) },
   // The console installed as an app (#7021): its manifest, read before anyone signs in, and the icons it names.
   [MANIFEST_PATH]: { body: WEB_MANIFEST, type: "application/manifest+json", etag: etagOf(WEB_MANIFEST) },
-  "/assets/mark-512.png": { body: MARK_512_PNG, type: "image/png", etag: etagOf(MARK_512_PNG) },
-  "/assets/mark-maskable.png": { body: MARK_MASKABLE_PNG, type: "image/png", etag: etagOf(MARK_MASKABLE_PNG) },
+  [MARK_512_PATH]: { body: MARK_512_PNG, type: "image/png", etag: etagOf(MARK_512_PNG) },
+  [MARK_MASKABLE_PATH]: { body: MARK_MASKABLE_PNG, type: "image/png", etag: etagOf(MARK_MASKABLE_PNG) },
   // Asked for by address alone, before any page has been read.
   "/favicon.ico": { body: MARK_ICO, type: "image/x-icon", etag: etagOf(MARK_ICO) },
 };

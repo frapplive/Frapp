@@ -1,7 +1,8 @@
 /**
  * The console's mark as pictures made of dots, for the places that cannot
  * draw the SVG (`TAB_ICON` in http/pages.ts): a browser or a crawler asking for
- * `/favicon.ico`, a phone's home screen, and an MCP client showing the server
+ * `/favicon.ico`, a phone's home screen, an installed app's launcher and
+ * splash screen (http/web-manifest.ts), and an MCP client showing the server
  * in a list. Kept here as text so the server needs no file beside it.
  *
  * Written by `node apps/console/scripts/draw-mark.mjs`. Do not edit it by

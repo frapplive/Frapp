@@ -9,17 +9,23 @@
  * kept offline (#6872), so nothing here caches a page.
  */
 
+import { MARK_PNG_SIZE } from "../mark-raster.js";
+
 /** The body's colour (web/styles/base.css): what an installed app paints before its first page and behind the status bar. */
 export const APP_BACKGROUND = "#0b0a0d";
 
 /** Where the manifest is served. */
 export const MANIFEST_PATH = "/manifest.webmanifest";
 
+/** Where server.ts serves the mark's pictures that only the manifest names. */
+export const MARK_512_PATH = "/assets/mark-512.png";
+export const MARK_MASKABLE_PATH = "/assets/mark-maskable.png";
+
 /** Each icon the manifest names, by the address server.ts serves it at. */
 export const MANIFEST_ICONS = [
-  { src: "/assets/mark.png", sizes: "192x192", type: "image/png", purpose: "any" },
-  { src: "/assets/mark-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-  { src: "/assets/mark-maskable.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+  { src: "/assets/mark.png", sizes: `${MARK_PNG_SIZE}x${MARK_PNG_SIZE}`, type: "image/png", purpose: "any" },
+  { src: MARK_512_PATH, sizes: "512x512", type: "image/png", purpose: "any" },
+  { src: MARK_MASKABLE_PATH, sizes: "512x512", type: "image/png", purpose: "maskable" },
 ] as const;
 
 /** The manifest as JSON. It names no address but the console's own, so it is the same on staging, production and a laptop. */

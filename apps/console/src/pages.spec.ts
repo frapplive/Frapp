@@ -261,7 +261,9 @@ describe("the pages' frame", () => {
       '<link rel="manifest" href="/manifest.webmanifest">',
       '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">',
       '<meta name="theme-color" content="#0b0a0d">',
+      '<meta name="mobile-web-app-capable" content="yes">',
       '<meta name="apple-mobile-web-app-capable" content="yes">',
+      '<meta name="apple-mobile-web-app-title" content="Console">',
       '<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">',
     ]) {
       expect(door).toContain(tag);
@@ -271,8 +273,11 @@ describe("the pages' frame", () => {
     expect([response.status, response.headers.get("content-type")]).toEqual([200, "application/manifest+json"]);
     // A manifest is refused under `default-src 'none'` unless the policy names it.
     expect(response.headers.get("content-security-policy")).toContain("manifest-src 'self'");
-    const manifest = (await response.json()) as { name: string; short_name: string; display: string; start_url: string; scope: string; icons: { src: string; sizes: string; purpose: string }[] };
-    expect([manifest.name, manifest.short_name, manifest.display, manifest.start_url, manifest.scope]).toEqual(["Frapp Console", "Console", "standalone", "/", "/"]);
+    const manifest = (await response.json()) as Record<string, string> & { icons: { src: string; sizes: string; purpose: string }[] };
+    // `id` is what a browser knows the installed app by: changing it installs the console a second time.
+    expect([manifest.id, manifest.name, manifest.short_name, manifest.display, manifest.start_url, manifest.scope]).toEqual(["/", "Frapp Console", "Console", "standalone", "/", "/"]);
+    // The splash and the status bar are the body's own dark colour, never a white flash.
+    expect([manifest.background_color, manifest.theme_color]).toEqual(["#0b0a0d", "#0b0a0d"]);
     expect(manifest.icons.map((icon) => icon.purpose)).toContain("maskable");
 
     // Every icon it names is served, a PNG of the size it says, and the maskable one has nothing see-through (colour type 2).
