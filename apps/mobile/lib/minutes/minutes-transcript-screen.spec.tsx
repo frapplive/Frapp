@@ -26,9 +26,15 @@ const state = vi.hoisted(() => ({
   recording: {} as Query,
 }));
 // The route's hand-off to the new look (3B12, #7290) is held by
-// `link-handoff.spec.tsx`; here the screen itself shows.
+// `link-handoff.spec.tsx`; here the screen itself shows, and the route's
+// own spec below holds what it asks the hand-off.
+const handoff = vi.hoisted(() => ({
+  held: vi.fn<(id: string | null, part: string, byLink: boolean) => boolean>(
+    () => false,
+  ),
+}));
 vi.mock("@/lib/links/link-handoff", () => ({
-  useMinutesLinkHandoff: () => false,
+  useMinutesLinkHandoff: handoff.held,
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -76,6 +82,47 @@ beforeEach(() => {
   vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({ id: "m1" });
   state.meeting = { isPending: false, data: MEETING, refetch: vi.fn() };
   state.recording = { isPending: false, data: null, refetch: vi.fn() };
+  handoff.held.mockClear();
+  handoff.held.mockImplementation(() => false);
+});
+
+describe("a link from outside the app (3B12, #7290)", () => {
+  const asked = (params: Record<string, string>) => {
+    vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue(params);
+    render();
+    return handoff.held.mock.calls.at(-1);
+  };
+
+  it("asks the hand-off for the transcript when a link opened it", () => {
+    expect(asked({ id: "m1", from: "link" })).toEqual([
+      "m1",
+      "transcript",
+      true,
+    ]);
+    expect(asked({ id: "m1" })).toEqual(["m1", "transcript", false]);
+  });
+
+  it("shows the loading skeleton, not the transcript, while the hand-off holds", () => {
+    handoff.held.mockImplementation(() => true);
+    state.meeting = {
+      isPending: false,
+      data: { ...MEETING, transcript: "Opened at seven." },
+      refetch: vi.fn(),
+    };
+    vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({
+      id: "m1",
+      from: "link",
+    });
+    const tree = render();
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === MEETING_COPY.transcript,
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screenText(tree)).not.toContain("Opened at seven.");
+  });
 });
 
 describe("Transcript screen", () => {

@@ -123,9 +123,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   }),
 }));
 // The route's hand-off to the new look (3B12, #7290) is held by
-// `link-handoff.spec.tsx`; here the screen itself shows.
+// `link-handoff.spec.tsx`; here the screen itself shows, and the route's
+// own spec below holds what it asks the hand-off.
+const handoff = vi.hoisted(() => ({
+  held: vi.fn<(id: string | null, part: string, byLink: boolean) => boolean>(
+    () => false,
+  ),
+}));
 vi.mock("@/lib/links/link-handoff", () => ({
-  useMinutesLinkHandoff: () => false,
+  useMinutesLinkHandoff: handoff.held,
 }));
 vi.mock("@/components/item-actions-menu", () => ({
   useItemMenu: () => ({
@@ -396,9 +402,48 @@ beforeEach(() => {
   );
   confirm.mockResolvedValue(true);
   vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({ id: "m1" });
+  handoff.held.mockImplementation(() => false);
 });
 
 const EMPTY = {};
+
+describe("a link from outside the app (3B12, #7290)", () => {
+  const asked = (params: Record<string, string>) => {
+    vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue(params);
+    render();
+    return handoff.held.mock.calls.at(-1);
+  };
+
+  it("asks the hand-off for these minutes when a link opened them", () => {
+    expect(asked({ id: "m1", from: "link" })).toEqual(["m1", "minutes", true]);
+  });
+
+  it("keeps the recorder's own record=1, and today's own opens, on this screen", () => {
+    expect(asked({ id: "m1", from: "link", record: "1" })).toEqual([
+      "m1",
+      "minutes",
+      false,
+    ]);
+    expect(asked({ id: "m1" })).toEqual(["m1", "minutes", false]);
+  });
+
+  it("shows the loading skeleton, not the minutes, while the hand-off holds", () => {
+    handoff.held.mockImplementation(() => true);
+    vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({
+      id: "m1",
+      from: "link",
+    });
+    const tree = render();
+    expect(
+      tree.root.findAll(
+        (node) =>
+          node.props.accessibilityRole === "progressbar" &&
+          node.props.accessibilityLabel === "Loading minutes",
+      ).length,
+    ).toBeGreaterThan(0);
+    expect(screenText(tree)).not.toContain("Chapter meeting");
+  });
+});
 
 describe("Recording on the minutes screen", () => {
   const available = {

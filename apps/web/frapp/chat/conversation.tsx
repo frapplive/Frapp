@@ -5,14 +5,11 @@ import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { visibleReactions } from "@repo/chat-core/blocks";
-import { mergeServerRow } from "@repo/chat-core/cache";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
-  forwardSendKey,
   forwardTargetLine,
   forwardTargetNamesAuthor,
   forwardTargetOf,
-  type ForwardSendKey,
   type ForwardTarget,
 } from "@repo/chat-core/forward";
 import { decorateThread } from "@repo/chat-core/grouping";
@@ -41,9 +38,7 @@ import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
   reactionActionType,
-  type ChannelCache,
   type ChatMessage,
-  type RawChatMessage,
 } from "@repo/chat-core/types";
 import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
@@ -54,8 +49,6 @@ import {
   useBookmarkedMessageIds,
   useBookmarkMessage,
   useChannelMembers,
-  useForwardMessage,
-  useSendMinutes,
   reminderSetDescription,
   useLeaveChannel,
   useMemberDisplayNames,
@@ -77,6 +70,7 @@ import {
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
 import { HIDE_CONVERSATION_FAILED_TITLE } from "@repo/hooks/hide-conversation";
+import { useChannelPass } from "@repo/hooks/channel-pass";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
   retirePhotoBurstOffer,
@@ -537,10 +531,9 @@ export function Conversation({
     stageForward(destination.id, waiting);
     go(chatAddress(destination.id, destination.direct ? "direct" : "channels"));
   };
-  // One key per forward as written, so Send again after a lost answer finds
-  // the forward already made rather than posting a second.
-  const forwardSend = useForwardMessage().mutateAsync;
-  const forwardKey = useRef<ForwardSendKey | null>(null);
+  // A forward's and minutes' Send: one key each as written, the row into
+  // the timeline at once (`useChannelPass`).
+  const pass = useChannelPass(channelId);
 
   // Posted minutes sent here from their event page (#7285): picked there,
   // they wait above this composer as a forward does, taken as the
@@ -561,9 +554,6 @@ export function Conversation({
     const waiting = takeStagedMinutes(channelId);
     if (waiting) takeMinutes.current(waiting);
   }, [channelId]);
-  // One key per minutes and note, as a forward's (`forwardSendKey`).
-  const minutesSend = useSendMinutes().mutateAsync;
-  const minutesKey = useRef<ForwardSendKey | null>(null);
 
   const startReply = useCallback(
     (message: ChatMessage) =>
@@ -1246,58 +1236,15 @@ export function Conversation({
             onSaveEdit={(messageId, text, mentionPicks) =>
               chat.edit(messageId, text, null, mentionPicks)
             }
+            // A failure rejects: the composer keeps what waits and the
+            // note, and says why under the field. The strip going is all a
+            // screen reader would otherwise get.
             onForward={async (messageId, note, mentionPicks) => {
-              forwardKey.current = forwardSendKey(
-                forwardKey.current,
-                messageId,
-                note,
-              );
-              // A failure rejects: the composer keeps the message and the
-              // note waiting, and says why under the field.
-              const row = await forwardSend({
-                messageId,
-                channelId,
-                content: note,
-                mentionPicks,
-                clientMessageId: forwardKey.current.key,
-              });
-              forwardKey.current = null;
-              // In the timeline at once, as the phone's Forward puts it;
-              // the Realtime echo merges by id, so it never doubles.
-              queryClient.setQueryData<ChannelCache>(
-                chatMessagesKey(channelId),
-                (cache) =>
-                  cache
-                    ? mergeServerRow(cache, row as unknown as RawChatMessage)
-                    : cache,
-              );
-              // The strip going is all a screen reader would otherwise get.
+              await pass.forward(messageId, note, mentionPicks);
               toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
             onSendMinutes={async (meetingId, note, mentionPicks) => {
-              minutesKey.current = forwardSendKey(
-                minutesKey.current,
-                meetingId,
-                note,
-              );
-              // A failure rejects: the composer keeps the minutes and the
-              // note waiting, and says why under the field.
-              const row = await minutesSend({
-                meetingId,
-                channelId,
-                content: note,
-                mentionPicks,
-                clientMessageId: minutesKey.current.key,
-              });
-              minutesKey.current = null;
-              // In the timeline at once; the Realtime echo merges by id.
-              queryClient.setQueryData<ChannelCache>(
-                chatMessagesKey(channelId),
-                (cache) =>
-                  cache
-                    ? mergeServerRow(cache, row as unknown as RawChatMessage)
-                    : cache,
-              );
+              await pass.sendMinutes(meetingId, note, mentionPicks);
               toast({ line: MINUTES_CARD_WORDS.sent });
             }}
             // A forward, or minutes, have no outbox to wait in.

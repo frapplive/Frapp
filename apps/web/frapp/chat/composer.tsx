@@ -363,6 +363,12 @@ export function Composer({
   useEffect(() => {
     if (takesFocus) field.current?.focus();
   }, [targetKey, takesFocus]);
+  // What waits now, for a send's answer to read: another message can be
+  // picked while one is on its way.
+  const waitingKey = useRef(targetKey);
+  useEffect(() => {
+    waitingKey.current = targetKey;
+  }, [targetKey]);
 
   // Grows with its lines, up to its cap, then scrolls.
   useEffect(() => {
@@ -435,8 +441,20 @@ export function Composer({
     const shown = text.trim();
     // Each task picked from the `+` list goes out as its token.
     const sent = mention.bodyFor(shown);
-    if (forwarding) {
-      if (!onForward) return;
+    if (carrying) {
+      const go =
+        carrying.kind === "forward"
+          ? onForward && {
+              id: carrying.messageId,
+              run: onForward,
+              failure: forwardFailureBody,
+            }
+          : onSendMinutes && {
+              id: carrying.meetingId,
+              run: onSendMinutes,
+              failure: minutesSendFailureBody,
+            };
+      if (!go) return;
       // Said here, in the API's own words for a field past its limit: its
       // refusal would read as the message itself being unforwardable.
       if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
@@ -445,38 +463,22 @@ export function Composer({
         );
         return;
       }
+      const of = targetKey;
       setSaving(true);
-      void onForward(forwarding.messageId, sent, mention.picksFor(shown))
+      void go
+        .run(go.id, sent, mention.picksFor(shown))
         .then(() => {
+          // The note went with it. The strip goes only if it still holds
+          // what was sent, never one picked while this was on its way, as
+          // the phone's does.
           refreshTaskMentions(sent);
           onDraftChange("");
           mention.clearPicks();
-          onCancelTarget();
+          if (waitingKey.current === of) onCancelTarget();
         })
         // Still waiting, with why it didn't go, in the words today's
-        // Forward says it in.
-        .catch((error: unknown) => setHeld(forwardFailureBody(error)))
-        .finally(() => setSaving(false));
-      return;
-    }
-    if (minutes) {
-      if (!onSendMinutes) return;
-      if (apiTextLength(sent) > CHAT_MESSAGE_CONTENT_MAX_LENGTH) {
-        setHeld(
-          tooLongRefusal("your message", CHAT_MESSAGE_CONTENT_MAX_LENGTH),
-        );
-        return;
-      }
-      setSaving(true);
-      void onSendMinutes(minutes.meetingId, sent, mention.picksFor(shown))
-        .then(() => {
-          refreshTaskMentions(sent);
-          onDraftChange("");
-          mention.clearPicks();
-          onCancelTarget();
-        })
-        // Still waiting, with why they didn't go.
-        .catch((error: unknown) => setHeld(minutesSendFailureBody(error)))
+        // Forward (or Send to a channel) says it in.
+        .catch((error: unknown) => setHeld(go.failure(error)))
         .finally(() => setSaving(false));
       return;
     }

@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { mergeServerRow } from "@repo/chat-core/cache";
 import {
-  forwardSendKey,
   forwardTargetLine,
   forwardTargetNamesAuthor,
-  type ForwardSendKey,
   type ForwardTarget,
 } from "@repo/chat-core/forward";
 import {
@@ -17,16 +13,8 @@ import {
   takeStagedMinutes,
   type StagedMinutes,
 } from "@repo/chat-core/staged-minutes";
-import {
-  chatMessagesKey,
-  type ChannelCache,
-  type RawChatMessage,
-} from "@repo/chat-core/types";
-import {
-  resolveAuthorLabel,
-  useForwardMessage,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+import { resolveAuthorLabel, useMemberDisplayNames } from "@repo/hooks";
+import { useChannelPass } from "@repo/hooks/channel-pass";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
@@ -98,7 +86,6 @@ export function useForward({
   hold: string | null;
 } {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { isOffline } = useConnection();
   const { nameFor } = useMemberDisplayNames();
   const [target, setTarget] = useState<ComposerTarget | null>(null);
@@ -155,33 +142,17 @@ export function useForward({
     [channelId, router],
   );
 
-  // One key per forward as written, so Send again after a lost answer finds
-  // the forward already made rather than posting a second.
-  const forwardSend = useForwardMessage().mutateAsync;
-  const key = useRef<ForwardSendKey | null>(null);
+  // One key per forward as written, the row into the timeline at once
+  // (`useChannelPass`).
+  const forward = useChannelPass(channelId).forward;
   const send = useCallback(
     async (messageId: string, note: string, mentionPicks: MentionPick[]) => {
-      key.current = forwardSendKey(key.current, messageId, note);
-      const row = await forwardSend({
-        messageId,
-        channelId,
-        content: note,
-        mentionPicks,
-        clientMessageId: key.current.key,
-      });
-      key.current = null;
-      queryClient.setQueryData<ChannelCache>(
-        chatMessagesKey(channelId),
-        (cache) =>
-          cache
-            ? mergeServerRow(cache, row as unknown as RawChatMessage)
-            : cache,
-      );
+      await forward(messageId, note, mentionPicks);
       onLanded();
       // The strip going is all a screen reader would otherwise get.
       toast({ line: FORWARD_DONE_ANNOUNCEMENT });
     },
-    [forwardSend, channelId, queryClient, onLanded],
+    [forward, onLanded],
   );
 
   return {

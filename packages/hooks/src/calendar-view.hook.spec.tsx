@@ -1,0 +1,149 @@
+/**
+ * The posted-minutes line reaching Schedule through the hooks both Calendars
+ * mount (3B12, #7290; R7Phones): `useCalendarData` reads the chapter's
+ * minutes (while the meetings module is on) and the viewer's tasks, and
+ * `useCalendarSchedule` draws the line on the meeting's row. The rules
+ * themselves are `calendar-view.spec.ts`'s and `calendar-tasks.spec.ts`'s;
+ * this is the wiring between the reads and the rows.
+ */
+import { renderHook } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { localIsoDate } from "@repo/formatting";
+import { useCalendarData, useCalendarSchedule } from "./calendar-view";
+
+const ME = "user-me";
+// Built from local parts, so the days hold in any time zone.
+const NOW = new Date(2026, 11, 3, 12, 0);
+const MEETING_DAY = localIsoDate(new Date(2026, 11, 1, 12, 0));
+
+const reads = vi.hoisted(() => ({
+  meetingsOn: true,
+  meetings: [] as unknown[],
+  tasks: [] as unknown[],
+  events: [] as unknown[],
+}));
+
+const answered = (data: unknown) => ({
+  data,
+  isError: false,
+  isFetching: false,
+  refetch: vi.fn(),
+});
+
+vi.mock("./use-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-events")>()),
+  useEvents: () => answered(reads.events),
+}));
+vi.mock("./use-event-types", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-event-types")>()),
+  useEventTypes: () => answered([]),
+}));
+vi.mock("./use-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-tasks")>()),
+  useTasks: () => answered(reads.tasks),
+}));
+vi.mock("./use-meetings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-meetings")>()),
+  // Answers only when the module gate lets it read.
+  useMeetings: (options: { enabled?: boolean } = {}) =>
+    answered(options.enabled === false ? undefined : reads.meetings),
+}));
+vi.mock("./chapter-gates", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./chapter-gates")>()),
+  useMeetingsOn: () => reads.meetingsOn,
+}));
+vi.mock("./use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-user")>()),
+  useViewerUserId: () => ME,
+}));
+vi.mock("./use-frapp-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-frapp-client")>()),
+  useActiveChapterId: () => "chapter-1",
+}));
+vi.mock("./use-event-excuses", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-event-excuses")>()),
+  useAttendanceOfViewer: () => ({ invited: () => true, required: () => false }),
+}));
+vi.mock("./use-activity-required-events", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./use-activity-required-events")>()),
+  useRequiredEvents: () => answered([]),
+}));
+vi.mock("./calendar-birthdays", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./calendar-birthdays")>()),
+  useCalendarBirthdays: () => [],
+}));
+
+function task(meetingId: string | null, overrides: Record<string, unknown>) {
+  return {
+    id: `t-${Math.random().toString(36).slice(2)}`,
+    title: "From the minutes",
+    assignee_id: ME,
+    created_by: "officer",
+    due_date: null,
+    status: "TODO",
+    stored_status: "TODO",
+    points_awarded: false,
+    confirmed_at: null,
+    meeting_id: meetingId,
+    ...overrides,
+  };
+}
+
+/** The meeting's row on Schedule, listed from its day. */
+function render() {
+  const { result } = renderHook(() => {
+    const data = useCalendarData(NOW);
+    return { data, schedule: useCalendarSchedule(data, NOW, MEETING_DAY) };
+  });
+  const day = result.current.schedule.days.find(
+    (entry) => entry.day === MEETING_DAY,
+  );
+  const row = day?.rows.find(
+    (entry) => entry.kind === "event" && entry.event.id === "ev-1",
+  );
+  return {
+    lines: result.current.data.minutesLines,
+    meta: row?.kind === "event" ? row.meta : undefined,
+  };
+}
+
+describe("posted minutes on Schedule, through the hooks (3B12, #7290)", () => {
+  beforeEach(() => {
+    reads.meetingsOn = true;
+    reads.events = [
+      {
+        id: "ev-1",
+        name: "Chapter meeting",
+        location: "Chapter house",
+        start_time: new Date(2026, 11, 1, 18, 0).toISOString(),
+        end_time: new Date(2026, 11, 1, 19, 0).toISOString(),
+        point_value: 5,
+        event_type_id: null,
+        is_mandatory: false,
+      },
+    ];
+    reads.meetings = [{ id: "m1", event_id: "ev-1", status: "posted" }];
+    reads.tasks = [
+      task("m1", {}),
+      task("m1", { status: "OVERDUE" }),
+      // Done, someone else's, another meeting's: not counted.
+      task("m1", { status: "COMPLETED" }),
+      task("m1", { assignee_id: "someone" }),
+      task("m2", {}),
+    ];
+  });
+
+  it("says the minutes are posted and the viewer's open tasks from them on the past meeting's row", () => {
+    const { lines, meta } = render();
+    expect(lines.get("ev-1")).toBe("Minutes posted · 2 tasks for you");
+    expect(meta).toBe("Minutes posted · 2 tasks for you");
+  });
+
+  it("says nothing of minutes while the meetings module is off", () => {
+    reads.meetingsOn = false;
+    const { lines, meta } = render();
+    expect(lines.size).toBe(0);
+    expect(meta).toBeDefined();
+    expect(meta).not.toContain("Minutes");
+  });
+});

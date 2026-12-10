@@ -99,6 +99,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     mutate: state.rename,
     isPending: false,
   }),
+  // A forward's and minutes' Send go through `useChannelPass`
+  // (`@repo/hooks/channel-pass`), which reads these from this module.
+  useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
+  useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
@@ -142,8 +146,6 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
-    useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
-    useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,

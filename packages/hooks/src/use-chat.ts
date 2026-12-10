@@ -2047,9 +2047,9 @@ export interface ForwardMessageInput {
  * Forward a message to a channel or DM, with an optional comment (#4864,
  * `spec/behavior/chat/README.md` § Forward). The server posts it as an
  * ordinary message from the forwarder, so it arrives in the destination's
- * timeline over Realtime like any post; the caller may also merge the
- * returned row into that channel's cache (this package doesn't know chat-core's
- * cache shape).
+ * timeline over Realtime like any post. `useChannelPass`
+ * (`./channel-pass`) wraps it for a conversation: one key per forward as
+ * written, and the returned row merged into that channel's cache.
  *
  * A failure throws with the HTTP status on it (`throwUnlessOk`), so the
  * caller can tell a refusal (403 / 404) from one worth retrying.

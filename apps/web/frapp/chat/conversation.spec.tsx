@@ -153,6 +153,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   }),
   useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
   useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
+  // A forward's and minutes' Send go through `useChannelPass`
+  // (`@repo/hooks/channel-pass`), which reads these from this module.
+  useForwardMessage: () => ({ mutateAsync: page.forward }),
+  useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -181,8 +185,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
   useLeaveChannel: () => ({ mutate: page.leave }),
   useViewerUserId: () => "u1",
-  useForwardMessage: () => ({ mutateAsync: page.forward }),
-  useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
 }));
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
   ...(await importOriginal<

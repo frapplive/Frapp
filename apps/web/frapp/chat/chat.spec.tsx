@@ -521,6 +521,36 @@ describe("a message waiting to be forwarded (#6524)", () => {
     expect(box).not.toHaveAttribute("readonly");
   });
 
+  it("leaves waiting what was picked while it was on its way, as the phone's does", async () => {
+    const user = userEvent.setup();
+    let land: () => void = () => undefined;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    const { rerender } = render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.type(screen.getByRole("textbox"), "fyi{Enter}");
+    const other: ComposerTarget = { ...WAITING, messageId: "m8" };
+    rerender(
+      <Harness
+        target={other}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await act(async () => land());
+    await vi.waitFor(() =>
+      expect(screen.getByRole("textbox")).not.toHaveAttribute("readonly"),
+    );
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+
   it("takes its failure line with it when it is removed", async () => {
     const user = userEvent.setup();
     const onForward = vi.fn(async () => {
