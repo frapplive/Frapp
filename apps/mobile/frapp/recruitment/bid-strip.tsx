@@ -1,30 +1,22 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   RUSH_BID_STRIP_WORDS as STRIP,
   RUSH_BID_WORDS,
-  rushAcceptanceEmailProblem,
-  rushBidActions,
-  rushBidBadge,
-  rushBidLines,
-  rushBidMain,
-  rushBidStatus,
-  rushMovableStages,
-  rushStageLabel,
-  useBidRushCandidate,
-  useConfirmRushAcceptance,
-  useRecordRushAcceptance,
-  useRecordRushDecline,
-  useRescindRushBid,
-  type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
 import {
-  CONTROL_WORDS,
-  RUSH_BID_RESCIND_REASON_MAX,
-  sortRushStages,
-} from "@repo/validation";
+  rushBidMenuEntry,
+  rushProspectStrip,
+  useRushAcceptanceForm,
+  useRushBidStrip,
+  useRushRescindReason,
+  type RushBidRow,
+  type RushBidRowKind,
+  type RushProspectBidInput,
+} from "@repo/hooks/rush-bid-strip";
+import { CONTROL_WORDS, RUSH_BID_RESCIND_REASON_MAX } from "@repo/validation";
 import { color, radius, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -33,6 +25,23 @@ import { MenuSheet, type MenuEntry } from "../ui/menu";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { failed } from "./failed";
+
+const say = (line: string) => toast({ line });
+
+/** Each bid row's symbol on the phone. */
+const ICONS = {
+  accepted: "check",
+  declined: "close",
+  rescind: "unavailable",
+  extend: "messages",
+  close: "done",
+  reopen: "restart",
+} as const satisfies Record<RushBidRowKind, string>;
+
+const entry = (row: RushBidRow): MenuEntry => rushBidMenuEntry(row, ICONS);
+
+const entryOrSeparator = (row: RushBidRow | "separator"): MenuEntry =>
+  row === "separator" ? row : entry(row);
 
 /**
  * The strip under a prospect's name (R15Recruit), web's `bid-strip.tsx` on
@@ -49,61 +58,18 @@ export function ProspectStrip({
   stages: readonly RushStage[];
   today: string;
 }) {
-  const bid = rushBidLines(candidate, today);
-  const status = rushBidStatus(candidate);
-  const badge = rushBidBadge(candidate);
-  if (bid && status && badge) {
-    return (
-      <Strip
-        status={status}
-        word={badge.label}
-        lead={bid.title}
-        detail={bid.detail}
-      />
-    );
-  }
-  const current = stages.find((stage) => stage.key === candidate.stage);
-  if (current?.category !== "closed") return null;
-  // The Stage row's own words, so the strip and the row name it alike.
-  const line = rushStageLabel(stages, candidate);
-  return (
-    <Strip status="excused" word={current.label} lead={line} detail={null} />
-  );
-}
-
-function Strip({
-  status,
-  word,
-  lead,
-  detail,
-}: {
-  status: "waiting" | "done" | "excused";
-  /** The state's name on the symbol: "Bid extended", "Waiting to confirm". */
-  word: string;
-  lead: string;
-  detail: string | null;
-}) {
+  const view = rushProspectStrip(candidate, stages, today);
+  if (!view) return null;
   return (
     <View style={styles.strip} testID="bid-strip">
-      <StatusSymbol status={status} word={word} />
+      <StatusSymbol status={view.status} word={view.word} />
       <Text style={styles.stripLine}>
-        <Text style={styles.stripLead}>{lead}</Text>
-        {detail ? (
-          <Text style={styles.stripDetail}>{` · ${detail}`}</Text>
+        <Text style={styles.stripLead}>{view.lead}</Text>
+        {view.detail ? (
+          <Text style={styles.stripDetail}>{` · ${view.detail}`}</Text>
         ) : null}
       </Text>
     </View>
-  );
-}
-
-/** The first working stage, where Reopen puts a closed prospect back. */
-function rushReopenStage(
-  stages: readonly RushStage[],
-): RushStage | null {
-  return (
-    sortRushStages(
-      rushMovableStages(stages).filter((stage) => stage.category !== "closed"),
-    )[0] ?? null
   );
 }
 
@@ -111,41 +77,11 @@ function rushReopenStage(
  * The prospect's bid and closing, as the screen draws them (R15Recruit), web's
  * `useProspectBid` on the phone: the one main button when the bid or a
  * closed prospect has one, the rest behind the header's "...", and the
- * sheet and questions they open.
- *
- * - **Confirm** a recorded acceptance (`rush:manage`).
- * - **Record an answer** on an open bid opens a sheet: Accepted asks for
- *   their email for the one-tap confirmation; Declined asks first, since it
- *   ends the bid; Rescind the bid (`rush:manage`) is red and last, and asks
- *   why.
- * - **Extend again** on an expired bid; a first bid is "..."'s Extend bid.
- * - **Reopen** a closed prospect, back to the first working stage: no read
- *   says which stage they left (#7476). Quiet, as drawn.
- * - **Close prospect** in "...", with the closed-reason question.
- *
- * The words of every question are today's (`RUSH_BID_WORDS`); #5932 is
- * Paul's. Every write keeps today's gates: the role's key and an open paid
- * write.
+ * sheet and questions they open. Which ones, and the writes behind them,
+ * are `@repo/hooks/rush-bid-strip`'s `useRushBidStrip`, shared with web;
+ * Record an answer opens a sheet here.
  */
-export function useProspectBid({
-  candidate,
-  stages,
-  access,
-  viewerId,
-  hold,
-  onMove,
-}: {
-  candidate: RushPipelineCandidate;
-  stages: readonly RushStage[];
-  access: RushPipelineAccess;
-  viewerId: string | null;
-  /** The paid-write hold's reason, or `null` when writes are open. */
-  hold: string | null;
-  onMove: (
-    candidate: RushPipelineCandidate,
-    stages: readonly RushStage[],
-  ) => void;
-}): {
+export function useProspectBid(input: RushProspectBidInput): {
   /** The screen's main button, when the bid or Reopen takes it. */
   action: ReactNode | null;
   /** Rows for the header's "...", in the order they go. */
@@ -155,92 +91,23 @@ export function useProspectBid({
   /** The answer sheet and the questions. */
   dialogs: ReactNode;
 } {
-  const extend = useBidRushCandidate();
-  const decline = useRecordRushDecline();
-  const confirm = useConfirmRushAcceptance();
-  const rescind = useRescindRushBid();
-  const [asking, setAsking] = useState<
-    "answer" | "accept" | "decline" | "rescind" | null
-  >(null);
-  const writable = hold === null;
-  const name = candidate.display_name;
-  const actions = rushBidActions(candidate, access, viewerId);
-  const main = rushBidMain(candidate, actions);
-  const current = stages.find((stage) => stage.key === candidate.stage);
-  const closed =
-    current?.category === "closed" && candidate.bid_state !== "accepted";
-  const reopenTo = closed && access.move ? rushReopenStage(stages) : null;
-  const closedStages = rushMovableStages(stages).filter(
-    (stage) => stage.category === "closed",
-  );
-
-  const doExtend = () =>
-    extend.mutate(candidate.id, {
-      onError: failed(RUSH_BID_WORDS.failed.extend),
-    });
-  const doConfirm = () =>
-    confirm.mutate(
-      { candidateId: candidate.id },
-      {
-        onSuccess: (bid) =>
-          toast({
-            line: `${RUSH_BID_WORDS.confirmed(name)}. ${
-              bid.invite_sent
-                ? RUSH_BID_WORDS.confirmedInvited
-                : RUSH_BID_WORDS.confirmedNotInvited
-            }`,
-          }),
-        onError: failed(RUSH_BID_WORDS.failed.confirm),
-      },
-    );
-
-  const answerRows: MenuEntry[] = [
-    ...(actions.recordAcceptance
-      ? [
-          {
-            label: STRIP.accepted,
-            icon: "check" as const,
-            onSelect: () => setAsking("accept"),
-          },
-        ]
-      : []),
-    ...(actions.recordDecline
-      ? [
-          {
-            label: STRIP.declined,
-            icon: "close" as const,
-            onSelect: () => setAsking("decline"),
-          },
-        ]
-      : []),
-  ];
-  const rescindRow: MenuEntry[] = actions.rescind
-    ? [
-        {
-          label: RUSH_BID_WORDS.rescindTitle,
-          icon: "unavailable",
-          danger: true,
-          onSelect: () => setAsking("rescind"),
-        },
-      ]
-    : [];
+  const { candidate, hold } = input;
+  const bid = useRushBidStrip({ ...input, onToast: say, onError: failed });
+  const { asking, setAsking, name } = bid;
 
   let action: ReactNode | null = null;
-  const entries: MenuEntry[] = [];
-  let danger: MenuEntry[] = writable ? rescindRow : [];
-  if (main === "confirm") {
+  if (bid.button === "confirm") {
     action = (
       <Button
         variant="main"
         size="base"
         label={STRIP.confirm}
         unmet={hold}
-        pending={confirm.isPending}
-        onPress={doConfirm}
+        pending={bid.confirm.pending}
+        onPress={bid.confirm.run}
       />
     );
-    if (writable) entries.push(...answerRows);
-  } else if (main === "answer") {
+  } else if (bid.button === "answer") {
     action = (
       <Button
         variant="main"
@@ -248,76 +115,41 @@ export function useProspectBid({
         label={STRIP.recordAnswer}
         symbol="expand"
         unmet={hold}
-        pending={decline.isPending}
+        pending={bid.decline.pending}
         onPress={() => setAsking("answer")}
       />
     );
-    // Rescind lives in the answer's sheet, as drawn.
-    if (writable) danger = [];
-  } else if (main === "extendAgain") {
+  } else if (bid.button === "extendAgain") {
     action = (
       <Button
         variant="main"
         size="base"
         label={STRIP.extendAgain}
         unmet={hold}
-        pending={extend.isPending}
-        onPress={doExtend}
+        pending={bid.extend.pending}
+        onPress={bid.extend.run}
       />
     );
-  } else if (reopenTo) {
+  } else if (bid.button === "reopen") {
     action = (
       <Button
         variant="quiet"
         size="base"
         label={STRIP.reopen}
         unmet={hold}
-        onPress={() => onMove(candidate, [reopenTo])}
+        onPress={bid.reopen}
       />
     );
-  }
-
-  if (writable && actions.extend && main !== "extendAgain") {
-    entries.unshift({
-      label: RUSH_BID_WORDS.extend,
-      icon: "messages",
-      onSelect: doExtend,
-    });
-  }
-  if (
-    writable &&
-    access.move &&
-    !closed &&
-    candidate.bid_state !== "accepted" &&
-    closedStages.length > 0
-  ) {
-    entries.push({
-      label: STRIP.close,
-      icon: "done",
-      onSelect: () => onMove(candidate, closedStages),
-    });
-  }
-  // A closed prospect whose bid holds the main button reopens from "...".
-  if (writable && reopenTo && main !== null) {
-    entries.push({
-      label: STRIP.reopen,
-      icon: "restart",
-      onSelect: () => onMove(candidate, [reopenTo]),
-    });
   }
 
   const dialogs = (
     <>
       <MenuSheet
-        open={asking === "answer" && writable}
+        open={asking === "answer" && bid.writable}
         onClose={() => setAsking((now) => (now === "answer" ? null : now))}
         title={STRIP.recordAnswer}
         label={`${STRIP.recordAnswer}: ${name}`}
-        entries={[
-          ...answerRows,
-          ...(rescindRow.length > 0 ? ["separator" as const] : []),
-          ...rescindRow,
-        ]}
+        entries={bid.answerMenu.map(entryOrSeparator)}
       />
       <RecordAcceptanceDialog
         // Each opening starts empty.
@@ -343,13 +175,7 @@ export function useProspectBid({
               variant="main"
               size="base"
               label={RUSH_BID_WORDS.recordDecline}
-              onPress={() => {
-                setAsking(null);
-                decline.mutate(
-                  { candidateId: candidate.id },
-                  { onError: failed(RUSH_BID_WORDS.failed.decline) },
-                );
-              }}
+              onPress={bid.decline.run}
             />
           </>
         }
@@ -359,26 +185,23 @@ export function useProspectBid({
         name={name}
         open={asking === "rescind"}
         onCancel={() => setAsking(null)}
-        onRescind={(reason) => {
-          setAsking(null);
-          rescind.mutate(
-            { candidateId: candidate.id, reason },
-            { onError: failed(RUSH_BID_WORDS.failed.rescind) },
-          );
-        }}
+        onRescind={bid.rescind}
       />
     </>
   );
 
-  return { action, entries, danger, dialogs };
+  return {
+    action,
+    entries: bid.entries.map(entry),
+    danger: bid.danger.map(entry),
+    dialogs,
+  };
 }
 
 /**
- * Record an acceptance (R15Recruit, "Recording a yes"): one question, their
- * email for the one-tap confirmation, which only Frapp sees. Left empty, a
- * linked member's account email is used, else someone who manages
- * recruitment confirms it. A mistyped address is said under the field; a
- * refusal of the bid itself in a toast, with the question left open.
+ * Record an acceptance (R15Recruit, "Recording a yes"): their email for the
+ * one-tap confirmation, as `useRushAcceptanceForm` keeps it. A refusal of
+ * the bid itself is a toast, with the question left open.
  */
 function RecordAcceptanceDialog({
   candidate,
@@ -389,47 +212,17 @@ function RecordAcceptanceDialog({
   open: boolean;
   onClose: () => void;
 }) {
-  const record = useRecordRushAcceptance();
-  const [email, setEmail] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const linked = candidate.user_id !== null;
-
-  function submit() {
-    if (record.isPending) return;
-    const wrong = rushAcceptanceEmailProblem(email);
-    if (wrong) {
-      setProblem(wrong);
-      return;
-    }
-    record.mutate(
-      { candidateId: candidate.id, email: email.trim() || null },
-      {
-        onSuccess: (bid) => {
-          onClose();
-          toast({
-            line: `${RUSH_BID_WORDS.recorded}. ${
-              bid.bid_confirm_emailed
-                ? RUSH_BID_WORDS.recordedEmailed(candidate.display_name)
-                : RUSH_BID_WORDS.recordedNotEmailed
-            }`,
-          });
-        },
-        // A refusal is about the bid (it expired, someone answered it),
-        // not the address, so it is said as the other bid writes are.
-        onError: failed(RUSH_BID_WORDS.failed.accept),
-      },
-    );
-  }
-
-  // Not while it's sent: closing would drop what it answers.
-  const close = () => {
-    if (!record.isPending) onClose();
-  };
+  const form = useRushAcceptanceForm({
+    candidate,
+    onClose,
+    onToast: say,
+    onError: failed,
+  });
 
   return (
     <Dialog
       open={open}
-      onClose={close}
+      onClose={form.close}
       title={RUSH_BID_WORDS.acceptanceTitle}
       line={RUSH_BID_WORDS.acceptanceLine(candidate.display_name)}
       actions={
@@ -438,20 +231,20 @@ function RecordAcceptanceDialog({
             variant="quiet"
             size="base"
             label={CONTROL_WORDS.cancel}
-            onPress={close}
+            onPress={form.close}
           />
           <Button
             variant="main"
             size="base"
             label={RUSH_BID_WORDS.recordAcceptance}
-            pending={record.isPending}
-            onPress={submit}
+            pending={form.pending}
+            onPress={form.submit}
           />
         </>
       }
     >
       <View style={styles.fields}>
-        <Field label={RUSH_BID_WORDS.acceptanceEmailLabel} error={problem}>
+        <Field label={RUSH_BID_WORDS.acceptanceEmailLabel} error={form.problem}>
           <TextField
             size="base"
             autoFocus
@@ -459,16 +252,13 @@ function RecordAcceptanceDialog({
             autoCapitalize="none"
             keyboardType="email-address"
             maxLength={320}
-            value={email}
-            onChangeText={(next) => {
-              setEmail(next);
-              if (problem) setProblem(null);
-            }}
-            onSubmitEditing={submit}
+            value={form.email}
+            onChangeText={form.change}
+            onSubmitEditing={form.submit}
           />
         </Field>
         <Text style={styles.hint}>
-          {linked
+          {form.linked
             ? RUSH_BID_WORDS.acceptanceLinkedHint
             : RUSH_BID_WORDS.acceptanceEmailHint}
         </Text>
@@ -492,8 +282,7 @@ function RescindDialog({
   onCancel: () => void;
   onRescind: (reason: string) => void;
 }) {
-  const [reason, setReason] = useState("");
-  const typed = reason.trim();
+  const why = useRushRescindReason();
   return (
     <Dialog
       open={open}
@@ -512,9 +301,9 @@ function RescindDialog({
             variant="danger"
             size="base"
             label={RUSH_BID_WORDS.rescindTitle}
-            unmet={typed ? null : RUSH_BID_WORDS.rescindReasonMissing}
+            unmet={why.unmet}
             onPress={() => {
-              if (typed) onRescind(typed);
+              if (why.typed) onRescind(why.typed);
             }}
           />
         </>
@@ -524,14 +313,12 @@ function RescindDialog({
         <Field label={RUSH_BID_WORDS.rescindReasonLabel}>
           <TextArea
             autoFocus
-            value={reason}
+            value={why.reason}
             maxLength={RUSH_BID_RESCIND_REASON_MAX}
-            onChangeText={setReason}
+            onChangeText={why.setReason}
           />
         </Field>
-        <Text style={[styles.hint, styles.count]}>
-          {`${reason.length} of ${RUSH_BID_RESCIND_REASON_MAX}`}
-        </Text>
+        <Text style={[styles.hint, styles.count]}>{why.count}</Text>
       </View>
     </Dialog>
   );
