@@ -337,6 +337,16 @@ button {
 .pb.gh:hover {
   background: rgba(255, 255, 255, 0.08);
 }
+.pb:has(> .pw) {
+  display: inline-grid;
+  justify-items: center;
+}
+.pb > .pw {
+  grid-area: 1 / 1;
+}
+.pb > .pw.off {
+  visibility: hidden;
+}
 .pb.yes {
   background: var(--color-ok-wash);
   color: var(--color-ok);
@@ -387,6 +397,24 @@ button {
   display: flex;
   justify-content: center;
   align-items: flex-start;
+}
+.navrow,
+.bar.only-narrow {
+  transition:
+    opacity 220ms,
+    transform 320ms var(--site-ease),
+    visibility 0s;
+}
+.navrow.away,
+.bar.only-narrow.away {
+  opacity: 0;
+  transform: translateY(-14px);
+  visibility: hidden;
+  pointer-events: none;
+  transition:
+    opacity 220ms,
+    transform 320ms var(--site-ease),
+    visibility 0s 320ms;
 }
 .nav {
   position: relative;
@@ -778,7 +806,7 @@ button {
   margin-top: 36px;
 }
 .closing .foot-wrap {
-  margin-top: 130px;
+  margin-top: 88px;
   text-align: left;
 }
 .foot {
@@ -1668,7 +1696,7 @@ button {
 .cwn .mg {
   display: flex;
   gap: 12px;
-  padding: 7px 0;
+  padding: 9px 0;
 }
 .cwn .mg .who {
   width: 34px;
@@ -1749,18 +1777,23 @@ button {
 .cwn .mg.fa .x {
   color: #ffffff;
 }
+/* A message that mentions the viewer, as the app draws one (message-row's
+ * MENTION_ROW_CLASS): the chapter's colour as a tint and a 2px bar. The bar
+ * sits inside the row's own inset, so the face and words stay in line with
+ * the rows around it. */
 .cwn .mg.mt {
-  margin: 2px -10px;
-  padding: 5px 10px;
-  border-radius: 12px;
-  background: rgba(255, 255, 255, 0.07);
-  box-shadow: inset 3px 0 0 #ffffff;
+  margin: 4px -12px;
+  padding: 9px 12px 9px 10px;
+  border-left: 2px solid var(--site-gold);
+  border-radius: 4px 12px 12px 4px;
+  background: rgba(244, 203, 99, 0.08);
 }
 .cwn .at {
   font-weight: 600;
   padding: 1px 5px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(244, 203, 99, 0.16);
+  color: var(--site-gold);
 }
 .cwn .pn2 {
   position: absolute;
@@ -1829,10 +1862,13 @@ button {
   padding: 4px 18px 6px;
 }
 .cwn.hx .mg {
-  padding: 5px 0;
+  padding: 8px 0;
 }
 .cwn.hx .mg.fa {
   padding: 9px 12px;
+}
+.cwn.hx .mg.mt {
+  padding: 9px 12px 9px 10px;
 }
 .cwn.hx .cm {
   height: 40px;
@@ -1929,51 +1965,42 @@ button {
 
 /* ── Devices ──────────────────────────────────────────────────────────── */
 
-.dev3 {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  margin-top: 44px;
-}
-.dev3 > a {
-  display: block;
-  text-decoration: none;
-  color: #ffffff;
-  flex: none;
-}
-.dev3 > a > b {
-  display: block;
-  margin-top: 18px;
-  font-size: 24px;
-  font-weight: 300;
-  letter-spacing: -0.02em;
-  line-height: 30px;
-}
-.dev3 > a:hover > b {
-  text-decoration: underline;
-  text-underline-offset: 5px;
-}
 .dvw {
-  height: 300px;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.16);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02) 50%),
-    rgba(15, 14, 18, 0.82);
+    rgba(15, 14, 18, 0.92);
   display: flex;
   flex-direction: column;
-  box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+  height: 100%;
+  box-shadow:
+    0 40px 80px -30px rgba(0, 0, 0, 0.75),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
   text-align: left;
 }
-.dvw.sm {
-  height: 270px;
+.dvw .d-lights {
+  display: inline-flex;
+  gap: 6px;
+  margin-right: 4px;
 }
-.dvw.ph {
-  width: 174px;
-  height: 320px;
-  border-radius: 30px;
-  border: 5px solid rgba(255, 255, 255, 0.18);
+.dvw .d-lights i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #ff5f57;
+}
+.dvw .d-lights i:nth-child(2) {
+  background: #febc2e;
+}
+.dvw .d-lights i:nth-child(3) {
+  background: #28c840;
+}
+.dvw .bar .d-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
 }
 .dvw .bar {
   position: static;
@@ -2068,7 +2095,10 @@ button {
 }
 .dvw .ms {
   flex: 1;
-  padding: 6px 14px 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 6px 14px 4px;
   min-height: 0;
   overflow: hidden;
 }
@@ -2111,6 +2141,270 @@ button {
   font-size: 12px;
   color: rgba(255, 255, 255, 0.42);
   flex: none;
+}
+
+/* The browser: a nav column of glyphs, then the week's events. */
+.dvw .d-nv {
+  width: 52px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(0, 0, 0, 0.18);
+  color: rgba(255, 255, 255, 0.55);
+}
+.dvw .d-nv span {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.dvw .d-nv span.on {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--site-gold);
+}
+.dvw .d-ev {
+  flex: 1;
+  min-width: 0;
+  padding: 14px 16px;
+}
+.dvw .d-eh {
+  font-size: 16px;
+  font-weight: 700;
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.dvw .d-eh span {
+  font-size: 12px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dvw .d-er {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 9px 10px;
+  margin: 0 -10px;
+  border-radius: 12px;
+}
+.dvw .d-er + .d-er {
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+.dvw .d-dt {
+  width: 40px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.07);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-size: 10px;
+  line-height: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.dvw .d-dt b {
+  font-size: 16px;
+  line-height: 18px;
+  color: #ffffff;
+}
+.dvw .d-et {
+  flex: 1;
+  min-width: 0;
+}
+.dvw .d-et .n,
+.dvw .d-tr .n {
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+}
+.dvw .d-et .s,
+.dvw .d-tr .s {
+  font-size: 11.5px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.55);
+}
+.dvw .d-tg {
+  display: inline-block;
+  vertical-align: 1px;
+  margin-left: 8px;
+  height: 20px;
+  line-height: 20px;
+  padding: 0 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.78);
+}
+.dvw .d-tg.d-go {
+  background: rgba(75, 194, 98, 0.16);
+  color: #7fdc97;
+}
+
+/* The phone: a status bar and island, Jordan's tasks, a tab bar. */
+.dvw.ph {
+  border-radius: 40px;
+  border: 6px solid #2a2930;
+  background: #111015;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 40px 80px -30px rgba(0, 0, 0, 0.8);
+}
+.dvw .d-sb {
+  position: relative;
+  height: 40px;
+  flex: none;
+  display: flex;
+  align-items: center;
+  padding: 0 24px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dvw .d-island {
+  position: absolute;
+  left: 50%;
+  top: 9px;
+  width: 78px;
+  height: 22px;
+  margin-left: -39px;
+  border-radius: 999px;
+  background: #000000;
+}
+.dvw .d-pt {
+  padding: 8px 18px 0;
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.dvw .d-ps {
+  padding: 12px 18px 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+.dvw .d-tl {
+  flex: 1;
+  padding: 0 12px;
+}
+.dvw .d-tr {
+  display: flex;
+  gap: 10px;
+  padding: 10px 8px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.05);
+  margin-bottom: 8px;
+}
+.dvw .d-tr .d-ck {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.4);
+}
+.dvw .d-tr.d-done .d-ck {
+  border-color: var(--site-gold);
+  background:
+    radial-gradient(circle, var(--site-gold) 0 4px, transparent 4.5px);
+}
+.dvw .d-tr.d-done .n {
+  color: rgba(255, 255, 255, 0.5);
+  text-decoration: line-through;
+}
+.dvw .d-tb {
+  height: 58px;
+  flex: none;
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  padding: 0 14px 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.5);
+}
+.dvw .d-tb span.on {
+  color: var(--site-gold);
+}
+
+/* The stage: three devices overlapping, each with its platforms' chip. */
+.stage {
+  position: absolute;
+  inset: 0;
+}
+.stage > .sw,
+.stage > .sd,
+.stage > .sp {
+  position: absolute;
+}
+.stage > .sw {
+  left: 70px;
+  top: 56px;
+  width: 600px;
+  height: 340px;
+}
+.stage > .sd {
+  left: 330px;
+  top: 172px;
+  width: 660px;
+  height: 380px;
+}
+.stage > .sp {
+  left: 950px;
+  top: 70px;
+  width: 248px;
+  height: 480px;
+}
+.stage > .sd .dvw {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.015) 50%),
+    #141318;
+}
+.chip {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 16px 0 12px;
+  border-radius: 999px;
+  background: rgba(20, 19, 24, 0.72);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.chip:hover {
+  background: rgba(36, 34, 42, 0.86);
+}
+.chip .ic,
+.li .ic {
+  display: inline-flex;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.9);
+}
+.chip.c-web {
+  left: 70px;
+  top: 418px;
+}
+.chip.c-desktop {
+  left: 330px;
+  top: 572px;
+}
+.chip.c-phone {
+  left: 950px;
+  top: 572px;
 }
 
 /* ── Sections (wide) ──────────────────────────────────────────────────── */
@@ -2386,25 +2680,32 @@ h2.d.h48 {
   }
   .devpair {
     position: relative;
-    height: 262px;
+    height: 300px;
     margin-top: 22px;
   }
-  .devpair .dk {
+  .devpair .dk2 {
     position: absolute;
     left: 0;
     top: 0;
-    width: 540px;
-    zoom: 0.6;
+    width: 600px;
+    height: 380px;
+    zoom: 0.56;
+  }
+  .devpair .dk2 .dvw {
+    background: #141318;
   }
   .devpair .pk {
     position: absolute;
     right: 0;
     bottom: 0;
-    width: 174px;
-    zoom: 0.7;
+    width: 248px;
+    height: 480px;
+    zoom: 0.58;
   }
-  .devpair .pk .dvw {
-    background: #121116;
+  .prs .h {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
   }
   .rows {
     margin-top: 18px;
@@ -3278,20 +3579,11 @@ h2.d.big {
   padding: 84px 80px 0;
 }
 .apps-pn {
-  height: 480px;
+  height: 590px;
 }
-.apps-pn .dvw {
-  background: rgba(15, 14, 18, 0.9);
-}
-.apps-devices {
-  position: absolute;
-  inset: 0 52px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-.apps-devices > div {
-  flex: none;
+.home-apps {
+  height: 640px;
+  margin-top: 44px;
 }
 .pl5 {
   display: grid;
@@ -3302,12 +3594,19 @@ h2.d.big {
   border-top: 1px solid rgba(255, 255, 255, 0.12);
 }
 .pl5 > li {
-  padding: 20px 22px 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 22px 0;
   border-right: 1px solid rgba(255, 255, 255, 0.12);
   font-size: 28px;
   font-weight: 300;
   letter-spacing: -0.02em;
   line-height: 34px;
+}
+.pl5 > li > svg {
+  flex: none;
+  color: rgba(255, 255, 255, 0.86);
 }
 .pl5 > li:first-child {
   padding-left: 0;
