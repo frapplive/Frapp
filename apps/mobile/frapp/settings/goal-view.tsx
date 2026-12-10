@@ -112,11 +112,9 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           </View>
         ) : null}
-        <Footnote>
-          {goal.access.manages
-            ? WORDS.goalFootnote
-            : `${WORDS.goalFootnote} ${WORDS.cantChange}`}
-        </Footnote>
+        {/* The line over the group already says what a goal does (#7573):
+            only someone who can't change it is told so. */}
+        {goal.access.manages ? null : <Footnote>{WORDS.cantChange}</Footnote>}
       </View>
     );
   }
