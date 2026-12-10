@@ -471,6 +471,67 @@ describe("answering a card", () => {
     expect(rows[0]?.detail).toMatchObject({ card: card?.id, option: 0, said: true, relayed_by: expect.any(Number) });
   });
 
+  it("lets start_agent and queue_add pass the go on with an option, keeping the account, the after and a Hold (#7019)", async () => {
+    const { run, cards, db } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan.", options: THREE, recommended_because: "Small." });
+    const [card] = await cards.open();
+    // list_accounts gives the card's number beside the plan.
+    expect((await run("list_accounts", "hub")).plans_waiting).toMatchObject([{ plan: posted.plan, card: card?.id, waits_for_a_yes: true }]);
+    await expect(run("queue_add", "hub", { issue: 1, kind: "build", plan: posted.plan, option: 4 })).rejects.toThrow(`Card ${card?.id} has no option 4.`);
+    const queued = await run("queue_add", "hub", { issue: 1, kind: "build", plan: posted.plan, option: 2, said: "Step 1 first, after #2.", after: 2 });
+    expect(queued).toMatchObject({ waiting: true, after: 2 });
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: 1, said: "Step 1 first, after #2.", relayedBy: { label: "Account A" } });
+    expect((await db.query<{ after_issue: number | null }>("select after_issue from console.agent_queue where plan_id = $1 and kind = 'build' and state = 'waiting'", [posted.plan])).rows).toEqual([{ after_issue: 2 }]);
+
+    // A pick that starts nothing is kept on the card, and nothing is put in line.
+    const held = await run("post_plan", "planner-2", { issue: 2, plan: "Another.", options: THREE, recommended_because: "Small." });
+    const heldCard = await cards.forPlan(held.plan as number);
+    expect(await run("start_agent", "hub", { issue: 2, kind: "build", plan: held.plan, option: 3, said: "Not yet." })).toMatchObject({ card: heldCard?.id, started: false, answer: { picked: "Hold: needs a decision on X", said: "Not yet." } });
+    expect((await db.query("select 1 from console.agent_queue where plan_id = $1 and kind = 'build' and state in ('waiting', 'starting')", [held.plan])).rows).toEqual([]);
+  });
+
+  it("starts the build in the account start_agent names when it passes the go on (#7019)", async () => {
+    const { run, cards, fired } = await desk();
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    expect(await run("start_agent", "hub", { issue: 1, kind: "build", plan: posted.plan, option: 1, said: "Go.", account: "account a" })).toMatchObject({ kind: "build", account: "Account A" });
+    expect(fired).toHaveLength(1);
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: 0, said: "Go.", relayedBy: { label: "Account A" } });
+  });
+
+  it("lets a teammate's chat build a plan of another account's as before, closing its card with no pick (#7019)", async () => {
+    const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    // The teammate may not answer the owner's card, so their build is not sent round to answer_card.
+    expect(await run("queue_add", "their-hub", { issue: 1, kind: "build", plan: posted.plan }, "teammate")).toMatchObject({ waiting: true });
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: null, said: null, relayedBy: null, answeredBy: STRANGER.login });
+  });
+
+  it("keeps the relay without words, cleans secret shapes out of them, and takes both back when the start fails (#7019)", async () => {
+    const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_401" }));
+    await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    await run("post_plan", "planner-2", { issue: 2, plan: "Another." });
+    const [second, first] = await cards.open();
+    const agent = { connectionId: 1, label: "Account A", session: "hub", link: null };
+    // An agent's answer with no words still says who relayed it; one with a token in its words keeps the words, not the token.
+    await cards.answer(second?.id ?? 0, { option: 1 }, { ...owner, owner: true, agent });
+    expect(await cards.get(second?.id ?? 0)).toMatchObject({ state: "answered", said: null, relayedBy: { connectionId: 1, label: "Account A" } });
+    // The build is refused by Anthropic (401): the card opens again with neither the words nor the relay.
+    await expect(cards.answer(first?.id ?? 0, { option: 0, said: "go ghp_abcdefghijklmnopqrstuvwxyz0123456789" }, { ...owner, owner: true, agent })).rejects.toThrow();
+    expect(await cards.get(first?.id ?? 0)).toMatchObject({ state: "open", said: null, relayedBy: null });
+  });
+
+  it("cleans a secret shape out of the words it keeps (#7019)", async () => {
+    const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    await cards.answer(card?.id ?? 0, { option: 0, said: "go ghp_abcdefghijklmnopqrstuvwxyz0123456789" }, { ...owner, owner: true, agent: { connectionId: 1, label: "Account A", session: "hub", link: null } });
+    const kept = (await cards.get(card?.id ?? 0))?.said ?? "";
+    expect(kept).toMatch(/^go /);
+    expect(kept).not.toContain("ghp_abcdefghijklmnopqrstuvwxyz0123456789");
+  });
+
   it("keeps a press on Work apart from a relayed answer: no connection, no words (#7019)", async () => {
     const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
     await run("post_plan", "planner", { issue: 1, plan: "The plan." });

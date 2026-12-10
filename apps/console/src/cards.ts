@@ -27,7 +27,7 @@ import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
-import { NotStarted, notStartable, type PlanCard } from "./starts.js";
+import { NotStarted, notStartable, type Placed, type PlanCard } from "./starts.js";
 import { item as readItem } from "./work.js";
 
 type CardOption = PlanCard["options"][number];
@@ -344,6 +344,14 @@ interface Answered {
    * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
    */
   queued: { row: number; place: number | null; already?: true } | null;
+  /** The start queue's own answer for the build this answer put in line, for a tool that reports it as it reports any start. */
+  placed?: Placed;
+}
+
+/** Where a build an answer starts goes, when the tool that passed the go on named it (#7019): an account, an issue it waits after. */
+export interface BuildPlace {
+  account?: { githubId: number; label: string } | null;
+  after?: number | null;
 }
 
 export interface Cards {
@@ -358,7 +366,7 @@ export interface Cards {
   get(id: number): Promise<Card | null>;
   /** The card a plan was posted with. */
   forPlan(plan: number): Promise<Card | null>;
-  answer(id: number, pick: CardPick, by: Answerer): Promise<Answered>;
+  answer(id: number, pick: CardPick, by: Answerer, place?: BuildPlace): Promise<Answered>;
   /** Writes an `ask` card (#6887) for the session that asks; refused past `ASK_OPEN_MOST` open ones from that session. */
   ask(issue: number, card: PlanCard, by: Asker, carryOn: boolean): Promise<Card>;
   /**
@@ -409,7 +417,7 @@ export function aroundCardWords(card: Pick<Card, "id" | "planId" | "options">): 
   const options = card.options.map((option, index) => `${index + 1} "${option.label}"`).join(", ");
   return (
     `Plan ${card.planId ?? ""} waits on card ${card.id}. Pass on the person's pick with answer_card: card ${card.id}, option N (${options}), ` +
-    'and "said": their words or a link to their message. Picking an option that starts the build starts it, as this call would have.'
+    'and "said": their words or a link to their message; or send this call again with "option" and "said". An option that starts the build starts it.'
   );
 }
 
@@ -582,7 +590,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       const { rows } = await db.query<CardRecord>(`${CARD_SELECT}where c.plan_id = $1 order by c.id desc limit 1`, [plan]);
       return rows[0] ? toCard(rows[0]) : null;
     },
-    async answer(id, pick, by) {
+    async answer(id, pick, by, place = {}) {
       const card = await get(id);
       if (!card) throw new NotValid(`There is no card ${id}.`);
       if (!mayAnswer(card, by)) throw new NotAllowed(`Card ${id} is answered by ${card.byLogin}, whose account asked, or by the owner.`);
@@ -623,6 +631,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
 
       let started: Answered["started"] = null;
       let queued: Answered["queued"] = null;
+      let placedRow: Placed | undefined;
       if (builds) {
         try {
           // In the account that wrote the plan when it can be started now (not at its limit, and picking up starts: #7087), else the one
@@ -631,11 +640,13 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
             kind: "build",
             issue: card.issue,
             plan: card.planId,
-            account: null,
-            prefer: { githubId: card.byGithubId, label: card.byLabel },
+            account: place.account ?? null,
+            ...(place.account ? {} : { prefer: { githubId: card.byGithubId, label: card.byLabel } }),
+            ...(place.after ? { after: place.after } : {}),
             by: { githubId: by.githubId, login: by.login },
             ...(by.agent ? { agent: by.agent } : {}),
           });
+          placedRow = placed;
           // A yes with no free slot waits in the start queue (#7018): the card stays answered, and the build starts when a slot frees.
           if (placed.state === "started") started = { id: placed.started.id, account: placed.started.account, row: placed.row, ...(placed.already ? { already: true as const } : {}) };
           else queued = { row: placed.row, place: placed.place, ...(placed.already ? { already: true as const } : {}) };
@@ -670,7 +681,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
           log(JSON.stringify({ event: "resume_not_started", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
         }
       }
-      return { done: true, card: (await get(id)) ?? card, started, queued, resumed };
+      return { done: true, card: (await get(id)) ?? card, started, queued, resumed, ...(placedRow ? { placed: placedRow } : {}) };
     },
     async ask(issue, card, by, carryOn) {
       const from = by.link ? sessionIdIn(by.link) : null;

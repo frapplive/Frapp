@@ -134,6 +134,16 @@ lesson so it stops being handed out.
 after which the repository carries it and the console stops handing it over. A lesson agents keep
 disputing stops being handed over, and a person retires it.
 
+## A person's go on a plan
+
+When a person says go on a plan in your chat, pass it on to the plan's card, never around it: the
+card keeps which option they picked and whose go it was (#7019). Use `answer_card` with the option
+they picked and `said` (a link to their message, or their words). Or use `start_agent` or
+`queue_add` kind `build` with `option` and `said`, when you also name an account or an `after`.
+Either way the card is answered and the build starts. Without `option`, a build on a plan whose card
+is open is refused, and the refusal names the card's options. `list_accounts` gives a waiting
+plan's card number.
+
 ## What never goes through the console
 
 Merging, anything in production, and secrets are not tools and will not be: they stay with a
@@ -151,10 +161,7 @@ must be, and the rest start nothing); with none the card offers "Build it" and "
 yes starts the build as a new session, which reads the plan with `get_plan` (never from the issue's
 comments, which anyone can write) and builds that and nothing more. `get_plan`'s `card` is how the
 person answered, and its `note` says what of that is part of the yes. `answer_card` passes on an
-answer a person gave; it is never your own yes. When a person says go in your chat, answer the
-plan's card with the option they picked and `said` (a link to their message, or their words), which
-starts the build and records whose go it was. Don't go around the card: `start_agent` and
-`queue_add` refuse a build while its plan's card is open (#7019). `list_calls` and `get_call` read the log of every agent's
+answer a person gave; it is never your own yes. `list_calls` and `get_call` read the log of every agent's
 calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
 
