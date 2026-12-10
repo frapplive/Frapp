@@ -38,6 +38,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -54,7 +55,7 @@ import {
   useRefuseOffline,
 } from "./members-parts";
 import { RowValue } from "./notifications-page";
-import { SavedField, savedOrSaid } from "./saved-field";
+import { SavedField, SavedNumberRow, savedOrSaid } from "./saved-field";
 
 /** `item` for the empty field "Add a field" opens. */
 export const NEW_FIELD = "new";
@@ -369,34 +370,32 @@ function FieldEditor({
           disabled={isOffline}
           onChange={(sensitive) => save({ sensitive }, changeFailed)}
         />
+        {field.type === "text" ? (
+          <SavedNumberRow
+            size="compact"
+            title={MEMBER_FIELDS_COPY.maxLength}
+            value={String(field.options?.max_length ?? "")}
+            placeholder={MEMBER_FIELDS_COPY.noLimit}
+            check={(next) =>
+              parseMaxLength(next) === undefined
+                ? MEMBER_FIELDS_COPY.maxLengthFloor
+                : null
+            }
+            disabled={isOffline}
+            onSave={(next) =>
+              saveText(
+                {
+                  options: withMaxLength(
+                    field.options,
+                    parseMaxLength(next) ?? null,
+                  ),
+                },
+                changeFailed,
+              )
+            }
+          />
+        ) : null}
       </Group>
-      {field.type === "text" ? (
-        <SavedField
-          label={MEMBER_FIELDS_COPY.maxLength}
-          value={String(field.options?.max_length ?? "")}
-          inputMode="numeric"
-          accept={(next) => /^\d*$/.test(next)}
-          placeholder={MEMBER_FIELDS_COPY.noLimit}
-          className="fr:w-field-area"
-          check={(next) =>
-            parseMaxLength(next) === undefined
-              ? MEMBER_FIELDS_COPY.maxLengthFloor
-              : null
-          }
-          disabled={isOffline}
-          onSave={(next) =>
-            saveText(
-              {
-                options: withMaxLength(
-                  field.options,
-                  parseMaxLength(next) ?? null,
-                ),
-              },
-              changeFailed,
-            )
-          }
-        />
-      ) : null}
       {field.type === "select" ? (
         <OptionsList
           choices={field.options?.choices ?? []}
@@ -452,19 +451,11 @@ function LengthField({
   onChange: (next: string) => void;
 }) {
   return (
-    <TextField
-      inputMode="numeric"
+    <NumberField
       value={value}
       disabled={disabled}
       placeholder={MEMBER_FIELDS_COPY.noLimit}
-      onChange={(event) => {
-        const next = event.target.value;
-        if (/^\d*$/.test(next)) onChange(next);
-      }}
-      onKeyDown={(event) => {
-        if (event.key === "Enter") event.preventDefault();
-      }}
-      className="fr:w-field-area"
+      onChange={onChange}
     />
   );
 }

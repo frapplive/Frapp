@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   RECRUITMENT_NONE,
   RECRUITMENT_WORDS,
-  acceptDays,
   daysProblem,
   interestFormStatus,
   interestFormUrl,
@@ -68,13 +67,6 @@ describe("recruitmentAccess", () => {
 });
 
 describe("days", () => {
-  it("takes up to two digits", () => {
-    expect(acceptDays("")).toBe(true);
-    expect(acceptDays("14")).toBe(true);
-    expect(acceptDays("140")).toBe(false);
-    expect(acceptDays("1a")).toBe(false);
-  });
-
   it("says a number out of range", () => {
     expect(daysProblem("stale", "7")).toBeNull();
     expect(daysProblem("stale", "0")).toBe("Pick from 1 to 60 days.");

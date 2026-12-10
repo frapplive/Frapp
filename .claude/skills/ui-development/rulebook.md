@@ -144,7 +144,9 @@ These cause most of the iterations, so they come first.
   groups, User and Chapter, with no switch between them; your own menu at the foot of the sidebar
   opens it at User and the chapter's name opens it at Chapter (R12You, R12Member, R12Chair). On the
   phone the same pages are two lists, yours from Profile and the chapter's from the chapter's page
-  (R12Phones).*
+  (R12Phones).* *Changed 2026-12-10 by Paul (#7573): the groups read "Your settings" and "Chapter
+  settings", the Chapter group's clusters are named, and no two pages share a name ("Chapter chat",
+  "Chapter Intelligence"); `MANIFEST.md` § Rulings after the boards.*
 - **No overlay side cards, ever.** "I NEVER WANT TO SEE ANOTHER ONE OF THESE SIDE CARDS." A record or a
   form docks in place (`Panel docked`); a short question is a centred dialog; a quick list is a dropdown
   under its button; a name opens a profile popout; the bell is a popover; Catch me up is inline in the

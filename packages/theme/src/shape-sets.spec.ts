@@ -79,12 +79,10 @@ describe("the corners-and-spacing sets", () => {
     }
   });
 
-  it("keeps round buttons and fields on Soft, and gives the others the set's control corner", () => {
-    expect(shapeOverrides("soft").radius).toMatchObject({
-      button: radius.full,
-      field: radius.full,
-    });
-    for (const set of ["balanced", "crisp"] as const) {
+  // #7573: Paul squared the pills app-wide, so no set draws a button or a
+  // search field with round ends any more.
+  it("gives buttons and fields the set's control corner in every set", () => {
+    for (const set of SHAPE_SET_ORDER) {
       const { button, field, control } = shapeOverrides(set).radius;
       expect(button).toBe(control);
       expect(field).toBe(control);

@@ -2,7 +2,6 @@ import { StyleSheet, View } from "react-native";
 import {
   RECRUITMENT_DAYS,
   RECRUITMENT_WORDS as WORDS,
-  acceptDays,
   daysProblem,
   interestFormStatus,
   shownStageCount,
@@ -25,7 +24,7 @@ import { toast } from "../ui/toast";
 import { FeaturePageScreen, Footnote } from "./feature-page-screen";
 import { InterestFormScreen } from "./recruitment-form";
 import { StagesScreen, TagsScreen } from "./recruitment-lists";
-import { SavedField } from "./saved-field";
+import { SavedNumberRow } from "./saved-field";
 
 /**
  * Settings › Chapter › Recruitment on the phone (3F9, #7451; R12Phones):
@@ -93,36 +92,33 @@ function Rules() {
     const rule = RECRUITMENT_DAYS[kind];
     if (!access.manage) {
       return (
-        <Group>
-          <Row
-            size="large"
-            title={rule.readOnly(stored)}
-            meta={WORDS.cantChange}
-          />
-        </Group>
+        <Row
+          size="large"
+          title={rule.readOnly(stored)}
+          meta={WORDS.cantChange}
+        />
       );
     }
     return (
-      <View>
-        <SavedField
-          label={`${rule.label} (${WORDS.daysSuffix})`}
-          value={String(stored)}
-          keyboardType="number-pad"
-          maxLength={2}
-          required
-          accept={acceptDays}
-          check={(next) => daysProblem(kind, next)}
-          disabled={isOffline}
-          onSave={(next) => page.saveDays(kind, next)}
-        />
-        <Footnote>{rule.hint}</Footnote>
-      </View>
+      <SavedNumberRow
+        title={rule.label}
+        meta={rule.hint}
+        value={String(stored)}
+        unit={WORDS.daysSuffix}
+        max={rule.max}
+        required
+        check={(next) => daysProblem(kind, next)}
+        disabled={isOffline}
+        onSave={(next) => page.saveDays(kind, next)}
+      />
     );
   };
   return (
     <View style={styles.stack}>
-      {days("stale")}
-      {days("bid")}
+      <Group>
+        {days("stale")}
+        {days("bid")}
+      </Group>
       {picks ? (
         <>
           <View>

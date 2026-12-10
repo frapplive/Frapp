@@ -5,13 +5,13 @@ import { ChevronRight, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Fragment, useMemo, useState, type ComponentType } from "react";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
   searchSettingsPages,
   settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
-  settingsPageSections,
   settingsPagePath,
   useCurrentChapter,
   useCurrentUser,
@@ -65,18 +65,19 @@ import { SemesterPage } from "./semester-page";
  * something on (`settingsPagesFor`), so a member sees six and an exec
  * twenty; a chair whose Chapter group is one page opens straight to it.
  *
- * Search settings sits over the list and draws its matches where the page
- * would be, under the two groups' names, each with where it lives.
+ * Search settings sits pinned over the list, which scrolls under it on its
+ * own (#7573), and draws its matches where the page would be, under the two
+ * groups' names, each with where it lives. The page column takes the
+ * window's width up to `settings-page`, so a wide window isn't half empty.
  *
- * A page whose new look isn't built yet lists its settings, each opening
- * today's page lit at it (`settingNewWebPath`), as the shell treats every place
- * it doesn't have yet; each step of 3F swaps its pages in.
+ * Every page is built in the new look (3F2 to 3F10); #7573 took out the
+ * list a page drew of its settings before then.
  */
 
 /**
  * The pages built in the new look, by their id: each step of 3F adds its
  * own, with its id in `BUILT_SETTINGS_PAGES` (`@repo/hooks`), which the
- * window's spec holds this to. Every other page is a `PendingPage`.
+ * window's spec holds this to.
  */
 export const BUILT_PAGE_VIEWS: Partial<
   Record<
@@ -209,26 +210,33 @@ export function SettingsWindow({
             </RadixDialog.Title>
             <nav
               aria-label={SHELL_WORDS.settings}
-              className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:gap-1 fr:overflow-y-auto fr:border-r fr:border-line fr:p-3"
+              className="fr:flex fr:w-settings-list fr:shrink-0 fr:flex-col fr:border-r fr:border-line"
             >
-              <SearchField
-                value={typed}
-                onChange={setTyped}
-                placeholder={SETTINGS_WINDOW_WORDS.search}
-                size="base"
-                className="fr:mb-2"
-              />
-              <PageList
-                pages={pages}
-                current={typed ? undefined : page}
-                userName={userName}
-                chapterName={chapterName}
-                onOpen={(next) => {
-                  setTyped("");
-                  setOpening((count) => count + 1);
-                  router.push(settingsPagePath(next));
-                }}
-              />
+              {/* Search stays put while the list scrolls under it (#7573). */}
+              <div className="fr:shrink-0 fr:p-3 fr:pb-2">
+                <SearchField
+                  value={typed}
+                  onChange={setTyped}
+                  placeholder={SETTINGS_WINDOW_WORDS.search}
+                  size="base"
+                />
+              </div>
+              <div
+                data-settings-list-scroll=""
+                className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:gap-4 fr:overflow-y-auto fr:px-3 fr:pb-3"
+              >
+                <PageList
+                  pages={pages}
+                  current={typed ? undefined : page}
+                  userName={userName}
+                  chapterName={chapterName}
+                  onOpen={(next) => {
+                    setTyped("");
+                    setOpening((count) => count + 1);
+                    router.push(settingsPagePath(next));
+                  }}
+                />
+              </div>
             </nav>
             <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
               <div className="fr:flex fr:items-start fr:gap-3">
@@ -239,7 +247,7 @@ export function SettingsWindow({
                   <X aria-hidden="true" />
                 </IconButton>
               </div>
-              <div className="fr:mt-4 fr:max-w-settings-page">
+              <div className="fr:@container fr:mt-4 fr:max-w-settings-page">
                 {found ? (
                   <SearchResults
                     found={found}
@@ -279,8 +287,11 @@ export function SettingsWindow({
 }
 
 /**
- * The list: User and its owner's name, then Chapter and the chapter's name,
- * with a thin break between the Chapter group's clusters (R12You).
+ * The list: Your settings and its owner's name, then Chapter settings and
+ * the chapter's name (R12You), each group's name a heading in the text's own
+ * colour. The Chapter group's clusters each sit under a small muted name
+ * (`SETTINGS_CLUSTER_NAMES`) instead of the bare rules R12You drew, which
+ * Paul found hard to scan (#7573; Calendly, Replit and Descript name theirs).
  */
 function PageList({
   pages,
@@ -313,25 +324,30 @@ function PageList({
       role="group"
       aria-labelledby={`settings-${group.area}`}
     >
-      <p
+      <h2
         id={`settings-${group.area}`}
-        className="fr:m-0 fr:flex fr:items-baseline fr:gap-2 fr:px-3 fr:pt-2 fr:pb-1 fr:text-label fr:font-semibold"
+        className="fr:m-0 fr:flex fr:min-w-0 fr:items-baseline fr:gap-2 fr:px-3 fr:pt-1 fr:pb-1 fr:text-body fr:font-semibold fr:text-text"
       >
-        {SETTINGS_WINDOW_WORDS.groups[group.area]}
+        <span className="fr:shrink-0">
+          {SETTINGS_WINDOW_WORDS.groups[group.area]}
+        </span>{" "}
         {group.owner ? (
-          <span className="fr:truncate fr:font-regular fr:text-text-faint">
+          <span className="fr:truncate fr:text-label fr:font-regular fr:text-text-faint">
             {group.owner}
           </span>
         ) : null}
-      </p>
+      </h2>
       {group.pages.map((page, index) => {
-        const breaks =
-          index > 0 && page.cluster !== group.pages[index - 1]!.cluster;
+        const opensCluster =
+          group.area === "chapter" &&
+          (index === 0 || page.cluster !== group.pages[index - 1]!.cluster);
         const here = page.id === current?.id;
         return (
           <Fragment key={page.id}>
-            {breaks ? (
-              <hr className="fr:mx-3 fr:my-2 fr:border-0 fr:border-t fr:border-line" />
+            {opensCluster ? (
+              <h3 className="fr:m-0 fr:px-3 fr:pt-2 fr:pb-0.5 fr:text-meta fr:font-semibold fr:text-text-muted">
+                {SETTINGS_CLUSTER_NAMES[page.cluster]}
+              </h3>
             ) : null}
             <button
               type="button"
@@ -380,7 +396,7 @@ function SettingRow({
   );
 }
 
-/** A page: its new look once its step has built it, else its settings. */
+/** The open page, in its new look (every page is built since 3F10, #7452). */
 function OpenPage({
   page,
   context,
@@ -392,8 +408,8 @@ function OpenPage({
   view?: SettingsPageView;
   item?: string;
 }) {
-  const Built = BUILT_PAGE_VIEWS[page.id];
-  return Built ? (
+  const Built = BUILT_PAGE_VIEWS[page.id]!;
+  return (
     // Keyed by its list, so a search that lands on the list opens it even
     // while the page is already showing.
     <Built
@@ -402,46 +418,11 @@ function OpenPage({
       view={view}
       item={item}
     />
-  ) : (
-    <PendingPage page={page} context={context} />
   );
 }
 
 /**
- * A page not yet built in the new look: its settings, grouped by tab on a
- * feature page, each opening today's page lit at it.
- */
-function PendingPage({
-  page,
-  context,
-}: {
-  page: SettingsPage;
-  context: SettingsPagesContext;
-}) {
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {SETTINGS_WINDOW_WORDS.pending}
-      </p>
-      {settingsPageSections(page, context).map((section) => (
-        <div
-          key={section.tab ?? "page"}
-          className="fr:flex fr:flex-col fr:gap-1"
-        >
-          {section.title ? <SectionHeader title={section.title} /> : null}
-          <Group>
-            {section.entries.map((entry) => (
-              <SettingRow key={entry.id} entry={entry} />
-            ))}
-          </Group>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/**
- * Search settings, typed (R12Search): the matches under User and Chapter,
+ * Search settings, typed (R12Search): the matches under the two groups' names,
  * each with where it lives; the count is the window's title.
  */
 function SearchResults({

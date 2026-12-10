@@ -141,7 +141,8 @@
   --spacing-ask-fact-label: 96px;
   --spacing-pane-narrow: 576px;
   --spacing-settings-list: 296px;
-  --spacing-settings-page: 788px;
+  --spacing-settings-page: 1120px;
+  --spacing-number-field: 72px;
   --spacing-screen-inset: 14px;
   --spacing-floating-bar: 62px;
   --spacing-floating-bar-foot: 22px;
@@ -205,10 +206,13 @@
   --radius-sheet: 30px;
   --radius-bubble: 18px;
   --radius-bubble-tucked: 6px;
-  --radius-button: 9999px;
-  --radius-field: 9999px;
+  --radius-button: 12px;
+  --radius-field: 12px;
   --radius-composer: 25px;
   --radius-full: 9999px;
+
+  /* Container widths */
+  --container-two-up: 760px;
 
   /* Type */
   --font-sans: var(--font-figtree, "Figtree"), system-ui, -apple-system, sans-serif;

@@ -4,7 +4,6 @@ import {
   POINTS_HOURS_WORDS as WORDS,
   RULE_BOUNDS,
   TAB_GOAL,
-  acceptsDigits,
   goalView,
   ruleProblem,
   rulesFootnote,
@@ -23,7 +22,7 @@ import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { FeaturePageScreen, Footnote } from "./feature-page-screen";
-import { SavedField } from "./saved-field";
+import { SavedNumberRow } from "./saved-field";
 import {
   PointsLedgerRow,
   ServiceHistoryRow,
@@ -109,8 +108,8 @@ function RulesState({
   );
 }
 
-/** One number rule: its field, and the line saying what it does. */
-function RuleField({
+/** A rule's number, as a row that saves on its own (#7573), as web's. */
+function RuleRow({
   label,
   line,
   value,
@@ -120,7 +119,7 @@ function RuleField({
   onSave,
 }: {
   label: string;
-  line: string;
+  line?: string;
   value: number;
   min: number;
   max: number;
@@ -128,19 +127,16 @@ function RuleField({
   onSave: (value: number) => Promise<true | string>;
 }) {
   return (
-    <View>
-      <SavedField
-        label={label}
-        value={String(value)}
-        keyboardType="number-pad"
-        accept={acceptsDigits}
-        required
-        disabled={disabled}
-        check={(next) => ruleProblem(next, min, max)}
-        onSave={(next) => onSave(Number(next))}
-      />
-      <Footnote>{line}</Footnote>
-    </View>
+    <SavedNumberRow
+      title={label}
+      meta={line}
+      value={String(value)}
+      max={max}
+      required
+      disabled={disabled}
+      check={(next) => ruleProblem(next, min, max)}
+      onSave={(next) => onSave(Number(next))}
+    />
   );
 }
 
@@ -153,22 +149,24 @@ function PointsRulesGroup() {
   const locked = !rules.access.manages || isOffline;
   return (
     <View style={styles.stack}>
-      <RuleField
-        label={WORDS.adjustmentsLabel}
-        line={WORDS.adjustmentsHint}
-        value={rules.rules.adjustments}
-        {...RULE_BOUNDS.adjustments}
-        disabled={locked}
-        onSave={(value) => rules.saveLimit("adjustments", value)}
-      />
-      <RuleField
-        label={WORDS.flagLabel(rules.term)}
-        line={WORDS.flagHint}
-        value={rules.rules.flag}
-        {...RULE_BOUNDS.flag}
-        disabled={locked}
-        onSave={(value) => rules.saveLimit("flag", value)}
-      />
+      <Group>
+        <RuleRow
+          label={WORDS.adjustmentsLabel}
+          line={WORDS.adjustmentsHint}
+          value={rules.rules.adjustments}
+          {...RULE_BOUNDS.adjustments}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("adjustments", value)}
+        />
+        <RuleRow
+          label={WORDS.flagLabel(rules.term)}
+          line={WORDS.flagHint}
+          value={rules.rules.flag}
+          {...RULE_BOUNDS.flag}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("flag", value)}
+        />
+      </Group>
       <Footnote>
         {rulesFootnote(rules.access.manages, WORDS.pointsLead(rules.term))}
       </Footnote>
@@ -186,16 +184,15 @@ function ServiceRulesGroup() {
   const proof = rules.rules.proof;
   return (
     <View style={styles.stack}>
-      <RuleField
-        label={WORDS.rateLabel(rules.term)}
-        line={WORDS.rateLine(rules.rules.rate, rules.term)}
-        value={rules.rules.rate}
-        {...RULE_BOUNDS.rate}
-        disabled={locked}
-        onSave={(value) => rules.saveRate(value)}
-      />
-      {proof === null ? null : (
-        <Group>
+      <Group>
+        <RuleRow
+          label={WORDS.rateLabel(rules.term)}
+          value={rules.rules.rate}
+          {...RULE_BOUNDS.rate}
+          disabled={locked}
+          onSave={(value) => rules.saveRate(value)}
+        />
+        {proof === null ? null : (
           <Row
             size="large"
             title={WORDS.proofLabel}
@@ -214,8 +211,10 @@ function ServiceRulesGroup() {
               />
             }
           />
-        </Group>
-      )}
+        )}
+      </Group>
+      {/* The rate's worked example is two sentences: under the group. */}
+      <Footnote>{WORDS.rateLine(rules.rules.rate, rules.term)}</Footnote>
       <Footnote>{rulesFootnote(rules.access.manages)}</Footnote>
     </View>
   );

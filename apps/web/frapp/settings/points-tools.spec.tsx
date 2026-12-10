@@ -404,7 +404,7 @@ describe("Study zones", () => {
     const name = within(dialog).getByLabelText("Name");
     await userEvent.clear(name);
     await userEvent.type(name, "Science library");
-    const every = within(dialog).getByLabelText("Every");
+    const every = within(dialog).getByLabelText(/^Every \(/);
     await userEvent.clear(every);
     await userEvent.type(every, "60");
     expect(

@@ -197,11 +197,6 @@ export const RECRUITMENT_DAYS: Record<
   },
 };
 
-/** A keystroke a days field takes: up to two digits. */
-export function acceptDays(next: string): boolean {
-  return /^\d{0,2}$/.test(next);
-}
-
 /** What is wrong with typed days, or `null` once they can be sent. */
 export function daysProblem(
   kind: RecruitmentDays,

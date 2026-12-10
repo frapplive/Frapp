@@ -388,11 +388,18 @@ export const size = {
   paneNarrow: 576,
   /**
    * The Settings window (R12You): its list of pages beside the page, and
-   * the widest the page's groups grow, so a row's value stays near its
-   * label on a wide window.
+   * the widest the page grows, so a row's value stays near its label on a
+   * wide window. 788 until #7573, when Paul found the page a narrow column
+   * in a half-empty window: a feature page's sections now sit two up once
+   * the page is wide enough (`feature-page.tsx`).
    */
   settingsList: 296,
-  settingsPage: 788,
+  settingsPage: 1120,
+  /**
+   * A number typed in a row (`NumberField`, #7573): wide enough for five
+   * digits at the label size, right-aligned, beside its unit.
+   */
+  numberField: 72,
 
   /**
    * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's
@@ -543,8 +550,8 @@ export const emoji = {
 
 /**
  * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
- * circle. States are squared and controls are round: a chip is 8, a button
- * is a pill.
+ * circle. A chip is 8, and a button, a picker and a search field take the
+ * control corner (#7573; until 2026-12-10 they were pills).
  */
 export const radius = {
   pane: 20,
@@ -568,16 +575,16 @@ export const radius = {
   bubbleTucked: 6,
   /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
-   * of buttons floating over a message. Round ends here; a member's tighter
-   * corners-and-spacing set gives them its `control` corner (`shapeSets`).
+   * of buttons floating over a message. The control corner in every set
+   * (`shapeSets`): Paul squared the pills app-wide on 2026-12-10 (#7573),
+   * so a picker reads as the field it sits beside, not an old pill.
    */
-  button: 9999,
+  button: 12,
   /**
-   * A search field and a door drawn as one (the phone's ask line). Round
-   * ends here, as `button` is (`shapeSets`). A text field in a form is not
-   * one: it takes `control`.
+   * A search field and a door drawn as one (the phone's ask line). The
+   * control corner, as `button` is (#7573).
    */
-  field: 9999,
+  field: 12,
   /**
    * The composer, and Ask's one-row box: a field that grows with its words.
    * Half the one-line box as drawn (the composer's 48 inside, plus a 1px
@@ -594,6 +601,21 @@ export const radius = {
 export type RadiusToken = keyof typeof radius;
 
 /**
+ * Widths a part of a page measures itself against (a CSS container query on
+ * web), not the window: what a pane draws differently once it has the room.
+ * Web only; the phone has one column.
+ */
+export const container = {
+  /**
+   * A Settings feature page puts its sections two up (Rules beside Goal,
+   * Tools beside Who can) from this wide (#7573), so a wide window isn't a
+   * narrow column with half the pane empty. Two columns of about 370 hold a
+   * row's title and its value without truncating either.
+   */
+  twoUp: 760,
+} as const;
+
+/**
  * Corners and spacing, a member's own setting (#6720; Paul, 2026-12-04: "let
  * users just change their own settings as they choose"). Three sets, each a
  * step tighter than the last: Soft is the tokens above as they are, the look
@@ -605,8 +627,8 @@ export type RadiusToken = keyof typeof radius;
  * write the member's set over the stylesheet's variables; the phone's theme
  * reads it when the app starts.
  *
- * A set carries the shape of buttons and fields too: Soft keeps their round
- * ends, and the tighter sets give them the set's `control` corner.
+ * A set carries the shape of buttons and fields too: every set gives them its
+ * `control` corner (#7573).
  */
 export type ShapeSetName = "soft" | "balanced" | "crisp";
 
@@ -1026,6 +1048,7 @@ export const tokens = {
   space,
   size,
   radius,
+  container,
   fontFamily,
   monoFontFamily,
   fontWeight,
