@@ -1543,7 +1543,7 @@ export interface Database {
        * none, no row when it is gone or its channel is a DM.
        */
       /**
-       * `20261210191314` (#6529). Orders listed pledge classes by typed order
+       * `20261210234930` (#6529). Orders listed pledge classes by typed order
        * number: whole classes (seeding), or only `p_member_ids`, placed at
        * their number among the stored order. Service role only.
        */
@@ -2087,7 +2087,7 @@ export interface Database {
        * returns the row, or none when it wrote nothing.
        */
       /**
-       * `20261210191314` (#6529). Writes one or two classes' fraternal order,
+       * `20261210234930` (#6529). Writes one or two classes' fraternal order,
        * all or none; FR409 for a stale list. Service role only.
        */
       set_fraternal_order: {

@@ -97,7 +97,7 @@ const member = (
   display_name,
   pledge_class_id,
   order_number,
-  // Seeded from the number, as `20261210191314_fraternal_order.sql` did (#6529).
+  // Seeded from the number, as `20261210234930_fraternal_order.sql` did (#6529).
   fraternal_position: order_number,
 });
 
