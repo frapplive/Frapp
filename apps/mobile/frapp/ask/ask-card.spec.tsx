@@ -1,0 +1,446 @@
+import { useState, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type {
+  ActResponse,
+  AiSuggestion,
+  AskCardEnd,
+  AskProposalResolution,
+} from "@repo/hooks";
+import { ACT_COPY } from "@repo/validation";
+
+/**
+ * Ask's cards on the phone (cutover 3E7, #7368; R11Phones, R15Ask): web's
+ * `ask-card.spec.tsx` for the same states, and where Edit goes here: New
+ * event's and New task's own screens, over the conversation.
+ */
+
+const { ME, JORDAN, SAM } = vi.hoisted(() => ({
+  ME: "u-me",
+  JORDAN: "u-jordan",
+  SAM: "u-sam",
+}));
+
+const state = vi.hoisted(() => ({
+  accept: vi.fn(),
+  dismiss: vi.fn(),
+  audience: vi.fn(),
+  navigate: vi.fn(),
+  permissions: ["ai:use", "ai:act"] as string[],
+  cards: {
+    byId: new Map<string, unknown>(),
+    settled: true,
+    failed: false,
+  },
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
+  useAcceptAiSuggestion: () => ({
+    mutateAsync: state.accept,
+    isPending: false,
+  }),
+  useDismissAiSuggestion: () => ({
+    mutateAsync: state.dismiss,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({
+    mutateAsync: state.audience,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-who-directory", async () => {
+  const { buildWhoDirectory } = await import("@repo/hooks/task-who-picker");
+  const directory = buildWhoDirectory({
+    members: [
+      { user_id: ME, display_name: "Elias Brandt", role_ids: ["cab"] },
+      { user_id: JORDAN, display_name: "Jordan Ellis", role_ids: ["cab"] },
+      { user_id: SAM, display_name: "Sam Lee", role_ids: [] },
+    ],
+    roles: [{ id: "cab", name: "Cabinet", tier_id: null, display_order: 0 }],
+    tiers: [],
+    groups: [],
+    viewerUserId: ME,
+  });
+  return {
+    useWhoDirectory: () => ({
+      directory,
+      people: "ready",
+      sets: "ready",
+      followers: [],
+      retry: () => undefined,
+    }),
+  };
+});
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const names: Record<string, string> = {
+    [ME]: "Elias Brandt",
+    [JORDAN]: "Jordan Ellis",
+    [SAM]: "Sam Lee",
+  };
+  return {
+    ...(await importOriginal<typeof import("@repo/hooks")>()),
+    useChapterAccent: () => null,
+    useAskCards: () => state.cards,
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useViewerUserId: () => ME,
+    useChapterRoster: () => ({
+      data: Object.keys(names).map((user_id) => ({
+        user_id,
+        display_name: names[user_id],
+      })),
+    }),
+    useEventTypes: () => ({
+      data: [{ id: "type-cab", name: "Cabinet meeting", color_key: "blue" }],
+    }),
+    useMemberDisplayNames: () => ({
+      nameFor: (id: string) => names[id] ?? null,
+      avatarFor: () => null,
+      avatarTintFor: () => null,
+    }),
+  };
+});
+vi.mock("../shell/use-shell-nav", () => ({
+  useShellNav: () => state.navigate,
+}));
+vi.mock("../events/report-suggestion-sheet", () => ({
+  ReportSuggestionSheet: () => null,
+}));
+// The forms are New event's and New task's own (their specs); here, only
+// what the card seeds them with and what their Create and Cancel come to.
+vi.mock("../events/event-form-screen", async () => {
+  const { Text } = await import("react-native");
+  return {
+    NewEventScreen: ({
+      seed,
+      onClose,
+      onCreated,
+    }: {
+      seed: { draft: { name: string }; key: string };
+      onClose: () => void;
+      onCreated: (id: string | null) => void;
+    }) => (
+      <>
+        <Text>{`Event form: ${seed.draft.name}, ${seed.key}`}</Text>
+        <Text
+          accessibilityLabel="Form create"
+          onPress={() => onCreated("e-made")}
+        >
+          Create
+        </Text>
+        <Text accessibilityLabel="Form cancel" onPress={onClose}>
+          Cancel
+        </Text>
+      </>
+    ),
+  };
+});
+vi.mock("../tasks/task-form-screen", async () => {
+  const { Text } = await import("react-native");
+  return {
+    SuggestionTaskScreen: ({
+      seed,
+      onCreate,
+    }: {
+      seed: { title: string; assigneeIds: string[]; recurrenceRule?: string };
+      onCreate: (edits: object) => Promise<void>;
+    }) => (
+      <>
+        <Text>{`Task form: ${seed.title}, ${seed.assigneeIds.join(" ")}, ${seed.recurrenceRule ?? "once"}`}</Text>
+        <Text
+          accessibilityLabel="Form create"
+          onPress={() => void onCreate({ title: seed.title })}
+        >
+          Create
+        </Text>
+      </>
+    ),
+  };
+});
+
+import { screenText } from "@/test/screen-text";
+import { FrappUi } from "../ui/provider";
+import {
+  AskAnswerCards,
+  AskCardFormsProvider,
+  AskProposalCard,
+} from "./ask-card";
+
+type Event = NonNullable<AiSuggestion["new_event"]>;
+type Task = NonNullable<AiSuggestion["task"]>;
+type Points = NonNullable<AiSuggestion["points"]>;
+
+const EVENT = {
+  name: "Cabinet Meeting",
+  description: null,
+  location: "Chapter room",
+  start_time: "2099-12-07T01:00:00.000Z",
+  end_time: "2099-12-07T02:00:00.000Z",
+  point_value: 5,
+  points_from: null,
+  event_type_id: "type-cab",
+  is_mandatory: false,
+  attendance: { everyone: "not_invited", roles: { cab: "required" } },
+  attendance_line: "Cabinet required",
+  invitees_line: null,
+  attendance_from: null,
+  recurrence_rule: null,
+  timing: "timed",
+} as unknown as Event;
+
+const TASK = {
+  title: "Book the formal bus",
+  description: null,
+  assignee_id: JORDAN,
+  due_date: "2099-12-04",
+  due_at: null,
+  subtasks: [],
+} as unknown as Task;
+
+const POINTS = {
+  amount: 5,
+  reason: "Philanthropy",
+  target_user_ids: [JORDAN, SAM],
+} as unknown as Points;
+
+function proposed(over: Partial<AiSuggestion>): ActResponse {
+  return {
+    status: "proposed",
+    suggestion: {
+      id: "s-1",
+      kind: "act",
+      status: "pending",
+      task: null,
+      points: null,
+      new_event: null,
+      event: null,
+      ...over,
+    },
+    notes: [],
+    available_actions: [],
+  } as unknown as ActResponse;
+}
+
+/** The Ask screen's part: a turn's card, and the place its forms open. */
+function Turn({ proposal }: { proposal: ActResponse }) {
+  const [resolution, setResolution] = useState<AskProposalResolution | null>(
+    null,
+  );
+  const [form, setForm] = useState<ReactNode>(null);
+  return (
+    <AskCardFormsProvider value={{ open: setForm, close: () => setForm(null) }}>
+      {form}
+      <AskProposalCard
+        proposal={proposal}
+        resolution={resolution}
+        onProposal={() => undefined}
+        onResolved={setResolution}
+      />
+    </AskCardFormsProvider>
+  );
+}
+
+let tree: ReactTestRenderer | undefined;
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+function draw(node: ReactNode) {
+  act(() => {
+    tree = create(<FrappUi>{node}</FrappUi>);
+  });
+}
+
+const words = () => screenText(tree!);
+const labelled = (label: string) =>
+  tree!.root.findAll(
+    (node) =>
+      typeof node.type === "string" && node.props.accessibilityLabel === label,
+  );
+async function press(label: string) {
+  const [target] = labelled(label);
+  if (!target) throw new Error(`Nothing labelled "${label}"`);
+  await act(async () => {
+    target.props.onPress?.({ nativeEvent: { pageX: 0, pageY: 0 } });
+  });
+}
+const fold = () => tree!.root.findAllByProps({ testID: "ask-card-fold" });
+
+beforeEach(() => {
+  state.accept.mockReset().mockResolvedValue({ result: null });
+  state.dismiss.mockReset().mockResolvedValue({});
+  state.navigate.mockReset();
+  state.permissions = ["ai:use", "ai:act"];
+  state.cards = { byId: new Map(), settled: true, failed: false };
+});
+
+describe("an event card on the phone", () => {
+  it("reads as its type, its name, where, and who the role brings in", () => {
+    draw(<Turn proposal={proposed({ new_event: EVENT })} />);
+    expect(words()).toContain("Cabinet meeting");
+    expect(words()).toContain("Chapter room");
+    expect(words()).toContain("Cabinet");
+    expect(words()).toContain("2 people, all required");
+  });
+
+  it("folds to its green-check line once created, and its name opens the event", async () => {
+    state.accept.mockResolvedValue({ result: { id: "e-1" } });
+    draw(<Turn proposal={proposed({ new_event: EVENT })} />);
+    await press(ACT_COPY.create_event);
+    expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
+    expect(fold()).not.toHaveLength(0);
+    expect(words()).toContain(ACT_COPY.done_event);
+    const link = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "link",
+    )[0]!;
+    act(() => link.props.onPress());
+    expect(state.navigate).toHaveBeenCalledWith(expect.stringContaining("e-1"));
+  });
+
+  it("with no time, says Add a time and holds Create event (R15Ask)", async () => {
+    draw(
+      <Turn
+        proposal={proposed({
+          new_event: { ...EVENT, timing: "time_tbd" } as Event,
+        })}
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.add_time);
+    await press(ACT_COPY.create_event);
+    expect(state.accept).not.toHaveBeenCalled();
+  });
+
+  it("opens New event over the conversation on Edit, seeded from the card, and its Create is the confirm", async () => {
+    draw(<Turn proposal={proposed({ new_event: EVENT })} />);
+    await press(ACT_COPY.edit);
+    expect(words()).toContain("Event form: Cabinet Meeting, ask:s-1");
+    await press("Form create");
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      newEventId: "e-made",
+    });
+    expect(words()).toContain(ACT_COPY.done_event);
+  });
+});
+
+describe("a task card on the phone", () => {
+  it("says who and when, and creates it as it stands", async () => {
+    draw(<Turn proposal={proposed({ task: TASK })} />);
+    expect(words()).toContain("Jordan Ellis");
+    await press(ACT_COPY.create_task);
+    expect(state.accept).toHaveBeenCalledWith({ id: "s-1" });
+    expect(words()).toContain(ACT_COPY.done_task);
+  });
+
+  it("opens New task on the card on Edit, its repeat set (#6692), and its Create is the confirm", async () => {
+    draw(
+      <Turn
+        proposal={proposed({
+          task: { ...TASK, recurrence_rule: "FREQ=WEEKLY;BYDAY=FR" } as Task,
+        })}
+      />,
+    );
+    await press(ACT_COPY.edit);
+    expect(words()).toContain(
+      `Task form: Book the formal bus, ${JORDAN}, FREQ=WEEKLY;BYDAY=FR`,
+    );
+    await press("Form create");
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      task: { title: "Book the formal bus" },
+    });
+  });
+
+  it("opens the form when nobody is named yet, rather than creating", async () => {
+    draw(
+      <Turn proposal={proposed({ task: { ...TASK, assignee_id: null } })} />,
+    );
+    await press(ACT_COPY.create_task);
+    expect(state.accept).not.toHaveBeenCalled();
+    expect(words()).toContain("Task form: Book the formal bus");
+  });
+});
+
+describe("a points card on the phone", () => {
+  it("names the change, and sends the member taken off", async () => {
+    draw(<Turn proposal={proposed({ points: POINTS })} />);
+    expect(words()).toContain("Give 5 points to 2 members");
+    await press(`${ACT_COPY.remove_member} Sam Lee`);
+    expect(words()).toContain("Give 5 points to 1 member");
+    await press("Give 5 points");
+    expect(state.accept).toHaveBeenCalledWith({
+      id: "s-1",
+      points: { target_user_ids: [JORDAN] },
+    });
+  });
+});
+
+describe("how a card ends on the phone", () => {
+  it("says a card that stopped waiting is gone", async () => {
+    state.accept.mockRejectedValue({ code: "ai.suggestion.decided" });
+    draw(<Turn proposal={proposed({ task: TASK })} />);
+    await press(ACT_COPY.create_task);
+    expect(words()).toContain(ACT_COPY.gone);
+  });
+
+  it("keeps the card with the refusal in its words", async () => {
+    state.accept.mockRejectedValue({ code: "ai.suggestion.incomplete" });
+    draw(<Turn proposal={proposed({ task: TASK })} />);
+    await press(ACT_COPY.create_task);
+    expect(words()).toContain(
+      ACT_COPY.refused_confirm["ai.suggestion.incomplete"],
+    );
+    expect(fold()).toHaveLength(0);
+  });
+
+  it("says what was left unsaid", () => {
+    draw(
+      <Turn
+        proposal={
+          {
+            status: "unclear",
+            missing: "title",
+            notes: [],
+            available_actions: [],
+          } as unknown as ActResponse
+        }
+      />,
+    );
+    expect(words()).toContain(ACT_COPY.missing.title);
+  });
+});
+
+describe("AskAnswerCards on the phone", () => {
+  it("holds a place while read, then draws the card, and one no longer held is gone", async () => {
+    state.cards = { byId: new Map(), settled: false, failed: false };
+    const ended: Record<string, AskCardEnd> = {};
+    draw(<AskAnswerCards ids={["s-1"]} ended={ended} onEnded={vi.fn()} />);
+    expect(
+      tree!.root.findAllByProps({ testID: "ask-card-waiting" }),
+    ).not.toHaveLength(0);
+    act(() => tree!.unmount());
+    state.cards = {
+      byId: new Map([["s-1", proposed({ task: TASK }).suggestion]]),
+      settled: true,
+      failed: false,
+    };
+    const onEnded = vi.fn();
+    draw(
+      <AskAnswerCards ids={["s-1", "s-2"]} ended={ended} onEnded={onEnded} />,
+    );
+    expect(words()).toContain("Book the formal bus");
+    expect(words()).toContain(ACT_COPY.gone);
+    await press(ACT_COPY.create_task);
+    expect(onEnded).toHaveBeenCalledWith(
+      "s-1",
+      expect.objectContaining({ headline: "Book the formal bus" }),
+    );
+  });
+});

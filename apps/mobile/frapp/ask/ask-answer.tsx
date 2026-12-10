@@ -11,6 +11,7 @@ import {
   useAskThumbs,
   useChannels,
   useSmoothText,
+  type AskConversation,
   type AskExchange,
 } from "@repo/hooks";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
@@ -20,7 +21,6 @@ import {
   ASK_EFFORT_COPY,
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
-  PLACEHOLDER_LINE,
   askAnswerEntities,
   askFeedbackReportReason,
   askLeftOutLine,
@@ -45,6 +45,7 @@ import { useAccent, useUi } from "../ui/provider";
 import { Symbol, type SymbolName } from "../ui/symbol";
 import { touchReach } from "../ui/touch";
 import { askSourceOpening } from "@/lib/ask/source-route";
+import { AskAnswerCards, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerSheet } from "./report-answer-sheet";
@@ -196,8 +197,8 @@ function UnavailableNotice({
  * Above the answer one quiet line says how long Frapp thought; under it the
  * numbered sources, then a quiet row: Copy, the thumbs, and "..." holding
  * Think harder and Report this (Paul, 2026-11-13: "report shouldn't be so
- * obvious"). A request's card is the cards' own step (3E7); until it is
- * built, the turn says so in one line.
+ * obvious"). A request comes back as its card (`./ask-card`, 3E7), in
+ * place of an answer or under one.
  */
 export function AskTurn({
   exchange,
@@ -205,8 +206,11 @@ export function AskTurn({
   onRetry,
   onThinkHarder,
   onAnswerConsent,
+  cards,
 }: {
   exchange: AskExchange;
+  /** What a turn's cards record as they are decided (`useAsk`). */
+  cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
   busy: boolean;
   onRetry: () => void;
@@ -241,7 +245,16 @@ export function AskTurn({
             />
           ) : null}
           {exchange.phase === "done" && exchange.proposal ? (
-            <CardsLater />
+            <AskProposalCard
+              proposal={exchange.proposal}
+              resolution={exchange.resolution}
+              onProposal={(proposal) =>
+                cards.setProposal(exchange.id, proposal)
+              }
+              onResolved={(resolution) =>
+                cards.resolveProposal(exchange.id, resolution)
+              }
+            />
           ) : null}
           {answer ? (
             <AnswerBody
@@ -255,6 +268,18 @@ export function AskTurn({
                   : undefined
               }
               askId={exchange.askId ?? null}
+              cards={
+                answer.proposals?.length ? (
+                  <AskAnswerCards
+                    ids={answer.proposals}
+                    notes={answer.proposal_notes}
+                    ended={exchange.cards ?? NO_ENDS}
+                    onEnded={(suggestionId, end) =>
+                      cards.resolveCard(exchange.id, suggestionId, end)
+                    }
+                  />
+                ) : null
+              }
             />
           ) : null}
         </View>
@@ -263,10 +288,14 @@ export function AskTurn({
   );
 }
 
-/** Where a request's card goes, until the cards are built (3E7). */
-function CardsLater() {
-  return <Text style={styles.meta}>{PLACEHOLDER_LINE}</Text>;
-}
+/** What a turn's cards change in the conversation. */
+export type AskTurnCards = Pick<
+  AskConversation,
+  "setProposal" | "resolveProposal" | "resolveCard"
+>;
+
+/** A turn none of whose answer's cards has ended yet. */
+const NO_ENDS: NonNullable<AskExchange["cards"]> = {};
 
 /** The streamed preview, paced so it flows (`useSmoothText`). */
 function StreamingText({ text: words }: { text: string }) {
@@ -282,8 +311,11 @@ function AnswerBody({
   onRetry,
   onAnswerConsent,
   onThinkHarder,
+  cards,
 }: {
   answer: AskAnswer;
+  /** The answer's cards (`answer.proposals`), drawn under its words. */
+  cards: ReactNode;
   /** The turn's id, which Report this names. */
   askId: string | null;
   busy: boolean;
@@ -364,7 +396,7 @@ function AnswerBody({
         </View>
       ) : null}
       <AskContacts answer={answer} />
-      {answer.proposals?.length ? <CardsLater /> : null}
+      {cards}
       {actions}
     </>
   );
@@ -432,8 +464,7 @@ function useSourceOpener(source: AskSource | undefined): {
   const owner = useContext(TurnContext);
   const opened = useContext(SourceOpened);
   const opens = !!source && !!openers && canOpenAskSource(source);
-  const pending =
-    !!source && openers?.openingKey === `${owner}:${source.id}`;
+  const pending = !!source && openers?.openingKey === `${owner}:${source.id}`;
   return {
     opens,
     pending,
@@ -799,7 +830,11 @@ const styles = StyleSheet.create({
     paddingVertical: space[2],
   },
   bubbleWords: { ...text("label"), color: color.text },
-  more: { ...text("meta"), color: color.textMuted, paddingHorizontal: space[1] },
+  more: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingHorizontal: space[1],
+  },
   notice: {
     flexDirection: "row",
     alignItems: "center",

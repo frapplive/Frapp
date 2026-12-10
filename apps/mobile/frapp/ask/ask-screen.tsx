@@ -19,10 +19,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   ASK_STARTER_KEY_PREFIX,
   askStarterStore,
+  useActStatus,
   useAsk,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
+  useMyPermissions,
   useViewerDisplayName,
   useViewerUserId,
   type AskExchange,
@@ -33,6 +35,7 @@ import {
   ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
   askSavedLine,
+  can,
   formatAiAnswerDate,
   type AskSource,
   type AskSuggestion,
@@ -51,6 +54,7 @@ import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { useAskAccess, useKeptAskDraft } from "./ask-access";
 import { AskOpenersProvider, AskTurn, type AskOpeners } from "./ask-answer";
+import { AskCardFormsProvider } from "./ask-card";
 import { AskField } from "./ask-field";
 import { AskGreeting, AskStart } from "./ask-start";
 import { useMeetGate } from "./meet-sheet";
@@ -122,17 +126,33 @@ function AskLoading() {
 
 function AskConversation() {
   const insets = useSafeAreaInsets();
-  const { exchanges, working, ask, retry, reset } = useAsk();
+  const {
+    exchanges,
+    working,
+    ask,
+    retry,
+    reset,
+    setProposal,
+    resolveProposal,
+    resolveCard,
+  } = useAsk();
   const status = useAskStatus();
   const refetchStatus = status.refetch;
   const { ensureConsent, consentSheet } = useMeetGate();
-  // No cards yet: the page can't show or confirm one until the cards' step
-  // (3E7), so it asks for answers only, never offers the request
-  // suggestion, and the starter doesn't say Frapp can do things. A request
-  // typed anyway is answered in words. Web's page is the same (3E4).
-  const canAct = false;
-  const suggestions = useAskSuggestions({ enabled: true }).suggestions.filter(
-    (suggestion) => !suggestion.request,
+  // A request comes back as a card (`./ask-card`, 3E7), as on web's page.
+  // No request for a member without `ai:act`: the server would answer 403.
+  // Which actions the chapter has on only words the opening.
+  const permissions = useMyPermissions().data?.permissions;
+  const mayAct = !!permissions && can("ai:act", permissions);
+  const acts = useActStatus({ enabled: mayAct }).data ?? null;
+  const canAct = acts !== null && acts.length > 0;
+  const { suggestions } = useAskSuggestions({ enabled: true });
+  // A card's Edit opens New event or New task over the conversation, which
+  // stays mounted under it so the card keeps what was typed.
+  const [form, setForm] = useState<ReactNode>(null);
+  const forms = useMemo(
+    () => ({ open: setForm, close: () => setForm(null) }),
+    [],
   );
   const displayName = useViewerDisplayName();
   const opening = useAskStarter({
@@ -200,7 +220,9 @@ function AskConversation() {
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
     savedNoticeShown: savedUntil !== null,
-    actions: false,
+    // The list of actions only words the opening: a request typed before it
+    // arrives, or after it failed to load, must still come back as a card.
+    actions: mayAct,
     gate: ensureConsent,
   });
 
@@ -258,99 +280,103 @@ function AskConversation() {
 
   return (
     <AskOpenersProvider value={openers}>
-      <View style={styles.screen}>
-        <Wash />
-        <View style={{ paddingTop: insets.top }}>
-          <Header
-            lead="back"
-            title={ASK_COPY.name}
-            action={
-              // Nothing to start over from before the first question (R11Start).
-              starting ? undefined : (
-                <IconButton
-                  symbol="compose"
-                  label={ASK_COPY.new_conversation}
-                  surface="glass"
-                  onPress={() => {
-                    reset();
-                    field.current?.focus();
-                  }}
-                />
-              )
-            }
-          />
-        </View>
-        <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
-          <ScrollView
-            ref={threadView}
-            style={styles.fill}
-            contentContainerStyle={styles.thread}
-            keyboardShouldPersistTaps="handled"
-            indicatorStyle={scrollbar.indicatorOnPhone}
-            onLayout={viewLaidOut}
-            onContentSizeChange={settle}
-            onScroll={scrolled}
-            onScrollBeginDrag={unpin}
-            scrollEventThrottle={16}
-          >
-            {starting ? (
-              <AskStart
-                displayName={displayName}
-                mode={opening.mode}
-                onStarterShown={opening.starterShown}
-                canAct={canAct}
-                suggestions={suggestions}
-                onPick={pick}
+      <AskCardFormsProvider value={forms}>
+        {form ? <View style={styles.screen}>{form}</View> : null}
+        <View style={[styles.screen, form ? styles.hidden : null]}>
+          <Wash />
+          <View style={{ paddingTop: insets.top }}>
+            <Header
+              lead="back"
+              title={ASK_COPY.name}
+              action={
+                // Nothing to start over from before the first question (R11Start).
+                starting ? undefined : (
+                  <IconButton
+                    symbol="compose"
+                    label={ASK_COPY.new_conversation}
+                    surface="glass"
+                    onPress={() => {
+                      reset();
+                      field.current?.focus();
+                    }}
+                  />
+                )
+              }
+            />
+          </View>
+          <KeyboardAvoidingArea style={styles.fill} atScreenBottom>
+            <ScrollView
+              ref={threadView}
+              style={styles.fill}
+              contentContainerStyle={styles.thread}
+              keyboardShouldPersistTaps="handled"
+              indicatorStyle={scrollbar.indicatorOnPhone}
+              onLayout={viewLaidOut}
+              onContentSizeChange={settle}
+              onScroll={scrolled}
+              onScrollBeginDrag={unpin}
+              scrollEventThrottle={16}
+            >
+              {starting ? (
+                <AskStart
+                  displayName={displayName}
+                  mode={opening.mode}
+                  onStarterShown={opening.starterShown}
+                  canAct={canAct}
+                  suggestions={suggestions}
+                  onPick={pick}
+                >
+                  {fieldBlock}
+                  <NewActions />
+                </AskStart>
+              ) : (
+                <View style={styles.turns} onLayout={threadLaidOut}>
+                  {exchanges.map((exchange, index) => {
+                    const newest = index === exchanges.length - 1;
+                    return (
+                      <NewestHolder
+                        key={exchange.id}
+                        newest={newest}
+                        // The newest turn fills the view at least, so its
+                        // question can sit at the top while it is answered.
+                        room={newest && exchanges.length > 1 ? room : 0}
+                        onLayout={newest ? newestLaidOut : undefined}
+                      >
+                        <AskTurn
+                          exchange={exchange}
+                          cards={{ setProposal, resolveProposal, resolveCard }}
+                          busy={working && exchange.phase !== "working"}
+                          onRetry={() => void retry(exchange.id, options())}
+                          onThinkHarder={() =>
+                            void retry(exchange.id, {
+                              ...options(),
+                              effort: "more",
+                            })
+                          }
+                          onAnswerConsent={() =>
+                            void retry(exchange.id, options())
+                          }
+                        />
+                      </NewestHolder>
+                    );
+                  })}
+                </View>
+              )}
+            </ScrollView>
+            {starting ? null : (
+              <View
+                style={[
+                  styles.foot,
+                  { paddingBottom: Math.max(insets.bottom, space[3]) },
+                ]}
               >
                 {fieldBlock}
-                <NewActions />
-              </AskStart>
-            ) : (
-              <View style={styles.turns} onLayout={threadLaidOut}>
-                {exchanges.map((exchange, index) => {
-                  const newest = index === exchanges.length - 1;
-                  return (
-                    <NewestHolder
-                      key={exchange.id}
-                      newest={newest}
-                      // The newest turn fills the view at least, so its
-                      // question can sit at the top while it is answered.
-                      room={newest && exchanges.length > 1 ? room : 0}
-                      onLayout={newest ? newestLaidOut : undefined}
-                    >
-                      <AskTurn
-                        exchange={exchange}
-                        busy={working && exchange.phase !== "working"}
-                        onRetry={() => void retry(exchange.id, options())}
-                        onThinkHarder={() =>
-                          void retry(exchange.id, {
-                            ...options(),
-                            effort: "more",
-                          })
-                        }
-                        onAnswerConsent={() =>
-                          void retry(exchange.id, options())
-                        }
-                      />
-                    </NewestHolder>
-                  );
-                })}
               </View>
             )}
-          </ScrollView>
-          {starting ? null : (
-            <View
-              style={[
-                styles.foot,
-                { paddingBottom: Math.max(insets.bottom, space[3]) },
-              ]}
-            >
-              {fieldBlock}
-            </View>
-          )}
-        </KeyboardAvoidingArea>
-        {consentSheet}
-      </View>
+          </KeyboardAvoidingArea>
+          {consentSheet}
+        </View>
+      </AskCardFormsProvider>
     </AskOpenersProvider>
   );
 }
@@ -397,10 +423,7 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
   const settle = useCallback(() => {
     if (!pinned.current || viewHeight.current === 0) return;
     const top = threadTop.current + newest.current.top;
-    const to = Math.max(
-      top,
-      top + newest.current.height - viewHeight.current,
-    );
+    const to = Math.max(top, top + newest.current.height - viewHeight.current);
     if (Math.abs(offset.current - to) > 1) {
       view.current?.scrollTo({ y: to, animated: false });
       offset.current = to;
@@ -463,6 +486,7 @@ function useFollowNewest(exchanges: readonly AskExchange[]) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: color.ground },
+  hidden: { display: "none" },
   fill: { flex: 1 },
   inset: { paddingHorizontal: size.screenInset },
   newWithout: { gap: space[5], paddingBottom: space[6] },

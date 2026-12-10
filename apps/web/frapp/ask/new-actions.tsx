@@ -48,10 +48,7 @@ const ACTIONS: Partial<
   },
   newEvent: { href: newIntentPath(PLACE_PATHS.calendar), icon: Calendar },
   // Calendar's New task (3A9, #7008).
-  newTask: {
-    href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT),
-    icon: CircleCheck,
-  },
+  newTask: { href: newIntentPath(PLACE_PATHS.calendar, NEW_TASK_INTENT), icon: CircleCheck },
   message: { href: newIntentPath(PLACE_PATHS.messages), icon: Send },
   // Your own Service hours on Profile hold the form.
   logHours: { href: newIntentPath(standingHref("service")), icon: Clock },

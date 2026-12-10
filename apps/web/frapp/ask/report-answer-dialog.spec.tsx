@@ -85,9 +85,7 @@ describe("ReportAnswerDialog", () => {
     );
     expect(screen.getByText("Report this suggestion")).toBeInTheDocument();
     // A suggestion's text is the server's own: no receipt needed to keep it.
-    expect(
-      screen.getByText(/Sent with your report, encrypted/),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Sent with your report, encrypted/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Send report" }));
     expect(state.report).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "ai_suggestion", subjectId: "s-1" }),

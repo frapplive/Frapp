@@ -137,7 +137,9 @@ export function ReportAnswerDialog({
         </Field>
         {/* What goes with it, said before Send. */}
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
-          {keepsText === null ? null : aiReportAttachedLine(subject, keepsText)}
+          {keepsText === null
+            ? null
+            : aiReportAttachedLine(subject, keepsText)}
         </p>
         {failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">

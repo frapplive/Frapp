@@ -459,6 +459,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   A card that stopped waiting some other way (a day passed, or it was decided on another device) still shows its buttons until Confirm or Cancel is pressed; that press finds it gone and the card becomes one line, "This is no longer waiting.
   Ask again.".
   _(Changed in #5148 by pdcarlson, 2026-11-16: Cancel is Dismiss in the card's ··· menu; a decided card stays drawn, greyed, under its one line; and the gone line reads "No longer waiting. Ask again to redo it." See [How a card reads](#asking-frapp-to-do-something).)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app a decided card folds to its one line, with no greyed card under it.)_
 - **A follow-up leans on what came before.**
   "And for elections?" after a question about quorum is answered as a question about quorum for elections.
   The turns before a question are sent with it, at most the last six: what the member typed, and Frapp's answer to it.
@@ -875,8 +876,10 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A card opens with a small mark and what it makes ("New event", "New task", "Give points"), and a ··· menu holding Dismiss and Report this.
   Its details are rows, each with a small mark in place of an all-caps label; an event's date sits in a tile beside its written-out day and times.
   Its buttons are Edit and one named action ("Create event", "Create task", "Give 5 points"); Dismiss is in the menu, because a card is far more often confirmed than dropped.
-  Once decided, the card stays where it was, greyed, under a line that says what happened ("Event created", or struck through with "Dismissed. Nothing was changed."), and an event's links straight to that event.
+  Once decided, the card folds to one line in its place: a green check, what happened ("Event created."), and the thing's name as a link to where it can be seen (an event's straight to that event). A dismissed card's line says "Dismissed. Nothing was changed." with its name struck through (R11Card).
   _(Changed in #5148 by pdcarlson, 2026-11-16: until then the buttons were Cancel, Edit and Confirm, the details sat under all-caps labels, and a decided card shrank to its one line.)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app a decided card folds to its one green-check line with a link, as R11Card draws it, instead of staying drawn, greyed, under that line. The buttons stay Edit and the named action, picked on plan 268.)_
+  Something missing is an Add in its row ("Add a time", "Add a place"), and the named action waits, greyed, until a time is set (R15Ask). On web an event card's Edit grows into New event's own form in the card; on the phone, where New event is a screen of its own, Edit opens it over the conversation, seeded from the card, and Cancel brings the card back as it was (#7367, #7368).
   Comparable: Google Calendar's event chip in Gmail, Apple Mail's Siri-found events, Slack's approval messages and ChatGPT's tool approvals all name the action on the button and keep the item visible once handled.
 - **An event's points are never guessed** (Paul, 2026-11-16, #5148).
   Points the member said are used.
@@ -940,6 +943,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   The cards sit under the answer's words and sources, in the order the server named them, each with its own ··· menu, Edit and named action (#5148); deciding one leaves the others waiting.
   A card that ended becomes one line in its place saying what happened, as a turn's single card does, and still says what it was about.
   _(Changed in #5148 by pdcarlson, 2026-11-16: an ended card now stays drawn, greyed, under that line.)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app it folds to that one line, with a link, as a turn's single card does.)_
   The cards are read from the asker's own waiting requests; one that is no longer among them (decided on another device, or its day passed) reads "No longer waiting.
   Ask again to redo it." in the card's place.
   An answer that is cards and nothing else draws the cards with no words above them.

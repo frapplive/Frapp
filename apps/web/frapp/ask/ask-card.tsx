@@ -76,6 +76,7 @@ import {
   actWhenLine,
   actWhenParts,
   can,
+  eventWebHref,
   moreLabel,
   proposedTaskRepeatLine,
   REPEAT_PRESET_LABELS,
@@ -89,7 +90,6 @@ import {
   type TaskProofKind,
   type TaskWho,
 } from "@repo/validation";
-import { eventDeepLink } from "@/lib/events/event-links";
 import { POINTS_SETTINGS_PATH } from "@/lib/settings/settings-paths";
 import { POINTS_STANDINGS_HREF } from "@/lib/standing/standing-doors";
 import { NewEventPane } from "../events/event-form";
@@ -148,7 +148,7 @@ const ROUTES: AskCardRoutes = {
   activity: CALENDAR_TASKS_PATH,
   activityLabel: ACT_COPY.open_events,
   events: PLACE_PATHS.calendar,
-  event: eventDeepLink,
+  event: eventWebHref,
 };
 
 const CARD_CLASS =
