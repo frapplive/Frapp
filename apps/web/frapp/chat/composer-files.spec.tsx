@@ -202,6 +202,19 @@ describe("the composer's box", () => {
       false,
     );
   });
+
+  // #7599: Send and the plus sit flush in the box's ends, concentric with
+  // its corner: a circle on Soft, never the button's squarer corner.
+  it("draws Send and the plus with the corner concentric with the box", () => {
+    render(<Harness onSendGif={vi.fn()} />);
+    for (const button of [
+      send(),
+      screen.getByRole("button", { name: COMPOSER_WORDS.add }),
+    ]) {
+      expect(button.className).toContain("fr:rounded-send");
+      expect(button.className).not.toContain("fr:rounded-button");
+    }
+  });
 });
 
 describe("the composer's plus", () => {

@@ -54,4 +54,16 @@ describe("Ask's field", () => {
       classesAround().some((name) => name.includes("fr:rounded-group")),
     ).toBe(true);
   });
+
+  // #7599: Send is concentric with the box, in both layouts, so it is one
+  // shape wherever it is drawn.
+  it.each([false, true])(
+    "draws Send with the composer's Send corner (tall: %s)",
+    (tall) => {
+      draw(tall);
+      const send = screen.getByRole("button", { name: ASK_COPY.send });
+      expect(send.className).toContain("fr:rounded-send");
+      expect(send.className).not.toContain("fr:rounded-button");
+    },
+  );
 });

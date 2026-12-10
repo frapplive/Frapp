@@ -655,7 +655,7 @@ export function Composer({
           if (kind) create?.onOpen(kind);
         }}
         trigger={
-          <IconButton label={COMPOSER_WORDS.add} quietLabel>
+          <IconButton label={COMPOSER_WORDS.add} quietLabel corner="flush">
             <Plus aria-hidden="true" />
           </IconButton>
         }
@@ -666,6 +666,7 @@ export function Composer({
       <IconButton
         ref={plusButton}
         label={COMPOSER_WORDS.sendGif}
+        corner="flush"
         aria-expanded={pickingGif}
         onClick={() => setPickingGif((open) => !open)}
       >
@@ -751,7 +752,7 @@ export function Composer({
           aria-describedby={reason ? reasonId : undefined}
           onClick={submit}
           className={cn(
-            "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-button fr:border-0 fr:p-0",
+            "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-send fr:border-0 fr:p-0",
             blocked
               ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
               : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",

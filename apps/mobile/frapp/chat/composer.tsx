@@ -28,7 +28,15 @@ import {
   type MentionPick,
   type RecordMentionPick,
 } from "@repo/validation";
-import { color, opacity, radius, size, space, text } from "../theme";
+import {
+  color,
+  opacity,
+  radius,
+  sendCorner,
+  size,
+  space,
+  text,
+} from "../theme";
 import { IconButton } from "../ui/button";
 import { emojiText } from "../ui/emoji";
 import { Menu, type MenuEntry, type MenuPoint } from "../ui/menu";
@@ -693,7 +701,7 @@ const styles = StyleSheet.create({
   plus: {
     width: size.controlSmall,
     height: size.controlSmall,
-    borderRadius: radius.full,
+    borderRadius: sendCorner(size.controlSmall),
     alignItems: "center",
     justifyContent: "center",
   },
@@ -709,7 +717,7 @@ const styles = StyleSheet.create({
   send: {
     width: size.controlSmall,
     height: size.controlSmall,
-    borderRadius: radius.full,
+    borderRadius: sendCorner(size.controlSmall),
     alignItems: "center",
     justifyContent: "center",
   },
