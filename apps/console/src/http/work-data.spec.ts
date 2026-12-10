@@ -10,8 +10,9 @@ import { ordinal } from "./text.js";
 import type { WorkingAgent } from "../agent-talk.js";
 import type { Gap } from "../gaps.js";
 import type { Waiting } from "../home.js";
-import type { Stall } from "../stalls.js";
+import { stoppedKeys } from "../gaps.js";
 import type { IssueRow } from "../work.js";
+import { accessData } from "./access-data.js";
 import { needsYouCount, placedWords, trackOf, waitsCount, waitsOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
 
 /**
@@ -133,9 +134,10 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
   }) as Card;
 
 /** What else waits on the reader (home.ts `waitingOn`), each kind's rows given. */
-function waiting(rows: { agents?: WorkingAgent[]; gaps?: Gap[]; by_hand?: IssueRow[]; stuck?: Stall[] } = {}): Pick<Waiting, "agents" | "gaps" | "by_hand" | "stuck"> {
+function waiting(rows: { agents?: WorkingAgent[]; gaps?: Gap[]; by_hand?: IssueRow[]; others?: Gap[] } = {}): Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps"> {
   const group = <T,>(all: T[] = []) => ({ total: all.length, rows: all });
-  return { agents: group(rows.agents), gaps: group(rows.gaps), by_hand: group(rows.by_hand), stuck: group(rows.stuck) };
+  // What stopped an agent is read over every account's gaps: the reader's own and `others`, which wait on someone else.
+  return { agents: group(rows.agents), gaps: group(rows.gaps), by_hand: group(rows.by_hand), stoppedGaps: stoppedKeys([...(rows.gaps ?? []), ...(rows.others ?? [])]) };
 }
 
 const gap = (id: number, label: string, over: Partial<Gap> = {}): Gap => ({
@@ -170,6 +172,7 @@ const input = (over: Partial<WorkInput> = {}): WorkInput => ({
   line: [],
   cards: [],
   waiting: waiting(),
+  restartable: new Set(),
   answered: [],
   pulls: [],
   fixes: new Map(),
@@ -425,9 +428,9 @@ describe("what was the Inbox's, on Work (#7600)", () => {
         waiting: waiting({
           gaps: [gap(1, "Account A"), gap(2, "Account B"), gap(3, "Account C", { kind: "host", what: "api.example.com", couldGoOn: true })],
           agents: [agent("s1", 30), agent("s2", 31)],
-          stuck: [{ number: 30, pull: null } as Stall],
           by_hand: [byHand(50)],
         }),
+        restartable: new Set([30]),
       }),
     );
     const needs = sectionOf(data, "needs_you");
@@ -455,6 +458,27 @@ describe("what was the Inbox's, on Work (#7600)", () => {
     expect(find(data, "hand-50")).toMatchObject({ title: "[human] Step 50", button: { kind: "open", label: "Open #50", href: "/issues/50" }, mark: { symbol: "hand", word: "By hand" } });
     // None of them has anything in its menu: no dead ⋮.
     for (const key of ["card-2", "agent-s1", "hand-50"]) expect(Object.values(find(data, key)?.menu ?? {}).filter((one) => one === true)).toEqual([]);
+  });
+
+  it("draws a missing thing any account was stopped by on Work for each person with a report of it, and nowhere twice", () => {
+    // Shawn's agent was stopped by Sentry; the reader's own went on without it. Both reports wait on their own person.
+    const theirs = gap(1, "Shawn's account", { githubId: OWNER, kind: "connector", what: "Sentry", couldGoOn: false });
+    const mine = gap(2, "Account B", { githubId: READER, kind: "connector", what: "Sentry", couldGoOn: true });
+    const data = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [mine], others: [theirs] }) }));
+    expect(find(data, "gaps-connector-sentry")?.button).toEqual({ kind: "grant", gaps: [2] });
+    // Health › Access, which reads every account's gaps, leaves it to Work: it is on one page, never neither.
+    expect(accessData([theirs, mine], { githubId: READER, owner: false }, NOW).rows).toEqual([]);
+    expect(accessData([{ ...theirs, couldGoOn: true }, mine], { githubId: READER, owner: false }, NOW).rows).toMatchObject([{ key: "gaps-connector-sentry", grant: [2] }]);
+  });
+
+  it("keeps two missing things apart when their names fold to one slug", () => {
+    const plus = gap(1, "Account A", { kind: "tool", what: "g++" });
+    const bare = gap(2, "Account A", { kind: "tool", what: "g" });
+    const data = workData(input({ waiting: waiting({ gaps: [plus, bare] }) }));
+    const keys = sectionOf(data, "needs_you").map((one) => one.key);
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+    expect(keys).toContain("gaps-tool-g");
   });
 
   it("offers Granted only on the gaps the reader may grant", () => {

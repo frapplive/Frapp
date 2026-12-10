@@ -72,7 +72,9 @@ export interface WorkInput {
   /** The open cards this reader may answer: a plan's card is its issue's row's, any other a row of its own (#7600). */
   cards: readonly Card[];
   /** What else waits on the reader alone (home.ts `waitingOn`, read with the open cards' issues left out, so a thing waits once). */
-  waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stuck">;
+  waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">;
+  /** The issues whose claim the Roadmap's Stuck list offers Restart for (stalls.ts `stuckNow`): an agent's row on one offers it too. */
+  restartable: ReadonlySet<number>;
   /** The cards answered since the day began, newest first: Done today lists them. */
   answered: readonly Card[];
   /** The open pull requests, drafts among them. */
@@ -361,12 +363,37 @@ export interface Waits {
 /** The kinds of `waitingOn` Needs you reads at length, the sidebar too, so the two count the same rows. */
 export const WAITS_READ = ["agents", "gaps", "by_hand", "stuck"] as const;
 
+/** "Shawn", or "3 accounts hit it". */
+const accountsWords = (group: GapGroup) => (group.accounts.length === 1 ? (group.accounts[0] as string) : `${count(group.accounts.length)} accounts hit it`);
+
+/**
+ * One missing thing as Work's and Health › Access's rows both say it (#7600): its title, its line (who hit it, its kind,
+ * what for, how many reports and when), where it is put right, its issue, and the gaps Granted marks for this reader.
+ */
+export function gapRowWords(group: GapGroup, reader: { githubId: number; owner: boolean }, now: Date) {
+  const newest = group.gaps[0] as GapGroup["gaps"][number];
+  return {
+    title: `Cannot reach ${group.what}`,
+    detail: [
+      accountsWords(group),
+      group.kind,
+      `Needed for: ${newest.neededFor}`,
+      group.reports > 1 ? `${count(group.reports)} reports, the newest ${agoInline(group.lastAt, now)}` : agoInline(group.lastAt, now),
+    ].join(" · "),
+    place: fixPlace(group.kind),
+    number: newest.issue,
+    href: newest.issue !== null ? hrefOf({ isPull: false, number: newest.issue }) : null,
+    grant: group.gaps.filter((one) => mayGrant(one, reader)).map((one) => one.id),
+  };
+}
+
 /** The one rule Needs you and the sidebar's number both follow, so the badge is the section's count. */
-export function waitsOf(cards: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand">): Waits {
+export function waitsOf(cards: readonly Card[], waiting: Pick<Waiting, "agents" | "gaps" | "by_hand" | "stoppedGaps">): Waits {
   return {
     asks: cards.filter((card) => card.state === "open" && !isWorkPlan(card)),
     agents: waiting.agents.rows,
-    gaps: gapGroups(waiting.gaps.rows).filter((group) => group.stopped),
+    // A thing any account's agent was stopped by is here for each person with a report of it, the rest Access's (gaps.ts `stoppedKeys`).
+    gaps: gapGroups(waiting.gaps.rows).filter((group) => waiting.stoppedGaps.has(group.key)),
     byHand: waiting.by_hand.rows,
   };
 }
@@ -395,14 +422,11 @@ function waitRow(key: string, parts: Pick<WorkRow, "number" | "title" | "href" |
   };
 }
 
-/** "Shawn", or "3 accounts hit it". */
-const accountsWords = (group: GapGroup) => (group.accounts.length === 1 ? (group.accounts[0] as string) : `${count(group.accounts.length)} accounts hit it`);
-
 /** Needs you's rows that are no piece of work (#7600), each with its one button. */
-export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader" | "waiting">): WorkRow[] {
+export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | "reader" | "restartable">): WorkRow[] {
   const reader = { githubId: input.reader, owner: input.owner };
-  // Restart, where the agent's issue is a claim gone quiet with no pull request of its own: a fresh plan, as the Stuck list's Restart.
-  const restartable = new Set(input.waiting.stuck.rows.filter((stall) => stall.pull === null).map((stall) => stall.number));
+  // Restart only where the Stuck list offers it for the same claim (#7181): a fresh plan, never beside an open pull request.
+  const restartable = input.restartable;
   return [
     ...waits.asks.map((card) =>
       waitRow(`card-${card.id}`, {
@@ -415,15 +439,14 @@ export function waitRows(waits: Waits, input: Pick<WorkInput, "now" | "owner" | 
       }),
     ),
     ...waits.gaps.map((group) => {
-      const newest = group.gaps[0];
-      const grant = group.gaps.filter((one) => mayGrant(one, reader)).map((one) => one.id);
+      const said = gapRowWords(group, reader, input.now);
       return waitRow(group.key, {
-        number: newest?.issue ?? null,
-        title: `Cannot reach ${group.what}`,
-        href: newest?.issue != null ? hrefOf({ isPull: false, number: newest.issue }) : null,
+        number: said.number,
+        title: said.title,
+        href: said.href,
         mark: { symbol: "bad", word: "Stopped an agent" },
-        detail: [accountsWords(group), group.kind, ...(newest ? [`Needed for: ${newest.neededFor}`] : []), fixPlace(group.kind), agoInline(group.lastAt, input.now)].join(" · "),
-        button: grant.length ? { kind: "grant", gaps: grant } : null,
+        detail: `${said.detail} · ${said.place}`,
+        button: said.grant.length ? { kind: "grant", gaps: said.grant } : null,
       });
     }),
     ...waits.agents.map((agent) =>

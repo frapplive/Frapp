@@ -115,8 +115,31 @@ export interface GapGroup {
   stopped: boolean;
 }
 
-/** A group's anchor and key: `gaps-connector-sentry`. Its own gap's, so a link to one gap lands on the row it is drawn in. */
-export const gapGroupKey = (gap: Pick<Gap, "kind" | "what">) => `gaps-${gap.kind}-${keyOf(gap.what).replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "unnamed"}`;
+/** A short, stable hash of a text, so two names a slug would fold together keep apart. */
+const shortHash = (text: string) => {
+  let hash = 0x811c9dc5;
+  for (const char of text) hash = Math.imul(hash ^ char.codePointAt(0)!, 0x01000193) >>> 0;
+  return hash.toString(36);
+};
+
+/**
+ * A group's anchor and key: `gaps-connector-sentry`. Its own gap's, so a link to one gap lands on the row it is drawn in.
+ * One missing thing is one `keyOf` of one kind; where the slug drops more than a dot, a dash or a space ("g++", a name in another script) a hash of
+ * the whole name is added, so two things never share a row or one Granted.
+ */
+export const gapGroupKey = (gap: Pick<Gap, "kind" | "what">) => {
+  const key = keyOf(gap.what);
+  const slug = key.replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  // Only what a slug drops loses something: a dot, a dash or a space each becomes a dash, as a reader would expect.
+  return `gaps-${gap.kind}-${/^[a-z0-9 ._-]*$/.test(key) && slug ? slug : `${slug || "x"}-${shortHash(key)}`}`;
+};
+
+/**
+ * The missing things any agent was stopped by, by group key, over every account's open gaps (#7600). Where a person's own
+ * report of one is drawn follows this, not their own reports alone: a thing that stopped any agent is on Work's Needs you
+ * of everyone with a report of it, and only one nobody was stopped by is Health › Access's. So no report is on neither.
+ */
+export const stoppedKeys = (all: readonly Gap[]): Set<string> => new Set(all.filter((one) => !one.couldGoOn).map(gapGroupKey));
 
 /** Open gaps as one row per missing thing, newest report first. Pure, so a spec can hand it any gaps. */
 export function gapGroups(gaps: readonly Gap[]): GapGroup[] {
@@ -256,6 +279,12 @@ export async function openGaps(db: Db, of: { githubId: number; label?: string } 
 export async function gap(db: Db, id: number): Promise<Gap | null> {
   const { rows } = await db.query<GapRecord>(`select ${COLUMNS} from console.access_gaps where id = $1`, [id]);
   return rows[0] ? toGap(rows[0]) : null;
+}
+
+/** Several gaps marked granted at once, in one write: all of them or, if it fails, none (a Granted on a row, #7600). */
+export async function grantGaps(db: Db, ids: readonly number[], by: { login: string }, now: Date): Promise<number> {
+  const { rows } = await db.query("update console.access_gaps set cleared_at = $2, cleared_by = 'person', cleared_by_login = $3 where id = any($1::bigint[]) and cleared_at is null returning id", [ids, now, by.login]);
+  return rows.length;
 }
 
 /** One who may grant it says it is granted. Answers false when it was not open (already granted, or seen). */

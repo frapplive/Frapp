@@ -12,7 +12,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { WorkingAgent } from "../agent-talk.js";
 import { answeredStarts, liveOn, liveWords, liveWork, nowLine, sameKindOnItsWay, type NowLine } from "../issue-now.js";
-import type { Stall } from "../stalls.js";
+import { stuckNow, type Stall } from "../stalls.js";
 import type { Confirm } from "./work-pages.js";
 import { again as doneAgain, done, noticeOf, type NoticeCode, type NoticeIds } from "./notice.js";
 import { messagePage } from "./pages.js";
@@ -215,6 +215,12 @@ export function createStartRoutes(host: StartHost) {
     ]);
     // What else waits on this reader (#7600, once the Inbox's): read as the sidebar reads it, with the cards' issues left out so a thing waits once.
     const waiting = await waitingOn(db, { githubId: session.githubId, login: session.login, owner }, at, WAITS_READ, new Set(cards.map((card) => card.issue)));
+    // Restart on an agent's row only where the Stuck list offers it for the same claim (#7181): read only when one could be.
+    const quiet = new Set(waiting.stuck.rows.map((stall) => stall.number));
+    const candidates = waiting.agents.rows.flatMap((agent) => (agent.workingOn !== null && quiet.has(agent.workingOn) ? [agent.workingOn] : []));
+    const restartable = new Set(
+      candidates.length ? (await stuckNow(db, at)).flatMap((item) => (item.kind === "claim" && item.fix === "restart" && item.fixPull === null && candidates.includes(item.number) ? [item.number] : [])) : [],
+    );
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
     return workData({
       now: at,
@@ -225,6 +231,7 @@ export function createStartRoutes(host: StartHost) {
       line,
       cards,
       waiting,
+      restartable,
       answered: answered.cards.filter((card) => card.answeredAt !== null && card.answeredAt >= dayStart(at)),
       pulls: open.pulls,
       fixes: open.fixes,
@@ -288,9 +295,13 @@ export function createStartRoutes(host: StartHost) {
       const cardId = line.action.card;
       const card = cardId !== null ? await host.cards.get(cardId) : null;
       const planner = agents.find((agent) => agent.planWaiting?.card === cardId);
+      // With no card to read, who asked is not known: the owner, who answers any, finds it on Work; anyone else where the plan is drawn.
+      const elsewhere = planner ? agentHref(planner.id) : `${hrefOf(found)}#agents`;
       const href = card
-        ? cardHref({ id: card.id, issue: found.number, onIssueRow: isWorkPlan(card), byGithubId: card.byGithubId }, { githubId: session.githubId, owner }, planner ? agentHref(planner.id) : `${hrefOf(found)}#agents`)
-        : workIssueHref(found.number);
+        ? cardHref({ id: card.id, issue: found.number, onIssueRow: isWorkPlan(card), byGithubId: card.byGithubId }, { githubId: session.githubId, owner }, elsewhere)
+        : owner
+          ? workIssueHref(found.number)
+          : elsewhere;
       return { html, now: { ...line, action: { ...line.action, href } } };
     },
 

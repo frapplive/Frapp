@@ -15,7 +15,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { Cards } from "../cards.js";
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
-import { gap, grantGap, mayGrant } from "../gaps.js";
+import { gap, grantGaps, mayGrant } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor } from "../home.js";
 import type { Session } from "../sessions.js";
@@ -98,8 +98,8 @@ export function createCardRoutes(host: CardHost) {
           refuse(request, response, 403, `${refused.login}, whose account it is, or the owner marks this granted.`);
           return true;
         }
-        // Already granted, or seen granted by a check-in: either way it has gone from the list.
-        for (const one of found) if (one) await grantGap(db, one.id, { login: person.login }, now());
+        // One write for them all, so a failure marks none. Already granted, or seen granted by a check-in: either way it has gone from the list.
+        await grantGaps(db, ids, { login: person.login }, now());
         // A form from a server page lands on Settings → Accounts, which lists what each account cannot reach and draws the line.
         if (host.wantsJson(request)) host.json(response, 200, { notice: NOTICES.granted.done } satisfies CardReply);
         else redirect(response, done(ACCOUNTS_PATH, "granted"));

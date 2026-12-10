@@ -253,7 +253,7 @@ async function agents(
 }
 
 describe("the Agents page (#7402)", () => {
-  it("groups the rows by what needs to happen, folds Finished, and opens a waiting plan's card in the Inbox", async () => {
+  it("groups the rows by what needs to happen, folds Finished, and opens a waiting plan's card on Work", async () => {
     await agents();
     await screen.findByRole("region", { name: "Working" });
     expect(screen.getAllByRole("region").map((region) => region.getAttribute("aria-label"))).toEqual(["Waiting on you", "Working"]);

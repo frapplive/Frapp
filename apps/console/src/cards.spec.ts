@@ -1060,7 +1060,7 @@ describe("ask: a question that is not a plan (#6887)", () => {
     expect(await run("ask", "asker", { ...ASK, question: "D?" })).toMatchObject({ state: "open" });
   });
 
-  it("lands in the Inbox under Decisions with its carry-on line, every answer starting nothing", async () => {
+  it("is a row of Work's Needs you with its carry-on line, every answer starting nothing", async () => {
     const { run, cards } = await desk();
     await run("ask", "asker", { ...ASK, carry_on: true });
     await run("ask", "asker", { ...ASK, question: "Stop and wait?" });
@@ -1211,7 +1211,7 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     const { db, cards, fired, asked } = await asking({ stop: false });
     await checkIn(db, "planner", { issue: 1, branch: "claude/route", sessionLink: null, state: "working" }, clock);
     expect((await cards.open(100, undefined, { answers: true })).find((card) => card.id === asked)?.onAnswer).toBe("hands");
-    // Only the Inbox asks what an answer would do.
+    // Only Work's read asks what an answer would do.
     expect((await cards.open()).find((card) => card.id === asked)?.onAnswer).toBeUndefined();
     const answered = await cards.answer(asked, { option: 1 }, { ...owner, owner: true });
     expect(answered.resumed).toEqual({ state: "none", why: "live" });
@@ -1297,7 +1297,7 @@ describe("resume: an answer to a session that stopped (#6887 step 2b)", () => {
     expect(await resumes(db)).toHaveLength(0);
   });
 
-  it("says in the Inbox that an answer starts an agent once the asker stopped, and on the answered row where it went", async () => {
+  it("says on Work that an answer starts an agent once the asker stopped, and on the answered row where it went", async () => {
     const { cards, asked } = await asking();
     const [card] = await cards.open(100, undefined, { answers: true });
     expect(card?.onAnswer).toBe("starts");
