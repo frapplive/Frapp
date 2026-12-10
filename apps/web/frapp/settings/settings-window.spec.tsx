@@ -1,4 +1,10 @@
-import { render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -413,9 +419,49 @@ describe("the Settings window", () => {
     render(<SettingsWindow area="personal" />);
     state.warm.mockReset();
     await userEvent.hover(list().getByRole("button", { name: "Logs" }));
-    expect(state.warm).toHaveBeenLastCalledWith(["logs"]);
+    expect(state.warm).not.toHaveBeenCalled();
+    await waitFor(() => expect(state.warm).toHaveBeenLastCalledWith(["logs"]));
     list().getByRole("button", { name: "Account" }).focus();
     expect(state.warm).toHaveBeenLastCalledWith(["account"]);
+  });
+
+  it("starts nothing for a row the pointer only passes over", async () => {
+    state.permissions = ["*"];
+    render(<SettingsWindow area="personal" />);
+    state.warm.mockReset();
+    const row = list().getByRole("button", { name: "Logs" });
+    fireEvent.pointerEnter(row);
+    fireEvent.pointerLeave(row);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    expect(state.warm).not.toHaveBeenCalled();
+  });
+
+  // A move inside the window keeps it mounted (#7605): what a fresh route
+  // used to reset, the window resets itself.
+  it("opens the next page at its top", async () => {
+    state.permissions = ["*"];
+    window.history.replaceState(null, "", "/settings/chat");
+    const scrollTo = vi.fn();
+    Element.prototype.scrollTo = scrollTo;
+    const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
+    scrollTo.mockClear();
+    await userEvent.click(list().getByRole("button", { name: "Logs" }));
+    rerender(<SettingsWindow area="personal" slug="chat" />);
+    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
+  });
+
+  it("names the tab for the page the address shows", async () => {
+    state.permissions = ["*"];
+    window.history.replaceState(null, "", "/settings/chat");
+    document.title = "Settings · Frapp";
+    const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
+    await userEvent.click(list().getByRole("button", { name: "Logs" }));
+    rerender(<SettingsWindow area="personal" slug="chat" />);
+    expect(document.title).toBe("Chapter settings · Frapp");
+    // Back to where it opened.
+    window.history.replaceState(null, "", "/settings/chat");
+    rerender(<SettingsWindow area="personal" slug="chat" />);
+    expect(document.title).toBe("Settings · Frapp");
   });
 
   it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {

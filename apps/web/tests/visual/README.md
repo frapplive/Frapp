@@ -130,7 +130,7 @@ config widens the inferred type past what the package exports. It is not in
 
 ## What the harness does and does not exercise
 
-Every spec here runs in CI with **no session and no active chapter**, with three exceptions. `beside-chat-floor.spec.ts` and `menu-floor.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1` and `MENU_FLOOR_SIGN_IN=1`, that CI doesn't run; both sign in through `demo-sign-in.ts`. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
+Every spec here runs in CI with **no session and no active chapter**, with four exceptions. `beside-chat-floor.spec.ts`, `menu-floor.spec.ts` and `settings-switch.spec.ts` have signed-in local modes, `BESIDE_CHAT_SIGN_IN=1`, `MENU_FLOOR_SIGN_IN=1` and `SETTINGS_SWITCH_SIGN_IN=1`, that CI doesn't run; all three sign in through `demo-sign-in.ts`, and `settings-switch.spec.ts` skips entirely without its flag. `nav-fit.spec.ts` seeds an active chapter and stubs the permission read with an owner's `*` while holding the chapter read unanswered, because the nav's permission gate fails closed until that read answers (#3854) and a sessionless page would draw no gated row. Otherwise Playwright opens
 a fresh context with empty `localStorage`, so the persisted
 `frapp-active-chapter` key is missing and `useChapterStore.activeChapterId` is
 `null` (`apps/web/lib/stores/chapter-store.ts`). Several routes therefore render

@@ -22,11 +22,15 @@ vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
+  const warming = await vi.importActual<
+    typeof import("@repo/hooks/use-warm-settings-pages")
+  >("@repo/hooks/use-warm-settings-pages");
   return {
     ...search,
     ...pages,
     useChapterAccent: () => null,
     useWarmSettingsPages: () => state.warm,
+    useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,

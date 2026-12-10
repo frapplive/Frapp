@@ -126,7 +126,18 @@ describe("Chapter › Chat", () => {
     ).toBeInTheDocument();
   });
 
-  it("keeps the tab in the address", async () => {
+  it("keeps the tab in the address, in place: the web server isn't asked (#7605)", async () => {
+    window.history.replaceState(null, "", "/settings/chapter/chat");
+    render(<ChapterChatPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Polls" }));
+    expect(state.replace).not.toHaveBeenCalled();
+    expect(`${window.location.pathname}${window.location.search}`).toBe(
+      "/settings/chapter/chat?tab=polls",
+    );
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("hands the tab to the router where the page isn't the one in the address", async () => {
     render(<ChapterChatPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Polls" }));
     expect(state.replace).toHaveBeenCalledWith(

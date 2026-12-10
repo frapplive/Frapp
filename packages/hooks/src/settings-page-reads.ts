@@ -4,8 +4,20 @@ import type {
   QueryClient,
   QueryKey,
 } from "@tanstack/react-query";
-import { CHAT_REPORT_QUEUE_PERMISSIONS, can } from "@repo/validation";
-import type { SettingsPageId } from "./settings-search";
+import { can } from "@repo/validation";
+import { chatToolAccess } from "./chapter-chat-model";
+import { chapterIntelligenceAccess } from "./chapter-intelligence-settings";
+import { chapterLogsAccess } from "./chapter-logs-settings";
+import { meetingSectionsAccess } from "./meeting-sections-settings";
+import { membersPageRows } from "./members-settings";
+import { pointsHoursAccess } from "./points-hours-settings";
+import { recruitmentAccess } from "./recruitment-settings";
+import { reportsAccess } from "./reports-settings";
+import {
+  isSettingListed,
+  settingEntryById,
+  type SettingsPageId,
+} from "./settings-search";
 import type { SettingsPagesContext } from "./settings-pages";
 import { chapterGoalsQuery } from "./chapter-goals";
 import { chapterLogsQuery } from "./chapter-logs";
@@ -56,12 +68,14 @@ import { semestersQuery } from "./use-semesters";
  * rule, not hidden here.
  */
 
-/** What decides which reads a page makes for this viewer. */
-export type SettingsReadContext = {
+/**
+ * What decides which reads a page makes for this viewer: the same context
+ * that decides which pages they have (`useSettingsPages`), so a page's reads
+ * follow its own access rule, plus the client and the active chapter.
+ */
+export type SettingsReadContext = SettingsPagesContext & {
   client: FrappClient;
   chapterId: string;
-  permissions: SettingsPagesContext["permissions"];
-  isModuleEnabled?: SettingsPagesContext["isModuleEnabled"];
 };
 
 /** One read to start: under the key the page reads, and how to start it. */
@@ -90,9 +104,17 @@ function firstPage<TData, TError, TSelected, TKey extends QueryKey, TPage>(
   };
 }
 
-/** Roles, tiers and members: Who can on a feature page, and Roles itself. */
+/** Each page's grants, read through the page's own access rule. */
+function grants(ctx: SettingsReadContext): readonly string[] {
+  return ctx.permissions ?? [];
+}
+
+/**
+ * Roles, tiers and members: Who can on a feature page (`useWhoCan`), which
+ * the roles routes serve only with `members:view`.
+ */
 function whoCanReads(ctx: SettingsReadContext): SettingsRead[] {
-  if (!can("members:view", ctx.permissions)) return [];
+  if (!can("members:view", grants(ctx))) return [];
   return [
     one(rolesQuery(ctx.client, ctx.chapterId)),
     one(roleTiersQuery(ctx.client, ctx.chapterId)),
@@ -103,6 +125,38 @@ function whoCanReads(ctx: SettingsReadContext): SettingsRead[] {
 /** A feature page reads nothing of its own while its module is off. */
 function moduleOn(ctx: SettingsReadContext, key: string): boolean {
   return ctx.isModuleEnabled?.(key) ?? false;
+}
+
+/**
+ * Members and invites, row by row (`membersPageRows`): each row's reads only
+ * for a viewer the page draws that row for, so a chair with only the
+ * pledge-class row isn't sent to the invite or field routes they'd be refused.
+ */
+function membersReads(ctx: SettingsReadContext): SettingsRead[] {
+  const rows = membersPageRows(ctx);
+  // The join link's role picker and the default role's row read the roles
+  // a new invite may get, and the chapter's configured default.
+  const roleChoices = rows.joinLink || rows.defaultRole;
+  return [
+    ...(roleChoices || rows.names
+      ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
+      : []),
+    ...(rows.invited ? [one(invitedListQuery(ctx.client, ctx.chapterId))] : []),
+    ...(rows.joinLink
+      ? [one(chapterLinksQuery(ctx.client, ctx.chapterId))]
+      : []),
+    ...(roleChoices ? [one(rolesQuery(ctx.client, ctx.chapterId))] : []),
+    // The roles a new invite may get take `members:invite`. The default
+    // role's row asks it without that grant too and is refused (#7637); a
+    // read ahead never asks one it knows will be refused.
+    ...(roleChoices && can("members:invite", grants(ctx))
+      ? [one(invitableRoleIdsQuery(ctx.client, ctx.chapterId))]
+      : []),
+    ...(rows.fields ? [one(customFieldsQuery(ctx.client, ctx.chapterId))] : []),
+    ...(rows.classes
+      ? [one(pledgeClassesQuery(ctx.client, ctx.chapterId))]
+      : []),
+  ];
 }
 
 export const SETTINGS_PAGE_READS: Readonly<
@@ -119,14 +173,16 @@ export const SETTINGS_PAGE_READS: Readonly<
     one(googleCalendarStatusQuery(ctx.client, ctx.chapterId)),
     one(discordAuthorLinkQuery(ctx.client, ctx.chapterId)),
   ],
+  // The chapter's AI switches show here only to whoever may change them
+  // (`chapter-ai`), on a server with AI: the page's own rule.
   intelligence: (ctx) =>
-    can("chapter-config:view", ctx.permissions)
+    isSettingListed(settingEntryById("chapter-ai")!, ctx)
       ? [one(aiChapterSettingsQuery(ctx.client, ctx.chapterId))]
       : [],
   // Its sign-in methods come from the auth service, not the API: web's own.
   account: () => [],
   "chapter-profile": (ctx) => [
-    ...(can("chapter-config:view", ctx.permissions)
+    ...(can("chapter-config:view", grants(ctx))
       ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
       : []),
     one(chapterChatBackgroundQuery(ctx.client, ctx.chapterId)),
@@ -135,42 +191,25 @@ export const SETTINGS_PAGE_READS: Readonly<
   billing: (ctx) => [one(billingStatusQuery(ctx.client, ctx.chapterId))],
   roles: (ctx) => [
     ...whoCanReads(ctx),
-    ...(can("members:view", ctx.permissions)
+    ...(can("members:view", grants(ctx))
       ? [one(groupsQuery(ctx.client, ctx.chapterId))]
       : []),
   ],
-  members: (ctx) => {
-    const invites = can("members:invite", ctx.permissions);
+  members: membersReads,
+  "chapter-chat": (ctx) => {
+    const access = chatToolAccess(grants(ctx));
     return [
-      ...(can("chapter-config:view", ctx.permissions)
+      ...(access.manages ? [one(categoriesQuery(ctx.client))] : []),
+      ...(access.reviews
+        ? [one(chatReportsQuery(ctx.client, ctx.chapterId, "open"))]
+        : []),
+      // Birthday posts' switch, for whoever may change it.
+      ...(can("chapter-config:manage", grants(ctx))
         ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
         : []),
-      ...(invites
-        ? [
-            one(invitedListQuery(ctx.client, ctx.chapterId)),
-            one(chapterLinksQuery(ctx.client, ctx.chapterId)),
-          ]
-        : []),
-      one(rolesQuery(ctx.client, ctx.chapterId)),
-      one(invitableRoleIdsQuery(ctx.client, ctx.chapterId)),
-      one(customFieldsQuery(ctx.client, ctx.chapterId)),
-      ...(can("members:view", ctx.permissions)
-        ? [one(pledgeClassesQuery(ctx.client, ctx.chapterId))]
-        : []),
+      ...whoCanReads(ctx),
     ];
   },
-  "chapter-chat": (ctx) => [
-    ...(can("channels:manage", ctx.permissions)
-      ? [one(categoriesQuery(ctx.client))]
-      : []),
-    ...(CHAT_REPORT_QUEUE_PERMISSIONS.every((key) => can(key, ctx.permissions))
-      ? [one(chatReportsQuery(ctx.client, ctx.chapterId, "open"))]
-      : []),
-    ...(can("chapter-config:manage", ctx.permissions)
-      ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
-      : []),
-    ...whoCanReads(ctx),
-  ],
   calendar: (ctx) =>
     moduleOn(ctx, "events")
       ? [one(eventTypesQuery(ctx.client, ctx.chapterId)), ...whoCanReads(ctx)]
@@ -178,8 +217,7 @@ export const SETTINGS_PAGE_READS: Readonly<
   meetings: (ctx) =>
     moduleOn(ctx, "meetings")
       ? [
-          ...(can("members:view", ctx.permissions) &&
-          can("chapter-config:view", ctx.permissions)
+          ...(meetingSectionsAccess(ctx.permissions).reads
             ? [one(meetingTemplateQuery(ctx.client, ctx.chapterId))]
             : []),
           ...whoCanReads(ctx),
@@ -188,7 +226,8 @@ export const SETTINGS_PAGE_READS: Readonly<
   resources: (ctx) =>
     moduleOn(ctx, "documents")
       ? [
-          ...(can("chapter_docs:manage", ctx.permissions)
+          // Drive's row is the documents managers' (`useDriveSettings`).
+          ...(can("chapter_docs:manage", grants(ctx))
             ? [one(googleDriveStatusQuery(ctx.client, ctx.chapterId))]
             : []),
           ...whoCanReads(ctx),
@@ -197,7 +236,7 @@ export const SETTINGS_PAGE_READS: Readonly<
   "points-and-hours": (ctx) =>
     moduleOn(ctx, "points")
       ? [
-          ...(can("chapter-config:view", ctx.permissions)
+          ...(pointsHoursAccess(ctx.permissions).reads
             ? [
                 one(orgConfigQuery(ctx.client, ctx.chapterId)),
                 one(chapterGoalsQuery(ctx.client, ctx.chapterId)),
@@ -211,8 +250,7 @@ export const SETTINGS_PAGE_READS: Readonly<
   recruitment: (ctx) =>
     moduleOn(ctx, "rush")
       ? [
-          ...(can("members:view", ctx.permissions) &&
-          can("rush:view", ctx.permissions)
+          ...(recruitmentAccess(ctx.permissions).view
             ? [
                 one(rushPipelineQuery(ctx.client, ctx.chapterId)),
                 one(rushSettingsQuery(ctx.client, ctx.chapterId)),
@@ -221,20 +259,21 @@ export const SETTINGS_PAGE_READS: Readonly<
           ...whoCanReads(ctx),
         ]
       : [],
+  // Listed only on a server with AI (`chapter-ai`'s `needsAi`), so the
+  // page's consent gate already holds here.
   "chapter-intelligence": (ctx) =>
-    can("chapter-config:view", ctx.permissions)
+    chapterIntelligenceAccess(ctx.permissions).reads
       ? [one(aiChapterSettingsQuery(ctx.client, ctx.chapterId))]
       : [],
   logs: (ctx) =>
-    can("chapter-config:view", ctx.permissions) &&
-    can("members:view", ctx.permissions)
+    chapterLogsAccess(ctx.permissions).reads
       ? [
           firstPage(chapterLogsQuery(ctx.client, ctx.chapterId)),
           one(chapterRosterQuery(ctx.client, ctx.chapterId)),
         ]
       : [],
   reports: (ctx) =>
-    can("chapter-config:view", ctx.permissions)
+    reportsAccess(ctx.permissions, ctx.isModuleEnabled).analytics.reads
       ? [one(orgConfigQuery(ctx.client, ctx.chapterId))]
       : [],
 };

@@ -272,9 +272,17 @@ export async function proxy(request: NextRequest) {
  * - Only Next's own header is excluded, not the browser's `Purpose: prefetch`.
  *   A browser prerender is activated as the navigation itself.
  *
- * The dashboard skip also assumes nothing does a *full* prefetch of a dashboard
- * route (`prefetch={true}` on a `<Link>`, or `router.prefetch` with the full
- * kind), which is reused the same way. Nothing does one today.
+ * A *full* prefetch of a dashboard route (`prefetch={true}` on a `<Link>`, or
+ * `router.prefetch` with the full kind) is reused by the navigation with no
+ * second request. Next 16.5 sends that fetch without `next-router-prefetch`
+ * (`segment-cache/cache.js`, "We omit the prefetch header from a legacy full
+ * prefetch"), so the proxy still runs on it; the session check simply happens
+ * when the fetch is made instead of at the click. The new app's Settings
+ * doors and its close make full prefetches this way
+ * (`frapp/shell/use-prefetch-pages.ts`, #7605): one each as a menu opens or
+ * the window mounts, not one per row. If Next ever sends the header on a full
+ * prefetch, this skip would let a reused one past the proxy, so recheck it on
+ * a Next upgrade.
  *
  * Next reads this object statically at build time, so it must stay a literal:
  * a `.map()` over `PROTECTED_ROUTE_PREFIXES` would be silently ignored. That

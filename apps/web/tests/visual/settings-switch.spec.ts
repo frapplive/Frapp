@@ -45,7 +45,10 @@ const PAGES = [
 /**
  * A request for a page from the web server that a click waits on: a
  * document, or an RSC payload that isn't a `<Link>`'s fetch ahead (those
- * carry `next-router-prefetch` and run in the background).
+ * carry `next-router-prefetch` and run in the background). A *full* fetch
+ * ahead (`usePrefetchPages`) carries no such header in Next 16.5, so one
+ * made inside a watch would count here; the window makes its one (chat, for
+ * closing) as it mounts, before any watch starts.
  */
 function asksForPage(request: Request): boolean {
   if (request.resourceType() === "document") return true;
@@ -76,7 +79,11 @@ test.describe("Settings switches in the browser", () => {
     await page.setViewportSize({ width: 1440, height: 960 });
     await signInAsDemoPresident(page);
     await context.addCookies([
-      { name: "frapp_new", value: "1", url: baseURL ?? "http://localhost:3000" },
+      {
+        name: "frapp_new",
+        value: "1",
+        url: baseURL ?? "http://localhost:3000",
+      },
     ]);
   });
 
@@ -98,6 +105,33 @@ test.describe("Settings switches in the browser", () => {
       await page.waitForTimeout(300);
       expect(stop(), `switch to ${path} asked the web server`).toEqual([]);
     }
+  });
+
+  test("opens a search match and switches a feature page's tab in place", async ({
+    page,
+  }) => {
+    await page.goto("/settings/notifications", { waitUntil: "networkidle" });
+    const nav = page.getByRole("navigation", { name: "Settings" });
+
+    let stop = watchPageRequests(page);
+    await nav.getByRole("searchbox").fill("blocked");
+    await page
+      .getByRole("button", { name: /blocked/i })
+      .first()
+      .click();
+    await expect(page).toHaveURL(/\/settings\/chat\?view=blocked$/);
+    await page.waitForTimeout(300);
+    expect(stop(), "a search match asked the web server").toEqual([]);
+
+    await nav.getByRole("button", { name: "Calendar", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/chapter\/calendar$/);
+    const tabs = page.getByRole("tab");
+    await expect(tabs.first()).toBeVisible();
+    stop = watchPageRequests(page);
+    await tabs.nth(1).click();
+    await expect(page).toHaveURL(/[?&]tab=/);
+    await page.waitForTimeout(300);
+    expect(stop(), "a tab switch asked the web server").toEqual([]);
   });
 
   test("Back, Forward, reload, a deep link and an unknown page", async ({

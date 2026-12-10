@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -12,6 +12,7 @@ import {
   settingPhoneTarget,
   settingsMatchCount,
   useSettingsPages,
+  useWarmSettingsOnOpen,
   useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
@@ -40,9 +41,6 @@ export const SETTINGS_LIST_TITLES: Readonly<Record<SettingsArea, string>> = {
   personal: SHELL_WORDS.settings,
   chapter: SHELL_PLACE_NAMES.chapterSettings,
 };
-
-/** How many of a list's first pages start their reads as it opens (#7605). */
-const WARM_ON_OPEN = 3;
 
 const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
@@ -134,12 +132,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   // (#7605): the list's first few as it opens, and a row's as a finger
   // lands on it.
   const warm = useWarmSettingsPages(context);
-  const warmedOnOpen = useRef(false);
-  useEffect(() => {
-    if (warmedOnOpen.current || !ready || inArea.length === 0) return;
-    warmedOnOpen.current = true;
-    warm(inArea.slice(0, WARM_ON_OPEN).map((page) => page.id));
-  }, [ready, inArea, warm]);
+  useWarmSettingsOnOpen(warm, ready ? inArea.map((page) => page.id) : []);
 
   useEffect(() => {
     if (onlyPageId) {

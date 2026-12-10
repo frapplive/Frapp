@@ -22,6 +22,8 @@ function ctx(
     chapterId: "c1",
     permissions,
     isModuleEnabled: (key) => modules[key] ?? false,
+    aiAvailable: true,
+    newSettings: true,
   };
 }
 
@@ -66,6 +68,47 @@ describe("SETTINGS_PAGE_READS", () => {
       JSON.stringify(["invites", "c1", "invited"]),
     );
     expect(keysOf("roles", ctx([]))).toEqual([]);
+  });
+
+  // The review of #7605 caught these: the page reads each only behind its row.
+  describe("Members and invites, row by row", () => {
+    const key = (...parts: string[]) => JSON.stringify(parts);
+
+    it("gives a chair with only the pledge-class row its one read", () => {
+      expect(keysOf("members", ctx(["roles:manage", "members:view"]))).toEqual([
+        key("pledge-classes", "c1"),
+      ]);
+    });
+
+    it("never asks the invite routes without members:invite", () => {
+      const keys = keysOf(
+        "members",
+        ctx(["chapter-config:view", "chapter-config:manage"]),
+      );
+      expect(keys).not.toContain(key("invite-roles", "c1"));
+      expect(keys).not.toContain(key("invites", "c1", "invited"));
+      expect(keys).not.toContain(key("invites", "c1", "chapter-link"));
+      expect(keys).toContain(key("custom-fields", "c1"));
+    });
+
+    it("never asks the field routes without the chapter's config grants", () => {
+      const keys = keysOf("members", ctx(["members:invite", "members:view"]));
+      expect(keys).not.toContain(key("custom-fields", "c1"));
+      expect(keys).toEqual(
+        expect.arrayContaining([
+          key("invites", "c1", "invited"),
+          key("invites", "c1", "chapter-link"),
+          key("invite-roles", "c1"),
+        ]),
+      );
+    });
+  });
+
+  it("reads the chapter's AI switches on Frapp Intelligence only for whoever may change them", () => {
+    expect(keysOf("intelligence", ctx(["chapter-config:view"]))).toEqual([]);
+    expect(keysOf("intelligence", ctx(["*"]))).toEqual([
+      JSON.stringify(["ai", "settings", "c1"]),
+    ]);
   });
 
   it("reads nothing for a feature page whose module is off", () => {

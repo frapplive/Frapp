@@ -5,6 +5,7 @@ import { ChevronRight, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   Fragment,
+  useCallback,
   useEffect,
   useMemo,
   useRef,
@@ -25,6 +26,7 @@ import {
   useCurrentChapter,
   useCurrentUser,
   useSettingsPages,
+  useWarmSettingsOnOpen,
   useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
@@ -34,9 +36,11 @@ import {
   type SettingsPageView,
   type SettingsPagesContext,
 } from "@repo/hooks";
+import { timing } from "@repo/theme/tokens";
 import { SHELL_WORDS } from "@repo/validation";
 import { goWithinPage } from "@/lib/address/address";
-import { CHAT_PATH } from "../shell/pages";
+import { realPathFor } from "../preview.js";
+import { CHAT_PATH, shellPageFor } from "../shell/pages";
 import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
@@ -144,11 +148,44 @@ function settingHref(entry: SettingEntry): string | undefined {
 }
 
 /**
- * How many of the opened group's first pages start their reads as the window
- * opens (#7605), beside the opened page: the ones a member most often opens
- * next, without asking for all twenty.
+ * Calls `onRest` with a row once the pointer has rested on it for
+ * `timing.warmRest` (#7605), so sweeping across the list calls nothing.
  */
-const WARM_ON_OPEN = 3;
+function usePointerRest<T>(onRest: (row: T) => void) {
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const enter = useCallback(
+    (row: T) => {
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => onRest(row), timing.warmRest);
+    },
+    [onRest],
+  );
+  const leave = useCallback(() => window.clearTimeout(timer.current), []);
+  return { enter, leave };
+}
+
+/**
+ * Keeps the tab's title on the page the address names. A move inside the
+ * window doesn't run the route's metadata, so the title the server set for
+ * the first page would stay (#7605). Each route's title is the shell's name
+ * for it (`shellPageFor`) in the root layout's template; the name part is
+ * swapped and the template's own part kept, so the product name is spelled
+ * only there.
+ */
+function useTitleFollowsAddress(pathname: string) {
+  const shown = useRef<string | null>(null);
+  useEffect(() => {
+    const name = shellPageFor(realPathFor(pathname))?.title;
+    if (!name) return;
+    const before = shown.current;
+    shown.current = name;
+    if (before === null || before === name) return;
+    if (document.title.startsWith(before)) {
+      document.title = name + document.title.slice(before.length);
+    }
+  }, [pathname]);
+}
 
 const LIST_ROW_CLASSES = {
   current: "fr:bg-held fr:text-accent-text",
@@ -184,8 +221,10 @@ export function SettingsWindow(props: {
   // pages with the History API (`open`), so the server page's props stay at
   // the page it first opened on. They stand in only where the address can't
   // be read as Settings'.
+  const pathname = usePathname() ?? "";
   const { area, slug, view, item } =
-    settingsAddress(usePathname() ?? "", useSearchParams() ?? "") ?? props;
+    settingsAddress(pathname, useSearchParams() ?? "") ?? props;
+  useTitleFollowsAddress(pathname);
   const { pages, context, ready } = useSettingsPages("web");
   const [typed, setTyped] = useState("");
   // Bumped each time the list opens a page: pressing the page that's open
@@ -208,13 +247,20 @@ export function SettingsWindow(props: {
   // opened page and the first few of its group as the window opens, and a
   // row's page when the pointer rests on it or focus lands on it.
   const warm = useWarmSettingsPages(context);
-  const warmedOnOpen = useRef(false);
+  useWarmSettingsOnOpen(
+    warm,
+    page
+      ? pages.filter((each) => each.area === page.area).map((each) => each.id)
+      : [],
+    page?.id,
+  );
+  // A move inside the window keeps its page column mounted, so each page
+  // opens at its top here, as a fresh route did (#7605); `opening` sends
+  // the open page back to its top when the list opens it again.
+  const column = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (warmedOnOpen.current || !page) return;
-    warmedOnOpen.current = true;
-    const group = pages.filter((each) => each.area === page.area);
-    warm([page.id, ...group.slice(0, WARM_ON_OPEN).map((each) => each.id)]);
-  }, [page, pages, warm]);
+    column.current?.scrollTo?.({ top: 0 });
+  }, [area, slug, opening]);
   const close = () => router.push(CHAT_PATH);
   // Closing is a move to another page, which the History API can't make:
   // fetched ahead, so the press doesn't wait on the web server (#7605).
@@ -278,7 +324,10 @@ export function SettingsWindow(props: {
                 />
               </div>
             </nav>
-            <section className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad">
+            <section
+              ref={column}
+              className="fr:min-w-0 fr:flex-1 fr:overflow-y-auto fr:px-pane-pad fr:pt-6 fr:pb-pane-pad"
+            >
               <div className="fr:flex fr:items-start fr:gap-3">
                 <h1 className="fr:m-0 fr:min-w-0 fr:flex-1 fr:truncate fr:text-display fr:font-light">
                   {title}
@@ -349,6 +398,7 @@ function PageList({
   onIntent: (page: SettingsPage) => void;
   onOpen: (page: SettingsPage) => void;
 }) {
+  const resting = usePointerRest(onIntent);
   const groups = [
     {
       area: "personal" as const,
@@ -396,7 +446,8 @@ function PageList({
               type="button"
               aria-current={here ? "page" : undefined}
               onClick={() => onOpen(page)}
-              onPointerEnter={() => onIntent(page)}
+              onPointerEnter={() => resting.enter(page)}
+              onPointerLeave={resting.leave}
               onFocus={() => onIntent(page)}
               className={cn(
                 "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",

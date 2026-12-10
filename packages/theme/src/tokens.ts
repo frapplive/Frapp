@@ -977,6 +977,12 @@ export const timing = {
    * pop-up storm and keeps only the first.
    */
   downloadGap: 250,
+  /**
+   * Web: how long the pointer rests on a Settings row before that page's
+   * reads start (#7605). Long enough that a sweep across the list starts
+   * nothing, short enough that the reads are on their way before a click.
+   */
+  warmRest: 120,
 } as const;
 
 export type TimingToken = keyof typeof timing;
