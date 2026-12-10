@@ -38,6 +38,7 @@ vi.mock("@repo/hooks", async () => {
 
 import {
   DRIVE_SHARE_CHECK_MS,
+  DRIVE_SHARE_WAIT_MS,
   DrivePickerError,
 } from "@/lib/google-drive-picker";
 import { ConnectDriveDialog } from "./drive-connect";
@@ -122,6 +123,74 @@ describe("ConnectDriveDialog", () => {
     expect(onClose).toHaveBeenCalled();
   });
 
+  it("keeps waiting through a failure a later check may not meet", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    state.pick.mockResolvedValue(FOLDER);
+    state.connectPicked
+      .mockRejectedValueOnce(shareByHand())
+      .mockRejectedValueOnce(Object.assign(new Error("down"), { statusCode: 503 }));
+    render(<ConnectDriveDialog open onClose={() => undefined} />);
+    await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
+    await screen.findByText("Waiting for the share");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRIVE_SHARE_CHECK_MS);
+    });
+    expect(state.connectPicked).toHaveBeenCalledTimes(2);
+    expect(state.forget).not.toHaveBeenCalled();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Waiting for the share")).toBeInTheDocument();
+  });
+
+  it("checks again when the tab comes back, and stops waiting after ten minutes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    state.pick.mockResolvedValue(FOLDER);
+    state.connectPicked.mockRejectedValue(shareByHand());
+    render(<ConnectDriveDialog open onClose={() => undefined} />);
+    await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
+    await screen.findByText("Waiting for the share");
+    await act(async () => {
+      window.dispatchEvent(new Event("focus"));
+    });
+    expect(state.connectPicked).toHaveBeenCalledTimes(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRIVE_SHARE_WAIT_MS + DRIVE_SHARE_CHECK_MS);
+    });
+    expect(screen.queryByText("Waiting for the share")).toBeNull();
+    const calls = state.connectPicked.mock.calls.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRIVE_SHARE_CHECK_MS * 3);
+    });
+    expect(state.connectPicked.mock.calls.length).toBe(calls);
+    await userEvent.click(screen.getByRole("button", { name: "Check again" }));
+    expect(state.connectPicked.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("connects a new pick even while the last folder's check is in flight", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const onClose = vi.fn();
+    const other = { id: "drive-2", name: "Officer files", accessToken: "t2" };
+    state.pick.mockResolvedValueOnce(FOLDER).mockResolvedValueOnce(other);
+    state.connectPicked
+      .mockRejectedValueOnce(shareByHand())
+      // The waiting check for the first folder never answers.
+      .mockReturnValueOnce(new Promise(() => undefined))
+      .mockResolvedValueOnce({});
+    render(<ConnectDriveDialog open onClose={onClose} />);
+    await userEvent.click(screen.getByText("Choose a folder in Google Drive"));
+    await screen.findByText("Waiting for the share");
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(DRIVE_SHARE_CHECK_MS);
+    });
+    expect(state.connectPicked).toHaveBeenCalledTimes(2);
+    await userEvent.click(screen.getByText("Chapter files"));
+    expect(state.connectPicked).toHaveBeenLastCalledWith({
+      folderId: "drive-2",
+      accessToken: "t2",
+      whoCanSee: null,
+    });
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it("says a refusal, forgets the sign-in, and lets them pick again", async () => {
     state.pick.mockResolvedValue(FOLDER);
     state.connectPicked.mockRejectedValue(
@@ -163,6 +232,19 @@ describe("ConnectDriveDialog", () => {
     expect(
       screen.getByText("Choose a folder in Google Drive"),
     ).toBeInTheDocument();
+  });
+
+  it("opens on the picker again after a Connect that used the link", async () => {
+    const view = render(<ConnectDriveDialog open onClose={() => undefined} />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Paste a folder link instead" }),
+    );
+    view.rerender(<ConnectDriveDialog open={false} onClose={() => undefined} />);
+    view.rerender(<ConnectDriveDialog open onClose={() => undefined} />);
+    expect(
+      screen.getByText("Choose a folder in Google Drive"),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Folder link")).toBeNull();
   });
 
   it("connects by link alone where the server has no picker", () => {

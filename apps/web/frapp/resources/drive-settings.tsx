@@ -37,7 +37,7 @@ function tell(line: string) {
  */
 export function DriveSettingsView() {
   const { isOffline } = useNetwork();
-  const drive = useDriveSettings({ tell });
+  const drive = useDriveSettings({ tell, withRootFolder: true });
   const [connecting, setConnecting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const line = (words: string) => (

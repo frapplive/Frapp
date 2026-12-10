@@ -1307,6 +1307,18 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(state.replace).not.toHaveBeenCalled();
   });
 
+  it("starts the top clean after a search in `type=minutes`'s Minutes", () => {
+    state.params = new URLSearchParams("type=minutes");
+    const view = render(<ResourcesPage />);
+    fireEvent.change(screen.getByPlaceholderText("Search in Minutes"), {
+      target: { value: "spring" },
+    });
+    state.params = new URLSearchParams();
+    view.rerender(<ResourcesPage />);
+    const field = screen.getByRole("searchbox") as HTMLInputElement;
+    expect(field.value).toBe("");
+  });
+
   it("leaves New minutes' mark alone: today's page holds that form", () => {
     state.params = new URLSearchParams("type=minutes&new=minutes");
     render(<ResourcesPage />);

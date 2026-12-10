@@ -20,7 +20,7 @@ import { useMyPermissions } from "./use-user";
  * Who sees what the folder brings in is the connected folder's own Who can
  * see and edit (3C9's screen, opened on the folder sync made for it: #5220,
  * #7505). Web's view and the phone's screen both draw this model; web's
- * Connect opens Google's own picker first (3C13, #7305).
+ * Connect opens Google's own picker first (3C13, #7505).
  */
 export const DRIVE_SETTINGS_WORDS = {
   title: DRIVE_STATUS_WORDS.label,
@@ -72,9 +72,15 @@ export function canManageDrive(
 
 export function useDriveSettings({
   enabled = true,
+  withRootFolder = false,
   tell,
 }: {
   enabled?: boolean;
+  /**
+   * Read the chapter's folders for `rootFolder` (Who sees its files): the
+   * Drive view's, not the Settings row's, which shows only the name.
+   */
+  withRootFolder?: boolean;
   tell: (line: string) => void;
 }) {
   const granted = useMyPermissions().data?.permissions;
@@ -83,7 +89,7 @@ export function useDriveSettings({
   const disconnect = useDisconnectGoogleDrive();
   const connection = status.data?.connection ?? null;
   const folders = useDocumentFolders({
-    enabled: enabled && manages && !!connection,
+    enabled: enabled && withRootFolder && manages && !!connection,
   });
   return {
     manages,

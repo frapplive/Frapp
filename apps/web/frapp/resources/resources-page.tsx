@@ -126,11 +126,14 @@ export function ResourcesPage() {
   const [selectingAt, setSelectingAt] = useState<string | null>(null);
 
   // What is typed is the place's own: stepping somewhere else starts clean.
+  // The place is the folder, or with none `?type=minutes`'s Minutes folder,
+  // so both name it.
+  const placeAddress = `${folderParam ?? ""}\u0000${typeParam ?? ""}`;
   const [typed, setTyped] = useState("");
   const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
-  const [typedAt, setTypedAt] = useState(folderParam);
-  if (typedAt !== folderParam) {
-    setTypedAt(folderParam);
+  const [typedAt, setTypedAt] = useState(placeAddress);
+  if (typedAt !== placeAddress) {
+    setTypedAt(placeAddress);
     setTyped("");
     setMinutesFilter("all");
   }

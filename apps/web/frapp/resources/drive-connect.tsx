@@ -13,9 +13,11 @@ import {
 import { codeOf } from "@repo/api-sdk";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  DRIVE_SHARE_BY_HAND,
   DRIVE_SHARE_CHECK_MS,
   DRIVE_SHARE_WAIT_MS,
   DrivePickerError,
+  isPassingDriveFailure,
   forgetDrivePickerSignIn,
   pickDriveFolder,
   preloadDrivePicker,
@@ -28,15 +30,6 @@ import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { toast } from "../ui/toast";
-
-/** The API's answer for a picked folder the officer must share themselves. */
-const SHARE_BY_HAND = "google_drive.share_by_hand";
-
-/** A failure a later check may not meet: the network, the server, a limit. */
-function passing(caught: unknown): boolean {
-  const status = (caught as { statusCode?: unknown } | null)?.statusCode;
-  return typeof status !== "number" || status >= 500 || status === 429;
-}
 
 function refusal(caught: unknown): string {
   return errorCopy(caught, undefined, { serverWritesForMembers: true });
@@ -70,7 +63,13 @@ export function ConnectDriveDialog({
   const status = useGoogleDriveStatus({ enabled: open });
   const picker = status.data?.picker ?? null;
   const email = status.data?.service_account_email ?? null;
+  // Each Connect starts on Google's picker, whatever the last one used.
   const [byLink, setByLink] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setByLink(false);
+  }
   const flow = usePickedConnect(picker, open && !byLink, onClose);
 
   // Google's window opens over the page, so the dialog steps aside while it
@@ -124,7 +123,9 @@ export function usePickedConnect(
   useEffect(() => {
     generation.current = round;
   }, [round]);
-  const checking = useRef(false);
+  // The round whose check is in flight: one at a time per pick, so a new
+  // pick never waits on (or is skipped for) the last one's check.
+  const checking = useRef<number | null>(null);
 
   // Preloaded while the dialog is up, so Google's sign-in window opens
   // straight from the press (browsers block a popup opened long after it).
@@ -145,9 +146,9 @@ export function usePickedConnect(
   }
 
   async function attempt(picked: PickedFolder, quiet: boolean) {
-    if (checking.current) return;
-    checking.current = true;
     const mine = generation.current;
+    if (checking.current === mine) return;
+    checking.current = mine;
     try {
       await connect.mutateAsync({
         folderId: picked.id,
@@ -161,14 +162,14 @@ export function usePickedConnect(
       onConnected();
     } catch (caught) {
       if (mine !== generation.current) return;
-      if (codeOf(caught) === SHARE_BY_HAND) {
+      if (codeOf(caught) === DRIVE_SHARE_BY_HAND) {
         // Keep the folder and the sign-in: once it's shared, the same
         // request connects it.
         setShareStep(true);
         if (!quiet) setWaitingSince(Date.now());
         return;
       }
-      if (quiet && passing(caught)) return;
+      if (quiet && isPassingDriveFailure(caught)) return;
       // A folder they can only view, a school account that blocks sharing
       // out, a folder another chapter has, or an expired sign-in: pick
       // again, with Google's account chooser.
@@ -178,7 +179,7 @@ export function usePickedConnect(
       setWaitingSince(null);
       setError(refusal(caught));
     } finally {
-      checking.current = false;
+      if (checking.current === mine) checking.current = null;
     }
   }
 
@@ -207,13 +208,14 @@ export function usePickedConnect(
   }
 
   // While the officer shares it in Drive: check every few seconds, and at
-  // once when they come back to this tab, for ten minutes.
+  // once when they come back to this tab, for ten minutes. Paused while
+  // Google's window is up, where a pick may replace the folder.
   const attemptRef = useRef(attempt);
   useEffect(() => {
     attemptRef.current = attempt;
   });
   useEffect(() => {
-    if (!folder || waitingSince === null) return;
+    if (!folder || waitingSince === null || picking) return;
     const check = () => {
       if (Date.now() - waitingSince > DRIVE_SHARE_WAIT_MS) {
         setWaitingSince(null);
@@ -227,7 +229,7 @@ export function usePickedConnect(
       window.clearInterval(timer);
       window.removeEventListener("focus", check);
     };
-  }, [folder, waitingSince]);
+  }, [folder, waitingSince, picking]);
 
   return {
     picking,

@@ -12,6 +12,7 @@ import {
   minutesRowTags,
   minutesStateWho,
   minutesWebHref,
+  MINUTES_ROOT_SERIES_KEY,
   MINUTES_TYPE_PARAM_VALUE,
   type MeetingType,
 } from "@repo/validation";
@@ -161,8 +162,6 @@ export function isMinutesPlace(
   return !!place?.folder?.minutes_series_key;
 }
 
-/** The chapter's Minutes folder's `minutes_series_key` (the API's `MINUTES_ROOT_FOLDER_KEY`). */
-export const MINUTES_ROOT_SERIES_KEY = "root";
 
 /**
  * The chapter's Minutes folder, which every series folder sits in, or null

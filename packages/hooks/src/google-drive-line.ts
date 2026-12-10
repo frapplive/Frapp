@@ -150,7 +150,6 @@ export const DRIVE_STATUS_WORDS = {
   shareLine:
     "Google lets Frapp share only an empty folder by itself. Share this one in Drive and it connects here on its own.",
   waiting: "Waiting for the share",
-  notShared: "Not shared yet",
   checkShare: "Check again",
   copyAddress: "Copy address",
   copyFailed: "Couldn't copy. Select the address and copy it instead.",

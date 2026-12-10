@@ -91,7 +91,7 @@ function DriveRow() {
 export function DriveScreen() {
   const open = useShellNav();
   const { isOffline } = useConnection();
-  const drive = useDriveSettings({ tell });
+  const drive = useDriveSettings({ tell, withRootFolder: true });
   const [connecting, setConnecting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const connection = drive.connection;

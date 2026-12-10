@@ -52,10 +52,12 @@ import type {
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import {
+  DRIVE_SHARE_BY_HAND,
   DRIVE_SHARE_CHECK_MS,
   DRIVE_SHARE_WAIT_MS,
   DrivePickerError,
   forgetDrivePickerSignIn,
+  isPassingDriveFailure,
   pickDriveFolder,
   preloadDrivePicker,
   type DrivePickerConfig,
@@ -437,16 +439,13 @@ const NEW_PICK_FORM: PickForm = {
 };
 
 /** The API's answer for a picked folder the officer must share themselves. */
-const SHARE_BY_HAND = "google_drive.share_by_hand";
+const SHARE_BY_HAND = DRIVE_SHARE_BY_HAND;
 /** How often the dialog asks again while it waits for that share, and how long. */
 const SHARE_CHECK_MS = DRIVE_SHARE_CHECK_MS;
 const SHARE_WAIT_MS = DRIVE_SHARE_WAIT_MS;
 
 /** A failure a later check may not meet: the network, the server, a limit. */
-function passing(caught: unknown): boolean {
-  const status = (caught as { statusCode?: unknown } | null)?.statusCode;
-  return typeof status !== "number" || status >= 500 || status === 429;
-}
+const passing = isPassingDriveFailure;
 
 /**
  * Connect by picking (#5583): the officer signs in with Google and picks the
