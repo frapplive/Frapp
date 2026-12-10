@@ -8,6 +8,7 @@ import { CardView, useCardAnswer } from "../kit/card.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
+import { resetWords } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
 import { Track, WorkIcon } from "../kit/track.js";
@@ -92,6 +93,9 @@ interface RowProps {
 }
 
 /** "step 3 of 6 · Write the tests". */
+/** Past this many steps a plan's bar is one filled line: a segment each would be too thin to see. */
+const STEP_SEGMENTS_MOST = 12;
+
 const stepWords = (step: NonNullable<WorkRun["step"]>) => `step ${step.at} of ${step.of}${step.name ? ` · ${step.name}` : ""}`;
 
 /**
@@ -114,11 +118,18 @@ function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, o
           <b>{run.word}</b>
           {run.step ? (
             <>
-              <span className="wsb" role="img" aria-label={stepWords(run.step)}>
-                {Array.from({ length: run.step.of }, (_, index) => (
-                  <i key={index} className={index + 1 < (run.step?.at ?? 0) ? "d" : index + 1 === run.step?.at ? (run.mark === "paused" ? "d" : "n") : ""} />
-                ))}
-              </span>
+              {run.step.of <= STEP_SEGMENTS_MOST ? (
+                <span className="wsb" role="img" aria-label={stepWords(run.step)}>
+                  {Array.from({ length: run.step.of }, (_, index) => (
+                    <i key={index} className={index + 1 < (run.step?.at ?? 0) ? "d" : index + 1 === run.step?.at ? (run.mark === "paused" ? "d" : "n") : ""} />
+                  ))}
+                </span>
+              ) : (
+                <svg className="wsb wsl" viewBox="0 0 100 5" preserveAspectRatio="none" role="img" aria-label={stepWords(run.step)}>
+                  <rect className="wsl0" x="0" y="0" width="100" height="5" rx="2.5" />
+                  <rect className="wsl1" x="0" y="0" width={Math.round((run.step.at / run.step.of) * 100)} height="5" rx="2.5" />
+                </svg>
+              )}
               <span className="mt el">{stepWords(run.step)}</span>
             </>
           ) : null}
@@ -153,7 +164,7 @@ function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, o
           {row.chip ? <PressChip chip={row.chip} /> : null}
           <RowButton row={row} open={open} busy={busy} onReview={onReview} onBuild={onBuild} onFix={onFix} />
         </span>
-        {run.continues ? <span className="wco">{run.continues}</span> : null}
+        {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, Date.now())}</span> : null}
         {run.where ? <span className="mt">{run.where}</span> : null}
       </span>
       <Menu label={`More for ${subject(row)}`} items={menu} />

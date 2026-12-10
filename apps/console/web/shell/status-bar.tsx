@@ -11,8 +11,11 @@ import { AGENTS_PATH, AGENTS_READ, SHELL_READ, UPTIME_READ, type AgentsData, typ
 type Account = AgentsData["accounts"][number];
 type Site = UptimeData["rows"][number];
 
-/** How often the bar reads the accounts and sites again while a page is open: the meter itself is read every minute. */
-const EVERY_MS = 60_000;
+/**
+ * How often the bar reads the accounts and sites again while a page is open. The live stream already refetches them on
+ * every change it announces (web/live.ts); this only catches a new meter reading or probe that nothing announced.
+ */
+const EVERY_MS = 5 * 60_000;
 
 /** "Frapp Devs Admin" → "Admin", "Burner Account" → "Burner": the bar has room for one word; the hover has the whole name. */
 export function shortName(label: string): string {
@@ -110,11 +113,14 @@ function Panel({ id, accounts, sites, now }: { id: string; accounts: readonly Ac
 export function StatusBar() {
   const { data: agents } = useQuery({ ...queryOf<AgentsData>(AGENTS_READ), refetchInterval: EVERY_MS });
   const { data: uptime } = useQuery({ ...queryOf<UptimeData>(UPTIME_READ), refetchInterval: EVERY_MS });
-  const { data: shell } = useQuery({ ...queryOf<ShellData>(SHELL_READ), refetchInterval: EVERY_MS });
+  // The sidebar's read, polled there already.
+  const { data: shell } = useQuery(queryOf<ShellData>(SHELL_READ));
   const now = useMinute();
   // Open on one page only: going to another page (Health › Agents from the panel too) closes it.
   const { pathname } = useLocation();
   const [openOn, setOpenOn] = useState<string | null>(null);
+  // Forgotten once the page changes, so Back to the page it was opened on does not open it again.
+  if (openOn !== null && openOn !== pathname) setOpenOn(null);
   const open = openOn === pathname;
   const setOpen = (to: boolean) => setOpenOn(to ? pathname : null);
   const panelId = useId();

@@ -119,18 +119,19 @@ export interface WorkChip {
 export interface WorkRun {
   /**
    * The mark: a turning ring while it builds or fixes, a slower green one while its pull request's checks run, a pause mark
-   * at its account's limit, a soft pulse while it plans, a still ring before its session reaches the console, and a still
-   * dot for a pull request no agent is on.
+   * at its account's limit, a soft pulse while it plans, a still ring before its session reaches the console, a red ring
+   * for a stuck start (its words say which: no activity, not picked up, did not check in), and a still dot for a pull
+   * request no agent is on.
    */
-  mark: "build" | "checks" | "paused" | "plan" | "starting" | "still";
+  mark: "build" | "checks" | "paused" | "plan" | "starting" | "stuck" | "still";
   /** "Building", "Checks running", "Paused at Burner Account's limit", "Planning", "Starting". */
   word: string;
   /** Which part of its plan it said it is on; null until it says. */
   step: { at: number; of: number; name: string | null } | null;
   /** "Burner Account · 70 min"; null for a pull request no agent is on. */
   where: string | null;
-  /** "Continues at 11:20 PM" while its account's limit pauses it; null otherwise. */
-  continues: string | null;
+  /** When it carries on (its account's reset, ISO 8601) while its account's limit pauses it; null otherwise. Said in the reader's own time, as the bar's meters are. */
+  continuesAt: string | null;
   /** Its pull request's checks, once GitHub has some; null before. */
   checks: { passed: number; total: number; running: number; failed: number } | null;
 }

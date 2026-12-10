@@ -327,7 +327,7 @@ describe("a running row (#7467; the top bar and running rows page, picked as dra
 
   it("says Building with its plan step, where it runs and for how long", () => {
     const data = workData(input({ running: [start(1, 4, { session: { id: "s1", lastSeenAt: ago(1), state: "working", tiedBy: "get_start", step: { at: 3, of: 6, name: "Write the tests" } } })] }));
-    expect(runOn(data, "issue-4")).toEqual({ mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 30 min", continues: null, checks: null });
+    expect(runOn(data, "issue-4")).toEqual({ mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 30 min", continuesAt: null, checks: null });
   });
 
   it("watches its pull request's checks once it waits for review, with their count", () => {
@@ -341,17 +341,35 @@ describe("a running row (#7467; the top bar and running rows page, picked as dra
     expect(find(data, "issue-4")?.pull?.githubHref).toBe("https://github.com/frapplive/Frapp/pull/40");
   });
 
-  it("says when a start its account's limit paused carries on, in the owner's time zone", () => {
-    // 21:20Z is 4:20 PM in New York.
+  it("says when a start its account's limit paused carries on, as a time the reader's page says in its own zone", () => {
     const data = workData(input({ running: [start(1, 4, { limitUntil: new Date("2026-12-09T21:20:00Z") })] }));
-    expect(runOn(data, "issue-4")).toMatchObject({ mark: "paused", word: "Paused at Account A's limit", continues: "Continues at 4:20 PM" });
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "paused", word: "Paused at Account A's limit", continuesAt: "2026-12-09T21:20:00.000Z" });
+  });
+
+  it("keeps watching its pull request when its account reaches its limit after the pull request is up", () => {
+    const watching = { id: "s1", lastSeenAt: ago(1), state: "waiting_for_review" as const, tiedBy: "get_start" as const, step: null };
+    const data = workData(input({ running: [start(1, 4, { limitUntil: new Date(NOW.getTime() + 3_600_000), session: watching })] }));
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "checks", word: "Watching its pull request", continuesAt: null });
+  });
+
+  it("says a stuck start's own words and why, never Building or Starting", () => {
+    const data = workData(
+      input({
+        running: [
+          start(1, 4, {}, { words: "No activity for 3 h", symbol: "bad", reason: "Its session went quiet", actions: ["release"] }),
+          start(2, 5, { session: null }, { words: "Not picked up", symbol: "bad", reason: "Account A is out of usage", actions: ["release"] }),
+        ],
+      }),
+    );
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "stuck", word: "No activity for 3 h", where: "Its session went quiet · Account A · 30 min" });
+    expect(runOn(data, "issue-5")).toMatchObject({ mark: "stuck", word: "Not picked up" });
   });
 
   it("says Starting before its session calls, Planning for a plan, and draws a pull request no agent is on", () => {
     const data = workData(input({ running: [start(1, 4, { session: null }), start(2, 5, { kind: "plan" })], pulls: [pull(41, [], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })] }));
     expect(runOn(data, "issue-4")).toMatchObject({ mark: "starting", word: "Starting", step: null });
     expect(runOn(data, "issue-5")).toMatchObject({ mark: "plan", word: "Planning" });
-    expect(runOn(data, "pull-41")).toEqual({ mark: "checks", word: "Checks running", step: null, where: null, continues: null, checks: { passed: 5, total: 9, running: 4, failed: 0 } });
+    expect(runOn(data, "pull-41")).toEqual({ mark: "checks", word: "Checks running", step: null, where: null, continuesAt: null, checks: { passed: 5, total: 9, running: 4, failed: 0 } });
   });
 
   it("is drawn on Running only", () => {

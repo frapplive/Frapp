@@ -178,7 +178,7 @@ describe("the Work read of the line", () => {
         menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
         parent: null,
         chips: [],
-        run: { mark: "starting", word: "Starting", step: null, where: "Account A · just now", continues: null, checks: null },
+        run: { mark: "starting", word: "Starting", step: null, where: "Account A · just now", continuesAt: null, checks: null },
       },
     ]);
     expect(lineOf(data)).toEqual([

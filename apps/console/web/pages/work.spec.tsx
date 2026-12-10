@@ -1,6 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
+import { resetWords } from "../kit/meter.js";
+
 import type { InboxCard, ShellData, WorkData, WorkRow, WorkStop } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 import { reordered } from "./work.js";
@@ -87,7 +89,7 @@ const DATA: WorkData = {
           row: 14,
           menu: { move: false, startNow: false, confirm: null, remove: false, release: true },
           pull: { number: 44, href: "/pulls/44", githubHref: "https://github.com/frapplive/Frapp/pull/44" },
-          run: { mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 1 h 10 min", continues: null, checks: { passed: 26, total: 27, running: 1, failed: 0 } },
+          run: { mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 1 h 10 min", continuesAt: null, checks: { passed: 26, total: 27, running: 1, failed: 0 } },
         }),
       ],
     },
@@ -231,11 +233,12 @@ describe("the Work page (#7420)", () => {
   });
 
   it("says when a paused start carries on, in place of its moving mark", async () => {
-    const paused = { ...DATA, sections: DATA.sections.map((section) => (section.key === "running" ? { ...section, rows: section.rows.map((one) => ({ ...one, run: { mark: "paused" as const, word: "Paused at Account A's limit", step: null, where: "Account A · 2 h", continues: "Continues at 11:20 PM", checks: null } })) } : section)) };
+    const paused = { ...DATA, sections: DATA.sections.map((section) => (section.key === "running" ? { ...section, rows: section.rows.map((one) => ({ ...one, run: { mark: "paused" as const, word: "Paused at Account A's limit", step: null, where: "Account A · 2 h", continuesAt: "2026-12-10T04:20:00Z", checks: null } })) } : section)) };
     await opened("/work", undefined, paused);
     const running = rowEl("issue-4");
     expect(within(running).getByRole("img", { name: "Paused at Account A's limit" }).className).toBe("rmk paused");
-    expect(within(running).getByText("Continues at 11:20 PM")).toBeTruthy();
+    // In the reader's own time, as the bar's meters say their resets.
+    expect(within(running).getByText(`Continues at ${resetWords("2026-12-10T04:20:00Z", Date.now())}`)).toBeTruthy();
   });
 });
 

@@ -12,7 +12,6 @@ import { FIX_LABEL, PULL_NOW_WORD, checksWords, conflictsOf, pullNow, queueRowLi
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
 import { kindTitle, rowAsker, type QueueRow, type RunningStart } from "../queue.js";
-import { soonWords } from "../pacing.js";
 import { hrefOf, type PullFacts, type PullRow } from "../work.js";
 import {
   TRACK_STOPS,
@@ -284,19 +283,23 @@ export function runOf(one: Piece, now: Date): WorkRun | null {
   const checking = checks !== null && checks.running > 0;
   if (!start) {
     if (!one.pull || one.merged) return null;
-    return { mark: checking ? "checks" : "still", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Open", step: null, where: null, continues: null, checks };
+    return { mark: checking ? "checks" : "still", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Open", step: null, where: null, continuesAt: null, checks };
   }
   const where = `${start.account} · ${ranWords(start.startedAt, now)}`;
   const step = start.session?.step ?? null;
-  const paused = start.limitUntil !== null && start.limitUntil.getTime() > now.getTime();
-  if (paused && start.limitUntil) return { mark: "paused", word: `Paused at ${start.account}'s limit`, step, where, continues: `Continues at ${soonWords(start.limitUntil, now)}`, checks };
-  if (!start.session) return { mark: "starting", word: "Starting", step: null, where, continues: null, checks };
+  // A stuck start (no activity, not picked up, did not check in) says so in its own words, the ones Release is offered for.
+  const said = one.starts[0]?.said;
+  if (said?.actions.includes("release")) return { mark: "stuck", word: said.words, step, where: said.reason ? `${said.reason} · ${where}` : where, continuesAt: null, checks };
   const builds = start.kind === "build" || start.kind === "resume" || start.kind === "chore";
-  if (!builds) return { mark: "plan", word: DOING[start.kind] ?? "Planning", step, where, continues: null, checks };
-  // A build whose pull request is up waits for review while it watches the checks: that is what it is doing now.
-  if (start.session.state === "waiting_for_review")
-    return { mark: "checks", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Watching its pull request", step, where, continues: null, checks };
-  return { mark: "build", word: start.kind === "build" ? "Building" : (DOING[start.kind] ?? "Building"), step, where, continues: null, checks };
+  // A build whose pull request is up waits for review while it watches the checks: that is what it is doing now, even
+  // once its account reaches its limit (queueTileOf reads them in this order too).
+  if (start.session && builds && start.session.state === "waiting_for_review")
+    return { mark: "checks", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Watching its pull request", step, where, continuesAt: null, checks };
+  const paused = start.limitUntil !== null && start.limitUntil.getTime() > now.getTime();
+  if (paused && start.limitUntil) return { mark: "paused", word: `Paused at ${start.account}'s limit`, step, where, continuesAt: start.limitUntil.toISOString(), checks };
+  if (!start.session) return { mark: "starting", word: "Starting", step: null, where, continuesAt: null, checks };
+  if (!builds) return { mark: "plan", word: DOING[start.kind] ?? "Planning", step, where, continuesAt: null, checks };
+  return { mark: "build", word: start.kind === "build" ? "Building" : (DOING[start.kind] ?? "Building"), step, where, continuesAt: null, checks };
 }
 
 /** Rows in their order, each child under the row it hangs from, depth first. */
