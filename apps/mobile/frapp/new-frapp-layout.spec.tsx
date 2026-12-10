@@ -33,6 +33,9 @@ vi.mock("@/frapp/gate/app-gate", () => ({ AppGate: "AppGate" }));
 vi.mock("@/frapp/shell/whats-new-host", () => ({
   WhatsNewHost: "WhatsNewHost",
 }));
+vi.mock("@/frapp/shell/new-frapp-notice", () => ({
+  NewFrappNotice: "NewFrappNotice",
+}));
 
 import { Stack } from "expo-router";
 import { channelScreenOptions } from "@/frapp/shell/stack";

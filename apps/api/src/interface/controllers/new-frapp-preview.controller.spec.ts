@@ -31,11 +31,27 @@ function memoryRepository(
           switched_on: false,
           added_at: '2026-12-10T05:00:00.000Z',
           switched_at: null,
+          notice_seen_at: null,
         };
         rows.push(row);
       }
       row.switched_on = switchedOn;
       row.switched_at = '2026-12-10T12:00:00.000Z';
+      return Promise.resolve({ ...row });
+    },
+    markNoticeSeen: (userId) => {
+      let row = rows.find((r) => r.user_id === userId);
+      if (!row) {
+        row = {
+          user_id: userId,
+          switched_on: false,
+          added_at: '2026-12-10T05:00:00.000Z',
+          switched_at: null,
+          notice_seen_at: null,
+        };
+        rows.push(row);
+      }
+      row.notice_seen_at = '2026-12-10T13:00:00.000Z';
       return Promise.resolve({ ...row });
     },
   };
@@ -52,6 +68,7 @@ describe('NewFrappPreviewController (#6443)', () => {
         switched_on: false,
         added_at: '2026-12-01T10:00:00.000Z',
         switched_at: null,
+        notice_seen_at: null,
       },
     ]);
     controller = new NewFrappPreviewController(
@@ -70,6 +87,7 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.get(TESTER)).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
@@ -77,14 +95,17 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       await expect(controller.get(TESTER)).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       await expect(controller.set(TESTER, { on: false })).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
@@ -94,6 +115,7 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       expect(repo.rows[0].switched_at).toBe('2026-12-01T11:00:00.000Z');
     });
@@ -104,6 +126,7 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.get(MEMBER)).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
@@ -111,15 +134,18 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.set(MEMBER, { on: true })).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       expect(repo.rows.map((row) => row.user_id)).toEqual([TESTER, MEMBER]);
       await expect(controller.get(MEMBER)).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       await expect(controller.set(MEMBER, { on: false })).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
@@ -128,9 +154,55 @@ describe('NewFrappPreviewController (#6443)', () => {
       await expect(controller.set(MEMBER, { on: false })).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
       expect(setSwitchedOn).not.toHaveBeenCalled();
       expect(repo.rows.map((row) => row.user_id)).toEqual([TESTER]);
+    });
+  });
+
+  describe('the first-time notice (#6484)', () => {
+    it('is unseen until marked, then seen, and marking never changes the switch', async () => {
+      await controller.set(TESTER, { on: true });
+      await expect(
+        controller.set(TESTER, { notice_seen: true }),
+      ).resolves.toEqual({ allowed: true, on: true, notice_seen: true });
+      await expect(controller.get(TESTER)).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: true,
+      });
+      expect(repo.rows[0].switched_on).toBe(true);
+    });
+
+    it('stays seen after the switch goes off and on again', async () => {
+      await controller.set(TESTER, { on: true, notice_seen: true });
+      await controller.set(TESTER, { on: false });
+      await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: true,
+      });
+    });
+
+    it('a second mark keeps the first one’s time', async () => {
+      await controller.set(TESTER, { notice_seen: true });
+      repo.rows[0].notice_seen_at = '2026-12-10T08:00:00.000Z';
+      const markNoticeSeen = jest.spyOn(repo, 'markNoticeSeen');
+      await controller.set(TESTER, { notice_seen: true });
+      expect(markNoticeSeen).not.toHaveBeenCalled();
+      expect(repo.rows[0].notice_seen_at).toBe('2026-12-10T08:00:00.000Z');
+    });
+
+    it('an account with no row reads it unseen; marking adds its row, switched off', async () => {
+      await expect(controller.get(MEMBER)).resolves.toEqual({
+        allowed: true,
+        on: false,
+        notice_seen: false,
+      });
+      await expect(
+        controller.set(MEMBER, { notice_seen: true }),
+      ).resolves.toEqual({ allowed: true, on: false, notice_seen: true });
     });
   });
 });

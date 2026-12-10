@@ -257,6 +257,27 @@ export const PREVIEW_WORDS = {
 } as const;
 
 /**
+ * The switch's row, in web's account menu and on the phone's You (#6484):
+ * the same words on both apps.
+ */
+export const NEW_FRAPP_ROW_WORDS = {
+  label: "New Frapp",
+  beta: "Beta",
+} as const;
+
+/**
+ * The notice the new Frapp shows once per account, on arrival after the
+ * switch is first turned on (#6484): that it is still being built, and the
+ * way back by its own name (`PREVIEW_WORDS.leave`). A fact and the way back,
+ * nothing narrated.
+ */
+export const NEW_FRAPP_NOTICE_WORDS = {
+  title: "The new Frapp is still being built",
+  body: `Some pages aren't ready yet. To go back, choose ${PREVIEW_WORDS.leave} in your menu.`,
+  done: "Got it",
+} as const;
+
+/**
  * Corners and spacing, a member's own setting (#6720), the same words on
  * web, the desktop app and the phone.
  */

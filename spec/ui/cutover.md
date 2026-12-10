@@ -117,9 +117,20 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
 
 - **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
   RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
-  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`). An account with no row reads as off;
-  its first press adds the row, and turning off an account that never turned it on writes nothing.
-  A deleted account's row goes with it.
+  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen }`). An account with no row
+  reads as off; its first press adds the row, and turning off an account that never turned it on
+  writes nothing. A deleted account's row goes with it.
+- **The row** reads **New Frapp** with a neutral **Beta** tag after it, the same words on both apps
+  (`NEW_FRAPP_ROW_WORDS` in `@repo/validation`; [#6484](https://github.com/frapplive/Frapp/issues/6484)).
+- **The notice:** the first time an account arrives in the new Frapp with the switch on, the new
+  shell shows a short dialog, once per account, not once per device: "The new Frapp is still being
+  built" / "Some pages aren't ready yet. To go back, choose Back to the current Frapp in your menu." /
+  **Got it** (`NEW_FRAPP_NOTICE_WORDS`). Got it, Escape or a click on the dim (web), and a tap
+  outside, Android's back or a screen reader's escape (phone) all close it. Closing it records
+  `notice_seen_at` on the account's row (`PUT` with `notice_seen: true`, which never changes the
+  switch), so seeing it on one app means the other never shows it. A record that fails still closes
+  it, and it shows once more on the next session's read. It is drawn by the new shell, not by the
+  row, so every way in shows it. What's new waits while it is up, so the two never stack.
 - **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
 - **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
@@ -147,8 +158,8 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
 ### Seeing who has it on
 
 On staging, in the Supabase SQL editor:
-`select u.email, p.switched_on, p.switched_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every account that has pressed the switch, and where it is now. Nothing needs adding: an account
+`select u.email, p.switched_on, p.switched_at, p.notice_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every account that has pressed the switch, where it is now, and when it closed the notice. Nothing needs adding: an account
 presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
 local stack works the same way, so a seeded demo account turns it on with the same press.
 

@@ -9,6 +9,7 @@ vi.mock("./use-frapp-client", () => ({ useFrappClient: () => api }));
 import {
   newFrappFailureCopy,
   newFrappPreviewQueryKey,
+  useNewFrappNotice,
   useNewFrappPreview,
   useSetNewFrappPreview,
 } from "./new-frapp-preview";
@@ -34,7 +35,10 @@ describe("useSetNewFrappPreview", () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     api.GET.mockReset();
     api.PUT.mockReset();
@@ -167,5 +171,73 @@ describe("newFrappFailureCopy", () => {
         CONNECTION,
       );
     }
+  });
+});
+
+/**
+ * The new Frapp's first-time notice (#6484): due while the switch is on and
+ * the account hasn't closed it; closing hides it at once and records it.
+ */
+describe("useNewFrappNotice", () => {
+  let queryClient: QueryClient;
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    api.GET.mockReset();
+    api.PUT.mockReset();
+  });
+
+  it.each([
+    ["on and not yet seen", { ...ON, notice_seen: false }, true],
+    ["on and seen", { ...ON, notice_seen: true }, false],
+    ["off", { ...OFF, notice_seen: false }, false],
+    ["answered by an API from before the mark", ON, false],
+  ])(
+    "is due only while the switch is on and unseen: %s",
+    async (_, data, due) => {
+      api.GET.mockResolvedValue({ data });
+      const { result } = renderHook(
+        () => ({ read: useNewFrappPreview(), notice: useNewFrappNotice() }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+      expect(result.current.notice.due).toBe(due);
+    },
+  );
+
+  it("closing hides it at once and records it on the account", async () => {
+    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
+    api.PUT.mockResolvedValue({ data: { ...ON, notice_seen: true } });
+    const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
+    await waitFor(() => expect(result.current.due).toBe(true));
+
+    act(() => result.current.close());
+
+    await waitFor(() => expect(result.current.due).toBe(false));
+    await waitFor(() =>
+      expect(api.PUT).toHaveBeenCalledWith("/v1/users/me/new-frapp", {
+        body: { notice_seen: true },
+      }),
+    );
+  });
+
+  it("a failed record still closes it, and doesn't read the switch again", async () => {
+    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
+    api.PUT.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
+    await waitFor(() => expect(result.current.due).toBe(true));
+
+    act(() => result.current.close());
+
+    await waitFor(() => expect(api.PUT).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.due).toBe(false));
+    expect(api.GET).toHaveBeenCalledTimes(1);
   });
 });

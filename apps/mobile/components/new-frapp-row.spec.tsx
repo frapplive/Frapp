@@ -214,7 +214,18 @@ describe("NewFrappRow (#6443)", () => {
   };
   const handlers = () => preview.mutate.mock.calls.at(-1)![1] as WriteHandlers;
 
-  it("draws nothing for an account that isn't on the allowlist", () => {
+  it("is tagged Beta, in the words web's row uses (#6484)", () => {
+    preview.read = { isPending: false, data: { allowed: true, on: false } };
+    act(() => {
+      tree = create(<NewFrappRow />);
+    });
+    const row = tree!.root.findByType("ListRow" as never);
+    expect(row.props.label).toBe("New Frapp");
+    expect(row.props.trailing.props.label).toBe("Beta");
+    expect(row.props.accessibilityHint).toMatch(/^Beta\. /);
+  });
+
+  it("draws nothing when the API answers allowed: false", () => {
     preview.read = { isPending: false, data: { allowed: false, on: false } };
     act(() => {
       tree = create(<NewFrappRow />);

@@ -5,7 +5,7 @@ import { SupabaseQueryError } from '../supabase-query-error';
 import type { NewFrappPreview } from '#domain/entities/new-frapp-preview.entity';
 import type { INewFrappPreviewRepository } from '#domain/repositories/new-frapp-preview.repository.interface';
 
-const SELECT = 'user_id, switched_on, added_at, switched_at';
+const SELECT = 'user_id, switched_on, added_at, switched_at, notice_seen_at';
 
 /**
  * `new_frapp_preview` through the service role (#6443,
@@ -44,6 +44,23 @@ export class SupabaseNewFrappPreviewRepository implements INewFrappPreviewReposi
           switched_on: switchedOn,
           switched_at: new Date().toISOString(),
         },
+        { onConflict: 'user_id' },
+      )
+      .select(SELECT)
+      .single();
+    if (error) throw new SupabaseQueryError(error);
+    return data;
+  }
+
+  async markNoticeSeen(userId: string): Promise<NewFrappPreview> {
+    // Only the two columns go in the upsert, so an existing row keeps its
+    // switch; a row added here (the notice closed before the switch's write
+    // landed) starts off, as every new row does. The service writes only
+    // while it is unset, so the first close's time stays.
+    const { data, error } = await this.supabase
+      .from('new_frapp_preview')
+      .upsert(
+        { user_id: userId, notice_seen_at: new Date().toISOString() },
         { onConflict: 'user_id' },
       )
       .select(SELECT)
