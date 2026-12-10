@@ -284,6 +284,15 @@ function points(amount: number): string {
   return size === 1 ? "1 point" : `${size} points`;
 }
 
+/**
+ * The count beside an event card's Invited faces (R11Card): "6 people, all
+ * required", or "6 people" when some may skip it.
+ */
+export function actInvitedCountLine(count: number, allRequired: boolean): string {
+  const people = count === 1 ? "1 person" : `${count} people`;
+  return allRequired ? `${people}, all required` : people;
+}
+
 /** "Give 5 points to 42 members" / "Take 10 points away from 1 member". */
 export function actPointsHeadline(amount: number, count: number): string {
   return amount < 0

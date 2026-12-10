@@ -60,6 +60,17 @@ vi.mock("@/lib/ai/availability", () => ({
     return hooks.actions;
   },
 }));
+// The card's own hook reads these at their modules (`use-ask-proposal-card`).
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
+  useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useDismissAiSuggestion: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({ mutateAsync: vi.fn() }),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useAsk: () => ({

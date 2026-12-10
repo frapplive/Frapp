@@ -2,11 +2,7 @@
 
 import { forwardRef, useState } from "react";
 import { CalendarDays } from "lucide-react";
-import {
-  dueTimePassed,
-  formatDateEntry,
-  splitDueEntry,
-} from "@repo/formatting";
+import { formatDateEntry } from "@repo/formatting";
 import { DateField } from "@/components/ui/date-field";
 import { FOCUS_RING } from "@/components/ui/focus";
 import {
@@ -211,19 +207,5 @@ export function DueChip({
   );
 }
 
-/**
- * True when a due entry's time has already gone by today, so the task would
- * be overdue the moment it's saved. `kept` is an edit's stored entry: a task
- * keeps its own time even once that has passed (#4296).
- */
-export function dueEntryPassed(
-  entry: string,
-  now: Date = new Date(),
-  kept?: string,
-): boolean {
-  return dueTimePassed(
-    splitDueEntry(entry),
-    now,
-    kept === undefined ? undefined : splitDueEntry(kept),
-  );
-}
+/** Moved to `@repo/formatting` so the new tree reads it too (#7367). */
+export { dueEntryPassed } from "@repo/formatting";

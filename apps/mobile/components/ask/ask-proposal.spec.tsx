@@ -58,6 +58,24 @@ vi.mock("@/lib/chapter-branding", () => ({
     accentOnPrimary: "#FFFFFF",
   }),
 }));
+// The card's own hook reads these at their modules (`use-ask-proposal-card`),
+// past the barrel's mock below.
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
+  useAcceptAiSuggestion: () => ({
+    mutateAsync: hooks.accept,
+    isPending: false,
+  }),
+  useDismissAiSuggestion: () => ({
+    mutateAsync: hooks.dismiss,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({ mutateAsync: hooks.audience, isPending: false }),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useActEventAudience: () => ({ mutateAsync: hooks.audience }),

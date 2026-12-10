@@ -28,6 +28,12 @@ vi.mock("@/components/councils/council-home", () => ({
   CouncilHome: () => <section aria-label="Home" data-council-home="" />,
 }));
 
+// The card's own hook reads it at its module (`use-ask-proposal-card`).
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   AskConversationProvider: ({ children }: { children: React.ReactNode }) =>
