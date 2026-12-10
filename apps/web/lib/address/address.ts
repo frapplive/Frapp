@@ -221,15 +221,27 @@ export function closeToAddress(href: string): void {
  * A push is a fresh entry, as the router's is: it is not marked as opened
  * over the one under it, since nothing closes back to the last
  * conversation. A replace keeps the entry's mark.
+ *
+ * `sameWindow` widens "the page already open" to every address one mounted
+ * window draws from the address, so a move from one to another may change
+ * the pathname too (Settings' pages, #7605). Next keeps the page it has
+ * mounted and its server props, so such a window reads where it is from
+ * `usePathname` and `useSearchParams`, which follow the move. Back, Forward
+ * and a reload stay right: the first two restore the tree Next stored with
+ * the entry, and a reload asks the server for the address shown.
  */
 export function goWithinPage(
   href: string,
   mode: "push" | "replace" = "push",
+  sameWindow?: (pathname: string) => boolean,
 ): boolean {
   const target = new URL(href, window.location.href);
+  if (target.origin !== window.location.origin) return false;
   if (
-    target.origin !== window.location.origin ||
-    target.pathname !== window.location.pathname
+    target.pathname !== window.location.pathname &&
+    !(
+      sameWindow?.(target.pathname) && sameWindow(window.location.pathname)
+    )
   ) {
     return false;
   }

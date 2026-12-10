@@ -444,3 +444,49 @@ export function settingsMatchCount(
 ): number {
   return groups.reduce((sum, group) => sum + group.matches.length, 0);
 }
+
+/** Where the Settings window is, as its address names it. */
+export type SettingsAddress = {
+  area: SettingsArea;
+  /** The page's address in its group; without one, the group's first page. */
+  slug?: string;
+  view?: SettingsPageView;
+  item?: string;
+};
+
+/**
+ * Where an address puts the Settings window, or `undefined` for an address
+ * outside it (#7605). The window moves between its pages with the History
+ * API, so the server page's props stay at the page it first opened on, and
+ * the window reads where it is from here: `/settings[/<slug>]` under User,
+ * `/settings/chapter[/<slug>]` under Chapter, with `?view=` (and `?item=`
+ * on a Chapter page), as the five server routes read them.
+ * The browser shows the real address, not the `/x` one the preview rewrite
+ * serves (proved on a build, #7605), but both read the same.
+ */
+export function settingsAddress(
+  pathname: string,
+  search: string | URLSearchParams = "",
+): SettingsAddress | undefined {
+  const path = pathname.startsWith("/x/") ? pathname.slice(2) : pathname;
+  const parts = path.split("/").filter(Boolean);
+  if (parts[0] !== "settings" || parts.length > 3) return undefined;
+  const chapter = parts[1] === "chapter";
+  if (!chapter && parts.length > 2) return undefined;
+  const area: SettingsArea = chapter ? "chapter" : "personal";
+  const slug = chapter ? parts[2] : parts[1];
+  const query =
+    typeof search === "string" ? new URLSearchParams(search) : search;
+  return {
+    area,
+    ...(slug ? { slug: decodeURIComponent(slug) } : {}),
+    view: settingsPageView(query.get("view")),
+    // Only a Chapter page opens a tier, role or group, as its route reads.
+    item: chapter ? settingsPageItem(query.get("item")) : undefined,
+  };
+}
+
+/** Whether an address is one of the Settings window's (`settingsAddress`). */
+export function isSettingsPath(pathname: string): boolean {
+  return settingsAddress(pathname) !== undefined;
+}

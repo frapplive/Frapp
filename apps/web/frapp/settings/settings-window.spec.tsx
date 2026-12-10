@@ -7,10 +7,15 @@ const state = vi.hoisted(() => ({
   council: false,
   aiKnown: true,
   push: vi.fn(),
+  prefetch: vi.fn(),
 }));
 
+// The window reads where it is from the address (#7605): here, jsdom's own,
+// which `goWithinPage` moves as the browser would.
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
+  useRouter: () => ({ push: state.push, prefetch: state.prefetch }),
+  usePathname: () => window.location.pathname,
+  useSearchParams: () => new URLSearchParams(window.location.search),
 }));
 vi.mock("@repo/hooks", async () => {
   const actual =
@@ -114,6 +119,8 @@ describe("the Settings window", () => {
     state.council = false;
     state.aiKnown = true;
     state.push.mockReset();
+    state.prefetch.mockReset();
+    window.history.replaceState(null, "", "/");
   });
 
   it("gives a member the six pages under User, opened at the first (R12Member)", () => {
@@ -329,6 +336,58 @@ describe("the Settings window", () => {
     expect(
       screen.getByText("No settings match. Try another word."),
     ).toBeInTheDocument();
+  });
+
+  // #7605: a switch inside the window never asks the web server for a page.
+  describe("at a Settings address", () => {
+    it("opens another page in place, the router never asked", async () => {
+      state.permissions = ["*"];
+      window.history.replaceState(null, "", "/settings/chat");
+      const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
+      await userEvent.click(
+        list().getByRole("button", { name: "Logs" }),
+      );
+      expect(state.push).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe("/settings/chapter/logs");
+      // Next re-renders on the move; the server's props stay where they were.
+      rerender(<SettingsWindow area="personal" slug="chat" />);
+      expect(
+        list().getByRole("button", { name: "Logs" }),
+      ).toHaveAttribute("aria-current", "page");
+    });
+
+    it("reads the page and its list from the address, not the props", () => {
+      window.history.replaceState(null, "", "/settings/chat?view=blocked");
+      render(<SettingsWindow area="personal" slug="notifications" />);
+      expect(screen.getByText("chat page: blocked")).toBeInTheDocument();
+    });
+
+    it("follows Back to a page it opened earlier", async () => {
+      window.history.replaceState(null, "", "/settings/chat");
+      const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
+      await userEvent.click(list().getByRole("button", { name: "Notifications" }));
+      rerender(<SettingsWindow area="personal" slug="chat" />);
+      expect(screen.getByText("notifications page")).toBeInTheDocument();
+      window.history.replaceState(null, "", "/settings/chat");
+      rerender(<SettingsWindow area="personal" slug="chat" />);
+      expect(screen.getByRole("button", { name: "chat page" })).toBeInTheDocument();
+    });
+
+    it("opens a search match in place", async () => {
+      window.history.replaceState(null, "", "/settings/notifications");
+      render(<SettingsWindow area="personal" slug="notifications" />);
+      await userEvent.type(screen.getByRole("searchbox"), "blocked");
+      await userEvent.click(
+        screen.getAllByRole("button", { name: /blocked/i })[0]!,
+      );
+      expect(state.push).not.toHaveBeenCalled();
+      expect(window.location.pathname).toBe("/settings/chat");
+    });
+  });
+
+  it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {
+    render(<SettingsWindow area="personal" />);
+    expect(state.prefetch).toHaveBeenCalledWith("/chat", { kind: "full" });
   });
 
   it("closes back to chat", async () => {

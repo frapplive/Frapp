@@ -2,13 +2,21 @@
 
 import * as RadixDialog from "@radix-ui/react-dialog";
 import { ChevronRight, X } from "lucide-react";
-import { useRouter } from "next/navigation";
-import { Fragment, useMemo, useState, type ComponentType } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  Fragment,
+  useEffect,
+  useMemo,
+  useState,
+  type ComponentType,
+} from "react";
 import {
   SETTINGS_CLUSTER_NAMES,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
+  isSettingsPath,
   searchSettingsPages,
+  settingsAddress,
   settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
@@ -25,7 +33,9 @@ import {
   type SettingsPagesContext,
 } from "@repo/hooks";
 import { SHELL_WORDS } from "@repo/validation";
+import { goWithinPage } from "@/lib/address/address";
 import { CHAT_PATH } from "../shell/pages";
+import { usePrefetchPages } from "../shell/use-prefetch-pages";
 import { cn } from "../ui/cn";
 import { SCRIM_CLASS } from "../ui/dialog";
 import { SearchField } from "../ui/field";
@@ -149,12 +159,7 @@ export function openedPage(
   return inArea[0] ?? pages[0];
 }
 
-export function SettingsWindow({
-  area,
-  slug,
-  view,
-  item,
-}: {
+export function SettingsWindow(props: {
   /** The group the address names: `/settings/...` or `/settings/chapter/...`. */
   area: SettingsArea;
   /** The page's address in its group; without one, the group's first page. */
@@ -166,6 +171,12 @@ export function SettingsWindow({
 }) {
   const host = useLayerHost();
   const router = useRouter();
+  // Where the window is, read from the address (#7605): it moves between its
+  // pages with the History API (`open`), so the server page's props stay at
+  // the page it first opened on. They stand in only where the address can't
+  // be read as Settings'.
+  const { area, slug, view, item } =
+    settingsAddress(usePathname() ?? "", useSearchParams() ?? "") ?? props;
   const { pages, context, ready } = useSettingsPages("web");
   const [typed, setTyped] = useState("");
   // Bumped each time the list opens a page: pressing the page that's open
@@ -185,6 +196,14 @@ export function SettingsWindow({
   // An address of a page this viewer has no setting on.
   const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
   const close = () => router.push(CHAT_PATH);
+  // Closing is a move to another page, which the History API can't make:
+  // fetched ahead, so the press doesn't wait on the web server (#7605).
+  const prefetch = usePrefetchPages();
+  useEffect(() => prefetch([CHAT_PATH]), [prefetch]);
+  /** Opens an address: in place within the window, else through the router. */
+  const open = (href: string) => {
+    if (!goWithinPage(href, "push", isSettingsPath)) router.push(href);
+  };
   const found = useMemo(
     () => (typed ? searchSettingsPages(typed, context) : null),
     [typed, context],
@@ -233,7 +252,7 @@ export function SettingsWindow({
                   onOpen={(next) => {
                     setTyped("");
                     setOpening((count) => count + 1);
-                    router.push(settingsPagePath(next));
+                    open(settingsPagePath(next));
                   }}
                 />
               </div>
@@ -255,7 +274,7 @@ export function SettingsWindow({
                       // A match on the page already open would otherwise
                       // leave its results up: the address doesn't change.
                       setTyped("");
-                      router.push(href);
+                      open(href);
                     }}
                   />
                 ) : loading ? (
