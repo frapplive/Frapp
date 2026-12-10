@@ -42,6 +42,7 @@ export function useSettingsPages(platform: "web" | "phone"): {
       platform,
       aiAvailable,
       council,
+      newSettings: true,
       isModuleEnabled: modules
         ? (key) => isModuleEnabled(modules, key)
         : undefined,

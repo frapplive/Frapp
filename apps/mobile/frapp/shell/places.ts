@@ -227,6 +227,20 @@ export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
+/** The Directory's name for the list it opens on: `invited`. */
+export const DIRECTORY_LIST_PARAM = "list";
+
+/**
+ * The Directory, `/x/directory`, or opened on Invited
+ * (`/x/directory?list=invited`), as Members and invites' "Invited, not
+ * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ */
+export function directoryPath(list?: "invited"): string {
+  return list
+    ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
+    : PLACE_PATHS.directory;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 
@@ -513,12 +527,14 @@ export function plusSheetActions<T extends string>(
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean; view?: SettingsPageView } = {},
+  options: { straight?: boolean; view?: SettingsPageView; item?: string } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
   // A list a page opens as its own screen (3F2, #7444): Notifications'
   // Conversations you changed, Chat's Blocked members.
   if (options.view) route = `${route}&view=${options.view}`;
+  // The tier, role or group that screen opens (3F5, #7447).
+  if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

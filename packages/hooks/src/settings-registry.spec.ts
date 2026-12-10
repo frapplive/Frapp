@@ -7,7 +7,7 @@ import {
   PERSONAL_SETTINGS_PAGES,
   PatchChapterConfigSchema,
 } from "@repo/validation";
-import { CHAPTER_VOCABULARY_FIELDS } from "./chapter-tab";
+import { CHAPTER_VOCABULARY_KEYS } from "./chapter-tab";
 import { MODULE_SETTINGS } from "./module-settings";
 import {
   BUILT_SETTINGS_PAGES,
@@ -51,6 +51,9 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "branding.school_short": "school-short",
   "branding.founded_at": "founded-year",
   "branding.colors": "accent",
+  // Points' two words, one term (#6531).
+  "vocabulary.point": "vocab-points",
+  "vocabulary.points": "vocab-points",
   "points.adjustment_rate_limit_per_hour": "points-rules",
   "points.anomaly_threshold": "points-rules",
   "points.prediction_max_stake": "points-rules",
@@ -117,11 +120,7 @@ const PENDING_PAGES: readonly SettingsPageId[] = [
   "linked-apps",
   "intelligence",
   "account",
-  "chapter-profile",
-  "semester",
   "billing",
-  "roles",
-  "members",
   "chapter-chat",
   "calendar",
   "points-and-hours",
@@ -156,9 +155,7 @@ function everySettingKey(): string[] {
       return objectKeys(ChapterBrandingSchema, "branding");
     return [key];
   });
-  const vocabulary = CHAPTER_VOCABULARY_FIELDS.map(
-    (field) => `vocabulary.${field.key}`,
-  );
+  const vocabulary = CHAPTER_VOCABULARY_KEYS.map((key) => `vocabulary.${key}`);
   const alerts = NOTIFICATION_CATEGORIES.map(
     (category) => `alerts.${category.key}`,
   );
@@ -200,6 +197,7 @@ function entryIdFor(key: string): string | undefined {
 
 const KEYS = everySettingKey();
 const EVERYONE = {
+  newSettings: true,
   permissions: ["*"],
   aiAvailable: true,
   isModuleEnabled: () => true,

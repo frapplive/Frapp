@@ -41,11 +41,21 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
-vi.mock("./chat-page", () => ({
-  ChatPage: ({ view }: { view?: string }) => (
-    <p>{view ? `chat page: ${view}` : "chat page"}</p>
-  ),
-}));
+vi.mock("./chat-page", async () => {
+  const { useState } = await import("react");
+  // A page with a page of its own opened from a row (state, not the address).
+  function ChatPage({ view }: { view?: string }) {
+    const [inner, setInner] = useState(false);
+    return inner ? (
+      <p>chat inner page</p>
+    ) : (
+      <button type="button" onClick={() => setInner(true)}>
+        {view ? `chat page: ${view}` : "chat page"}
+      </button>
+    );
+  }
+  return { ChatPage };
+});
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
@@ -179,6 +189,19 @@ describe("the Settings window", () => {
     // A feature page's settings sit under its tabs.
     expect(
       screen.getByRole("heading", { name: "Service hours" }),
+    ).toBeInTheDocument();
+  });
+
+  it("goes back to the top of the open page when the list opens it again", async () => {
+    state.permissions = MEMBER;
+    render(<SettingsWindow area="personal" slug="chat" />);
+    await userEvent.click(screen.getByRole("button", { name: "chat page" }));
+    expect(screen.getByText("chat inner page")).toBeInTheDocument();
+    // The same address: only the window can tell the page to start over.
+    await userEvent.click(list().getByRole("button", { name: "Chat" }));
+    expect(state.push).toHaveBeenCalledWith("/settings/chat");
+    expect(
+      screen.getByRole("button", { name: "chat page" }),
     ).toBeInTheDocument();
   });
 

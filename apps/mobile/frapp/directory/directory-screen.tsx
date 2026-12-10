@@ -61,11 +61,19 @@ import { OfficeList } from "./office-list";
  * no small card first). Everything the list reads, and the order it draws,
  * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
  */
-export function DirectoryScreen() {
+export function DirectoryScreen({
+  opensOn = "actives",
+}: {
+  /**
+   * The list it opens on (`directoryPath`): Invited from Members and
+   * invites. Someone who can't invite gets Actives, as the hook answers.
+   */
+  opensOn?: DirectoryList;
+} = {}) {
   const nav = useShellNav();
   const modules = useChapterModules();
   const ready = modules.status === "ready";
-  const [asked, setAsked] = useState<DirectoryList>("actives");
+  const [asked, setAsked] = useState<DirectoryList>(opensOn);
   const [sort, setSort] = useState<string | null>(null);
   const dir = useDirectory({
     list: asked,

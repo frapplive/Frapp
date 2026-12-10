@@ -193,6 +193,21 @@ describe("the Directory on the phone", () => {
     expect(text()).toContain(WORDS.invited);
   });
 
+  it("opens on Invited when asked to, as Members and invites' Invited row asks", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <DirectoryScreen opensOn="invited" />
+        </FrappUi>,
+      );
+    });
+    // Invited's list, not Actives' rows.
+    expect(text()).not.toContain("Aaron Blake");
+  });
+
   it("draws a row as a face, a name and one line, and waits for the roles before an office", async () => {
     await draw();
     expect(text()).toContain("Aaron Blake");
