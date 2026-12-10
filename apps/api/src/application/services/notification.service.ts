@@ -423,7 +423,8 @@ export class NotificationService {
 
   /**
    * Fold later news into a row this member already has (#7559): a new title,
-   * the person it is now from, and unread again, without another push. A
+   * the person it is now from, unread again and moved to the top of the list
+   * (its `created_at` is now), without another push. A
    * desktop app raises its banner on a new row, never an updated one, so this
    * pings nobody. Answers whether the row was still there to fold into.
    */
@@ -439,6 +440,7 @@ export class NotificationService {
       title: withoutObjectReplacement(fold.title).trim(),
       data: { ...(row.data ?? {}), ...fold.data },
       read_at: null,
+      created_at: new Date().toISOString(),
     });
     return true;
   }

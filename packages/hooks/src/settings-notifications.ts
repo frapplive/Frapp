@@ -78,6 +78,7 @@ const CATEGORY_ROW_LABELS: Readonly<Record<NotificationCategoryKey, string>> = {
   service: "Service hours approved or sent back",
   billing: "Invoices, dues and payments",
   members: "Someone joins the chapter",
+  reactions: "Reactions to your messages",
   recap: "Weekly recap on Sunday morning",
 };
 
@@ -89,6 +90,7 @@ const CATEGORY_ROW_ORDER: readonly NotificationCategoryKey[] = [
   "service",
   "billing",
   "members",
+  "reactions",
   "recap",
 ];
 

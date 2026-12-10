@@ -108,7 +108,10 @@ export class SupabaseNotificationRepository implements INotificationRepository {
     id: string,
     userId: string,
     chapterId: string,
-    patch: Pick<Partial<Notification>, 'title' | 'data' | 'read_at'>,
+    patch: Pick<
+      Partial<Notification>,
+      'title' | 'data' | 'read_at' | 'created_at'
+    >,
   ): Promise<void> {
     const row: TablesUpdate<'notifications'> = patch;
     const { error } = await this.supabase

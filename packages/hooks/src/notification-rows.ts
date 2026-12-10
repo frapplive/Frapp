@@ -462,6 +462,10 @@ export function notificationSourceKey(data: unknown): string | null {
   const target = isRecord(data.target) ? data.target : null;
   if (!target || stringAt(target, "screen") !== "chat") return null;
   if (data.mentioned === true) return null;
+  // A reaction to the viewer's message (#7559) addresses them, as a mention
+  // does, and is not a message: it stands alone, never counted in the
+  // conversation's "2 messages".
+  if (data.reaction === true) return null;
   const channelId = stringAt(target, "channelId");
   if (!channelId) return null;
   const threadRootId = stringAt(target, "threadRootId");
@@ -479,14 +483,18 @@ export function notificationSourceKey(data: unknown): string | null {
  * push it sends, on top of the read-receipt count `useChannelUnreadCounts`
  * returns for the same channel, so adding every unread row to the channel
  * counts would count those messages twice. "Mark all read" still clears chat
- * rows; only the icon's sum leaves them out.
+ * rows; only the icon's sum leaves them out. A reaction row (#7559) is the
+ * exception: it marks no unread message, so it counts.
  */
 export function unreadNonChatNotificationCount(data: unknown): number {
   if (!Array.isArray(data)) return 0;
   return data.filter((row) => {
     if (!isRecord(row) || stringAt(row, "read_at") !== null) return false;
-    const target =
-      isRecord(row.data) && isRecord(row.data.target) ? row.data.target : null;
+    const data = isRecord(row.data) ? row.data : null;
+    const target = data && isRecord(data.target) ? data.target : null;
+    // A reaction row (#7559) is no unread message, so no read-receipt count
+    // holds it: it counts here.
+    if (data?.reaction === true) return true;
     return !target || stringAt(target, "screen") !== "chat";
   }).length;
 }

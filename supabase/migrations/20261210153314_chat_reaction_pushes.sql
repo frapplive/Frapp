@@ -17,3 +17,8 @@ alter table public.chat_reaction_pushes enable row level security;
 
 comment on table public.chat_reaction_pushes is
   'Reaction notifications (#7559): when the author of a message was last pinged about a reaction on it, and the in-app row later reactions fold into. API-only.';
+
+-- Deleting a notification sets its reference null here; the index keeps that
+-- from scanning the table.
+create index if not exists idx_chat_reaction_pushes_notification_id
+  on public.chat_reaction_pushes (notification_id);

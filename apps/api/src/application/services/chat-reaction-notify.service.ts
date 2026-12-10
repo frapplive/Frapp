@@ -29,7 +29,7 @@ import {
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
-import { chatPushPreview } from './chat-push-preview';
+import { chatPushPreview, chatPushThreadId } from './chat-push-preview';
 import { NotificationService } from './notification.service';
 import { resolveLevel } from './push-rules';
 
@@ -69,6 +69,13 @@ export function reactionTitle(
  * later), so the reaction that opened a window counts in it.
  */
 const SAME_WINDOW_SLACK_MS = 60 * 1000;
+
+/** Message kinds no reaction notice goes out for (see `allowed`). */
+const SILENT_KINDS: ReadonlySet<string> = new Set([
+  'imported',
+  'ask_answer',
+  'system_audit',
+]);
 
 /**
  * Tells a message's author when someone reacts to it (#7559, a chapter
@@ -145,37 +152,33 @@ export class ChatReactionNotifyService {
     reactorId: string,
     actionType: string,
   ): Promise<void> {
-    if (!(await this.allowed(message, chapterId, authorId, reactorId))) return;
+    const authorBlocks = await this.allowed(
+      message,
+      chapterId,
+      authorId,
+      reactorId,
+    );
+    if (!authorBlocks) return;
 
     const emoji = actionType.slice(REACTION_ACTION_PREFIX.length) || null;
     const claim = await this.claims.claim(message.id, REACTION_FOLD_WINDOW_MS);
     if (claim.outcome === 'gone') return;
 
     if (claim.outcome === 'push') {
-      const [reactorName] = await this.namesOf([reactorId]);
-      const target = message.thread_root_id
-        ? {
-            screen: 'chat',
-            channelId: message.channel_id,
-            threadRootId: message.thread_root_id,
-          }
-        : { screen: 'chat', channelId: message.channel_id };
-      const notificationId = await this.notifications.notifyUser(
-        authorId,
-        chapterId,
-        {
-          title: reactionTitle([reactorName], 1, emoji),
-          body: chatPushPreview(message),
-          category: REACTION_NOTIFICATION_CATEGORY,
-          priority: 'NORMAL',
-          // The conversation's iOS stack, so reading it clears this too.
-          threadId: `chat:${message.channel_id}`,
-          data: { target, senderId: reactorId, reaction: true },
-          chatMessageId: message.id,
-        },
-      );
-      if (notificationId) {
-        await this.claims.recordNotification(message.id, notificationId);
+      try {
+        await this.push(
+          message,
+          chapterId,
+          authorId,
+          reactorId,
+          emoji,
+          authorBlocks,
+        );
+      } catch (error) {
+        // A first ping that never went out must not hold the window, or every
+        // reaction in the next ten minutes would fold into no row at all.
+        await this.claims.release(message.id).catch(() => undefined);
+        throw error;
       }
       return;
     }
@@ -186,6 +189,7 @@ export class ChatReactionNotifyService {
       message.id,
       chapterId,
       authorId,
+      authorBlocks,
       claim.since,
     );
     // The reaction that woke this may already be gone again; keep the row.
@@ -203,61 +207,113 @@ export class ChatReactionNotifyService {
     );
   }
 
-  /** Whether this author may hear about this reactor at all. */
+  /** The first reaction's ping, and the row later ones fold into. */
+  private async push(
+    message: ChatMessage,
+    chapterId: string,
+    authorId: string,
+    reactorId: string,
+    emoji: string | null,
+    authorBlocks: readonly string[],
+  ): Promise<void> {
+    const [reactorName] = await this.namesOf([reactorId]);
+    const target = message.thread_root_id
+      ? {
+          screen: 'chat',
+          channelId: message.channel_id,
+          threadRootId: message.thread_root_id,
+        }
+      : { screen: 'chat', channelId: message.channel_id };
+    // A forward of someone the author has since blocked reads only that it
+    // was forwarded, as the chat push reads it for them.
+    const originalAuthor = message.forwarded_from?.sender_id ?? null;
+    const notificationId = await this.notifications.notifyUser(
+      authorId,
+      chapterId,
+      {
+        title: reactionTitle([reactorName], 1, emoji),
+        body: chatPushPreview(message, {
+          withholdForwarded:
+            !!originalAuthor && authorBlocks.includes(originalAuthor),
+        }),
+        category: REACTION_NOTIFICATION_CATEGORY,
+        priority: 'NORMAL',
+        // The conversation's iOS stack, so reading it clears this too.
+        threadId: chatPushThreadId(message.channel_id),
+        data: { target, senderId: reactorId, reaction: true },
+        chatMessageId: message.id,
+      },
+    );
+    if (notificationId) {
+      await this.claims.recordNotification(message.id, notificationId);
+    }
+  }
+
+  /**
+   * Whether this author may hear about this reactor at all: the author's
+   * block list when they may, for the fold and the preview to reuse, else
+   * null.
+   */
   private async allowed(
     message: ChatMessage,
     chapterId: string,
     authorId: string,
     reactorId: string,
-  ): Promise<boolean> {
+  ): Promise<string[] | null> {
+    // Never for an imported archive row (a linked member's Discord history
+    // still carries their id) or a Frapp Intelligence answer, as no chat push
+    // goes out for one (`decidePush`), whatever the author's level.
+    if (SILENT_KINDS.has(message.kind ?? 'text')) return null;
     const [authorBlocks, reactorBlocks] = await Promise.all([
       this.chatBlocks.listBlockedUserIds(chapterId, authorId),
       this.chatBlocks.listBlockedUserIds(chapterId, reactorId),
     ]);
     if (authorBlocks.includes(reactorId) || reactorBlocks.includes(authorId)) {
-      return false;
+      return null;
     }
     const [canRead, channel, prefs] = await Promise.all([
       this.channelAccess.canRead(message.channel_id, chapterId, authorId),
       this.channelRepo.findById(message.channel_id, chapterId),
       this.prefRepo.findForUsers([authorId], chapterId),
     ]);
-    if (!canRead || !channel) return false;
+    if (!canRead || !channel) return null;
     const level = resolveLevel(
       channel,
       message.kind ?? 'text',
       prefs.get(authorId) ?? [],
     );
-    return level !== 'off';
+    return level === 'off' ? null : authorBlocks;
   }
 
   /**
    * The members who reacted since `since`, newest first, each once: not the
-   * author, and nobody the author has blocked.
+   * author, and nobody blocked either way.
    */
   private async reactorsSince(
     messageId: string,
     chapterId: string,
     authorId: string,
+    authorBlocks: readonly string[],
     since: string,
   ): Promise<string[]> {
-    const [actions, blocked] = await Promise.all([
-      this.actionRepo.findEveryActionOnMessages([messageId]),
-      this.chatBlocks.listBlockedUserIds(chapterId, authorId),
+    const actions = await this.actionRepo.findEveryActionOnMessages([
+      messageId,
     ]);
     const sinceMs = Date.parse(since) - SAME_WINDOW_SLACK_MS;
     const seen = new Set<string>();
-    return actions
+    const reactors = actions
       .filter(
         (action) =>
           isReactionActionType(action.action_type) &&
           action.user_id !== authorId &&
-          !blocked.includes(action.user_id) &&
+          !authorBlocks.includes(action.user_id) &&
           Date.parse(action.created_at) >= sinceMs,
       )
       .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))
       .map((action) => action.user_id)
       .filter((userId) => !seen.has(userId) && (seen.add(userId), true));
+    // Nor anyone who has blocked the author: they are not named to them.
+    return this.chatBlocks.filterOutBlockers(chapterId, authorId, reactors);
   }
 
   /** Display names for `userIds`, in order; "Someone" where none is set. */

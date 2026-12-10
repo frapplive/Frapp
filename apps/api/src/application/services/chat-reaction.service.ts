@@ -288,9 +288,11 @@ export class ChatReactionService {
         action_type: input.action_type,
         payload: stored,
       });
-      // A new emoji reaction tells the message's author (#7559). Awaited, as
-      // the other notices are, but it never throws: the reaction is saved.
-      await this.reactionNotify.onReaction(
+      // A new emoji reaction tells the message's author (#7559). Not awaited:
+      // the reaction is saved, so it answers now, and the notice catches its
+      // own failures. The API keeps its CPU between requests
+      // (`cpuIdle: false` in scripts/ci/deploy-cloud-run.mjs), so it finishes.
+      void this.reactionNotify.onReaction(
         message,
         chapterId,
         userId,

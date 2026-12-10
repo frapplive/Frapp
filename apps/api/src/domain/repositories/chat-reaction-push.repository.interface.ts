@@ -24,6 +24,8 @@ export interface IChatReactionPushRepository {
    * than `windowMs` no longer holds the claim.
    */
   claim(messageId: string, windowMs: number): Promise<ChatReactionPushClaim>;
+  /** Give the claim back after a ping that failed, so the next reaction pings. */
+  release(messageId: string): Promise<void>;
   /** Record the in-app row the winning ping wrote, for later folds. */
   recordNotification(messageId: string, notificationId: string): Promise<void>;
 }

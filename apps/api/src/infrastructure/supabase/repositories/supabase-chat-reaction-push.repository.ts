@@ -68,6 +68,14 @@ export class SupabaseChatReactionPushRepository implements IChatReactionPushRepo
     };
   }
 
+  async release(messageId: string): Promise<void> {
+    const { error } = await this.supabase
+      .from('chat_reaction_pushes')
+      .delete()
+      .eq('message_id', messageId);
+    if (error) throw new SupabaseQueryError(error);
+  }
+
   async recordNotification(
     messageId: string,
     notificationId: string,

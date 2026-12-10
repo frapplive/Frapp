@@ -9,7 +9,7 @@ Adds `chat_reaction_pushes`, the claim behind reaction notifications ([#7559](ht
 
 ## Promotion
 
-- **Purpose**: a new table `public.chat_reaction_pushes` (`message_id` primary key referencing `chat_messages`, `pushed_at`, `notification_id` referencing `notifications`, set null on delete), RLS on with no policies, so only the API's service role reads or writes it.
+- **Purpose**: a new table `public.chat_reaction_pushes` (`message_id` primary key referencing `chat_messages`, `pushed_at`, `notification_id` referencing `notifications`, set null on delete, indexed), RLS on with no policies, so only the API's service role reads or writes it.
 - **Checks**: `select relrowsecurity from pg_class where relname = 'chat_reaction_pushes';` returns `true`, and `select count(*) from public.chat_reaction_pushes;` runs.
 - **Promoter notes**: apply before the API that writes it. It writes no rows itself and changes no existing table. Until the API ships, nothing reads it.
 

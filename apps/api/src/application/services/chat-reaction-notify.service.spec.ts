@@ -57,6 +57,7 @@ function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
   const claims = {
     claim: jest.fn().mockResolvedValue(claim),
     recordNotification: jest.fn().mockResolvedValue(undefined),
+    release: jest.fn().mockResolvedValue(undefined),
   };
   const actionRepo = {
     findEveryActionOnMessages: jest.fn().mockResolvedValue([]),
@@ -80,7 +81,12 @@ function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
     ),
   };
   const channelAccess = { canRead: jest.fn().mockResolvedValue(true) };
-  const chatBlocks = { listBlockedUserIds: jest.fn().mockResolvedValue([]) };
+  const chatBlocks = {
+    listBlockedUserIds: jest.fn().mockResolvedValue([]),
+    filterOutBlockers: jest.fn((_c: string, _s: string, ids: string[]) =>
+      Promise.resolve(ids),
+    ),
+  };
   const notifications = {
     notifyUser: jest.fn().mockResolvedValue('notif-1'),
     foldIntoRow: jest.fn().mockResolvedValue(true),
@@ -172,10 +178,21 @@ describe('ChatReactionNotifyService', () => {
     });
   });
 
-  it.each([
+  it.each<[string, ChatMessage, string]>([
     ['your own message', { ...message }, AUTHOR],
     ['an imported message', { ...message, sender_id: null }, REACTOR],
     ['a system message', { ...message, sender_id: SYSTEM_SENDER_ID }, REACTOR],
+    // A linked member's Discord history carries their id (#2878).
+    [
+      'an imported message with a linked author',
+      { ...message, kind: 'imported' },
+      REACTOR,
+    ],
+    [
+      'a Frapp Intelligence answer',
+      { ...message, kind: 'ask_answer' },
+      REACTOR,
+    ],
   ])('sends nothing for %s', async (_label, msg, reactor) => {
     const t = setup();
 
@@ -274,6 +291,44 @@ describe('ChatReactionNotifyService', () => {
     expect(t.notifications.notifyUser).toHaveBeenCalled();
   });
 
+  it('gives the window back when the first ping fails', async () => {
+    const t = setup();
+    t.notifications.notifyUser.mockRejectedValue(new Error('insert failed'));
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.release).toHaveBeenCalledWith('msg-1');
+  });
+
+  it('withholds a forward of someone the author has blocked', async () => {
+    const t = setup();
+    t.chatBlocks.listBlockedUserIds.mockImplementation(
+      (_c: string, who: string) =>
+        Promise.resolve(who === AUTHOR ? ['user-blocked'] : []),
+    );
+
+    await t.service.onReaction(
+      {
+        ...message,
+        content: '',
+        forwarded_from: {
+          message_id: 'orig',
+          channel_id: 'chan-2',
+          sender_id: 'user-blocked',
+          author_name: 'Blocked',
+          content: 'secret words',
+        },
+      } as ChatMessage,
+      'chapter-1',
+      REACTOR,
+      'reaction:👍',
+    );
+
+    expect(t.notifications.notifyUser.mock.calls[0][2].body).toBe(
+      'Forwarded a message',
+    );
+  });
+
   it('records no row when the author switched reactions off', async () => {
     const t = setup();
     t.notifications.notifyUser.mockResolvedValue(null);
@@ -310,6 +365,29 @@ describe('ChatReactionNotifyService', () => {
           title: 'Sam and Alex reacted to your message',
           data: { senderId: REACTOR },
         },
+      );
+    });
+
+    it('names nobody who has blocked the author', async () => {
+      const t = setup({ outcome: 'fold', since, notificationId: 'notif-1' });
+      t.actionRepo.findEveryActionOnMessages.mockResolvedValue([
+        reaction('user-alex', '👍', '2026-12-10T12:05:30.000Z'),
+        reaction(REACTOR, '👍', '2026-12-10T12:06:00.000Z'),
+      ]);
+      t.chatBlocks.filterOutBlockers.mockImplementation(
+        (_c: string, _s: string, ids: string[]) =>
+          Promise.resolve(ids.filter((id) => id !== 'user-alex')),
+      );
+
+      await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+      expect(t.chatBlocks.filterOutBlockers).toHaveBeenCalledWith(
+        'chapter-1',
+        AUTHOR,
+        [REACTOR, 'user-alex'],
+      );
+      expect(t.notifications.foldIntoRow.mock.calls[0][3].title).toBe(
+        'Sam reacted 👍 to your message',
       );
     });
 

@@ -2102,6 +2102,7 @@ describe('NotificationService', () => {
           title: 'Sam and Alex reacted to your message',
           data: { target: { screen: 'chat', channelId: 'c-1' }, senderId: 'b' },
           read_at: null,
+          created_at: expect.any(String),
         },
       );
       expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();

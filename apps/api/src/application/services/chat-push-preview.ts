@@ -70,3 +70,12 @@ function plain(content: string): string {
 function cut(text: string): string {
   return Array.from(text).slice(0, 200).join('');
 }
+
+/**
+ * The iOS stack a chat push joins (`PushPayload.threadId`): one per channel,
+ * which for a DM is one per person. Shared by the push worker and reaction
+ * notifications (#7559), so reading a conversation clears both.
+ */
+export function chatPushThreadId(channelId: string): string {
+  return `chat:${channelId}`;
+}
