@@ -2,6 +2,7 @@
 
 import { memo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
+import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import {
@@ -20,6 +21,7 @@ import { reactedByLabel } from "@repo/chat-core/reactors";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort, formatTimestampFull } from "@repo/formatting";
 import { size } from "@repo/theme/tokens";
+import { useMessageAttachments } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import {
   CHAT_PICKER_WORDS,
@@ -116,16 +118,51 @@ export const MessageRow = memo(function MessageRow({
   );
 });
 
-function SentMessage({
-  message,
-  startsRun,
-  lit,
-  kit,
-}: {
+type SentMessageProps = {
   message: ChatMessage;
   startsRun: boolean;
   lit: boolean;
   kit: RowKit;
+};
+
+/**
+ * A sent message. One with files reads them here too, for its menu's
+ * Download (#7567): the read its photos already hold (`MessageFiles`),
+ * joined, never fetched twice. One without reads nothing.
+ */
+function SentMessage(props: SentMessageProps) {
+  return props.message.attachment_count > 0 ? (
+    <SentMessageWithFiles {...props} />
+  ) : (
+    <SentMessageBody {...props} photos={undefined} />
+  );
+}
+
+function SentMessageWithFiles(props: SentMessageProps) {
+  const { message } = props;
+  const files = useMessageAttachments(
+    message.channel_id,
+    message.id,
+    message._status === "confirmed",
+    { refetchOnMount: false },
+  );
+  return (
+    <SentMessageBody
+      {...props}
+      photos={files.data ? viewerImages(files.data) : undefined}
+    />
+  );
+}
+
+function SentMessageBody({
+  message,
+  startsRun,
+  lit,
+  kit,
+  photos,
+}: SentMessageProps & {
+  /** The message's photos, once its files are read (#7567). */
+  photos: readonly ViewerImage[] | undefined;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   // The toolbar's picker and the one after the reactions each open alone.
@@ -133,9 +170,9 @@ function SentMessage({
   const [pickingMore, setPickingMore] = useState(false);
   const chips = useMentionChips(message);
   const author = kit.authorOf(message);
-  const entries = kit.menuOf(message);
-  const quote = message.reply_to_id ? kit.quoteOf(message) : null;
   const confirmed = message._status === "confirmed";
+  const entries = kit.menuOf(message, photos);
+  const quote = message.reply_to_id ? kit.quoteOf(message) : null;
   const failed = message._status === "failed";
   const receipt = kit.receiptOf(message);
   const albumOffer = kit.albumOfferOf(message);

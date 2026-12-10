@@ -14,14 +14,15 @@ import { formatBytes } from "@repo/formatting";
 import { isDecodableThumbhash } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { useOpenImageViewer, viewerImages } from "./image-viewer";
+import { viewerImages } from "@repo/chat-core/attachments";
+import { useOpenImageViewer } from "./image-viewer";
 import {
   attachmentMatchKey,
   localPhotosFor,
   type LocalPhoto,
 } from "@/lib/chat/local-photos";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
-import { PhotoImage, type PhotoSource } from "@/components/photo-image";
+import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 
 /**
  * Files attached to one message, in the s05 thread.

@@ -96,6 +96,41 @@ export function taskFormDraftOf(task: TaskFormStored): TaskFormDraft {
   };
 }
 
+/**
+ * A suggested task as Change before creating opens it: from minutes
+ * (3B7) or an Ask card (#7367), whose repeat, points and proof the form
+ * opens set (#6692), so Create task never makes something the card
+ * wouldn't. Who is the people the card named.
+ */
+export interface TaskFormSeed {
+  title: string;
+  description: string | null;
+  assigneeIds: string[];
+  /** `YYYY-MM-DD`, or `null` for none. */
+  due: string | null;
+  dueAt?: string | null;
+  recurrenceRule?: string | null;
+  pointReward?: number | null;
+  proofKind?: TaskProofKind | null;
+}
+
+/** A suggested task's draft, for Change before creating. */
+export function taskFormDraftOfSeed(seed: TaskFormSeed): TaskFormDraft {
+  return {
+    ...taskFormDraftOf({
+      title: seed.title,
+      description: seed.description,
+      assignee_id: null,
+      due_date: seed.due,
+      due_at: seed.dueAt ?? null,
+      point_reward: seed.pointReward ?? null,
+      proof_kind: seed.proofKind ?? null,
+      recurrence_rule: seed.recurrenceRule ?? null,
+    }),
+    assigneeIds: [...seed.assigneeIds],
+  };
+}
+
 /** The draft's due as the forms type it: `YYYY-MM-DD`, with `THH:MM`. */
 function dueEntryOf(draft: Pick<TaskFormDraft, "due" | "dueTime">): string {
   if (!draft.due) return "";
@@ -441,7 +476,8 @@ export function taskFormSave(
   now: Date,
 ): TaskFormSave {
   const edit = taskFormEdit(opened, draft, now);
-  if (!edit.ok) return { kind: "refused", field: edit.field, problem: edit.problem };
+  if (!edit.ok)
+    return { kind: "refused", field: edit.field, problem: edit.problem };
   const { body, movesDay } = edit.value;
   if (Object.keys(body).length === 0) return { kind: "unchanged" };
   const { recurrence_rule, ...rest } = body;

@@ -235,7 +235,7 @@ describe("New and Frapp Intelligence (3E4)", () => {
     expect(screen.queryByRole("link", { name: "New task" })).toBeNull();
   });
 
-  it("opens on the greeting, the field, New's actions and the suggestions, with no new-conversation button yet (R11Start)", async () => {
+  it("opens on the greeting, the field, New's actions and the suggestions, the request among them, with no new-conversation button yet (R11Start)", async () => {
     state.suggestions = [
       { text: "When and where is Chapter on Sunday?", request: false },
       { text: "Make a task for me", request: true },
@@ -255,25 +255,31 @@ describe("New and Frapp Intelligence (3E4)", () => {
         name: "When and where is Chapter on Sunday?",
       }),
     );
-    // Answers only until the cards are built (3E6): no request is offered.
+    // A member with `ai:act` asks with actions on: a request comes back
+    // as its card (3E6).
     expect(state.ask).toHaveBeenCalledWith(
       "When and where is Chapter on Sunday?",
-      expect.objectContaining({ suggested: true, actions: false }),
+      expect.objectContaining({ suggested: true, actions: true }),
     );
-    expect(
-      screen.queryByRole("button", { name: "Make a task for me" }),
-    ).toBeNull();
+    // The request suggestion is offered, and goes like typed words.
+    await userEvent.click(
+      screen.getByRole("button", { name: "Make a task for me" }),
+    );
+    expect(state.ask).toHaveBeenLastCalledWith(
+      "Make a task for me",
+      expect.objectContaining({ suggested: false, actions: true }),
+    );
     expect(field()).toHaveAttribute("maxlength", "1000");
   });
 
-  it("opens on the first-open starter from this browser's own record, without the line about acting", () => {
+  it("opens on the first-open starter from this browser's own record, with the line about acting for a member who can", () => {
     state.starterMode = "starter";
     render(<AskPage />);
     expect(
       screen.getByRole("heading", { level: 3, name: "What can you do?" }),
     ).toBeInTheDocument();
     expect(state.starterShown).toHaveBeenCalled();
-    expect(state.starterInput?.canAct).toBe(false);
+    expect(state.starterInput?.canAct).toBe(true);
     expect(state.starterInput?.store).toMatchObject({
       keyPrefix: "web-prefix",
     });

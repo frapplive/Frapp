@@ -459,6 +459,7 @@ Decided 2026-11-13 by Paul (no Ask and Do tabs, and "all proposed cards show up 
   A card that stopped waiting some other way (a day passed, or it was decided on another device) still shows its buttons until Confirm or Cancel is pressed; that press finds it gone and the card becomes one line, "This is no longer waiting.
   Ask again.".
   _(Changed in #5148 by pdcarlson, 2026-11-16: Cancel is Dismiss in the card's ··· menu; a decided card stays drawn, greyed, under its one line; and the gone line reads "No longer waiting. Ask again to redo it." See [How a card reads](#asking-frapp-to-do-something).)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app a decided card folds to its one line, with no greyed card under it.)_
 - **A follow-up leans on what came before.**
   "And for elections?" after a question about quorum is answered as a question about quorum for elections.
   The turns before a question are sent with it, at most the last six: what the member typed, and Frapp's answer to it.
@@ -859,12 +860,14 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A member is added to a points change from the chapter's roster in a tall sheet with a search field, which is how the phone picks a member everywhere else.
   A task's who and when are changed in the ordinary New task form opened on the proposal, where web changes them on the card; Confirm on a task missing who opens that form, and one with no due date is made with none (#5761).
   A finished task links to Tasks and a finished event to that event; a finished points change links to the Directory's points standing ("See standings") on the phone, which has no chapter ledger, while web's links to the chapter ledger ("Open the ledger") for a `points:view_all` holder and to the standing for anyone else (#5950).
+  _(Changed in #7367 by pdcarlson, 2026-12-10, for the new app: a task links to Calendar's Tasks, and on the phone a points change links nowhere until the new app has a standings place, as Ask's points sources don't.)_
 - **Every card has Edit beside Cancel and Confirm** (Paul, 2026-11-15, #5117).
   _(Changed in #5148 by pdcarlson, 2026-11-16: Cancel is now Dismiss in the card's ··· menu, and Confirm is named for the action; see How a card reads below.)_
   An event's Edit opens the ordinary New event form filled in from the card, every row showing what it holds (who's coming by role, the end, notes, the repeat; More options until #5561), and Create in that form is the confirm: the event is made through the event route and the proposal records it, without making a second.
   The card grows into that form in place, on web and in the phone's Ask sheet, with the conversation still above it and a close (web's X, the phone's Close) that folds it back into the card; what was typed is kept. On the phone the form's header is the sheet's (the title, then Close and Create); the form's top is brought into view as it opens, a field is kept above the keyboard, and Android back folds it. On the phone this is in the Ask sheet only: from a card in a channel the form still opens as its own sheet, since the inverted chat list gives no way to bring the form's top or a focused field into view (#5907).
   _(Changed for the web by pdcarlson, 2026-11-22 (Paul's pick, "Card expands in place"): until then web's Edit docked the form over the whole Ask surface, or over the chat column for an answer in a channel.)_
   _(Changed for the phone by pdcarlson, 2026-11-23, the same pick: until then the phone's Edit opened the form as its own sheet over Ask.)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10, for the new app: on web the card grows into New event's own form, whose foot is Create event and Cancel, with no X; Cancel keeps what was typed. On the phone New event and New task are screens of their own, so Edit opens that screen over the conversation, seeded from the card (a task's repeat, points and proof too), and Cancel brings the card back as it was. The phone's task form picks people, so a task for a role or group opens on its members.)_
   The event is made either way, and the card says it was added.
   If the form's answer carries no event id, or the proposal can no longer record it, the proposal is taken down instead, so it is never drawn again with a Confirm that would make the event a second time.
   A task's Edit opens the task form on the phone (as Confirm on a task missing who already did), with its points, proof and From; on web, where who and when are already fields on the card, it turns the name, details, points, proof and From into fields on the card, and steps are changed on the task once made (2026-11-22; Paul picked in place, the same day).
@@ -875,9 +878,12 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   A card opens with a small mark and what it makes ("New event", "New task", "Give points"), and a ··· menu holding Dismiss and Report this.
   Its details are rows, each with a small mark in place of an all-caps label; an event's date sits in a tile beside its written-out day and times.
   Its buttons are Edit and one named action ("Create event", "Create task", "Give 5 points"); Dismiss is in the menu, because a card is far more often confirmed than dropped.
-  Once decided, the card stays where it was, greyed, under a line that says what happened ("Event created", or struck through with "Dismissed. Nothing was changed."), and an event's links straight to that event.
+  Once decided, the card folds to one line in its place: a green check, what happened ("Event created."), and the thing's name as a link to where it can be seen (an event's straight to that event). A dismissed card's line says "Dismissed. Nothing was changed." with its name struck through (R11Card).
   _(Changed in #5148 by pdcarlson, 2026-11-16: until then the buttons were Cancel, Edit and Confirm, the details sat under all-caps labels, and a decided card shrank to its one line.)_
-  Comparable: Google Calendar's event chip in Gmail, Apple Mail's Siri-found events, Slack's approval messages and ChatGPT's tool approvals all name the action on the button and keep the item visible once handled.
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app a decided card folds to its one green-check line with a link, as R11Card draws it, instead of staying drawn, greyed, under that line. The buttons stay Edit and the named action, picked on plan 268.)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10, for the new app: each row names its fact in words beside its mark ("Where", "Invited"), an event's day and times are one line under its name in place of a tile, and Invited shows the roles named and the faces of the people they bring in, with a count ("6 people, all required"), by the event page's own rule (R11Card).)_
+  Something missing is an Add in its row ("Add a time", "Add a place"), and the named action waits, greyed, until a time is set (R15Ask).
+  Comparable: Google Calendar's event chip in Gmail, Apple Mail's Siri-found events, Slack's approval messages and ChatGPT's tool approvals all name the action on the button. Once something is made, Pi, TikTok's "Scheduled task" and Structured ("Created") say so in one line that names it (R11 Mobbin note 3), which is the fold.
 - **An event's points are never guessed** (Paul, 2026-11-16, #5148).
   Points the member said are used.
   Otherwise they are copied from the chapter's event type the name fits (the type of that name, or the one type whose name the event's words all begin: "Chapter" fits "Chapter meeting", but "Chapter retreat" fits no "Chapter" type; none when two fit), then from the latest event of the same name the member can see from the last 400 days, and the card says which ("From your Chapter meeting event type", "Same as your last Study hours"); a matching type also sets whether the event is required, and is the event's type.
@@ -940,6 +946,7 @@ Built 2026-11-12 on web (#718) and on the phone (#718, the mobile half, 2026-11-
   The cards sit under the answer's words and sources, in the order the server named them, each with its own ··· menu, Edit and named action (#5148); deciding one leaves the others waiting.
   A card that ended becomes one line in its place saying what happened, as a turn's single card does, and still says what it was about.
   _(Changed in #5148 by pdcarlson, 2026-11-16: an ended card now stays drawn, greyed, under that line.)_
+  _(Changed in #7367 by pdcarlson, 2026-12-10: in the new app it folds to that one line, with a link, as a turn's single card does.)_
   The cards are read from the asker's own waiting requests; one that is no longer among them (decided on another device, or its day passed) reads "No longer waiting.
   Ask again to redo it." in the card's place.
   An answer that is cards and nothing else draws the cards with no words above them.

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, Pin, Search, Users, X } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import { AUDIT_LOG_COMPOSER_NOTE } from "@repo/chat-core/audit-log-copy";
 import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
@@ -568,7 +569,7 @@ export function Conversation({
   );
 
   const menuOf = useCallback(
-    (message: ChatMessage) => {
+    (message: ChatMessage, photos?: readonly ViewerImage[]) => {
       const actions = messageActionsFor(message, viewerId, {
         isMember,
         canReply,
@@ -583,6 +584,9 @@ export function Conversation({
         own,
         actions,
         copyText,
+        // Download (#7567): the photos of a message that is still there.
+        photos: message.is_deleted ? [] : photos,
+        sentAt: message.created_at,
         saved: saved.has(message.id),
         // In a direct conversation too, as today (Paul, 2026-12-03, #6450):
         // its pinned list opens from its three dots.

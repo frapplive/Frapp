@@ -21,6 +21,9 @@ vi.mock("expo-file-system/legacy", () => ({
   cacheDirectory: "file:///cache/",
   documentDirectory: "file:///document/",
   writeAsStringAsync: vi.fn().mockResolvedValue(undefined),
+  // A re-encoded or saved JPEG is read back to write its capture time in
+  // (`lib/photo-capture-date.ts`); empty here, so nothing is written.
+  readAsStringAsync: vi.fn().mockResolvedValue(""),
   // Chat photo upload PUTs raw bytes from a file URI rather than a DOM File
   // (`lib/chat/attachment-upload.ts`); a spec that exercises it overrides
   // these per test.
@@ -49,6 +52,7 @@ vi.mock("expo-file-system/legacy", () => ({
   },
   EncodingType: {
     UTF8: "utf8",
+    Base64: "base64",
   },
 }));
 

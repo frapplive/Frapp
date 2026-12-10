@@ -12,6 +12,7 @@ export type MessageMenuRowId =
   | "reply"
   | "replyInThread"
   | "copyText"
+  | "savePhotos"
   | "save"
   | "unsave"
   | "closePoll"
@@ -34,6 +35,12 @@ export type MessageMenuRowsInput = {
   >;
   /** It has words Copy text would copy (`copyableText`). */
   canCopyText: boolean;
+  /**
+   * A message that is still there and holds at least one photo
+   * (`viewerImages`), which the member can save or download from here
+   * (#7567). Absent: no such row.
+   */
+  canSavePhotos?: boolean;
   saved: boolean;
   /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
   canPin: boolean;
@@ -71,6 +78,10 @@ export type MessageMenuRowsInput = {
  * rows, before Copy link; on the phone it is a main row, right after Reply
  * in thread (`forwardIn`, #7028). Either way it is offered on the viewer's
  * own messages too (`spec/behavior/chat/README.md` § Forward).
+ *
+ * A message with photos offers them to the computer or the camera roll right
+ * after Copy text (`savePhotos`, #7567), so a member needn't open the viewer
+ * first; {@link savePhotosLabel} words it for each app.
  */
 export function messageMenuRows(input: MessageMenuRowsInput): {
   main: MessageMenuRowId[];
@@ -84,6 +95,9 @@ export function messageMenuRows(input: MessageMenuRowsInput): {
   if (input.canThread) main.push("replyInThread");
   if (input.canForward && input.forwardIn === "main") main.push("forward");
   if (input.canCopyText) main.push("copyText");
+  // Where WhatsApp, Messenger and Slack put Save or Download on a photo:
+  // straight after copying (#7567).
+  if (input.canSavePhotos) main.push("savePhotos");
   main.push(input.saved ? "unsave" : "save");
 
   const rare: MessageMenuRowId[] = [];
@@ -106,6 +120,7 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   reply: MESSAGE_MENU_WORDS.reply,
   replyInThread: MESSAGE_MENU_WORDS.replyInThread,
   copyText: MESSAGE_MENU_WORDS.copyText,
+  savePhotos: MESSAGE_MENU_WORDS.downloadPhotos(1),
   save: MESSAGE_MENU_WORDS.save,
   unsave: MESSAGE_MENU_WORDS.saved,
   closePoll: CLOSE_POLL_LABEL,
@@ -118,3 +133,18 @@ export const MESSAGE_MENU_ROW_LABELS: Record<MessageMenuRowId, string> = {
   report: MESSAGE_MENU_WORDS.report,
   delete: MESSAGE_MENU_WORDS.delete,
 };
+
+/**
+ * The `savePhotos` row's words (#7567): web and the desktop app download the
+ * message's photos ("Download photo", "Download 3 photos"); the phone saves
+ * them to its camera roll, named as the phone names it ("Save to Photos" on
+ * iOS, "Save 3 photos to your gallery" on Android).
+ */
+export function savePhotosLabel(
+  where: { app: "web" } | { app: "phone"; place: string },
+  count: number,
+): string {
+  return where.app === "web"
+    ? MESSAGE_MENU_WORDS.downloadPhotos(count)
+    : MESSAGE_MENU_WORDS.savePhotos(count, where.place);
+}

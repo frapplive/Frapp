@@ -65,6 +65,9 @@ const state = vi.hoisted(() => ({
   offline: false,
   /** Remind me (#7038): the write, which answers as `remindFails` says. */
   remindFails: false,
+  /** Save to Photos (#7567): each message's files, and what was saved. */
+  attachments: {} as Record<string, unknown[]>,
+  savedPhotos: [] as unknown[],
   setReminder:
     vi.fn<
       (
@@ -162,6 +165,11 @@ vi.mock("@repo/hooks", async () => {
       retry: vi.fn(),
     }),
     useBookmarkedMessageIds: () => state.saved,
+    useMessageAttachments: (
+      _channelId: string,
+      messageId: string,
+      enabled: boolean,
+    ) => ({ data: enabled ? state.attachments[messageId] : undefined }),
     useBookmarkMessage: () => ({ mutateAsync: state.bookmark }),
     useUnbookmarkMessage: () => ({ mutateAsync: state.unbookmark }),
     useReportMessage: () => ({ mutate: state.report, isPending: false }),
@@ -271,6 +279,14 @@ vi.mock("@repo/hooks/use-message-reminders", async () => ({
 }));
 vi.mock("@repo/hooks/open-chat-transport", () => ({
   useReportOpenChatTransport: (status: unknown) => state.reported.push(status),
+}));
+vi.mock("@/lib/save-photos", () => ({
+  CAMERA_ROLL_NAME: "Photos",
+  canSavePhotos: () => true,
+  savePhotos: async (photos: unknown[]) => {
+    state.savedPhotos.push(...photos);
+    return { kind: "saved", saved: photos.length };
+  },
 }));
 vi.mock("@/frapp/ui/toast", async () => ({
   ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
@@ -502,6 +518,8 @@ describe("a channel on the phone", () => {
     state.members = undefined;
     state.membersEnabled = [];
     state.cardKits = [];
+    state.attachments = {};
+    state.savedPhotos = [];
     state.chat = {
       messages: [
         message("u1", "Who's driving Friday?", "2026-12-04T18:00:00Z"),
@@ -1220,6 +1238,55 @@ describe("a channel on the phone", () => {
       await draw();
       await holdOn("Who's driving Friday?");
       expect(rows()).not.toContain(MESSAGE_MENU_WORDS.replyInThread);
+    });
+
+    it("saves a message's photos to Photos, dated from when it was sent (#7567)", async () => {
+      const photos = message("u1", "From Saturday", "2026-12-04T18:00:00Z", {
+        attachment_count: 2,
+      });
+      state.chat = { ...state.chat, messages: [photos] };
+      state.attachments = {
+        [photos.id]: [
+          {
+            id: "a1",
+            message_id: photos.id,
+            filename: "IMG_1.jpg",
+            content_type: "image/jpeg",
+            download_url: "https://storage.example.test/a1",
+          },
+          {
+            id: "a2",
+            message_id: photos.id,
+            filename: "notes.pdf",
+            content_type: "application/pdf",
+            download_url: "https://storage.example.test/a2",
+          },
+        ],
+      };
+      await draw();
+      await holdOn("From Saturday");
+      const listed = rows();
+      // After Copy text, before Save; the PDF isn't a photo.
+      expect(listed.indexOf("Save to Photos")).toBe(
+        listed.indexOf(MESSAGE_MENU_WORDS.copyText) + 1,
+      );
+      await press("Save to Photos");
+      expect(state.savedPhotos).toEqual([
+        {
+          id: "a1",
+          url: "https://storage.example.test/a1",
+          filename: "IMG_1.jpg",
+          contentType: "image/jpeg",
+          sentAt: "2026-12-04T18:00:00Z",
+        },
+      ]);
+      expect(state.toasts).toContain("Saved to Photos");
+    });
+
+    it("offers no Save to Photos on a message without photos", async () => {
+      await draw();
+      await holdOn("Who's driving Friday?");
+      expect(rows().join()).not.toContain("Photos");
     });
 
     it("copies the message's link and says so", async () => {

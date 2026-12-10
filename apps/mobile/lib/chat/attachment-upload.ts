@@ -3,7 +3,13 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { OutboxAttachment } from "@repo/chat-core/adapters";
+import type { CaptureDate } from "@repo/validation";
 import { describeChatPhoto } from "./photo-preview";
+import {
+  capturedAssets,
+  writeCaptureDate,
+  type DatedAsset,
+} from "@/lib/photo-capture-date";
 import { trackUpload } from "@/lib/uploads-in-flight";
 import { CHAT_FILE_LIMIT } from "@repo/chat-core/attachments";
 import { definitiveRefusalMessage } from "@repo/chat-core/chat-client";
@@ -161,6 +167,8 @@ export async function resolveUploadable(
     width?: number;
     height?: number;
     fileSize?: number;
+    /** When it was taken, from the picker's EXIF (`capturedAssets`, #7567). */
+    takenAt?: CaptureDate | null;
   },
   /**
    * The allowlist the upload is checked against. Chat attachments are
@@ -194,7 +202,8 @@ export async function resolveUploadable(
     // A camera JPEG is the one allowlisted type re-encoded: no transparency
     // or animation to lose, a phone's 12-48 MP original is most of what made
     // an upload slow (see `PHOTO_MAX_EDGE`), and the re-encode drops the EXIF
-    // with its GPS position, whatever the photo's size (#6470).
+    // with its GPS position, whatever the photo's size (#6470). Only the
+    // capture time is written back (#7567).
     if (declared === "image/jpeg") {
       const encoded = await encodeJpeg(asset);
       return { uri: encoded, filename, contentType: "image/jpeg" };
@@ -231,12 +240,16 @@ export const PHOTO_JPEG_QUALITY = 0.8;
 /**
  * Re-encode a photo as JPEG, its longest edge brought down to
  * {@link PHOTO_MAX_EDGE} when it is larger, at {@link PHOTO_JPEG_QUALITY}.
- * Returns the new file's URI.
+ * The re-encode keeps no EXIF; the capture time, where the picker reported
+ * one, is written back as a minimal block of its own (#7567), so a member who
+ * saves the photo gets it filed under the day it was taken. Returns the new
+ * file's URI.
  */
 async function encodeJpeg(asset: {
   uri: string;
   width?: number;
   height?: number;
+  takenAt?: CaptureDate | null;
 }): Promise<string> {
   const width = asset.width ?? 0;
   const height = asset.height ?? 0;
@@ -252,6 +265,8 @@ async function encodeJpeg(asset: {
     format: SaveFormat.JPEG,
     compress: PHOTO_JPEG_QUALITY,
   });
+  // A photo whose date couldn't be written still sends, as before.
+  if (asset.takenAt) await writeCaptureDate(saved.uri, asset.takenAt);
   return saved.uri;
 }
 
@@ -482,7 +497,11 @@ export function uploadFailureReason(err: unknown): string {
 }
 
 /** A library asset as the picker hands it back, narrowed to what is read. */
-type LibraryAsset = ImagePicker.ImagePickerAsset;
+/**
+ * A picked asset, its EXIF reduced to the capture time at the pick
+ * (`capturedAssets`, #7567): nothing that places the member is held.
+ */
+type LibraryAsset = DatedAsset<ImagePicker.ImagePickerAsset>;
 
 /**
  * Ask for library access and open the picker. `limit` above 1 turns on
@@ -507,6 +526,9 @@ async function launchLibrary(
 
   const picked = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ["images"],
+    // Read for the capture time alone, which the upload writes back into its
+    // re-encode (#7567); the rest goes at once (`capturedAssets`).
+    exif: true,
     // Off for chat: the crop UI is not drawn there, and on Android it silently
     // re-encodes, which would defeat the conditional transcode above. On for a
     // profile photo, which every surface draws in a circle.
@@ -520,7 +542,7 @@ async function launchLibrary(
       : { allowsMultipleSelection: false }),
   });
   if (picked.canceled) return { status: "cancelled" };
-  const assets = (picked.assets ?? []).slice(0, limit);
+  const assets = capturedAssets((picked.assets ?? []).slice(0, limit));
   if (assets.length === 0) return { status: "cancelled" };
   return { status: "picked", assets };
 }
@@ -570,11 +592,12 @@ async function launchCamera(): Promise<
     // No crop: on Android it re-encodes in the picker, and chat draws the
     // photo as taken.
     allowsEditing: false,
-    // Not read back; every JPEG upload is re-encoded without it (#6470).
-    exif: false,
+    // Read for the capture time alone (#7567); every JPEG upload is
+    // re-encoded without the rest (#6470), which `capturedAssets` drops here.
+    exif: true,
   });
   if (shot.canceled) return { status: "cancelled" };
-  const asset = shot.assets?.[0];
+  const asset = capturedAssets(shot.assets ?? [])[0];
   return asset ? { status: "picked", asset } : { status: "cancelled" };
 }
 
@@ -1039,7 +1062,7 @@ export async function recoverChatPhotos(
     const asset = (pending.assets ?? []).find(
       (candidate) => candidate.type !== "video",
     );
-    return asset ? [chatPhotoOf(asset)] : null;
+    return asset ? [chatPhotoOf(capturedAssets([asset])[0]!)] : null;
   } catch {
     return null;
   }

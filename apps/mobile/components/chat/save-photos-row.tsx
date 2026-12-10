@@ -1,5 +1,6 @@
 import { useMessageAttachments } from "@repo/hooks";
-import { viewerImages } from "@/components/chat/image-viewer";
+import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import { viewerImages } from "@repo/chat-core/attachments";
 import { ListRow } from "@/components/list-section";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { useSavePhotos } from "@/lib/use-save-photos";
@@ -25,10 +26,7 @@ export function SavePhotosRow({
   const images = query.data ? viewerImages(query.data) : [];
   if (!saver.available || images.length === 0) return null;
   const state = saver.stateFor(messageId);
-  const idle =
-    images.length === 1
-      ? `Save to ${CAMERA_ROLL_NAME}`
-      : `Save ${images.length} photos to ${CAMERA_ROLL_NAME}`;
+  const idle = MESSAGE_MENU_WORDS.savePhotos(images.length, CAMERA_ROLL_NAME);
   return (
     <ListRow
       label={state?.status === "saving" ? "Saving…" : (state?.message ?? idle)}

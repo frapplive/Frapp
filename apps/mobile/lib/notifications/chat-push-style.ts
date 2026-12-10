@@ -19,6 +19,7 @@ import { Platform } from "react-native";
 type ChatPushModule = {
   drawsChatPushes(): boolean;
   clearChatShortcuts?(): void;
+  chatPushStacks?(): Record<string, string[]>;
 };
 
 function chatPushModule(): ChatPushModule | null {
@@ -42,7 +43,9 @@ export function drawsChatPushes(): boolean {
  * At sign-out, removes the conversation shortcuts chat pushes published on
  * Android (the launcher's long-press menu, the system's conversation
  * settings), so the next person on the phone doesn't see the last member's
- * conversations, names and photos. A no-op anywhere the module isn't.
+ * conversations, names and photos. It also cancels the stacked chat entries
+ * in the tray (#7079), which the next member's pushes would otherwise join.
+ * A no-op anywhere the module isn't.
  */
 export function clearChatShortcuts(): void {
   try {
@@ -52,5 +55,31 @@ export function clearChatShortcuts(): void {
     }
   } catch {
     // Best effort: a failure here must not block sign-out.
+  }
+}
+
+/**
+ * Every message each stacked chat entry in the Android tray quotes, by the
+ * entry's identifier (#7079). A conversation's pushes share one entry, whose
+ * `data` is its newest push's, so this names the earlier messages for
+ * `pushesQuotingMessages`. Empty anywhere the module isn't (iOS, Expo Go, a
+ * build from before stacking) or the read fails: the sweep then matches by
+ * `data.messageId` alone, as before.
+ */
+export function chatPushStacks(): ReadonlyMap<string, readonly string[]> {
+  try {
+    const native = chatPushModule();
+    if (typeof native?.chatPushStacks !== "function") return new Map();
+    const stacks = native.chatPushStacks();
+    if (stacks === null || typeof stacks !== "object") return new Map();
+    return new Map(
+      Object.entries(stacks).filter(
+        (entry): entry is [string, string[]] =>
+          Array.isArray(entry[1]) &&
+          entry[1].every((id) => typeof id === "string"),
+      ),
+    );
+  } catch {
+    return new Map();
   }
 }

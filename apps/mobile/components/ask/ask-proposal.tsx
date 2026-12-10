@@ -15,23 +15,30 @@ import {
   View,
 } from "react-native";
 import { BottomSheetModal, BottomSheetTextInput } from "@gorhom/bottom-sheet";
-import { codeOf } from "@repo/api-sdk";
 import {
+  askCardHeadline,
+  askCardNoteLines,
+  askCardResolutionLine,
+  askCardResultLink,
+  askEventInvitedLine,
+  askEventPointsEdit,
+  askPointsCardEdits,
+  askPointsShownAmount,
+  askTaskDueLine,
   memberFallbackLabel,
-  useAcceptAiSuggestion,
   useAskCards,
-  useActEventAudience,
+  useAskEventPick,
+  useAskProposalCard,
   useChapterRoster,
   useCurrentUser,
-  useDismissAiSuggestion,
-  settleProposedEvent,
   type ActResponse,
+  type AskCardDone,
+  type AskCardEdits,
+  type AskCardRoutes,
   type AiSuggestion,
   type AskCardEnd,
   type AskProposalResolution,
-  type PointsSuggestionEdits,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { SignetTokens } from "@repo/theme/signet";
 import {
   ACT_COPY,
@@ -39,7 +46,6 @@ import {
   AI_REPORT_COPY,
   actActionLabel,
   actAttendanceLine,
-  actConfirmRefusalLine,
   actEventPointsInput,
   actEventPointsLine,
   actMissingLine,
@@ -47,14 +53,10 @@ import {
   actPointsFromLine,
   actRepeatParts,
   actWhenParts,
-  actNoteLine,
-  actPointsDoneLine,
-  actPointsEdits,
   actPointsHeadline,
   actPointsTotalLine,
   actWhenLine,
   actTaskFactLines,
-  meetingDueLabel,
   taskWhoOf,
   type AskAnswer,
 } from "@repo/validation";
@@ -150,10 +152,13 @@ export type ActLink = { href: string; label: string };
  * given open the Directory's standings (#5950), as on web for a role that
  * can't read the chapter ledger, which the phone doesn't have.
  */
-const RESULT_LINKS: Record<string, ActLink> = {
-  points: { href: "/directory?sort=points", label: ACT_COPY.open_standings },
-  tasks: { href: "/activity", label: ACT_COPY.open_activity },
-  events: { href: "/events", label: ACT_COPY.open_events },
+const RESULT_ROUTES: AskCardRoutes = {
+  // The phone has no chapter ledger: points open the standings.
+  ledger: "/directory?sort=points",
+  standings: "/directory?sort=points",
+  activity: "/activity",
+  events: "/events",
+  event: (id) => `/event-details?id=${encodeURIComponent(id)}`,
 };
 
 /** The lists kept on points cards (`lib/ask/kept-targets.tsx`). */
@@ -186,15 +191,14 @@ export function AskProposal({
 }) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
-  const audience = useActEventAudience();
-  const [picking, setPicking] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const eventPick = useAskEventPick(proposal, onProposal);
+  const problem = eventPick.problem;
 
   if (resolution) {
     return (
       <FinishedCard
         headline={
-          proposal.suggestion ? cardHeadline(proposal.suggestion) : null
+          proposal.suggestion ? askCardHeadline(proposal.suggestion) : null
         }
         resolution={resolution}
         onOpen={onOpen}
@@ -203,37 +207,15 @@ export function AskProposal({
     );
   }
 
-  async function pickEvent(eventId: string) {
-    const choice = proposal.event_choice;
-    if (!choice || picking) return;
-    setProblem(null);
-    setPicking(true);
-    try {
-      onProposal(
-        await audience.mutateAsync({
-          eventId,
-          amount: choice.amount,
-          reason: choice.reason,
-          // The other cards in the thread stay waiting.
-          keepEarlier: true,
-        }),
-      );
-    } catch (error) {
-      setProblem(errorCopy(error, ACT_COPY.failed));
-    } finally {
-      setPicking(false);
-    }
-  }
-
   return (
     <View style={styles.block}>
       <ActAnswer
         response={proposal}
-        busy={picking}
+        busy={eventPick.busy}
         kept={kept}
         onKeep={onKeep}
         report={report}
-        onPickEvent={(eventId) => void pickEvent(eventId)}
+        onPickEvent={(eventId) => void eventPick.pick(eventId)}
         onDone={(line, page, made) =>
           onResolved({ kind: "done", line, page, ...made })
         }
@@ -250,25 +232,11 @@ export function AskProposal({
   );
 }
 
-/** What the card was about, in a few words, once it is one line. */
-function cardHeadline(suggestion: AiSuggestion): string | null {
-  if (suggestion.task) return suggestion.task.title;
-  if (suggestion.new_event) return suggestion.new_event.name;
-  return suggestion.points?.reason ?? null;
-}
-
 type Styles = ReturnType<typeof createStyles>;
 
 /** Where a finished change can be opened: the event itself, else its tab. */
 function resultLink(resolution: AskProposalResolution): ActLink | null {
-  if (resolution.kind !== "done") return null;
-  if (resolution.page === "events" && resolution.id) {
-    return {
-      href: `/event-details?id=${encodeURIComponent(resolution.id)}`,
-      label: ACT_COPY.open_event,
-    };
-  }
-  return RESULT_LINKS[resolution.page ?? ""] ?? null;
+  return askCardResultLink(resolution, false, RESULT_ROUTES);
 }
 
 /**
@@ -292,7 +260,7 @@ function FinishedCard({
   const { tokens } = useFrappTheme();
   const link = resultLink(resolution);
   const shown = resolution.shown ?? null;
-  const title = shown ? cardHeadline(shown) : headline;
+  const title = shown ? askCardHeadline(shown) : headline;
   const done = resolution.kind === "done";
   const tone = done ? tokens.color.semantic.success : tokens.color.text.muted;
   return (
@@ -305,7 +273,7 @@ function FinishedCard({
           color={tone}
         />
         <Text style={[styles.headText, { color: tone }]}>
-          {resolutionLine(resolution)}
+          {askCardResolutionLine(resolution)}
         </Text>
         {link ? (
           <Pressable
@@ -355,7 +323,7 @@ function CardDetails({
         ) : null}
         {task.due_date ? (
           <Fact glyph="clock" styles={styles}>
-            {dueLine(task)}
+            {askTaskDueLine(task)}
           </Fact>
         ) : null}
         <TaskFacts
@@ -510,10 +478,7 @@ function EventFacts({
         }
         styles={styles}
       >
-        {event.attendance_line ??
-          (event.is_mandatory
-            ? ACT_COPY.everyone_required
-            : ACT_COPY.everyone_optional)}
+        {askEventInvitedLine(event)}
       </Fact>
       {pointsField ??
         (event.point_value === null ? null : (
@@ -614,7 +579,7 @@ export function AskAnswerCards({
         }
         const suggestion = cards.byId.get(id);
         if (suggestion) {
-          const headline = cardHeadline(suggestion);
+          const headline = askCardHeadline(suggestion);
           return (
             <ActCard
               key={id}
@@ -807,35 +772,7 @@ function ActAnswer({
   return <Text style={styles.body}>{actMissingLine(response.missing)}</Text>;
 }
 
-/** The proposal is no longer waiting: a day passed, or it was decided elsewhere. */
-function isGone(error: unknown): boolean {
-  return [
-    "ai.suggestion.decided",
-    "ai.suggestion.expired",
-    "ai.suggestion.not_found",
-  ].includes(codeOf(error) ?? "");
-}
-
-/** What a card reports once it was carried out. */
-type CardDone = (
-  line: string,
-  page: string,
-  made: { id?: string | null; shown?: AiSuggestion | null },
-) => void;
-
-/** What a card that ended says in its top line. */
-function resolutionLine(resolution: AskProposalResolution): string {
-  if (resolution.kind === "done") return resolution.line;
-  return resolution.kind === "gone" ? ACT_COPY.gone : ACT_COPY.cancelled;
-}
-
-/** Why a Confirm or Cancel was refused, in words an officer can act on. */
-function refusalLine(error: unknown): string {
-  return (
-    actConfirmRefusalLine(codeOf(error) ?? null) ??
-    errorCopy(error, ACT_COPY.failed)
-  );
-}
+type CardDone = AskCardDone;
 
 /** A field on a points card under its Edit, with its label above. */
 function CardField({
@@ -912,16 +849,6 @@ function PointsInput({
 }
 
 /** A task's due day written out, with its time when it has one. */
-function dueLine(task: { due_date: string | null; due_at: string | null }) {
-  const day = meetingDueLabel(task.due_date);
-  if (!day || !task.due_at) return day;
-  const at = new Date(task.due_at);
-  if (Number.isNaN(at.getTime())) return day;
-  return `${day}, ${at.toLocaleTimeString("en-US", {
-    hour: "numeric",
-    minute: "2-digit",
-  })}`;
-}
 
 function ActCard({
   suggestion,
@@ -949,8 +876,11 @@ function ActCard({
 }) {
   const { tokens } = useFrappTheme();
   const { accentPrimary, accentOnPrimary } = useChapterBranding();
-  const accept = useAcceptAiSuggestion();
-  const dismiss = useDismissAiSuggestion();
+  const card = useAskProposalCard(suggestion, {
+    onDone,
+    onCancelled,
+    onGone,
+  });
   const rosterQuery = useChapterRoster();
   const me = (useCurrentUser().data as { id?: string } | undefined)?.id ?? null;
   const roster = useMemo(
@@ -982,12 +912,10 @@ function ActCard({
   );
   const setTargets = (change: (list: string[]) => string[]) =>
     onKeep(suggestion.id, change(targets));
-  // A Confirm or Cancel is out: the card's controls wait for it.
-  const [deciding, setDeciding] = useState(false);
   const [showMembers, setShowMembers] = useState(false);
   // Confirm pressed with nobody left: say so, on the card.
   const [flagged, setFlagged] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
+  const { problem, setProblem } = card;
   const [formOpen, setFormOpen] = useState(false);
   const formRef = useRef<BottomSheetModal>(null);
   // The event form opens in the card on the first Edit and stays mounted
@@ -1023,53 +951,35 @@ function ActCard({
   const [eventPoints, setEventPoints] = useState("");
   const typedEventPoints = actEventPointsInput(eventPoints);
   const needsPoints = !!event && event.point_value === null;
-  const shownAmount = useMemo(() => {
-    if (!points || !editingPoints) return points?.amount ?? 0;
-    // The amount alone: a reason not yet written says nothing about it.
-    const read = actPointsEdits(points, amountInput, "-");
-    return read.ok ? (read.edits.amount ?? points.amount) : points.amount;
-  }, [points, editingPoints, amountInput]);
+  const shownAmount = points
+    ? askPointsShownAmount(points, editingPoints, amountInput)
+    : 0;
   const pickerRef = useRef<BottomSheetModal>(null);
   useEffect(() => {
     if (formOpen) formRef.current?.present();
   }, [formOpen]);
-  const busy = accept.isPending || dismiss.isPending || deciding;
+  const busy = card.busy;
 
-  const noteLines = notes.flatMap((note) => {
-    const line = actNoteLine({
-      type: note.type,
-      name: note.name ?? null,
-      count: note.count ?? null,
-      matched:
-        note.type === "matched_name" && note.user_ids?.[0]
-          ? nameOf(note.user_ids[0]) || null
-          : null,
-    });
-    return line ? [line] : [];
-  });
+  const noteLines = askCardNoteLines(notes, nameOf);
 
   async function confirm() {
     setProblem(null);
-    let edits: { points?: PointsSuggestionEdits; newEventPoints?: number } = {};
+    let edits: AskCardEdits = {};
     if (points) {
-      if (targets.length === 0) {
-        setFlagged(true);
+      const read = askPointsCardEdits(points, {
+        targets,
+        editing: editingPoints,
+        amount: amountInput,
+        reason: reasonInput,
+      });
+      if (!read.ok) {
+        if ("flag" in read) setFlagged(true);
+        else if (read.field === "amount" || read.field === "reason") {
+          setFieldProblem({ field: read.field, error: read.error });
+        }
         return;
       }
-      const changes: PointsSuggestionEdits = {};
-      if (editingPoints) {
-        const read = actPointsEdits(points, amountInput, reasonInput);
-        if (!read.ok) {
-          setFieldProblem({ field: read.field, error: read.error });
-          return;
-        }
-        Object.assign(changes, read.edits);
-      }
-      const changed =
-        targets.length !== points.target_user_ids.length ||
-        targets.some((id) => !points.target_user_ids.includes(id));
-      if (changed) changes.target_user_ids = targets;
-      if (Object.keys(changes).length > 0) edits = { points: changes };
+      if (read.edits) edits = { points: read.edits };
     }
     if (task && !taskWhoOf(task)) {
       // A task needs who (a person, several, or a role, tier or group); the
@@ -1077,84 +987,21 @@ function ActCard({
       setFormOpen(true);
       return;
     }
-    if (needsPoints) {
-      const read = actEventPointsInput(eventPoints);
+    if (event) {
+      const read = askEventPointsEdit(event, eventPoints);
       if (!read.ok) {
-        setFieldProblem({ field: "eventPoints", error: read.error });
+        if ("error" in read) {
+          setFieldProblem({ field: "eventPoints", error: read.error });
+        }
         return;
       }
-      edits = { newEventPoints: read.value };
+      if (read.edits !== undefined) edits = { newEventPoints: read.edits };
     }
-    setDeciding(true);
-    try {
-      const decision = await accept.mutateAsync({
-        id: suggestion.id,
-        ...edits,
-      });
-      const shown: AiSuggestion = {
-        ...suggestion,
-        points: points
-          ? {
-              ...points,
-              target_user_ids: targets,
-              amount: edits.points?.amount ?? points.amount,
-              reason: edits.points?.reason ?? points.reason,
-            }
-          : points,
-        new_event:
-          event && edits.newEventPoints !== undefined
-            ? { ...event, point_value: edits.newEventPoints, points_from: null }
-            : event,
-      };
-      if (points) {
-        const outcome = decision.result?.outcome;
-        onDone(
-          actPointsDoneLine(
-            edits.points?.amount ?? points.amount,
-            outcome?.adjusted ?? targets.length,
-            outcome?.skipped ?? 0,
-          ),
-          "points",
-          { shown },
-        );
-      } else if (task) {
-        onDone(ACT_COPY.done_task, "tasks", { shown });
-      } else {
-        onDone(ACT_COPY.done_event, "events", {
-          id: decision.result?.id ?? null,
-          shown,
-        });
-      }
-    } catch (error) {
-      // A card that stopped waiting says so in its place, with no buttons.
-      if (isGone(error)) onGone(suggestion);
-      else setProblem(refusalLine(error));
-    } finally {
-      setDeciding(false);
-    }
+    await card.confirm(edits, points ? targets : undefined);
   }
 
   async function cancel() {
-    setProblem(null);
-    setDeciding(true);
-    try {
-      await dismiss.mutateAsync(suggestion.id);
-    } catch (error) {
-      // Already decided elsewhere: it may have been confirmed, so the card
-      // does not say cancelled.
-      if (codeOf(error) === "ai.suggestion.decided") {
-        onGone(suggestion);
-        return;
-      }
-      // Already gone is what Cancel wanted.
-      if (!isGone(error)) {
-        setProblem(refusalLine(error));
-        return;
-      }
-    } finally {
-      setDeciding(false);
-    }
-    onCancelled(suggestion);
+    await card.dismiss();
   }
 
   /** Edit: the form the officer already uses, or a points card's fields. */
@@ -1175,10 +1022,7 @@ function ActCard({
   // is made either way, so the card says so either way. What the form made
   // is the form's, so the finished card keeps only its name.
   async function recordMadeEvent(eventId: string | null) {
-    setDeciding(true);
-    await settleProposedEvent({ accept, dismiss }, suggestion.id, eventId);
-    setDeciding(false);
-    onDone(ACT_COPY.done_event, "events", { id: eventId });
+    await card.recordMadeEvent(eventId);
   }
 
   const addable = roster.filter(
@@ -1234,19 +1078,9 @@ function ActCard({
         proofKind: task.proof_kind ?? null,
         followedBy: task.followed_by ?? null,
         recurrenceRule: task.recurrence_rule ?? null,
-        accept: async (form) => {
-          setDeciding(true);
-          try {
-            await accept.mutateAsync({
-              id: suggestion.id,
-              task: suggestionEdits(task, form, { full: true }),
-            });
-          } finally {
-            setDeciding(false);
-          }
-          // Who and when are the form's; the card keeps its name.
-          onDone(ACT_COPY.done_task, "tasks", {});
-        },
+        // Who and when are the form's; the card keeps its name.
+        accept: (form) =>
+          card.acceptFromForm(suggestionEdits(task, form, { full: true })),
       }
     : undefined;
 
@@ -1516,7 +1350,7 @@ function ActCard({
                 />
               </View>
               <Text style={styles.factText}>
-                {task.due_date ? dueLine(task) : ACT_COPY.pick_due}
+                {task.due_date ? askTaskDueLine(task) : ACT_COPY.pick_due}
               </Text>
             </View>
           </Pressable>
@@ -1567,7 +1401,7 @@ function ActCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={action}
-          accessibilityState={{ disabled: busy, busy: accept.isPending }}
+          accessibilityState={{ disabled: busy, busy: card.accepting }}
           disabled={busy}
           hitSlop={4}
           onPress={() => void confirm()}

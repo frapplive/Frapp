@@ -868,6 +868,34 @@ describe("older history (#7421)", () => {
   });
 });
 
+describe("Download photo (#7567)", () => {
+  const labels = (entries: readonly MenuEntry[]): string[] =>
+    entries.flatMap((entry) =>
+      entry === "separator"
+        ? []
+        : [entry.label, ...labels(entry.submenu ?? [])],
+    );
+  const PHOTO = {
+    id: "a1",
+    filename: "IMG_1.jpg",
+    contentType: "image/jpeg",
+    url: "https://storage.example.test/signed/a1",
+    previewUrl: null,
+  };
+
+  it("offers the row's photos, and none on a deleted message", () => {
+    render(<Conversation channel={CHANNEL} />);
+    const kit = page.kit as RowKit;
+    expect(labels(kit.menuOf(message("m1"), [PHOTO]))).toContain(
+      "Download photo",
+    );
+    expect(labels(kit.menuOf(message("m1")))).not.toContain("Download photo");
+    expect(
+      labels(kit.menuOf({ ...message("m1"), is_deleted: true }, [PHOTO])),
+    ).not.toContain("Download photo");
+  });
+});
+
 describe("pins are a channel's", () => {
   /** Every row of a message's menu, More's among them. */
   const labels = (entries: readonly MenuEntry[]): string[] =>

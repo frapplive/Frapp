@@ -44,6 +44,7 @@ import {
   dueEntryFromTask,
   lastYearBareDay,
   suggestTaskDue,
+  dueEntryPassed,
 } from "@repo/formatting";
 import { codeOf } from "@repo/api-sdk";
 import {
@@ -59,11 +60,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/shared/section-label";
-import {
-  DueChip,
-  dueChipProblem,
-  dueEntryPassed,
-} from "@/components/tasks/due-date-field";
+import { DueChip, dueChipProblem } from "@/components/tasks/due-date-field";
 import { TaskForm, type TaskDraft } from "@/components/tasks/task-form";
 import { WhoPicker } from "@/components/tasks/who-picker";
 import {

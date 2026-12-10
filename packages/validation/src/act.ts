@@ -15,6 +15,7 @@ import {
   type EventTiming,
 } from "./event-timing";
 import { proposedTaskRepeatLine } from "./repeat-draft";
+import { peopleCountLabel } from "./role-summary";
 import { TASK_NO_DUE_DATE_LABEL } from "./task-due";
 import { TASK_FOLLOWER_COPY } from "./task-follower";
 
@@ -165,6 +166,18 @@ export const ACT_COPY = {
    * event form in place on web (2026-11-22).
    */
   edit: "Edit",
+  /** Over an event card's form while it is grown in the card (R15Ask). */
+  editing: "Editing",
+  /**
+   * An event card's rows in the new app (R11Card): what each detail is, and
+   * what is missing as an Add in the row (R15Ask, "a card with something
+   * missing"). Create event waits, greyed, until a time is set.
+   */
+  field_where: "Where",
+  field_invited: "Invited",
+  add_time: "Add a time",
+  add_place: "Add a place",
+  time_first: "Add a time first.",
   /** The X that folds an event card's form back into the card (web). */
   close_event_form: "Close the form",
   mine_only: "Only you see this.",
@@ -282,6 +295,18 @@ function members(count: number): string {
 function points(amount: number): string {
   const size = Math.abs(amount);
   return size === 1 ? "1 point" : `${size} points`;
+}
+
+/**
+ * The count beside an event card's Invited faces (R11Card): "6 people, all
+ * required", or "6 people" when some may skip it.
+ */
+export function actInvitedCountLine(
+  count: number,
+  allRequired: boolean,
+): string {
+  const people = peopleCountLabel(count);
+  return allRequired ? `${people}, all required` : people;
 }
 
 /** "Give 5 points to 42 members" / "Take 10 points away from 1 member". */
