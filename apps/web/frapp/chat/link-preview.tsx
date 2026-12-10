@@ -179,7 +179,7 @@ function VideoEmbedBox({
       style={shape}
     >
       {imageUrl ? <PreviewImage src={imageUrl} /> : null}
-      <span className="fr:absolute fr:inset-0 fr:m-auto fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:bg-scrim fr:text-on-main-button">
+      <span className="fr:absolute fr:inset-0 fr:m-auto fr:flex fr:size-control-large fr:items-center fr:justify-center fr:rounded-full fr:bg-float fr:text-text fr:shadow-bar">
         <Play aria-hidden="true" className="fr:size-icon-large" />
       </span>
     </button>

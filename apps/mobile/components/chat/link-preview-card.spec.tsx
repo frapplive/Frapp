@@ -55,7 +55,7 @@ vi.mock("@/lib/chat/open-link", async () => ({
 }));
 
 import { setWebViewLoaderForTests, type WebViewProps } from "@/lib/webview";
-import { stayOnPlayer } from "./link-preview-card";
+import { stayOnPlayer } from "@/lib/chat/video-player";
 import { ThreadMessageRow } from "./thread-message-row";
 
 const VIEWER = "11111111-1111-4111-8111-111111111111";
@@ -231,7 +231,9 @@ describe("LinkPreviewCard video links (#6410)", () => {
     const tree = renderRow(linked({ link_preview: VIDEO }));
     play(tree);
     expect(byTestId(tree, "link-preview-player")).toHaveLength(0);
-    expect(openMessageLink).toHaveBeenCalledWith("https://youtu.be/dQw4w9WgXcQ");
+    expect(openMessageLink).toHaveBeenCalledWith(
+      "https://youtu.be/dQw4w9WgXcQ",
+    );
   });
 
   it("draws a reel the server couldn't read as Instagram and Play", () => {
@@ -273,9 +275,9 @@ describe("LinkPreviewCard video links (#6410)", () => {
     expect(openMessageLink).not.toHaveBeenCalled();
 
     // Another page, even on the player's origin, goes to the in-app browser.
-    expect(
-      stayOnPlayer({ url: "https://www.youtube.com/watch?v=x" }, yt),
-    ).toBe(false);
+    expect(stayOnPlayer({ url: "https://www.youtube.com/watch?v=x" }, yt)).toBe(
+      false,
+    );
     expect(
       stayOnPlayer(
         { url: "https://www.instagram.com/accounts/login/" },

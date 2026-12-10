@@ -277,7 +277,11 @@ function Conversation({
   const router = useRouter();
   const chat = useChatChannel(channel.id);
   const viewerId = chat.viewerId;
-  const people = useRowPeople();
+  const people = useRowPeople({
+    channelId: channel.id,
+    messages: chat.messages,
+    viewerId,
+  });
   const {
     retry,
     discard,

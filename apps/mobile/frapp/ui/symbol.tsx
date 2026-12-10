@@ -87,6 +87,8 @@ const GLYPH = {
   /** An email address: a sign-in by email and password. */
   email: "mail",
   thread: "message-square",
+  /** A video link's play button (web's Lucide `play`). */
+  play: "play",
   react: "smile",
 
   // The emoji picker's sections (web's are Lucide's of the same meaning).

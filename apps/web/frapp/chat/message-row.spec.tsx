@@ -392,6 +392,11 @@ describe("what today's chat draws on a row (#7590)", () => {
     ).toBeNull();
   });
 
+  it("says Pinned after the words of a pinned message", () => {
+    draw(message({ is_pinned: true }));
+    expect(screen.getByText(MESSAGE_WORDS.pinned)).toBeInTheDocument();
+  });
+
   it("plays a video link in the row only once it is pressed", async () => {
     draw(
       message({

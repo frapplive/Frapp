@@ -33,6 +33,10 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: state.task }),
+    useLinkPreviewImage: () => ({
+      data: "https://cdn.test/preview.png",
+      isPending: false,
+    }),
   };
 });
 
@@ -1239,5 +1243,150 @@ describe("a message on the phone, in the new look", () => {
       );
       expect(chipsOf(drawn)).toHaveLength(2);
     });
+  });
+});
+
+/** What today's chat draws around a row's words, ported (#7590). */
+describe("what today's phone chat draws on a row", () => {
+  let tree: ReactTestRenderer | undefined;
+  const draw = (row: ChatMessage, over: Partial<RowKit> = {}) => {
+    act(() => {
+      tree = create(
+        <MentionChipTargetsContext.Provider
+          value={{ members: [], roleNames: ["Treasurer"] }}
+        >
+          <MessageRow
+            message={row}
+            startsRun
+            endsRun
+            tombstone={false}
+            kit={kit(over)}
+          />
+        </MentionChipTargetsContext.Provider>,
+      );
+    });
+    return tree!;
+  };
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const byTestId = (id: string) =>
+    tree!.root.findAll((node) => node.props.testID === id);
+
+  it("quotes the message a reply answers, above its words", () => {
+    draw(message("see you there", { reply_to_id: "m0" }), {
+      quoteOf: () => ({ name: "Sam Whitlock", text: "Who's driving?" }),
+    });
+    const [quote] = byTestId("reply-quote");
+    expect(drawnText(quote!)).toContain("Sam Whitlock");
+    expect(drawnText(quote!)).toContain("Who's driving?");
+  });
+
+  it("draws a forwarded copy as its card", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: "c2",
+          sender_id: "u4",
+          author_name: null,
+          content: "Formal tickets are live",
+          gif: null,
+          attachment_count: 1,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: false,
+        },
+      }),
+      {
+        forwardOf: () => ({
+          hidden: null,
+          author: "Maya Kim",
+          channel: "social",
+        }),
+      },
+    );
+    const [card] = byTestId("forwarded-card");
+    const words = drawnText(card!);
+    expect(words).toContain("Forwarded");
+    expect(words).toContain("Maya Kim");
+    expect(words).toContain("in #social");
+    expect(words).toContain("Formal tickets are live");
+    expect(words).toContain("1 attachment");
+  });
+
+  it("draws a link's card under the words, and Pinned after them", () => {
+    draw(
+      message("https://example.com/rush", {
+        is_pinned: true,
+        link_preview: {
+          url: "https://example.com/rush",
+          site_name: "Example",
+          title: "Rush week schedule",
+          description: null,
+          has_image: false,
+          embed: null,
+        },
+      }),
+    );
+    const [card] = byTestId("link-preview-card");
+    expect(card!.props.accessibilityLabel).toBe("Rush week schedule, Example");
+    expect(screenText(tree!)).toContain(MESSAGE_WORDS.pinned);
+  });
+
+  it("opens the sender's page from the name, the face and a chip", () => {
+    const openProfile = vi.fn();
+    draw(
+      message("@Treasurer can you pay the venue?", {
+        mentions: ["role:Treasurer"],
+      }),
+      {
+        authorOf: () => ({
+          name: "Jordan Ellis",
+          src: null,
+          tint: null,
+          roleColor: null,
+          flair: false,
+          profileId: "u1",
+        }),
+        openProfile,
+        mentionedIn: () => "u7",
+      },
+    );
+    const name = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.children[0] === "Jordan Ellis",
+    );
+    act(() => name.props.onPress());
+    expect(openProfile).toHaveBeenLastCalledWith("u1");
+    const [face] = byTestId("row-face");
+    act(() => face!.props.onPress());
+    expect(openProfile).toHaveBeenCalledTimes(2);
+    const chip = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.accessibilityRole === "link",
+    );
+    expect(drawnText(chip)).toContain("Treasurer");
+    act(() => chip.props.onPress());
+    expect(openProfile).toHaveBeenLastCalledWith("u7");
+  });
+
+  it("opens nothing from a post no member wrote", () => {
+    draw(message("Welcome to the chapter"), {
+      authorOf: () => ({
+        name: "Frapp",
+        src: 1,
+        tint: null,
+        roleColor: null,
+        flair: false,
+        profileId: null,
+      }),
+      openProfile: vi.fn(),
+    });
+    const [face] = byTestId("row-face");
+    expect(face!.props.onPress).toBeUndefined();
   });
 });

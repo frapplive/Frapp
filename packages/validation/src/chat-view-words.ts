@@ -87,6 +87,12 @@ export const MESSAGE_WORDS = {
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,
+  /** After a message's words, where it is pinned (#2872). */
+  pinned: "Pinned",
+  /** A reply's quote, for a screen reader: "Replying to Sam: see you at 7". */
+  replyingTo: (name: string, words: string) => `Replying to ${name}: ${words}`,
+  /** The row's action that opens its sender's page (#3726). */
+  openProfileAction: "Open profile",
   /** A sender's face, which opens their profile (#3726). */
   openProfile: (name: string) => `Open ${name}'s profile`,
   /** A message the outbox hasn't confirmed yet, for a screen reader. */

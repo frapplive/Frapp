@@ -1,4 +1,5 @@
 import type { BlockState } from "@repo/chat-core/blocks";
+import type { ForwardedFacts } from "./forwarded-card";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { Flair } from "./flair";
@@ -19,11 +20,31 @@ export type RowKit = {
    */
   authorOf: (message: ChatMessage) => {
     name: string;
-    src: string | null;
+    /** A photo's address, or Frapp's crest (a bundled image). */
+    src: string | number | null;
     tint: { fill: string; text: string } | null;
     roleColor: string | null;
     flair: boolean;
+    /**
+     * Whose page a tap on the name or face opens (`authorProfileUserId`):
+     * no one for Frapp's own posts, an imported author or someone who left.
+     */
+    profileId?: string | null;
   };
+  /** Opens a member's page (#3726): a name, a face or an `@` chip. */
+  openProfile?: ((userId: string) => void) | null;
+  /** Who an `@` chip in the message names (`mentionedUserId`). */
+  mentionedIn?: (message: ChatMessage, handle: string) => string | null;
+  /** A forwarded copy's author, channel and block-list placeholder (#4864). */
+  forwardOf?: (
+    message: ChatMessage,
+    blockState: BlockState,
+  ) => ForwardedFacts | null;
+  /**
+   * The message a reply answers, where it is loaded (web's quote); a thread
+   * holds none, so it has no `quoteOf`.
+   */
+  quoteOf?: (message: ChatMessage) => { name: string; text: string } | null;
   /** The Holiday season's flair, read once for the conversation. */
   flair: Flair;
   /**

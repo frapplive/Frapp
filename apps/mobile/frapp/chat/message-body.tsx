@@ -303,6 +303,12 @@ function Title({
  */
 const RoleContext = createContext<TypeRoleName>("body");
 
+/**
+ * A tap on an `@` chip, with its words (`@Sam`): it opens who it names
+ * (#3726, `mentionedUserId`). `null` where a chip is only drawn.
+ */
+const ChipPressContext = createContext<((handle: string) => void) | null>(null);
+
 /** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
 function EmojiElement({
   node,
@@ -320,12 +326,16 @@ function EmojiElement({
  * An `@` word that pinged someone: the chapter's colour, semibold as web's
  * chip, and never lighter than a bold run it sits in.
  */
-function Mention({ children }: { children?: ReactNode }) {
+function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
   const accent = useAccent();
   const onAccent = useContext(OnAccentContext);
+  const onChip = useContext(ChipPressContext);
   const { bold, italic } = useContext(EmphasisContext);
+  const handle = onChip ? textOf(node as HastNode) : "";
   return (
     <Text
+      accessibilityRole={onChip ? "link" : undefined}
+      onPress={onChip ? () => onChip(handle) : undefined}
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: accent.text,
@@ -395,7 +405,7 @@ export const WORD_COMPONENTS: Components = {
   ),
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
-  mark: ({ children }) => <Mention>{children}</Mention>,
+  mark: ({ node, children }) => <Mention node={node}>{children}</Mention>,
 };
 
 const COMPONENTS: Components = {
@@ -429,6 +439,7 @@ export function MessageBody({
   leading,
   trailing,
   onAccent = false,
+  onChip = null,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
@@ -439,24 +450,28 @@ export function MessageBody({
   trailing?: ReactNode;
   /** Drawn on the viewer's own bubble (`OnAccentContext`). */
   onAccent?: boolean;
+  /** A tap on an `@` chip (`ChipPressContext`). */
+  onChip?: ((handle: string) => void) | null;
 }) {
   const accent = useAccent();
   return (
-    <OnAccentContext.Provider value={onAccent}>
-      <Text
-        style={[
-          styles.body,
-          onAccent ? { color: accent.onPrimary } : null,
-          style,
-        ]}
-      >
-        {leading}
-        {leading && parsed.leadingOnOwnLine ? "\n" : null}
-        {parsed.body}
-        {trailing && parsed.trailingOnOwnLine ? "\n" : null}
-        {trailing}
-      </Text>
-    </OnAccentContext.Provider>
+    <ChipPressContext.Provider value={onChip}>
+      <OnAccentContext.Provider value={onAccent}>
+        <Text
+          style={[
+            styles.body,
+            onAccent ? { color: accent.onPrimary } : null,
+            style,
+          ]}
+        >
+          {leading}
+          {leading && parsed.leadingOnOwnLine ? "\n" : null}
+          {parsed.body}
+          {trailing && parsed.trailingOnOwnLine ? "\n" : null}
+          {trailing}
+        </Text>
+      </OnAccentContext.Provider>
+    </ChipPressContext.Provider>
   );
 }
 

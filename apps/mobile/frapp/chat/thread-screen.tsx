@@ -171,7 +171,11 @@ function Thread({
     if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
   }, []);
 
-  const people = useRowPeople();
+  const people = useRowPeople({
+    channelId,
+    messages: thread.messages,
+    viewerId,
+  });
   const picked = useChatDensity(channelId);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
   const { react, unreact } = writes;
@@ -185,6 +189,8 @@ function Thread({
       viewerId,
       density,
       ...people,
+      // A thread holds no quotes: a reply answers the thread, as on web.
+      quoteOf: undefined,
       // A reply holds no thread of its own.
       openThread: null,
       // As web's: where the member can't reply they can't react either.

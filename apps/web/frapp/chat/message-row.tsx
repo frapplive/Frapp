@@ -303,6 +303,12 @@ function SentMessageBody({
                 {MESSAGE_WORDS.edited}
               </span>
             ) : null}
+            {/* After the last line of every row, as today's (#2872). */}
+            {message.is_pinned && !message.is_deleted ? (
+              <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
+                {MESSAGE_WORDS.pinned}
+              </span>
+            ) : null}
             {message._status === "pending" ? (
               <span className="fr:sr-only">{MESSAGE_WORDS.sending}</span>
             ) : null}
