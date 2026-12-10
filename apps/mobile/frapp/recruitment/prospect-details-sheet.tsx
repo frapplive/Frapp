@@ -554,6 +554,9 @@ function TagSheet({
   );
 }
 
+/** A phone or email the device has no app to open (an iPad's tel:). */
+const COULD_NOT_OPEN = "Couldn't open that";
+
 /**
  * What a prospect gave on the chapter's sign-up form (`rush:view`), only
  * for one their own form created, in the board's order: class, their
@@ -562,7 +565,7 @@ function TagSheet({
 function SignUpForm({ candidateId }: { candidateId: string }) {
   const form = useCandidateForm(candidateId);
   const open = (address: string) =>
-    void Linking.openURL(address).catch(() => undefined);
+    void Linking.openURL(address).catch(failed(COULD_NOT_OPEN));
   let body: ReactNode;
   if (form.isPending) {
     body = (

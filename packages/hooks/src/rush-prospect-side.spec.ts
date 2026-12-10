@@ -3,7 +3,7 @@ import { localIsoDate } from "@repo/formatting";
 import { rushPipelineAccess } from "./rush-pipeline";
 import {
   RUSH_RATING_STEPS,
-  rushFollowUpLine,
+  rushFollowUpDayLine,
   rushFormReferrer,
   rushProspectPickStage,
   rushProspectSideView,
@@ -163,12 +163,12 @@ describe("rushProspectPickStage", () => {
   });
 });
 
-describe("rushFollowUpLine", () => {
+describe("rushFollowUpDayLine", () => {
   it("says the day capitalized, then what to do", () => {
-    expect(rushFollowUpLine(dayKey(21), TODAY, "Call him")).toBe(
+    expect(rushFollowUpDayLine(dayKey(21), TODAY, "Call him")).toBe(
       "Tomorrow, Call him",
     );
-    expect(rushFollowUpLine(TODAY, TODAY, null)).toBe("Today");
+    expect(rushFollowUpDayLine(TODAY, TODAY, null)).toBe("Today");
   });
 });
 

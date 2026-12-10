@@ -49,7 +49,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useChapterAccent: () => null,
 }));
 
-import { Share } from "react-native";
+import { Platform, Share } from "react-native";
 import { useRouter } from "expo-router";
 import * as Clipboard from "expo-clipboard";
 import { RUSH_SIGNUPS_WORDS as WORDS } from "@repo/hooks/rush-signups";
@@ -208,7 +208,9 @@ describe("Recruitment's code at the table on the phone", () => {
     await press(WORDS.copyLink);
     expect(Clipboard.setStringAsync).toHaveBeenCalledWith(url);
     await press(WORDS.share);
-    expect(Share.share).toHaveBeenCalledWith({ message: url, url });
+    expect(Share.share).toHaveBeenCalledWith(
+      Platform.OS === "ios" ? { url } : { message: url },
+    );
   });
 
   it("lists today's sign-ups on the form, newest first, three then Show all", async () => {

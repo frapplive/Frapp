@@ -1,8 +1,10 @@
 import { useState } from "react";
 import {
   RUSH_MOVE_WORDS,
+  useRushMoveRequest,
   type RushManualClosedReason,
   type RushMoveAsking,
+  type RushStage,
 } from "@repo/hooks";
 import {
   RUSH_CLOSED_REASON_LABELS,
@@ -10,11 +12,44 @@ import {
 } from "@repo/validation";
 import { PickerList } from "../ui/picker";
 import { Sheet } from "../ui/sheet";
+import { failed } from "./failed";
 
 const REASON_OPTIONS = RUSH_MANUAL_CLOSED_REASONS.map((reason) => ({
   value: reason,
   label: RUSH_CLOSED_REASON_LABELS[reason],
 }));
+
+/**
+ * A screen's moves (`useRushMoveRequest`), one way on the list and the
+ * prospect: a refused move says so in a toast (`failed`), and a move to
+ * Closed asks `MoveQuestion` first.
+ */
+export function useRecruitmentMover() {
+  return useRushMoveRequest<RushStage>({
+    onError: (candidate, error) =>
+      failed(RUSH_MOVE_WORDS.failed(candidate.display_name))(error),
+  });
+}
+
+/** The closed-reason question for a screen's mover, keyed so each opens empty. */
+export function MoveQuestion({
+  mover,
+}: {
+  mover: ReturnType<typeof useRecruitmentMover>;
+}) {
+  return (
+    <ClosedReasonSheet
+      key={
+        mover.asking
+          ? `${mover.asking.candidate.id}:${mover.asking.stages[0]?.key}`
+          : "none"
+      }
+      asking={mover.asking}
+      onCancel={mover.cancel}
+      onConfirm={mover.confirm}
+    />
+  );
+}
 
 /**
  * The question a move to Closed asks (`useRushMoveRequest`), web's

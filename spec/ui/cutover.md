@@ -548,7 +548,10 @@ Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role,
 opens at `&item=<id>`), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to
 #7436) with a member's page pushed over it (`/x/member?member=<userId>`, which a channel's members,
 who reacted and Search's people open too), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
-plus's ask line and Search's "Ask about…" push; every other page (the other places behind the
+plus's ask line and Search's "Ask about…" push, and 3G7, 3G8 and 3G10 Recruitment (`/x/recruitment`,
+#7500, the chapter's word for it, with the chair's one-stage board), a prospect pushed over it
+(`/x/prospect?prospect=<id>`, #7501) and its sign-up codes at the table (`/x/recruitment-signups`,
+#7502, from the list's More); every other page (the other places behind the
 chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them

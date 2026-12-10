@@ -4,16 +4,12 @@ import { useRouter } from "expo-router";
 import { localIsoDate } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
-  RUSH_MOVE_WORDS,
   rushOpenProspectCount,
   rushWorkSections,
-  useRushMoveRequest,
   useRushPipeline,
   useViewerUserId,
   type RushPipelineCandidate,
-  type RushStage,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   RUSH_NO_FILTERS,
@@ -38,9 +34,8 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
-import { toast, toastLine } from "../ui/toast";
 import { AddProspectSheet } from "./add-prospect-sheet";
-import { ClosedReasonSheet } from "./move-sheet";
+import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectRows } from "./prospect-rows";
 import { StageBoard } from "./stage-board";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "./words";
@@ -97,15 +92,7 @@ export function RecruitmentListScreen() {
   const stored = VIEW_PREFERENCE.use();
   const [picks, setPicks] = useState<RushFilterPicks>(RUSH_NO_FILTERS);
   const [adding, setAdding] = useState(false);
-  const mover = useRushMoveRequest<RushStage>({
-    onError: (candidate, error) =>
-      toast({
-        line: toastLine(
-          RUSH_MOVE_WORDS.failed(candidate.display_name),
-          errorCopy(error),
-        ),
-      }),
-  });
+  const mover = useRecruitmentMover();
   const today = localIsoDate(new Date());
 
   const leave = entry.settled && !entry.show;
@@ -313,17 +300,7 @@ export function RecruitmentListScreen() {
       {access.add ? (
         <AddProspectSheet open={adding} onClose={() => setAdding(false)} />
       ) : null}
-      <ClosedReasonSheet
-        // A new question opens on no answer.
-        key={
-          mover.asking
-            ? `${mover.asking.candidate.id}:${mover.asking.stages[0]?.key}`
-            : "none"
-        }
-        asking={mover.asking}
-        onCancel={mover.cancel}
-        onConfirm={mover.confirm}
-      />
+      <MoveQuestion mover={mover} />
     </Screen>
   );
 }

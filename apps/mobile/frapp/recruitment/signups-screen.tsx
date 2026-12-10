@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Share, StyleSheet, Text, View } from "react-native";
+import { Platform, Share, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import QRCode from "react-native-qrcode-svg";
 import { formatTimeOfDay, localIsoDate } from "@repo/formatting";
@@ -183,9 +183,11 @@ function CodeCard({
         symbol="share"
         label={WORDS.share}
         onPress={() =>
-          void Share.share({ message: url, url }).catch((error: unknown) =>
-            toast({ line: errorCopy(error) }),
-          )
+          // iOS shares `url` as the link; Android only sends `message`.
+          // Both at once would send the link twice on iOS.
+          void Share.share(
+            Platform.OS === "ios" ? { url } : { message: url },
+          ).catch((error: unknown) => toast({ line: errorCopy(error) }))
         }
       />
     </View>

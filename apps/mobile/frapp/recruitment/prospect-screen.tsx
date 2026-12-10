@@ -7,16 +7,13 @@ import {
 } from "@repo/formatting";
 import {
   RUSH_BOARD_WORDS,
-  RUSH_MOVE_WORDS,
   rushRatingSummary,
-  useRushMoveRequest,
   useRushPipeline,
   type RushPipelineAccess,
   type RushPipelineCandidate,
   type RushStage,
   type RushTag,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
@@ -50,11 +47,10 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
 import { ProspectStrip, useProspectBid } from "./bid-strip";
 import { failed } from "./failed";
 import { KIND_SYMBOLS, LogContact } from "./log-contact-sheet";
-import { ClosedReasonSheet } from "./move-sheet";
+import { MoveQuestion, useRecruitmentMover } from "./move-sheet";
 import { ProspectDetailsSheet } from "./prospect-details-sheet";
 
 /**
@@ -84,15 +80,7 @@ const NOTE_ACTION_SYMBOLS: Record<RushNoteAction["action"], SymbolName> = {
 export function ProspectScreen({ candidateId }: { candidateId: string }) {
   const entry = useRushEntry();
   const pipeline = useRushPipeline({ enabled: entry.show });
-  const mover = useRushMoveRequest<RushStage>({
-    onError: (candidate, error) =>
-      toast({
-        line: toastLine(
-          RUSH_MOVE_WORDS.failed(candidate.display_name),
-          errorCopy(error),
-        ),
-      }),
-  });
+  const mover = useRecruitmentMover();
   const gone = useGoneAfterRecheck(candidateId, pipeline, (read, id) =>
     read.candidates.some((c) => c.id === id),
   );
@@ -148,17 +136,7 @@ export function ProspectScreen({ candidateId }: { candidateId: string }) {
         term={entry.term}
         onMove={mover.request}
       />
-      <ClosedReasonSheet
-        // A new question opens on no answer.
-        key={
-          mover.asking
-            ? `${mover.asking.candidate.id}:${mover.asking.stages[0]?.key}`
-            : "none"
-        }
-        asking={mover.asking}
-        onCancel={mover.cancel}
-        onConfirm={mover.confirm}
-      />
+      <MoveQuestion mover={mover} />
     </>
   );
 }

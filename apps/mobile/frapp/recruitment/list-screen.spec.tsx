@@ -222,6 +222,25 @@ describe("Recruitment's list on the phone", () => {
     expect(shown).not.toContain("Miles Cortez");
   });
 
+  it("keeps the view picked on this phone for the next visit", async () => {
+    await draw();
+    await press(/^Everyone/);
+    act(() => tree!.unmount());
+    await draw();
+    expect(text()).toContain("Jonah Reeves");
+  });
+
+  it("falls back to a view the role has when the kept one isn't theirs", async () => {
+    state.entry = entry(CHAIR);
+    await draw();
+    await press(RUSH_BOARD_WORDS.board);
+    act(() => tree!.unmount());
+    state.entry = entry(MEMBER);
+    await draw();
+    expect(find(RUSH_BOARD_WORDS.board)).toHaveLength(0);
+    expect(text()).toContain(RUSH_WORK_SECTION_TITLES.due);
+  });
+
   it("gives a role that can't own prospects Everyone alone", async () => {
     state.entry = entry(["members:view", "rush:view"]);
     await draw();

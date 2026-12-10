@@ -1,4 +1,5 @@
-import { useState } from "react";
+import type { RushWriteFailed } from "./rush-work";
+import { useRef, useState } from "react";
 import {
   RUSH_FOLLOW_UP_AHEAD_DAYS,
   RUSH_RATING_MAX,
@@ -68,12 +69,6 @@ export type RushProspectSideProps = {
     stages: readonly RushStage[],
   ) => void;
 };
-
-/**
- * How a platform says a refused write: given what didn't happen, the
- * mutation's `onError` (each app's `recruitment/failed.ts`, a toast).
- */
-export type RushProspectFailed = (title: string) => (error: unknown) => void;
 
 /** Every rating a star sets, lowest first. */
 export const RUSH_RATING_STEPS: readonly number[] = Array.from(
@@ -204,7 +199,7 @@ export function useRushProspectOwner({
 }
 
 /** A follow-up as it reads: "Tomorrow, call him". */
-export function rushFollowUpLine(
+export function rushFollowUpDayLine(
   on: string,
   today: string,
   note: string | null | undefined,
@@ -235,7 +230,7 @@ export function useRushProspectFollowUp({
   viewerId,
   failed,
 }: Pick<RushProspectFollowUpProps, "candidate" | "today" | "viewerId"> & {
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
 }) {
   const setFollowUp = useSetRushFollowUp();
   const clear = useClearRushFollowUp();
@@ -260,7 +255,7 @@ export function useRushProspectFollowUp({
   return {
     on,
     forWhom: rushFollowUpFor(candidate, viewerId),
-    line: on ? rushFollowUpLine(on, today, candidate.follow_up_note) : null,
+    line: on ? rushFollowUpDayLine(on, today, candidate.follow_up_note) : null,
     problem,
     max: shiftRushDayKey(today, RUSH_FOLLOW_UP_AHEAD_DAYS),
     /** The day picked, what to do kept. */
@@ -286,13 +281,22 @@ export function useRushFollowUpNote(
   saved: string,
   onSave: (note: string) => void,
 ) {
-  const [typed, setTyped] = useState(saved);
+  const [typed, setTypedState] = useState(saved);
+  // What this edit already sent, so the phone's Done and the blur it causes
+  // send it once; typing again clears it.
+  const sent = useRef<string | null>(null);
+  const setTyped = (next: string) => {
+    sent.current = null;
+    setTypedState(next);
+  };
   return {
     typed,
     setTyped,
     commit: () => {
       const next = typed.trim();
-      if (next !== saved) onSave(next);
+      if (next === saved || next === sent.current) return;
+      sent.current = next;
+      onSave(next);
     },
     reset: () => setTyped(saved),
   };
@@ -304,7 +308,7 @@ export function useRushFollowUpNote(
  */
 export function useRushProspectRating(
   candidate: RushPipelineCandidate,
-  failed: RushProspectFailed,
+  failed: RushWriteFailed,
 ) {
   const rate = useRateRushCandidate();
   return {
@@ -325,7 +329,7 @@ export function useRushProspectRating(
 export function useRushProspectVote(
   candidate: RushPipelineCandidate,
   access: RushPipelineAccess,
-  failed: RushProspectFailed,
+  failed: RushWriteFailed,
 ) {
   const vote = useVoteRushCandidate();
   return {
@@ -343,7 +347,7 @@ export function useRushProspectVote(
 export function useRushProspectTags(
   candidate: RushPipelineCandidate,
   tags: readonly RushTag[],
-  failed: RushProspectFailed,
+  failed: RushWriteFailed,
 ) {
   const setTags = useSetRushCandidateTags();
   const change = (input: { add?: string; remove?: string }) =>
@@ -377,7 +381,7 @@ export function useRushTagSearch({
   canCreate: boolean;
   onAdd: (id: string) => void;
   onDone: () => void;
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
 }) {
   const create = useCreateRushTag();
   const [query, setQuery] = useState("");

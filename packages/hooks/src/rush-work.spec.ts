@@ -288,7 +288,7 @@ describe("the phone list's sections", () => {
   const row = (id: string, extra: Partial<RushPipelineCandidate>) =>
     ({ ...OPEN, id, ...extra }) as unknown as RushPipelineCandidate;
 
-  it("sorts each prospect into Due, Going quiet or On track, closed in none", () => {
+  it("sorts each prospect into Due, Going quiet or On track, closed and accepted in none", () => {
     const sections = rushWorkSections(
       [
         row("fresh-old", {

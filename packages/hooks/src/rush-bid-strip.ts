@@ -1,3 +1,4 @@
+import type { RushWriteFailed } from "./rush-work";
 import { useState } from "react";
 import { RUSH_BID_RESCIND_REASON_MAX, sortRushStages } from "@repo/validation";
 import {
@@ -36,8 +37,6 @@ import {
 
 /** A toast's line, said the app's own way. */
 export type RushBidToast = (line: string) => void;
-/** A refused write's handler for a title ("Couldn't extend the bid"). */
-export type RushBidFailed = (title: string) => (error: unknown) => void;
 
 /** The strip under a prospect's name: its symbol, symbol word and line. */
 export interface RushProspectStripView {
@@ -182,7 +181,7 @@ export function useRushBidStrip({
   onMove,
   onToast,
   onError,
-}: RushProspectBidInput & { onToast: RushBidToast; onError: RushBidFailed }) {
+}: RushProspectBidInput & { onToast: RushBidToast; onError: RushWriteFailed }) {
   const extend = useBidRushCandidate();
   const decline = useRecordRushDecline();
   const confirm = useConfirmRushAcceptance();
@@ -333,7 +332,7 @@ export function useRushAcceptanceForm({
   candidate: RushPipelineCandidate;
   onClose: () => void;
   onToast: RushBidToast;
-  onError: RushBidFailed;
+  onError: RushWriteFailed;
 }) {
   const record = useRecordRushAcceptance();
   const [email, setEmail] = useState("");

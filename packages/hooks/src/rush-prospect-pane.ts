@@ -27,7 +27,7 @@ import {
   type RushThreadDay,
   type RushThreadItem,
 } from "./rush-prospect";
-import { rushMemberOptions } from "./rush-work";
+import { rushMemberOptions, type RushWriteFailed } from "./rush-work";
 import { useCandidateForm } from "./use-interest-form";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
 import {
@@ -53,9 +53,6 @@ import { useViewerUserId } from "./use-user";
  * `log-contact-sheet.tsx`) share, so both behave alike. Each app keeps only
  * its rendering, and passes in how it says a refused write (`failed`).
  */
-
-/** How an app says a refused write: a title, then a handler for the error. */
-export type RushProspectFailed = (title: string) => (error: unknown) => void;
 
 /** The thread column's props, on both apps. */
 export type RushProspectThreadProps = {
@@ -170,7 +167,7 @@ export function useRushProspectThread({
   hold,
   failed,
 }: Omit<RushProspectThreadProps, "stages" | "viewerName"> & {
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
 }) {
   const writable = hold === null;
   const self = viewerId !== null && candidate.user_id === viewerId;
@@ -270,7 +267,7 @@ export function useRushNoteLine({
   canManage,
   writable,
   failed,
-}: RushNoteLineProps & { failed: RushProspectFailed }) {
+}: RushNoteLineProps & { failed: RushWriteFailed }) {
   const edit = useEditRushNote();
   const remove = useDeleteRushNote();
   const [editing, setEditing] = useState<string | null>(null);
@@ -351,7 +348,7 @@ export function useRushQuickContact({
 }: {
   candidateId: string;
   viewerName: string | null;
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
 }): (kind: RushContactKind) => void {
   const log = useLogRushContact();
   return (kind) =>
@@ -392,7 +389,7 @@ export function useRushContactDraft({
 }: {
   candidate: Pick<RushPipelineCandidate, "id">;
   viewerName: string | null;
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
   onClose: () => void;
 }) {
   const log = useLogRushContact();
@@ -454,7 +451,7 @@ export function useRushNoteComposer({
 }: {
   candidateId: string;
   draftable: boolean;
-  failed: RushProspectFailed;
+  failed: RushWriteFailed;
 }) {
   const add = useAddRushNote();
   const keys = useKeptDraftKeys();

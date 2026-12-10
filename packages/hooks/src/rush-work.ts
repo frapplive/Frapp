@@ -83,6 +83,12 @@ export function rushFollowUpList<C extends RushPipelineCandidate>(
   return [...mine].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
 }
 
+/**
+ * How a screen says a refused recruitment write: called with what didn't
+ * happen, it returns the error handler (web's and the phone's `failed.ts`).
+ */
+export type RushWriteFailed = (title: string) => (error: unknown) => void;
+
 /** One of the phone list's three sections (R14Phones), in its order. */
 export type RushWorkSectionKey = "due" | "quiet" | "onTrack";
 
@@ -103,8 +109,8 @@ export type RushWorkSection<C> = {
  * **Due**, a follow-up today or past, oldest day first; **Going quiet**, an
  * open prospect the chapter's stale days have passed without a contact (the
  * Summary's "Need a follow-up" rule), longest quiet first; **On track**,
- * everyone else who isn't closed, newest first. A closed prospect is in none:
- * the chair's board folds them into its Closed chip. Every section is
+ * everyone else who isn't closed, newest first. A closed or accepted prospect
+ * is in none: the chair's board folds them into its Closed chip. Every section is
  * returned, empty or not, so each can say it is empty in its own line.
  */
 export function rushWorkSections<C extends RushPipelineCandidate>(
@@ -116,7 +122,9 @@ export function rushWorkSections<C extends RushPipelineCandidate>(
   const quiet: C[] = [];
   const onTrack: C[] = [];
   for (const c of candidates) {
-    if (c.closed_reason != null) continue;
+    // Closed or accepted is done work: the board folds both into Closed,
+    // and `rushOpenProspectCount` leaves both out of the header's count.
+    if (!isRushWorkOpen(c)) continue;
     if (isRushFollowUpDue(c, today)) due.push(c);
     else if (isRushCandidateStale(c, staleDays, today)) quiet.push(c);
     else onTrack.push(c);
