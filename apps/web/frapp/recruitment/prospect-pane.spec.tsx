@@ -7,6 +7,12 @@ import {
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import {
+  RUSH_NO_RESULTS,
+  rushCandidateFixture,
+  RUSH_STAGE_STAMP,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { ProspectPane } from "./prospect-pane";
 
 /**
@@ -137,18 +143,15 @@ function daysAgo(days: number, hour: number, minute = 0): Date {
 const TODAY = localIsoDate(new Date());
 
 function stage(key: string, label: string, position: number, category = "met") {
-  return {
-    id: key,
-    chapter_id: "c1",
+  return rushStageFixture(
     key,
     label,
-    category,
+    category as RushStage["category"],
     position,
-    hidden: false,
-    created_at: "2026-11-01T12:00:00Z",
-    updated_at: "2026-11-01T12:00:00Z",
-  } as RushStage;
+    RUSH_STAGE_STAMP,
+  );
 }
+
 const STAGES = [
   stage("new", "New", 0, "new"),
   stage("met", "Met", 1, "met"),
@@ -160,46 +163,16 @@ const CHAIR = [...ALL, "rush:bid", "rush:manage"];
 const RECRUITER = [...ALL, "rush:bid"];
 
 function prospect(overrides: Partial<RushPipelineCandidate> = {}) {
-  return {
-    id: "p1",
-    display_name: "Owen Bradley",
-    user_id: null,
+  return rushCandidateFixture({
     stage: "engaged",
-    closed_reason: null,
-    bid_status: "none",
     created_by: "u2",
     created_by_name: "Cole Hartman",
-    origin: "manual",
     created_at: daysAgo(6, 14, 14).toISOString(),
-    tag_ids: [],
-    rating_average: null,
-    rating_count: 0,
-    viewer_rating: null,
-    vote_count: 0,
-    viewer_has_voted: false,
+    ...RUSH_NO_RESULTS,
     owner_id: "me",
     owner_name: "Finn Gallagher",
-    last_contact_on: null,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...overrides,
-  } as RushPipelineCandidate;
+  });
 }
 
 function note(id: string, at: Date, author = "u2", body = "Plays club soccer") {

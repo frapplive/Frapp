@@ -1,7 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { RushPipelineAccess } from "./rush-pipeline";
-import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
+import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
+import type { RushPipelineCandidate } from "./use-rush-pipeline";
 
 /**
  * The bid on a prospect, shared by web's and the phone's `bid-strip.tsx`:
@@ -44,24 +45,7 @@ import {
 
 const TODAY = "2026-12-10";
 
-function stage(
-  key: string,
-  label: string,
-  category: RushStage["category"],
-  position: number,
-): RushStage {
-  return {
-    id: key,
-    chapter_id: "c",
-    key,
-    label,
-    category,
-    position,
-    hidden: false,
-    created_at: "",
-    updated_at: "",
-  };
-}
+const stage = rushStageFixture;
 
 const STAGES = [
   stage("passed", "Passed", "closed", 0),
@@ -69,30 +53,8 @@ const STAGES = [
   stage("new", "New", "new", 0),
 ];
 
-function candidate(
-  extra: Partial<RushPipelineCandidate> = {},
-): RushPipelineCandidate {
-  return {
-    id: "p1",
-    display_name: "Owen Bradley",
-    user_id: null,
-    stage: "bid_ready",
-    closed_reason: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
-    ...extra,
-  } as RushPipelineCandidate;
-}
+const candidate = (extra: Partial<RushPipelineCandidate> = {}) =>
+  rushCandidateFixture({ stage: "bid_ready", ...extra });
 
 const OPEN = {
   bid_state: "extended" as const,

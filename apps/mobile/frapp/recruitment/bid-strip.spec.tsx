@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
+import type { RushPipelineCandidate } from "@repo/hooks";
 
 /**
  * The bid on a prospect's phone screen (#7501, 3G8; R15Recruit), web's
@@ -47,36 +47,21 @@ vi.mock("@repo/hooks/use-rush", async (importOriginal) => ({
   useBidRushCandidate: mutation("extend"),
 }));
 
+import { RUSH_BID_STRIP_WORDS as STRIP, RUSH_BID_WORDS } from "@repo/hooks";
 import {
-  RUSH_BID_STRIP_WORDS as STRIP,
-  RUSH_BID_WORDS,
-} from "@repo/hooks";
+  rushCandidateFixture,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import { ProspectStrip, useProspectBid } from "@/frapp/recruitment/bid-strip";
 import { MoreMenu } from "@/frapp/ui/menu";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
 const TODAY = "2026-12-10";
 
-function stage(
-  key: string,
-  label: string,
-  category: RushStage["category"],
-  position: number,
-): RushStage {
-  return {
-    id: key,
-    chapter_id: "c",
-    key,
-    label,
-    category,
-    position,
-    hidden: false,
-    created_at: "",
-    updated_at: "",
-  };
-}
+const stage = rushStageFixture;
 
 const STAGES = [
   stage("new", "New", "new", 0),
@@ -84,39 +69,12 @@ const STAGES = [
   stage("passed", "Passed", "closed", 0),
 ];
 
-function candidate(
-  extra: Partial<RushPipelineCandidate> = {},
-): RushPipelineCandidate {
-  return {
-    id: "p1",
-    display_name: "Owen Bradley",
-    user_id: null,
+const candidate = (extra: Partial<RushPipelineCandidate> = {}) =>
+  rushCandidateFixture({
     stage: "bid_ready",
-    closed_reason: null,
-    created_by: "u",
-    created_by_name: "Finn Gallagher",
-    origin: "manual",
     created_at: `${TODAY}T03:00:00.000Z`,
-    tag_ids: [],
-    owner_id: null,
-    owner_name: null,
-    last_contact_on: null,
-    follow_up_on: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...extra,
-  } as RushPipelineCandidate;
-}
+  });
 
 /** An open bid, out yesterday and expiring in a week. */
 const OPEN = {
@@ -157,7 +115,9 @@ function Harness({
         label="More for Owen Bradley"
         entries={[
           ...bid.entries,
-          ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
+          ...(bid.danger.length > 0
+            ? ["separator" as const, ...bid.danger]
+            : []),
         ]}
       />
       {bid.dialogs}
@@ -180,24 +140,9 @@ const draw = async (
   });
 };
 const text = () => screenText(tree!);
-const find = (label: string | RegExp, handler = "onPress") =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.props[handler] === "function" &&
-      typeof node.props.accessibilityLabel === "string" &&
-      (typeof label === "string"
-        ? node.props.accessibilityLabel === label
-        : label.test(node.props.accessibilityLabel)),
-  );
+const { find, press } = pressByLabel(() => tree!);
 const labels = () =>
   find(/./).map((node) => node.props.accessibilityLabel as string);
-const press = async (label: string | RegExp) => {
-  const [node] = find(label);
-  if (!node) throw new Error(`Nothing to press named ${String(label)}`);
-  await act(async () =>
-    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-  );
-};
 const type = async (label: string | RegExp, value: string) => {
   const [node] = find(label, "onChangeText");
   if (!node) throw new Error(`No field named ${String(label)}`);
@@ -337,10 +282,9 @@ describe("the bid on a prospect's screen", () => {
     await draw(candidate({ stage: "new" }), BID);
     await press("More for Owen Bradley");
     await press(STRIP.close);
-    expect(onMove).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "p1" }),
-      [expect.objectContaining({ key: "passed" })],
-    );
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
+      expect.objectContaining({ key: "passed" }),
+    ]);
 
     act(() => tree?.unmount());
     onMove.mockClear();
@@ -350,9 +294,8 @@ describe("the bid on a prospect's screen", () => {
     );
     expect(text()).toContain("Passed");
     await press(STRIP.reopen);
-    expect(onMove).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "p1" }),
-      [expect.objectContaining({ key: "new" })],
-    );
+    expect(onMove).toHaveBeenCalledWith(expect.objectContaining({ id: "p1" }), [
+      expect.objectContaining({ key: "new" }),
+    ]);
   });
 });

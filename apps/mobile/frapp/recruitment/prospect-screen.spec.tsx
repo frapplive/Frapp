@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
+import type { RushPipelineCandidate } from "@repo/hooks";
 import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
 
 /**
@@ -118,6 +118,11 @@ import {
   RUSH_BOARD_WORDS,
   RUSH_MOVE_WORDS,
 } from "@repo/hooks";
+import {
+  rushCandidateFixture,
+  rushPipelineFixture,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import { RUSH_CONTACT_KIND_PAST } from "@repo/validation";
@@ -126,29 +131,13 @@ import {
   ProspectScreen,
 } from "@/frapp/recruitment/prospect-screen";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
 /** Today on this phone, in whatever time zone the run is in. */
 const TODAY = "2026-12-10";
 
-function stage(
-  key: string,
-  label: string,
-  category: RushStage["category"],
-  position: number,
-): RushStage {
-  return {
-    id: key,
-    chapter_id: "c",
-    key,
-    label,
-    category,
-    position,
-    hidden: false,
-    created_at: "",
-    updated_at: "",
-  };
-}
+const stage = rushStageFixture;
 
 const STAGES = [
   stage("new", "New", "new", 0),
@@ -158,48 +147,12 @@ const STAGES = [
   stage("withdrew", "Withdrew", "closed", 1),
 ];
 
-function candidate(
-  extra: Partial<RushPipelineCandidate> = {},
-): RushPipelineCandidate {
-  return {
-    id: "p1",
-    display_name: "Owen Bradley",
-    user_id: null,
-    stage: "new",
-    closed_reason: null,
-    bid_status: "none",
-    created_by: "u",
-    created_by_name: "Finn Gallagher",
-    origin: "manual",
+const candidate = (extra: Partial<RushPipelineCandidate> = {}) =>
+  rushCandidateFixture({
     // Midday in UTC, so the day is the same in Tokyo.
     created_at: `${TODAY}T03:00:00.000Z`,
-    tag_ids: [],
-    viewer_rating: null,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
-    last_contact_on: null,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...extra,
-  } as RushPipelineCandidate;
-}
+  });
 
 const MEMBER = ["members:view", "rush:view", "rush:add"];
 
@@ -217,7 +170,7 @@ function pipeline(
   extra: Record<string, unknown> = {},
 ) {
   return {
-    data: { stages: STAGES, tags: [], candidates, stale_days: 7 },
+    data: rushPipelineFixture({ stages: STAGES, candidates }),
     isError: false,
     error: null,
     isFetching: false,
@@ -238,24 +191,9 @@ const draw = async () => {
   });
 };
 const text = () => screenText(tree!);
-const find = (label: string | RegExp, handler = "onPress") =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.props[handler] === "function" &&
-      typeof node.props.accessibilityLabel === "string" &&
-      (typeof label === "string"
-        ? node.props.accessibilityLabel === label
-        : label.test(node.props.accessibilityLabel)),
-  );
+const { find, press } = pressByLabel(() => tree!);
 const labels = () =>
   find(/./).map((node) => node.props.accessibilityLabel as string);
-const press = async (label: string | RegExp) => {
-  const [node] = find(label);
-  if (!node) throw new Error(`Nothing to press named ${String(label)}`);
-  await act(async () =>
-    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-  );
-};
 const type = async (label: string, value: string) => {
   const [node] = find(label, "onChangeText");
   if (!node) throw new Error(`No field named ${label}`);
@@ -401,9 +339,9 @@ describe("a prospect on the phone", () => {
       candidate({ stage: "passed", closed_reason: "not_interested" }),
     ]);
     await draw();
-    expect(tree!.root.findAll((n) => n.props.testID === "bid-strip").length).toBe(
-      1,
-    );
+    expect(
+      tree!.root.findAll((n) => n.props.testID === "bid-strip").length,
+    ).toBe(1);
     await press(STRIP.reopen);
     expect(state.calls.move).toHaveBeenCalledWith(
       { candidateId: "p1", stage: "new", closedReason: undefined },
@@ -420,7 +358,10 @@ describe("a prospect on the phone", () => {
   });
 
   it("waits while the read is in flight, and never calls a prospect gone then", async () => {
-    state.pipeline = pipeline([], { isFetching: true, fetchStatus: "fetching" });
+    state.pipeline = pipeline([], {
+      isFetching: true,
+      fetchStatus: "fetching",
+    });
     await draw();
     expect(text()).not.toContain(RUSH_BOARD_WORDS.gone);
   });
@@ -451,9 +392,9 @@ describe("the Details sheet", () => {
   it("lets rush:add pick the stage and claim an unowned prospect", async () => {
     await draw();
     await press(PROSPECT_PHONE_WORDS.details);
-    expect(labels().some((l) => l.startsWith(WORDS.stageOf("Owen Bradley")))).toBe(
-      true,
-    );
+    expect(
+      labels().some((l) => l.startsWith(WORDS.stageOf("Owen Bradley"))),
+    ).toBe(true);
     await press(WORDS.claim);
     expect(state.calls.setOwner).toHaveBeenCalledWith(
       { candidateId: "p1", ownerId: "me", ownerName: "Cole Hartman" },

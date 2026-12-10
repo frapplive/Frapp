@@ -8,6 +8,11 @@ import {
   type RushStage,
   type RushTag,
 } from "@repo/hooks";
+import {
+  rushCandidateFixture,
+  RUSH_STAGE_STAMP,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { ProspectSide } from "./prospect-side";
 
 /**
@@ -79,18 +84,15 @@ const CHAIR = [...RESULTS, "rush:manage", "rush:bid"];
 const TODAY = localIsoDate(new Date());
 
 function stage(key: string, label: string, position: number, category = "met") {
-  return {
-    id: key,
-    chapter_id: "c1",
+  return rushStageFixture(
     key,
     label,
-    category,
+    category as RushStage["category"],
     position,
-    hidden: false,
-    created_at: "2026-11-01T12:00:00Z",
-    updated_at: "2026-11-01T12:00:00Z",
-  } as RushStage;
+    RUSH_STAGE_STAMP,
+  );
 }
+
 const STAGES = [
   stage("new", "New", 0, "new"),
   stage("met", "Met", 1, "met"),
@@ -104,46 +106,19 @@ function tag(id: string, label: string): RushTag {
 const TAGS = [tag("t1", "Soccer"), tag("t2", "Wants to live in")];
 
 function prospect(overrides: Partial<RushPipelineCandidate> = {}) {
-  return {
-    id: "p1",
-    display_name: "Owen Bradley",
-    user_id: null,
+  return rushCandidateFixture({
     stage: "engaged",
-    closed_reason: null,
-    bid_status: "none",
     created_by: "u2",
     created_by_name: "Cole Hartman",
-    origin: "manual",
     created_at: new Date().toISOString(),
     tag_ids: ["t1"],
     rating_average: 4.4,
     rating_count: 12,
     viewer_rating: 3,
     vote_count: 13,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
     last_contact_on: TODAY,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...overrides,
-  } as RushPipelineCandidate;
+  });
 }
 
 const onMove = vi.fn();

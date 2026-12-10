@@ -1,6 +1,6 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
+import type { RushPipelineCandidate } from "@repo/hooks";
 import type { RushPipelineAccess } from "@repo/hooks/rush-pipeline";
 
 /**
@@ -60,6 +60,11 @@ import {
   RUSH_MOVE_WORDS,
   RUSH_WORK_SECTION_TITLES,
 } from "@repo/hooks";
+import {
+  rushCandidateFixture,
+  rushPipelineFixture,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { rushPipelineAccess } from "@repo/hooks/rush-pipeline";
 import { RUSH_CLOSED_REASON_LABELS } from "@repo/validation";
 import {
@@ -68,29 +73,13 @@ import {
 } from "@/frapp/recruitment/list-screen";
 import { RECRUITMENT_LIST_WORDS as WORDS } from "@/frapp/recruitment/words";
 import { FrappUi } from "@/frapp/ui/provider";
+import { pressByLabel } from "@/test/press-by-label";
 import { screenText } from "@/test/screen-text";
 
 /** Today on this phone, in whatever time zone the run is in. */
 const TODAY = "2026-12-10";
 
-function stage(
-  key: string,
-  label: string,
-  category: RushStage["category"],
-  position: number,
-): RushStage {
-  return {
-    id: key,
-    chapter_id: "c",
-    key,
-    label,
-    category,
-    position,
-    hidden: false,
-    created_at: "",
-    updated_at: "",
-  };
-}
+const stage = rushStageFixture;
 
 const STAGES = [
   stage("new", "New", "new", 0),
@@ -98,50 +87,18 @@ const STAGES = [
   stage("passed", "Passed", "closed", 0),
 ];
 
-function candidate(
+const candidate = (
   id: string,
   name: string,
   extra: Partial<RushPipelineCandidate> = {},
-): RushPipelineCandidate {
-  return {
+) =>
+  rushCandidateFixture({
     id,
     display_name: name,
-    user_id: null,
-    stage: "new",
-    closed_reason: null,
-    bid_status: "none",
-    created_by: "u",
-    created_by_name: "Finn Gallagher",
-    origin: "manual",
     // Midday in UTC, so the day is the same in Tokyo.
     created_at: `${TODAY}T03:00:00.000Z`,
-    tag_ids: [],
-    viewer_rating: null,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
-    last_contact_on: null,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...extra,
-  } as RushPipelineCandidate;
-}
+  });
 
 const PROSPECTS = [
   // Due: a follow-up today, owned by the viewer.
@@ -186,7 +143,7 @@ function pipeline(
   extra: Record<string, unknown> = {},
 ) {
   return {
-    data: { stages: STAGES, tags: [], candidates, stale_days: 7 },
+    data: rushPipelineFixture({ stages: STAGES, candidates }),
     isError: false,
     error: null,
     isFetching: false,
@@ -206,29 +163,7 @@ const draw = async () => {
   });
 };
 const text = () => screenText(tree!);
-const find = (label: string | RegExp, handler = "onPress") =>
-  tree!.root.findAll(
-    (node) =>
-      typeof node.props[handler] === "function" &&
-      typeof node.props.accessibilityLabel === "string" &&
-      (typeof label === "string"
-        ? node.props.accessibilityLabel === label
-        : label.test(node.props.accessibilityLabel)),
-  );
-const press = async (label: string | RegExp) => {
-  const [node] = find(label);
-  if (!node) throw new Error(`Nothing to press named ${String(label)}`);
-  await act(async () =>
-    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-  );
-};
-const longPress = async (label: string | RegExp) => {
-  const [node] = find(label, "onLongPress");
-  if (!node) throw new Error(`Nothing to hold named ${String(label)}`);
-  await act(async () =>
-    node.props.onLongPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
-  );
-};
+const { find, press, longPress } = pressByLabel(() => tree!);
 
 beforeEach(() => {
   vi.clearAllMocks();
