@@ -224,7 +224,7 @@ export type BackworkRowLines = {
   redacted: boolean;
 };
 
-export function backworkCourseLine(
+function backworkCourseLine(
   row: LibraryRow,
   nickname: string | null = null,
 ): string | null {
@@ -233,7 +233,7 @@ export function backworkCourseLine(
   return nickname ? `${parts} (${nickname})` : parts;
 }
 
-export function backworkTypeLine(resource: BackworkResource): string | null {
+function backworkTypeLine(resource: BackworkResource): string | null {
   if (!resource.assignment_type) return null;
   return resource.assignment_number != null
     ? `${resource.assignment_type} ${resource.assignment_number}`

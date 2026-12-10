@@ -45,7 +45,7 @@ export type CourseEditBody = {
 };
 
 /** How the edit compares nicknames: collapsed and lowercased. */
-export function nicknameKey(text: string): string {
+function nicknameKey(text: string): string {
   return collapseCourseText(text).toLowerCase();
 }
 
