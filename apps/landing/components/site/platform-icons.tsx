@@ -57,3 +57,17 @@ export const PLATFORM_ICONS = {
   Windows: WindowsIcon,
   Web: WebIcon,
 } as const;
+
+/**
+ * Google's credit line for the Android robot, which its brand terms ask for
+ * wherever the robot appears (Paul, 2026-12-10: add it). Shown once under
+ * each Apps section that draws the robot.
+ */
+export function AndroidCredit() {
+  return (
+    <p className="credit">
+      The Android robot is reproduced or modified from work created and shared by Google and used
+      according to terms described in the Creative Commons 3.0 Attribution License.
+    </p>
+  );
+}

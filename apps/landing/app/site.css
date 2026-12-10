@@ -3609,6 +3609,13 @@ h2.d.big {
   letter-spacing: -0.02em;
   line-height: 34px;
 }
+.credit {
+  margin: 18px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.45);
+  max-width: 640px;
+}
 .pl5 > li > svg {
   flex: none;
   color: rgba(255, 255, 255, 0.86);

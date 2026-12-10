@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { AppsGlows, DevicePair, DeviceStage } from "../../components/site/devices";
-import { PLATFORM_ICONS } from "../../components/site/platform-icons";
+import { AndroidCredit, PLATFORM_ICONS } from "../../components/site/platform-icons";
 import { SiteShell } from "../../components/site/site-shell";
 import { WaitlistForm } from "../../components/site/waitlist-form";
 import { routeMetadata } from "../../lib/route-metadata";
@@ -49,6 +49,7 @@ export default function AppsPage() {
             );
           })}
         </ul>
+        <AndroidCredit />
       </section>
     </SiteShell>
   );

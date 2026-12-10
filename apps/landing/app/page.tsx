@@ -8,6 +8,7 @@ import { HeroNarrow } from "../components/home/hero-narrow";
 import { HeroWide } from "../components/home/hero-wide";
 import { WeekSection } from "../components/home/week";
 import { AppsGlows, DevicePair, DeviceStage, PairRows } from "../components/site/devices";
+import { AndroidCredit } from "../components/site/platform-icons";
 import { SiteShell } from "../components/site/site-shell";
 import { FeatureList } from "../components/site/feature-list";
 import { WashField } from "../components/site/wash-field";
@@ -90,11 +91,13 @@ function AppsSection() {
           <AppsGlows />
           <DeviceStage chips />
         </div>
+        <AndroidCredit />
       </section>
       <section className="sec2 only-narrow" aria-labelledby="apps-n">
         <Head label="Apps" title="On your phone, your computer and the web." id="apps-n" />
         <DevicePair />
         <PairRows />
+        <AndroidCredit />
       </section>
     </>
   );
