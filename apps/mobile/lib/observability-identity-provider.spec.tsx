@@ -18,8 +18,7 @@ const session = vi.hoisted(() => ({
   chapter: "mobile-chap" as string | null,
   getIdentity: vi.fn(),
   sentryDsn: "https://examplepublickey@o0.ingest.sentry.io/0" as
-    | string
-    | undefined,
+    string | undefined,
   posthogReady: true,
 }));
 
@@ -46,9 +45,8 @@ vi.mock("@sentry/react-native", () => ({
   setUser: sentrySetUser,
 }));
 
-const { ObservabilityIdentityProvider } = await import(
-  "./observability-identity-provider"
-);
+const { ObservabilityIdentityProvider } =
+  await import("./observability-identity-provider");
 
 function identityTree(queryClient: QueryClient) {
   return (
@@ -143,7 +141,9 @@ describe("mobile ObservabilityIdentityProvider", () => {
     });
     mountIdentityTree();
     await waitFor(() => {
-      expect(session.getIdentity).toHaveBeenCalledWith("/v1/analytics/identity");
+      expect(session.getIdentity).toHaveBeenCalledWith(
+        "/v1/analytics/identity",
+      );
     });
   });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronRight, Mail, Unlink } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { UserIdentity } from "@supabase/supabase-js";
 import {
@@ -21,14 +21,16 @@ import {
   type SignInMethodKey,
 } from "@repo/hooks";
 import { describeIdentityLinkError } from "@repo/hooks/auth-error-copy";
-import { CONTROL_WORDS, NEW_FRAPP_ROW_WORDS } from "@repo/validation";
-import { LINKING_PARAM, startWebLink } from "@/lib/auth/link-identity";
-import { LINK_ERROR_PARAM } from "@/lib/auth/redirect";
-import { signOutCurrentSession } from "@/lib/auth/session";
+import {
+  CONTROL_WORDS,
+  NEW_FRAPP_ROW_WORDS,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
+import { startWebLink } from "@/lib/auth/link-identity";
 import { desktopBridge } from "@/lib/desktop/bridge";
+import { useSignInLinkReturn } from "@/lib/linked-apps/returns";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useLeaveAccount } from "../gate/use-leave-account";
-import { SIGN_IN_PATH } from "../routes";
 import { useConfirmDropUploads } from "../shell/confirm-drop-uploads";
 import { useLeavePreview } from "../shell/use-leave-preview";
 import { BrandMark } from "../ui/brand-marks";
@@ -106,33 +108,15 @@ const MARKS: Readonly<Record<SignInMethodKey, ReactNode>> = {
   apple: <BrandMark name="apple" />,
 };
 
-/** Says how a Link round trip ended, once, and takes it out of the address. */
-function useLinkReturn() {
-  const handled = useRef(false);
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    const provider = url.searchParams.get(LINKING_PARAM);
-    const failure = url.searchParams.get(LINK_ERROR_PARAM);
-    if (!provider && !failure) return;
-    const label =
-      provider === "google" || provider === "apple"
-        ? signInMethodLabel(provider)
-        : "that account";
+function SignInMethods() {
+  // How a Link round trip ended, said once (`lib/linked-apps/returns.ts`).
+  useSignInLinkReturn(({ label, failure }) =>
     toast({
       line: failure
         ? `${SIGN_IN_LINK_COPY.linkFailedTitle(label)}. ${describeIdentityLinkError({ code: failure }, label)}`
         : SIGN_IN_LINK_COPY.linked(label),
-    });
-    url.searchParams.delete(LINKING_PARAM);
-    url.searchParams.delete(LINK_ERROR_PARAM);
-    window.history.replaceState(null, "", url.toString());
-  }, []);
-}
-
-function SignInMethods() {
-  useLinkReturn();
+    }),
+  );
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState<LinkableSignInMethodKey | null>(null);
   const [asking, setAsking] = useState<SignInMethod<UserIdentity> | null>(null);
@@ -299,28 +283,19 @@ function SignInMethods() {
 /**
  * Sign out, and Delete account in red. Signing out asks first only where
  * a bulk upload would be lost (#3499), as your menu's does; deleting asks
- * with today's words, then signs out (`useLeaveAccount`).
+ * with today's words and what Bulk upload would drop, then signs out
+ * (`useLeaveAccount`).
  */
 function SessionRows() {
   const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
-  const [signingOut, setSigningOut] = useState(false);
   const leave = useLeaveAccount({
     onFailed: (line, signOutFailed) =>
-      toast({ line: signOutFailed ? ACCOUNT_PAGE_WORDS.signOutFailed : line }),
+      toast({ line: signOutFailed ? TERMS_PROMPT_COPY.signOutFailed : line }),
   });
-  const busy = signingOut || leave.leaving !== null;
-
+  const busy = leave.leaving !== null;
   const signOut = () => {
     void confirmDrop("sign-out").then((agreed) => {
-      if (!agreed) return;
-      setSigningOut(true);
-      void signOutCurrentSession().then(
-        () => window.location.assign(SIGN_IN_PATH),
-        () => {
-          setSigningOut(false);
-          toast({ line: ACCOUNT_PAGE_WORDS.signOutFailed });
-        },
-      );
+      if (agreed) void leave.signOut();
     });
   };
 

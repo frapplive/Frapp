@@ -41,7 +41,8 @@ const recorderModules = createIsolatedModule<RecorderNativeModules>({
   isUnavailable: isWebOrExpoGo,
 });
 
-export const setRecorderModulesLoaderForTests = recorderModules.setLoaderForTests;
+export const setRecorderModulesLoaderForTests =
+  recorderModules.setLoaderForTests;
 
 /** Where each platform's recorder writes under the app's documents. */
 const RECORDING_FOLDERS = ["ExpoAudio", "Audio"];
@@ -220,7 +221,11 @@ export function createRecorderDevice({
       // written down before an update is looked for by its name.
       for (const folder of RECORDING_FOLDERS) {
         try {
-          const moved = new files.File(files.Paths.document, folder, nameOf(uri));
+          const moved = new files.File(
+            files.Paths.document,
+            folder,
+            nameOf(uri),
+          );
           if (moved.exists) return moved.uri;
         } catch {
           // Not there.

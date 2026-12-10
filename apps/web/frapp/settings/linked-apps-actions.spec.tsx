@@ -107,6 +107,24 @@ describe("Linked apps' returns", () => {
     expect(state.confirmDiscord).toHaveBeenCalledTimes(1);
   });
 
+  it("says a sign-in that came back without connecting, and strips it", () => {
+    arriveAt("?section=apps&gcal=denied");
+    renderHook(() => useGoogleCalendarRow());
+    expect(window.location.search).toBe("?section=apps");
+    expect(toast).toHaveBeenCalledWith({
+      line: "Google Calendar wasn't connected.",
+    });
+    expect(state.confirmGoogle).not.toHaveBeenCalled();
+  });
+
+  it("says a Discord sign-in that was declined, and strips it", () => {
+    arriveAt("?section=apps&discord=declined");
+    renderHook(() => useDiscordRow());
+    expect(window.location.search).toBe("?section=apps");
+    expect(toast).toHaveBeenCalledTimes(1);
+    expect(state.confirmDiscord).not.toHaveBeenCalled();
+  });
+
   it("does nothing on an ordinary visit", () => {
     arriveAt("?section=apps");
     renderHook(() => useGoogleCalendarRow());

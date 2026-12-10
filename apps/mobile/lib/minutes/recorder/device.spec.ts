@@ -4,7 +4,9 @@ import { fileURLToPath } from "node:url";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Platform } from "react-native";
 
-const constantsState = vi.hoisted(() => ({ executionEnvironment: "standalone" }));
+const constantsState = vi.hoisted(() => ({
+  executionEnvironment: "standalone",
+}));
 vi.mock("expo-constants", () => ({
   default: {
     get executionEnvironment() {
@@ -66,7 +68,9 @@ function fakeModules() {
     addListener: vi.fn(
       (_event: string, listener: (status: { isFinished: boolean }) => void) => {
         listeners.push(listener);
-        return { remove: () => void listeners.splice(listeners.indexOf(listener), 1) };
+        return {
+          remove: () => void listeners.splice(listeners.indexOf(listener), 1),
+        };
       },
     ),
     release: vi.fn(() => void calls.push("release")),
@@ -93,7 +97,9 @@ function fakeModules() {
 
   const uriOf = (parts: unknown[]) =>
     parts
-      .map((part) => (typeof part === "string" ? part : (part as { uri: string }).uri))
+      .map((part) =>
+        typeof part === "string" ? part : (part as { uri: string }).uri,
+      )
       .join("/");
   class File {
     uri: string;
@@ -217,7 +223,9 @@ describe("createRecorderDevice", () => {
 
     expect(await device.backgroundAllowed()).toBe(true);
     // expo-audio's request throws on iOS, so it must not be made there.
-    expect(fake.audio.requestNotificationPermissionsAsync).not.toHaveBeenCalled();
+    expect(
+      fake.audio.requestNotificationPermissionsAsync,
+    ).not.toHaveBeenCalled();
     Platform.OS = "android";
     fake.permissions.notifications = false;
     expect(await device.backgroundAllowed()).toBe(false);
@@ -302,7 +310,9 @@ describe("createRecorderDevice", () => {
     expect(device.locate(`${DOCS}/ExpoAudio/recording-9.aac`)).toBe(
       `${DOCS}/ExpoAudio/recording-9.aac`,
     );
-    expect(device.locate("file:///old-container/ExpoAudio/gone.aac")).toBeNull();
+    expect(
+      device.locate("file:///old-container/ExpoAudio/gone.aac"),
+    ).toBeNull();
   });
 
   it("measures, reads a stretch of, and removes a file", () => {

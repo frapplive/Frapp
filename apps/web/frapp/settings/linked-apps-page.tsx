@@ -10,7 +10,9 @@ import {
 import { useState, type ReactNode } from "react";
 import {
   CALENDAR_LINK_COPY,
+  DISCORD_UNLINK_COPY,
   GOOGLE_CALENDAR_WEB,
+  LINKED_STATUS_SYMBOL,
   LINKED_APPS_WORDS,
   discordLinkedState,
   googleCalendarDisconnectCopy,
@@ -18,13 +20,8 @@ import {
   linkedStatusLabel,
   useCurrentChapter,
   type LinkedAppState,
-  type LinkedAppTone,
 } from "@repo/hooks";
-import {
-  CONTROL_WORDS,
-  ERROR_CARD_WORDS,
-  type StatusSymbolName,
-} from "@repo/validation";
+import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { BrandMark } from "../ui/brand-marks";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -85,12 +82,6 @@ export function LinkedAppsPage() {
   );
 }
 
-const TONE_STATUS: Readonly<Record<LinkedAppTone, StatusSymbolName>> = {
-  connected: "done",
-  off: "excused",
-  expired: "absent",
-};
-
 /**
  * One linked app: its mark, its name, then at the trailing edge the account
  * or what to do, its state as a symbol (its word on hover), and its acts.
@@ -119,7 +110,7 @@ function LinkedRow({
           <RowValue>{state.detail}</RowValue>
           {mark ? (
             <StatusSymbol
-              status={TONE_STATUS[state.tone]}
+              status={LINKED_STATUS_SYMBOL[state.tone]}
               word={linkedStatusLabel(state.tone)}
             />
           ) : null}
@@ -357,6 +348,7 @@ function DiscordRow({
 }: {
   discord: ReturnType<typeof useDiscordRow>;
 }) {
+  const [asking, setAsking] = useState(false);
   const lead = <BrandMark name="discord" />;
   const name = LINKED_APPS_WORDS.discord;
   // The link is the chapter's: no row before one is active.
@@ -376,30 +368,57 @@ function DiscordRow({
     : discordLinkedState(discord.link.data);
   if (!state) return null;
   return (
-    <LinkedRow lead={lead} name={name} state={state}>
-      {state.tone === "connected" ? (
-        <MoreMenu
-          size="small"
-          label={LINKED_APPS_WORDS.more(name)}
-          entries={[
-            {
-              label: LINKED_APPS_WORDS.unlink,
-              icon: <Unlink aria-hidden="true" />,
-              danger: true,
-              disabled: discord.busy,
-              onSelect: () => void discord.unlink(),
-            },
-          ]}
-        />
-      ) : (
-        <Button
-          size="small"
-          pending={discord.busy}
-          onClick={() => void discord.start()}
-        >
-          {LINKED_APPS_WORDS.connect}
-        </Button>
-      )}
-    </LinkedRow>
+    <>
+      <LinkedRow lead={lead} name={name} state={state}>
+        {state.tone === "connected" ? (
+          <MoreMenu
+            size="small"
+            label={LINKED_APPS_WORDS.more(name)}
+            entries={[
+              {
+                label: LINKED_APPS_WORDS.unlink,
+                icon: <Unlink aria-hidden="true" />,
+                danger: true,
+                disabled: discord.busy,
+                // Asks first, as the phone's does: it moves every imported
+                // message back to the Discord name.
+                onSelect: () => setAsking(true),
+              },
+            ]}
+          />
+        ) : (
+          <Button
+            size="small"
+            pending={discord.busy}
+            onClick={() => void discord.start()}
+          >
+            {LINKED_APPS_WORDS.connect}
+          </Button>
+        )}
+      </LinkedRow>
+      <Dialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={DISCORD_UNLINK_COPY.title}
+        line={DISCORD_UNLINK_COPY.line}
+        actions={
+          <>
+            <Button size="small" onClick={() => setAsking(false)}>
+              {CONTROL_WORDS.cancel}
+            </Button>
+            <Button
+              size="small"
+              variant="danger"
+              onClick={() => {
+                setAsking(false);
+                void discord.unlink();
+              }}
+            >
+              {DISCORD_UNLINK_COPY.confirm}
+            </Button>
+          </>
+        }
+      />
+    </>
   );
 }

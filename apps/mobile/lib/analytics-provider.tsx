@@ -88,9 +88,7 @@ export function AnalyticsProvider({ children }: { children: React.ReactNode }) {
         requireChapter: true,
       });
       if (!body) return;
-      void client
-        .POST("/v1/analytics/events", { body })
-        .catch(() => undefined);
+      void client.POST("/v1/analytics/events", { body }).catch(() => undefined);
     },
     [chapterId, client, optedOut],
   );

@@ -94,7 +94,9 @@ export function useSelectChapter() {
         ({ error } = await supabase.auth.refreshSession());
       } catch (thrown) {
         error =
-          thrown instanceof Error ? thrown : { message: "Session refresh failed" };
+          thrown instanceof Error
+            ? thrown
+            : { message: "Session refresh failed" };
       }
 
       if (error) {

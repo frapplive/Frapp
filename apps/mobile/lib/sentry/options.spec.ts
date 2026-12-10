@@ -87,9 +87,9 @@ describe("environment tagging", () => {
       const { buildMobileSentryOptions, TEST_LAB_SENTRY_ENVIRONMENT } =
         await loadOptions();
       expect(TEST_LAB_SENTRY_ENVIRONMENT).toBe("test-lab");
-      expect(
-        buildMobileSentryOptions(DSN, { testLab: true }).environment,
-      ).toBe("test-lab");
+      expect(buildMobileSentryOptions(DSN, { testLab: true }).environment).toBe(
+        "test-lab",
+      );
       expect(
         buildMobileSentryOptions(DSN, { testLab: false }).environment,
       ).toBe(profile);

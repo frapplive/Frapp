@@ -136,7 +136,9 @@ describe("useDictation", () => {
         speech.handlers!.onLevel(i / 100);
       }
     });
-    expect(view.result.current.live.get().levels).toHaveLength(DICTATION_LEVEL_SAMPLES);
+    expect(view.result.current.live.get().levels).toHaveLength(
+      DICTATION_LEVEL_SAMPLES,
+    );
     expect(view.result.current.live.get().levels.at(-1)).toBe(
       (DICTATION_LEVEL_SAMPLES + 4) / 100,
     );
@@ -165,9 +167,7 @@ describe("useDictation", () => {
     speech.begin = false;
     const view = setup();
     act(() => view.result.current.start());
-    await waitFor(() =>
-      expect(view.result.current.notice).toBe("unavailable"),
-    );
+    await waitFor(() => expect(view.result.current.notice).toBe("unavailable"));
     expect(view.result.current.phase).toBe("idle");
   });
 
@@ -249,7 +249,9 @@ describe("useDictation", () => {
 
   it("keeps the words as heard when the tidied ones would overflow the room", async () => {
     const view = setup(
-      vi.fn<UseDictationOptions["clean"]>(async () => "a much longer tidy text"),
+      vi.fn<UseDictationOptions["clean"]>(
+        async () => "a much longer tidy text",
+      ),
       12,
     );
     await listen(view);

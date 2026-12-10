@@ -103,7 +103,10 @@ export function selectInvoiceHistory(rows: InvoiceRow[]): InvoiceRow[] {
 }
 
 export function balanceCents(rows: InvoiceRow[]): number {
-  return selectOpenInvoices(rows).reduce((sum, row) => sum + row.amountCents, 0);
+  return selectOpenInvoices(rows).reduce(
+    (sum, row) => sum + row.amountCents,
+    0,
+  );
 }
 
 /**
@@ -114,7 +117,10 @@ export function balanceCents(rows: InvoiceRow[]): number {
  * read, and a formatter that guessed from the device locale would render a
  * dollar amount with a euro sign for a member studying abroad.
  */
-export function splitAmount(cents: number): { whole: string; fraction: string } {
+export function splitAmount(cents: number): {
+  whole: string;
+  fraction: string;
+} {
   const safe = Math.max(0, Math.round(cents));
   const dollars = Math.floor(safe / 100);
   const rest = safe % 100;

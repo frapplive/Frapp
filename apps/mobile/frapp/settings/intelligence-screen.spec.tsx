@@ -7,7 +7,13 @@ const state = vi.hoisted(() => ({
   consentFailed: false,
   consentPaused: false,
   permissions: [] as string[],
-  chapterAi: { ask: true, summaries: false } as Record<string, boolean>,
+  // Three of the chapter's four switches on.
+  chapterAi: {
+    meeting_notes: true,
+    ask: true,
+    chat_source: false,
+    nudges: true,
+  } as Record<string, boolean>,
   notNow: vi.fn(),
   ensureConsent: vi.fn(),
   deleteAll: vi.fn(),
@@ -25,12 +31,30 @@ vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
+  const search = await vi.importActual<
+    typeof import("@repo/hooks/settings-search")
+  >("@repo/hooks/settings-search");
+  const errors = await vi.importActual<typeof import("@repo/hooks/error-copy")>(
+    "@repo/hooks/error-copy",
+  );
   return {
     ...words,
     ...pages,
+    ...search,
+    ...errors,
     useChapterAccent: () => null,
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
     usePermissionList: () => state.permissions,
+    useSettingsPages: () => ({
+      ready: true,
+      context: {
+        platform: "phone",
+        newSettings: true,
+        permissions: state.permissions,
+        aiAvailable: true,
+        isModuleEnabled: () => true,
+      },
+    }),
     useAiConsent: () => ({
       data: state.consent,
       isError: state.consentFailed,
@@ -148,7 +172,7 @@ describe("the phone's Frapp Intelligence settings", () => {
     await draw();
     await act(async () => toggle().props.onValueChange(false));
     expect(state.toast).toHaveBeenCalledWith({
-      line: "Couldn't turn off Frapp Intelligence",
+      line: expect.stringMatching(/^Couldn't turn off Frapp Intelligence\. /),
     });
   });
 
@@ -175,12 +199,13 @@ describe("the phone's Frapp Intelligence settings", () => {
     });
   });
 
-  it("gives an officer the door to the chapter's switches", async () => {
-    state.permissions = ["chapter-config:view"];
+  it("gives the president the door to the chapter's switches, with how many are on", async () => {
+    state.permissions = ["*"];
     await draw();
     const said = screenText(tree!);
     expect(said).toContain("Northfield");
     expect(said).toContain("What the chapter has on");
+    expect(said).toContain("3 of 4");
     await press("What the chapter has on");
     expect(router.push).toHaveBeenCalledWith(
       "/x/settings-page?page=chapter-intelligence",
@@ -192,12 +217,25 @@ describe("the phone's Frapp Intelligence settings", () => {
     expect(screenText(tree!)).not.toContain("What the chapter has on");
   });
 
-  it("has nothing to change where the server has no AI", async () => {
+  it("keeps the president's door while their own switch is off", async () => {
+    state.permissions = ["*"];
+    state.consent = { answer: "no" };
+    await draw();
+    expect(screenText(tree!)).toContain("What the chapter has on");
+  });
+
+  it("gives no door to an officer who can't change the chapter's switches", async () => {
+    state.permissions = ["chapter-config:view"];
+    await draw();
+    expect(screenText(tree!)).not.toContain("What the chapter has on");
+  });
+
+  it("draws nothing to change where the server has no AI, as web does", async () => {
     state.consent = null;
     await draw();
-    expect(screenText(tree!)).toContain(
-      "Your role can't change anything on this page.",
-    );
+    const said = screenText(tree!);
+    expect(said).not.toContain("Your role can't change");
+    expect(said).not.toContain("Delete your History");
   });
 
   it("says a failed read with a retry, and offline without one", async () => {

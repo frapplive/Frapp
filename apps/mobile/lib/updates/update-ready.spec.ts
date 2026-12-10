@@ -9,8 +9,7 @@ const state = vi.hoisted(() => ({
     useUpdates: vi.fn(() => ({
       isUpdatePending: true,
       downloadedUpdate: { updateId: "ABC-123" } as
-        | { updateId: string }
-        | undefined,
+        { updateId: string } | undefined,
     })),
     reloadAsync: vi.fn(async () => {}),
   },
@@ -65,7 +64,10 @@ describe("showsRestartToUpdate", () => {
   });
 
   it.each<[string, Partial<RestartToUpdateFacts>]>([
-    ["expo-updates is off (development, Expo Go, an emergency launch)", { enabled: false }],
+    [
+      "expo-updates is off (development, Expo Go, an emergency launch)",
+      { enabled: false },
+    ],
     ["nothing has downloaded", { pending: false }],
     ["the member dismissed it for this update", { dismissed: "abc-123" }],
     ["a restart has started", { restarting: true }],
@@ -78,7 +80,11 @@ describe("showsRestartToUpdate", () => {
 
   it("comes back for a newer update after a dismiss", () => {
     expect(
-      showsRestartToUpdate({ ...READY, dismissed: "abc-123", waiting: "def-456" }),
+      showsRestartToUpdate({
+        ...READY,
+        dismissed: "abc-123",
+        waiting: "def-456",
+      }),
     ).toBe(true);
   });
 

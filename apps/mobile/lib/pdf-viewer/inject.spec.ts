@@ -38,7 +38,12 @@ describe("sending the pieces (#7300)", () => {
     };
     const base64 = "A".repeat(CHUNK_CHARS * 3);
     await expect(
-      sendBytes(base64, (script) => sent.push(script), () => wanted, pause),
+      sendBytes(
+        base64,
+        (script) => sent.push(script),
+        () => wanted,
+        pause,
+      ),
     ).resolves.toBe(false);
     expect(sent).toHaveLength(2);
   });
@@ -46,7 +51,12 @@ describe("sending the pieces (#7300)", () => {
   it("sends every piece, then the end, while wanted", async () => {
     const sent: string[] = [];
     await expect(
-      sendBytes("QUJD", (script) => sent.push(script), () => true, async () => {}),
+      sendBytes(
+        "QUJD",
+        (script) => sent.push(script),
+        () => true,
+        async () => {},
+      ),
     ).resolves.toBe(true);
     expect(sent.at(-1)).toBe("window.frappPdf.end();true;");
   });

@@ -204,7 +204,9 @@ describe("useChapterPresenceRuntime (#3917)", () => {
     vi.useFakeTimers();
     renderHook(() => useChapterPresenceRuntime());
     await settle();
-    const first = state.track.mock.calls.at(-1)![0] as unknown as { ts: number };
+    const first = state.track.mock.calls.at(-1)![0] as unknown as {
+      ts: number;
+    };
     act(() => vi.advanceTimersByTime(FOREGROUND_REFRESH_MS));
     const next = state.track.mock.calls.at(-1)![0] as unknown as { ts: number };
     expect(next.ts).toBe(first.ts + FOREGROUND_REFRESH_MS);
@@ -219,7 +221,10 @@ describe("useChapterPresenceRuntime (#3917)", () => {
     vi.setSystemTime(Date.now() + 10 * 60 * 1000);
     setAppState("active");
     expect(state.detach).not.toHaveBeenCalled();
-    const last = state.track.mock.calls.at(-1)![0] as unknown as { ts: number; away?: boolean };
+    const last = state.track.mock.calls.at(-1)![0] as unknown as {
+      ts: number;
+      away?: boolean;
+    };
     expect(last.away).toBeUndefined();
     expect(last.ts).toBe(Date.now());
   });
@@ -280,7 +285,11 @@ describe("useChapterPresenceRuntime (#3917)", () => {
     rerender();
     await settle();
     expect(state.track).toHaveBeenLastCalledWith(
-      expect.objectContaining({ userId: "user-1", status: "dnd", line: "In class" }),
+      expect.objectContaining({
+        userId: "user-1",
+        status: "dnd",
+        line: "In class",
+      }),
     );
   });
 
@@ -307,7 +316,9 @@ describe("useChapterPresenceRuntime (#3917)", () => {
     expect(screen.result.current.absent.status).toBe("offline");
 
     setAppState("background");
-    await new Promise((resolve) => setTimeout(resolve, AWAY_RELEASE_DELAY_MS + 50));
+    await new Promise((resolve) =>
+      setTimeout(resolve, AWAY_RELEASE_DELAY_MS + 50),
+    );
     await settle();
     expect(screen.result.current.dnd.status).toBeNull();
   });

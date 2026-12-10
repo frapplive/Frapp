@@ -18,7 +18,9 @@ describe("landedScreen (#5449)", () => {
   it("is nothing while the auth gate holds and (app) renders no navigator", () => {
     expect(
       landedScreen(
-        root({ state: { stale: false, index: 0, routes: [{ name: "(app)" }] } }),
+        root({
+          state: { stale: false, index: 0, routes: [{ name: "(app)" }] },
+        }),
       ),
     ).toBeNull();
   });
@@ -64,7 +66,10 @@ describe("landedScreen (#5449)", () => {
             state: {
               index: 1,
               routes: [
-                { name: "(tabs)", state: { index: 0, routes: [{ name: "index" }] } },
+                {
+                  name: "(tabs)",
+                  state: { index: 0, routes: [{ name: "index" }] },
+                },
                 { name: "event-details", params: { id: "x" } },
               ],
             },

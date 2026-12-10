@@ -12,6 +12,7 @@ import * as Clipboard from "expo-clipboard";
 import * as Linking from "expo-linking";
 import { BottomSheetModal, BottomSheetView } from "@gorhom/bottom-sheet";
 import {
+  CALENDAR_LINK_COPY,
   calendarAppLinks,
   googleCalendarFootnote,
   useCalendarFeedLink,
@@ -157,23 +158,17 @@ export const CalendarSubscribeSheet = forwardRef<
   }
 
   function confirmReset() {
-    Alert.alert(
-      "Reset your calendar link?",
-      "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Reset link",
-          style: "destructive",
-          onPress: () =>
-            void reset
-              .mutateAsync()
-              .catch(() =>
-                Alert.alert("Couldn't reset your link", "Try again."),
-              ),
-        },
-      ],
-    );
+    Alert.alert(CALENDAR_LINK_COPY.resetTitle, CALENDAR_LINK_COPY.resetLine, [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: CALENDAR_LINK_COPY.resetConfirm,
+        style: "destructive",
+        onPress: () =>
+          void reset
+            .mutateAsync()
+            .catch(() => Alert.alert("Couldn't reset your link", "Try again.")),
+      },
+    ]);
   }
 
   const ready = !!apps;

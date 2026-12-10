@@ -4,7 +4,10 @@ import {
   applyAnalyticsOptOut,
   bindPostHogAdapterForTests,
 } from "@repo/observability/identified-posthog";
-import { buildMobilePostHogInitOptions, mobilePostHogBeforeSend } from "./config";
+import {
+  buildMobilePostHogInitOptions,
+  mobilePostHogBeforeSend,
+} from "./config";
 
 const HEX = "a".repeat(64);
 const CHAPTER_HEX = "b".repeat(64);
@@ -68,8 +71,10 @@ describe("RN init options the app ships", () => {
     expect(options.before_send).toBe(mobilePostHogBeforeSend);
     // Identified, not landing's drop-`$set` helper: `$set` survives.
     expect(
-      mobilePostHogBeforeSend({ event: "$identify", $set: { distinct_id: HEX } })
-        ?.$set,
+      mobilePostHogBeforeSend({
+        event: "$identify",
+        $set: { distinct_id: HEX },
+      })?.$set,
     ).toEqual({ distinct_id: HEX });
   });
 
@@ -78,7 +83,10 @@ describe("RN init options the app ships", () => {
   it("drops every SDK event while the app holds the chapter opted out", () => {
     applyAnalyticsOptOut(true);
     expect(
-      mobilePostHogBeforeSend({ event: "Application Installed", properties: {} }),
+      mobilePostHogBeforeSend({
+        event: "Application Installed",
+        properties: {},
+      }),
     ).toBeNull();
     expect(
       mobilePostHogBeforeSend({ event: "$screen", properties: {} }),

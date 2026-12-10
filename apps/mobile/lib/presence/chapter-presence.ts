@@ -96,7 +96,9 @@ function useForeground(): { foreground: boolean; releasing: boolean } {
       timer = setTimeout(() => {
         timer = null;
         setState((previous) =>
-          previous.foreground ? previous : { foreground: false, releasing: false },
+          previous.foreground
+            ? previous
+            : { foreground: false, releasing: false },
         );
       }, AWAY_RELEASE_DELAY_MS);
     });
@@ -161,7 +163,11 @@ export function useChapterPresenceRuntime(): void {
   // Keeps that status current across devices while the app is open.
   useOwnStatusSync();
   const { foreground, releasing } = useForeground();
-  const linkDown = useSyncExternalStore(subscribeToLink, isLinkDown, isLinkDown);
+  const linkDown = useSyncExternalStore(
+    subscribeToLink,
+    isLinkDown,
+    isLinkDown,
+  );
   const hasClient = useMemo(() => getSupabaseClient() !== null, []);
 
   const presence = useSharedChapterPresence({

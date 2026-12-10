@@ -4,13 +4,15 @@ import { ChevronRight } from "lucide-react";
 import { useState } from "react";
 import {
   INTELLIGENCE_PAGE_WORDS,
+  errorCopy,
+  isSettingListed,
   settingEntryById,
   settingNewWebPath,
   useAiChapterSettings,
   useAiConsent,
   useCurrentChapter,
   useFrappAiChoice,
-  usePermissionList,
+  type SettingsPagesContext,
 } from "@repo/hooks";
 import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
 import {
@@ -18,7 +20,6 @@ import {
   CONTROL_WORDS,
   FRAPP_AI_COPY,
   aiSwitchesInEffect,
-  can,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { useMeetGate } from "../ask/meet-dialog";
@@ -43,21 +44,31 @@ import { RowValue } from "./notifications-page";
  * given where the companies are named, as everywhere else. Turning it off
  * is immediate.
  *
- * An officer also gets a group named for the chapter with how many of its
- * switches are on, which opens Chapter › Frapp Intelligence.
+ * Whoever can change the chapter's switches (the president, `chapter-ai`'s
+ * `requires`) also gets a group named for the chapter with how many are
+ * on, which opens Chapter › Frapp Intelligence, whatever their own answer:
+ * the door is to the chapter's switches, not theirs. Gated on the page's
+ * own listing, so it never opens onto "Your role can't change anything".
  *
  * The window lists the page only where the server has AI (its settings'
  * `needsAi`). The phone's page is
  * `apps/mobile/frapp/settings/intelligence-screen.tsx`.
  */
-export function IntelligencePage() {
+export function IntelligencePage({
+  context,
+}: {
+  context: SettingsPagesContext;
+}) {
   const { isOffline } = useNetwork();
   const consentQuery = useAiConsent();
   const choice = useFrappAiChoice();
   const meet = useMeetGate();
-  const permissions = usePermissionList();
   const consent = consentQuery.data;
-  const officer = !!consent && can("chapter-config:view", permissions);
+  const chapterAi = settingEntryById("chapter-ai");
+  const changesChapter =
+    !!consent &&
+    !!chapterAi &&
+    isSettingListed(chapterAi, { ...context, platform: "web" });
 
   if (consentQuery.isPending) {
     return (
@@ -97,8 +108,8 @@ export function IntelligencePage() {
     try {
       await choice.notNow();
       toast({ line: FRAPP_AI_COPY.turnedOff });
-    } catch {
-      toast({ line: FRAPP_AI_COPY.turnOffFailed });
+    } catch (error) {
+      toast({ line: `${FRAPP_AI_COPY.turnOffFailed}. ${errorCopy(error)}` });
     }
   }
 
@@ -137,7 +148,7 @@ export function IntelligencePage() {
           .
         </p>
       </section>
-      {on && officer ? <ChapterSwitchesRow /> : null}
+      {changesChapter ? <ChapterSwitchesRow /> : null}
       {meet.consentDialog}
     </div>
   );

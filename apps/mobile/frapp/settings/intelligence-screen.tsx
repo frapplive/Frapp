@@ -3,13 +3,15 @@ import { StyleSheet, Text, View } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import {
   INTELLIGENCE_PAGE_WORDS,
-  SETTINGS_WINDOW_WORDS,
+  errorCopy,
+  isSettingListed,
+  settingEntryById,
   settingsPageById,
   useAiChapterSettings,
   useAiConsent,
   useCurrentChapter,
   useFrappAiChoice,
-  usePermissionList,
+  useSettingsPages,
 } from "@repo/hooks";
 import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
 import {
@@ -17,7 +19,6 @@ import {
   CONTROL_WORDS,
   FRAPP_AI_COPY,
   aiSwitchesInEffect,
-  can,
 } from "@repo/validation";
 import { PRIVACY_LINK } from "@/lib/more/legal";
 import { useMeetGate } from "../ask/meet-sheet";
@@ -42,9 +43,10 @@ import { SETTINGS_LIST_TITLES } from "./settings-list";
  * switch, which opens Meet Frapp Intelligence, the one place it is turned
  * on (`spec/behavior/ai.md` § Consent). On, the switch turns it off at
  * once, and Delete your History asks, then deletes every chat kept in this
- * chapter. An officer who sees the chapter's switches
- * (`chapter-config:view`) also has the door to them, under the chapter's
- * name. Where the server has no AI the page has nothing to change.
+ * chapter. Whoever can change the chapter's switches (`chapter-ai`'s
+ * `requires`, the president) also has the door to them under the chapter's
+ * name, whatever their own answer. Where the server has no AI the page has
+ * nothing to change, and draws nothing, as web's does.
  */
 export function IntelligenceScreen() {
   const consentRead = useAiConsent();
@@ -80,9 +82,7 @@ export function IntelligenceScreen() {
             </Group>
           </Skeleton>
         )
-      ) : consent === null ? (
-        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
-      ) : (
+      ) : consent === null ? null : (
         <IntelligenceRows
           on={consent.answer === "yes"}
           pending={choice.pending}
@@ -90,7 +90,10 @@ export function IntelligenceScreen() {
           turnOff={() =>
             choice.notNow().then(
               () => toast({ line: FRAPP_AI_COPY.turnedOff }),
-              () => toast({ line: FRAPP_AI_COPY.turnOffFailed }),
+              (error: unknown) =>
+                toast({
+                  line: `${FRAPP_AI_COPY.turnOffFailed}. ${errorCopy(error)}`,
+                }),
             )
           }
         />
@@ -113,7 +116,9 @@ function IntelligenceRows({
 }) {
   const open = useShellNav();
   const chapterName = useCurrentChapter().data?.name;
-  const officer = can("chapter-config:view", usePermissionList());
+  const { context } = useSettingsPages("phone");
+  const chapterAiEntry = settingEntryById("chapter-ai");
+  const officer = !!chapterAiEntry && isSettingListed(chapterAiEntry, context);
   const chapterAi = useAiChapterSettings({ enabled: officer });
   const deleteAll = useDeleteAllAskConversations();
   const [asking, setAsking] = useState(false);

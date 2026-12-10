@@ -1,25 +1,19 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   CALENDAR_LINK_COPY,
   DISCORD_LINK_FAILURE_COPY,
   DISCORD_LINK_RETURN_COPY,
   GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_RETURN_COPY,
-  GOOGLE_CALENDAR_RETURN_PARAMS,
   calendarAppLinks,
   discordLinkedMessage,
   discordUnlinkedMessage,
   errorCopy,
-  readDiscordLinkReturn,
-  readGoogleCalendarReturn,
   useActiveChapterId,
   useBeginDiscordAuthorLink,
   useCalendarFeedLink,
-  useConfirmDiscordAuthorLink,
-  useConfirmGoogleCalendarConnect,
   useDisconnectGoogleCalendar,
   useDiscordAuthorLink,
   useGoogleCalendarStatus,
@@ -27,81 +21,45 @@ import {
   useStartGoogleCalendarConnect,
   useUnlinkDiscordAuthor,
 } from "@repo/hooks";
-import {
-  discordAuthorsMovedByLink,
-  refreshTimelinesForDiscordAuthor,
-} from "@repo/chat-core/discord-author-reads";
 import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
+import {
+  useDiscordLinkReturn,
+  useGoogleCalendarReturn,
+  useRefreshDiscordThreads,
+} from "@/lib/linked-apps/returns";
 import { toast } from "../ui/toast";
 
 /**
  * What Settings › Linked apps does in the new Frapp (3F3, #7445), apart from
- * how it draws: connecting and finishing Google Calendar, the calendar link,
- * and linking Discord. The same requests, in the same order, as today's
- * rows (`components/linked-apps/*`, `lib/events/*`), said in the new tree's
- * toasts and asked in its dialogs, with their words from `@repo/hooks`
- * (`settings-user-pages.ts`), so the two trees say one thing.
+ * how it draws: connecting and disconnecting Google Calendar, the calendar
+ * link, and linking Discord. The same requests as today's rows
+ * (`components/linked-apps/*`, `lib/events/*`), said in the new tree's
+ * toasts, with their words from `@repo/hooks` (`settings-user-pages.ts`).
  *
  * Both sign-ins come back to `/preferences?section=apps`, which the preview
- * serves from this page (`frapp/preview.js`, `PREFERENCES_ROUTES`), and
- * finish on arrival.
+ * serves from this page (`PREFERENCES_RETURNS` in `frapp/preview.js`), and
+ * finish on arrival through the returns both trees share
+ * (`lib/linked-apps/returns.ts`).
  */
-
-/**
- * Strips a return's one-time values from the address bar at once: a code
- * or a handshake is a credential, and a URL is the most-copied place a
- * value can sit.
- */
-function stripParams(url: URL, params: readonly string[]) {
-  for (const param of params) url.searchParams.delete(param);
-  window.history.replaceState(null, "", url.toString());
-}
 
 /** Google Calendar's row: connect, disconnect, and the sign-in's return. */
 export function useGoogleCalendarRow() {
   const status = useGoogleCalendarStatus();
   const start = useStartGoogleCalendarConnect();
   const disconnectMutation = useDisconnectGoogleCalendar();
-  const chapterId = useActiveChapterId();
-  const confirmConnect = useConfirmGoogleCalendarConnect().mutateAsync;
-  const pending = useRef<{ code: string; state: string } | null>(null);
-  const handled = useRef(false);
-
-  // Read once, on mount. A ref, so React's development double-invoke can't
-  // spend the code twice.
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    const outcome = readGoogleCalendarReturn(url.searchParams);
-    if (!outcome) return;
-    if (outcome.kind === "confirm") {
-      pending.current = { code: outcome.code, state: outcome.state };
-    } else {
-      toast({ line: GOOGLE_CALENDAR_RETURN_COPY[outcome.kind] });
-    }
-    stripParams(url, GOOGLE_CALENDAR_RETURN_PARAMS);
-  }, []);
-
-  // Finished once a chapter is active, exactly once.
-  useEffect(() => {
-    const finish = pending.current;
-    if (!finish || !chapterId) return;
-    pending.current = null;
-    confirmConnect(finish)
-      .then(() =>
-        toast({
-          line: `${GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle}. ${GOOGLE_CALENDAR_CONNECT_COPY.connectedLine}`,
+  useGoogleCalendarReturn({
+    returned: (kind) => toast({ line: GOOGLE_CALENDAR_RETURN_COPY[kind] }),
+    connected: () =>
+      toast({
+        line: `${GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle}. ${GOOGLE_CALENDAR_CONNECT_COPY.connectedLine}`,
+      }),
+    confirmFailed: (error) =>
+      toast({
+        line: errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
+          serverWritesForMembers: true,
         }),
-      )
-      .catch((error: unknown) =>
-        toast({
-          line: errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
-            serverWritesForMembers: true,
-          }),
-        }),
-      );
-  }, [chapterId, confirmConnect]);
+      }),
+  });
 
   async function connect() {
     try {
@@ -184,80 +142,30 @@ export function useCalendarLinkRow() {
   };
 }
 
-/** The Discord return's two values (`?discord=pending&handshake=<token>`). */
-const DISCORD_RETURN_PARAMS = ["discord", "handshake"] as const;
-
 /**
  * Discord's row (#2878): a member links their own Discord account so the
- * chapter's imported history they wrote is theirs. The round trip comes
- * back with a one-time handshake that only the member who started it can
- * spend (the API checks), spent here on arrival, once. Linking and
- * unlinking change who a message's sender is, and imported messages never
- * arrive over Realtime, so open threads holding them are read again
- * (`refreshTimelinesForDiscordAuthor`, #4543).
+ * chapter's imported history they wrote is theirs. Linking and unlinking
+ * change who a message's sender is, and imported messages never arrive
+ * over Realtime, so open threads holding them are read again (#4543).
  */
 export function useDiscordRow() {
   const chapterId = useActiveChapterId();
   const link = useDiscordAuthorLink();
   const begin = useBeginDiscordAuthorLink();
-  const confirm = useConfirmDiscordAuthorLink();
   const unlinkMutation = useUnlinkDiscordAuthor();
-  const queryClient = useQueryClient();
-
-  const handshake = useRef<string | null>(null);
-  const handled = useRef(false);
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("discord")) return;
-    const outcome = readDiscordLinkReturn(url.searchParams);
-    if (outcome?.kind === "confirm") {
-      handshake.current = outcome.handshake;
-    } else if (outcome) {
-      toast({ line: DISCORD_LINK_RETURN_COPY[outcome.kind] });
-    }
-    stripParams(url, DISCORD_RETURN_PARAMS);
-  }, []);
-
-  const refreshThreads = useCallback(
-    (discordUserIds: string[] | null) => {
-      void refreshTimelinesForDiscordAuthor(queryClient, discordUserIds);
-    },
-    [queryClient],
-  );
-  // The link as of now, for the confirm: a link to a different account
-  // replaces the one held, and that account's rows go back too.
-  const linkedRef = useRef(link.data);
-  useEffect(() => {
-    linkedRef.current = link.data;
-  }, [link.data]);
-
-  const confirmLink = confirm.mutateAsync;
-  useEffect(() => {
-    const token = handshake.current;
-    if (!token || !chapterId) return;
-    handshake.current = null;
-    confirmLink({ handshake: token })
-      .then((result) => {
-        refreshThreads(
-          discordAuthorsMovedByLink(
-            result?.discord_user_id ?? null,
-            linkedRef.current,
-          ),
-        );
-        toast({ line: discordLinkedMessage(result?.messages_linked ?? 0) });
-      })
-      .catch((error: unknown) =>
-        toast({
-          line: errorCopy(
-            error,
-            DISCORD_LINK_FAILURE_COPY.confirm,
-            DISCORD_ROUTES_WRITE_FOR_MEMBERS,
-          ),
-        }),
-      );
-  }, [chapterId, confirmLink, refreshThreads]);
+  const refreshThreads = useRefreshDiscordThreads();
+  const { confirming } = useDiscordLinkReturn(link.data, {
+    returned: (kind) => toast({ line: DISCORD_LINK_RETURN_COPY[kind] }),
+    linked: (count) => toast({ line: discordLinkedMessage(count) }),
+    confirmFailed: (error) =>
+      toast({
+        line: errorCopy(
+          error,
+          DISCORD_LINK_FAILURE_COPY.confirm,
+          DISCORD_ROUTES_WRITE_FOR_MEMBERS,
+        ),
+      }),
+  });
 
   async function start() {
     try {
@@ -302,7 +210,7 @@ export function useDiscordRow() {
     link,
     start,
     unlink,
-    confirming: confirm.isPending,
-    busy: confirm.isPending || begin.isPending || unlinkMutation.isPending,
+    confirming,
+    busy: confirming || begin.isPending || unlinkMutation.isPending,
   };
 }

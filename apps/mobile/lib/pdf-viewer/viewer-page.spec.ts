@@ -17,10 +17,15 @@ const { buildPdfViewerHtml, CSP } = require(
  */
 describe("the PDF viewer page", () => {
   const html = buildPdfViewerHtml();
-  const page = readFileSync(path.join(MOBILE, "scripts/pdf-viewer/page.js"), "utf8");
+  const page = readFileSync(
+    path.join(MOBILE, "scripts/pdf-viewer/page.js"),
+    "utf8",
+  );
 
   it("fetches nothing: its policy names no host and no self", () => {
-    expect(html).toContain(`<meta http-equiv="Content-Security-Policy" content="${CSP}">`);
+    expect(html).toContain(
+      `<meta http-equiv="Content-Security-Policy" content="${CSP}">`,
+    );
     expect(CSP).toContain("default-src 'none'");
     expect(CSP).not.toMatch(/https?:|'self'|\*/);
     expect(CSP).not.toContain("connect-src");
@@ -42,7 +47,10 @@ describe("the PDF viewer page", () => {
       `<meta name="pdfjs-version" content="${web.dependencies["pdfjs-dist"]}">`,
     );
     // The legacy build, as web uses, for older WebViews.
-    const builder = readFileSync(path.join(MOBILE, "scripts/build-pdf-viewer.cjs"), "utf8");
+    const builder = readFileSync(
+      path.join(MOBILE, "scripts/build-pdf-viewer.cjs"),
+      "utf8",
+    );
     expect(builder).toContain('read("legacy/build/pdf.min.mjs")');
     expect(builder).toContain('read("legacy/build/pdf.worker.min.mjs")');
     expect(html).toContain('\\"openjpeg.wasm\\"');

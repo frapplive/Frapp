@@ -110,7 +110,8 @@ export function useClientPolicy(
         // (`lib/sentry/query-errors.ts`).
         throwUnlessOk(result);
         const policy = readClientPolicy(result.data);
-        if (!policy) throw new Error("client-policy answered in an unknown shape");
+        if (!policy)
+          throw new Error("client-policy answered in an unknown shape");
         return policy;
       },
     },

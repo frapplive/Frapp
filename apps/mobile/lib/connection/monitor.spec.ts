@@ -669,7 +669,9 @@ describe("connection monitor", () => {
       await settle();
 
       appState("background");
-      fetchMock.mockRejectedValue(new Error("The network connection was lost."));
+      fetchMock.mockRejectedValue(
+        new Error("The network connection was lost."),
+      );
       appState("active");
       await settle();
       expect(settled).not.toHaveBeenCalled();

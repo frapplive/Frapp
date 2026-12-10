@@ -49,6 +49,13 @@ export const CALENDAR_LINK_COPY = {
   loadFailed: "Couldn't get your link. Try again in a moment",
 } as const;
 
+/** Unlink Discord asks first, on web and the phone alike. */
+export const DISCORD_UNLINK_COPY = {
+  title: "Unlink Discord?",
+  line: "Your imported Discord messages go back to showing your Discord name. You can link again any time.",
+  confirm: "Unlink",
+} as const;
+
 /** What a failed Discord link or unlink says when the server says nothing better. */
 export const DISCORD_LINK_FAILURE_COPY = {
   confirm: "Couldn't link your Discord account. Try again.",
@@ -89,7 +96,6 @@ export const ACCOUNT_PAGE_WORDS = {
   signIn: "Sign in",
   session: "Session",
   signOut: "Sign out",
-  signOutFailed: "Couldn't sign out. Try again in a moment.",
   /** Today's words for it, which are Paul's to change (`legal.ts`). */
   deleteAccount: DELETE_ACCOUNT_WORDS.action,
   signInLoadFailed: "Couldn't load how you sign in",

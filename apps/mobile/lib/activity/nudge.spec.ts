@@ -43,9 +43,9 @@ describe("withoutNowEvents", () => {
   });
 
   it("leaves out an event the Now card holds (#5777)", () => {
-    expect(withoutNowEvents({ card: event, tray: [queue] }, ["event-1"])).toEqual(
-      { card: queue, tray: [] },
-    );
+    expect(
+      withoutNowEvents({ card: event, tray: [queue] }, ["event-1"]),
+    ).toEqual({ card: queue, tray: [] });
   });
 
   it("is nothing when there is no card", () => {

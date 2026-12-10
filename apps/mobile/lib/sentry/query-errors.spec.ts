@@ -1,7 +1,14 @@
 import * as Sentry from "@sentry/react-native";
-import { MutationObserver, onlineManager, type QueryClient } from "@tanstack/react-query";
+import {
+  MutationObserver,
+  onlineManager,
+  type QueryClient,
+} from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CLIENT_POLICY_QUERY_KEY, clientPolicyQueryClient } from "../client-policy";
+import {
+  CLIENT_POLICY_QUERY_KEY,
+  clientPolicyQueryClient,
+} from "../client-policy";
 import { queryClient } from "../query-client";
 
 /**
@@ -30,7 +37,11 @@ async function failQuery(
   error: unknown,
 ) {
   await client
-    .fetchQuery({ queryKey, queryFn: () => Promise.reject(error), retry: false })
+    .fetchQuery({
+      queryKey,
+      queryFn: () => Promise.reject(error),
+      retry: false,
+    })
     .catch(() => undefined);
 }
 
@@ -97,12 +108,20 @@ describe("mobile query-error reporting", () => {
   it("does not report a fetch that failed while offline", async () => {
     // offlineFirst attempts the request once even offline, so it does fail.
     onlineManager.setOnline(false);
-    await failQuery(queryClient, ["tasks"], new TypeError("Network request failed"));
+    await failQuery(
+      queryClient,
+      ["tasks"],
+      new TypeError("Network request failed"),
+    );
     expect(captureException).not.toHaveBeenCalled();
   });
 
   it("reports a fetch that got no response while online", async () => {
-    await failQuery(queryClient, ["polls"], new TypeError("Network request timed out"));
+    await failQuery(
+      queryClient,
+      ["polls"],
+      new TypeError("Network request timed out"),
+    );
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]![1]).toMatchObject({
       fingerprint: ["react-query", "query", "network"],
@@ -165,7 +184,9 @@ describe("mobile query-error reporting", () => {
   it("takes the query key out of TanStack's own errors", async () => {
     // A queryFn that resolves undefined makes TanStack throw
     // `<queryHash> data is undefined`, and the hash is the whole key.
-    const quiet = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const quiet = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => undefined);
     await queryClient
       .fetchQuery({
         queryKey: ["search", "chapter-1", "jamie's lost jacket"],
@@ -197,11 +218,9 @@ describe("mobile query-error reporting", () => {
   });
 
   it("wires the client-policy client too", async () => {
-    await failQuery(
-      clientPolicyQueryClient,
-      CLIENT_POLICY_QUERY_KEY,
-      { statusCode: 502 },
-    );
+    await failQuery(clientPolicyQueryClient, CLIENT_POLICY_QUERY_KEY, {
+      statusCode: 502,
+    });
     expect(captureException).toHaveBeenCalledTimes(1);
     expect(captureException.mock.calls[0]![1]).toMatchObject({
       level: "warning",

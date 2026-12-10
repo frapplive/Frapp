@@ -4,6 +4,7 @@ import {
   CALENDAR_LINK_COPY,
   GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_WEB,
+  LINKED_STATUS_SYMBOL,
   LINKED_APPS_WORDS,
   calendarAppLinks,
   discordLinkedState,
@@ -16,11 +17,7 @@ import {
   type LinkedAppState,
   type LinkedAppTone,
 } from "@repo/hooks";
-import {
-  CONTROL_WORDS,
-  ERROR_CARD_WORDS,
-  type StatusSymbolName,
-} from "@repo/validation";
+import { CONTROL_WORDS, ERROR_CARD_WORDS } from "@repo/validation";
 import { useGoogleCalendarConnection } from "@/lib/events/google-calendar-connect";
 import { useDiscordLinkConnection } from "@/lib/settings/discord-link-connect";
 import { settingsPageRoute } from "../shell/places";
@@ -57,15 +54,12 @@ const GOOGLE_RETURN_PATH = settingsPageRoute({ id: "linked-apps" }).replace(
 const DISCORD_RETURN_PATH = "preferences?page=apps";
 
 /** A linked app's state as the status symbol draws it: green, red, grey. */
-const TONE_STATUS: Record<LinkedAppTone, StatusSymbolName> = {
-  connected: "done",
-  expired: "absent",
-  off: "excused",
-};
-
 function LinkedMark({ tone }: { tone: LinkedAppTone }) {
   return (
-    <StatusSymbol status={TONE_STATUS[tone]} word={linkedStatusLabel(tone)} />
+    <StatusSymbol
+      status={LINKED_STATUS_SYMBOL[tone]}
+      word={linkedStatusLabel(tone)}
+    />
   );
 }
 

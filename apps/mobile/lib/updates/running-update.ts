@@ -23,8 +23,7 @@ export interface RunningUpdateSource {
   createdAt: Date | null;
 }
 
-type AppLaunchKind =
-  "store_build" | "update" | "emergency" | "development";
+type AppLaunchKind = "store_build" | "update" | "emergency" | "development";
 
 export interface RunningUpdateProperties {
   /** `store_build`: the JS inside the binary. `update`: an OTA update. */

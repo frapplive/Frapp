@@ -201,6 +201,34 @@ describe("Account", () => {
     expect(state.leave).toHaveBeenCalled();
   });
 
+  it("says a Link that came back, once, and strips it", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/preferences?section=account&linking=google",
+    );
+    draw();
+    await screen.findByText("Apple");
+    expect(toast).toHaveBeenCalledWith({ line: "Google linked" });
+    expect(window.location.search).toBe("?section=account");
+    window.history.replaceState(null, "", "/");
+  });
+
+  it("says why a Link failed", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/preferences?section=account&linking=apple&linkError=identity_already_exists",
+    );
+    draw();
+    await screen.findByText("Apple");
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.stringMatching(/^Couldn't link Apple\. /),
+    });
+    expect(window.location.search).toBe("?section=account");
+    window.history.replaceState(null, "", "/");
+  });
+
   it("hides My invoices while dues are off for the beta", () => {
     draw();
     expect(screen.queryByText("My invoices")).toBeNull();

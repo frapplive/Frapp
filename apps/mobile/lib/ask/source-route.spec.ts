@@ -16,7 +16,9 @@ function source(target: AskSource["target"]): AskSource {
 describe("askSourceOpening", () => {
   it("opens a document as a document, not a route", () => {
     expect(
-      askSourceOpening(source({ type: "document", document_id: "d1", page: 3 })),
+      askSourceOpening(
+        source({ type: "document", document_id: "d1", page: 3 }),
+      ),
     ).toEqual({ kind: "document", documentId: "d1" });
   });
 
@@ -76,9 +78,13 @@ describe("askSourceOpening", () => {
   it("has no link for what this build can't open", () => {
     expect(askSourceOpening(source(null))).toBeNull();
     // A target a newer server added.
-    expect(askSourceOpening(source({ type: "poll", poll_id: "p1" }))).toBeNull();
+    expect(
+      askSourceOpening(source({ type: "poll", poll_id: "p1" })),
+    ).toBeNull();
     // A known target missing its id.
     expect(askSourceOpening(source({ type: "meeting" }))).toBeNull();
-    expect(askSourceOpening(source({ type: "page", page: "vault" }))).toBeNull();
+    expect(
+      askSourceOpening(source({ type: "page", page: "vault" })),
+    ).toBeNull();
   });
 });

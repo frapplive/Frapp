@@ -35,7 +35,11 @@ describe("reading a PDF for the viewer (#7300)", () => {
   it("is null when the download fails (an expired link) or the read does", async () => {
     const fs = read();
     await expect(
-      readPdfBase64({ key: "doc-1", url: "https://old" }, fs, vi.fn(async () => null)),
+      readPdfBase64(
+        { key: "doc-1", url: "https://old" },
+        fs,
+        vi.fn(async () => null),
+      ),
     ).resolves.toBeNull();
     expect(fs.readAsStringAsync).not.toHaveBeenCalled();
 

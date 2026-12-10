@@ -206,7 +206,7 @@ describe("Linked apps", () => {
     expect(calendar.reset).toHaveBeenCalled();
   });
 
-  it("offers Unlink behind Discord's ⋯ once linked", async () => {
+  it("offers Unlink behind Discord's ⋯ once linked, and asks first", async () => {
     discord.link.data = {
       linked: true,
       available: true,
@@ -219,6 +219,11 @@ describe("Linked apps", () => {
       row_.getByRole("button", { name: "More for Discord" }),
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Unlink" }));
+    expect(discord.unlink).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog", { name: "Unlink Discord?" });
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Unlink" }),
+    );
     expect(discord.unlink).toHaveBeenCalled();
   });
 });

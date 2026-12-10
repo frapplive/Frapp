@@ -18,7 +18,11 @@ import {
   useSettingsPages,
   type SignInMethod,
 } from "@repo/hooks";
-import { DELETE_ACCOUNT_WORDS, NEW_FRAPP_ROW_WORDS } from "@repo/validation";
+import {
+  DELETE_ACCOUNT_WORDS,
+  NEW_FRAPP_ROW_WORDS,
+  TERMS_PROMPT_COPY,
+} from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { openSetting } from "@/lib/settings/settings-search";
 import { useSignInMethodLinking } from "@/lib/settings/sign-in-link";
@@ -66,7 +70,7 @@ export function AccountScreen() {
   const showInvoices = !!invoices && isSettingListed(invoices, context);
 
   const out = () =>
-    signOut().catch(() => toast({ line: ACCOUNT_PAGE_WORDS.signOutFailed }));
+    signOut().catch(() => toast({ line: TERMS_PROMPT_COPY.signOutFailed }));
 
   async function confirmDelete() {
     try {

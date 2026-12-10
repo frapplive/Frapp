@@ -599,9 +599,7 @@ describe("Everyone's lanes (#5948)", () => {
       .findAllByType(SectionHeader)
       .map((node) => node.props.children);
     expect(headings).toEqual(
-      expect.arrayContaining([
-        EVERYONES_LANE_LABELS.in_progress,
-      ]),
+      expect.arrayContaining([EVERYONES_LANE_LABELS.in_progress]),
     );
     const sams = rows(tree).find((node) => node.props.row.id === "task-3")!;
     expect(sams.props.who).toBe("Sam Rivera");
@@ -1009,11 +1007,13 @@ describe("Up for grabs", () => {
     vi.mocked(expoRouter.useLocalSearchParams).mockReturnValue({
       assigned: "user-3",
     });
-    act(() => tree.update(
-      <FrappThemeProvider>
-        <UpForGrabs now={new Date("2026-10-01T12:00:00Z")} />
-      </FrappThemeProvider>,
-    ));
+    act(() =>
+      tree.update(
+        <FrappThemeProvider>
+          <UpForGrabs now={new Date("2026-10-01T12:00:00Z")} />
+        </FrappThemeProvider>,
+      ),
+    );
     expect(screenText(tree)).toContain("Assigned to Sam Rivera.");
     expect(router.setParams).toHaveBeenCalledWith({
       released: undefined,

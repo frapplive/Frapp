@@ -20,7 +20,11 @@ vi.mock("@repo/hooks", async () => {
   const { useOwnStatusAt } = await import("@repo/hooks/use-own-status-at");
   return {
     useOwnStatusAt,
-    useUserSettings: () => ({ data: undefined, isError: false, ...state.settings }),
+    useUserSettings: () => ({
+      data: undefined,
+      isError: false,
+      ...state.settings,
+    }),
     useUpdateUserSettings: () => ({ mutateAsync: vi.fn(), isPending: false }),
     userSettingsKey: ["settings"],
   };

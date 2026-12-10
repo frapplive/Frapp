@@ -50,7 +50,9 @@ describe("never the provider's or the OS's sentence (#3833)", () => {
       }),
     ).toBe(DEAD_LINK_COPY);
     expect(
-      describeAuthReturnError({ message: "Email link is invalid or has expired" }),
+      describeAuthReturnError({
+        message: "Email link is invalid or has expired",
+      }),
     ).toBe(FINISH_FAILED_COPY);
   });
 });

@@ -1,6 +1,7 @@
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { AI_SWITCHES, aiSwitchesInEffect } from "@repo/validation";
 
 const state = vi.hoisted(() => ({
   consent: { answer: "yes" } as { answer: string } | null | undefined,
@@ -43,13 +44,24 @@ vi.mock("@repo/hooks", async () => {
       refetch: vi.fn(),
     }),
     useFrappAiChoice: () => ({ notNow: state.notNow, pending: false }),
-    usePermissionList: () => state.permissions,
     useAiChapterSettings: () => ({ data: state.chapterSettings }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
   };
 });
 
-import { IntelligencePage } from "./intelligence-page";
+import { IntelligencePage as Page } from "./intelligence-page";
+
+const CONTEXT = {
+  platform: "web" as const,
+  newSettings: true,
+  aiAvailable: true,
+  isModuleEnabled: () => true,
+};
+
+/** The page as the window opens it, with the viewer's permissions. */
+function IntelligencePage() {
+  return <Page context={{ ...CONTEXT, permissions: state.permissions }} />;
+}
 
 /** Your Frapp Intelligence page in the new look (3F3, #7445; R15Settings). */
 describe("Frapp Intelligence", () => {
@@ -57,7 +69,13 @@ describe("Frapp Intelligence", () => {
     state.consent = { answer: "yes" };
     state.consentFailed = false;
     state.permissions = [];
-    state.chapterSettings = {};
+    // Three of the chapter's four switches on.
+    state.chapterSettings = {
+      meeting_notes: true,
+      ask: true,
+      chat_source: false,
+      nudges: true,
+    };
     for (const fn of [
       state.notNow,
       state.ensureConsent,
@@ -134,16 +152,28 @@ describe("Frapp Intelligence", () => {
     expect(state.notNow).toHaveBeenCalled();
   });
 
-  it("gives an officer the chapter's switches under its name", () => {
-    state.permissions = ["chapter-config:view"];
+  it("gives the president the chapter's switches under its name, with how many are on", () => {
+    state.permissions = ["*"];
     render(<IntelligencePage />);
     expect(screen.getByText("Northfield")).toBeInTheDocument();
+    const door = screen.getByRole("link", { name: "What the chapter has on" });
+    const row = door.closest("[class*='fr:min-h-row']") as HTMLElement;
+    expect(aiSwitchesInEffect(state.chapterSettings as never)).toBe(3);
+    expect(AI_SWITCHES).toHaveLength(4);
+    expect(row).toHaveTextContent("3 of 4");
+  });
+
+  it("keeps the president's door while their own switch is off", () => {
+    state.permissions = ["*"];
+    state.consent = { answer: "no" };
+    render(<IntelligencePage />);
     expect(
       screen.getByRole("link", { name: "What the chapter has on" }),
     ).toBeInTheDocument();
   });
 
-  it("gives a member no door to the chapter's switches", () => {
+  it("gives no door to an officer who can't change the chapter's switches", () => {
+    state.permissions = ["chapter-config:view"];
     render(<IntelligencePage />);
     expect(screen.queryByText("What the chapter has on")).toBeNull();
   });

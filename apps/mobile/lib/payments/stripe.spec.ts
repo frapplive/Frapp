@@ -234,7 +234,9 @@ describe("presentPaymentSheet", () => {
     const stripe = fakeStripe({
       presentPaymentSheet: vi
         .fn()
-        .mockResolvedValue({ error: { code: "Canceled", message: "Canceled" } }),
+        .mockResolvedValue({
+          error: { code: "Canceled", message: "Canceled" },
+        }),
     });
     setStripeLoaderForTests(() => stripe);
 

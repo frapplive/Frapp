@@ -13,7 +13,11 @@ const recording: StoredRecording = {
   v: 1,
   userId: "user-1",
   chapterId: "chapter-1",
-  subject: { meetingId: "meeting-1", eventName: "Chapter meeting", maxSeconds: 7200 },
+  subject: {
+    meetingId: "meeting-1",
+    eventName: "Chapter meeting",
+    maxSeconds: 7200,
+  },
   uri: "file:///documents/ExpoAudio/recording-1.aac",
   startedAt: 1,
   seconds: 30,

@@ -545,7 +545,7 @@ describe("join screen — the Terms line (#5625)", () => {
       token: "invite-token-1",
       accept_terms_privacy: true,
       check_existing_member: true,
-    });    // The invite card funnel's last step (#5663).
+    }); // The invite card funnel's last step (#5663).
     expect(recordInviteStep).toHaveBeenCalledWith({ step: "joined" });
   });
 });

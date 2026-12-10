@@ -12,11 +12,8 @@ vi.mock("./secure-store", () => ({
   }),
 }));
 
-const {
-  clearAuthToken,
-  readAuthToken,
-  writeAuthToken,
-} = await import("./auth-token");
+const { clearAuthToken, readAuthToken, writeAuthToken } =
+  await import("./auth-token");
 
 describe("auth-token memory vs SecureStore", () => {
   beforeEach(async () => {

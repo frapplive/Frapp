@@ -1,15 +1,10 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import {
   errorCopy,
   GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_RETURN_COPY,
-  GOOGLE_CALENDAR_RETURN_PARAMS,
   googleCalendarDisconnectCopy,
-  readGoogleCalendarReturn,
-  useActiveChapterId,
-  useConfirmGoogleCalendarConnect,
   useDisconnectGoogleCalendar,
   useGoogleCalendarStatus,
   useStartGoogleCalendarConnect,
@@ -17,6 +12,7 @@ import {
 } from "@repo/hooks";
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useToast } from "@/lib/hooks/use-toast";
+import { useGoogleCalendarReturn as useSharedGoogleCalendarReturn } from "@/lib/linked-apps/returns";
 
 export { GOOGLE_CALENDAR_WEB } from "@repo/hooks";
 
@@ -81,59 +77,29 @@ export function useGoogleCalendarConnection(
 
 /**
  * Finishes a Google sign-in when Google sends the member back to the screen
- * that started it. Mount it once per screen.
- *
- * Read once, on mount, and stripped from the address bar at once: the code is
- * a one-time credential, and a URL is the most-copied place a value can sit.
- * The confirm runs as soon as a chapter is active, exactly once (the ref is
- * cleared first, so React's development double-invoke can't spend it twice).
+ * that started it. Mount it once per screen. The reading, stripping and
+ * spend-once are shared with the new Settings (`lib/linked-apps/returns.ts`).
  */
 export function useGoogleCalendarReturn() {
-  const chapterId = useActiveChapterId();
-  const confirmConnect = useConfirmGoogleCalendarConnect().mutateAsync;
   const { toast } = useToast();
-  const pending = useRef<{ code: string; state: string } | null>(null);
-  const handled = useRef(false);
-
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    const outcome = readGoogleCalendarReturn(url.searchParams);
-    if (!outcome) return;
-    if (outcome.kind === "confirm") {
-      pending.current = { code: outcome.code, state: outcome.state };
-    } else {
+  useSharedGoogleCalendarReturn({
+    returned: (kind) =>
       toast({
-        variant: outcome.kind === "denied" ? undefined : "destructive",
-        description: GOOGLE_CALENDAR_RETURN_COPY[outcome.kind],
-      });
-    }
-    for (const param of GOOGLE_CALENDAR_RETURN_PARAMS) {
-      url.searchParams.delete(param);
-    }
-    window.history.replaceState(null, "", url.toString());
-  }, [toast]);
-
-  useEffect(() => {
-    const finish = pending.current;
-    if (!finish || !chapterId) return;
-    pending.current = null;
-    confirmConnect(finish)
-      .then(() =>
-        // The toast a finished sign-in shows, wherever it lands.
-        toast({
-          title: GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle,
-          description: GOOGLE_CALENDAR_CONNECT_COPY.connectedLine,
+        variant: kind === "denied" ? undefined : "destructive",
+        description: GOOGLE_CALENDAR_RETURN_COPY[kind],
+      }),
+    // The toast a finished sign-in shows, wherever it lands.
+    connected: () =>
+      toast({
+        title: GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle,
+        description: GOOGLE_CALENDAR_CONNECT_COPY.connectedLine,
+      }),
+    confirmFailed: (error) =>
+      toast({
+        variant: "destructive",
+        description: errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
+          serverWritesForMembers: true,
         }),
-      )
-      .catch((error: unknown) =>
-        toast({
-          variant: "destructive",
-          description: errorCopy(error, GOOGLE_CALENDAR_RETURN_COPY.failed, {
-            serverWritesForMembers: true,
-          }),
-        }),
-      );
-  }, [chapterId, confirmConnect, toast]);
+      }),
+  });
 }

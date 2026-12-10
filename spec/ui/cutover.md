@@ -228,7 +228,7 @@ the gate's baseline can't record one.
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
-  thread pane), and the member's chat density on this browser (2026-12-09, #7444: Settings › Chat in the new window sets the one today's chat draws), and linking Google or Apple to the account with its return address and error mark, and the Discord routes' member-facing refusals (2026-12-10, #7445: Settings' Account and Linked apps start and finish the same round trips as today's rows), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
+  thread pane), and the member's chat density on this browser (2026-12-09, #7444: Settings › Chat in the new window sets the one today's chat draws), and linking Google or Apple to the account with its return address and error mark, the Discord routes' member-facing refusals, and the three returns' reading, stripping and spend-once (`linked-apps/returns`, which today's rows call too) (2026-12-10, #7445: Settings' Account and Linked apps start and finish the same round trips as today's rows), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
   (added 2026-12-03), and the desktop app's runtime: the icon's count and dot, system notifications,
   update-failure reports and the install record, with where a notification opens (`deepLinkFor`, moved
   out of today's bell) and the address helpers it names (moved out of `components/` whole; added

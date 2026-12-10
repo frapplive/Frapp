@@ -5,7 +5,9 @@ import { resolveNotificationTarget } from "./targets";
 describe("notificationScreensForPathname", () => {
   it("names the screens whose notifications a route shows the subject of", () => {
     expect(notificationScreensForPathname("/events")).toEqual(["events"]);
-    expect(notificationScreensForPathname("/event-details")).toEqual(["events"]);
+    expect(notificationScreensForPathname("/event-details")).toEqual([
+      "events",
+    ]);
     expect(notificationScreensForPathname("/task-details")).toEqual(["tasks"]);
     expect(notificationScreensForPathname("/points")).toEqual(["points"]);
     expect(notificationScreensForPathname("/dues")).toEqual(["billing"]);

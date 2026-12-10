@@ -54,7 +54,9 @@ describe("mobile observability wiring", () => {
     const pkg = JSON.parse(source("package.json")) as {
       dependencies: Record<string, string>;
     };
-    expect(pkg.dependencies["posthog-react-native-session-replay"]).toBeUndefined();
+    expect(
+      pkg.dependencies["posthog-react-native-session-replay"],
+    ).toBeUndefined();
     expect(pkg.dependencies.react).toBe("19.2.3");
     expect(pkg.dependencies["react-dom"]).toBe("19.2.3");
     expect(pkg.dependencies["posthog-react-native"]).toBeDefined();

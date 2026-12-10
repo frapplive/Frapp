@@ -26,7 +26,11 @@ describe("formatClientVersion", () => {
 
   it("drops a missing build rather than inventing one", () => {
     expect(
-      formatClientVersion({ platform: "android", version: "0.9.0", build: null }),
+      formatClientVersion({
+        platform: "android",
+        version: "0.9.0",
+        build: null,
+      }),
     ).toBe("android/0.9.0");
   });
 

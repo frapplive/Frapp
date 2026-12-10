@@ -51,7 +51,11 @@ type Node = ReactTestRenderer["root"];
 
 /** auth-js's `AuthApiError` shape, as GoTrue answers. */
 function gotrue(message: string, status: number, code: string) {
-  return Object.assign(new Error(message), { name: "AuthApiError", status, code });
+  return Object.assign(new Error(message), {
+    name: "AuthApiError",
+    status,
+    code,
+  });
 }
 
 const EMAIL = "brother@westfield.edu";
@@ -163,7 +167,9 @@ describe("sign-in refusals in Frapp's words", () => {
     await signIn(tree);
 
     expect(texts(tree.root)).not.toContain("User is banned");
-    expect(texts(tree.root)).toContain("Something went wrong. Please try again.");
+    expect(texts(tree.root)).toContain(
+      "Something went wrong. Please try again.",
+    );
   });
 
   it("opens the code box once the code went out, and signs in with it", async () => {
@@ -227,7 +233,8 @@ describe("sign-in refusals in Frapp's words", () => {
 });
 
 describe("an address that was never confirmed", () => {
-  const unconfirmed = () => gotrue("Email not confirmed", 400, "email_not_confirmed");
+  const unconfirmed = () =>
+    gotrue("Email not confirmed", 400, "email_not_confirmed");
 
   it("opens Confirm your email with the code box and Send a new code", async () => {
     auth.signInWithPassword.mockRejectedValue(unconfirmed());
@@ -272,12 +279,15 @@ describe("an address that was never confirmed", () => {
     expect(auth.resendConfirmation).toHaveBeenCalledWith({ email: EMAIL });
     expect(texts(tree.root)).toContain(EMAIL_CODE_COPY.resent(EMAIL));
     expect(
-      pressableLabelled(tree.root, EMAIL_CODE_COPY.sendAgainIn(60)).props.disabled,
+      pressableLabelled(tree.root, EMAIL_CODE_COPY.sendAgainIn(60)).props
+        .disabled,
     ).toBe(true);
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(findPressable(tree.root, EMAIL_CODE_COPY.sendAgainIn(59))).toBeDefined();
+    expect(
+      findPressable(tree.root, EMAIL_CODE_COPY.sendAgainIn(59)),
+    ).toBeDefined();
   });
 
   it("starts the count from GoTrue's seconds when the resend lands inside the minute", async () => {
@@ -298,7 +308,8 @@ describe("an address that was never confirmed", () => {
 
     expect(texts(tree.root)).toContain(cooldownCopy(30));
     expect(
-      pressableLabelled(tree.root, EMAIL_CODE_COPY.sendAgainIn(30)).props.disabled,
+      pressableLabelled(tree.root, EMAIL_CODE_COPY.sendAgainIn(30)).props
+        .disabled,
     ).toBe(true);
   });
 

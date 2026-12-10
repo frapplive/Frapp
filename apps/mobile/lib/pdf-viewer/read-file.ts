@@ -34,7 +34,9 @@ export async function readPdfBase64(
   } catch {
     return null;
   } finally {
-    void read.deleteAsync(saved.uri, { idempotent: true }).catch(() => undefined);
+    void read
+      .deleteAsync(saved.uri, { idempotent: true })
+      .catch(() => undefined);
   }
 }
 

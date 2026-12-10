@@ -95,7 +95,10 @@ describe("Settings → Account → Sign in: link and unlink (#2223)", () => {
   it("says linking is off when the project refuses it, not GoTrue's sentence", async () => {
     linkIdentity.mockResolvedValue({
       data: null,
-      error: { message: "Manual linking is disabled", code: "manual_linking_disabled" },
+      error: {
+        message: "Manual linking is disabled",
+        code: "manual_linking_disabled",
+      },
     });
     renderRows();
     await screen.findByText("g@gmail.com");

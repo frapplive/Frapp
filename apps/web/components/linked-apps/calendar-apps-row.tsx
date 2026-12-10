@@ -2,6 +2,7 @@
 
 import { Link2, RotateCcw } from "lucide-react";
 import { useState } from "react";
+import { CALENDAR_LINK_COPY } from "@repo/hooks";
 import { Button } from "@/components/ui/button";
 import { ActionMenuButton } from "@/components/shared/row-menu";
 import { LinkedAppRow } from "@/components/linked-apps/linked-app-row";
@@ -36,7 +37,7 @@ export function CalendarAppsRow() {
         state={{
           tone: link.isError ? "expired" : "connected",
           detail: link.isError
-            ? "Couldn't get your link. Try again in a moment"
+            ? CALENDAR_LINK_COPY.loadFailed
             : "Apple Calendar and others, by link",
         }}
       >

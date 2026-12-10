@@ -4,13 +4,19 @@ import { shouldShowDonationCta } from "./donation";
 describe("shouldShowDonationCta", () => {
   it("shows the CTA for an alumni permission set with a configured URL", () => {
     expect(
-      shouldShowDonationCta(["members:view", "alumni:post"], "https://example.edu/give"),
+      shouldShowDonationCta(
+        ["members:view", "alumni:post"],
+        "https://example.edu/give",
+      ),
     ).toBe(true);
   });
 
   it("hides the CTA for a non-alumni permission set", () => {
     expect(
-      shouldShowDonationCta(["members:view", "points:adjust"], "https://example.edu/give"),
+      shouldShowDonationCta(
+        ["members:view", "points:adjust"],
+        "https://example.edu/give",
+      ),
     ).toBe(false);
   });
 
@@ -33,8 +39,6 @@ describe("shouldShowDonationCta", () => {
   // The wildcard grant (President) reads as "can do everything", matching the
   // `can()` convention used everywhere else in this codebase.
   it("shows the CTA for a wildcard permission holder", () => {
-    expect(shouldShowDonationCta(["*"], "https://example.edu/give")).toBe(
-      true,
-    );
+    expect(shouldShowDonationCta(["*"], "https://example.edu/give")).toBe(true);
   });
 });

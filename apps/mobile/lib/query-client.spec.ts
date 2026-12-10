@@ -50,7 +50,8 @@ describe("query retry", () => {
   it("never retries a definitive refusal, the throttler's 429 included (#3550)", () => {
     const throttled = {
       statusCode: 429,
-      message: "Too many requests in a short time. Wait a minute, then try again.",
+      message:
+        "Too many requests in a short time. Wait a minute, then try again.",
       requestId: "r",
     };
     for (const statusCode of [400, 401, 403, 404, 409, 422]) {

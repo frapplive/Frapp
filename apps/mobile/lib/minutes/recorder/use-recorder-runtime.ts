@@ -26,7 +26,8 @@ export function describeRecordingRefusal(error: unknown): string | null {
   if (code === "ai.consent.required") {
     return MEETING_RECORDING_FAILURE_COPY.consent_required;
   }
-  if (code === "ai.chapter_off") return MEETING_RECORDING_FAILURE_COPY.chapter_off;
+  if (code === "ai.chapter_off")
+    return MEETING_RECORDING_FAILURE_COPY.chapter_off;
   if (code === "ai.not_available" || code === "meeting.recording_unavailable") {
     return MEETING_RECORDING_FAILURE_COPY.unavailable;
   }

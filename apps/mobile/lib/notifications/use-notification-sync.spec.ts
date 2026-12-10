@@ -76,12 +76,14 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 
     const handlers: Array<() => void> = [];
     const channel = {
-      on: vi.fn((kind: string, filter: { event: string }, handler: () => void) => {
-        expect(kind).toBe("broadcast");
-        expect(filter).toEqual({ event: "change" });
-        handlers.push(handler);
-        return channel;
-      }),
+      on: vi.fn(
+        (kind: string, filter: { event: string }, handler: () => void) => {
+          expect(kind).toBe("broadcast");
+          expect(filter).toEqual({ event: "change" });
+          handlers.push(handler);
+          return channel;
+        },
+      ),
     };
     (configure as (c: typeof channel) => unknown)(channel);
     handlers[0]!();
@@ -91,7 +93,9 @@ describe("useNotificationSyncRuntime: the change ping (#3929)", () => {
 
   it("joins nothing until a member is known, and leaves the topic on sign-out", () => {
     state.viewerId = null;
-    const { rerender, unmount } = renderHook(() => useNotificationSyncRuntime());
+    const { rerender, unmount } = renderHook(() =>
+      useNotificationSyncRuntime(),
+    );
     expect(state.attach).not.toHaveBeenCalled();
 
     state.viewerId = "user-1";

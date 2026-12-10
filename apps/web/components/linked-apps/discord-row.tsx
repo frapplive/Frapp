@@ -1,17 +1,13 @@
 "use client";
 
 import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
-import { useCallback, useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   DISCORD_LINK_FAILURE_COPY,
   DISCORD_LINK_RETURN_COPY,
   discordLinkedMessage,
   discordUnlinkedMessage,
-  readDiscordLinkReturn,
   useActiveChapterId,
   useBeginDiscordAuthorLink,
-  useConfirmDiscordAuthorLink,
   useDiscordAuthorLink,
   useUnlinkDiscordAuthor,
 } from "@repo/hooks";
@@ -24,9 +20,9 @@ import { DiscordMark } from "@/components/linked-apps/brand-marks";
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import {
-  discordAuthorsMovedByLink,
-  refreshTimelinesForDiscordAuthor,
-} from "@repo/chat-core/discord-author-reads";
+  useDiscordLinkReturn,
+  useRefreshDiscordThreads,
+} from "@/lib/linked-apps/returns";
 
 /**
  * Discord's row on Settings → Linked apps (`/preferences?section=apps`,
@@ -51,82 +47,29 @@ export function DiscordRow() {
   const chapterId = useActiveChapterId();
   const link = useDiscordAuthorLink();
   const begin = useBeginDiscordAuthorLink();
-  const confirm = useConfirmDiscordAuthorLink();
   const unlink = useUnlinkDiscordAuthor();
-  const queryClient = useQueryClient();
   const { toast } = useToast();
 
-  // Read once, on mount, then stripped from the address bar: the token is a
-  // one-time credential, and a URL is the most-copied place a value can sit.
-  // A ref, not state: nothing renders from it, and the spend below re-runs
-  // when the chapter becomes known.
-  const handshake = useRef<string | null>(null);
-  const handled = useRef(false);
-  useEffect(() => {
-    if (handled.current) return;
-    handled.current = true;
-    const url = new URL(window.location.href);
-    if (!url.searchParams.has("discord")) return;
-
-    const outcome = readDiscordLinkReturn(url.searchParams);
-    if (outcome?.kind === "confirm") {
-      handshake.current = outcome.handshake;
-    } else if (outcome) {
+  const refreshThreads = useRefreshDiscordThreads();
+  // The return's reading, stripping and spend-once are shared with the new
+  // Settings (`lib/linked-apps/returns.ts`).
+  const { confirming } = useDiscordLinkReturn(link.data, {
+    returned: (kind) =>
       toast({
-        variant: outcome.kind === "declined" ? undefined : "destructive",
-        description: DISCORD_LINK_RETURN_COPY[outcome.kind],
-      });
-    }
-    url.searchParams.delete("discord");
-    url.searchParams.delete("handshake");
-    window.history.replaceState(null, "", url.toString());
-  }, [toast]);
-
-  const refreshThreads = useCallback(
-    (discordUserIds: string[] | null) => {
-      void refreshTimelinesForDiscordAuthor(queryClient, discordUserIds);
-    },
-    [queryClient],
-  );
-  // The link status as of now, for the confirm below: a link to a different
-  // account replaces the one held, and that account's rows go back to its
-  // Discord name too. `undefined` while the status hasn't loaded.
-  const linkedRef = useRef(link.data);
-  useEffect(() => {
-    linkedRef.current = link.data;
-  }, [link.data]);
-
-  // Spent exactly once, as soon as a chapter is active. Clearing the ref is
-  // what stops React's development double-invoke from spending it twice, which
-  // would report a failure over a link that worked.
-  const confirmLink = confirm.mutateAsync;
-  useEffect(() => {
-    const token = handshake.current;
-    if (!token || !chapterId) return;
-    handshake.current = null;
-    confirmLink({ handshake: token })
-      .then((result) => {
-        refreshThreads(
-          discordAuthorsMovedByLink(
-            result?.discord_user_id ?? null,
-            linkedRef.current,
-          ),
-        );
-        toast({
-          description: discordLinkedMessage(result?.messages_linked ?? 0),
-        });
-      })
-      .catch((error: unknown) => {
-        toast({
-          variant: "destructive",
-          description: getErrorMessage(
-            error,
-            DISCORD_LINK_FAILURE_COPY.confirm,
-            DISCORD_ROUTES_WRITE_FOR_MEMBERS,
-          ),
-        });
-      });
-  }, [chapterId, confirmLink, refreshThreads, toast]);
+        variant: kind === "declined" ? undefined : "destructive",
+        description: DISCORD_LINK_RETURN_COPY[kind],
+      }),
+    linked: (count) => toast({ description: discordLinkedMessage(count) }),
+    confirmFailed: (error) =>
+      toast({
+        variant: "destructive",
+        description: getErrorMessage(
+          error,
+          DISCORD_LINK_FAILURE_COPY.confirm,
+          DISCORD_ROUTES_WRITE_FOR_MEMBERS,
+        ),
+      }),
+  });
 
   async function startLink() {
     try {
@@ -176,7 +119,7 @@ export function DiscordRow() {
   // read draws the row with a retry rather than "Not linked", which would
   // be a claim.
   if (!chapterId) return null;
-  const busy = confirm.isPending || begin.isPending || unlink.isPending;
+  const busy = confirming || begin.isPending || unlink.isPending;
   if (link.isError) {
     return (
       <LinkedAppRow
@@ -195,7 +138,7 @@ export function DiscordRow() {
       </LinkedAppRow>
     );
   }
-  const state = confirm.isPending
+  const state = confirming
     ? { tone: "off" as const, detail: "Linking…" }
     : discordLinkedState(link.data);
   if (!state) return null;

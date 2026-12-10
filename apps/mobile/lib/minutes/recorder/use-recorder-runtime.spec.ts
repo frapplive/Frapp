@@ -106,9 +106,15 @@ describe("useMeetingRecorderRuntime", () => {
     expect(calls.start).toHaveBeenCalledWith({ id: "m1", body: file });
 
     await api().confirm("m1", "upload-1");
-    expect(calls.confirm).toHaveBeenCalledWith({ id: "m1", uploadId: "upload-1" });
+    expect(calls.confirm).toHaveBeenCalledWith({
+      id: "m1",
+      uploadId: "upload-1",
+    });
     await api().abandon("m1", "upload-1");
-    expect(calls.remove).toHaveBeenCalledWith({ id: "m1", uploadId: "upload-1" });
+    expect(calls.remove).toHaveBeenCalledWith({
+      id: "m1",
+      uploadId: "upload-1",
+    });
   });
 
   it("refuses a start that came back with nowhere to upload to", async () => {
@@ -134,7 +140,10 @@ describe("describeRecordingRefusal", () => {
     ["meeting.standards_refused", STANDARDS_MEETING_NOTE],
     ["ai.consent.required", MEETING_RECORDING_FAILURE_COPY.consent_required],
     ["ai.chapter_off", MEETING_RECORDING_FAILURE_COPY.chapter_off],
-    ["meeting.recording_unavailable", MEETING_RECORDING_FAILURE_COPY.unavailable],
+    [
+      "meeting.recording_unavailable",
+      MEETING_RECORDING_FAILURE_COPY.unavailable,
+    ],
   ])("says %s in plain words", (code, words) => {
     expect(describeRecordingRefusal(refusal(code))).toBe(words);
   });

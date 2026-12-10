@@ -266,7 +266,10 @@ export function startDictation(
  * Android 13 (see the header).
  */
 function supportsOnDevice(module: SpeechModule): boolean {
-  if (Platform.OS === "android" && Number(Platform.Version) < ANDROID_ON_DEVICE_API) {
+  if (
+    Platform.OS === "android" &&
+    Number(Platform.Version) < ANDROID_ON_DEVICE_API
+  ) {
     return false;
   }
   try {

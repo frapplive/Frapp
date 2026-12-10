@@ -38,7 +38,7 @@ function harness(stored: StoredRecording | null = null) {
   const phone = {
     microphone: "granted" as "granted" | "denied",
     background: true,
-    free: 4 * GIGABYTE as number | null,
+    free: (4 * GIGABYTE) as number | null,
     recorder: null as { isRecording: boolean; seconds: number } | null,
     ended: null as (() => void) | null,
     beginFails: false,
@@ -114,10 +114,12 @@ function harness(stored: StoredRecording | null = null) {
     },
   };
 
-  const send = vi.fn<typeof uploadResumable>(async (source, _target, options) => {
-    options.onUploadUrl?.("https://storage.test/upload/abc");
-    options.onProgress?.(source.size, source.size);
-  });
+  const send = vi.fn<typeof uploadResumable>(
+    async (source, _target, options) => {
+      options.onUploadUrl?.("https://storage.test/upload/abc");
+      options.onProgress?.(source.size, source.size);
+    },
+  );
   const api = {
     supabaseUrl: "https://project.supabase.co",
     start: vi.fn<RecorderApi["start"]>(async () => ({
@@ -595,7 +597,9 @@ describe("a bad connection", () => {
 
   it("doesn't send the file twice when only the last step failed", async () => {
     const h = await stoppedAt(3600);
-    h.api.confirm.mockRejectedValueOnce(new TypeError("Network request failed"));
+    h.api.confirm.mockRejectedValueOnce(
+      new TypeError("Network request failed"),
+    );
     await h.controller.stop();
     expect(h.controller.getState()).toMatchObject({
       phase: "kept",
@@ -745,7 +749,10 @@ describe("kept on the phone where it can't be written out (#5289)", () => {
     await h.controller.upload();
     expect(h.api.start).toHaveBeenCalledWith(
       "meeting-1",
-      expect.objectContaining({ notice_confirmed: true, duration_seconds: 2400 }),
+      expect.objectContaining({
+        notice_confirmed: true,
+        duration_seconds: 2400,
+      }),
     );
     expect(h.api.confirm).toHaveBeenCalledWith("meeting-1", "upload-1");
     expect(h.controller.getState()).toEqual({ phase: "idle", refusal: null });
