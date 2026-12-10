@@ -156,15 +156,4 @@ export const CHAPTER_CHAT_WORDS = {
   /** The phone's Discord import row: the import runs on the web. */
   onWeb: "On the web",
   birthdayFailed: "Couldn't load the channels.",
-  chatBackground: "Chat background",
-  /** Over the picker: what the default reaches (#3973). */
-  chatBackgroundLine:
-    "Every channel shows this unless it has its own, set from that channel's menu. DMs stay plain.",
-  chatBackgroundFailed: "Couldn't load the chat background.",
-  uploadPhoto: "Upload a photo",
-  replacePhoto: "Replace photo",
-  photoTypeRefusal: "Pick a JPEG, PNG, GIF or WebP image.",
-  photoSizeRefusal: (limit: string) =>
-    `That photo is too large. Pick one up to ${limit}.`,
-  saving: "Saving…",
 } as const;

@@ -46,11 +46,9 @@ import {
 } from "@repo/hooks";
 import {
   ANNOUNCEMENTS_CHANNEL_COPY,
-  CHAPTER_PROFILE_PERMISSIONS,
   CHAT_REPORT_QUEUE_PERMISSIONS,
   CONTROL_WORDS,
   can,
-  canAll,
   isAnnouncementChannel,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -68,7 +66,6 @@ import {
   type OpenFeatureView,
 } from "./feature-page";
 import { ChannelsView } from "./chapter-channels";
-import { ChatBackgroundRow, ChatBackgroundView } from "./chat-background";
 import { RowValue } from "./notifications-page";
 
 /**
@@ -141,18 +138,14 @@ function usePermissions(): readonly string[] {
   return Array.isArray(granted) ? (granted as string[]) : [];
 }
 
-/**
- * Channels, the report queue, the chapter's chat background and Discord
- * import, each for who holds it.
- */
+/** Channels, the report queue and Discord import, each for who holds it. */
 function ChatTools({ open }: { open: OpenFeatureView }) {
   const permissions = usePermissions();
   const manages = can("channels:manage", permissions);
   const reviews = CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
     can(key, permissions),
   );
-  const paints = canAll(CHAPTER_PROFILE_PERMISSIONS, permissions);
-  if (!manages && !reviews && !paints) return null;
+  if (!manages && !reviews) return null;
   return (
     <Group>
       {manages ? (
@@ -173,17 +166,6 @@ function ChatTools({ open }: { open: OpenFeatureView }) {
               key: "reports",
               title: CHAPTER_CHAT_WORDS.reports,
               body: <ReportQueue />,
-            })
-          }
-        />
-      ) : null}
-      {paints ? (
-        <ChatBackgroundRow
-          onOpen={() =>
-            open({
-              key: "chat-background",
-              title: CHAPTER_CHAT_WORDS.chatBackground,
-              body: <ChatBackgroundView />,
             })
           }
         />

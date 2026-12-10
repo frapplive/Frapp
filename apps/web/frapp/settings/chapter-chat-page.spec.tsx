@@ -38,15 +38,6 @@ vi.mock("./chapter-channels", () => ({
     channelHref: (channelId: string) => string;
   }) => <a href={channelHref("c1")}>general</a>,
 }));
-// The chat background picker has its own spec (`chat-background.spec.tsx`).
-vi.mock("./chat-background", () => ({
-  ChatBackgroundRow: ({ onOpen }: { onOpen: () => void }) => (
-    <button type="button" onClick={onOpen}>
-      Chat background
-    </button>
-  ),
-  ChatBackgroundView: () => <p>The background picker</p>,
-}));
 vi.mock("@repo/chat-core/reported-message-reads", () => ({
   reportedMessageTimeline: {},
 }));
@@ -295,22 +286,9 @@ describe("Chapter › Chat", () => {
     render(<ChapterChatPage />);
     expect(screen.queryByText("Channels")).toBeNull();
     expect(screen.queryByText("Reports")).toBeNull();
-    expect(screen.queryByText("Chat background")).toBeNull();
     expect(
       screen.queryByRole("heading", { name: "Birthday posts" }),
     ).toBeNull();
-  });
-
-  it("opens the chat background for who edits the chapter profile", async () => {
-    state.permissions = [
-      "chapter-config:view",
-      "chapter-config:manage",
-      "members:view",
-    ];
-    render(<ChapterChatPage />);
-    expect(screen.queryByText("Channels")).toBeNull();
-    await userEvent.click(screen.getByText("Chat background"));
-    expect(screen.getByText("The background picker")).toBeInTheDocument();
   });
 
   it("saves a birthday channel the moment it's picked", async () => {
