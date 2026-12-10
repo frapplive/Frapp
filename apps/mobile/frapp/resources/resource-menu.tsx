@@ -206,6 +206,9 @@ export function useResourceMenu(
         if (doc.meeting_id) openMinutes(doc.meeting_id);
         return;
       case "viewer":
+        // Opening a file drops a sheet still on its way from an earlier
+        // tap, so it never lands over the file now open.
+        sharing.current = null;
         router.push(asRoute(resourceFilePath(doc.id)));
         return;
       case "share":

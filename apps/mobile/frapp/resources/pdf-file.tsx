@@ -2,7 +2,7 @@ import { useEffect, useMemo, useReducer, useRef } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { RESOURCES_WORDS } from "@repo/hooks";
-import { bytesScripts } from "@/lib/pdf-viewer/inject";
+import { sendBytes } from "@/lib/pdf-viewer/inject";
 import {
   VIEWER_LOADING,
   readViewerMessage,
@@ -72,10 +72,12 @@ export function PdfFile({
   const page = viewerHtml();
   const [state, dispatch] = useReducer(viewerReducer, VIEWER_LOADING);
   const frame = useRef<WebViewHandle | null>(null);
-  const bytes = useRef<Promise<string | null> | null>(null);
+  const bytes = useRef<ReturnType<typeof readPdfBase64> | null>(null);
   const live = useRef(true);
 
-  // The download starts with the screen, alongside the page loading.
+  // The download starts with the viewer, alongside the page loading. The
+  // link is the one the viewer opened with (`FilePreview` holds it): a newer
+  // one minted on refocus doesn't download the file again.
   useEffect(() => {
     live.current = true;
     bytes.current = readPdfBase64({ key: docId, url });
@@ -96,22 +98,24 @@ export function PdfFile({
   );
 
   if (!WebView || !html) {
-    return <Failed onRetry={onRetry} />;
+    return <FileFailed onRetry={onRetry} />;
   }
 
   const handOver = () => {
-    void (bytes.current ?? Promise.resolve(null)).then((base64) => {
+    void (bytes.current ?? Promise.resolve(null)).then(async (base64) => {
       if (!live.current) return;
-      if (!base64) {
-        dispatch({ type: "failed", reason: "download" });
+      if (base64 === "too-large" || !base64) {
+        dispatch({ type: "failed", reason: base64 ?? "download" });
         return;
       }
       try {
-        for (const script of bytesScripts(base64)) {
-          frame.current?.injectJavaScript(script);
-        }
+        await sendBytes(
+          base64,
+          (script) => frame.current?.injectJavaScript(script),
+          () => live.current,
+        );
       } catch {
-        dispatch({ type: "failed", reason: "bytes" });
+        if (live.current) dispatch({ type: "failed", reason: "bytes" });
       }
     });
   };
@@ -123,7 +127,13 @@ export function PdfFile({
         source={{ html, baseUrl: VIEWER_BASE_URL }}
         style={styles.frame}
         testID="pdf-viewer"
-        originWhitelist={[VIEWER_BASE_URL, "about:blank"]}
+        // Every request reaches `stayOnViewer`: the library hands one off
+        // the whitelist straight to the OS (`Linking.openURL`), any scheme,
+        // before asking the app, and it matches the whitelist against the
+        // origin, which `VIEWER_BASE_URL`'s slash would never match. So the
+        // whitelist is left open and `stayOnViewer` is the one gate, as
+        // the video player does (`link-preview-card.tsx`).
+        originWhitelist={["*"]}
         onShouldStartLoadWithRequest={stayOnViewer}
         javaScriptEnabled
         javaScriptCanOpenWindowsAutomatically={false}
@@ -149,18 +159,16 @@ export function PdfFile({
       />
       {state.status === "loading" ? (
         <View style={styles.cover}>
-          <Skeleton label={RESOURCES_WORDS.loadingFile}>
-            <View style={styles.sheet}>
-              <SkeletonLine width="long" />
-              <SkeletonLine width="full" />
-              <SkeletonLine width="medium" />
-            </View>
-          </Skeleton>
+          <FileSkeleton />
         </View>
       ) : null}
       {state.status === "failed" ? (
         <View style={styles.cover}>
-          <Failed onRetry={onRetry} />
+          {state.reason === "too-large" ? (
+            <FileFailed body={RESOURCES_WORDS.tooLargeToPreview} />
+          ) : (
+            <FileFailed onRetry={onRetry} />
+          )}
         </View>
       ) : null}
       {state.status === "shown" ? (
@@ -187,12 +195,35 @@ export function PdfFile({
   );
 }
 
-function Failed({ onRetry }: { onRetry: () => void }) {
+/** The file's place while it loads; the viewer's screen draws it too. */
+export function FileSkeleton() {
+  return (
+    <Skeleton label={RESOURCES_WORDS.loadingFile}>
+      <View style={styles.sheet}>
+        <SkeletonLine width="long" />
+        <SkeletonLine width="full" />
+        <SkeletonLine width="medium" />
+      </View>
+    </Skeleton>
+  );
+}
+
+/**
+ * The file didn't load: with Try again (which fetches fresh links) unless
+ * trying again can't help, as for a file too large to draw here.
+ */
+export function FileFailed({
+  onRetry,
+  body = RESOURCES_WORDS.fileDidntArrive,
+}: {
+  onRetry?: () => void;
+  body?: string;
+}) {
   return (
     <View style={styles.inset}>
       <ErrorCard
         title={RESOURCES_WORDS.cantShowFile}
-        body={RESOURCES_WORDS.fileDidntArrive}
+        body={body}
         onRetry={onRetry}
       />
     </View>

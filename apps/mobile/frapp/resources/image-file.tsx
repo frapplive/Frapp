@@ -7,7 +7,6 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { RESOURCES_WORDS } from "@repo/hooks";
 import {
   UNZOOMED,
   fittedSize,
@@ -17,8 +16,8 @@ import {
   type Size,
   type ZoomState,
 } from "@/lib/chat/image-zoom";
-import { motion, size } from "../theme";
-import { ErrorCard } from "../ui/states";
+import { motion } from "../theme";
+import { FileFailed } from "./pdf-file";
 
 /**
  * A photo opened from Resources on the phone (3C8, #7300; R4Phones2): drawn
@@ -135,15 +134,7 @@ export function ImageFile({
   }));
 
   if (failed) {
-    return (
-      <View style={styles.inset}>
-        <ErrorCard
-          title={RESOURCES_WORDS.cantShowFile}
-          body={RESOURCES_WORDS.fileDidntArrive}
-          onRetry={onRetry}
-        />
-      </View>
-    );
+    return <FileFailed onRetry={onRetry} />;
   }
 
   return (
@@ -180,5 +171,4 @@ export function ImageFile({
 const styles = StyleSheet.create({
   stage: { flex: 1, overflow: "hidden" },
   fill: { flex: 1 },
-  inset: { paddingHorizontal: size.screenInset, paddingTop: size.screenInset },
 });

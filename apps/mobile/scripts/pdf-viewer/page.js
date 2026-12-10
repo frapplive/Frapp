@@ -1,6 +1,6 @@
 /**
  * The phone's PDF viewer page (3C8, #7300), run inside the WebView. It is
- * not part of the app's bundle as code: `build-pdf-viewer.mjs` inlines it
+ * not part of the app's bundle as code: `build-pdf-viewer.cjs` inlines it
  * into one HTML string with pdf.js, its worker and two image decoders.
  *
  * The page has no network, no inputs, no links and no navigation (its CSP
@@ -164,17 +164,20 @@
       var viewport = pdfPage.getViewport({ scale: scale });
       canvas.width = Math.floor(viewport.width);
       canvas.height = Math.floor(viewport.height);
-      page.task = pdfPage.render({
+      var task = pdfPage.render({
         canvas: canvas,
         viewport: viewport,
         annotationMode: pdfjs.AnnotationMode.ENABLE,
       });
-      page.task.promise
+      page.task = task;
+      task.promise
         .catch(function () {
           return undefined;
         })
         .then(function () {
-          page.task = null;
+          // A newer drawing of this page may have started since: leave its
+          // task for `release` to cancel.
+          if (page.task === task) page.task = null;
           // pdf.js keeps a drawn page's decoded images until told to let go.
           pdfPage.cleanup();
         });

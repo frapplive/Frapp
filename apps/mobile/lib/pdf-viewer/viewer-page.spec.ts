@@ -41,6 +41,10 @@ describe("the PDF viewer page", () => {
     expect(html).toContain(
       `<meta name="pdfjs-version" content="${web.dependencies["pdfjs-dist"]}">`,
     );
+    // The legacy build, as web uses, for older WebViews.
+    const builder = readFileSync(path.join(MOBILE, "scripts/build-pdf-viewer.cjs"), "utf8");
+    expect(builder).toContain('read("legacy/build/pdf.min.mjs")');
+    expect(builder).toContain('read("legacy/build/pdf.worker.min.mjs")');
     expect(html).toContain('\\"openjpeg.wasm\\"');
     expect(html).toContain('\\"jbig2.wasm\\"');
   });
@@ -53,7 +57,7 @@ describe("the PDF viewer page", () => {
   });
 
   it("is ASCII alone, so Hermes stores it at one byte a character", () => {
-    expect(/[^\x00-\x7f]/.test(html)).toBe(false);
+    expect([...html].every((char) => char.charCodeAt(0) < 128)).toBe(true);
   });
 
   it("leaves the app a place to set its colours", () => {

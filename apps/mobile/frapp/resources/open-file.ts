@@ -10,6 +10,24 @@ export type FileOpening = "minutes" | "viewer" | "share";
  * one and it isn't past `MAX_VIEWER_BYTES`. Everything else, and a PDF on a
  * store build without the WebView, goes to the share sheet as before.
  */
+/**
+ * Whether the viewer draws this file: a photo always, a PDF when this build
+ * can and its recorded size isn't past the cap. A PDF with no recorded size
+ * is drawn, and `readPdfBase64` checks the downloaded size before reading.
+ */
+export function viewerDraws(
+  doc: {
+    content_type?: string | null;
+    storage_path?: string | null;
+    byte_size?: number | null;
+  },
+  { drawsPdf }: { drawsPdf: boolean },
+): boolean {
+  const kind = previewKind(doc);
+  if (kind === "image") return true;
+  return kind === "pdf" && drawsPdf && (doc.byte_size ?? 0) <= MAX_VIEWER_BYTES;
+}
+
 export function fileOpening(
   doc: {
     meeting_id?: string | null;
@@ -20,10 +38,5 @@ export function fileOpening(
   { drawsPdf }: { drawsPdf: boolean },
 ): FileOpening {
   if (doc.meeting_id) return "minutes";
-  const kind = previewKind(doc);
-  if (kind === "image") return "viewer";
-  if (kind === "pdf" && drawsPdf && (doc.byte_size ?? 0) <= MAX_VIEWER_BYTES) {
-    return "viewer";
-  }
-  return "share";
+  return viewerDraws(doc, { drawsPdf }) ? "viewer" : "share";
 }

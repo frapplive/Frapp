@@ -13,21 +13,18 @@ import {
   useResourcesData,
   type ResourceDocumentRow,
 } from "@repo/hooks";
-import {
-  classifyFile,
-  driveLink,
-  isDriveCopy,
-} from "@repo/hooks/document-library";
-import { previewKind } from "@repo/hooks/preview-kind";
+import { driveLink, isDriveCopy } from "@repo/hooks/document-library";
+import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import { color, size, space, text } from "../theme";
 import { Button, IconButton } from "../ui/button";
 import { Header } from "../ui/header";
-import { EmptyLine, ErrorCard, Skeleton, SkeletonLine } from "../ui/states";
+import { EmptyLine, ErrorCard } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { Wash } from "../ui/wash";
 import { ImageFile } from "./image-file";
-import { PdfFile, canDrawPdf } from "./pdf-file";
+import { viewerDraws } from "./open-file";
+import { FileSkeleton, PdfFile, canDrawPdf } from "./pdf-file";
 import { useResourceMenu } from "./resource-menu";
 
 /**
@@ -158,27 +155,6 @@ function FileFrame({
   );
 }
 
-function FileSkeleton() {
-  return (
-    <Skeleton label={RESOURCES_WORDS.loadingFile}>
-      <View style={styles.sheet}>
-        <SkeletonLine width="long" />
-        <SkeletonLine width="full" />
-        <SkeletonLine width="medium" />
-      </View>
-    </Skeleton>
-  );
-}
-
-/**
- * The word the card names a kind by: an image type the viewer doesn't draw
- * is a file, said plainly, as web's `previewLabel`.
- */
-function previewLabel(doc: ResourceDocumentRow): string {
-  const { label, kind } = classifyFile(doc);
-  return kind === "image" ? "File" : label;
-}
-
 /**
  * The file itself: drawn, or the card for a kind the phone doesn't draw.
  * Only a file that previews asks for its links.
@@ -191,12 +167,22 @@ function FilePreview({
   onShare: () => void;
 }) {
   const kind = previewKind(doc);
-  const draws = kind === "image" || (kind === "pdf" && canDrawPdf());
+  // The tap's rule, so a file that grew past the cap while open (a new
+  // version) or a link straight here never draws what a tap wouldn't.
+  const draws = viewerDraws(doc, { drawsPdf: canDrawPdf() });
   const query = useDocument(doc.id, { enabled: draws });
-  const url = selectDownloadUrl(query.data);
+  const fresh = selectDownloadUrl(query.data);
   // Bumped once a retry's refetch has landed, so the remounted file reads
   // the fresh link rather than the one that failed.
   const [attempt, setAttempt] = useState(0);
+  // The link each attempt opened with, held until Try again: `useDocument`
+  // mints a new one on refocus, which would otherwise download the whole
+  // file again while it is being read.
+  const [held, setHeld] = useState<{ attempt: number; url: string } | null>(
+    null,
+  );
+  if (fresh && held?.attempt !== attempt) setHeld({ attempt, url: fresh });
+  const url = held?.attempt === attempt ? held.url : fresh;
   const { refetch } = query;
   const retry = useCallback(() => {
     void refetch().then(() => setAttempt((n) => n + 1));

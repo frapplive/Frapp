@@ -29,3 +29,17 @@ export function previewKind(doc: {
   if (isViewableImage(file.type)) return "image";
   return "none";
 }
+
+/**
+ * The word a viewer's "can't be previewed" card names a kind by. An image
+ * type the viewer doesn't draw (one outside chat's raster list) is still a
+ * "Photo" to the library, and "Photos can't be previewed" would be untrue
+ * beside the photos that do: it is a file, said plainly.
+ */
+export function previewLabel(doc: {
+  content_type?: string | null;
+  storage_path?: string | null;
+}): string {
+  const { label, kind } = classifyFile(doc);
+  return kind === "image" ? "File" : label;
+}

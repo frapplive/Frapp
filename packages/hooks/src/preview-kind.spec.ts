@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fileKind } from "./document-library";
-import { previewKind } from "./preview-kind";
+import { previewKind, previewLabel } from "./preview-kind";
 
 /** Which files the viewers on web and the phone draw in place (moved from today's viewer's spec, #7299). */
 
@@ -45,5 +45,12 @@ describe("previewKind", () => {
     expect(previewKind(generic)).toBe("image");
     // Grouped as an image, but not one a browser draws.
     expect(previewKind(doc(null, "c/documents/x/logo.svg"))).toBe("none");
+  });
+});
+
+describe("previewLabel", () => {
+  it("names a kind by the library's word, and an undrawn image as a file", () => {
+    expect(previewLabel(BUDGET)).toBe("Excel spreadsheet");
+    expect(previewLabel(doc(null, "c/documents/x/logo.svg"))).toBe("File");
   });
 });
