@@ -46,6 +46,9 @@ vi.mock("./chapter-chat-page", () => ({
     <p>{view ? `chapter chat page: ${view}` : "chapter chat page"}</p>
   ),
 }));
+vi.mock("./resources-page", () => ({
+  ResourcesPage: () => <p>resources page</p>,
+}));
 vi.mock("./meetings-page", () => ({
   MeetingsPage: () => <p>meetings page</p>,
 }));

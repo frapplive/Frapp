@@ -38,6 +38,7 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { ChapterChatPage } from "./chapter-chat-page";
 import { CalendarPage } from "./calendar-page";
 import { MeetingsPage } from "./meetings-page";
+import { ResourcesPage } from "./resources-page";
 import { ChatPage } from "./chat-page";
 import { NotificationsPage } from "./notifications-page";
 
@@ -77,6 +78,7 @@ export const BUILT_PAGE_VIEWS: Partial<
   // 3F8 (#7450).
   calendar: CalendarPage,
   meetings: MeetingsPage,
+  resources: ResourcesPage,
 };
 
 /**

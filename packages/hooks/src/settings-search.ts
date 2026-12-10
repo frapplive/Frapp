@@ -98,7 +98,8 @@ export type SettingsPageView =
   | "channels"
   | "reports"
   | "event-types"
-  | "sections";
+  | "sections"
+  | "drive";
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {

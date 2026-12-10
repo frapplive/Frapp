@@ -231,7 +231,8 @@ export function settingsPageView(
     value === "channels" ||
     value === "reports" ||
     value === "event-types" ||
-    value === "sections"
+    value === "sections" ||
+    value === "drive"
     ? value
     : undefined;
 }
@@ -277,6 +278,7 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F8 (#7450): Calendar, Meetings and Resources.
   "calendar",
   "meetings",
+  "resources",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {

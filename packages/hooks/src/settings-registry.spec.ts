@@ -123,7 +123,6 @@ const PENDING_PAGES: readonly SettingsPageId[] = [
   "roles",
   "members",
   "points-and-hours",
-  "resources",
   "recruitment",
   "chapter-intelligence",
   "logs",
