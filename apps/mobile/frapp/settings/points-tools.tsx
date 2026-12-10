@@ -32,7 +32,7 @@ import { featurePage } from "@repo/hooks/settings-feature-page";
 import { serviceSymbol } from "@repo/hooks/profile-records";
 import {
   useGeofences,
-  useMyPermissions,
+  usePermissionList,
   type SettingsPageView,
 } from "@repo/hooks";
 import { CONTROL_WORDS, type PointCategory } from "@repo/validation";
@@ -74,12 +74,6 @@ function tell(line: string) {
   toast({ line });
 }
 
-function permissionsOf(data: { permissions?: unknown } | undefined) {
-  return Array.isArray(data?.permissions)
-    ? (data.permissions as string[])
-    : undefined;
-}
-
 function useOpenView() {
   const open = useShellNav();
   return (view: SettingsPageView) => open(settingsPageRoute(PAGE, { view }));
@@ -119,7 +113,7 @@ function Loading({ label }: { label: string }) {
 export function PointsLedgerRow() {
   const openView = useOpenView();
   const words = usePointWords();
-  const { canView } = ledgerAccess(permissionsOf(useMyPermissions().data));
+  const { canView } = ledgerAccess(usePermissionList());
   if (!canView) return null;
   return (
     <Row
@@ -325,7 +319,7 @@ function openOutside(url: string) {
 /** The service history's row under Service hours' Tools, for an approver. */
 export function ServiceHistoryRow() {
   const openView = useOpenView();
-  if (!canViewServiceHistory(permissionsOf(useMyPermissions().data))) {
+  if (!canViewServiceHistory(usePermissionList())) {
     return null;
   }
   return (
@@ -450,7 +444,7 @@ export function ServiceHistoryScreen() {
 /** The zones' row under Study hours' Tools, for a `geofences:manage` holder. */
 export function StudyZonesRow() {
   const openView = useOpenView();
-  const manages = canManageStudyZones(permissionsOf(useMyPermissions().data));
+  const manages = canManageStudyZones(usePermissionList());
   const query = useGeofences({ enabled: manages });
   if (!manages) return null;
   return (

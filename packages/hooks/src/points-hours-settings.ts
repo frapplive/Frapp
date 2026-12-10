@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import {
   ADJUSTMENT_RATE_LIMIT_MAX,
   CHAPTER_POINTS_CONFIG_DEFAULTS,
@@ -29,8 +28,13 @@ import {
 import { toRoleOptions, type RoleOption } from "./chapter-roles";
 import { errorCopy } from "./error-copy";
 import { goalToStored, goalToTyped, goalTypedMax } from "./module-settings";
+import {
+  pointsCountOf,
+  raised,
+  usePointWords,
+  type PointWords,
+} from "./points-tools";
 import type { SettingsPageView, SettingsTabId } from "./settings-search";
-import { useCurrentChapter } from "./use-chapters";
 import {
   useOrgConfig,
   usePatchOrgConfig,
@@ -55,32 +59,8 @@ import { useMyPermissions } from "./use-user";
  * in the chapter's own word (#6531).
  */
 
-// ── The chapter's word for points ─────────────────────────────────────────
-
-/** What the chapter calls one point and many (#6531): "point", "points". */
-export type PointsTerm = { point: string; points: string };
-
-/** The chapter's points term from its member view, the default until read. */
-export function pointsTermOf(
-  chapter: Parameters<typeof memberViewVocabulary>[0],
-): PointsTerm {
-  const words = memberViewVocabulary(chapter);
-  return { point: vocab("point", words), points: vocab("points", words) };
-}
-
-/** The chapter's points term, read from the member view any member can read. */
-export function usePointsTerm(): PointsTerm {
-  return pointsTermOf(useCurrentChapter().data);
-}
-
-function capitalized(word: string): string {
-  return word ? word.charAt(0).toUpperCase() + word.slice(1) : word;
-}
-
-/** "1 merit", "120 merits". */
-export function pointsCount(count: number, term: PointsTerm): string {
-  return `${count.toLocaleString("en-US")} ${count === 1 ? term.point : term.points}`;
-}
+// The chapter's word for points (#6531) is `./points-tools`'s one model:
+// `PointWords`, `usePointWords` and `pointsCountOf`.
 
 /** "6 hours", "1 hour", "1.5 hours". */
 function hoursWord(hours: number): string {
@@ -95,18 +75,18 @@ export const POINTS_HOURS_WORDS = {
   /** Points › Rules. */
   adjustmentsLabel: POINTS_RULES_COPY.rate.label,
   adjustmentsHint: POINTS_RULES_COPY.rate.hint,
-  flagLabel: (term: PointsTerm) =>
+  flagLabel: (term: PointWords) =>
     `Flag adjustments of this many ${term.points} or more`,
   flagHint: POINTS_RULES_COPY.flag.hint,
-  pointsLead: (term: PointsTerm) =>
+  pointsLead: (term: PointWords) =>
     `Limits on ${term.points} added or taken by hand; ${term.points} from events, tasks and service aren't limited.`,
   limitsFailed: "Couldn't save the limit.",
   /** Service hours › Rules. */
-  rateLabel: (term: PointsTerm) => `Minutes of service per ${term.point}`,
+  rateLabel: (term: PointWords) => `Minutes of service per ${term.point}`,
   /** The rate's example, worked for a real member (today's line). */
-  rateLine: (minutesPerPoint: number, term: PointsTerm) => {
+  rateLine: (minutesPerPoint: number, term: PointWords) => {
     const shift = servicePointsForDuration(180, minutesPerPoint);
-    return `A 3-hour shift earns ${pointsCount(shift, term)}, and 10 ${term.points} take ${hoursWord((10 * minutesPerPoint) / 60)}. Entries already approved keep theirs.`;
+    return `A 3-hour shift earns ${pointsCountOf(shift, term)}, and 10 ${term.points} take ${hoursWord((10 * minutesPerPoint) / 60)}. Entries already approved keep theirs.`;
   },
   rateFailed: "Couldn't save the rate.",
   proofLabel: SERVICE_RULES_COPY.proof.label,
@@ -118,11 +98,11 @@ export const POINTS_HOURS_WORDS = {
   cantChange: ROLE_CANT_CHANGE_THESE,
   rulesFailed: "Couldn't load the rules.",
   /** Goal. */
-  goalLabel: (metric: GoalMetric, term: PointsTerm) =>
+  goalLabel: (metric: GoalMetric, term: PointWords) =>
     metric === "points"
-      ? `${capitalized(term.points)} goal`
+      ? `${raised(term.points)} goal`
       : GOAL_METRIC_COPY[metric].label,
-  goalUnit: (metric: GoalMetric, term: PointsTerm) =>
+  goalUnit: (metric: GoalMetric, term: PointWords) =>
     metric === "points" ? term.points : GOAL_METRIC_COPY[metric].suffix,
   goalLine: GOAL_PAGE_COPY.hint,
   goalFootnote: GOALS_FOOTNOTE,
@@ -178,13 +158,13 @@ export function goalOfView(view: string | null | undefined): GoalMetric | null {
 export function goalValue(
   metric: GoalMetric,
   goal: { everyone: number | null; roles: readonly unknown[] } | undefined,
-  term: PointsTerm,
+  term: PointWords,
 ): string {
   const differ = goal?.roles.length ?? 0;
   const typed = goalToTyped(metric, goal?.everyone ?? null);
   let base: string = POINTS_HOURS_WORDS.noGoal;
   if (typed !== null) {
-    if (metric === "points") base = pointsCount(typed, term);
+    if (metric === "points") base = pointsCountOf(typed, term);
     else {
       const amount = typed.toLocaleString("en-US");
       base =
@@ -309,7 +289,7 @@ function usePointsHoursAccess() {
  */
 export function usePointsHoursRules() {
   const access = usePointsHoursAccess();
-  const term = usePointsTerm();
+  const term = usePointWords();
   const query = useOrgConfig({ enabled: access.reads });
   const patch = usePatchOrgConfig();
   const rules = rulesOf(query.data);
@@ -426,7 +406,7 @@ export function goalRoleRows(
 /** The tab's Goal row: its value, once the goals are read. */
 export function useGoalRow(metric: GoalMetric) {
   const access = usePointsHoursAccess();
-  const term = usePointsTerm();
+  const term = usePointWords();
   const goals = useChapterGoals({ enabled: access.reads });
   return {
     access,
@@ -446,7 +426,7 @@ export function useGoalRow(metric: GoalMetric) {
  */
 export function useGoalSettings(metric: GoalMetric) {
   const access = usePointsHoursAccess();
-  const term = usePointsTerm();
+  const term = usePointWords();
   const goals = useChapterGoals({ enabled: access.reads });
   const roles = useRoles({ enabled: access.reads && access.roles });
   const save = useSetChapterGoals(metric);

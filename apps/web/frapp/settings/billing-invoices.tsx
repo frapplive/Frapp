@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks/plan-billing-settings";
 import { STATUS_LABELS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { currentAppAddress } from "../preview.js";
 import { Button } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { SearchField } from "../ui/field";
@@ -28,6 +29,16 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { toast } from "../ui/toast";
 import { RowValue } from "./notifications-page";
+
+/**
+ * Today's member invoices page, marked to stay on today's app: the old-link
+ * map (3F10) would otherwise send `/settings?tab=billing&page=invoices` back
+ * here to the new list.
+ */
+const TODAYS_INVOICES_PAGE = (() => {
+  const [pathname = "/settings", search = ""] = BILLING_INVOICES_PATH.split("?");
+  return currentAppAddress(pathname, search);
+})();
 
 /**
  * Plan and billing's member invoices (today's `InvoiceList`), drawn only
@@ -225,7 +236,7 @@ export function BillingInvoices() {
         <Row
           size="compact"
           title={WORDS.more}
-          href={BILLING_INVOICES_PATH}
+          href={TODAYS_INVOICES_PAGE}
           trailing={
             <>
               <RowValue>{WORDS.moreMeta}</RowValue>

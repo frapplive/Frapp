@@ -52,6 +52,7 @@ vi.mock("@repo/hooks", async () => {
       set: vi.fn(),
     }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    usePermissionList: () => state.permissions,
   };
 });
 // The page's model reads these from their own modules, not the barrel.

@@ -335,7 +335,11 @@ describe("Plan and billing", () => {
       });
       expect(
         screen.getByRole("link", { name: /Create, pay or export invoices/ }),
-      ).toHaveAttribute("href", "/settings?tab=billing&page=invoices");
+      ).toHaveAttribute(
+        "href",
+        // Marked for today's app, so the old-link map doesn't send it back.
+        "/settings?tab=billing&page=invoices&frapp_new=0",
+      );
     });
 
     it("holds the moves while the subscription can't take a paid write", () => {

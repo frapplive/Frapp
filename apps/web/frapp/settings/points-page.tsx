@@ -17,7 +17,6 @@ import {
   rulesFootnote,
   useGoalRow,
   usePointsHoursRules,
-  usePointsTerm,
 } from "@repo/hooks/points-hours-settings";
 import {
   SERVICE_HISTORY_WORDS,
@@ -66,14 +65,13 @@ import { SavedField } from "./saved-field";
  * `apps/mobile/frapp/settings/points-screen.tsx`.
  */
 export function PointsPage({ view }: { view?: SettingsPageView }) {
-  const term = usePointsTerm();
   const metric = goalOfView(view);
   const words = usePointWords();
   const tool = view ? pointsTool(view, words) : undefined;
   const opened = metric
     ? {
         key: goalView(metric),
-        title: WORDS.goalLabel(metric, term),
+        title: WORDS.goalLabel(metric, words),
         body: <GoalView metric={metric} />,
       }
     : tool;

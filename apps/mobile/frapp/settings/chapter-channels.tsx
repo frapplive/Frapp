@@ -8,8 +8,8 @@ import {
   categoryRenameUnmet,
   useCategoryActions,
   useChannelTree,
-  useMyPermissions,
   useNewChannelForm,
+  usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
 import { CONTROL_WORDS, canCreateChannel } from "@repo/validation";
@@ -47,8 +47,7 @@ export function ChannelsView({
   onOpenChannel: (channelId: string) => void;
 }) {
   const tree = useChannelTree();
-  const granted = useMyPermissions().data?.permissions;
-  const permissions = Array.isArray(granted) ? (granted as string[]) : [];
+  const permissions = usePermissionList();
   const [creating, setCreating] = useState(false);
   const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 

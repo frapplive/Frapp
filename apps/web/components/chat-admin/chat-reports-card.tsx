@@ -5,15 +5,20 @@ import { Loader2 } from "lucide-react";
 import {
   memberFallbackLabel,
   resolveAuthorLabel,
-  useChannels,
   useChatReportAttachments,
   useChatReports,
   useMemberDisplayNames,
   useNow,
-  useRemoveReportedMessage,
-  useResolveChatReport,
 } from "@repo/hooks";
-import type { ChatReport, ChatReportStatus } from "@repo/hooks";
+import type {
+  ChatReport,
+  ChatReportResolution,
+  ChatReportStatus,
+} from "@repo/hooks";
+import {
+  useReportQueueActions,
+  type ReportQueueAction,
+} from "@repo/hooks/report-queue-actions";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { formatBytes, formatTimestampFull } from "@repo/formatting";
@@ -42,8 +47,6 @@ import {
   chatReportActionLabel,
   chatReportCopy as copy,
   namesAuditLogEntry,
-  removalFailureMessage,
-  resolutionFailureMessage,
   reportAge,
   reportDistinction,
   reportDistinctions,
@@ -116,18 +119,8 @@ export function ChatReportsCard({
   );
 }
 
-type RowAction = "reviewed" | "dismissed" | "actioned" | "remove";
-type Resolution = Exclude<RowAction, "remove">;
-
-/** The chapter's audit log channel's id, or `null` while unknown or absent. */
-function useAuditLogChannelId(): string | null {
-  const { data } = useChannels();
-  if (!Array.isArray(data)) return null;
-  const auditLog = (data as { id: string; is_audit_log?: boolean }[]).find(
-    (channel) => channel.is_audit_log === true,
-  );
-  return auditLog?.id ?? null;
-}
+type RowAction = ReportQueueAction;
+type Resolution = ChatReportResolution;
 
 /**
  * The queue, on its own page (`?page=reports`, #6031): kept out of the way
@@ -139,45 +132,22 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
   const [status, setStatus] = useState<ChatReportStatus>("open");
   const { confirm, confirmDialog } = useConfirmDialog();
   const { toast } = useToast();
-  const resolve = useResolveChatReport();
-  const remove = useRemoveReportedMessage(reportedMessageTimeline);
-  // The audit log (#3909) keeps Frapp's entries: a report on one offers no
-  // Remove. The channel list is the one chat already reads, so this costs
-  // nothing extra; until it loads, Remove shows and the API refuses it.
-  const auditLogChannelId = useAuditLogChannelId();
-
-  // Per row, so acting on one report leaves the others live; the shared
-  // mutation's own `isPending` / `variables` describe only the latest call.
-  // **Held here, above the tabs, and so are the handlers that set it.** Radix
-  // unmounts an inactive panel, so state kept in the list would be dropped by a
-  // tab switch mid-write and the row would come back with live buttons while
-  // its write was still in flight — a second click on a write the first has
-  // not finished.
-  const [busy, setBusy] = useState<Readonly<Record<string, RowAction>>>({});
-
-  function markBusy(id: string, action: RowAction | null) {
-    setBusy((current) => {
-      const next = { ...current };
-      if (action) next[id] = action;
-      else delete next[id];
-      return next;
-    });
-  }
-
-  async function handleResolve(report: ChatReport, next: Resolution) {
-    markBusy(report.id, next);
-    try {
-      await resolve.mutateAsync({ id: report.id, status: next });
-      toast({ description: copy.toast[next] });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: resolutionFailureMessage(error, next),
-      });
-    } finally {
-      markBusy(report.id, null);
-    }
-  }
+  // Per row, and held here, above the tabs, with the handlers that set it
+  // (`useReportQueueActions`): the list unmounts on a tab switch, and state
+  // kept there would bring a row back with live buttons while its write was
+  // still in flight. A 409 on Remove means the report changed since it
+  // loaded, said in the server's words; no status is translated into a
+  // claim about who did what.
+  const actions = useReportQueueActions({
+    timeline: reportedMessageTimeline,
+    tell: (description, tone) =>
+      toast(
+        tone === "failed"
+          ? { variant: "destructive", description }
+          : { description },
+      ),
+  });
+  const { busy, auditLogId: auditLogChannelId } = actions;
 
   async function handleRemove(report: ChatReport, author: string) {
     const confirmed = await confirm({
@@ -186,26 +156,7 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
       confirmLabel: copy.removeConfirm.confirmLabel,
     });
     if (!confirmed) return;
-    markBusy(report.id, "remove");
-    try {
-      const result = await remove.mutateAsync(report);
-      toast({
-        description: result.message_already_deleted
-          ? copy.toast.alreadyRemoved
-          : copy.toast.removed,
-      });
-    } catch (error) {
-      // A 409 means the report changed since it loaded (another officer
-      // resolved it, or its message was hard-deleted), in the server's words;
-      // the queue refetches either way. No status is translated into a claim
-      // about who did what.
-      toast({
-        variant: "destructive",
-        description: removalFailureMessage(error),
-      });
-    } finally {
-      markBusy(report.id, null);
-    }
+    await actions.remove(report);
   }
 
   return (
@@ -251,7 +202,7 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
           channelId={channelId}
           auditLogChannelId={auditLogChannelId}
           busy={busy}
-          onResolve={(report, next) => void handleResolve(report, next)}
+          onResolve={(report, next) => void actions.resolve(report, next)}
           onRemove={(report, author) => void handleRemove(report, author)}
         />
       ))}

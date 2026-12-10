@@ -31,6 +31,7 @@ vi.mock("@repo/hooks", async () => {
   return {
     ...actual,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    usePermissionList: () => state.permissions,
     useChannelTree: () => ({
       loaded: state.loaded,
       failed: state.failed,

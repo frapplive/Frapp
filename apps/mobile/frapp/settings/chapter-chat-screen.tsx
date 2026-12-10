@@ -13,17 +13,21 @@ import {
   chatReportActionLabel,
   chatReportCopy,
   namesAuditLogEntry,
-  removalFailureMessage,
   reportAge,
   reportedMessageSubject,
-  resolutionFailureMessage,
 } from "@repo/hooks/chat-report-copy";
+import {
+  REPORT_QUEUE_CANT_REVIEW,
+  useReportQueueActions,
+  type ReportQueueAction,
+} from "@repo/hooks/report-queue-actions";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
   CHAPTER_CHAT_WORDS,
   memberFallbackLabel,
   resolveAuthorLabel,
+  useChannelTree,
   useChannels,
   useChatReportAttachments,
   useChatReports,
@@ -33,8 +37,7 @@ import {
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
-  useRemoveReportedMessage,
-  useResolveChatReport,
+  usePermissionList,
   type ChatReport,
   type ChatReportResolution,
   type ChatReportStatus,
@@ -114,34 +117,28 @@ function todayChannelSettings(channelId: string): string {
   return `/channel-settings?channelId=${encodeURIComponent(channelId)}`;
 }
 
-type ChannelRow = {
-  id: string;
-  name: string;
-  type?: string | null;
-  is_read_only?: boolean | null;
-  is_audit_log?: boolean | null;
-};
-
-function useChannelRows() {
-  const query = useChannels();
-  const rows = Array.isArray(query.data) ? (query.data as ChannelRow[]) : [];
-  return { query, rows };
-}
-
-function usePermissions(): readonly string[] {
-  const granted = useMyPermissions().data?.permissions;
-  return Array.isArray(granted) ? (granted as string[]) : [];
+/**
+ * Who sees the Chat tab's tools: Channels, and the report queue. `known` is
+ * false until the viewer's permissions have loaded, so an address that
+ * opens a tool doesn't say "can't" before it knows.
+ */
+function useChatToolAccess() {
+  const query = useMyPermissions();
+  const permissions = usePermissionList();
+  return {
+    known: query.data !== undefined,
+    manages: can("channels:manage", permissions),
+    reviews: CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
+      can(key, permissions),
+    ),
+  };
 }
 
 function ChatTools() {
   const open = useShellNav();
-  const permissions = usePermissions();
-  const { query: channels, rows } = useChannelRows();
-  const reports = useChatReports("open", undefined, true);
-  const manages = can("channels:manage", permissions);
-  const reviews = CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
-    can(key, permissions),
-  );
+  const { manages, reviews } = useChatToolAccess();
+  const tree = useChannelTree();
+  const reports = useChatReports("open", undefined, reviews);
   if (!manages && !reviews) return null;
   return (
     <Group>
@@ -150,8 +147,8 @@ function ChatTools() {
           size="base"
           title={CHAPTER_CHAT_WORDS.channels}
           meta={
-            channels.data !== undefined
-              ? CHAPTER_CHAT_WORDS.channelCount(rows.length)
+            tree.loaded
+              ? CHAPTER_CHAT_WORDS.channelCount(tree.channels.length)
               : undefined
           }
           trailing={opens}
@@ -205,8 +202,18 @@ export function ChannelsScreen() {
  * Remove asks first with the platform's alert.
  */
 export function ReportQueueScreen() {
-  const [status, setStatus] = useState<ChatReportStatus>("open");
-  const tab = CHAT_REPORT_TABS.find((each) => each.status === status)!;
+  const access = useChatToolAccess();
+  let body;
+  if (!access.known) {
+    body = null;
+  } else if (!access.reviews) {
+    // An address (a notification, a link) reaches here for anyone; the
+    // queue is only for who its Tools row is shown to, and asks nothing
+    // the server would refuse.
+    body = <EmptyLine line={REPORT_QUEUE_CANT_REVIEW} />;
+  } else {
+    body = <ReportQueue />;
+  }
   return (
     <Screen
       header={
@@ -217,55 +224,52 @@ export function ReportQueueScreen() {
         />
       }
     >
-      <View style={styles.groups}>
-        <Text style={styles.line}>{chatReportCopy.description}</Text>
-        <Choice<ChatReportStatus>
-          label={CHAPTER_CHAT_WORDS.reportStatus}
-          value={status}
-          onChange={setStatus}
-          options={CHAT_REPORT_TABS.map((each) => ({
-            value: each.status,
-            label: each.label,
-          }))}
-        />
-        <ReportList key={status} tab={tab} />
-      </View>
+      {body}
     </Screen>
   );
 }
 
-type Busy = ChatReportResolution | "remove";
+function ReportQueue() {
+  const [status, setStatus] = useState<ChatReportStatus>("open");
+  const tab = CHAT_REPORT_TABS.find((each) => each.status === status)!;
+  // Above the tabs, so a write in flight keeps its row held across a tab
+  // switch (`useReportQueueActions`).
+  const actions = useReportQueueActions({
+    timeline: reportedMessageTimeline,
+    tell: (line) => toast({ line }),
+  });
+  return (
+    <View style={styles.groups}>
+      <Text style={styles.line}>{chatReportCopy.description}</Text>
+      <Choice<ChatReportStatus>
+        label={CHAPTER_CHAT_WORDS.reportStatus}
+        value={status}
+        onChange={setStatus}
+        options={CHAT_REPORT_TABS.map((each) => ({
+          value: each.status,
+          label: each.label,
+        }))}
+      />
+      <ReportList key={status} tab={tab} actions={actions} />
+    </View>
+  );
+}
 
-function ReportList({ tab }: { tab: (typeof CHAT_REPORT_TABS)[number] }) {
-  const query = useChatReports(tab.status);
+type Busy = ReportQueueAction;
+
+function ReportList({
+  tab,
+  actions,
+}: {
+  tab: (typeof CHAT_REPORT_TABS)[number];
+  actions: ReturnType<typeof useReportQueueActions>;
+}) {
+  const { reviews } = useChatToolAccess();
+  const query = useChatReports(tab.status, undefined, reviews);
   const { isOffline } = useConnection();
   const { nameFor } = useMemberDisplayNames();
   const now = useNow();
-  const resolve = useResolveChatReport();
-  const remove = useRemoveReportedMessage(reportedMessageTimeline);
-  const { rows: channels } = useChannelRows();
-  const auditLogId =
-    channels.find((channel) => channel.is_audit_log === true)?.id ?? null;
-  const [busy, setBusy] = useState<Readonly<Record<string, Busy>>>({});
-
-  const mark = (id: string, action: Busy | null) =>
-    setBusy((current) => {
-      const next = { ...current };
-      if (action) next[id] = action;
-      else delete next[id];
-      return next;
-    });
-
-  const settle = (report: ChatReport, next: ChatReportResolution) => {
-    mark(report.id, next);
-    resolve
-      .mutateAsync({ id: report.id, status: next })
-      .then(() => toast({ line: chatReportCopy.toast[next] }))
-      .catch((error: unknown) =>
-        toast({ line: resolutionFailureMessage(error, next) }),
-      )
-      .finally(() => mark(report.id, null));
-  };
+  const { busy, auditLogId } = actions;
 
   const askToRemove = (report: ChatReport, author: string) =>
     Alert.alert(
@@ -276,22 +280,7 @@ function ReportList({ tab }: { tab: (typeof CHAT_REPORT_TABS)[number] }) {
         {
           text: chatReportCopy.removeConfirm.confirmLabel,
           style: "destructive",
-          onPress: () => {
-            mark(report.id, "remove");
-            remove
-              .mutateAsync(report)
-              .then((result) =>
-                toast({
-                  line: result.message_already_deleted
-                    ? chatReportCopy.toast.alreadyRemoved
-                    : chatReportCopy.toast.removed,
-                }),
-              )
-              .catch((error: unknown) =>
-                toast({ line: removalFailureMessage(error) }),
-              )
-              .finally(() => mark(report.id, null));
-          },
+          onPress: () => void actions.remove(report),
         },
       ],
     );
@@ -348,7 +337,7 @@ function ReportList({ tab }: { tab: (typeof CHAT_REPORT_TABS)[number] }) {
               busy={busy[report.id] ?? null}
               offline={isOffline}
               auditLogEntry={namesAuditLogEntry(report, auditLogId)}
-              onResolve={(next) => settle(report, next)}
+              onResolve={(next) => void actions.resolve(report, next)}
               onRemove={() => askToRemove(report, author)}
             />
           );
@@ -487,7 +476,7 @@ const OFF = "off";
 
 /** Birthday posts: which channel, or Off, picked from a sheet. */
 function BirthdayPosts() {
-  const permissions = usePermissions();
+  const permissions = usePermissionList();
   const manages = can("chapter-config:manage", permissions);
   const config = useOrgConfig({ enabled: manages });
   const channelsQuery = useChannels();
@@ -563,13 +552,13 @@ function BirthdayPosts() {
 /** The chapter's announcements channel, opening its own settings. */
 function AnnouncementsChannel() {
   const open = useShellNav();
-  const permissions = usePermissions();
-  const { rows } = useChannelRows();
+  const permissions = usePermissionList();
+  const { channels } = useChannelTree();
   if (!can("channels:manage", permissions)) return null;
-  const channel = rows.find((candidate) =>
+  const channel = channels.find((candidate) =>
     isAnnouncementChannel({
       name: candidate.name,
-      type: candidate.type ?? "",
+      type: candidate.type,
       is_read_only: candidate.is_read_only ?? null,
     }),
   );

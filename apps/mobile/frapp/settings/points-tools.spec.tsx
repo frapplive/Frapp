@@ -67,6 +67,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useChapterAccent: () => null,
   useMyPermissions: permissions,
+  usePermissionList: () => state.permissions,
   useGeofences: () => query(state.zones, state.zonesFailed),
 }));
 vi.mock("@repo/hooks/use-user", async (importOriginal) => ({

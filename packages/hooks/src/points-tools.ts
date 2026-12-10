@@ -66,24 +66,31 @@ import { useMyPermissions, useViewerUserId } from "./use-user";
 export type PointWords = { point: string; points: string };
 
 /** "1 point", "12 merits": a count in the chapter's own word. */
-export function countOf(count: number, words: PointWords): string {
+export function pointsCountOf(count: number, words: PointWords): string {
   const size = Math.abs(count);
   return `${count.toLocaleString("en-US")} ${size === 1 ? words.point : words.points}`;
 }
 
-/** The chapter's words for a point, from the member view every member reads. */
-export function usePointWords(): PointWords {
-  const vocabulary = memberViewVocabulary(useCurrentChapter().data);
+/** The chapter's words for a point from its member view, the default until read. */
+export function pointWordsOf(
+  chapter: Parameters<typeof memberViewVocabulary>[0],
+): PointWords {
+  const vocabulary = memberViewVocabulary(chapter);
   return {
     point: vocab("point", vocabulary),
     points: vocab("points", vocabulary),
   };
 }
 
+/** The chapter's words for a point, from the member view every member reads. */
+export function usePointWords(): PointWords {
+  return pointWordsOf(useCurrentChapter().data);
+}
+
 const OFFLINE = CHAPTER_CHANNELS_WORDS.offline;
 
 /** A word with its first letter raised: "points" → "Points". */
-function raised(word: string): string {
+export function raised(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
@@ -97,7 +104,7 @@ export const POINTS_LEDGER_WORDS = {
   loading: "Loading the ledger",
   /** The two limits the chapter enforces (#394). */
   policy: (threshold: number, perHour: number, words: PointWords) =>
-    `Flags at ±${countOf(threshold, words)} · ${perHour.toLocaleString("en-US")} adjustments per officer an hour. Each flag keeps the limit it was raised under.`,
+    `Flags at ±${pointsCountOf(threshold, words)} · ${perHour.toLocaleString("en-US")} adjustments per officer an hour. Each flag keeps the limit it was raised under.`,
   category: "Category",
   anyCategory: "Any category",
   member: "Member",
@@ -111,7 +118,7 @@ export const POINTS_LEDGER_WORDS = {
   noneFlagged: (threshold: number | null, words: PointWords) =>
     threshold === null
       ? "Nothing flagged."
-      : `Nothing flagged. Single adjustments of ${countOf(threshold, words)} or more land here.`,
+      : `Nothing flagged. Single adjustments of ${pointsCountOf(threshold, words)} or more land here.`,
   noneOlder: "No older transactions.",
   clearFilters: "Clear filters",
   newer: "Newer",
@@ -204,7 +211,7 @@ export function ledgerLines(
       amount: signedPoints(amount),
       negative: amount < 0,
       flagged,
-      spoken: `${name}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${countOf(Math.abs(amount), words)}${flagged ? `, ${POINTS_LEDGER_WORDS.flagged.toLowerCase()}` : ""}`,
+      spoken: `${name}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${pointsCountOf(Math.abs(amount), words)}${flagged ? `, ${POINTS_LEDGER_WORDS.flagged.toLowerCase()}` : ""}`,
     });
   }
   return lines;
@@ -388,7 +395,7 @@ export const ADJUST_WORDS = {
   memberGone: "That member isn't in the chapter anymore. Pick another.",
   unmetAmount: "Use a whole number other than 0, like 10 or -5.",
   tooMuch: (words: PointWords) =>
-    `Adjust by at most ${countOf(POINTS_ADJUSTMENT_MAX, words)} at a time.`,
+    `Adjust by at most ${pointsCountOf(POINTS_ADJUSTMENT_MAX, words)} at a time.`,
   unmetReason: `Give a reason of at least ${ADJUST_REASON_MIN} characters, for the ledger.`,
   done: (amount: number, words: PointWords) =>
     `${signedPoints(amount)} ${Math.abs(amount) === 1 ? words.point : words.points} recorded.`,
@@ -629,7 +636,7 @@ export function reviewedEntryMeta(
       ? null
       : entry.awarded === 0
         ? `No ${words.points}`
-        : countOf(entry.awarded, words),
+        : pointsCountOf(entry.awarded, words),
   ]
     .filter(Boolean)
     .join(" · ");
@@ -826,7 +833,7 @@ export function studyZones(data: unknown): StudyZoneModel[] {
 /** "1 point every 30 minutes · 15 minute minimum", in the chapter's word. */
 export function studyZoneLine(zone: StudyZoneModel, words: PointWords): string {
   const minutes = zone.rules.minutes_per_point;
-  const amount = countOf(zone.rules.points_per_interval, words);
+  const amount = pointsCountOf(zone.rules.points_per_interval, words);
   const rate =
     minutes === 60
       ? `${amount} an hour`

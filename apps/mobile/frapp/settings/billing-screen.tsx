@@ -11,6 +11,7 @@ import {
   subscriptionStatusSymbol,
   useBillingInvoices,
   usePlanBilling,
+  usePlanBillingAccess,
 } from "@repo/hooks/plan-billing-settings";
 import type { SettingsPageView } from "@repo/hooks";
 import { STATUS_LABELS } from "@repo/validation";
@@ -47,12 +48,58 @@ export function BillingScreen({
   /** Opened in its list's place: back names no list. */
   straight?: boolean;
 }) {
+  const access = usePlanBillingAccess();
+  // Without `billing:view` the screen says so and reads nothing.
+  if (access !== "open") {
+    return <ClosedScreen pending={access === "pending"} straight={straight} />;
+  }
+  return <OpenBillingScreen view={view} straight={straight} />;
+}
+
+function OpenBillingScreen({
+  view,
+  straight,
+}: {
+  view?: SettingsPageView;
+  straight: boolean;
+}) {
   const { isOffline } = useConnection();
   const plan = usePlanBilling(isOffline);
   return view === "invoices" && plan.duesOn ? (
     <InvoicesScreen />
   ) : (
     <PlanScreen plan={plan} straight={straight} />
+  );
+}
+
+/** Before the permission read answers, or for a viewer it refuses. */
+function ClosedScreen({
+  pending,
+  straight,
+}: {
+  pending: boolean;
+  straight: boolean;
+}) {
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
+          title={WORDS.title}
+        />
+      }
+    >
+      {pending ? (
+        <Skeleton label={WORDS.loading}>
+          <Group>
+            <SkeletonRow lead="thing" />
+          </Group>
+        </Skeleton>
+      ) : (
+        <EmptyLine line={WORDS.cantOpen} />
+      )}
+    </Screen>
   );
 }
 

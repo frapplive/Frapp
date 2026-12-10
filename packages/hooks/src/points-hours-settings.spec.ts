@@ -12,7 +12,6 @@ import {
   goalWithoutRole,
   limitsPatch,
   pointsHoursAccess,
-  pointsTermOf,
   ruleProblem,
   rulesFootnote,
   rulesOf,
@@ -23,13 +22,6 @@ const MERITS = { point: "merit", points: "merits" };
 
 describe("Points and hours' model (3F9, #7451)", () => {
   it("names points in the chapter's own word, the default until read", () => {
-    expect(pointsTermOf(undefined)).toEqual(DEFAULT);
-    expect(
-      pointsTermOf({
-        org_archetype: "ifc",
-        vocabulary: { point: "merit", points: "merits" },
-      }),
-    ).toEqual(MERITS);
     expect(WORDS.goalLabel("points", MERITS)).toBe("Merits goal");
     expect(WORDS.flagLabel(MERITS)).toContain("merits");
     expect(WORDS.rateLabel(MERITS)).toBe("Minutes of service per merit");

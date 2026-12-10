@@ -1,9 +1,16 @@
 /**
  * Where billing lives on web: the Plan and billing row of Chapter settings
  * (#3827). `/billing` is only a redirect now, so Stripe's return URLs point
- * here directly rather than bouncing through it.
+ * here directly rather than bouncing through it. The path and Stripe's way
+ * back are defined once, in `@repo/hooks/plan-billing-settings`, which the
+ * new Settings (3F10) sends the same requests from.
  */
-export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
+import { BILLING_SETTINGS_PATH } from "@repo/hooks/plan-billing-settings";
+
+export {
+  BILLING_SETTINGS_PATH,
+  billingReturnUrl,
+} from "@repo/hooks/plan-billing-settings";
 
 /**
  * The pages Plan and billing's rows open (#6031): the plan table, and the
@@ -21,14 +28,6 @@ export function isBillingSettingsPage(
 /** One of Plan and billing's own pages. */
 export function billingSettingsPagePath(page: BillingSettingsPage): string {
   return `${BILLING_SETTINGS_PATH}&page=${page}`;
-}
-
-/** Stripe's way back: Checkout's success and cancel URLs, the Portal's return. */
-export function billingReturnUrl(
-  origin: string,
-  checkout: "success" | "cancelled" | "returned",
-): string {
-  return `${origin}${BILLING_SETTINGS_PATH}&checkout=${checkout}`;
 }
 
 /**

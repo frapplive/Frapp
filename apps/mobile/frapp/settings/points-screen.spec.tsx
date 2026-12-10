@@ -40,6 +40,7 @@ vi.mock("@repo/hooks", async () => {
     ...actual,
     useChapterAccent: () => null,
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    usePermissionList: () => state.permissions,
     useFeatureModule: () => ({
       ready: true,
       on: state.on,

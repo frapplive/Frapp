@@ -18,6 +18,8 @@ const state = vi.hoisted(() => ({
   createCategory: vi.fn(() => true),
   removeCategory: vi.fn(async () => true),
   saveChannel: vi.fn(),
+  reportsAsked: [] as { status: string; enabled: boolean }[],
+  permissionsLoaded: true,
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -138,19 +140,28 @@ vi.mock("@repo/hooks", async () => {
         add: vi.fn(),
       }),
     }),
-    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useMyPermissions: () => ({
+      data: state.permissionsLoaded
+        ? { permissions: state.permissions }
+        : undefined,
+    }),
+    usePermissionList: () =>
+      state.permissionsLoaded ? state.permissions : [],
     useChannels: () => ({
       data: state.channels,
       isError: false,
       refetch: vi.fn(),
     }),
-    useChatReports: (status: string) => ({
-      data: state.reports[status],
+    useChatReports: (status: string, _channel?: string, enabled = true) => {
+      state.reportsAsked.push({ status, enabled });
+      return {
+        data: enabled ? state.reports[status] : undefined,
       isError: false,
       isPaused: false,
-      error: null,
-      refetch: vi.fn(),
-    }),
+        error: null,
+        refetch: vi.fn(),
+      };
+    },
     useResolveChatReport: () => ({ mutateAsync: state.resolve }),
     useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
     useMemberDisplayNames: () => ({
@@ -165,6 +176,17 @@ vi.mock("@repo/hooks", async () => {
     usePendingConfigKeys: () => new Set(),
   };
 });
+
+// `useReportQueueActions` reads its siblings at their own paths.
+vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useResolveChatReport: () => ({ mutateAsync: state.resolve }),
+  useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChannels: () => ({ data: state.channels }),
+}));
 
 import { modulePermissions } from "@repo/hooks/module-settings";
 import {
@@ -215,6 +237,8 @@ describe("the phone's Chapter › Chat", () => {
     state.reports = { open: [report()] };
     state.offline = false;
     state.categories = [];
+    state.reportsAsked = [];
+    state.permissionsLoaded = true;
     state.setModule.mockResolvedValue(true);
     state.resolve.mockResolvedValue({});
   });
@@ -314,6 +338,8 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChapterChatScreen />);
     expect(screenText(tree!)).not.toContain("Reports");
     expect(screenText(tree!)).not.toContain("Birthday posts");
+    // Nor counts the reports it can't see.
+    expect(state.reportsAsked.every((asked) => !asked.enabled)).toBe(true);
   });
 
   it("lists the channels, each opening its settings where they are today", async () => {
@@ -421,6 +447,42 @@ describe("the phone's Chapter › Chat", () => {
       await draw(<ReportQueueScreen />);
       await press("Mark reviewed: report on message from Devin Okafor");
       expect(state.resolve).not.toHaveBeenCalled();
+    });
+
+    it("keeps a report held through a status switch while its write is in flight", async () => {
+      let finish: (value: unknown) => void = () => {};
+      state.resolve.mockReturnValue(
+        new Promise((done) => {
+          finish = done;
+        }),
+      );
+      state.reports = { open: [report()], dismissed: [] };
+      await draw(<ReportQueueScreen />);
+      await press("Mark reviewed: report on message from Devin Okafor");
+      await press("Dismissed");
+      await press("Open");
+      const button = named(
+        "Mark reviewed: report on message from Devin Okafor",
+      )[0]!;
+      await act(async () => button.props.onPress());
+      expect(state.resolve).toHaveBeenCalledTimes(1);
+      await act(async () => finish({}));
+      expect(toast).toHaveBeenCalledWith({ line: "Report marked reviewed." });
+    });
+
+    it("says a role without the queue can't review it, and asks nothing", async () => {
+      state.permissions = ["channels:manage"];
+      await draw(<ReportQueueScreen />);
+      const said = screenText(tree!);
+      expect(said).toContain("Your role can't review reported messages.");
+      expect(said).not.toContain("buy my crypto");
+      expect(state.reportsAsked.every((asked) => !asked.enabled)).toBe(true);
+    });
+
+    it("says nothing until the permissions are known", async () => {
+      state.permissionsLoaded = false;
+      await draw(<ReportQueueScreen />);
+      expect(screenText(tree!)).not.toContain("can't review");
     });
 
     it("says an empty status", async () => {

@@ -67,6 +67,8 @@ export function billingReturnUrl(
 
 export const PLAN_BILLING_WORDS = {
   title: "Plan and billing",
+  /** For a viewer without `billing:view`, in place of the plan's reads. */
+  cantOpen: "Your role can't open the chapter's plan and billing.",
   loading: "Loading the plan",
   loadFailed: "The plan didn't load",
   pro: "Pro",
@@ -454,6 +456,24 @@ type BillingStatusRead = {
   subscription_status?: string;
   stripe_customer_id?: string | null;
 };
+
+/**
+ * Whether the viewer may open Plan and billing (`billing:view`, the Billing
+ * tab's gate), so a screen reached without it draws its closed line and
+ * sends none of the plan's reads: `pending` until the permission read
+ * answers. A failed permission read opens the page as before, and the
+ * server's own gate answers for it.
+ */
+export function usePlanBillingAccess(): "pending" | "open" | "closed" {
+  const permissionsRead = useMyPermissions();
+  if (permissionsRead.isSuccess) {
+    const permissions = Array.isArray(permissionsRead.data?.permissions)
+      ? permissionsRead.data.permissions
+      : [];
+    return can("billing:view", permissions) ? "open" : "closed";
+  }
+  return permissionsRead.isError ? "open" : "pending";
+}
 
 /**
  * Plan and billing's reads, as both apps draw them. The status is the

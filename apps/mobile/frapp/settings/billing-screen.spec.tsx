@@ -25,6 +25,12 @@ const state = vi.hoisted(() => ({
     isError: false,
   },
   permissions: ["billing:view", "billing:manage"] as string[],
+  reads: 0,
+  /** One of the plan's reads, counted. */
+  counted<T>(value: T): T {
+    this.reads += 1;
+    return value;
+  },
   invoices: undefined as Invoice[] | undefined,
   invoicesError: false,
   betaOff: ["dues"] as string[],
@@ -46,7 +52,7 @@ vi.mock("@repo/validation", async (importOriginal) => ({
   isBetaOffModule: (key: string) => state.betaOff.includes(key),
 }));
 vi.mock("@repo/hooks/use-chapters", () => ({
-  useCurrentChapter: () => ({
+  useCurrentChapter: () => state.counted({
     data:
       state.chapterPending || state.chapterError
         ? undefined
@@ -59,7 +65,7 @@ vi.mock("@repo/hooks/use-chapters", () => ({
   }),
 }));
 vi.mock("@repo/hooks/use-billing", () => ({
-  useBillingStatus: () => ({
+  useBillingStatus: () => state.counted({
     ...state.billing,
     fetchStatus: state.billing.isPending ? "fetching" : "idle",
     isFetching: false,
@@ -76,7 +82,7 @@ vi.mock("@repo/hooks/use-user", () => ({
   useCurrentUser: () => ({ data: { id: "u1", email: "a@example.test" } }),
 }));
 vi.mock("@repo/hooks/use-invoices", () => ({
-  useInvoices: () => ({
+  useInvoices: () => state.counted({
     data: state.invoices,
     isSuccess: state.invoices !== undefined,
     isError: state.invoicesError,
@@ -141,6 +147,7 @@ describe("the phone's Plan and billing", () => {
       isError: false,
     };
     state.permissions = ["billing:view", "billing:manage"];
+    state.reads = 0;
     state.invoices = undefined;
     state.invoicesError = false;
     state.betaOff = ["dues"];
@@ -168,12 +175,25 @@ describe("the phone's Plan and billing", () => {
       .map((node) => node.props.accessibilityLabel as string | undefined)
       .filter((name): name is string => Boolean(name));
 
+  it("says a viewer without billing:view can't open it, and reads nothing", async () => {
+    state.permissions = [];
+    await draw();
+    expect(said()).toContain("Your role can't open the chapter's plan and billing.");
+    expect(said()).not.toContain("Manage on the web");
+    expect(state.reads).toBe(0);
+    act(() => tree?.unmount());
+    await draw("invoices");
+    expect(said()).toContain("Your role can't open the chapter's plan and billing.");
+    expect(state.reads).toBe(0);
+  });
+
   it("shows the plan and its status, and Manage on the web", async () => {
     await draw();
     const text = said();
     expect(text).toContain("Pro");
     expect(text).toContain("Active");
     expect(text).toContain("Manage on the web");
+    expect(state.reads).toBeGreaterThan(0);
   });
 
   it("has no pay, upgrade, checkout or portal control, for any status", async () => {

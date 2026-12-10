@@ -13,11 +13,13 @@ import {
   chatReportActionLabel,
   chatReportCopy,
   namesAuditLogEntry,
-  removalFailureMessage,
   reportAge,
   reportedMessageSubject,
-  resolutionFailureMessage,
 } from "@repo/hooks/chat-report-copy";
+import {
+  useReportQueueActions,
+  type ReportQueueAction,
+} from "@repo/hooks/report-queue-actions";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import { formatBytes } from "@repo/formatting";
@@ -27,17 +29,16 @@ import {
   memberFallbackLabel,
   resolveAuthorLabel,
   settingWebPath,
+  useChannelTree,
   useChannels,
   useChatReportAttachments,
   useChatReports,
   useMemberDisplayNames,
-  useMyPermissions,
   useNow,
   useOrgConfig,
   usePatchOrgConfig,
   usePendingConfigKeys,
-  useRemoveReportedMessage,
-  useResolveChatReport,
+  usePermissionList,
   type ChatReport,
   type ChatReportResolution,
   type ChatReportStatus,
@@ -81,16 +82,54 @@ import { RowValue } from "./notifications-page";
  * the same tabs, sections, words and order.
  */
 export function ChapterChatPage({ view }: { view?: SettingsPageView }) {
-  // A new report's notification opens the queue (`?view=reports`).
+  const access = useChatToolAccess();
+  // An address opens a tool only for who its row is shown to: a new
+  // report's notification opens the queue (`?view=reports`), and today's
+  // Chat admin link opens the channels (`?view=channels`, `old-links.ts`).
+  // Anyone else gets the page without it, and the queue asks nothing.
   const opened =
-    view === "reports"
-      ? {
-          key: "reports",
-          title: CHAPTER_CHAT_WORDS.reports,
-          body: <ReportQueue />,
-        }
-      : undefined;
-  return <FeaturePage id="chapter-chat" parts={chatParts} opened={opened} />;
+    view === "reports" && access.reviews
+      ? reportsView()
+      : view === "channels" && access.manages
+        ? channelsView()
+        : undefined;
+  // The view is read once, when the page mounts, so the page remounts when
+  // the permissions arrive and the address's view becomes allowed.
+  return (
+    <FeaturePage
+      key={opened?.key ?? "page"}
+      id="chapter-chat"
+      parts={chatParts}
+      opened={opened}
+    />
+  );
+}
+
+function reportsView() {
+  return {
+    key: "reports",
+    title: CHAPTER_CHAT_WORDS.reports,
+    body: <ReportQueue />,
+  };
+}
+
+function channelsView() {
+  return {
+    key: "channels",
+    title: CHAPTER_CHAT_WORDS.channels,
+    body: <ChannelsView channelHref={todayChannelSettings} />,
+  };
+}
+
+/** Who sees the Chat tab's tools: Channels, and the report queue. */
+function useChatToolAccess() {
+  const permissions = usePermissionList();
+  return {
+    manages: can("channels:manage", permissions),
+    reviews: CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
+      can(key, permissions),
+    ),
+  };
 }
 
 const CHANNELS_ENTRY = SETTINGS_INDEX.find((entry) => entry.id === "channels");
@@ -119,57 +158,14 @@ function chatParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
   return {};
 }
 
-type ChannelRow = {
-  id: string;
-  name: string;
-  type?: string | null;
-  is_read_only?: boolean | null;
-  is_audit_log?: boolean | null;
-};
-
-function useChannelRows() {
-  const query = useChannels();
-  const rows = Array.isArray(query.data) ? (query.data as ChannelRow[]) : [];
-  return { query, rows };
-}
-
-function usePermissions(): readonly string[] {
-  const granted = useMyPermissions().data?.permissions;
-  return Array.isArray(granted) ? (granted as string[]) : [];
-}
-
 /** Channels, the report queue and Discord import, each for who holds it. */
 function ChatTools({ open }: { open: OpenFeatureView }) {
-  const permissions = usePermissions();
-  const manages = can("channels:manage", permissions);
-  const reviews = CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
-    can(key, permissions),
-  );
+  const { manages, reviews } = useChatToolAccess();
   if (!manages && !reviews) return null;
   return (
     <Group>
-      {manages ? (
-        <ChannelsRow
-          onOpen={() =>
-            open({
-              key: "channels",
-              title: CHAPTER_CHAT_WORDS.channels,
-              body: <ChannelsView channelHref={todayChannelSettings} />,
-            })
-          }
-        />
-      ) : null}
-      {reviews ? (
-        <ReportsRow
-          onOpen={() =>
-            open({
-              key: "reports",
-              title: CHAPTER_CHAT_WORDS.reports,
-              body: <ReportQueue />,
-            })
-          }
-        />
-      ) : null}
+      {manages ? <ChannelsRow onOpen={() => open(channelsView())} /> : null}
+      {reviews ? <ReportsRow onOpen={() => open(reportsView())} /> : null}
       {manages && DISCORD_ENTRY ? (
         <Row
           title={CHAPTER_CHAT_WORDS.discordImport}
@@ -191,15 +187,17 @@ function Opens() {
 }
 
 function ChannelsRow({ onOpen }: { onOpen: () => void }) {
-  const { query, rows } = useChannelRows();
+  const tree = useChannelTree();
   return (
     <Row
       title={CHAPTER_CHAT_WORDS.channels}
       onOpen={onOpen}
       trailing={
         <>
-          {query.data !== undefined ? (
-            <RowValue>{CHAPTER_CHAT_WORDS.channelCount(rows.length)}</RowValue>
+          {tree.loaded ? (
+            <RowValue>
+              {CHAPTER_CHAT_WORDS.channelCount(tree.channels.length)}
+            </RowValue>
           ) : null}
           <Opens />
         </>
@@ -236,6 +234,12 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
  */
 export function ReportQueue() {
   const [status, setStatus] = useState<ChatReportStatus>("open");
+  // Above the tabs, so a write in flight keeps its row held across a tab
+  // switch (`useReportQueueActions`).
+  const actions = useReportQueueActions({
+    timeline: reportedMessageTimeline,
+    tell: (line) => toast({ line }),
+  });
   const tab = CHAT_REPORT_TABS.find((each) => each.status === status)!;
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
@@ -251,65 +255,36 @@ export function ReportQueue() {
           label: each.label,
         }))}
       />
-      <ReportList key={status} tab={tab} />
+      <ReportList key={status} tab={tab} actions={actions} />
     </div>
   );
 }
 
-type Busy = ChatReportResolution | "remove";
+type Busy = ReportQueueAction;
 
-function ReportList({ tab }: { tab: (typeof CHAT_REPORT_TABS)[number] }) {
-  const query = useChatReports(tab.status);
+function ReportList({
+  tab,
+  actions,
+}: {
+  tab: (typeof CHAT_REPORT_TABS)[number];
+  actions: ReturnType<typeof useReportQueueActions>;
+}) {
+  const { reviews } = useChatToolAccess();
+  const query = useChatReports(tab.status, undefined, reviews);
   const { isOffline } = useNetwork();
   const { nameFor } = useMemberDisplayNames();
   const now = useNow();
-  const resolve = useResolveChatReport();
-  const remove = useRemoveReportedMessage(reportedMessageTimeline);
-  const { rows: channels } = useChannelRows();
-  const auditLogId =
-    channels.find((channel) => channel.is_audit_log === true)?.id ?? null;
-  const [busy, setBusy] = useState<Readonly<Record<string, Busy>>>({});
+  const { busy, auditLogId } = actions;
   const [asking, setAsking] = useState<{
     report: ChatReport;
     author: string;
   } | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const mark = (id: string, action: Busy | null) =>
-    setBusy((current) => {
-      const next = { ...current };
-      if (action) next[id] = action;
-      else delete next[id];
-      return next;
-    });
-
-  const settle = (report: ChatReport, next: ChatReportResolution) => {
-    mark(report.id, next);
-    resolve
-      .mutateAsync({ id: report.id, status: next })
-      .then(() => toast({ line: chatReportCopy.toast[next] }))
-      .catch((error: unknown) =>
-        toast({ line: resolutionFailureMessage(error, next) }),
-      )
-      .finally(() => mark(report.id, null));
-  };
-
   const removeIt = () => {
     if (!asking) return;
-    const { report } = asking;
     setConfirming(false);
-    mark(report.id, "remove");
-    remove
-      .mutateAsync(report)
-      .then((result) =>
-        toast({
-          line: result.message_already_deleted
-            ? chatReportCopy.toast.alreadyRemoved
-            : chatReportCopy.toast.removed,
-        }),
-      )
-      .catch((error: unknown) => toast({ line: removalFailureMessage(error) }))
-      .finally(() => mark(report.id, null));
+    void actions.remove(asking.report);
   };
 
   if (query.data === undefined) {
@@ -379,7 +354,7 @@ function ReportList({ tab }: { tab: (typeof CHAT_REPORT_TABS)[number] }) {
                 busy={busy[report.id] ?? null}
                 offline={isOffline}
                 auditLogEntry={namesAuditLogEntry(report, auditLogId)}
-                onResolve={(next) => settle(report, next)}
+                onResolve={(next) => void actions.resolve(report, next)}
                 onRemove={() => {
                   setAsking({ report, author });
                   setConfirming(true);
@@ -679,7 +654,7 @@ const OFF = "off";
  * who can change it is shown here (`chapter-config:manage`).
  */
 function BirthdayPosts() {
-  const permissions = usePermissions();
+  const permissions = usePermissionList();
   const manages = can("chapter-config:manage", permissions);
   const config = useOrgConfig({ enabled: manages });
   const channelsQuery = useChannels();
@@ -770,13 +745,13 @@ function BirthdayPosts() {
  * channels; a chapter with no such channel gets no row.
  */
 function AnnouncementsChannel() {
-  const permissions = usePermissions();
-  const { rows } = useChannelRows();
+  const permissions = usePermissionList();
+  const { channels } = useChannelTree();
   if (!can("channels:manage", permissions)) return null;
-  const channel = rows.find((candidate) =>
+  const channel = channels.find((candidate) =>
     isAnnouncementChannel({
       name: candidate.name,
-      type: candidate.type ?? "",
+      type: candidate.type,
       is_read_only: candidate.is_read_only ?? null,
     }),
   );

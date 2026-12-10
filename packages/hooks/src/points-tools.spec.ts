@@ -5,13 +5,14 @@ import {
   STUDY_ZONES_WORDS,
   adjustDraftUnmet,
   adjustMemberOptions,
-  countOf,
   ledgerAccess,
   ledgerEmptyLine,
   ledgerLines,
   ledgerMemberOptions,
   ledgerTitle,
   olderLedgerCursor,
+  pointWordsOf,
+  pointsCountOf,
   proofUrlOf,
   reviewedEntries,
   reviewedEntryMeta,
@@ -29,10 +30,19 @@ const MERITS = { point: "merit", points: "merits" };
 const ANY = { category: "ALL", member: "ALL", show: "ALL" } as const;
 
 describe("the chapter's word for a point", () => {
+  it("reads it from the member view, the default until read", () => {
+    expect(pointWordsOf(undefined)).toEqual(POINTS);
+    expect(
+      pointWordsOf({
+        org_archetype: "ifc",
+        vocabulary: { point: "merit", points: "merits" },
+      }),
+    ).toEqual(MERITS);
+  });
   it("counts in it", () => {
-    expect(countOf(1, POINTS)).toBe("1 point");
-    expect(countOf(-1, MERITS)).toBe("-1 merit");
-    expect(countOf(1200, MERITS)).toBe("1,200 merits");
+    expect(pointsCountOf(1, POINTS)).toBe("1 point");
+    expect(pointsCountOf(-1, MERITS)).toBe("-1 merit");
+    expect(pointsCountOf(1200, MERITS)).toBe("1,200 merits");
   });
   it("names the ledger and Adjust in it", () => {
     expect(ledgerTitle(POINTS)).toBe("Points ledger");
