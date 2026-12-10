@@ -152,27 +152,16 @@ export function deleteTierConfirm(
 }
 
 /*
- * Pledge class and Member fields (#6029's second half). The pledge class
- * pages draw the chapter's own word for a class (`classTerm`) as typed, in a
+ * Pledge class and Member fields (#6029's second half). The class tools (the
+ * Directory's order view and the new-look Settings class page, #6529) draw the chapter's own word for a class (`classTerm`) as typed, in a
  * heading or a label, never inflected: a plural or lowercased form of a
  * free-text word comes out wrong for "PC" or "Family".
  */
 export const PLEDGE_CLASS_SETTINGS_COPY = {
-  footnote: "Oldest first.",
   rename: "Rename",
-  members: "Members",
-  addMember: "Add a member",
-  nobodyYet: "Nobody is in it yet.",
-  everyoneIn: "Everyone is already in it.",
   empty: "Nothing here yet. Add the oldest one first.",
-  readOnly: "Only officers who manage roles can change this list.",
   /** The list's read failed (both apps' error state title). */
   loadFailed: "Couldn't load the list",
-  /** The roster read failed, so counts and the member editor are unavailable. */
-  membersLoadFailed: "Couldn't load the chapter's members.",
-  /** A class's page whose class is no longer in the list. */
-  gone: "It isn't in the list any more.",
-  goneDetail: "Someone may have deleted it.",
 } as const;
 
 /** The last row of the pledge class list, in the chapter's own word as typed. */

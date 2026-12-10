@@ -4771,7 +4771,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Set members' pledge class and order number, all or none */
+        /** Set members' pledge class, all or none; a sent order_number is ignored (#6529) */
         put: operations["PledgeClassController_assign_v1"];
         post?: never;
         delete?: never;

@@ -74,7 +74,6 @@ vi.mock("@repo/hooks", async () => {
     newestPledgeClass: members.newestPledgeClass,
     movedList: members.movedList,
     SETTINGS_WINDOW_WORDS: pages.SETTINGS_WINDOW_WORDS,
-    classMentionLists: groups.classMentionLists,
     pledgeClassGroup: groups.pledgeClassGroup,
     chapterLinkExpiryLabel: invites.chapterLinkExpiryLabel,
     inviteRoleLabel: roles.inviteRoleLabel,
@@ -82,7 +81,11 @@ vi.mock("@repo/hooks", async () => {
     useSettingsPages: () => ({
       pages: [],
       ready: true,
-      context: { permissions: state.permissions, platform: "phone" },
+      context: {
+        permissions: state.permissions,
+        platform: "phone",
+        newSettings: true,
+      },
     }),
     useInvitedList: () => ({
       data: state.invited ? { ...state.invited, recent: [] } : undefined,

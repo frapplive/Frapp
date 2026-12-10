@@ -43,10 +43,12 @@ describe("MemberPledgeClassSection", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("names the class in the chapter's own word", () => {
+  it("names the class in the chapter's own word, once", () => {
     words.current = { vocabulary: { class: "Line" } };
     render(<MemberPledgeClassSection open pledgeClassId="alpha" />);
     expect(screen.getByRole("region", { name: "Line" })).toBeInTheDocument();
+    // The row's label is the only visible "Line": no heading repeats it.
+    expect(screen.getAllByText("Line", { exact: true })).toHaveLength(1);
   });
 
   it("draws nothing and reads nothing for a member with no class", () => {

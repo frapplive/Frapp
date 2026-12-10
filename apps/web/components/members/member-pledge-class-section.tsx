@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import { usePledgeClasses } from "@repo/hooks";
 import { vocab } from "@repo/org-archetypes";
 import {
@@ -28,7 +27,6 @@ type Props = {
 export function MemberPledgeClassSection({ open, pledgeClassId }: Props) {
   const chapterWords = useChapterVocabulary();
   const classTerm = vocab("class", chapterWords);
-  const headingId = useId();
   const classesQuery = usePledgeClasses({
     enabled: open && pledgeClassId !== null,
   });
@@ -39,14 +37,10 @@ export function MemberPledgeClassSection({ open, pledgeClassId }: Props) {
     classesQuery.data?.find((entry) => entry.id === pledgeClassId)?.name ??
     null;
 
+  // Named for assistive tech only: a visible heading would repeat the row's
+  // own label right under it.
   return (
-    <section className="mt-6 space-y-2" aria-labelledby={headingId}>
-      <h3
-        id={headingId}
-        className="text-label font-semibold text-muted-foreground"
-      >
-        {classTerm}
-      </h3>
+    <section className="mt-6" aria-label={classTerm}>
       <dl className={DETAIL_LIST}>
         <DetailRow label={classTerm}>
           {className ?? (classesQuery.isPending ? "Loading" : "Not available")}

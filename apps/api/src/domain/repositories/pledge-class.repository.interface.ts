@@ -34,7 +34,8 @@ export interface IPledgeClassRepository {
   delete(id: string, chapterId: string): Promise<void>;
   /**
    * Sets class and order number on each listed member of the chapter, all or
-   * none (`assign_member_pledge_classes`). Resolves to the rows it changed,
+   * none (`assign_member_pledge_classes`). The service passes each member's
+   * own number since #6529, so only the class changes. Resolves to the rows it changed,
    * or to which side was wrong when nothing was written: a listed member who
    * is not in the chapter, or a class that is not one of the chapter's.
    */

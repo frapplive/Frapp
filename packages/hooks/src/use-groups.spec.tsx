@@ -1,8 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { CLASS_MENTION_COPY } from "@repo/validation";
 import {
-  classMentionLists,
   pledgeClassGroup,
   useChapterMajors,
   useSetGroupMentionable,
@@ -122,7 +120,7 @@ describe("useSetGroupMentionable (#6317)", () => {
   });
 });
 
-describe("pledgeClassGroup and classMentionLists (#6317)", () => {
+describe("pledgeClassGroup (#6317)", () => {
   const groups = [
     kindGroup("gp", "pledge_class", ["u1"], "pc-1"),
     kindGroup("ge", "pledge_class", [], "pc-2"),
@@ -135,22 +133,5 @@ describe("pledgeClassGroup and classMentionLists (#6317)", () => {
     expect(pledgeClassGroup(groups, "pc-1")?.id).toBe("gp");
     expect(pledgeClassGroup(groups, "pc-2")).toBeUndefined();
     expect(pledgeClassGroup(undefined, "pc-1")).toBeUndefined();
-  });
-
-  it("lists class years then majors with someone in them, leaving out an empty list", () => {
-    expect(
-      classMentionLists(groups).map((list) => [
-        list.key,
-        list.heading,
-        list.groups.map((g) => g.id),
-      ]),
-    ).toEqual([
-      ["class-years", CLASS_MENTION_COPY.classYearsHeading, ["gy"]],
-      ["majors", CLASS_MENTION_COPY.majorsHeading, ["gm"]],
-    ]);
-    expect(
-      classMentionLists([kindGroup("gm", "major")]).map((l) => l.key),
-    ).toEqual(["majors"]);
-    expect(classMentionLists(null)).toEqual([]);
   });
 });

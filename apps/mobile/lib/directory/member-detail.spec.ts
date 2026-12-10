@@ -85,7 +85,6 @@ describe("selectMemberDetail", () => {
         { fieldId: "f-2", label: "Vaccinated", value: "Yes" },
       ],
       pledgeClassId: null,
-      orderNumber: null,
       canRemove: false,
       canEditProfile: false,
       canTimeOut: false,
@@ -163,12 +162,11 @@ describe("selectMemberDetail", () => {
     ).toBe(false);
   });
 
-  it("carries the member's pledge class and order number when set (#3939)", () => {
+  it("carries the member's pledge class when set (#3939)", () => {
     const detail = selectMemberDetail(
       profile({ pledge_class_id: "pc-1", order_number: 12 }),
     );
     expect(detail?.pledgeClassId).toBe("pc-1");
-    expect(detail?.orderNumber).toBe(12);
   });
 
   it("falls back to the shared member label for an empty display_name", () => {

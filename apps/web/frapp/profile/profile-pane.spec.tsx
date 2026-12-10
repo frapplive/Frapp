@@ -145,7 +145,8 @@ describe("your page", () => {
     expect(screen.getByText("Role rec")).toBeTruthy();
     expect(screen.queryByText("Role b")).toBeNull();
     expect(screen.getByRole("button", { name: "2 more" })).toBeTruthy();
-    expect(screen.getByText("Fall 2025, number 4")).toBeTruthy();
+    // The class alone: the typed number is not shown since #6529.
+    expect(screen.queryByText(/number 4/)).toBeNull();
     expect(screen.getByText("Computer Science")).toBeTruthy();
     // A birthday nobody else sees says so.
     expect(screen.getByText("· Only you")).toBeTruthy();
