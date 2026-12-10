@@ -269,7 +269,7 @@ export function ranWords(from: Date, now: Date): string {
 }
 
 /** What a start that is not a build is doing, in a word. */
-const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning", investigate: "Investigating", answer: "Answering", chore: "Fixing", resume: "Picking up" };
+const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning", investigate: "Investigating", answer: "Answering", chore: "Fixing", resume: "Picking up", job: "Running its job" };
 
 /**
  * What a row of Running draws (#7467; the top bar and running rows page, picked as drawn 2026-12-10): its moving mark, its

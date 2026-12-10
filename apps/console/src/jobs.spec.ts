@@ -1,0 +1,246 @@
+import { afterEach, describe, expect, it } from "vitest";
+
+import type { Db } from "./db.js";
+import { JOBS, latestDue, nextDue, scheduleWords } from "./job-list.js";
+import { HEARTBEAT_ISSUE, parseClock, parseWeekdays, readJobs, recordComment, recordRuns, runJobNow, setJob, tickJobs } from "./jobs.js";
+import { createQueue } from "./queue.js";
+import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
+import { OWNER, testDatabase } from "./testing/harness.js";
+
+/**
+ * Scheduled jobs (#7584): the console queues a run of each job that is on when it is due, in the owner's time zone; a
+ * run is a start of kind `job` that waits in the start queue like any start, and the console records each finished run
+ * on the heartbeat issue. Anthropic is never called: `fire` hands each start its own session.
+ */
+
+const URL_A = "https://api.anthropic.com/v1/claude_code/routines/trig_01ABCDEFGHJKLMNOPQRSTUVW/fire";
+const TOKEN = "sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const KEY = sealKey("a secret only the machine holds");
+const owner = { githubId: OWNER.id, login: OWNER.login };
+const theOwner = { ...owner, owner: true };
+const SLUG = "backlog-grooming";
+// Saturday 2026-12-12, 12:00 in New York (EST, UTC-5).
+const SATURDAY = new Date("2026-12-12T17:00:00Z");
+// Sunday 2026-12-13, 21:07 in New York: the job's default slot.
+const SUNDAY_DUE = new Date("2026-12-14T02:07:00Z");
+
+const open: Db[] = [];
+afterEach(async () => {
+  await Promise.all(open.splice(0).map((db) => db.close()));
+});
+
+async function desk() {
+  const db = await testDatabase();
+  open.push(db);
+  let clock = SATURDAY;
+  const fired: string[] = [];
+  const fire: Fire = (_url, _token, text) => {
+    fired.push(text);
+    return Promise.resolve({ ok: true, sessionId: `session_${fired.length}`, sessionUrl: `https://claude.ai/code/session_${fired.length}` });
+  };
+  const starts = createStarts({ db, fire, key: () => KEY, now: () => clock, hub: false });
+  const { rows } = await db.query<{ id: string | number }>(
+    "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values ($1, $2, 'Account A', 'frapp-console', 'Claude', $3) returning id",
+    [OWNER.id, OWNER.login, SATURDAY],
+  );
+  const connection = Number(rows[0]?.id);
+  await starts.setAddress(owner, "Account A", URL_A, TOKEN);
+  await db.query("update console.agent_start_addresses set prompt_seen_at = $1, prompt_version = $2", [SATURDAY, PROMPT_VERSION]);
+  const queue = createQueue({ db, starts, now: () => clock });
+  const tick = () => tickJobs({ db, queue, owner, now: clock });
+  const posted: { issue: number; body: string }[] = [];
+  let refuse = false;
+  const record = () =>
+    recordRuns({
+      db,
+      now: clock,
+      post: (issue, body) => {
+        if (refuse) return Promise.reject(new Error("GitHub said no"));
+        posted.push({ issue, body });
+        return Promise.resolve();
+      },
+    });
+  /** The session a start made calls get_start, then checks in with `state`. */
+  const session = async (start: number, state: string | null) => {
+    const id = `mcp-${start}`;
+    await db.query(
+      "insert into console.agent_sessions (id, connection_id, client_name, started_at, last_seen_at, state, checked_in_at) values ($1, $2, 'claude', $3, $3, $4, $3) " +
+        "on conflict (id) do update set state = excluded.state, last_seen_at = excluded.last_seen_at",
+      [id, connection, clock, state],
+    );
+    return starts.steps(start, { githubId: OWNER.id, label: "Account A" }, id, PROMPT_VERSION);
+  };
+  const jobStarts = async () => (await db.query<{ id: string | number; scheduled_job: string; due_at: Date | string | null; issue: number | null }>("select id, scheduled_job, due_at, issue from console.agent_starts where kind = 'job' order by id")).rows;
+  return {
+    db,
+    queue,
+    fired,
+    posted,
+    tick,
+    record,
+    session,
+    jobStarts,
+    refuse: (value: boolean) => void (refuse = value),
+    at: (date: Date) => void (clock = date),
+    now: () => clock,
+  };
+}
+
+describe("due times, in the owner's time zone", () => {
+  it("follows the clock across the autumn change: Sunday 21:07 is 01:07Z in EDT and 02:07Z in EST", () => {
+    const sunday = { weekdays: [0], atMinute: 21 * 60 + 7 };
+    expect(latestDue(sunday, new Date("2026-10-26T03:00:00Z"))?.toISOString()).toBe("2026-10-26T01:07:00.000Z");
+    expect(latestDue(sunday, new Date("2026-11-09T03:00:00Z"))?.toISOString()).toBe("2026-11-09T02:07:00.000Z");
+    // Just before it, the week before's.
+    expect(latestDue(sunday, new Date("2026-11-09T02:06:00Z"))?.toISOString()).toBe("2026-11-02T02:07:00.000Z");
+    expect(nextDue(sunday, new Date("2026-11-02T02:07:00Z"))?.toISOString()).toBe("2026-11-09T02:07:00.000Z");
+  });
+
+  it("follows the spring change, and every day is an empty list", () => {
+    const daily = { weekdays: [], atMinute: 8 * 60 + 7 };
+    expect(latestDue(daily, new Date("2026-03-08T11:00:00Z"))?.toISOString()).toBe("2026-03-07T13:07:00.000Z");
+    expect(latestDue(daily, new Date("2026-03-08T13:00:00Z"))?.toISOString()).toBe("2026-03-08T12:07:00.000Z");
+    expect(scheduleWords(daily)).toBe("Every day at 08:07");
+    expect(scheduleWords({ weekdays: [3, 0], atMinute: 7 })).toBe("Sundays, Wednesdays at 00:07");
+  });
+
+  it("reads the days and the time from a form", () => {
+    expect(parseWeekdays(["3", "0", "3"])).toEqual([0, 3]);
+    expect(parseWeekdays(["0", "1", "2", "3", "4", "5", "6"])).toEqual([]);
+    expect(() => parseWeekdays([])).toThrow("Pick at least one day.");
+    expect(() => parseWeekdays(["7"])).toThrow("Sunday (0) to Saturday (6)");
+    expect(parseClock("21:07")).toBe(1267);
+    expect(() => parseClock("25:00")).toThrow("as 21:07");
+  });
+});
+
+describe("the scheduler", () => {
+  it("starts nothing for a job that is off, which every job is until the owner turns it on", async () => {
+    const one = await desk();
+    one.at(new Date(SUNDAY_DUE.getTime() + 60_000));
+    expect(await one.tick()).toEqual({ queued: [], skipped: [] });
+    expect(one.fired).toHaveLength(0);
+    const [job] = await readJobs(one.db, one.now(), one.queue);
+    expect(job).toMatchObject({ slug: SLUG, enabled: false, schedule: { weekdays: [0], atMinute: 1267 }, next: null, lastRun: null });
+  });
+
+  it("queues and starts a run once it is due, on no issue, with the job's steps from get_start", async () => {
+    const one = await desk();
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [0], atMinute: 1267 }, one.now());
+    // Turned on, nothing starts until its time.
+    expect((await one.tick()).queued).toEqual([]);
+    expect((await readJobs(one.db, one.now(), one.queue))[0]?.next?.toISOString()).toBe(SUNDAY_DUE.toISOString());
+    one.at(new Date(SUNDAY_DUE.getTime() + 30_000));
+    expect((await one.tick()).queued).toEqual([SLUG]);
+    expect(JSON.parse(one.fired[0] ?? "{}")).toMatchObject({ kind: "job", issue: null, plan: null, started_by: OWNER.login });
+    const [made] = await one.jobStarts();
+    expect(made).toMatchObject({ scheduled_job: SLUG, issue: null });
+    expect(new Date(made?.due_at ?? 0).toISOString()).toBe(SUNDAY_DUE.toISOString());
+    const steps = await one.session(Number(made?.id), "working");
+    expect(steps).toMatchObject({ kind: "job", issue: null, scheduled_job: SLUG, skill: "backlog-grooming" });
+    expect(steps.steps).toContain("scheduled job start");
+    expect(steps.steps).toContain(".claude/skills/backlog-grooming/SKILL.md");
+    // A tick within the same due time queues nothing more.
+    one.at(new Date(SUNDAY_DUE.getTime() + 120_000));
+    expect((await one.tick()).queued).toEqual([]);
+    // Its running tile is named for the job.
+    const [running] = await one.queue.runningStarts();
+    expect(running).toMatchObject({ kind: "job", job: SLUG, title: "Backlog grooming" });
+  });
+
+  it("queues only the newest due time after the console was down, not a backlog", async () => {
+    const one = await desk();
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [], atMinute: 8 * 60 }, one.now());
+    // Down from Saturday noon to Tuesday 09:00: three 08:00 runs passed.
+    one.at(new Date("2026-12-15T14:00:00Z"));
+    expect((await one.tick()).queued).toEqual([SLUG]);
+    const made = await one.jobStarts();
+    expect(made).toHaveLength(1);
+    expect(new Date(made[0]?.due_at ?? 0).toISOString()).toBe("2026-12-15T13:00:00.000Z");
+  });
+
+  it("queues one run when two console instances tick at once", async () => {
+    const one = await desk();
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [0], atMinute: 1267 }, one.now());
+    one.at(new Date(SUNDAY_DUE.getTime() + 30_000));
+    const ticks = await Promise.all([one.tick(), one.tick()]);
+    expect(ticks.flatMap((ticked) => ticked.queued)).toEqual([SLUG]);
+    expect(await one.jobStarts()).toHaveLength(1);
+  });
+
+  it("skips a due time while the run before is still going, and says so on the job", async () => {
+    const one = await desk();
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [], atMinute: 8 * 60 }, one.now());
+    one.at(new Date("2026-12-13T13:01:00Z"));
+    expect((await one.tick()).queued).toEqual([SLUG]);
+    const [made] = await one.jobStarts();
+    await one.session(Number(made?.id), "working");
+    // The next morning it is still at work.
+    one.at(new Date("2026-12-14T13:01:00Z"));
+    await one.session(Number(made?.id), "working");
+    expect(await one.tick()).toEqual({ queued: [], skipped: [SLUG] });
+    expect(await one.jobStarts()).toHaveLength(1);
+    expect((await readJobs(one.db, one.now(), one.queue))[0]?.note).toContain("the one before was still in line or running");
+  });
+
+  it("lets only the owner set a job, and audits each write", async () => {
+    const one = await desk();
+    await expect(setJob(one.db, { ...owner, owner: false }, SLUG, { enabled: true, weekdays: [0], atMinute: 1 }, one.now())).rejects.toThrow("Only the owner");
+    await expect(setJob(one.db, theOwner, "no-such-job", { enabled: true, weekdays: [0], atMinute: 1 }, one.now())).rejects.toThrow("no such job");
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [1, 3], atMinute: 600 }, one.now());
+    const { rows } = await one.db.query<{ action: string; detail: Record<string, unknown> }>("select action, detail from console.audit_log where action = 'job_set'");
+    expect(rows).toEqual([{ action: "job_set", detail: { job: SLUG, enabled: true, weekdays: "1,3", at_minute: 600 } }]);
+    const [job] = await readJobs(one.db, one.now(), one.queue);
+    expect(job).toMatchObject({ enabled: true, schedule: { weekdays: [1, 3], atMinute: 600 }, setBy: OWNER.login });
+  });
+
+  it("runs a job now for the owner, on or off, and hands a second press the same run", async () => {
+    const one = await desk();
+    await expect(runJobNow(one.db, one.queue, { ...owner, owner: false }, SLUG)).rejects.toThrow("Only the owner");
+    const first = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    expect(first.state).toBe("started");
+    const again = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    expect(again).toMatchObject({ state: "started", already: true });
+    expect(await one.jobStarts()).toHaveLength(1);
+  });
+});
+
+describe("run records on the heartbeat issue", () => {
+  it("writes the routines' record line, with the reason on the next line", () => {
+    const body = recordComment({ slug: SLUG, outcome: "done", reason: "Its session checked in done.", start: 7, account: "Account A", sessionUrl: "https://claude.ai/code/session_7" });
+    expect(body.split("\n").slice(0, 2)).toEqual(["routine-run: v1 routine=backlog-grooming outcome=done", "Its session checked in done."]);
+  });
+
+  it("records a run done once its session checks in done, and only once", async () => {
+    const one = await desk();
+    const placed = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    const start = placed.state === "started" ? placed.started.id : 0;
+    await one.session(start, "working");
+    expect(await one.record()).toEqual([]);
+    await one.session(start, "done");
+    expect(await one.record()).toEqual([start]);
+    expect(await one.record()).toEqual([]);
+    expect(one.posted).toHaveLength(1);
+    expect(one.posted[0]?.issue).toBe(HEARTBEAT_ISSUE);
+    expect(one.posted[0]?.body).toMatch(/^routine-run: v1 routine=backlog-grooming outcome=done\n/);
+    expect((await readJobs(one.db, one.now(), one.queue))[0]?.lastRun).toMatchObject({ start, state: "done" });
+  });
+
+  it("records a run stopped when its session goes silent, and tries again when GitHub refuses the comment", async () => {
+    const one = await desk();
+    const placed = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    const start = placed.state === "started" ? placed.started.id : 0;
+    await one.session(start, "working");
+    // Three hours with no call: it no longer holds a slot.
+    one.at(new Date(one.now().getTime() + 3 * 3_600_000));
+    one.refuse(true);
+    expect(await one.record()).toEqual([]);
+    one.refuse(false);
+    expect(await one.record()).toEqual([start]);
+    expect(one.posted[0]?.body).toMatch(/^routine-run: v1 routine=backlog-grooming outcome=stopped\nIts session went silent/);
+  });
+
+  it("knows every job's skill", () => {
+    for (const job of JOBS) expect(job.skill).toMatch(/^[a-z-]+$/);
+  });
+});

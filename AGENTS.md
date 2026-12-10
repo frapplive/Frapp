@@ -110,7 +110,7 @@ Read the matching skill before deep work. Skills live in [`.claude/skills/`](.cl
 
 - Building: `api-development`, `ui-development`, `ui-cutover` (the UI cutover: where the new look is defined, the fence, the stages; deleted at its Stage 5), `realtime-resilience`, `testing`.
 - Reviewing and verifying: `diff-review` (the pre-push gate; [runbook](docs/ci-cd/ai-code-review-runbook.md)), `audit`, `infrastructure-research`, `live-verification` (deployed staging only, never production).
-- Tracker and sessions: `file-follow-up`, `needs-me`, `handoff`, `coordinator` (a standing chat that routes Paul's input to worker sessions and keeps the shared board), `console` (for a session that has the Frapp console's tools: checking in, the board, and the playbook of lessons agents leave each other).
+- Tracker and sessions: `file-follow-up`, `needs-me`, `handoff`, `coordinator` (a standing chat that routes Paul's input to worker sessions and keeps the shared board), `console` (for a session that has the Frapp console's tools: checking in, the board, and the playbook of lessons agents leave each other), `backlog-grooming` (the console's scheduled grooming job, [`routines.md` § Console jobs](docs/ci-cd/routines.md#console-jobs-moving-the-routines-over)).
 - Multi-agent work: `multi-agent` (costs, effort and mechanics for any Workflow or subagent fan-out).
 - The three scheduled routines, 1 to 3: `beta-watch`, `board-sweep` (runs `pr-followups`, `issue-curator`, `ai-edits-review`, `issue-triage` as phases), `weekly-upkeep` (`hygiene-scan` weekly, `docs-upkeep` on the month's first Wednesday) ([`routines.md`](docs/ci-cd/routines.md)).
 

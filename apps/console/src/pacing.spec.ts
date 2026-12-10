@@ -99,7 +99,7 @@ describe("what a start uses, from the usage history", () => {
   });
 
   it("names a resumed build a build, a fix a fix, and the rest plans", () => {
-    expect([paceKind("build"), paceKind("resume", "build"), paceKind("resume", "plan"), paceKind("chore"), paceKind("investigate"), paceKind("answer")]).toEqual(["build", "build", "plan", "chore", "plan", "plan"]);
+    expect([paceKind("build"), paceKind("resume", "build"), paceKind("resume", "plan"), paceKind("chore"), paceKind("investigate"), paceKind("answer"), paceKind("job")]).toEqual(["build", "build", "plan", "chore", "plan", "plan", "build"]);
   });
 });
 

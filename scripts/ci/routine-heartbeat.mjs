@@ -89,6 +89,28 @@ export const ROUTINES = [
   },
 ];
 
+/**
+ * The Frapp console's scheduled jobs (#7584, apps/console/src/job-list.ts): the
+ * console starts an agent on a schedule and itself comments the run record when
+ * the run ends, as `frapp-console[bot]`. Their schedule is entered as the
+ * routines' is, in EDT-time UTC. `since` is null while the owner has not yet
+ * switched the job on in Settings › Jobs (each job starts off): a job is not
+ * judged until it is set to that day, in the change that moves its routine over
+ * and removes that routine's row above. A schedule the owner moves in Settings
+ * moves this row too.
+ */
+export const CONSOLE_JOBS = [
+  // Sunday 21:07 ET, the Board Sweep's slot, whose triage phase it takes over.
+  {
+    slug: "backlog-grooming",
+    name: "Backlog grooming (console job)",
+    minute: 7,
+    hour: 1,
+    weekday: 1,
+    since: null,
+  },
+];
+
 // How much later than the computed fire a real one can land: the hour a
 // schedule that follows daylight saving moves in EST. A record counts for a
 // fire only once the fire's computed time has passed, never before it, so a
@@ -179,7 +201,9 @@ export function previousFire(routine, fire) {
 // workflow's GITHUB_TOKEN, so the heartbeat dropped every record after #7419
 // and #3206 stayed open. The routines' account is therefore trusted by login.
 const TRUSTED_AUTHORS = new Set(["OWNER", "MEMBER"]);
-export const TRUSTED_LOGINS = new Set(["pdcarlson"]);
+// The console comments its jobs' records as its GitHub App (#7584), whose
+// comments read as neither OWNER nor MEMBER.
+export const TRUSTED_LOGINS = new Set(["pdcarlson", "frapp-console[bot]"]);
 
 function trustedAuthor(comment) {
   return (
@@ -247,9 +271,11 @@ export function parseRecords(comments) {
  * `ok` is false when any routine is `missing`, `stopped` or `sandboxDown`.
  */
 export function evaluateHeartbeat({ records, now, judgeFrom }) {
-  const routines = ROUTINES.map((routine) => {
+  const routines = [...ROUTINES, ...CONSOLE_JOBS].map((routine) => {
     const fire = dueFire(routine, now);
     const base = { slug: routine.slug, name: routine.name, fire };
+    // A console job not yet switched on is not judged at all.
+    if (routine.since === null) return { ...base, status: "not-judged", off: true };
     if (fire < judgeFrom) return { ...base, status: "not-judged" };
     if (fire < (routine.since ?? -Infinity))
       return { ...base, status: "not-judged", beforeTask: true };
@@ -306,6 +332,7 @@ function describeStatus(r) {
   if (r.status === "stopped")
     return `${r.name}: its ${iso(r.fire)} run stopped${r.reason ? ` (${r.reason})` : ""}`;
   if (r.status === "done") return `${r.name}: done`;
+  if (r.off) return `${r.name}: not judged (not switched on yet)`;
   if (r.beforeTask)
     return `${r.name}: not judged (its ${iso(r.fire)} run predates its scheduled task)`;
   return `${r.name}: not judged (its ${iso(r.fire)} run predates this watch)`;
@@ -377,7 +404,9 @@ export async function readHeartbeat({
   // From the oldest fire before a due one, which covers every routine's last
   // two fires for the sandbox check.
   const since = Math.min(
-    ...ROUTINES.map((routine) => previousFire(routine, dueFire(routine, now))),
+    ...[...ROUTINES, ...CONSOLE_JOBS].map((routine) =>
+      previousFire(routine, dueFire(routine, now)),
+    ),
   );
   const comments = await readHeartbeatComments({
     token,
@@ -428,7 +457,7 @@ export function buildAlertIssueBody({ verdict, repo, runUrl }) {
           "",
         ]
       : []),
-    `The routines are scheduled tasks bound to the Claude Code session *Frapp scheduled tasks* ([how they run](https://github.com/${repo}/blob/main/docs/ci-cd/routines.md)). Read that session's latest run, and the task's last run in \`list_triggers\`, and fix the cause. Running the routine again posts a fresh record, and the next heartbeat run closes this. Don't post a record by hand to clear it.`,
+    `The routines are scheduled tasks bound to the Claude Code session *Frapp scheduled tasks* ([how they run](https://github.com/${repo}/blob/main/docs/ci-cd/routines.md)). Read that session's latest run, and the task's last run in \`list_triggers\`, and fix the cause. A console job (#7584) is started by the Frapp console, which posts its record itself: read the job on the console's Settings › Jobs and its run on Work, and press Run now there once the cause is fixed. Running the routine again posts a fresh record, and the next heartbeat run closes this. Don't post a record by hand to clear it.`,
   ];
   if (runUrl) body.push("", `Run: ${runUrl}`);
   return body.join("\n");

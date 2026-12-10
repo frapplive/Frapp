@@ -48,6 +48,28 @@ repository itself, which is unproven: fresh-session mode failed on 2026-11-08 (Â
 first run can't reach the repository or the GitHub MCP, bind it to a session made for it, as the
 routines are.
 
+## Console jobs (moving the routines over)
+
+*2026-12-10 (Paul, [#7584](https://github.com/frapplive/Frapp/issues/7584)):* the routines move into the
+Frapp console as **scheduled jobs**, so their runs stop spending one account's usage and stop failing on
+the scheduled session's quirks. The console starts a job's agent on its schedule in whichever connected
+account has room, through its start queue and pacing, the same way it starts a plan or a build
+([`apps/console/src/jobs.ts`](../../apps/console/src/jobs.ts)). The owner turns each job on and sets its days
+and time in the console's **Settings â€º Jobs**; each job starts off, and **Run now** there makes a run by
+hand. A run shows on the console's Work page and in its call log, writes its summary on the jobs ledger
+[#7587](https://github.com/frapplive/Frapp/issues/7587), and when it ends the console itself comments its
+[run record](#run-record-all-routines) on #2966, as `frapp-console[bot]`, which the heartbeat trusts.
+
+| Job | Skill | Default (ET) | Takes over |
+| --- | --- | --- | --- |
+| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 21:07 | Board Sweep's grooming |
+
+The heartbeat's row for a job (`CONSOLE_JOBS` in `routine-heartbeat.mjs`) judges nothing until it carries the
+day the job was switched on. Moving a routine over is one change per routine: its job's row gets that day,
+the routine's own row goes, and its Claude scheduled task is switched off, but only after the console job
+has run once with a `done` record and a ledger comment. Switching the task off is the owner's step (or an
+agent's he is attending, with `update_trigger`). Until then both run.
+
 The scheduled GitHub Actions watchdogs (uptime, backups, Supabase quota, npm audit, conformance,
 the stuck-run sweep) are not routines and are listed in
 [`agent-infra.md`](agent-infra.md); a routine doesn't repeat what one of them already checks.
@@ -267,7 +289,9 @@ of its last two scheduled runs both say the sandbox wasn't up; the rules, includ
 count as down, are in
 [`scripts/ci/routine-heartbeat.mjs`](../../scripts/ci/routine-heartbeat.mjs), and the alert's row is
 in [`alert-routing.md`](../ops/alert-routing.md#automated-github-issue-alerts). Only
-comments from the owner's account count, because the repository is public.
+comments from the owner's account count, because the repository is public, and the console's own
+records for its [jobs](#console-jobs-moving-the-routines-over), which it posts as `frapp-console[bot]`:
+a console job's agent posts no record.
 
 ## Settings (per routine)
 

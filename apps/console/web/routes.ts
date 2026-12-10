@@ -1238,6 +1238,9 @@ export const STALL_SETTINGS_PATH = "/settings/stalls";
 export const QUEUE_SETTINGS_PATH = "/settings/queue";
 /** Settings › Pacing (#7467): keep room for running agents to finish, and the meter's stop lines. */
 export const PACING_SETTINGS_PATH = "/settings/pacing";
+/** Settings › Jobs (#7584): where the owner turns a scheduled job on and sets its days and time, and presses Run now. */
+export const JOB_SETTINGS_PATH = "/settings/jobs";
+export const JOB_RUN_PATH = "/settings/jobs/run";
 
 /** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
 export interface SettingsField {
@@ -1260,7 +1263,27 @@ export interface SettingsData {
   agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
   /** The stuck rule's two times, how many agents run at once, and pacing (#7467). Only the owner saves them. */
   forms: readonly { id: "stalls" | "queue" | "pacing"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  /** The scheduled jobs (#7584): each one's switch, days and time, which only the owner saves, and how its runs went. */
+  jobs: readonly SettingsJob[];
   owner: boolean;
+}
+
+/** One scheduled job on Settings › Jobs. Every word is the server's. */
+export interface SettingsJob {
+  slug: string;
+  name: string;
+  does: string;
+  enabled: boolean;
+  /** 0 (Sunday) to 6: the days it runs. All seven when it runs every day. */
+  weekdays: readonly number[];
+  /** "21:07", in the owner's time zone. */
+  at: string;
+  /** "Sundays at 21:07 New York time · next Dec 13, 21:07", or "Off". */
+  when: string;
+  /** What came of its newest run, and where to read it; null before its first. */
+  lastRun: { words: string; href: string | null; outside: boolean } | null;
+  /** Why its newest due time was skipped, or that a run waits in line; null otherwise. */
+  note: string | null;
 }
 
 /** Settings' read. A connection made or ended, an account set up, and a save are each a person's write, which names every list. */

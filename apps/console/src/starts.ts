@@ -26,6 +26,7 @@ import type { Db } from "./db.js";
 import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, startsHeld, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
+import { scheduledJobOf, type JobDefinition } from "./job-list.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
@@ -277,15 +278,16 @@ export type StartKind = (typeof START_KINDS)[number];
 /**
  * Every kind a start can be: the two on an issue, a test (from Settings, or the console's own: wake-tests.ts), an answer
  * to a Hub message, a mechanical job on a pull request (fixes.ts), and a resume (#6887): a session that picks up the
- * work of one that stopped before a person answered its question (cards.ts `resume`).
+ * work of one that stopped before a person answered its question (cards.ts `resume`). A job (#7584) is a run of one
+ * of the console's scheduled jobs (job-list.ts), on no issue.
  */
-export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | StartKind;
+export type AnyKind = "test" | "answer" | "chore" | "investigate" | "resume" | "job" | StartKind;
 
 /** A kind's word in a sentence: "a fix", "an investigation", "a plan". */
 export const kindWord = (kind: AnyKind) => (kind === "chore" ? "fix" : kind === "investigate" ? "investigation" : kind);
 
 /** The kinds whose steps are read only from get_start, so they go only to an account whose task runs the current prompt. */
-export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume";
+export const STEPS_ONLY = (kind: AnyKind) => kind === "chore" || kind === "investigate" || kind === "resume" || kind === "job";
 
 /** What a person does so an account's task runs the current prompt, which names get_start. */
 const NOT_SEEN = "Store the new prompt and run a test start";
@@ -441,6 +443,13 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "2. Pick that work up from its branch or pull request, not over: check out the branch, and merge main in with `npm run merge:main`, never a rebase or a force-push. If its pull request merged meanwhile, start from main on a new branch. Follow the earlier kind's steps, quoted below, from where it stopped: a resumed plan still changes no file, and a resumed build still builds only the plan get_plan answers.",
     "3. check_in as those steps say. If the answer leaves nothing to do, say so with check_in state \"done\", and stop.",
     "You may not answer the card yourself.",
+  ].join("\n"),
+  job: [
+    'This is a scheduled job start: the console started it on the job\'s schedule, or the owner pressed Run now in Settings › Jobs. There is no issue and no plan. The answer names the job ("job") and the skill it follows ("skill"); the job\'s own steps are quoted below.',
+    '1. Call check_in with state "working" and no issue. Read the skill at `.claude/skills/<skill>/SKILL.md` on main and do what it says. Make each tracker change through the console\'s tools where one exists (so it is logged), and through `gh api` only for what they have no tool for, as AGENTS.md § Work tracking says.',
+    "2. Before you close anything a person filed, ask on a card with `ask` and do not close it in this run. Its answer is not handed to a new session: the next run of this job reads the answered cards (list_cards with answered true) that earlier runs asked, and carries them out first. When `ask` refuses because three of your cards already wait, list the rest in your summary for the next run.",
+    '3. Post your summary as one comment on the jobs ledger issue the skill names (add_comment). Then call check_in with state "done", and stop. The console records the run on the heartbeat issue itself: post no run record.',
+    "Open no pull request, push nothing, start no agent, never merge, and never touch production or secrets. Never close or move an incident.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
@@ -629,6 +638,9 @@ export interface StartAsk {
   /** For a chore: its job, and whether its agent may queue the pull request (fixes.ts). `issue` is the pull request's number. */
   job?: FixJob | null;
   mayQueue?: boolean;
+  /** For a job (#7584): the scheduled job it runs (job-list.ts), and the due time it was queued for; none for Run now. */
+  scheduledJob?: string | null;
+  dueAt?: Date | null;
   /** For a resume (#6887): the answered card it hands over, and the start whose session asked it. */
   card?: number | null;
   resumesStart?: number | null;
@@ -640,7 +652,7 @@ export interface StartAsk {
 }
 
 /** The kinds the start queue takes (queue.ts): every kind but a test. */
-export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume";
+export type QueueKind = "plan" | "build" | "answer" | "chore" | "investigate" | "resume" | "job";
 
 /** A start asked of the start queue: a start, with what it waits for. */
 export interface QueueAsk extends StartAsk {
@@ -684,6 +696,9 @@ export interface StartSteps {
   pull?: number;
   job?: FixJob;
   may_queue?: boolean;
+  /** For a job (#7584): the job it runs, and the skill its agent follows. */
+  scheduled_job?: string;
+  skill?: string;
   /** For a resume (#6887): the card it hands over, the earlier start's kind and number, that start's plan when it was a build, and its session's branch and pull request when known. */
   card?: number;
   resumes?: AnyKind;
@@ -691,6 +706,10 @@ export interface StartSteps {
   plan?: number | null;
   branch?: string | null;
 }
+
+/** What a job's agent reads with get_start (#7584): the kind's steps, then the job's own: its name and its skill. */
+export const jobSteps = (job: Pick<JobDefinition, "name" | "skill">) =>
+  `${START_STEPS.job}\n\nThe job: ${job.name}. Its skill: \`.claude/skills/${job.skill}/SKILL.md\`.`;
 
 /**
  * What a resume start's agent reads with get_start (#6887): the resume's steps with the earlier kind's own steps quoted
@@ -1225,6 +1244,7 @@ export function createStarts({
       }
       if (ask.kind === "chore" && (ask.issue === null || !ask.job)) throw new NotStarted("A fix is started for one pull request, with its job.");
       if (ask.kind === "investigate" && ask.issue === null) throw new NotStarted("An investigation is started for one incident.");
+      if (ask.kind === "job" && (ask.issue !== null || !scheduledJobOf(ask.scheduledJob))) throw new NotStarted("A job is started for one of the console's scheduled jobs, and no issue.");
       let resumes: AnyKind | null = null;
       if (ask.kind === "resume") {
         if (ask.issue === null || ask.card == null || ask.resumesStart == null) throw new NotStarted("A resume is started for one answered card on one issue, with the start it picks up.");
@@ -1265,8 +1285,8 @@ export function createStarts({
       const token = unseal(sealing, boundTo(account.githubId, account.label, address.url), Buffer.from(address.token_sealed));
       // Written before the call, so the session can be told its own number, and a start that never answers still leaves a trace.
       const { rows: made } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) returning id",
+        "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, message, by_github_id, by_login, by_connection_id, by_session, outcome, reason, created_at, job, may_queue, card, resumes_start, resumes, scheduled_job, due_at) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20) returning id",
         [
           account.githubId,
           account.login,
@@ -1286,6 +1306,8 @@ export function createStarts({
           resumes ? ask.card : null,
           resumes ? ask.resumesStart : null,
           resumes,
+          ask.kind === "job" ? (ask.scheduledJob ?? null) : null,
+          ask.kind === "job" ? (ask.dueAt ?? null) : null,
         ],
       );
       const id = Number(made[0]?.id);
@@ -1421,8 +1443,9 @@ export function createStarts({
           card: string | number | null;
           resumes: AnyKind | null;
           resumes_start: string | number | null;
+          scheduled_job: string | null;
         }>(
-          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, " +
+          "select kind, issue, message, account_github_id, account_label, bound_session, created_at, job, may_queue, by_session, session_id, session_url, given_back_at, card, resumes, resumes_start, scheduled_job, " +
             "(released_by_login = 'console' and exists (select 1 from console.agent_queue q where q.requeued_from = s.id)) as requeued from console.agent_starts s where id = $1 for update",
           [id],
         );
@@ -1471,7 +1494,7 @@ export function createStarts({
         // start became, so its slot frees when that session stops. Nothing is refused: a session that reconnects and reads its
         // steps again takes the start over. The session that asked for the start is not the one it made, so reading its steps
         // records nothing. No other reader of bound_session looks at these kinds.
-        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume") && session && session !== row.by_session && row.bound_session !== session) {
+        if ((row.kind === "plan" || row.kind === "build" || row.kind === "chore" || row.kind === "resume" || row.kind === "job") && session && session !== row.by_session && row.bound_session !== session) {
           await tx.query("update console.agent_starts set bound_session = $2 where id = $1", [id, session]);
         }
         // Only a start made since the address was last stored speaks for the task it names now: an older one ran in a task that may since have been replaced.
@@ -1490,16 +1513,19 @@ export function createStarts({
           row.kind === "build" && row.issue !== null
             ? (await tx.query("select 1 from console.github_items where number = $1 and labels @> '[{\"name\":\"incident\"}]'::jsonb", [row.issue])).rows.length > 0
             : false;
+        // A job's own steps are quoted under the kind's (job-list.ts): fixed text from code, as every kind's are.
+        const job = row.kind === "job" ? scheduledJobOf(row.scheduled_job) : null;
         const resumed = row.kind === "resume" && row.card !== null && row.resumes !== null && row.resumes_start !== null ? await resumeFacts(tx, Number(row.card), row.resumes, Number(row.resumes_start), row.issue, now()) : null;
         return {
           start: id,
           kind: row.kind,
-          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : START_STEPS[row.kind],
+          steps: resumed ? resumed.steps : onIncident ? INCIDENT_BUILD_STEPS : job ? jobSteps(job) : START_STEPS[row.kind],
           issue: row.issue,
           channel,
           message: messageId,
           ...(row.kind === "chore" && row.issue !== null && row.job ? { pull: row.issue, job: row.job, may_queue: row.may_queue === true } : {}),
           ...(resumed ? resumed.facts : {}),
+          ...(job ? { scheduled_job: job.slug, skill: job.skill } : {}),
         };
       });
     },

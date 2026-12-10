@@ -27,6 +27,19 @@ const settings = (owner: boolean): SettingsData => ({
     },
     { id: "queue", title: "Start queue", path: "/settings/queue", fields: [{ name: "at_a_time", label: "At a time", value: 3, least: 1, most: 10, note: "How many run at once." }], readOnly: "Only the owner changes this." },
   ],
+  jobs: [
+    {
+      slug: "backlog-grooming",
+      name: "Backlog grooming",
+      does: "Grooms the backlog.",
+      enabled: false,
+      weekdays: [0],
+      at: "21:07",
+      when: "Off",
+      lastRun: { words: "Done · Yesterday in Account A", href: "https://claude.ai/code/session_1", outside: true },
+      note: null,
+    },
+  ],
   owner,
 });
 
@@ -94,6 +107,37 @@ describe("Settings (#7405)", () => {
     expect(within(stuck).queryByRole("button", { name: "Save" })).toBeNull();
     expect(within(stuck).getByText("Only the owner changes these.")).toBeTruthy();
     expect(within(screen.getByRole("region", { name: "Start queue" })).getByText("Only the owner changes this.")).toBeTruthy();
+  });
+
+  it("lets the owner switch a job on with its days and time, and run it now (#7584)", async () => {
+    const { asked } = await opened(true, (path) => {
+      if (path === "/settings/jobs") return { status: 202, body: { notice: "Settings saved" } };
+      if (path === "/settings/jobs/run") return { status: 202, body: { notice: "Started in Account A." } };
+      return undefined;
+    });
+    const job = within(screen.getByRole("region", { name: "Jobs" })).getByRole("form", { name: "Backlog grooming" });
+    expect(within(job).getByRole("link", { name: "Done · Yesterday in Account A" }).getAttribute("href")).toBe("https://claude.ai/code/session_1");
+    fireEvent.change(within(job).getByLabelText("Runs on its schedule"), { target: { value: "1" } });
+    fireEvent.click(within(job).getByLabelText("Wed"));
+    fireEvent.change(within(job).getByLabelText("At, New York time"), { target: { value: "20:30" } });
+    fireEvent.click(within(job).getByRole("button", { name: "Save" }));
+    expect(await within(job).findByText("Settings saved")).toBeTruthy();
+    const sent = asked.find((one) => one.startsWith("POST /settings/jobs"));
+    expect(sent).toContain("job=backlog-grooming");
+    expect(sent).toContain("enabled=1");
+    expect(sent).toContain("weekdays=0%2C3");
+    expect(sent).toContain("at=20%3A30");
+    fireEvent.click(within(job).getByRole("button", { name: "Run now" }));
+    expect(await within(job).findByText("Started in Account A.")).toBeTruthy();
+    expect(asked.some((one) => one.startsWith("POST /settings/jobs/run") && one.includes("job=backlog-grooming"))).toBe(true);
+  });
+
+  it("shows everyone else a job read-only, with no Save or Run now", async () => {
+    await opened(false);
+    const job = within(screen.getByRole("region", { name: "Jobs" })).getByRole("form", { name: "Backlog grooming" });
+    expect((within(job).getByLabelText("Runs on its schedule") as HTMLSelectElement).disabled).toBe(true);
+    expect(within(job).queryByRole("button", { name: "Run now" })).toBeNull();
+    expect(within(job).getByText("Only the owner changes or runs a job.")).toBeTruthy();
   });
 
   it("signs out from its last row, leaving the app with a full load", async () => {

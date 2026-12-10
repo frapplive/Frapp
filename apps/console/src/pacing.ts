@@ -26,7 +26,8 @@ import { DEFAULT_METER_STOPS, keepsRoom, meterStopsOf, METER_STOPS_KEY, type Met
 export type PaceKind = "build" | "chore" | "plan";
 
 export const paceKind = (kind: string, resumes: string | null = null): PaceKind =>
-  kind === "build" || (kind === "resume" && resumes === "build") ? "build" : kind === "chore" ? "chore" : "plan";
+  // A scheduled job (#7584) reads much of the board, so it is paced as a build.
+  kind === "build" || kind === "job" || (kind === "resume" && resumes === "build") ? "build" : kind === "chore" ? "chore" : "plan";
 
 /** What a start of a kind uses of a 5-hour window, in percent, and how long it runs, in minutes. */
 export interface Expected {

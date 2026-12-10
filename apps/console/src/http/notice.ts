@@ -122,7 +122,7 @@ export function again(location: string): string {
 }
 
 /** What a started agent is called in a line; a fix says its own job. */
-const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating", resume: "a resume agent" };
+const KIND_WORD: Record<string, string> = { plan: "a plan agent", build: "a build agent", test: "a test agent", answer: "an answer", investigate: "investigating", resume: "a resume agent", job: "a scheduled job" };
 
 const numberOf = (value: string | null) => (value !== null && /^\d{1,12}$/.test(value) ? Number(value) : null);
 
