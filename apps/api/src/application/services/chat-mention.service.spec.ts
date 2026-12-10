@@ -809,6 +809,46 @@ describe('ChatMentionService.resolveForSend', () => {
       updated_at: '2026-11-06T00:00:00Z',
     };
 
+    it("saves a class standing's pick under its class year's group id (#7612)", async () => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'],
+      });
+      jest.setSystemTime(new Date('2026-12-10T12:00:00Z'));
+      try {
+        const classOf = {
+          ...floor,
+          id: 'y27',
+          kind: 'class_year',
+          name: 'Class of 2027',
+          class_year: 2027,
+        };
+        const rows = [
+          {
+            chapter_id: 'ch-1',
+            group_id: 'y27',
+            user_id: 'u3',
+            kind: 'class_year',
+          },
+        ];
+        await expect(
+          withSets([], [classOf], rows).resolveForSend(
+            'ch-1',
+            'u2',
+            '@Seniors and @Class of 2027',
+            CHANNEL,
+          ),
+        ).resolves.toEqual({
+          mentions: ['u3'],
+          rolePicks: [
+            { kind: 'group', id: 'y27', label: 'Seniors' },
+            { kind: 'group', id: 'y27', label: 'Class of 2027' },
+          ],
+        });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('reaches every holder of a role in the tier', async () => {
       await expect(
         withSets([tier], [], []).resolveForSend(

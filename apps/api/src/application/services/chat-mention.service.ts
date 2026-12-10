@@ -57,6 +57,12 @@ import { reportCaughtFailure } from '../../infrastructure/observability/report-c
  */
 export interface MentionRoleView extends MentionRole {
   kind: 'role' | 'tier' | 'group';
+  /**
+   * The id a role pick saves for this row (#7612) when it isn't `role_id`: a
+   * class standing's (`@Sophomores`) is its class year's group id, a row that
+   * lasts, where `role_id` ({@link standingMentionId}) changes every year.
+   */
+  pick_id?: string;
   color: string | null;
   /**
    * The role's own switch (`roles.mentionable`): whether any member may ping
@@ -408,7 +414,24 @@ export class ChatMentionService {
             : reachedByHere(here, candidates, allowed);
       }
 
-      return resolveMentionTargets(content, candidates, allowed, picks);
+      const resolved = resolveMentionTargets(
+        content,
+        candidates,
+        allowed,
+        picks,
+      );
+      const pickIds = new Map(
+        allowed.flatMap((view) =>
+          view.pick_id ? [[view.role_id, view.pick_id] as const] : [],
+        ),
+      );
+      return {
+        mentions: resolved.mentions,
+        rolePicks: resolved.rolePicks.map((pick) => ({
+          ...pick,
+          id: pickIds.get(pick.id) ?? pick.id,
+        })),
+      };
     } catch (error) {
       // `error`: the message still sends, but everyone it named goes
       // unpinged and is never pinged later, so a fault here (a broken query,
@@ -878,6 +901,7 @@ function mentionGroupViews(
               {
                 ...view,
                 role_id: standingMentionId(group.id, standing),
+                pick_id: group.id,
                 name: standing,
               },
               view,

@@ -7777,22 +7777,6 @@ describe('ChatService', () => {
         expect(stored?.metadata).not.toHaveProperty('role_picks');
       });
 
-      it('keeps the stored id when the role is renamed later', async () => {
-        await service.sendMessage({
-          channel_id: 'ch-chan-1',
-          chapter_id: 'ch-1',
-          sender_id: 'user-1',
-          content: '@Officers meeting at 8',
-        });
-        const stored = mockMessageRepo.create.mock.calls.at(-1)?.[0];
-        // A later read of the roster finds the renamed role by the stored id.
-        const renamed = [role('r-officers', 'Executive Board')];
-        expect(
-          renamed.find((r) => r.id === stored?.metadata?.role_picks[0].id)
-            ?.name,
-        ).toBe('Executive Board');
-      });
-
       it('gives an old message picks on an edit only for the roles its new body names', async () => {
         mockMessageRepo.findById.mockResolvedValue({
           ...baseMessage,
@@ -7818,6 +7802,56 @@ describe('ChatService', () => {
           'msg-1',
           expect.objectContaining({
             mentions: ['user-2'],
+            metadata: { role_picks: [officersPick] },
+          }),
+        );
+      });
+
+      it('keeps the stored pick through an edit after the role was renamed', async () => {
+        mockRbac.findByChapter.mockResolvedValue([
+          role('r-officers', 'Executive Board'),
+        ]);
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          sender_id: 'user-1',
+          content: '@Officers meeting',
+          mentions: ['user-2'],
+          metadata: { role_picks: [officersPick] },
+        });
+        mockMessageRepo.update.mockResolvedValue(baseMessage);
+        await service.editMessage(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          '@Officers meeting at 9',
+        );
+        expect(mockMessageRepo.update).toHaveBeenLastCalledWith(
+          'msg-1',
+          expect.objectContaining({
+            metadata: { role_picks: [officersPick] },
+          }),
+        );
+      });
+
+      it('keeps the stored pick through an edit whose roles read fails', async () => {
+        mockRbac.findByChapter.mockRejectedValue(new Error('roles down'));
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          sender_id: 'user-1',
+          content: '@Officers meeting',
+          mentions: ['user-2'],
+          metadata: { role_picks: [officersPick] },
+        });
+        mockMessageRepo.update.mockResolvedValue(baseMessage);
+        await service.editMessage(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          '@Officers meeting at 9',
+        );
+        expect(mockMessageRepo.update).toHaveBeenLastCalledWith(
+          'msg-1',
+          expect.objectContaining({
             metadata: { role_picks: [officersPick] },
           }),
         );

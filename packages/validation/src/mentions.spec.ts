@@ -21,6 +21,7 @@ import {
   resolveMentions,
   resolveMentionTargets,
   readRolePicks,
+  editedRolePicks,
   askMentionQuestion,
   ASK_MENTION_NAME,
   type MentionCandidate,
@@ -1690,26 +1691,33 @@ describe("resolveMentionTargets (#7612)", () => {
   ];
   const janePick: MentionPick = { user_id: JANE.user_id, label: "Jane Doe" };
 
-  const cases: [string, string][] = [
-    ["a typed role", "ping @Officers now"],
-    ["a role picked by its folded label", "ping @SocialChair"],
-    ["a spaced role name", "ping @Social Chair about it"],
-    ["a group", "hi @Pledges"],
-    ["a tier and role sharing a name", "@Exec meeting"],
-    ["two roles with one name", "@Advisors please"],
-    ["a closed role", "@Treasurer receipts"],
-    ["@everyone", "@everyone dinner"],
-    ["@here", "@here anyone?"],
-    ["a member pick beside a role", "@Jane Doe and @Officers"],
-    ["a word that names nothing", "@pizza"],
-    ["no mentions", "nothing here"],
+  // Who each body pings, as `resolveMentions` on `main` (779cb2b) answered
+  // before #7612, with and without a member pick: the new walk must not
+  // change one of them.
+  const J = JANE.user_id;
+  const T = JANET.user_id;
+  const B = BOB.user_id;
+  const cases: [string, string, string[]][] = [
+    ["a typed role", "ping @Officers now", [J, B]],
+    ["a role picked by its folded label", "ping @SocialChair", [T]],
+    ["a spaced role name", "ping @Social Chair about it", [T]],
+    ["a group", "hi @Pledges", [T]],
+    ["a tier and role sharing a name", "@Exec meeting", [J, B]],
+    ["two roles with one name", "@Advisors please", []],
+    ["a closed role", "@Treasurer receipts", []],
+    ["@everyone", "@everyone dinner", [J, T, B]],
+    ["@here", "@here anyone?", [J]],
+    ["a member pick beside a role", "@Jane Doe and @Officers", [J, B]],
+    ["a word that names nothing", "@pizza", []],
+    ["no mentions", "nothing here", []],
   ];
 
-  it.each(cases)("pings exactly as resolveMentions for %s", (_, body) => {
+  it.each(cases)("pings as before for %s", (_, body, expected) => {
     for (const picks of [[], [janePick]]) {
       expect(
         resolveMentionTargets(body, roster, roles, picks).mentions,
-      ).toEqual(resolveMentions(body, roster, roles, picks));
+      ).toEqual(expected);
+      expect(resolveMentions(body, roster, roles, picks)).toEqual(expected);
     }
   });
 
@@ -1793,15 +1801,6 @@ describe("resolveMentionTargets (#7612)", () => {
       resolveMentionTargets("@Officers", roster, [bare]).rolePicks,
     ).toEqual([{ kind: "role", id: "role-officers", label: "Officers" }]);
   });
-
-  it("keeps the stored id after the role is renamed", () => {
-    const stored = picksFor("@Officers");
-    const renamed = { ...OFFICERS, name: "Executive Board" };
-    // A later read with the new roster can still find the role by id.
-    expect([renamed].find((role) => role.role_id === stored[0]!.id)?.name).toBe(
-      "Executive Board",
-    );
-  });
 });
 
 describe("readRolePicks", () => {
@@ -1831,5 +1830,40 @@ describe("readRolePicks", () => {
       label: `R${i}`,
     }));
     expect(readRolePicks(many)).toHaveLength(MAX_MENTION_PICKS);
+  });
+});
+
+describe("editedRolePicks (#7612)", () => {
+  const officers = { kind: "role", id: "r1", label: "Officers" } as const;
+  const exec = { kind: "tier", id: "t1", label: "Exec Board" } as const;
+
+  it("keeps a stored pick the new body still writes when the resolve gave its label none", () => {
+    // Renamed since the send: the resolve reaches nothing by "Officers".
+    expect(editedRolePicks("@Officers dues friday", [], [officers])).toEqual([
+      officers,
+    ]);
+    expect(editedRolePicks("ping @Exec Board now", [], [exec])).toEqual([exec]);
+  });
+
+  it("prefers the new resolve's pick for a label", () => {
+    const now = { kind: "role", id: "r2", label: "Officers" } as const;
+    expect(editedRolePicks("@Officers", [now], [officers])).toEqual([now]);
+  });
+
+  it("drops a stored pick whose label the edit took out", () => {
+    expect(editedRolePicks("dues friday", [], [officers, exec])).toEqual([]);
+    // `@Exec` alone doesn't write the spaced label "Exec Board".
+    expect(editedRolePicks("@Exec meeting", [], [exec])).toEqual([]);
+  });
+
+  it("keeps the new picks ahead and caps the list", () => {
+    const many = Array.from({ length: MAX_MENTION_PICKS }, (_, i) => ({
+      kind: "role" as const,
+      id: `n${i}`,
+      label: `N${i}`,
+    }));
+    expect(editedRolePicks("@Officers", many, [officers])).toHaveLength(
+      MAX_MENTION_PICKS,
+    );
   });
 });

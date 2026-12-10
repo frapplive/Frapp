@@ -31,6 +31,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   MAX_MENTION_LABEL_LENGTH,
   MAX_MENTION_PICKS,
+  ROLE_PICK_KINDS,
   CHAT_MESSAGE_FLAGS,
   CHAT_NOTIFICATION_LEVELS,
   type ChatChapterLevel,
@@ -651,22 +652,15 @@ export class MessageGifDto {
 }
 
 /**
- * A member a mention picker wrote into the body (#3835): their id, and the
- * label it wrote after the `@`. A token spelling the label exactly reaches
- * that member, or nobody when they have left the chapter or no longer go by
- * that name; it never falls back to another member by name. The body itself
- * stays `@Name`, so every reader draws it as before.
- */
-/**
  * A role, tier or group a picker wrote into `content` (#7612), by id beside
  * its label, as `MentionPickDto` is for a member. Checked, never trusted: the
  * server stores the sets its own resolve reached (`metadata.role_picks`), so a
  * pick never adds a ping or names a set the text doesn't reach.
  */
 export class RolePickDto {
-  @ApiProperty({ enum: ['role', 'tier', 'group'] })
-  @IsIn(['role', 'tier', 'group'])
-  kind: 'role' | 'tier' | 'group';
+  @ApiProperty({ enum: ROLE_PICK_KINDS })
+  @IsIn(ROLE_PICK_KINDS)
+  kind: (typeof ROLE_PICK_KINDS)[number];
 
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
@@ -679,6 +673,13 @@ export class RolePickDto {
   label: string;
 }
 
+/**
+ * A member a mention picker wrote into the body (#3835): their id, and the
+ * label it wrote after the `@`. A token spelling the label exactly reaches
+ * that member, or nobody when they have left the chapter or no longer go by
+ * that name; it never falls back to another member by name. The body itself
+ * stays `@Name`, so every reader draws it as before.
+ */
 export class MentionPickDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()

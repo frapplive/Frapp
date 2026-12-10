@@ -1074,7 +1074,7 @@ WhatsApp marks the copy "Forwarded".
     The phone doesn't raise the keyboard when the strip appears, since a forward may go with no note.
     A thread on the phone has no press-and-hold sheet yet (#7033), so Forward isn't offered there.
 - **What is sent.**
-  `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content` and the comment's `mention_picks` creates one ordinary text message in the destination, sent by the forwarder.
+  `POST /v1/channels/messages/{messageId}/forward` with `channel_id`, an optional `content`, the comment's `mention_picks` and an optional `role_picks` (§ Role mentions) creates one ordinary text message in the destination, sent by the forwarder.
   Its `content` is the comment, which may be empty, and its `forwarded_from` is a snapshot of the original: `message_id`, `channel_id`, `sender_id`, `author_name`, `content`, `gif`, `attachment_count`, `created_at` and `deleted`.
   The new message notifies, resolves `@` mentions in the comment and counts as unread like any post.
   Its push reads `Forwarded: <text>` when there is no comment.
@@ -1499,7 +1499,7 @@ _(Added 2026-11-14, [#4956](https://github.com/pdcarlson/Frapp/issues/4956). Sha
   Not offered while editing a message.
   `components/chat/schedule-send-sheet.tsx`, `scheduled-messages-sheet.tsx`; the screen: [`../../ui/mobile/screens.md` § s05](../../ui/mobile/screens.md#s05-chat-thread).
 - **API.**
-  `GET /v1/scheduled-messages` (optionally `?channel_id=`), `POST /v1/scheduled-messages` with `{ channel_id, content, send_at, mention_picks?, attachments?, reply_to_id?, thread_root_id? }` (the files as `SendMessageDto.attachments`; the list answers each file's name and type only, never its path), `PATCH /v1/scheduled-messages/{id}` with any of `content`, `send_at`, `mention_picks`, `DELETE /v1/scheduled-messages/{id}`, and `POST /v1/scheduled-messages/{id}/send`.
+  `GET /v1/scheduled-messages` (optionally `?channel_id=`), `POST /v1/scheduled-messages` with `{ channel_id, content, send_at, mention_picks?, role_picks?, attachments?, reply_to_id?, thread_root_id? }` (the files as `SendMessageDto.attachments`; the list answers each file's name and type only, never its path), `PATCH /v1/scheduled-messages/{id}` with any of `content`, `send_at`, `mention_picks`, `role_picks` (checked and not kept, § Role mentions), `DELETE /v1/scheduled-messages/{id}`, and `POST /v1/scheduled-messages/{id}/send`.
   Every route reads or changes only the caller's own rows.
   Stored in `chat_scheduled_messages` (migrations `20261114055810` and `20261114163052`), which has RLS on and no policies: only the API reads it.
   `ChatScheduledMessageService` holds the rules.
@@ -2324,9 +2324,10 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
   The body stays `@Name`, as a member's pick leaves it (§ Mentions, #3835): no id is written into the text, so shipped builds, push, search and Ask read it as before.
   The server writes `metadata.role_picks`, one `{ kind, id, label }` per role, tier or group a token reached (`kind` is `role`, `tier` or `group`, `id` its id, `label` the token as written), from its own resolve (`resolveMentionTargets` in `@repo/validation`), so every new message that names one carries it whether it was picked from the list or typed, and a pick can't disagree with who was pinged.
   A tier and a role sharing a name are two picks with one label.
+  A class standing (`@Sophomores`, #5786) saves its class year's group id, which lasts, not the standing row's own id, which changes every year.
   No pick is saved for `@here` (it has no id of its own), for a name two roles or two tiers share (it reaches nobody), or for a set this sender may not ping (consumed, reaches nobody); a client's `metadata.role_picks` is dropped.
   Send, edit, forward and the minutes card accept an optional `role_picks` the picker can send; it is checked and adds nothing yet, since the server stores what it reached, so it never changes who is pinged. Scheduled messages accept it too and keep nothing: the message saves its picks when it posts.
-  An edit replaces the picks with the new body's, so an old message gains them only when it is edited to name a set. Older messages are not backfilled and have none; their `@Name`s are matched by name, as are those of any message without picks.
+  An edit saves the new body's picks, so an old message gains them only when it is edited to name a set, and keeps a stored pick whose label the new body still writes when its own resolve gave that label none (the set was renamed since, or a read failed), so the id outlives the edit; a label the edit takes out takes its pick with it. Who the edit pings is decided as before. Older messages are not backfilled and have none; their `@Name`s are matched by name, as are those of any message without picks.
 
 ### Mentioning a task, an event or a document
 

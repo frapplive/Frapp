@@ -396,17 +396,9 @@ export function mentionPicksIn(
   content: string,
   picks: readonly MentionPick[],
 ): MentionPick[] {
-  if (picks.length === 0) return [];
-  const labels = new Set(picks.map((pick) => pick.label));
-  const names = [...labels]
-    .map(spacedPickLabel)
-    .filter((name): name is string => name !== null)
-    .sort((a, b) => b.length - a.length);
-  const written = new Set(
-    findMentionSpans(content, {
-      names,
-      accept: (token) => !token.includes(" ") || labels.has(token),
-    }).map((span) => span.token),
+  const written = labelsWrittenIn(
+    content,
+    picks.map((pick) => pick.label),
   );
   const seen = new Set<string>();
   const kept: MentionPick[] = [];
@@ -418,6 +410,25 @@ export function mentionPicksIn(
     kept.push({ user_id: pick.user_id, label: pick.label });
   }
   return kept;
+}
+
+/** Which of `labels` `content` still writes as a whole `@` token. */
+function labelsWrittenIn(
+  content: string,
+  labels: readonly string[],
+): Set<string> {
+  if (labels.length === 0) return new Set();
+  const wanted = new Set(labels);
+  const names = [...wanted]
+    .map(spacedPickLabel)
+    .filter((name): name is string => name !== null)
+    .sort((a, b) => b.length - a.length);
+  return new Set(
+    findMentionSpans(content, {
+      names,
+      accept: (token) => !token.includes(" ") || wanted.has(token),
+    }).map((span) => span.token),
+  );
 }
 
 /**
@@ -500,34 +511,68 @@ function pickedTargets(
  * message did not ping.
  */
 export interface MentionRolePick {
-  kind: "role" | "tier" | "group";
+  kind: (typeof ROLE_PICK_KINDS)[number];
   /** The role's, tier's or group's id (`MentionRole.role_id`). */
   id: string;
   /** The token as written after the `@`. */
   label: string;
 }
 
-const ROLE_PICK_KINDS: ReadonlySet<string> = new Set(["role", "tier", "group"]);
+/**
+ * The kinds of set a role pick names (#7612), the one list behind
+ * {@link MentionRolePick}'s `kind`, the API's `RolePickDto` and
+ * {@link readRolePicks}, so a new kind can't be written by one and dropped
+ * by another.
+ */
+export const ROLE_PICK_KINDS = ["role", "tier", "group"] as const;
 
 /**
  * Stored role picks (`metadata.role_picks`, #7612) read defensively: every
- * entry with a known `kind` and non-empty string `id` and `label`, in order,
- * at most {@link MAX_MENTION_PICKS}. Anything else reads as none, which a
- * reader treats as a message from before picks: matched by name.
+ * entry with a known `kind` that {@link readPickEntries} reads (a non-empty
+ * string `id` and `label`), in order, at most {@link MAX_MENTION_PICKS}.
+ * Anything else reads as none, which a reader treats as a message from
+ * before picks: matched by name.
  */
 export function readRolePicks(value: unknown): MentionRolePick[] {
   if (!Array.isArray(value)) return [];
   const picks: MentionRolePick[] = [];
   for (const entry of value as unknown[]) {
     if (picks.length >= MAX_MENTION_PICKS) break;
-    if (!entry || typeof entry !== "object") continue;
-    const { kind, id, label } = entry as Record<string, unknown>;
-    if (typeof kind !== "string" || !ROLE_PICK_KINDS.has(kind)) continue;
-    if (typeof id !== "string" || typeof label !== "string") continue;
-    if (!id || !label) continue;
-    picks.push({ kind: kind as MentionRolePick["kind"], id, label });
+    const kind = (entry as { kind?: unknown } | null)?.kind;
+    if (!isRolePickKind(kind)) continue;
+    const [read] = readPickEntries([entry], "id");
+    if (read) picks.push({ kind, id: read.id, label: read.label });
   }
   return picks;
+}
+
+function isRolePickKind(value: unknown): value is MentionRolePick["kind"] {
+  return (ROLE_PICK_KINDS as readonly unknown[]).includes(value);
+}
+
+/**
+ * An edit's role picks (#7612): the new body's own, plus each stored pick
+ * whose label the new body still writes and the new resolve gave no pick, so
+ * an edit made after the role was renamed, or while the roster couldn't be
+ * read, keeps the id the send saved. A label the edit took out takes its
+ * pick with it. At most {@link MAX_MENTION_PICKS}.
+ */
+export function editedRolePicks(
+  content: string,
+  resolved: readonly MentionRolePick[],
+  stored: readonly MentionRolePick[],
+): MentionRolePick[] {
+  const reached = new Set(resolved.map((pick) => pick.label));
+  const written = labelsWrittenIn(
+    content,
+    stored.map((pick) => pick.label),
+  );
+  return [
+    ...resolved,
+    ...stored.filter(
+      (pick) => written.has(pick.label) && !reached.has(pick.label),
+    ),
+  ].slice(0, MAX_MENTION_PICKS);
 }
 
 /** A message's resolve: who it pings, and the sets it reached by name. */

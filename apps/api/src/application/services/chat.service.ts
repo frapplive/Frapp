@@ -19,6 +19,7 @@ import {
   minutesCardFallback,
   readMentionPicks,
   readRolePicks,
+  editedRolePicks,
   unnamedGroupDmName,
   withoutObjectReplacement,
   type ChatMessageFlag,
@@ -2028,7 +2029,7 @@ export class ChatService {
     const storedPicks = readMentionPicks(message.metadata?.mention_picks);
     const mentionPicks = mentionPicksIn(content, [...picked, ...storedPicks]);
     const storedRolePicks = readRolePicks(message.metadata?.role_picks);
-    const { mentions, rolePicks } = await this.mentions.resolveForEdit(
+    const edit = await this.mentions.resolveForEdit(
       chapterId,
       senderId,
       // Who can read it now, which the new body's mentions are narrowed to
@@ -2040,6 +2041,11 @@ export class ChatService {
       message.content ?? '',
       { previous: storedPicks, next: mentionPicks },
     );
+    const { mentions } = edit;
+    // A stored role pick the new body still writes is kept when the new
+    // resolve gave its label none (#7612): the role was renamed since, or a
+    // read failed, and the id is what still names it.
+    const rolePicks = editedRolePicks(content, edit.rolePicks, storedRolePicks);
 
     const edited = await this.messageRepo.update(messageId, {
       content,
