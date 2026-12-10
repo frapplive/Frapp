@@ -1,7 +1,16 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useFrappClient, useActiveChapterId } from "./use-frapp-client";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import {
+  useFrappClient,
+  useActiveChapterId,
+  type FrappClient,
+} from "./use-frapp-client";
 import type {
   ChapterCustomField,
   CreateCustomField,
@@ -15,6 +24,24 @@ import type {
 export type CreateCustomFieldInput = CreateCustomField;
 export type UpdateCustomFieldInput = UpdateCustomField;
 
+/** The read useCustomFields makes, for a screen that loads it ahead (#7605). */
+export function customFieldsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["custom-fields", chapterId],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/custom-fields", { signal });
+      if (error) throw error;
+      // The SDK response (CustomFieldDto[]) is structurally the shared
+      // ChapterCustomField; surface the shared type to consumers.
+      return (data ?? []) as ChapterCustomField[];
+    },
+    staleTime: 60_000,
+  });
+}
+
 /**
  * Lists the chapter's `chapter_custom_fields` (Settings → Fields), ordered by
  * sort. Scoped to the active chapter, query key
@@ -25,16 +52,8 @@ export function useCustomFields() {
   const chapterId = useActiveChapterId();
 
   return useQuery({
-    queryKey: ["custom-fields", chapterId],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/custom-fields", { signal });
-      if (error) throw error;
-      // The SDK response (CustomFieldDto[]) is structurally the shared
-      // ChapterCustomField; surface the shared type to consumers.
-      return (data ?? []) as ChapterCustomField[];
-    },
+    ...customFieldsQuery(client, chapterId),
     enabled: !!chapterId,
-    staleTime: 60_000,
   });
 }
 

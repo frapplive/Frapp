@@ -6,8 +6,13 @@ import {
   useMutationState,
   useQuery,
   useQueryClient,
+  queryOptions,
 } from "@tanstack/react-query";
-import { useFrappClient, useActiveChapterId } from "./use-frapp-client";
+import {
+  useFrappClient,
+  useActiveChapterId,
+  type FrappClient,
+} from "./use-frapp-client";
 import { currentChapterQueryKey } from "./use-chapters";
 import type { components } from "@repo/api-sdk";
 import { isModuleEnabled } from "@repo/validation";
@@ -94,15 +99,9 @@ type OrgConfigWithHelpers = OrgConfig & {
   isModuleEnabled: (key: string) => boolean;
 };
 
-/**
- * `enabled: false` keeps a viewer without `chapter-config:view` from asking
- * for a read the API would refuse (the phone's Chapter settings, #5801).
- */
-export function useOrgConfig(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-
-  return useQuery({
+/** The read useOrgConfig makes, for a screen that loads it ahead (#7605). */
+export function orgConfigQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
     queryKey: ["chapter-config", chapterId],
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/chapters/{id}/config", {
@@ -112,8 +111,21 @@ export function useOrgConfig(options?: { enabled?: boolean }) {
       if (error) throw error;
       return (data ?? {}) as unknown as OrgConfig;
     },
-    enabled: !!chapterId && (options?.enabled ?? true),
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+/**
+ * `enabled: false` keeps a viewer without `chapter-config:view` from asking
+ * for a read the API would refuse (the phone's Chapter settings, #5801).
+ */
+export function useOrgConfig(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+
+  return useQuery({
+    ...orgConfigQuery(client, chapterId),
+    enabled: !!chapterId && (options?.enabled ?? true),
     select: (data): OrgConfigWithHelpers => ({
       ...data,
       // Shared with the API's ChapterGuard so a module the UI treats as off is

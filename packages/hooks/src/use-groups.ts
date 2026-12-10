@@ -1,9 +1,18 @@
 "use client";
 
 import { useMemo } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { CLASS_MENTION_COPY } from "@repo/validation";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * Keyed under `["roles", chapterId, …]`, beside the roles and tiers that a
@@ -12,6 +21,19 @@ import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
  */
 function groupsKey(chapterId: string | null | undefined) {
   return ["roles", chapterId, "groups"] as const;
+}
+
+/** The read useGroups makes, for a screen that loads it ahead (#7605). */
+export function groupsQuery(client: FrappClient, chapterId: string | null) {
+  return queryOptions({
+    queryKey: groupsKey(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/groups", { signal });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
 }
 
 /**
@@ -26,13 +48,7 @@ export function useGroups(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: groupsKey(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/groups", { signal });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...groupsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

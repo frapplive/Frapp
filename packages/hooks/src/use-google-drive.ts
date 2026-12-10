@@ -1,9 +1,18 @@
 import { throwUnlessOk } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { createChapterQueryKeys } from "./chapter-query-keys";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /**
  * The chapter's connected Google Drive folder (#5157): Frapp copies its files
@@ -17,6 +26,22 @@ export type GoogleDriveStatus = components["schemas"]["GoogleDriveStatusDto"];
 /** How often the status is re-read while a sync is due or running. */
 const SYNCING_POLL_MS = 4_000;
 
+/** The read useGoogleDriveStatus makes, for a screen that loads it ahead (#7605). */
+export function googleDriveStatusQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: googleDriveKeys.chapter(chapterId!),
+    queryFn: async ({ signal }): Promise<GoogleDriveStatus> => {
+      const result = await client.GET("/v1/google-drive", { signal });
+      throwUnlessOk(result);
+      return result.data!;
+    },
+    staleTime: 60_000,
+  });
+}
+
 /**
  * The chapter's Drive folder. While a sync is due or running it is re-read
  * every few seconds, and when one finishes the document list is refreshed,
@@ -27,13 +52,7 @@ export function useGoogleDriveStatus(options: { enabled?: boolean } = {}) {
   const chapterId = useActiveChapterId();
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: googleDriveKeys.chapter(chapterId!),
-    queryFn: async ({ signal }): Promise<GoogleDriveStatus> => {
-      const result = await client.GET("/v1/google-drive", { signal });
-      throwUnlessOk(result);
-      return result.data!;
-    },
-    staleTime: 60_000,
+    ...googleDriveStatusQuery(client, chapterId),
     enabled: (options.enabled ?? true) && !!chapterId,
     refetchInterval: (q) =>
       q.state.data?.connection?.syncing ? SYNCING_POLL_MS : false,

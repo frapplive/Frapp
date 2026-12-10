@@ -6,6 +6,7 @@ const state = vi.hoisted(() => ({
   permissions: ["members:view"] as string[] | undefined,
   council: false,
   aiKnown: true,
+  warm: vi.fn(),
 }));
 
 // Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
@@ -21,10 +22,15 @@ vi.mock("@repo/hooks", async () => {
   const pages = await vi.importActual<
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
+  const warming = await vi.importActual<
+    typeof import("@repo/hooks/use-warm-settings-pages")
+  >("@repo/hooks/use-warm-settings-pages");
   return {
     ...search,
     ...pages,
     useChapterAccent: () => null,
+    useWarmSettingsPages: () => state.warm,
+    useWarmSettingsOnOpen: warming.useWarmSettingsOnOpen,
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
@@ -147,6 +153,29 @@ describe("the phone's Settings lists", () => {
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     expect(said).not.toContain("Chapter profile");
+  });
+
+  // #7605: a page's reads start before the member gets there, as on web.
+  it("starts the list's first few pages' reads as it opens", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    expect(state.warm).toHaveBeenCalledTimes(1);
+    expect(state.warm).toHaveBeenCalledWith([
+      "notifications",
+      "chat",
+      "linked-apps",
+    ]);
+  });
+
+  it("starts a row's reads as a finger lands on it", async () => {
+    await draw(<SettingsListScreen area="personal" />);
+    state.warm.mockClear();
+    const row = pressables().find((each) =>
+      (each.props.accessibilityLabel as string | undefined)?.startsWith(
+        "Linked apps",
+      ),
+    )!;
+    await act(async () => row.props.onPressIn());
+    expect(state.warm).toHaveBeenCalledWith(["linked-apps"]);
   });
 
   it("opens a page by its own screen", async () => {

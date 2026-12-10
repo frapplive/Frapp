@@ -21,7 +21,8 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
-import { CHAT_PATH } from "./pages";
+import { CHAT_PATH, PLACE_PATHS } from "./pages";
+import { usePrefetchPages } from "./use-prefetch-pages";
 
 const CHAPTER_NAME_CLASS = "fr:truncate fr:text-body-large fr:font-semibold";
 
@@ -103,6 +104,7 @@ export function ChapterButton({
   const { pages } = useSettingsPages("web");
   const memberships = useAccessibleChapters().data;
   const selectChapter = useSelectChapter();
+  const prefetch = usePrefetchPages();
 
   const others = useMemo<OtherChapter[]>(
     () =>
@@ -117,8 +119,9 @@ export function ChapterButton({
     [memberships, chapter?.id],
   );
 
+  const mayOpenSettings = chapterSettingsPages(pages).length > 0;
   const entries = chapterMenuEntries({
-    mayOpenSettings: chapterSettingsPages(pages).length > 0,
+    mayOpenSettings,
     others,
     onOpenSettings,
     onSwitch: (chapterId) => {
@@ -167,6 +170,11 @@ export function ChapterButton({
         label={label}
         align="start"
         entries={entries}
+        // Chapter settings is fetched as the menu opens, so its row opens it
+        // without waiting on the web server (#7605).
+        onOpenChange={(opened) => {
+          if (opened && mayOpenSettings) prefetch([PLACE_PATHS.chapterSettings]);
+        }}
         trigger={
           rail ? (
             <button
