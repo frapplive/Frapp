@@ -41,9 +41,12 @@ import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import {
   resourceAccessPath,
+  resourceFilePath,
   resourceUploadPath,
   resourcesPath,
 } from "../shell/places";
+import { fileOpening } from "./open-file";
+import { canDrawPdf } from "./pdf-file";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
@@ -126,10 +129,10 @@ type Dialog =
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *
- * A tap hands a file to the share sheet until the phone's viewer (3C8,
- * #7300; web's is 3C7), as today's
- * Documents screen does, and opens minutes on their meeting's screen until
- * 3B builds its own. Upload
+ * A tap opens a PDF or a photo in the phone's viewer (3C8, #7300; web's is
+ * 3C7), hands any other file to the share sheet, as today's Documents
+ * screen does, and opens minutes on their meeting's screen until 3B builds
+ * its own (`open-file.ts`). Upload
  * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
  * New folder and Move open a dialog and a sheet, and Upload a new version
  * picks the file and sends it.
@@ -198,8 +201,20 @@ export function useResourceMenu(
   };
 
   const openFile = (doc: ResourceDocumentRow) => {
-    if (doc.meeting_id) openMinutes(doc.meeting_id);
-    else shareFile(doc);
+    switch (fileOpening(doc, { drawsPdf: canDrawPdf() })) {
+      case "minutes":
+        if (doc.meeting_id) openMinutes(doc.meeting_id);
+        return;
+      case "viewer":
+        // Opening a file drops a sheet still on its way from an earlier
+        // tap, so it never lands over the file now open.
+        sharing.current = null;
+        router.push(asRoute(resourceFilePath(doc.id)));
+        return;
+      case "share":
+        shareFile(doc);
+        return;
+    }
   };
 
   const pin = (
@@ -360,5 +375,13 @@ export function useResourceMenu(
     </>
   );
 
-  return { fileEntries, folderEntries, openFile, moveFiles, newFolder, dialogs };
+  return {
+    fileEntries,
+    folderEntries,
+    openFile,
+    shareFile,
+    moveFiles,
+    newFolder,
+    dialogs,
+  };
 }

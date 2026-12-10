@@ -141,6 +141,8 @@ export const RESOURCES_WORDS = {
   loadingFile: "Loading the file",
   cantShowFile: "The file didn't load",
   fileDidntArrive: "Check your connection and try again, or download the file",
+  /** The phone's viewer, for a PDF too large to draw there (#7300). */
+  tooLargeToPreview: "This file is too large to preview here. Save or share it to open it.",
   cantPreview: (label: string) =>
     label === "File" ? "This file can't be previewed yet" : `${label}s can't be previewed yet`,
   downloadToOpen: "Download it to open it on your device",

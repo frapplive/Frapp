@@ -287,6 +287,8 @@ describe("the phone's Resources", () => {
     expect(state.deleteFile).not.toHaveBeenCalled();
   });
 
+  // A PDF opens in the viewer only on a build with the WebView (3C8); the
+  // spec runs without one, as an older store build does.
   it("hands a tapped file to the share sheet, never shows it as a page", async () => {
     await draw("folder-3");
     await press("Rush budget");
@@ -295,6 +297,25 @@ describe("the phone's Resources", () => {
       expect.anything(),
       expect.any(Function),
     );
+  });
+
+  it("opens a tapped photo in the viewer (3C8)", async () => {
+    nextId = 0;
+    const { folders } = library();
+    state.data = resources({
+      folders,
+      documents: [
+        doc("Formal photo", {
+          folder: "House",
+          content_type: "image/jpeg",
+          storage_path: "chapter-1/photo.jpg",
+        }),
+      ],
+    });
+    await draw("folder-3");
+    await press("Formal photo");
+    expect(router.push).toHaveBeenCalledWith("/x/resource-file?id=doc-8");
+    expect(shareDocumentFile).not.toHaveBeenCalled();
   });
 
   it("shows three changed lately, then all of them", async () => {

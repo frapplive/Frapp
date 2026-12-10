@@ -20,11 +20,14 @@ const nativeModuleImport = {
 
 /** @type {import("eslint").Linter.Config[]} */
 export default [
+  // Written by scripts/build-pdf-viewer.cjs on every Metro start; gitignored.
+  { ignores: ["lib/pdf-viewer/viewer-html.generated.js"] },
   ...reactInternalConfig,
   {
-    // CommonJS config files Node loads: the app's own, and each Xcode
-    // target's `expo-target.config.js` (#6024).
-    files: ["*.js", "targets/*/expo-target.config.js"],
+    // CommonJS config files Node loads: the app's own, each Xcode
+    // target's `expo-target.config.js` (#6024), and the build scripts
+    // Metro's config runs (`scripts/build-pdf-viewer.cjs`, #7300).
+    files: ["*.js", "targets/*/expo-target.config.js", "scripts/**/*.cjs"],
     rules: {
       "@typescript-eslint/no-require-imports": "off",
       "no-undef": "off",
