@@ -8,6 +8,7 @@ const state = vi.hoisted(() => ({
   aiKnown: true,
   push: vi.fn(),
   prefetch: vi.fn(),
+  warm: vi.fn(),
 }));
 
 // The window reads where it is from the address (#7605): here, jsdom's own,
@@ -24,6 +25,7 @@ vi.mock("@repo/hooks", async () => {
     ...actual,
     useCurrentUser: () => ({ data: { display_name: "Elias Brandt" } }),
     useCurrentChapter: () => ({ data: { name: "Northfield" } }),
+    useWarmSettingsPages: () => state.warm,
     useSettingsPages: () => {
       const context = {
         permissions: state.permissions,
@@ -120,6 +122,7 @@ describe("the Settings window", () => {
     state.aiKnown = true;
     state.push.mockReset();
     state.prefetch.mockReset();
+    state.warm.mockReset();
     window.history.replaceState(null, "", "/");
   });
 
@@ -343,17 +346,18 @@ describe("the Settings window", () => {
     it("opens another page in place, the router never asked", async () => {
       state.permissions = ["*"];
       window.history.replaceState(null, "", "/settings/chat");
-      const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
-      await userEvent.click(
-        list().getByRole("button", { name: "Logs" }),
+      const { rerender } = render(
+        <SettingsWindow area="personal" slug="chat" />,
       );
+      await userEvent.click(list().getByRole("button", { name: "Logs" }));
       expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chapter/logs");
       // Next re-renders on the move; the server's props stay where they were.
       rerender(<SettingsWindow area="personal" slug="chat" />);
-      expect(
-        list().getByRole("button", { name: "Logs" }),
-      ).toHaveAttribute("aria-current", "page");
+      expect(list().getByRole("button", { name: "Logs" })).toHaveAttribute(
+        "aria-current",
+        "page",
+      );
     });
 
     it("reads the page and its list from the address, not the props", () => {
@@ -364,13 +368,19 @@ describe("the Settings window", () => {
 
     it("follows Back to a page it opened earlier", async () => {
       window.history.replaceState(null, "", "/settings/chat");
-      const { rerender } = render(<SettingsWindow area="personal" slug="chat" />);
-      await userEvent.click(list().getByRole("button", { name: "Notifications" }));
+      const { rerender } = render(
+        <SettingsWindow area="personal" slug="chat" />,
+      );
+      await userEvent.click(
+        list().getByRole("button", { name: "Notifications" }),
+      );
       rerender(<SettingsWindow area="personal" slug="chat" />);
       expect(screen.getByText("notifications page")).toBeInTheDocument();
       window.history.replaceState(null, "", "/settings/chat");
       rerender(<SettingsWindow area="personal" slug="chat" />);
-      expect(screen.getByRole("button", { name: "chat page" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("button", { name: "chat page" }),
+      ).toBeInTheDocument();
     });
 
     it("opens a search match in place", async () => {
@@ -383,6 +393,29 @@ describe("the Settings window", () => {
       expect(state.push).not.toHaveBeenCalled();
       expect(window.location.pathname).toBe("/settings/chat");
     });
+  });
+
+  // #7605: a page's reads start before the member gets there.
+  it("starts the opened page's reads and its group's first few as it opens", () => {
+    state.permissions = ["*"];
+    render(<SettingsWindow area="chapter" slug="logs" />);
+    expect(state.warm).toHaveBeenCalledTimes(1);
+    expect(state.warm).toHaveBeenCalledWith([
+      "logs",
+      "chapter-profile",
+      "semester",
+      "billing",
+    ]);
+  });
+
+  it("starts a row's reads when the pointer rests on it or focus lands on it", async () => {
+    state.permissions = ["*"];
+    render(<SettingsWindow area="personal" />);
+    state.warm.mockReset();
+    await userEvent.hover(list().getByRole("button", { name: "Logs" }));
+    expect(state.warm).toHaveBeenLastCalledWith(["logs"]);
+    list().getByRole("button", { name: "Account" }).focus();
+    expect(state.warm).toHaveBeenLastCalledWith(["account"]);
   });
 
   it("fetches chat ahead, so closing doesn't wait on the web server (#7605)", () => {

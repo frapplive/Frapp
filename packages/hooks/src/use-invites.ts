@@ -1,7 +1,16 @@
 "use client";
 
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useQuery,
+  useMutation,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { markLegalAcceptanceRecorded } from "./legal-acceptance";
 import { inviteLongDate } from "./invite-card";
 import type { components } from "@repo/api-sdk";
@@ -95,6 +104,24 @@ export function useInvites(options?: {
   });
 }
 
+/** The read useInvitableRoleIds makes, for a screen that loads it ahead (#7605). */
+export function invitableRoleIdsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    // Outside the `["invites", chapterId]` prefix every invite write
+    // invalidates: the answer depends on roles, not on invites.
+    queryKey: ["invite-roles", chapterId],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/invites/roles", { signal });
+      if (error) throw error;
+      return data.role_ids;
+    },
+    staleTime: 60_000,
+  });
+}
+
 /**
  * The ids of the roles the caller may invite someone into
  * (`GET /v1/invites/roles`, #4546, #1830): ranked below them, holding only
@@ -106,15 +133,7 @@ export function useInvitableRoleIds(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    // Outside the `["invites", chapterId]` prefix every invite write
-    // invalidates: the answer depends on roles, not on invites.
-    queryKey: ["invite-roles", chapterId],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/invites/roles", { signal });
-      if (error) throw error;
-      return data.role_ids;
-    },
-    staleTime: 60_000,
+    ...invitableRoleIdsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -154,6 +173,27 @@ export type ChapterLinkView = {
   defaultRole: string | null;
 };
 
+/** The read useChapterLinks makes, for a screen that loads it ahead (#7605). */
+export function chapterLinksQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["invites", chapterId, "chapter-link"],
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/invites/chapter-link", {
+        signal,
+      });
+      if (error) throw error;
+      return {
+        links: data.links,
+        defaultRole: data.default_role,
+      } satisfies ChapterLinkView;
+    },
+    staleTime: 60_000,
+  });
+}
+
 /**
  * The chapter links (#3353, Paul 2026-11-19: "One chapter link, 7 days"):
  * links an officer posts where the chapter will see them, such as its
@@ -167,18 +207,7 @@ export function useChapterLinks(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["invites", chapterId, "chapter-link"],
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/invites/chapter-link", {
-        signal,
-      });
-      if (error) throw error;
-      return {
-        links: data.links,
-        defaultRole: data.default_role,
-      } satisfies ChapterLinkView;
-    },
-    staleTime: 60_000,
+    ...chapterLinksQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -186,6 +215,24 @@ export function useChapterLinks(options?: { enabled?: boolean }) {
 /** `GET /v1/invites/invited`: the Directory's Invited list (#6454). */
 export type InvitedListResponse = components["schemas"]["InvitedListDto"];
 export type InvitedRow = components["schemas"]["InvitedRowDto"];
+
+/** The read useInvitedList makes, for a screen that loads it ahead (#7605). */
+export function invitedListQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: ["invites", chapterId, "invited"],
+    queryFn: async ({ signal }): Promise<InvitedListResponse> => {
+      const { data, error } = await client.GET("/v1/invites/invited", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+    staleTime: 60_000,
+  });
+}
 
 /**
  * The Directory's Invited list (R8Dir, R15Directory;
@@ -203,15 +250,7 @@ export function useInvitedList(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: ["invites", chapterId, "invited"],
-    queryFn: async ({ signal }): Promise<InvitedListResponse> => {
-      const { data, error } = await client.GET("/v1/invites/invited", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
-    staleTime: 60_000,
+    ...invitedListQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

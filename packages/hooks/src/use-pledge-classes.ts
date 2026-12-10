@@ -1,8 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 
 /** One of the chapter's pledge classes, as `GET /v1/pledge-classes` serves it. */
 export type PledgeClass = components["schemas"]["PledgeClassDto"];
@@ -14,15 +23,12 @@ export type PledgeClassAssignment =
 const pledgeClassesKey = (chapterId: string | null | undefined) =>
   ["pledge-classes", chapterId] as const;
 
-/**
- * The chapter's pledge classes, oldest first (`spec/behavior/members.md`
- * § Pledge class and order number). The order is the chapter's own, so a
- * caller never re-sorts it. Needs `members:view`, like the Directory.
- */
-export function usePledgeClasses(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read usePledgeClasses makes, for a screen that loads it ahead (#7605). */
+export function pledgeClassesQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: pledgeClassesKey(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/pledge-classes", {
@@ -32,6 +38,19 @@ export function usePledgeClasses(options?: { enabled?: boolean }) {
       return data;
     },
     staleTime: 60_000,
+  });
+}
+
+/**
+ * The chapter's pledge classes, oldest first (`spec/behavior/members.md`
+ * § Pledge class and order number). The order is the chapter's own, so a
+ * caller never re-sorts it. Needs `members:view`, like the Directory.
+ */
+export function usePledgeClasses(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...pledgeClassesQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }

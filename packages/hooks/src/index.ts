@@ -125,6 +125,7 @@ export * from "./settings-feature-page";
 export * from "./settings-notifications";
 // The new Settings' twenty pages and who has which (3F, #6456).
 export * from "./settings-pages";
+export * from "./settings-page-reads";
 export * from "./settings-search";
 export * from "./settings-user-pages";
 export * from "./setup-checklist";
@@ -252,6 +253,7 @@ export * from "./use-self-assignable-roles";
 export * from "./use-semesters";
 export * from "./use-service-entries";
 export * from "./use-settings-pages";
+export * from "./use-warm-settings-pages";
 export * from "./use-smooth-text";
 export * from "./use-study";
 // Asking for more time on a task (#6096).

@@ -2,11 +2,20 @@
 
 import { chatBackgroundKeys } from "./use-chat-background";
 import { useCallback } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { statusOf } from "@repo/api-sdk";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { createChapterQueryKeys } from "./chapter-query-keys";
 import { bookmarkKeys } from "./use-chat";
 import type { ChatReport } from "./use-chat-safety";
@@ -67,6 +76,31 @@ export const chatReportKeys = createChapterQueryKeys("chat-reports");
  * followed — marks the queue stale at once ({@link useInvalidateChatReports}),
  * so an officer sent here by a report finds it listed.
  */
+/** The reports read useChatReports makes, for a screen that loads it ahead (#7605). */
+export function chatReportsQuery(
+  client: FrappClient,
+  chapterId: string,
+  status: ChatReportStatus = "open",
+  channelId?: string,
+) {
+  return queryOptions({
+    queryKey: chatReportKeys.list(
+      chapterId,
+      channelId ? { status, channelId } : { status },
+    ),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/chat/reports", {
+        signal,
+        params: {
+          query: channelId ? { status, channel_id: channelId } : { status },
+        },
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 export function useChatReports(
   status: ChatReportStatus = "open",
   /** One channel's reports only: Chat admin's per-channel view. */
@@ -82,20 +116,7 @@ export function useChatReports(
   return useQuery({
     // `chapterId!` is safe under `enabled`: the factory refuses a null chapter
     // by design, and the query never runs without one.
-    queryKey: chatReportKeys.list(
-      chapterId!,
-      channelId ? { status, channelId } : { status },
-    ),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/chat/reports", {
-        signal,
-        params: {
-          query: channelId ? { status, channel_id: channelId } : { status },
-        },
-      });
-      if (error) throw error;
-      return data;
-    },
+    ...chatReportsQuery(client, chapterId!, status, channelId),
     enabled: enabled && !!chapterId,
   });
 }

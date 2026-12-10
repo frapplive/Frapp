@@ -7,6 +7,7 @@ import {
   Fragment,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ComponentType,
 } from "react";
@@ -24,6 +25,7 @@ import {
   useCurrentChapter,
   useCurrentUser,
   useSettingsPages,
+  useWarmSettingsPages,
   type SettingEntry,
   type SettingsArea,
   type SettingsMatchGroup,
@@ -141,6 +143,13 @@ function settingHref(entry: SettingEntry): string | undefined {
   return settingNewWebPath(entry) ?? undefined;
 }
 
+/**
+ * How many of the opened group's first pages start their reads as the window
+ * opens (#7605), beside the opened page: the ones a member most often opens
+ * next, without asking for all twenty.
+ */
+const WARM_ON_OPEN = 3;
+
 const LIST_ROW_CLASSES = {
   current: "fr:bg-held fr:text-accent-text",
   rest: "fr:bg-transparent fr:text-text fr:hover:bg-fill-hover",
@@ -195,6 +204,17 @@ export function SettingsWindow(props: {
   const page = loading ? undefined : openedPage(pages, area, slug);
   // An address of a page this viewer has no setting on.
   const notYours = !loading && !page && !!settingsPageBySlug(area, slug);
+  // Each page's reads start before the member gets there (#7605): the
+  // opened page and the first few of its group as the window opens, and a
+  // row's page when the pointer rests on it or focus lands on it.
+  const warm = useWarmSettingsPages(context);
+  const warmedOnOpen = useRef(false);
+  useEffect(() => {
+    if (warmedOnOpen.current || !page) return;
+    warmedOnOpen.current = true;
+    const group = pages.filter((each) => each.area === page.area);
+    warm([page.id, ...group.slice(0, WARM_ON_OPEN).map((each) => each.id)]);
+  }, [page, pages, warm]);
   const close = () => router.push(CHAT_PATH);
   // Closing is a move to another page, which the History API can't make:
   // fetched ahead, so the press doesn't wait on the web server (#7605).
@@ -249,6 +269,7 @@ export function SettingsWindow(props: {
                   current={typed ? undefined : page}
                   userName={userName}
                   chapterName={chapterName}
+                  onIntent={(next) => warm([next.id])}
                   onOpen={(next) => {
                     setTyped("");
                     setOpening((count) => count + 1);
@@ -317,12 +338,15 @@ function PageList({
   current,
   userName,
   chapterName,
+  onIntent,
   onOpen,
 }: {
   pages: readonly SettingsPage[];
   current: SettingsPage | undefined;
   userName: string;
   chapterName: string;
+  /** The pointer rests on a row or focus lands on it: its reads can start. */
+  onIntent: (page: SettingsPage) => void;
   onOpen: (page: SettingsPage) => void;
 }) {
   const groups = [
@@ -372,6 +396,8 @@ function PageList({
               type="button"
               aria-current={here ? "page" : undefined}
               onClick={() => onOpen(page)}
+              onPointerEnter={() => onIntent(page)}
+              onFocus={() => onIntent(page)}
               className={cn(
                 "fr:flex fr:h-nav-row-dense fr:w-full fr:cursor-pointer fr:items-center fr:rounded-control fr:border-0 fr:px-3 fr:text-left fr:text-body",
                 here ? LIST_ROW_CLASSES.current : LIST_ROW_CLASSES.rest,

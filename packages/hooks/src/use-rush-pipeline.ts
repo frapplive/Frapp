@@ -1,8 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+  queryOptions,
+} from "@tanstack/react-query";
 import type { components } from "@repo/api-sdk";
-import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
+import {
+  useActiveChapterId,
+  useFrappClient,
+  type FrappClient,
+} from "./use-frapp-client";
 import { rushKeys } from "./rush-keys";
 
 /**
@@ -38,11 +47,12 @@ export const rushPipelineKeys = {
     ["rush", chapterId, "settings"] as const,
 };
 
-/** Stages, tags and every prospect, for the board, the list and the phone. */
-export function useRushPipeline(options?: { enabled?: boolean }) {
-  const client = useFrappClient();
-  const chapterId = useActiveChapterId();
-  return useQuery({
+/** The read useRushPipeline makes, for a screen that loads it ahead (#7605). */
+export function rushPipelineQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
     queryKey: rushPipelineKeys.pipeline(chapterId),
     queryFn: async ({ signal }) => {
       const { data, error } = await client.GET("/v1/rush/pipeline", {
@@ -51,6 +61,15 @@ export function useRushPipeline(options?: { enabled?: boolean }) {
       if (error) throw error;
       return data;
     },
+  });
+}
+
+/** Stages, tags and every prospect, for the board, the list and the phone. */
+export function useRushPipeline(options?: { enabled?: boolean }) {
+  const client = useFrappClient();
+  const chapterId = useActiveChapterId();
+  return useQuery({
+    ...rushPipelineQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
@@ -612,6 +631,23 @@ export function useClearRushFollowUp() {
   });
 }
 
+/** The read useRushSettings makes, for a screen that loads it ahead (#7605). */
+export function rushSettingsQuery(
+  client: FrappClient,
+  chapterId: string | null,
+) {
+  return queryOptions({
+    queryKey: rushPipelineKeys.settings(chapterId),
+    queryFn: async ({ signal }) => {
+      const { data, error } = await client.GET("/v1/rush/settings", {
+        signal,
+      });
+      if (error) throw error;
+      return data;
+    },
+  });
+}
+
 /**
  * The Recruitment settings page's own settings (`rush:view`, #5973): the
  * new-member role and its default, the contacts Group with who in it is
@@ -621,14 +657,7 @@ export function useRushSettings(options?: { enabled?: boolean }) {
   const client = useFrappClient();
   const chapterId = useActiveChapterId();
   return useQuery({
-    queryKey: rushPipelineKeys.settings(chapterId),
-    queryFn: async ({ signal }) => {
-      const { data, error } = await client.GET("/v1/rush/settings", {
-        signal,
-      });
-      if (error) throw error;
-      return data;
-    },
+    ...rushSettingsQuery(client, chapterId),
     enabled: (options?.enabled ?? true) && !!chapterId,
   });
 }
