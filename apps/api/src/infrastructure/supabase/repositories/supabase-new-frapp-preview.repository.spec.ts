@@ -30,12 +30,14 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
             switched_on: false,
             added_at: ADDED,
             switched_at: null,
+            notice_seen_at: null,
           },
           {
             user_id: USER_SHARED,
             switched_on: false,
             added_at: ADDED,
             switched_at: null,
+            notice_seen_at: null,
           },
         ],
       },
@@ -69,6 +71,21 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
     expect(rows.filter((row) => row.user_id === USER_B)).toHaveLength(1);
     expect(rows.find((row) => row.user_id === USER_A)).toEqual(
       expect.objectContaining({ switched_on: false, switched_at: null }),
+    );
+  });
+
+  it('markNoticeSeen sets only that person’s mark and keeps their switch (#6484)', async () => {
+    await repo.setSwitchedOn(USER_A, true);
+    await expect(repo.markNoticeSeen(USER_A)).resolves.toEqual(
+      expect.objectContaining({
+        user_id: USER_A,
+        switched_on: true,
+        notice_seen_at: expect.any(String),
+      }),
+    );
+    const rows = harness.rows('new_frapp_preview');
+    expect(rows.find((row) => row.user_id === USER_SHARED)).toEqual(
+      expect.objectContaining({ notice_seen_at: null }),
     );
   });
 });

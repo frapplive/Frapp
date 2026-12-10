@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   codeOf,
@@ -40,7 +41,7 @@ const FAILURE_TITLE = {
  * The body follows what failed. Only a write that may not have reached the
  * API, or that the server failed to answer (no response, a 5xx, a proxy
  * timeout), says to check the connection. A refusal the API decided never
- * does: an account off the allowlist is told so, a signed-out session and the
+ * does: an account the API refuses is told so, a signed-out session and the
  * throttler's limit read as `errorCopy` words them everywhere, and so does a
  * server too busy to take the request. Any other 4xx gets a plain line that
  * blames nothing, because the shared map's lines for those statuses are about
@@ -128,12 +129,11 @@ export function newFrappHandoff(
 }
 
 /**
- * Turns the viewer's new Frapp preview on or off. Only an allowlisted account
- * can turn it on.
+ * Turns the viewer's new Frapp preview on or off. Every signed-in account can
+ * since 2026-12-10.
  *
  * A write that fails reads the switch again: the cached answer may be what was
- * wrong (an account taken off the allowlist mid-session still holds
- * `{ allowed: true, on: true }`), and each app's gate acts on the read.
+ * wrong, and each app's gate acts on the read.
  */
 export function useSetNewFrappPreview() {
   const client = useFrappClient();
@@ -156,4 +156,41 @@ export function useSetNewFrappPreview() {
       });
     },
   });
+}
+
+/**
+ * The new Frapp's first-time notice (#6484; `spec/ui/cutover.md` § The
+ * preview switch), for both apps' new shells: `due` while the switch is on
+ * and the account hasn't closed the notice, on any device.
+ *
+ * `close` hides it at once, by marking the cached answer seen, and records it
+ * on the account. A write that fails isn't read again (that would bring the
+ * notice straight back); the next read of the switch from the API (a new
+ * session, or another write that re-reads it) shows it once more, so nothing
+ * is lost. An API from before the mark answers no `notice_seen`,
+ * which is never due.
+ */
+export function useNewFrappNotice(): { due: boolean; close: () => void } {
+  const client = useFrappClient();
+  const queryClient = useQueryClient();
+  const preview = useNewFrappPreview();
+  const { mutate } = useMutation({
+    mutationKey: ["user", "new-frapp-notice-seen"],
+    mutationFn: async (): Promise<NewFrappPreview> => {
+      const { data, error } = await client.PUT("/v1/users/me/new-frapp", {
+        body: { notice_seen: true },
+      });
+      if (error !== undefined || data === undefined) throw error;
+      return data;
+    },
+  });
+  const due = preview.data?.on === true && preview.data.notice_seen === false;
+  const close = useCallback(() => {
+    queryClient.setQueryData<NewFrappPreview>(
+      newFrappPreviewQueryKey(),
+      (current) => (current ? { ...current, notice_seen: true } : current),
+    );
+    mutate();
+  }, [queryClient, mutate]);
+  return { due, close };
 }

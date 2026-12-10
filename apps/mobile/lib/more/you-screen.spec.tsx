@@ -76,7 +76,7 @@ let recapRead: { data: unknown } = { data: undefined };
 // chapter with dues on sees it. The beta's own case, dues off, sets
 // `betaOff.keys`.
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
-// The new Frapp's preview switch (#6443): off the allowlist unless a test says.
+// The new Frapp's preview switch (#6443): not allowed unless a test says, as the API never answers since 2026-12-10.
 const newFrapp = vi.hoisted(() => ({
   value: { allowed: false, on: false },
 }));
@@ -361,7 +361,7 @@ describe("You tab anatomy (#1048, #3839)", () => {
     }
   });
 
-  it("draws New Frapp under Settings only for an account on the preview allowlist (#6443)", () => {
+  it("draws New Frapp under Settings only when the API allows it (#6443)", () => {
     const rows = () =>
       render()
         .root.findAllByType(ListRow)

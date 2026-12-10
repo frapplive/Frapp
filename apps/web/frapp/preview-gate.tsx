@@ -15,7 +15,7 @@ const RELOADED_KEY = "frapp_new_reloaded";
 
 /**
  * The cookie only steers routing; the account's switch is the truth (#6443).
- * When the account turns out not to back the cookie (not allowlisted, switched
+ * When the account turns out not to back the cookie (refused by the API, switched
  * off on another device, signed out, or the first read fails), the cookie is
  * cleared and the page reloads at the same address, query included, which
  * then serves the current app.

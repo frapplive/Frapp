@@ -145,7 +145,7 @@ const USER_ROUTES: Record<string, string> = {
   'NewFrappPreviewController.get':
     "The caller's own new Frapp preview switch (#6443).",
   'NewFrappPreviewController.set':
-    "The caller's own new Frapp preview switch (#6443); the service refuses anyone not on the allowlist.",
+    "The caller's own new Frapp preview switch (#6443) and its own first-time notice mark (#6484); every signed-in account may write them since 2026-12-10.",
   'NotificationController.registerPushToken': "The caller's own device token.",
   'NotificationController.removePushToken': "The caller's own device token.",
   'NotificationController.getPreferences':

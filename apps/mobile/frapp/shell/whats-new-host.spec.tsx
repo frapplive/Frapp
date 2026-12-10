@@ -37,6 +37,8 @@ const account = vi.hoisted(() => ({
     seen: string | null | undefined;
   },
   record: vi.fn(),
+  /** The new Frapp's first-time notice is up (#6484). */
+  noticeDue: false,
 }));
 
 vi.mock("react-native", async () => {
@@ -49,6 +51,7 @@ vi.mock("@repo/hooks", () => ({
   useCurrentUser: () => ({ data: { id: USER } }),
   useAccountWhatsNewSeen: () => account.state,
   useRecordWhatsNewSeen: () => ({ mutate: account.record }),
+  useNewFrappNotice: () => ({ due: account.noticeDue, close: vi.fn() }),
 }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -92,6 +95,7 @@ describe("the new Frapp's What's new host on the phone", () => {
     resetWhatsNewClaimForTests();
     account.state = { settled: true, seen: null };
     account.record.mockReset();
+    account.noticeDue = false;
     values = new Map();
     storage.getItem.mockImplementation(
       async (key: string) => values.get(key) ?? null,
@@ -159,6 +163,21 @@ describe("the new Frapp's What's new host on the phone", () => {
     expect(drawn.indexOf(formatReleaseNoteDate("2026-12-03"))).toBeLessThan(
       drawn.indexOf(formatReleaseNoteDate("2026-12-02")),
     );
+  });
+
+  it("waits while the new Frapp's first-time notice is up, then opens (#6484)", async () => {
+    values.set(WHATS_NEW_SEEN_STORAGE_KEY, "2000-01-01#1");
+    account.noticeDue = true;
+    await mount();
+    expect(sheetOpen()).toBe(false);
+    account.noticeDue = false;
+    await act(async () => {
+      tree!.update(ui());
+    });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(WHATS_NEW_OPEN_DELAY_MS + 10);
+    });
+    expect(sheetOpen()).toBe(true);
   });
 
   it("records it as seen on the phone and on the account once shown", async () => {

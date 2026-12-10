@@ -9,6 +9,7 @@ vi.mock("./use-frapp-client", () => ({ useFrappClient: () => api }));
 import {
   newFrappFailureCopy,
   newFrappPreviewQueryKey,
+  useNewFrappNotice,
   useNewFrappPreview,
   useSetNewFrappPreview,
 } from "./new-frapp-preview";
@@ -34,7 +35,10 @@ describe("useSetNewFrappPreview", () => {
 
   beforeEach(() => {
     queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     api.GET.mockReset();
     api.PUT.mockReset();
@@ -55,8 +59,8 @@ describe("useSetNewFrappPreview", () => {
     expect(api.GET).toHaveBeenCalledTimes(1);
   });
 
-  // An account taken off the allowlist mid-session still holds "on" in its
-  // cache; the refused or failed write is the first sign of it.
+  // A cached "on" can go stale mid-session (the switch turned off on another
+  // device); the refused or failed write is the first sign of it.
   it.each([
     ["a write the API refused", { error: { code: "new_frapp.not_allowed" } }],
     ["a write that got no answer", new TypeError("Failed to fetch")],
@@ -119,7 +123,7 @@ describe("newFrappFailureCopy", () => {
     expect(newFrappFailureCopy("leave", error).body).toBe(CONNECTION);
   });
 
-  it("tells an account off the allowlist that it can't preview, with no try again", () => {
+  it("tells an account the API refuses that it can't preview, with no try again", () => {
     const refused = { statusCode: 403, code: "new_frapp.not_allowed" };
     expect(newFrappFailureCopy("open", refused)).toEqual({
       title: "Couldn't open the new Frapp",
@@ -167,5 +171,73 @@ describe("newFrappFailureCopy", () => {
         CONNECTION,
       );
     }
+  });
+});
+
+/**
+ * The new Frapp's first-time notice (#6484): due while the switch is on and
+ * the account hasn't closed it; closing hides it at once and records it.
+ */
+describe("useNewFrappNotice", () => {
+  let queryClient: QueryClient;
+  const wrapper = ({ children }: { children: ReactNode }) =>
+    createElement(QueryClientProvider, { client: queryClient }, children);
+
+  beforeEach(() => {
+    queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    api.GET.mockReset();
+    api.PUT.mockReset();
+  });
+
+  it.each([
+    ["on and not yet seen", { ...ON, notice_seen: false }, true],
+    ["on and seen", { ...ON, notice_seen: true }, false],
+    ["off", { ...OFF, notice_seen: false }, false],
+    ["answered by an API from before the mark", ON, false],
+  ])(
+    "is due only while the switch is on and unseen: %s",
+    async (_, data, due) => {
+      api.GET.mockResolvedValue({ data });
+      const { result } = renderHook(
+        () => ({ read: useNewFrappPreview(), notice: useNewFrappNotice() }),
+        { wrapper },
+      );
+      await waitFor(() => expect(result.current.read.isSuccess).toBe(true));
+      expect(result.current.notice.due).toBe(due);
+    },
+  );
+
+  it("closing hides it at once and records it on the account", async () => {
+    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
+    api.PUT.mockResolvedValue({ data: { ...ON, notice_seen: true } });
+    const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
+    await waitFor(() => expect(result.current.due).toBe(true));
+
+    act(() => result.current.close());
+
+    await waitFor(() => expect(result.current.due).toBe(false));
+    await waitFor(() =>
+      expect(api.PUT).toHaveBeenCalledWith("/v1/users/me/new-frapp", {
+        body: { notice_seen: true },
+      }),
+    );
+  });
+
+  it("a failed record still closes it, and doesn't read the switch again", async () => {
+    api.GET.mockResolvedValue({ data: { ...ON, notice_seen: false } });
+    api.PUT.mockRejectedValue(new TypeError("Failed to fetch"));
+    const { result } = renderHook(() => useNewFrappNotice(), { wrapper });
+    await waitFor(() => expect(result.current.due).toBe(true));
+
+    act(() => result.current.close());
+
+    await waitFor(() => expect(api.PUT).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(result.current.due).toBe(false));
+    expect(api.GET).toHaveBeenCalledTimes(1);
   });
 });

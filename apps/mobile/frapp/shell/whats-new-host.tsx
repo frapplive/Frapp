@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
+import { useNewFrappNotice } from "@repo/hooks";
 import {
   WHATS_NEW_HOST_WORDS,
   formatReleaseNoteDate,
@@ -28,7 +29,9 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
  * apps is shown an entry once. Today's host sits out under these routes.
  *
  * The layout mounts it inside the gate (`AppGate`), so nothing is decided
- * until the account may see the new Frapp.
+ * until the account may see the new Frapp. It waits, too, while the new
+ * Frapp's first-time notice is due (`NewFrappNotice`, #6484), so the two
+ * never stack; once that closes, it checks as usual.
  *
  * Drawn as the system's sheet, with web's words (`WHATS_NEW_HOST_WORDS`):
  * the first few changes under their dates, the phone's own and the latest
@@ -39,7 +42,10 @@ export { WHATS_NEW_OPEN_DELAY_MS } from "@/lib/whats-new-decision";
 export function WhatsNewHost() {
   const router = useRouter();
   const fresh = useFreshReleaseLines();
-  const { shown, presented, close } = useWhatsNewDecision();
+  const notice = useNewFrappNotice();
+  const { shown, presented, close } = useWhatsNewDecision({
+    enabled: !notice.due,
+  });
 
   useEffect(() => {
     if (shown) presented();

@@ -43,7 +43,7 @@ import {
  * The numbers stay on screen and can be copied.
  *
  * Preview only: it is reached from the Profile tab's menu, which only an
- * account on the preview allowlist sees. Deleted once #3545 has its answer
+ * account with the preview switch on sees. Deleted once #3545 has its answer
  * and the Glass primitive (#6446) draws whichever mode won.
  */
 

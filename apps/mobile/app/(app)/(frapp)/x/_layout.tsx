@@ -4,6 +4,7 @@ import { useNewFrappPreview } from "@repo/hooks";
 import { FrappFonts } from "@/frapp/fonts";
 import { AppGate } from "@/frapp/gate/app-gate";
 import { FrappShell } from "@/frapp/shell/frapp-shell";
+import { NewFrappNotice } from "@/frapp/shell/new-frapp-notice";
 import { RESOURCES_FOLDER_PARAM } from "@/frapp/shell/places";
 import { StatusPills } from "@/frapp/shell/status-pills";
 import { NEW_FRAPP_SCREEN, channelScreenOptions } from "@/frapp/shell/stack";
@@ -28,7 +29,8 @@ export const unstable_settings = { anchor: "(tabs)" };
  * they stay seen and heard over an open sheet or menu (#6700). `AppGate`
  * holds every new screen until the account may see it (`resolveAppGate`, the rule web's gate reads too).
  * What's new opens by itself inside the gate (`WhatsNewHost`, #6697), so it
- * decides nothing while the gate is still deciding.
+ * decides nothing while the gate is still deciding, and so does the first-time
+ * notice (`NewFrappNotice`, #6484), which What's new waits behind.
  *
  * Going there pops down to the tabs under this route (`dismissTo`), never
  * `<Redirect>`, which replaces this route with the tabs and so stacks a
@@ -64,6 +66,7 @@ export default function NewFrappLayout() {
               <Stack.Screen name="channel" options={channelScreenOptions} />
               <Stack.Screen name="resources" getId={resourcesScreenId} />
             </Stack>
+            <NewFrappNotice />
             <WhatsNewHost />
           </AppGate>
         </FrappShell>

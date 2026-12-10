@@ -25210,7 +25210,7 @@
     },
     "/v1/users/me/new-frapp": {
       "get": {
-        "description": "Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), and whether their switch is on. An account that never pressed it reads `{ allowed: true, on: false }`.",
+        "description": "Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), whether their switch is on, and whether they have closed the first-time notice. An account that never pressed it reads `{ allowed: true, on: false, notice_seen: false }`.",
         "operationId": "NewFrappPreviewController_get_v1",
         "parameters": [],
         "responses": {
@@ -25246,7 +25246,7 @@
         ]
       },
       "put": {
-        "description": "Any signed-in account can turn it on or off; the first press adds its row. Idempotent: setting it to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.",
+        "description": "Any signed-in account can turn it on or off; the first press adds its row. `notice_seen: true` records that the caller closed the first-time notice, and never changes `on`. Idempotent: setting either to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.",
         "operationId": "NewFrappPreviewController_set_v1",
         "parameters": [],
         "requestBody": {
@@ -52148,11 +52148,16 @@
           "on": {
             "type": "boolean",
             "description": "Whether the switch is on, so the caller sees the new app."
+          },
+          "notice_seen": {
+            "type": "boolean",
+            "description": "Whether the caller has closed the new Frapp's first-time notice (#6484). The new app shows it once per account, on arrival while `on` is true and this is false."
           }
         },
         "required": [
           "allowed",
-          "on"
+          "on",
+          "notice_seen"
         ]
       },
       "SetNewFrappPreviewDto": {
@@ -52160,12 +52165,16 @@
         "properties": {
           "on": {
             "type": "boolean",
-            "description": "Turn the new app on (true) or off (false)."
+            "description": "Turn the new app on (true) or off (false). Required unless `notice_seen` is sent."
+          },
+          "notice_seen": {
+            "type": "boolean",
+            "description": "Record that the caller closed the first-time notice. Only `true`: a seen notice is never unseen. Never changes `on`.",
+            "enum": [
+              true
+            ]
           }
-        },
-        "required": [
-          "on"
-        ]
+        }
       },
       "AskDiagnosticsDto": {
         "type": "object",
