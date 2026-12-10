@@ -8,7 +8,7 @@ import { CardView, useCardAnswer } from "../kit/card.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
-import { resetWords } from "../kit/meter.js";
+import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
 import { Track, WorkIcon } from "../kit/track.js";
@@ -104,6 +104,7 @@ const stepWords = (step: NonNullable<WorkRun["step"]>) => `step ${step.at} of ${
  * done of all, and where it runs, or when a start its account's limit paused carries on.
  */
 function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, onFix, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
+  const now = useMinute();
   const checks = run.checks;
   const done = checks ? checks.passed + checks.failed : 0;
   return (
@@ -164,7 +165,7 @@ function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, o
           {row.chip ? <PressChip chip={row.chip} /> : null}
           <RowButton row={row} open={open} busy={busy} onReview={onReview} onBuild={onBuild} onFix={onFix} />
         </span>
-        {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, Date.now())}</span> : null}
+        {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, now)}</span> : null}
         {run.where ? <span className="mt">{run.where}</span> : null}
       </span>
       <Menu label={`More for ${subject(row)}`} items={menu} />
