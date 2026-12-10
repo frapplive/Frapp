@@ -69,6 +69,16 @@ export const size: { readonly [K in keyof typeof tokenSize]: number } = {
 };
 
 /**
+ * The corner of a button `side` across that sits flush in a rounded box
+ * (Send, the composer's plus): concentric with the box (`radius.send`,
+ * #7599), and never more than half its side, so on Soft it is a circle
+ * however each platform treats a corner larger than that.
+ */
+export function sendCorner(side: number): number {
+  return Math.min(radius.send, side / 2);
+}
+
+/**
  * The Figtree faces the new tree draws with, keyed by the family name a style
  * names. Android can't pick a static font's weight from `fontWeight`, so
  * every text style carries the family for its weight: set type with

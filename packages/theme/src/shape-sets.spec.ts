@@ -4,9 +4,11 @@ import {
   parseShape,
   radius,
   SHAPE_SET_ORDER,
+  sendRadius,
   shapeOverrides,
   shapeSets,
   size,
+  space,
 } from "./tokens";
 
 // Corners and spacing, a member's own setting (#6720).
@@ -34,6 +36,7 @@ describe("the corners-and-spacing sets", () => {
         button: 8,
         field: 8,
         composer: 8,
+        send: 4,
       },
       size: { windowInset: 8, paneGap: 8, panePad: 24, screenInset: 12 },
     });
@@ -49,6 +52,7 @@ describe("the corners-and-spacing sets", () => {
         button: 6,
         field: 6,
         composer: 6,
+        send: 4,
       },
       size: { windowInset: 6, paneGap: 6, panePad: 20, screenInset: 10 },
     });
@@ -99,6 +103,18 @@ describe("the corners-and-spacing sets", () => {
       const { composer, control } = shapeOverrides(set).radius;
       expect(composer).toBe(control);
     }
+  });
+
+  // #7599: Send sits concentric with the composer, 6px in from its edge.
+  it("gives Send the composer's corner less its inset, never under 4", () => {
+    expect(radius.send).toBe(radius.composer - space[1.5]);
+    expect(shapeOverrides("soft").radius.send).toBe(radius.send);
+    for (const set of SHAPE_SET_ORDER) {
+      const { composer, send } = shapeOverrides(set).radius;
+      expect(send).toBe(Math.max(4, composer - space[1.5]));
+    }
+    expect(sendRadius(6)).toBe(4);
+    expect(sendRadius(25)).toBe(19);
   });
 
   it("reads anything that isn't a set back as Soft", () => {
