@@ -15,7 +15,9 @@
  */
 
 import { checkIn, CHECK_IN_STATES, MODEL_MOST, MODEL_SHAPE, NOTE_MOST, STEP_NAME_MOST, STEPS_MOST } from "./agent-door.js";
-import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
+import { BOARD_STATES, isPriority, KINDS, NotAllowed, NotValid, PRIORITIES, type Acts } from "./github-act.js";
+import { holdBlock, REASON_MOST } from "./hold-words.js";
+import { personFor } from "./home.js";
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
 import { withoutSecretShapes } from "./secret-shapes.js";
@@ -212,7 +214,8 @@ const TRACKER: Tool[] = [
       if (!context.session) throw new NotValid("This call carries no session. Start the connection again, then check in.");
       // One line, shown on pages: anything shaped like a token or a key is blanked, as the call log blanks it.
       const note = args.note === undefined ? null : withoutSecretShapes(args.note.replace(/\s+/g, " ").trim(), "[hidden]").slice(0, NOTE_MOST) || null;
-      if (args.issue !== undefined && !(await readItem(context.db, args.issue))) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
+      const on = args.issue === undefined ? null : await readItem(context.db, args.issue);
+      if (args.issue !== undefined && !on) throw new NotValid(`The console's copy of GitHub has no #${args.issue}.`);
       if (args.session_link !== undefined && !/^https:\/\/claude\.ai\/[\w\-./?=&%#:]*$/.test(args.session_link)) throw new NotValid('"session_link" is not a link to claude.ai.');
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
       if (args.model !== undefined && !MODEL_SHAPE.test(args.model)) throw new NotValid('"model" is not a model name, such as "claude-opus-5-5".');
@@ -251,7 +254,10 @@ const TRACKER: Tool[] = [
       const hint = reported
         ? null
         : "If you are blocked because something you need is missing (a connector, a permission, a host, a tool, a secret or a repository), call report_gap too, so the person who can grant it is told.";
+      // Checked in on a held issue (#7035): the hold comes first, before anything else the answer says.
+      const held = on?.hold ?? null;
       return {
+        ...(held ? { hold: holdBlock(held) } : {}),
         checked_in: true,
         issue: args.issue ?? null,
         state: args.state,
@@ -357,7 +363,7 @@ const TRACKER: Tool[] = [
     name: "get_issue",
     title: "Read an issue or pull request",
     description:
-      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: its state as list_pulls names it (ready to merge, in the merge queue, needs a fix, open) and why it is not ready, its checks with the failed ones by name, its review, whether it conflicts, and its `fix` when it is stuck. A stuck issue has `stuck_since`, `stuck_last_by` and its `fix`, and one released back to the board has `released_at`.",
+      "One issue or pull request: its title, state, priority, labels, who asked for it, its description, its epic, what sits under it, the pull requests or issues linked to it, and its newest comments. A pull request also has `merging`: its state as list_pulls names it (ready to merge, in the merge queue, needs a fix, open) and why it is not ready, its checks with the failed ones by name, its review, whether it conflicts, and its `fix` when it is stuck. A stuck issue has `stuck_since`, `stuck_last_by` and its `fix`, and one released back to the board has `released_at`. An issue on hold has `hold`: who held it, when and why.",
     writes: false,
     input: {
       number: { ...NUMBER, description: "The issue's or pull request's number." },
@@ -385,6 +391,8 @@ const TRACKER: Tool[] = [
         opened_by: found.author,
         on_it: found.claimedBy ? [...found.assignees, found.claimedBy] : found.assignees,
         done_by_hand: found.byHand,
+        // The owner's hold (#7035): who held it, when and why; null when it is not held.
+        ...(found.isPull ? {} : { hold: found.hold ? { by: found.hold.by ?? "on GitHub", at: found.hold.at?.toISOString() ?? null, reason: found.hold.reason } : null }),
         ...(found.isPull ? {} : stuckFields(stall, fixes.get(found.number))),
         opened: found.createdAt.toISOString(),
         changed: found.changedAt.toISOString(),
@@ -498,6 +506,31 @@ const TRACKER: Tool[] = [
       const found = await target(context, args.number);
       await acts.setState(context.asker, found.number, args.state);
       return after(context, found.number);
+    },
+  }),
+  tool({
+    name: "set_hold",
+    title: "Hold an issue, or release its hold",
+    description:
+      'The owner\'s hold (#7035), the `parked` label: "on": true holds an open issue, with one line of "reason"; false releases it. A held issue starts no agent, its pull requests fail a required check so none is queued, and every agent checked in on it or on a pull request that closes it is told to stop on its next call. Releasing starts nothing. Only the owner holds and releases: call it only when the person you act for is the owner and asked for it.',
+    writes: true,
+    input: {
+      issue: NUMBER,
+      on: { type: "boolean", description: "True to hold it, false to release the hold." },
+      reason: { type: "string", description: `With "on": true, why, in one line a person reads on the issue. At most ${REASON_MOST} characters.`, max: REASON_MOST, optional: true },
+    },
+    about: "issue",
+    async run(context, args) {
+      const owner = personFor({ allowlist: context.people }, context.caller).owner;
+      if (!owner) throw new NotAllowed("A hold is the owner's: only the owner holds or releases an issue, and you do not act for the owner. Nothing was changed.");
+      if (args.on && !args.reason?.trim()) throw new NotValid('Holding needs a "reason": one line saying why.');
+      if (!args.on && args.reason !== undefined) throw new NotValid('"reason" goes with "on": true.');
+      const acts = await writer(context);
+      const found = await target(context, args.issue);
+      if (args.on) await acts.park(context.asker, found.number, true, args.reason ?? null);
+      else await acts.unpark(context.asker, found.number, true);
+      const now = await readItem(context.db, found.number);
+      return { ...(await after(context, found.number)), held: args.on, ...(now?.hold ? { hold: holdBlock(now.hold) } : {}) };
     },
   }),
   tool({

@@ -267,6 +267,7 @@ export function createStartRoutes(host: StartHost) {
           claimedBy: found.claimedBy,
           canStart: refusal === null && ready.length > 0,
           ...(investigate ? { investigate } : {}),
+          hold: found.hold,
         },
         at,
       );
@@ -506,6 +507,7 @@ export function createStartRoutes(host: StartHost) {
         const number = press.card.issue;
         if (!answered.done && answered.card.state === "withdrawn") host.json(response, 409, { problem: `A newer plan was posted on #${number}, so nothing was started. Its card is the one to answer.` });
         // The same words as a start pressed anywhere else (work-data.ts `placedWords`).
+        else if (answered.notStarted) host.json(response, 200, { ok: true, notice: `Answered. Nothing was started: ${answered.notStarted}` });
         else if (answered.started) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "started", ...(answered.started.already ? { already: true as const } : {}) }) });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) }) });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });

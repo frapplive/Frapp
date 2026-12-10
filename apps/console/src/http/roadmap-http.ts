@@ -264,6 +264,8 @@ const askOf = (query: URLSearchParams): RoadmapAsk => {
 };
 
 const PARKING = /^\/roadmap\/(\d{1,9})\/park$/;
+/** Hold and Release on an issue (#7035): the actions the issue's React page (#7400) presses. */
+const HOLDING = /^\/issues\/(\d{1,9})\/(hold|release)$/;
 const RESTARTING = /^\/inbox\/stalls\/(\d{1,9})\/restart$/;
 
 export function createRoadmapRoutes(host: RoadmapHost) {
@@ -303,6 +305,32 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       return json(response, 502, { problem: refusalWords(error) } satisfies RoadmapAnswer);
     }
     return json(response, 200, { notice: NOTICES.parked.done.replace("#N", `#${number}`) } satisfies RoadmapAnswer);
+  };
+
+  /**
+   * Hold or Release on an issue (#7035), for the owner only. A hold needs one line of reason, sent as `reason`; Release
+   * takes none and starts nothing. Answers what the issue's read says of the hold afterwards, or a problem.
+   */
+  const hold = async (response: ServerResponse, session: Session, number: number, on: boolean, reason: string | null) => {
+    if (!personFor(config, session).owner) return json(response, 403, { problem: "Only the owner holds or releases an issue." });
+    if (on && !reason?.trim()) return json(response, 422, { problem: "Say why it is held, in one line." });
+    const acts = host.acts();
+    if (!acts) return json(response, 403, { problem: "The console is not connected to GitHub, so nothing can be changed from here." });
+    const found = await readItem(db, number);
+    if (!found || found.isPull) return json(response, 404, { problem: `#${number} is not an issue the console knows.` });
+    try {
+      if (on) await acts.park(await asker(session), number, true, reason);
+      else await acts.unpark(await asker(session), number, true);
+    } catch (error) {
+      if (error instanceof NotValid || error instanceof NotAllowed) return json(response, 422, { problem: error.message });
+      host.log(JSON.stringify({ event: "write_failed", what: on ? "held" : "released", number, reason: (error as Error).message }));
+      return json(response, 502, { problem: refusalWords(error) });
+    }
+    const now = await readItem(db, number);
+    return json(response, 200, {
+      notice: (on ? NOTICES.held.done : NOTICES.hold_released.done).replace("#N", `#${number}`),
+      hold: now?.hold ? { by: now.hold.by, at: now.hold.at?.toISOString() ?? null, reason: now.hold.reason } : null,
+    });
   };
 
   /**
@@ -375,6 +403,12 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       if (parking) {
         await host.requireCsrf(request, session);
         await park(response, session, Number(parking[1]));
+        return true;
+      }
+      const holding = posting ? HOLDING.exec(path) : null;
+      if (holding) {
+        const form = await host.requireCsrf(request, session);
+        await hold(response, session, Number(holding[1]), holding[2] === "hold", form.get("reason"));
         return true;
       }
       const restarting = posting ? RESTARTING.exec(path) : null;

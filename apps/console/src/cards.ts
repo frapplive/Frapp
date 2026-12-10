@@ -337,6 +337,8 @@ interface Answered {
    * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
    */
   queued: { row: number; place: number | null; already?: true } | null;
+  /** Set when the pick was a build on a held issue (#7035): the card is answered and nothing started, for this reason. */
+  notStarted?: string;
 }
 
 export interface Cards {
@@ -565,12 +567,17 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
         if (!card.options[pick.option]) throw new NotValid(`Card ${id} has no such option.`);
         option = pick.option;
       }
-      const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
-      if (builds && card.state === "open") {
+      const picksBuild = option !== null && card.options[option]?.builds === true && card.planId !== null;
+      // A build picked on a held issue (#7035): the pick is kept and the card answered, and nothing starts. The plan still
+      // waits, so it is built from the issue's page once the hold is released. Any other refusal takes nothing.
+      let notStarted: string | null = null;
+      if (picksBuild && card.state === "open") {
         const found = await readItem(db, card.issue);
         const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
-        if (refusal) throw new NotStarted(refusal);
+        if (refusal && found?.hold) notStarted = refusal;
+        else if (refusal) throw new NotStarted(refusal);
       }
+      const builds = picksBuild && notStarted === null;
 
       const at = now();
       // The card is taken in one step, so of two presses one answers it and the other finds it answered.
@@ -618,10 +625,10 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       }
       // An answer that starts no build (#7187) leaves none waiting for a yes: the plan's own row goes from the line. A later
       // yes from the issue's page or start_agent still builds it, with a row of its own (queue.ts `enter`).
-      if (!builds && card.planId !== null) {
+      if (!picksBuild && card.planId !== null) {
         await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(notStarted ? { held: true } : {}) });
       // An `ask` card's answer to a session that has stopped starts one that picks its work up (#6887 step 2b). A failure
       // to start leaves the card answered, and the sweep tries again.
       let resumed: Resumed | null = null;
@@ -632,7 +639,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
           log(JSON.stringify({ event: "resume_not_started", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
         }
       }
-      return { done: true, card: (await get(id)) ?? card, started, queued, resumed };
+      return { done: true, card: (await get(id)) ?? card, started, queued, resumed, ...(notStarted ? { notStarted } : {}) };
     },
     async ask(issue, card, by, carryOn) {
       const from = by.link ? sessionIdIn(by.link) : null;

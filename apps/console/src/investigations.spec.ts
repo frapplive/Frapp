@@ -65,7 +65,7 @@ describe("which incidents show the button", () => {
     expect(notStartable(incident, "build")).toBeNull();
     expect(notStartable({ ...incident, state: "done" }, "investigate")).toBe("#20 is closed.");
     // The owner's holds still hold on an incident.
-    expect(notStartable({ ...incident, labels: ["incident", "parked"] }, "build")).toBe("#20 is parked by its owner.");
+    expect(notStartable({ ...incident, labels: ["incident", "parked"] }, "build")).toBe("#20 is on hold: held on GitHub.");
     expect(notStartable({ ...incident, byHand: true }, "investigate")).toBe("#20 is a person's to do by hand.");
     expect(notStartable(plain, "investigate")).toBe("#21 is not an incident. Investigate is for an open incident.");
     expect(notStartable(plain, "plan")).toBeNull();

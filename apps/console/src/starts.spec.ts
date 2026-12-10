@@ -403,10 +403,15 @@ describe("starting", () => {
     expect(notStartable({ ...base, isPull: true })).toContain("pull request");
     expect(notStartable({ ...base, state: "done" })).toContain("closed");
     expect(notStartable({ ...base, state: "dropped" })).toContain("closed");
-    expect(notStartable({ ...base, state: "parked" })).toContain("parked");
+    // A hold the console has no record of was set by hand on GitHub (#7035).
+    expect(notStartable({ ...base, state: "parked" })).toBe("#9 is on hold: held on GitHub.");
     // Work under way keeps its state while it is parked, so the label is what says so.
-    expect(notStartable({ ...base, state: "in_progress", labels: ["in-progress", "parked"] })).toContain("parked");
-    expect(notStartable({ ...base, state: "in_review", labels: ["parked", "in-review"] })).toContain("parked");
+    expect(notStartable({ ...base, state: "in_progress", labels: ["in-progress", "parked"] })).toContain("on hold");
+    expect(notStartable({ ...base, state: "in_review", labels: ["parked", "in-review"] })).toContain("on hold");
+    // One held from the console names who held it, when and why.
+    expect(notStartable({ ...base, state: "parked", hold: { by: "Paul", at: new Date("2026-12-06T05:07:00Z"), reason: "spacing only" } })).toBe(
+      '#9 is on hold: held by Paul at 2026-12-06 05:07 UTC, "spacing only".',
+    );
     expect(notStartable({ ...base, labels: ["incident"] })).toContain("live alert");
     expect(notStartable({ ...base, byHand: true })).toContain("by hand");
   });

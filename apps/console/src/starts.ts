@@ -25,6 +25,7 @@ import { clock, ZONE } from "./day.js";
 import type { Db } from "./db.js";
 import { accountFlag, blockedRefusal, notPickingUp, outOfUsage, PROMPT_VERSION, startsHeld, promptIsCurrent, type AccountFlagKind, type FixJob } from "./facts.js";
 import { NotValid } from "./github-act.js";
+import { onHoldWords, type Hold } from "./hold-words.js";
 import { HUB_ENABLED, HUB_OFF } from "./hub-switch.js";
 import { scheduledJobOf, type JobDefinition } from "./job-list.js";
 import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type StandingRecord } from "./plan-standing.js";
@@ -595,24 +596,34 @@ export const INCIDENT_BUILD_STEPS = [
  * investigation posted, which `claim` checks (left out of `kind`, it is read as a plan).
  */
 export function notStartable(
-  item: { number: number; isPull: boolean; state: string; labels: readonly string[]; byHand: boolean; /** Its open blockers (facts.ts `blockedBy`), when they were read. */ blockedBy?: readonly number[] },
+  item: {
+    number: number;
+    isPull: boolean;
+    state: string;
+    labels: readonly string[];
+    byHand: boolean;
+    /** Its open blockers (facts.ts `blockedBy`), when they were read. */
+    blockedBy?: readonly number[];
+    /** Who held it, when and why, when it is parked and that was read (work.ts `Item.hold`); a refusal names them (#7035). */
+    hold?: Hold | null;
+  },
   kind: AnyKind = "plan",
 ): string | null {
   if (item.isPull) return `#${item.number} is a pull request. An agent is started on an issue.`;
   if (item.state === "done" || item.state === "dropped") return `#${item.number} is closed.`;
   // A resume (#6887) picks up a plan's or a build's work on the same issue, which passed every other gate when it started.
   if (kind === "resume") {
-    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
     return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
   }
   if (item.labels.includes("incident")) {
     if (kind !== "investigate" && kind !== "build") return `#${item.number} is a live alert, which stays with its owner. Investigate it instead.`;
-    if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+    if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
     return item.byHand ? `#${item.number} is a person's to do by hand.` : null;
   }
   if (kind === "investigate") return `#${item.number} is not an incident. Investigate is for an open incident.`;
   // The label, not the state: an issue in progress or in review keeps that state while it is parked.
-  if (item.state === "parked" || item.labels.includes("parked")) return `#${item.number} is parked by its owner.`;
+  if (item.state === "parked" || item.labels.includes("parked")) return onHoldWords(item.number, item.hold);
   if (item.byHand) return `#${item.number} is a person's to do by hand.`;
   // A new plan of an issue something still open blocks (#7181). A build is the yes to a plan already posted: it joins the
   // line and waits there until the blockers close (queue.ts), wherever the yes is given.

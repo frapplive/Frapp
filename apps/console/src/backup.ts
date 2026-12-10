@@ -54,8 +54,9 @@ const SCHEMA = "console";
  * (src/connections.ts) are left out for the same reason. Decision cards (src/cards.ts) are copied
  * with the plans they ask about, and so are the plans' journeys (src/journeys.ts): they are
  * worked out from the sessions as well, which a copy leaves out, so a restored console
- * keeps what a build's session showed. The console's settings (src/settings.ts)
- * and its scheduled jobs' (src/jobs.ts) are copied; its stalled claims (src/stalls.ts) are not, since they are
+ * keeps what a build's session showed. The console's settings (src/settings.ts),
+ * the owner's holds (src/holds.ts: who held an issue and why, which nothing else
+ * records) and its scheduled jobs' (src/jobs.ts) are copied; its stalled claims (src/stalls.ts) are not, since they are
  * worked out again from the copy of GitHub and the sessions by the next
  * hourly pass. When each account last hit its usage limit
  * (src/usage.ts) is copied: a person's mark is not worked out again. The
