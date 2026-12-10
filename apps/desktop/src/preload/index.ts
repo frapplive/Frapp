@@ -22,6 +22,7 @@ const bridge: FrappDesktopBridge = {
   takeUpdateProblem: () => ipcRenderer.invoke("frapp-desktop:take-update-problem"),
   updateStatus: () => ipcRenderer.invoke("frapp-desktop:update-status"),
   restartToUpdate: () => ipcRenderer.send("frapp-desktop:restart-to-update"),
+  datePhotoDownload: (url, takenAt) => ipcRenderer.send("frapp-desktop:date-photo-download", url, takenAt),
 };
 
 contextBridge.exposeInMainWorld("frappDesktop", bridge);

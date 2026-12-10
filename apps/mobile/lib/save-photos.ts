@@ -2,6 +2,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { Platform } from "react-native";
 import { viewableImageExtension } from "@repo/chat-core/attachments";
 import { loadMediaLibrary, type MediaLibraryModule } from "./media-library";
+import { ensureCaptureDate } from "./photo-capture-date";
 import { downloadRemoteFile, safeFileStem } from "./share-remote-file";
 
 /**
@@ -33,6 +34,13 @@ export interface SavablePhoto {
   filename?: string | null;
   /** Its declared type, where the read carries one (chat). */
   contentType?: string | null;
+  /**
+   * When its message was sent (ISO), for a JPEG that records no capture time
+   * (#7567): written in before the save, so the library files the photo near
+   * the day it was shared rather than today. A JPEG with its own date keeps
+   * it.
+   */
+  sentAt?: string | null;
 }
 
 /**
@@ -120,6 +128,11 @@ async function saveOne(
       const named = `${uri}.${served}`;
       await FileSystem.moveAsync({ from: uri, to: named });
       uri = named;
+    }
+    // iOS Photos and Android's MediaStore date the asset from its EXIF.
+    if (photo.sentAt && uri.endsWith(".jpg")) {
+      const sent = new Date(photo.sentAt);
+      if (!Number.isNaN(sent.getTime())) await ensureCaptureDate(uri, sent);
     }
     await library.saveToLibraryAsync(uri);
     return true;

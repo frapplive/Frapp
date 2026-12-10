@@ -1,0 +1,577 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as WebBrowser from "expo-web-browser";
+import type { ChatMessage } from "@repo/chat-core/types";
+import type { MessageAttachment } from "@repo/hooks";
+
+const state = vi.hoisted(() => ({
+  calls: [] as { channelId: string; messageId: string; enabled: boolean }[],
+  result: { isPending: true, data: undefined } as {
+    isPending: boolean;
+    data: readonly MessageAttachment[] | undefined;
+  },
+  autoplay: true,
+  toasts: [] as string[],
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub } = await import("@/test/react-native-stub");
+  return reactNativeStub;
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
+vi.mock("@/frapp/ui/toast", () => ({
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
+vi.mock("@repo/hooks", async () => {
+  const tasks = await vi.importActual<
+    typeof import("@repo/hooks/task-mentions")
+  >("@repo/hooks/task-mentions");
+  const records = await vi.importActual<
+    typeof import("@repo/hooks/record-mentions")
+  >("@repo/hooks/record-mentions");
+  return {
+    recordMentionShown: records.recordMentionShown,
+    useRecordMention: () => ({ data: undefined }),
+    taskMentionShown: tasks.taskMentionShown,
+    useChapterAccent: () => null,
+    useNowDate: () => new Date("2026-12-05T12:00:00Z"),
+    useTaskMention: () => ({ data: undefined }),
+    useAutoplayGifs: () => state.autoplay,
+    useMessageAttachments: (
+      channelId: string,
+      messageId: string,
+      enabled: boolean,
+    ) => {
+      state.calls.push({ channelId, messageId, enabled });
+      return enabled ? state.result : { isPending: true, data: undefined };
+    },
+  };
+});
+
+import type { BlockState } from "@repo/chat-core/blocks";
+import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
+import { MESSAGE_WORDS } from "@repo/validation";
+import {
+  clearLocalPhotosForTest,
+  rememberLocalPhotos,
+} from "@/lib/chat/local-photos";
+import { size } from "@/frapp/theme";
+import { screenText } from "@/test/screen-text";
+import { MessageRow, type RowKit } from "./message-row";
+import { OverBackgroundContext } from "./over-background";
+
+const THUMBHASH = "1QcSHQRnh493V4dIh4eXh1h4kJUI";
+const READY_NO_BLOCKS: BlockState = {
+  status: "ready",
+  ids: new Set(),
+  unblocked: new Set(),
+  cleared: new Set(),
+};
+
+function message(extra: Partial<ChatMessage> = {}): ChatMessage {
+  return {
+    id: "m1",
+    client_message_id: "c1",
+    channel_id: "ch1",
+    sender_id: "u1",
+    content: "",
+    created_at: "2026-12-04T18:00:00Z",
+    updated_at: "2026-12-04T18:00:00Z",
+    edited_at: null,
+    is_deleted: false,
+    reactions: {},
+    mentions: [],
+    attachment_count: 0,
+    _status: "confirmed",
+    ...extra,
+  } as unknown as ChatMessage;
+}
+
+function file(
+  id: string,
+  filename: string,
+  extra: Partial<MessageAttachment> = {},
+): MessageAttachment {
+  return {
+    id,
+    message_id: "m1",
+    filename,
+    content_type: "image/jpeg",
+    byte_size: 2048,
+    width: 1600,
+    height: 1200,
+    thumbhash: THUMBHASH,
+    download_url: `https://files.example/${id}`,
+    preview_url: `https://files.example/${id}-preview`,
+    ...extra,
+  } as MessageAttachment;
+}
+
+function kit(over: Partial<RowKit> = {}): RowKit {
+  return {
+    viewerId: "u2",
+    density: "cozy",
+    authorOf: () => ({
+      name: "Jordan Ellis",
+      src: null,
+      tint: null,
+      roleColor: null,
+      flair: false,
+    }),
+    flair: { on: false, candles: null },
+    canReact: true,
+    blockState: READY_NO_BLOCKS,
+    toggleReaction: vi.fn(),
+    retry: vi.fn(),
+    discard: vi.fn(),
+    nameOf: (id) => `Person ${id}`,
+    act: vi.fn(),
+    memberCount: 12,
+    openActions: vi.fn(),
+    ...over,
+  };
+}
+
+let tree: ReactTestRenderer | undefined;
+
+function draw(row: ChatMessage, over: Partial<RowKit> = {}, tombstone = false) {
+  act(() => {
+    tree = create(
+      <OverBackgroundContext.Provider value={false}>
+        <MentionChipTargetsContext.Provider
+          value={{ members: [], roleNames: [] }}
+        >
+          <MessageRow
+            message={row}
+            startsRun
+            endsRun
+            tombstone={tombstone}
+            kit={kit(over)}
+          />
+        </MentionChipTargetsContext.Provider>
+      </OverBackgroundContext.Provider>,
+    );
+  });
+  return tree!;
+}
+
+const byTestId = (drawn: ReactTestRenderer, id: string) =>
+  drawn.root.findAll(
+    (node) => node.props.testID === id && typeof node.type === "string",
+  );
+
+/** The row: the one element a screen reader lands on. */
+const rowOf = (drawn: ReactTestRenderer) =>
+  drawn.root.findAll(
+    (node) =>
+      typeof node.type === "string" &&
+      node.props.accessible === true &&
+      node.props.onLongPress !== undefined &&
+      node.props.testID === undefined,
+  )[0]!;
+
+const flat = (style: unknown) =>
+  Object.assign({}, ...[style].flat(Infinity).filter(Boolean)) as Record<
+    string,
+    unknown
+  >;
+
+beforeEach(() => {
+  state.calls = [];
+  state.result = { isPending: true, data: undefined };
+  state.autoplay = true;
+  state.toasts = [];
+  clearLocalPhotosForTest();
+  vi.mocked(WebBrowser.openBrowserAsync).mockClear();
+});
+
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("a message's photos and files on the phone (#7570)", () => {
+  it("reads nothing for a message with no files", () => {
+    const drawn = draw(message({ content: "hello" }));
+    expect(state.calls).toEqual([]);
+    expect(byTestId(drawn, "message-photos")).toHaveLength(0);
+  });
+
+  it("reads nothing while the message is still sending, and holds its room", () => {
+    const drawn = draw(
+      message({ attachment_count: 2, _status: "pending" } as never),
+    );
+    expect(state.calls.every((call) => !call.enabled)).toBe(true);
+    expect(byTestId(drawn, "message-files-waiting")).toHaveLength(1);
+    expect(byTestId(drawn, "message-photo")).toHaveLength(2);
+  });
+
+  it("draws the sender's own photos from the phone while the message sends", () => {
+    rememberLocalPhotos("c1", [
+      { uri: "file:///a.jpg", width: 400, height: 300, match: null },
+    ]);
+    const drawn = draw(
+      message({ attachment_count: 1, _status: "pending" } as never),
+    );
+    const image = drawn.root.findByType("ExpoImage" as never);
+    expect(image.props.source).toEqual({
+      uri: "file:///a.jpg",
+      cacheKey: undefined,
+    });
+  });
+
+  it("holds each photo's own box, with its blur, until the read lands", () => {
+    const drawn = draw(
+      message({
+        attachment_count: 2,
+        attachment_photos: [{ width: 1600, height: 800, thumbhash: THUMBHASH }],
+      }),
+    );
+    expect(state.calls.at(-1)).toEqual({
+      channelId: "ch1",
+      messageId: "m1",
+      enabled: true,
+    });
+    const [photo] = byTestId(drawn, "message-photo");
+    expect(flat(photo!.props.style)).toMatchObject({
+      width: size.photoAlone,
+      aspectRatio: 2,
+    });
+    const blur = drawn.root.findByType("ExpoImage" as never);
+    expect(blur.props.placeholder).toEqual({ thumbhash: THUMBHASH });
+    expect(blur.props.source).toBeUndefined();
+    // The one file that isn't a photo is a file row's frame.
+    expect(byTestId(drawn, "message-file-waiting")).toHaveLength(1);
+  });
+
+  it("draws up to three squares for an older message with no geometry", () => {
+    const drawn = draw(message({ attachment_count: 5 }));
+    const photos = byTestId(drawn, "message-photo");
+    expect(photos).toHaveLength(3);
+    expect(flat(photos[0]!.props.style)).toMatchObject({
+      width: size.photo,
+      height: size.photo,
+    });
+  });
+
+  it("draws a photo-only message's photos with no empty bubble, and opens them full screen", () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
+    const drawn = draw(message({ attachment_count: 2 }), {
+      density: "bubbles",
+    });
+    expect(byTestId(drawn, "bubble-theirs")).toHaveLength(0);
+    const photos = byTestId(drawn, "message-photo");
+    expect(photos).toHaveLength(2);
+    expect(flat(photos[0]!.props.style)).toMatchObject({
+      width: size.photo,
+      height: size.photo,
+    });
+    const image = photos[0]!.findByType("ExpoImage" as never);
+    expect(image.props.source).toEqual({
+      uri: "https://files.example/a-preview",
+      cacheKey: "chat-photo:a:preview",
+    });
+    expect(photos[1]!.props.accessibilityLabel).toBe(
+      MESSAGE_WORDS.openPhoto("IMG_2.jpg"),
+    );
+
+    act(() => photos[1]!.props.onPress());
+    const viewer = byTestId(drawn, "photo-viewer");
+    expect(viewer).toHaveLength(1);
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.photoPlace(2, 2));
+  });
+
+  it("pages the viewer with a screen reader's actions, and closes it", () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
+    const drawn = draw(message({ attachment_count: 2 }));
+    const row = rowOf(drawn);
+    expect(row.props.accessibilityLabel).toContain("2 photos");
+    act(() =>
+      row.props.onAccessibilityAction({
+        nativeEvent: { actionName: "open-file:0" },
+      }),
+    );
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.photoPlace(1, 2));
+    const pager = drawn.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityActions?.[0]?.name === "previous",
+    )[0]!;
+    act(() =>
+      pager.props.onAccessibilityAction({
+        nativeEvent: { actionName: "next" },
+      }),
+    );
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.photoPlace(2, 2));
+    const close = drawn.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === "Close",
+    )[0]!;
+    act(() => close.props.onPress());
+    expect(byTestId(drawn, "photo-viewer")).toHaveLength(0);
+  });
+
+  it("draws a file as a row with its name and size, which opens its link", () => {
+    state.result = {
+      isPending: false,
+      data: [
+        file("d", "minutes.pdf", {
+          content_type: "application/pdf",
+          width: null,
+          height: null,
+          preview_url: null,
+        }),
+      ],
+    };
+    const drawn = draw(message({ content: "Notes", attachment_count: 1 }));
+    expect(screenText(drawn)).toContain("minutes.pdf");
+    expect(screenText(drawn)).toContain("2 KB");
+    expect(rowOf(drawn).props.accessibilityLabel).toContain("minutes.pdf");
+    const [row] = byTestId(drawn, "message-file");
+    act(() => row!.props.onPress());
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+      "https://files.example/d",
+    );
+  });
+
+  it("passes the row's press and hold on from a photo, so its sheet still opens", () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const openActions = vi.fn();
+    const drawn = draw(message({ attachment_count: 1 }), { openActions });
+    act(() => byTestId(drawn, "message-photo")[0]!.props.onLongPress());
+    expect(openActions).toHaveBeenCalledTimes(1);
+  });
+
+  it("fits a lone photo inside the lone photo's box at its own shape", () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg", { width: 600, height: 1200 })],
+    };
+    const drawn = draw(message({ attachment_count: 1 }));
+    expect(
+      flat(byTestId(drawn, "message-photo")[0]!.props.style),
+    ).toMatchObject({ width: size.photoAlone / 2, aspectRatio: 0.5 });
+    expect(rowOf(drawn).props.accessibilityLabel).toContain("Photo");
+  });
+
+  it("says so when the first read fails", () => {
+    state.result = { isPending: false, data: undefined };
+    const drawn = draw(message({ attachment_count: 3 }));
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.filesFailed(3));
+  });
+
+  it("draws no files on a deleted message", () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(message({ attachment_count: 1, is_deleted: true }));
+    expect(state.calls).toEqual([]);
+    expect(byTestId(drawn, "message-photo")).toHaveLength(0);
+  });
+
+  it("puts the viewer's own photos on the right in Bubbles", () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(message({ attachment_count: 1, sender_id: "u2" }), {
+      density: "bubbles",
+    });
+    expect(
+      flat(byTestId(drawn, "message-photos")[0]!.props.style),
+    ).toMatchObject({ justifyContent: "flex-end" });
+  });
+});
+
+describe("what review asked of the phone's files (#7570)", () => {
+  it("draws no files or GIF on a blocked member's one-liner", () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(
+      message({
+        attachment_count: 1,
+        gif: {
+          provider: "klipy",
+          id: "g1",
+          title: "",
+          url: "https://media.example/g1.webp",
+          width: 10,
+          height: 10,
+        },
+      }),
+      {},
+      true,
+    );
+    expect(state.calls).toEqual([]);
+    expect(byTestId(drawn, "message-photo")).toHaveLength(0);
+    expect(byTestId(drawn, "message-gif")).toHaveLength(0);
+  });
+
+  it("draws no blur from a hash the decoder can't read", () => {
+    const drawn = draw(
+      message({
+        attachment_count: 1,
+        attachment_photos: [{ width: 10, height: 10, thumbhash: "AAAA" }],
+      }),
+    );
+    expect(drawn.root.findAllByType("ExpoImage" as never)).toHaveLength(0);
+  });
+
+  it("holds no empty row of photos above a file still on its way", () => {
+    const drawn = draw(message({ attachment_count: 1, attachment_photos: [] }));
+    expect(byTestId(drawn, "message-photos")).toHaveLength(0);
+    expect(byTestId(drawn, "message-file-waiting")).toHaveLength(1);
+  });
+
+  it("leaves a photo still on its way to the row's press and hold", () => {
+    const drawn = draw(message({ attachment_count: 1 }));
+    const [photo] = byTestId(drawn, "message-photo");
+    expect(photo!.props.onLongPress).toBeUndefined();
+    expect(photo!.props.onPress).toBeUndefined();
+  });
+
+  it("keeps drawing the sender's own photo from the phone once it is sent, and falls back to the server's when that file is gone", () => {
+    rememberLocalPhotos("c1", [
+      {
+        uri: "file:///a.jpg",
+        width: 400,
+        height: 300,
+        match: "IMG_1.jpg|2048",
+      },
+    ]);
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(message({ attachment_count: 1 }));
+    const image = () =>
+      byTestId(drawn, "message-photo")[0]!.findByType("ExpoImage" as never);
+    expect(image().props.source).toEqual({ uri: "file:///a.jpg" });
+    act(() => image().props.onError());
+    expect(image().props.source).toEqual({
+      uri: "https://files.example/a",
+      cacheKey: "chat-photo:a:original",
+    });
+  });
+
+  it("falls back to the original when a preview copy won't load", () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(message({ attachment_count: 1 }));
+    const image = () =>
+      byTestId(drawn, "message-photo")[0]!.findByType("ExpoImage" as never);
+    act(() => image().props.onError());
+    expect(image().props.source.uri).toBe("https://files.example/a");
+  });
+
+  it("follows a swipe in the viewer, and says when a photo won't load", () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
+    const drawn = draw(message({ attachment_count: 2 }));
+    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    const pager = drawn.root.findByType("ScrollView" as never);
+    const page = flat(
+      pager.findAll(
+        (node) => (node.type as unknown) === "View" && node.props.style,
+      )[0]!.props.style,
+    ).width as number;
+    act(() =>
+      pager.props.onMomentumScrollEnd({
+        nativeEvent: { contentOffset: { x: page, y: 0 } },
+      }),
+    );
+    expect(screenText(drawn)).toContain(MESSAGE_WORDS.photoPlace(2, 2));
+    const original = pager.findAll(
+      (node) =>
+        (node.type as unknown) === "ExpoImage" &&
+        node.props.source?.uri === "https://files.example/b",
+    )[0]!;
+    act(() => original.props.onError());
+    expect(screenText(drawn)).toContain("Couldn't load this photo.");
+  });
+
+  it("says so when a file won't open, and opens one at a time", async () => {
+    vi.mocked(WebBrowser.openBrowserAsync)
+      .mockImplementationOnce(() => Promise.reject(new Error("no browser")))
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    state.result = {
+      isPending: false,
+      data: [file("d", "minutes.pdf", { content_type: "application/pdf" })],
+    };
+    const drawn = draw(message({ attachment_count: 1 }));
+    const row = () => byTestId(drawn, "message-file")[0]!;
+    await act(async () => row().props.onPress());
+    expect(state.toasts).toEqual([MESSAGE_WORDS.fileOpenFailed]);
+    await act(async () => row().props.onPress());
+    await act(async () => row().props.onPress());
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a GIF message on the phone (#7570)", () => {
+  const gif = {
+    provider: "klipy",
+    id: "g1",
+    title: "Happy dance",
+    url: "https://media.example/g1.webp",
+    width: 480,
+    height: 240,
+  };
+
+  it("draws the GIF at its shape, playing, and reads it in the row's label", () => {
+    const drawn = draw(message({ gif }));
+    const [tile] = byTestId(drawn, "message-gif");
+    expect(flat(tile!.props.style)).toMatchObject({
+      width: size.photoAlone,
+      aspectRatio: 2,
+    });
+    expect(tile!.findByType("ExpoImage" as never).props.autoplay).toBe(true);
+    expect(rowOf(drawn).props.accessibilityLabel).toContain(
+      MESSAGE_WORDS.gif("Happy dance"),
+    );
+    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+  });
+
+  it("holds still under its mark with Play GIFs automatically off, and a tap plays it", () => {
+    state.autoplay = false;
+    const drawn = draw(message({ gif }));
+    const [tile] = byTestId(drawn, "message-gif");
+    expect(tile!.findByType("ExpoImage" as never).props.autoplay).toBe(false);
+    expect(byTestId(drawn, "message-gif-still")).toHaveLength(1);
+    act(() => tile!.props.onPress());
+    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+  });
+
+  it("offers a still GIF's play and pause to a screen reader on the row", () => {
+    state.autoplay = false;
+    const drawn = draw(message({ gif }));
+    const actions = () =>
+      (rowOf(drawn).props.accessibilityActions ?? []) as {
+        name: string;
+        label: string;
+      }[];
+    expect(actions()).toContainEqual({
+      name: "toggle-gif",
+      label: MESSAGE_WORDS.playGifAction,
+    });
+    act(() =>
+      rowOf(drawn).props.onAccessibilityAction({
+        nativeEvent: { actionName: "toggle-gif" },
+      }),
+    );
+    expect(byTestId(drawn, "message-gif-still")).toHaveLength(0);
+    expect(actions()).toContainEqual({
+      name: "toggle-gif",
+      label: MESSAGE_WORDS.pauseGifAction,
+    });
+  });
+
+  it("offers none while GIFs play on their own", () => {
+    const drawn = draw(message({ gif }));
+    expect(
+      (rowOf(drawn).props.accessibilityActions ?? []).map(
+        (action: { name: string }) => action.name,
+      ),
+    ).not.toContain("toggle-gif");
+  });
+});

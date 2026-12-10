@@ -15,6 +15,19 @@ const state = vi.hoisted(() => ({
   /** Who the composer's `@` offers (`useMentionPickerSources`). */
   pickerMembers: [] as { user_id: string; display_name: string }[],
   gifsAvailable: true,
+  replyPhotos: [
+    {
+      id: "a1",
+      message_id: "r-photo",
+      filename: "IMG_7.jpg",
+      content_type: "image/jpeg",
+      byte_size: 1024,
+      width: 800,
+      height: 600,
+      download_url: "https://files.test/a1",
+      preview_url: null,
+    },
+  ],
 }));
 
 vi.mock("react-native", async () => {
@@ -101,6 +114,13 @@ vi.mock("@repo/hooks", async () => {
     useRecordMentionOptions: () => ({ options: [], isLoading: false }),
     useRecordMentionLabelFor: () => (target: { id: string }) => target.id,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
+    useAutoplayGifs: () => true,
+    // A reply's photos read like a channel row's (#7570). The same array
+    // each render, as the query's cache hands back.
+    useMessageAttachments: (_channel: string, messageId: string) =>
+      messageId === "r-photo"
+        ? { isPending: false, data: state.replyPhotos }
+        : { isPending: true, data: undefined },
   };
 });
 vi.mock("@repo/hooks/open-chat-transport", () => ({
@@ -287,6 +307,27 @@ describe("a thread on the phone", () => {
     expect(
       tree!.root.findAll((node) => node.props.testID === "thread-summary"),
     ).toHaveLength(0);
+  });
+
+  it("draws a reply's photo, as a channel row does (#7570)", async () => {
+    state.thread = {
+      ...state.thread,
+      messages: [
+        message("u2", "", {
+          id: "r-photo",
+          attachment_count: 1,
+        } as Partial<ChatMessage>),
+      ],
+    };
+    await draw();
+    const photos = tree!.root.findAll(
+      (node) =>
+        node.props.testID === "message-photo" && typeof node.type === "string",
+    );
+    expect(photos).toHaveLength(1);
+    expect(photos[0]!.props.accessibilityLabel).toBe(
+      MESSAGE_WORDS.openPhoto("IMG_7.jpg"),
+    );
   });
 
   it("prefers the channel's copy of the first message, which its realtime keeps current", async () => {

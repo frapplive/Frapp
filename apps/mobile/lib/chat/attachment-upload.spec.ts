@@ -22,6 +22,7 @@ import {
 } from "./attachment-upload";
 import { describeChatPhoto } from "./photo-preview";
 import { uploadsInFlight } from "@/lib/uploads-in-flight";
+import { jpegExif } from "@repo/validation";
 
 // The size, placeholder and preview copy are `photo-preview.spec.ts`'s; here
 // only how the upload carries them. Nothing described unless a test says so.
@@ -918,7 +919,7 @@ describe("pickChatPhotos", () => {
 });
 
 describe("takeChatPhoto (#6464)", () => {
-  it("opens the camera for one photo, without the crop or EXIF read-back", async () => {
+  it("opens the camera for one photo, without the crop, reading EXIF for its date", async () => {
     grantedCamera();
     shot({ uri: "file:///cam.jpg", width: 4032, height: 3024 });
 
@@ -928,7 +929,7 @@ describe("takeChatPhoto (#6464)", () => {
     expect(picker.launchCameraAsync).toHaveBeenCalledWith({
       mediaTypes: ["images"],
       allowsEditing: false,
-      exif: false,
+      exif: true,
     });
     expect(result).toMatchObject({
       status: "picked",
@@ -1008,6 +1009,48 @@ describe("takeChatPhoto (#6464)", () => {
     expect(result.status).toBe("attached");
     // The re-encode's bytes are what went up.
     expect(fs.uploadAsync.mock.calls[0]![1]).toBe("file:///out.jpg");
+  });
+});
+
+describe("the capture time (#7567)", () => {
+  it("keeps only the date from the picker's EXIF and writes it into the re-encode", async () => {
+    grantedCamera();
+    shot({
+      uri: "file:///cam.jpg",
+      fileName: "cam.jpg",
+      mimeType: "image/jpeg",
+      width: 1200,
+      height: 900,
+      exif: {
+        "{Exif}": { DateTimeOriginal: "2025:06:01 14:30:05" },
+        "{GPS}": { Latitude: 40.44 },
+      },
+    });
+    const taken = await takeChatPhoto();
+    if (taken.status !== "picked") throw new Error(taken.status);
+    const asset = taken.photos[0]!.asset;
+    // The location is gone from what the tray holds.
+    expect(asset.exif).toBeNull();
+    expect(asset.takenAt).toEqual({ dateTime: "2025:06:01 14:30:05" });
+
+    // A bare JPEG the re-encode "wrote": start, one table, scan, end.
+    const bare = Uint8Array.from([
+      0xff, 0xd8, 0xff, 0xdb, 0x00, 0x03, 0x00, 0xff, 0xda, 0x00, 0x02, 0x12,
+      0xff, 0xd9,
+    ]);
+    fs.readAsStringAsync.mockResolvedValueOnce(
+      btoa(String.fromCharCode(...bare)),
+    );
+    const result = await uploadChatPhoto(
+      "ch1",
+      taken.photos[0]!,
+      vi.fn().mockResolvedValue(TICKET),
+    );
+    expect(result.status).toBe("attached");
+    const [uri, written] = fs.writeAsStringAsync.mock.calls.at(-1)!;
+    expect(uri).toBe("file:///out.jpg");
+    const bytes = Uint8Array.from(atob(written), (c) => c.charCodeAt(0));
+    expect(jpegExif(bytes)?.taken).toEqual({ dateTime: "2025:06:01 14:30:05" });
   });
 });
 

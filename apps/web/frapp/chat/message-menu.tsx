@@ -4,6 +4,7 @@ import {
   CalendarClock,
   Clock,
   Copy,
+  Download,
   Flag,
   Forward,
   Link,
@@ -16,17 +17,25 @@ import {
   Reply,
   Trash2,
 } from "lucide-react";
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { MessageActions } from "@repo/chat-core/message-actions";
 import {
   MESSAGE_MENU_ROW_LABELS,
   messageMenuRows,
+  savePhotosLabel,
   type MessageMenuRowId,
 } from "@repo/chat-core/message-menu";
 import {
   MESSAGE_REMINDER_PRESETS,
   messageReminderPresetTime,
 } from "@repo/hooks/use-message-reminders";
-import { MESSAGE_MENU_WORDS } from "@repo/validation";
+import {
+  captureDateToDate,
+  jpegExif,
+  MESSAGE_MENU_WORDS,
+} from "@repo/validation";
+import { timing } from "@repo/theme/tokens";
+import { desktopBridge, type DesktopBridge } from "@/lib/desktop/bridge";
 import { moreEntry, type MenuEntry } from "../ui/menu";
 
 /** What the menu on one message may offer, and what each row does. */
@@ -36,6 +45,16 @@ export type MessageMenuInput = {
   actions: MessageActions;
   /** The words Copy text copies, or `null` where there are none. */
   copyText: string | null;
+  /**
+   * The photos Download saves (#7567): the message's, where it is still there
+   * and its row has read them. Empty or absent: no Download row.
+   */
+  photos?: readonly ViewerImage[];
+  /**
+   * When the message was sent (ISO): the date the desktop app gives a
+   * downloaded photo that records none of its own (#7567).
+   */
+  sentAt?: string;
   saved: boolean;
   /** Pin or unpin: `channels:manage` (`canChangeMessagePin`). */
   canPin: boolean;
@@ -94,12 +113,17 @@ export type MessageMenuInput = {
  * Forward leads More's sharing rows, before Copy link, on the viewer's own
  * messages too (`spec/behavior/chat/README.md` § Forward). It asks only
  * where (`forward-picker.tsx`, #6524).
+ *
+ * A message with photos offers Download right after Copy text (#7567), so
+ * a member needn't open the photo viewer to keep one.
  */
 export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   const { on } = input;
+  const photos = input.photos ?? [];
   const rows = messageMenuRows({
     ...input,
     canCopyText: !!input.copyText,
+    canSavePhotos: photos.length > 0,
     // Web keeps Forward leading More's sharing rows (the phone's sheet has
     // it in the main group, #7028).
     forwardIn: "rare",
@@ -115,6 +139,12 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
         return { label, icon: <MessageSquare />, onSelect: on.thread };
       case "copyText":
         return { label, icon: <Copy />, onSelect: on.copyText };
+      case "savePhotos":
+        return {
+          label: savePhotosLabel({ app: "web" }, photos.length),
+          icon: <Download />,
+          onSelect: () => downloadPhotos(photos, input.sentAt ?? null),
+        };
       case "save":
         return { label, icon: <Bookmark />, onSelect: on.toggleSaved };
       case "unsave":
@@ -164,4 +194,85 @@ export function messageMenu(input: MessageMenuInput): MenuEntry[] {
   rare.push(...rows.last.map(entry));
   if (rare.length > 0) main.push("separator", moreEntry(rare));
   return main;
+}
+
+/**
+ * Downloads a message's photos (#7567), each through the link the photo
+ * viewer's Download uses: its signed URL, which the server sends as an
+ * attachment (`spec/behavior/chat/README.md` § File and image uploads), so
+ * nothing here opens a photo as a page. One link per photo, a moment apart:
+ * a browser takes a burst of downloads from one click as a pop-up storm and
+ * keeps only the first. Some still ask once to allow several, as they do
+ * for Slack and Teams.
+ *
+ * A browser dates a download the day it was saved, and nothing a page does
+ * changes that. In the desktop app each photo's date is handed to the shell
+ * first (`datePhotoDownload`), which gives the saved file that modified time:
+ * the photo's own capture time where its EXIF records one, else `sentAt`.
+ */
+export function downloadPhotos(
+  photos: readonly Pick<ViewerImage, "url" | "filename">[],
+  sentAt: string | null,
+  deps: {
+    doc?: Document;
+    bridge?: DesktopBridge | null;
+    fetchPhoto?: typeof fetch;
+  } = {},
+): void {
+  const doc = deps.doc ?? document;
+  const bridge = deps.bridge === undefined ? desktopBridge() : deps.bridge;
+  const fetchPhoto = deps.fetchPhoto ?? fetch;
+  const dates = bridge?.datePhotoDownload ? bridge : null;
+  photos.forEach((photo, index) => {
+    const click = () => {
+      const link = doc.createElement("a");
+      link.href = photo.url;
+      link.download = photo.filename;
+      link.rel = "noreferrer";
+      link.style.display = "none";
+      doc.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+    const save = dates
+      ? () =>
+          void photoDate(photo.url, sentAt, fetchPhoto)
+            .then((date) => {
+              if (date) dates.datePhotoDownload?.(photo.url, date.toISOString());
+            })
+            .finally(click)
+      : click;
+    if (index === 0) save();
+    else setTimeout(save, index * timing.downloadGap);
+  });
+}
+
+/** Where a JPEG's EXIF sits: the first segments, well inside this. */
+const EXIF_READ_BYTES = 128 * 1024;
+
+/**
+ * When a photo was taken, from the EXIF at the head of its file (a range
+ * read of the same signed URL), else when its message was sent; `null`
+ * when neither is known.
+ */
+async function photoDate(
+  url: string,
+  sentAt: string | null,
+  fetchPhoto: typeof fetch,
+): Promise<Date | null> {
+  try {
+    const response = await fetchPhoto(url, {
+      headers: { Range: `bytes=0-${EXIF_READ_BYTES - 1}` },
+    });
+    if (response.ok) {
+      const head = new Uint8Array(await response.arrayBuffer());
+      const taken = jpegExif(head.subarray(0, EXIF_READ_BYTES))?.taken;
+      const date = taken ? captureDateToDate(taken) : null;
+      if (date) return date;
+    }
+  } catch {
+    // Unread: the sent time stands in.
+  }
+  const sent = sentAt ? new Date(sentAt) : null;
+  return sent && !Number.isNaN(sent.getTime()) ? sent : null;
 }

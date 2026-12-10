@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { BellOff, BellRing } from "lucide-react";
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   canChangeMessagePin,
@@ -255,7 +256,7 @@ export function ThreadPane({
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
 
   const menuOf = useCallback(
-    (message: ChatMessage): MenuEntry[] => {
+    (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
       const first = message.id === rootId;
       // The first message edits as a channel post; a reply as a reply.
       const actions = messageActionsFor(message, viewerId, {
@@ -271,6 +272,9 @@ export function ThreadPane({
         own: !!viewerId && message.sender_id === viewerId,
         actions,
         copyText,
+        // Download (#7567): the photos of a message that is still there.
+        photos: message.is_deleted ? [] : photos,
+        sentAt: message.created_at,
         saved: saved.has(message.id),
         canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,

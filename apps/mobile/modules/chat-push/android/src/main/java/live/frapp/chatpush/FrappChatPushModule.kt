@@ -7,7 +7,8 @@ import expo.modules.notifications.service.NotificationsService
 
 /**
  * Tells the app's JavaScript whether this install draws chat pushes itself,
- * and clears the conversation shortcuts those pushes published at sign-out.
+ * which messages each stacked chat entry in the tray quotes, and clears the
+ * conversation shortcuts those pushes published at sign-out.
  *
  * `drawsChatPushes`: whether this install draws chat pushes itself,
  * which it reports with its push token (`draws_chat_pushes`). The API sends a
@@ -35,9 +36,25 @@ class FrappChatPushModule : Module() {
       }
     }
 
-    // At sign-out: the conversation shortcuts chat pushes published.
+    // Each stacked chat entry's identifier with every message it quotes
+    // (#7079), for the sweep that takes deleted messages' pushes out of the
+    // tray. Read by `apps/mobile/lib/notifications/chat-push-style.ts`.
+    Function("chatPushStacks") {
+      appContext.reactContext?.let { ChatPushPresentationDelegate(it).stackedMessageIds() } ?: emptyMap()
+    }
+
+    // At sign-out: the conversation shortcuts chat pushes published, and the
+    // stacked chat entries (#7079), which the next member's pushes would
+    // otherwise be added to.
     Function("clearChatShortcuts") {
-      appContext.reactContext?.let { ChatNotifications.clearShortcuts(it) }
+      appContext.reactContext?.let { context ->
+        ChatNotifications.clearShortcuts(context)
+        try {
+          ChatPushPresentationDelegate(context).dismissStacks()
+        } catch (e: Exception) {
+          android.util.Log.w("FrappChatPush", "Clearing stacked chat pushes failed", e)
+        }
+      }
       Unit
     }
   }
