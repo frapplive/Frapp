@@ -31,6 +31,7 @@ import { STANDING_COLUMNS, STANDING_JOIN, standingOf, type PlanStanding, type St
 import { lineUpBuild, lineUpGivenBack } from "./queue-rows.js";
 import { deriveKey, seal, unseal } from "./seal.js";
 import { markHanded, RESUME_HELD } from "./card-answers.js";
+import { NEW_DECISION_RULE } from "./go-rule.js";
 import { sessionIdIn } from "./session-key.js";
 import { SESSION_OF, WORK_NOT_OVER } from "./session-ties.js";
 import { STARTS_AN_HOUR } from "./settings.js";
@@ -398,6 +399,7 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "1. Call get_issue for the issue, and read it and its comments.",
     "2. Read AGENTS.md and the code the issue touches. Change no file and push nothing.",
     '3. Write a plan: what you will change and where, how you will prove it works, what you are unsure of, and what you will not touch. Post it with post_plan, call check_in with state "waiting_for_review", and stop.',
+    `4. With post_plan: set "files_steps" true when the plan's work is the issue's sub-issues (it files them, or works through them), so a yes to it is a go for their plans. When the issue's parent, or an issue above it, has a go, post_plan asks for "new_decision". ${NEW_DECISION_RULE}`,
   ].join("\n"),
   build: [
     "This is a build start for the issue in this answer.",

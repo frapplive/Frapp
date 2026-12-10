@@ -21,7 +21,8 @@ import { audit } from "../audit.js";
 import type { Db } from "../db.js";
 import type { Session } from "../sessions.js";
 import { type MoveTo, type NotReleased, type Queue, type QueueRow, type Released, type RunningStart, type StartedNow } from "../queue.js";
-import { buildOption, mayAnswer, type Card, type Cards } from "../cards.js";
+import { buildOption, isWorkPlan, mayAnswer, recommendedBuild, type Card, type Cards } from "../cards.js";
+import { goStarts, holdGo, HOLD_REFUSED } from "../goes.js";
 import { NotAllowed, NotValid } from "../github-act.js";
 import { atATime } from "../settings.js";
 import { canBeStarted, queueTileOf, startNowConfirm } from "../facts.js";
@@ -39,6 +40,7 @@ import {
   LIMIT_PATH,
   setupHref,
   setupStepOf,
+  START_ALL_PATH,
   WORK_PATH,
   WORK_READ,
   workIssueHref,
@@ -138,6 +140,24 @@ export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, read
   return option === null ? null : { card, option };
 }
 
+/** The most cards one Start all answers (#7017). */
+const START_ALL_MOST = 50;
+
+/** What came of one card in a Start all; `why` is a sentence naming its issue, with no full stop. */
+export type StartAllEnd = { issue: number | null; state: "started" | "waiting" } | { issue: number | null; state: "not_started"; why: string };
+
+/** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is parked by its owner." */
+export function startAllWords(ended: readonly StartAllEnd[]): string {
+  const started = ended.filter((one) => one.state === "started").length;
+  const waiting = ended.filter((one) => one.state === "waiting").length;
+  const not = ended.flatMap((one) => (one.state === "not_started" ? [one] : []));
+  const parts = [...(started ? [`Started ${started}`] : []), ...(waiting ? [`${waiting} ${waiting === 1 ? "waits" : "wait"} in line`] : [])];
+  const head = parts.length ? parts.join(", ") : "Nothing started";
+  if (!not.length) return `${head}.`;
+  // Each reason is a sentence that names its issue (a refusal's own words, starts.ts `notStartable`).
+  return `${head}, ${not.length} not started: ${not.map((one) => one.why).join("; ")}.`;
+}
+
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
 
 export function createStartRoutes(host: StartHost) {
@@ -195,7 +215,7 @@ export function createStartRoutes(host: StartHost) {
     const at = now();
     const owner = host.isOwner(session.githubId);
     const reader = { githubId: session.githubId, owner };
-    const [running, line, cap, accounts, stall, open, merged, cards] = await Promise.all([
+    const [running, line, cap, accounts, stall, open, merged, cards, goes] = await Promise.all([
       queue.runningStarts(),
       queue.line(),
       atATime(db),
@@ -204,6 +224,7 @@ export function createStartRoutes(host: StartHost) {
       host.openPulls(at),
       mergedToday(at),
       host.cards.open(500, reader),
+      goStarts(db),
     ]);
     const waitedOn = line.flatMap((row) => [...(row.after !== null ? [row.after] : []), ...row.blockedBy]);
     return workData({
@@ -219,6 +240,7 @@ export function createStartRoutes(host: StartHost) {
       merged,
       titles: await titlesOf(waitedOn),
       readAt: open.readAt,
+      goes,
     });
   }
 
@@ -509,6 +531,53 @@ export function createStartRoutes(host: StartHost) {
         else if (answered.started) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "started", ...(answered.started.already ? { already: true as const } : {}) }) });
         else if (answered.queued) host.json(response, 200, { ok: true, notice: placedWords(number, { state: "waiting", place: answered.queued.place, ...(answered.queued.already ? { already: true as const } : {}) }) });
         else host.json(response, 200, { ok: true, notice: `The plan on #${number} was already answered.` });
+        return true;
+      }
+
+      // Start all over Needs you (#7017): each card the page counted is answered with its recommended building option, as
+      // this reader's own pick, through the same answer as a press on it; a refusal on one is said, and the rest still start.
+      if (path === START_ALL_PATH && posting) {
+        const form = await host.requireCsrf(request, session);
+        const owner = host.isOwner(session.githubId);
+        const asked = [...new Set((form.get("cards") ?? "").split(",").filter((one) => /^\d{1,12}$/.test(one)).map(Number))].slice(0, START_ALL_MOST);
+        if (!asked.length) {
+          host.json(response, 400, { problem: "No plan was named to start." });
+          return true;
+        }
+        const ended: StartAllEnd[] = [];
+        for (const id of asked) {
+          const card = await host.cards.get(id);
+          const option = card && card.state === "open" && isWorkPlan(card) && mayAnswer(card, { githubId: session.githubId, owner }) ? recommendedBuild(card) : null;
+          if (!card || option === null) {
+            ended.push({ issue: card?.issue ?? null, state: "not_started", why: `${card ? `#${card.issue}` : `Card ${id}`} no longer waits for a yes you can give here` });
+            continue;
+          }
+          try {
+            const answered = await host.cards.answer(card.id, { option }, { githubId: session.githubId, login: session.login, owner });
+            if (answered.started) ended.push({ issue: card.issue, state: "started" });
+            else if (answered.queued) ended.push({ issue: card.issue, state: "waiting" });
+            else ended.push({ issue: card.issue, state: "not_started", why: answered.card.state === "withdrawn" ? `A newer plan replaced the one on #${card.issue}` : `#${card.issue} was already answered` });
+          } catch (error) {
+            if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
+            ended.push({ issue: card.issue, state: "not_started", why: error.message.replace(/\.$/, "") });
+          }
+        }
+        const words = startAllWords(ended);
+        host.json(response, 200, ended.some((one) => one.state !== "not_started") ? { ok: true, notice: words } : { ok: true, notice: words, bad: true });
+        return true;
+      }
+
+      // Hold on a step started on an epic's go (#7017): its giver's or the owner's, while it has no pull request.
+      const holding = posting ? /^\/goes\/card\/(\d{1,12})\/hold$/.exec(path) : null;
+      if (holding) {
+        await host.requireCsrf(request, session);
+        const held = await holdGo(db, queue, Number(holding[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, now());
+        if ("refused" in held) host.json(response, held.refused === "not_allowed" ? 403 : 409, { problem: HOLD_REFUSED[held.refused] });
+        else
+          host.json(response, 200, {
+            ok: true,
+            notice: held.held === "line" ? `Held #${held.issue}: its plan waits for a yes again.` : `Held #${held.issue}: its slot is free, its plan waits for a yes again, and its agent is told to stop on its next call.`,
+          });
         return true;
       }
 

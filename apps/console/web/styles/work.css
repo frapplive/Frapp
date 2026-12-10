@@ -137,3 +137,7 @@
   .qc .mt{flex-basis:100%}
   .slots{margin-left:8px}
 }
+/* Needs you's header with Start all on its right (#7017), and a step's go line (Started on pdcarlson's go of #N). */
+.wsh{display:flex;align-items:center;gap:8px}
+.wsh .sec{flex:1;min-width:0}
+.wgo{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

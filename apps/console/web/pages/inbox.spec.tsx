@@ -45,7 +45,7 @@ const INBOX: InboxData = {
 };
 
 const EMPTY: InboxData = { words: WORDS, decisions: [], hands: [], answered: 0 };
-const WORK: WorkData = { atATime: 2, running: 0, owner: true, sections: [], synced: "" };
+const WORK: WorkData = { atATime: 2, running: 0, owner: true, startAll: null, sections: [], synced: "" };
 const ANSWERED: AnsweredData = { title: "Answered", total: 1, cards: [{ id: 9, question: "Build the plan for #7009?", answer: "Build it", detail: "octo-owner · Frapp Devs Admin asked · #7009 Issue 9", issueHref: "/issues/7009" }] };
 
 /** The Inbox at `/inbox`, with a console that answers presses with `said` and changes the next read when it should. */

@@ -11,13 +11,14 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import type { ConsoleConfig } from "../config.js";
 import type { Db } from "../db.js";
-import { clock } from "../day.js";
+import { clock, dayIn } from "../day.js";
 import { ACCOUNT_WORD, blockersRest, FIX_WORD, START_WORD } from "../facts.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { personFor } from "../home.js";
 import { quietFor, releaseWords } from "../issue-now.js";
 import { dayLabel } from "../metrics.js";
 import type { Queue } from "../queue.js";
+import { goesOn, mayStopGo, revokeGo, type Go } from "../goes.js";
 import { roadmap, type EpicCounts, type EpicSummary, type NextStep, type Roadmap } from "../roadmap.js";
 import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stalledNow, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
@@ -117,7 +118,17 @@ export function nextOf(next: NextStep): RoadmapNext {
   }
 }
 
-function epicOf(epic: EpicSummary, now: Date): RoadmapEpic {
+/** "Go by pdcarlson, Dec 10": an epic's go (#7017), in the owner's day. */
+export const goWords = (go: Pick<Go, "byLogin" | "givenAt">) => `Go by ${go.byLogin}, ${dayLabel(dayIn(go.givenAt))}`;
+
+/** Who reads the Roadmap: whether they may Revoke a go is theirs to see. */
+export interface RoadmapReader {
+  githubId: number;
+  owner: boolean;
+}
+
+function epicOf(epic: EpicSummary, now: Date, goes: ReadonlyMap<number, Go> = new Map(), reader: RoadmapReader | null = null): RoadmapEpic {
+  const go = goes.get(epic.number);
   const names = [...new Set(epic.agents)];
   return {
     number: epic.number,
@@ -132,6 +143,7 @@ function epicOf(epic: EpicSummary, now: Date): RoadmapEpic {
     stuck: epic.stuck > 0 ? { count: epic.stuck, words: `${count(epic.stuck)} ${START_WORD.stuck.toLowerCase()}` } : null,
     idle: idleWords(epic.lastMovedAt, now),
     next: nextOf(epic.next),
+    go: go ? { words: goWords(go), revoke: reader !== null && mayStopGo(go, reader) } : null,
   };
 }
 
@@ -207,6 +219,7 @@ export function roadmapData(
   stuck: { rows: readonly StuckItem[]; usage: readonly OutOfUsage[]; epic: { number: number; title: string | null } | null },
   owner: boolean,
   now: Date,
+  goes: { on: ReadonlyMap<number, Go>; reader: RoadmapReader } | null = null,
 ): RoadmapData {
   const t = map.tiles;
   const total: Record<RoadmapTab, number | null> = { active: map.activeTotal, quiet: map.quietTotal, finished: map.finishedTotal, issues: null };
@@ -223,9 +236,9 @@ export function roadmapData(
       // "See", not "Fix": the list says each row's own fix.
       stuck: { value: t.stuck, word: START_WORD.stuck, button: "See what is stuck" },
     },
-    active: map.active.map((epic) => epicOf(epic, now)),
+    active: map.active.map((epic) => epicOf(epic, now, goes?.on, goes?.reader)),
     activeTotal: map.activeTotal,
-    quiet: map.quiet.map((epic) => epicOf(epic, now)),
+    quiet: map.quiet.map((epic) => epicOf(epic, now, goes?.on, goes?.reader)),
     quietTotal: map.quietTotal,
     finished: map.finished.map((epic) => ({ number: epic.number, title: epic.title, href: hrefOf({ isPull: false, number: epic.number }), closed: epic.closedAt ? ago(epic.closedAt, now) : null })),
     finishedTotal: map.finishedTotal,
@@ -264,6 +277,7 @@ const askOf = (query: URLSearchParams): RoadmapAsk => {
 };
 
 const PARKING = /^\/roadmap\/(\d{1,9})\/park$/;
+const REVOKING = /^\/roadmap\/(\d{1,9})\/revoke-go$/;
 const RESTARTING = /^\/inbox\/stalls\/(\d{1,9})\/restart$/;
 
 export function createRoadmapRoutes(host: RoadmapHost) {
@@ -274,7 +288,8 @@ export function createRoadmapRoutes(host: RoadmapHost) {
    * the claims that wait on usage. With the list closed the tile and chips count what is stuck from the saved rows
    * (roadmap.ts), and the list's own read, the costly one, is not made.
    */
-  const readRoadmap = async ({ all, stuck, epic }: RoadmapAsk, owner: boolean): Promise<RoadmapData> => {
+  const readRoadmap = async ({ all, stuck, epic }: RoadmapAsk, reader: RoadmapReader): Promise<RoadmapData> => {
+    const { owner } = reader;
     const moment = now();
     const [map, read, under, named] = await Promise.all([
       roadmap(db, moment, { all, ...(host.saved ? { saved: host.saved } : {}) }),
@@ -282,8 +297,12 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       epic === null ? null : underEpic(db, epic),
       epic === null ? null : db.query<{ title: string }>("select title from console.github_items where number = $1 and not is_pull", [epic]),
     ]);
-    const [rows, usage] = stuck ? await Promise.all([stuckNow(db, moment, under), outOfUsageNow(db, moment, under)]) : [[], []];
-    return roadmapData(map, read, { rows, usage, epic: epic === null ? null : { number: epic, title: named?.rows[0]?.title ?? null } }, owner, moment);
+    const [rows, usage, goes] = await Promise.all([
+      stuck ? stuckNow(db, moment, under) : [],
+      stuck ? outOfUsageNow(db, moment, under) : [],
+      goesOn(db, [...map.active, ...map.quiet].map((one) => one.number)),
+    ]);
+    return roadmapData(map, read, { rows, usage, epic: epic === null ? null : { number: epic, title: named?.rows[0]?.title ?? null } }, owner, moment, { on: goes, reader });
   };
 
   const asker = async (session: Session): Promise<Asker> => ({ githubId: session.githubId, login: session.login, name: await host.askerName(session) });
@@ -354,8 +373,8 @@ export function createRoadmapRoutes(host: RoadmapHost) {
         if (ask.all) page.set("all", "1");
         if (ask.stuck) page.set("show", "stuck");
         if (ask.epic !== null) page.set("epic", String(ask.epic));
-        // Park shows for the owner only, so the owner's answer is kept apart from everyone else's.
-        await host.keptJson(request, response, epicsRead(page), owner ? "owner" : "anyone", () => readRoadmap(ask, owner));
+        // Park shows for the owner only, and Revoke on a go for its giver too (#7017), so the owner's answer is kept apart, and anyone else's per person.
+        await host.keptJson(request, response, epicsRead(page), owner ? "owner" : String(session.githubId), () => readRoadmap(ask, { githubId: session.githubId, owner }));
         return true;
       }
       // All issues (#7181): the board for the address's filter. Read afresh each time, as Issues' page was: whether New
@@ -375,6 +394,16 @@ export function createRoadmapRoutes(host: RoadmapHost) {
       if (parking) {
         await host.requireCsrf(request, session);
         await park(response, session, Number(parking[1]));
+        return true;
+      }
+      const revoking = posting ? REVOKING.exec(path) : null;
+      if (revoking) {
+        await host.requireCsrf(request, session);
+        const number = Number(revoking[1]);
+        const said = await revokeGo(db, number, { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner }, now());
+        if (said === "revoked") json(response, 200, { notice: `Revoked the go on #${number}: its steps' plans get cards again. Nothing already started was stopped.` } satisfies RoadmapAnswer);
+        else if (said === "not_allowed") json(response, 403, { problem: "Only whoever gave the go, or the owner, revokes it." } satisfies RoadmapAnswer);
+        else json(response, 409, { problem: `#${number} has no go to revoke.` } satisfies RoadmapAnswer);
         return true;
       }
       const restarting = posting ? RESTARTING.exec(path) : null;

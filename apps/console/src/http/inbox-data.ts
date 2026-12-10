@@ -57,6 +57,9 @@ export const returnedWords = (card: Pick<Card, "returned" | "state">): string | 
     : null;
 
 /** On an `ask` card whose agent did not stop to wait (#6887). */
+/** A building option's lead on a plan whose yes is a go for its steps' plans (#7017). */
+export const GO_LEADS_WORD = "Builds it, and lets its steps' plans build on this go";
+
 export const CARRY_ON_WORDS = "The agent carries on with the recommended answer until you pick.";
 
 /**
@@ -64,8 +67,9 @@ export const CARRY_ON_WORDS = "The agent carries on with the recommended answer 
  * 2b) the answer is handed to the agent that asked, or starts one that carries on when that agent has stopped; any
  * other starts nothing.
  */
-const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn">, option: Card["options"][number]) => {
-  if (option.builds && card.planId !== null) return OPTION_LEADS_WORD.build;
+const optionLeads = (card: Pick<Card, "planId" | "issue" | "onAnswer" | "carryOn" | "givesGo">, option: Card["options"][number]) => {
+  // A yes to a plan whose work is its steps is also their plans' go (goes.ts, #7017): said before the press.
+  if (option.builds && card.planId !== null) return card.givesGo ? GO_LEADS_WORD : OPTION_LEADS_WORD.build;
   // The agent already went on with its recommended option: picking it hands nothing over and starts nothing (cards.ts `resume`).
   if (card.planId === null && card.carryOn && option.recommended) return OPTION_LEADS_WORD.none;
   if (card.planId === null && card.onAnswer === "starts") return `Starts an agent on #${card.issue} to carry on`;

@@ -119,6 +119,8 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
     pull: null,
     returned: null,
     carryOn: false,
+    go: null,
+    givesGo: false,
     askedFrom: null,
     answerHandedAt: null,
     answeredByGithubId: null,

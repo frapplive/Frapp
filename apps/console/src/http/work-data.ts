@@ -7,7 +7,8 @@
  * Pure: the server reads what it joins (start-http.ts `workRead`), so a spec can hand it any state.
  */
 
-import { isWorkPlan, type Card } from "../cards.js";
+import { isWorkPlan, recommendedBuild, type Card } from "../cards.js";
+import type { GoStart } from "../goes.js";
 import { FIX_LABEL, PULL_NOW_WORD, checksWords, conflictsOf, pullNow, queueRowLine, startNowConfirm, type PressNow, type PullNow, type TileSaid } from "../facts.js";
 import { fixWords, type FixView } from "../fixes.js";
 import { githubUrl } from "../github.js";
@@ -71,7 +72,12 @@ export interface WorkInput {
   titles: ReadonlyMap<number, string>;
   /** When GitHub was last copied; null when it never was. */
   readAt: Date | null;
+  /** The steps started, or waiting in line, on an epic's go (goes.ts `goStarts`). Left out, none. */
+  goes?: readonly GoStart[];
 }
+
+/** "Start 3 builds": Start all's button (#7017). */
+export const startAllLabel = (count: number) => `Start ${count} ${count === 1 ? "build" : "builds"}`;
 
 /** What the sections are called, and what an empty one says. */
 export const WORK_SECTION_WORD: Record<WorkSection, { title: string; empty: string }> = {
@@ -302,6 +308,14 @@ export function runOf(one: Piece, now: Date): WorkRun | null {
   return { mark: "build", word: start.kind === "build" ? "Building" : (DOING[start.kind] ?? "Building"), step, where, continuesAt: null, checks };
 }
 
+/** A row's go (#7017): only on a step that started, or waits in line, on an epic's go and has not merged. */
+function goOf(one: Piece, input: Pick<WorkInput, "goes" | "owner" | "reader">): WorkRow["go"] {
+  if (one.number === null || one.isPull || one.merged) return null;
+  const found = input.goes?.find((each) => each.issue === one.number);
+  if (!found) return null;
+  return { words: `Started on ${found.byLogin}'s go of #${found.epic}`, card: found.card, hold: one.pull === null && (input.owner || input.reader === found.byGithubId) };
+}
+
 /** Rows in their order, each child under the row it hangs from, depth first. */
 function hung(rows: readonly WorkRow[]): WorkRow[] {
   const keys = new Set(rows.map((row) => row.key));
@@ -458,6 +472,7 @@ export function workData(input: WorkInput): WorkData {
       parent: null,
       chips: [],
       run: section === "running" ? runOf(one, input.now) : null,
+      go: goOf(one, input),
     };
     return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue) };
   });
@@ -492,8 +507,14 @@ export function workData(input: WorkInput): WorkData {
     return hung(rows.map((each) => each.row));
   };
 
+  // Start all (#7017): every Needs you row whose open plan card recommends a building option, in the order drawn.
+  const startable = order("needs_you").flatMap((row) => {
+    const card = pieces.get(row.key)?.card;
+    return card && card.state === "open" && recommendedBuild(card) !== null ? [card.id] : [];
+  });
   return {
     atATime: input.atATime,
+    startAll: startable.length >= 2 ? { count: startable.length, cards: startable, label: startAllLabel(startable.length) } : null,
     running: input.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
     owner: input.owner,
     // Needs you only when something does (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing").
