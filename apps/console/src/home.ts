@@ -1,7 +1,7 @@
 /**
- * What waits on one person: the sidebar's Inbox count and the Inbox's rows
- * (#7180: cards, agents, gaps and by-hand issues only), and the
- * `waiting_on` tool, which keeps every kind, all read it here.
+ * What waits on one person: Work's Needs you rows and the sidebar's count of
+ * them (#7600: agents, gaps and by-hand issues, beside the cards and pull
+ * requests), and the `waiting_on` tool, which keeps every kind, all read it here.
  *
  * Who is waited on is decided by four plain rules, from what the console
  * already holds:
@@ -65,21 +65,6 @@ export const WAITING_WORD: Record<WaitingKind, string> = {
   by_hand: "By hand",
   triage: "Triage, no priority",
 };
-
-/**
- * The kinds the Inbox holds under its cards (#7180): the steps only this
- * person's hands can do. An agent waiting on them, a gap only they can
- * grant, and a `[human]` issue that is theirs. Pull requests ready to merge
- * live on Pull requests (Paul, 12-07), accounts on Health › Agents (#7183)
- * and Starting agents, triage on the Roadmap's All issues tab, incidents on Health and new errors
- * on Health › Errors, and stuck claims on the Roadmap's Stuck list; none of them is
- * counted here.
- */
-export const INBOX_KINDS = ["agents", "gaps", "by_hand"] as const satisfies readonly WaitingKind[];
-export type InboxKind = (typeof INBOX_KINDS)[number];
-
-/** The Inbox's number: the open cards this person may answer, and every row of its kinds. The page draws exactly these (card-http.ts `inboxData`). */
-export const inboxCount = (waiting: Pick<Waiting, InboxKind>, cards: number) => cards + INBOX_KINDS.reduce((sum, kind) => sum + waiting[kind].total, 0);
 
 /** How many rows a kind shows among the others, and alone. */
 export const WAITING_FIRST = 5;

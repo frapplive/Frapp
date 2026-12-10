@@ -7,7 +7,12 @@ import type { QueueRow, RunningStart } from "../queue.js";
 import type { PullFacts, PullRow } from "../work.js";
 import type { WorkData, WorkRow, WorkSection } from "../../web/routes.js";
 import { ordinal } from "./text.js";
-import { needsYouCount, placedWords, trackOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
+import type { WorkingAgent } from "../agent-talk.js";
+import type { Gap } from "../gaps.js";
+import type { Waiting } from "../home.js";
+import type { Stall } from "../stalls.js";
+import type { IssueRow } from "../work.js";
+import { needsYouCount, placedWords, trackOf, waitsCount, waitsOf, workData, type MergedPull, type WorkInput, type WorkStart } from "./work-data.js";
 
 /**
  * The Work page's read, worked out from state handed in (#7420): one row per piece of work, its section, its track, its
@@ -127,6 +132,35 @@ const card = (id: number, issue: number, over: Partial<Card> = {}): Card =>
     ...over,
   }) as Card;
 
+/** What else waits on the reader (home.ts `waitingOn`), each kind's rows given. */
+function waiting(rows: { agents?: WorkingAgent[]; gaps?: Gap[]; by_hand?: IssueRow[]; stuck?: Stall[] } = {}): Pick<Waiting, "agents" | "gaps" | "by_hand" | "stuck"> {
+  const group = <T,>(all: T[] = []) => ({ total: all.length, rows: all });
+  return { agents: group(rows.agents), gaps: group(rows.gaps), by_hand: group(rows.by_hand), stuck: group(rows.stuck) };
+}
+
+const gap = (id: number, label: string, over: Partial<Gap> = {}): Gap => ({
+  id,
+  githubId: OWNER,
+  login: "octo-owner",
+  label,
+  kind: "permission",
+  what: "Comment on pull requests",
+  neededFor: "Posting the review.",
+  issue: 11,
+  couldGoOn: false,
+  reports: 1,
+  firstAt: ago(30),
+  lastAt: ago(30 - id),
+  clearedAt: null,
+  clearedBy: null,
+  ...over,
+});
+
+const agent = (id: string, workingOn: number | null): WorkingAgent =>
+  ({ id, workingOn, label: "Account A", title: `Issue ${workingOn}`, work: null, lastSeenAt: ago(3), summary: { symbol: "hand", words: "Blocked: needs a decision" } }) as unknown as WorkingAgent;
+
+const byHand = (number: number): IssueRow => ({ number, title: `[human] Step ${number}`, state: "backlog", priority: "P1" }) as unknown as IssueRow;
+
 const input = (over: Partial<WorkInput> = {}): WorkInput => ({
   now: NOW,
   owner: true,
@@ -135,6 +169,8 @@ const input = (over: Partial<WorkInput> = {}): WorkInput => ({
   running: [],
   line: [],
   cards: [],
+  waiting: waiting(),
+  answered: [],
   pulls: [],
   fixes: new Map(),
   merged: [],
@@ -298,9 +334,9 @@ describe("what a press on a row sends", () => {
     expect(needsYouCount(data)).toBe(0);
   });
 
-  it("leaves an incident's finding to the Inbox: no row and no Review", () => {
+  it("gives an incident's finding a row of its own with Answer, never its issue's row with Review (#7600)", () => {
     const data = workData(input({ cards: [card(7, 1, { finding: true })] }));
-    expect(data.sections.flatMap((one) => one.rows)).toEqual([]);
+    expect(data.sections.flatMap((one) => one.rows).map((one) => [one.key, one.button?.kind])).toEqual([["card-7", "answer"]]);
   });
 });
 
@@ -375,5 +411,76 @@ describe("a running row (#7467; the top bar and running rows page, picked as dra
   it("is drawn on Running only", () => {
     const data = workData(input({ line: [row(2)] }));
     expect(find(data, "issue-2")?.run).toBeNull();
+  });
+});
+
+describe("what was the Inbox's, on Work (#7600)", () => {
+  const ask = (id: number, issue: number, over: Partial<Card> = {}) => card(id, issue, { planId: null, planBody: null, question: `Question ${id}?`, ...over });
+
+  it("puts each kind in Needs you with exactly one button, in the order Review, Answer, Build, Fix, Grant, Merge, agents, by hand", () => {
+    const data = workData(
+      input({
+        cards: [card(1, 10), ask(2, 20), ask(3, 21, { finding: true, planId: 9 })],
+        pulls: [pull(40, [], { checks: { total: 3, passed: 3, failed: 0, running: 0, failedNames: [] } })],
+        waiting: waiting({
+          gaps: [gap(1, "Account A"), gap(2, "Account B"), gap(3, "Account C", { kind: "host", what: "api.example.com", couldGoOn: true })],
+          agents: [agent("s1", 30), agent("s2", 31)],
+          stuck: [{ number: 30, pull: null } as Stall],
+          by_hand: [byHand(50)],
+        }),
+      }),
+    );
+    const needs = sectionOf(data, "needs_you");
+    expect(needs.map((one) => [one.key, one.button?.kind ?? null])).toEqual([
+      ["issue-10", "review"],
+      ["card-2", "answer"],
+      ["card-3", "answer"],
+      ["gaps-permission-comment-on-pull-requests", "grant"],
+      ["pull-40", "merge"],
+      ["agent-s1", "restart"],
+      ["agent-s2", "open"],
+      ["hand-50", "open"],
+    ]);
+    // A question names its issue and who asked; a finding says it is one; neither has a track.
+    expect(find(data, "card-2")).toMatchObject({ number: 20, title: "Question 2?", href: "/issues/20", track: [], mark: { symbol: "wt", word: "Question waits for an answer" }, button: { kind: "answer", card: { id: 2 } } });
+    expect(find(data, "card-3")?.mark?.word).toBe("Finding waits for an answer");
+    // Two accounts hit the same permission: one row, one press marks both. The host they went on without is Health › Access's.
+    const grant = find(data, "gaps-permission-comment-on-pull-requests");
+    expect(grant).toMatchObject({ title: "Cannot reach Comment on pull requests", mark: { symbol: "bad", word: "Stopped an agent" }, button: { kind: "grant", gaps: [2, 1] } });
+    expect(grant?.detail).toContain("2 accounts hit it");
+    expect(find(data, "gaps-host-api-example-com")).toBeUndefined();
+    // An agent whose claim went quiet with no pull request is restarted; any other opens its page. A by-hand issue opens itself.
+    expect(find(data, "agent-s1")?.button).toEqual({ kind: "restart", issue: 30 });
+    expect(find(data, "agent-s2")).toMatchObject({ href: "/agents/s2", button: { kind: "open", label: "Open agent", href: "/agents/s2" } });
+    expect(find(data, "hand-50")).toMatchObject({ title: "[human] Step 50", button: { kind: "open", label: "Open #50", href: "/issues/50" }, mark: { symbol: "hand", word: "By hand" } });
+    // None of them has anything in its menu: no dead ⋮.
+    for (const key of ["card-2", "agent-s1", "hand-50"]) expect(Object.values(find(data, key)?.menu ?? {}).filter((one) => one === true)).toEqual([]);
+  });
+
+  it("offers Granted only on the gaps the reader may grant", () => {
+    const theirs = gap(1, "Account B", { githubId: READER, kind: "connector", what: "Sentry" });
+    const data = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [theirs] }) }));
+    expect(find(data, "gaps-connector-sentry")?.button).toEqual({ kind: "grant", gaps: [1] });
+    // A permission only the owner grants offers nothing to anyone else: the row says where it is put right, with no dead button.
+    const owners = workData(input({ owner: false, reader: READER, waiting: waiting({ gaps: [gap(2, "Account B", { githubId: READER })] }) }));
+    expect(find(owners, "gaps-permission-comment-on-pull-requests")?.button).toBeNull();
+  });
+
+  it("lists the cards answered today in Done today, newest first among the merges, each leading to its issue", () => {
+    const answered = ask(5, 60, { state: "answered", answerOption: 0, answeredBy: "octo-owner", answeredAt: ago(1) });
+    const data = workData(input({ answered: [answered], merged: [{ number: 70, title: "Merged", closes: [], mergedAt: ago(10), askedBy: "Paul" }] }));
+    expect(keys(data, "done")).toEqual(["answered-5", "pull-70"]);
+    expect(find(data, "answered-5")).toMatchObject({ title: "Question 5?", href: "/issues/60", mark: { symbol: "ok", word: "Answered" }, button: null, track: [] });
+    expect(find(data, "answered-5")?.detail).toContain("octo-owner");
+  });
+
+  it("counts for the sidebar exactly the rows Needs you draws", () => {
+    const state = input({
+      cards: [card(1, 10), ask(2, 20)],
+      waiting: waiting({ gaps: [gap(1, "Account A"), gap(2, "Account B")], agents: [agent("s1", 30)], by_hand: [byHand(50)] }),
+    });
+    // Plans are counted once per issue by the sidebar (sidebar.ts), the rest by `waitsOf`.
+    expect(needsYouCount(workData(state))).toBe(1 + waitsCount(waitsOf(state.cards, state.waiting)));
+    expect(waitsCount(waitsOf(state.cards, state.waiting))).toBe(4);
   });
 });

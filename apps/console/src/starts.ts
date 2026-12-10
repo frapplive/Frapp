@@ -1013,7 +1013,7 @@ export type FlagFacts = Pick<Account, "githubId" | "label" | "ready" | "signedIn
 
 /**
  * One person's accounts that need them (`accountNeeds`), each with its flag:
- * the Inbox's Accounts rows and `waiting_on`. Read for the sidebar on every
+ * Health › Agents' rows and `waiting_on`. Read for the sidebar on every
  * page, so it reads only what the flag needs, not `readAccounts`'s counts,
  * and keys an account on its person and name alone, as starting does.
  */

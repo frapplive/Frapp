@@ -103,6 +103,8 @@ export function blockedChip(blockers: readonly number[]): string {
 }
 
 export interface IssueAgents {
+  /** Whether the reader is the owner: with their GitHub id, whether a plan's agent row leads to its card on Work (#7385). Left out, not. */
+  owner?: boolean;
   /** Why no agent is started on this item, or null when one can be. */
   refusal: string | null;
   /** The open issues that block it (facts.ts `blockedBy`): said in place of the start control. */
@@ -180,7 +182,7 @@ export function issueAgents(session: Session, number: number, data: IssueAgents,
       : "";
   const queued = (data.queued ?? []).filter(({ row }) => row.state !== "needs_yes");
   const total = agents.length + loose.length + (plan ? 1 : 0) + queued.length;
-  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now)).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
+  const rows = queued.map(({ row, cancel }) => queueRow(session, row, now, { cancel, back: `/issues/${number}` })).join("") + plan + agents.map((agent) => agentRow(agent, now, { githubId: session.githubId, owner: data.owner ?? false })).join("") + loose.map((start) => startRow(session, start, now, { withIssue: false, sessionsKnown: true, answered: data.answered?.get(start.id) ?? null })).join("");
   // A guess from the issue's words, said as one, with each account linked to its row in Settings, where its connectors are listed.
   const linked = (line: WarningLine) =>
     warningParts(line, (account) => `<a href="${ACCOUNTS_PATH}#${escapeHtml(accountAnchor(account))}">${escapeHtml(account.label)}</a>`).join("; ");

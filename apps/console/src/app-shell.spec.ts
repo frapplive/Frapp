@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 import { afterEach, describe, expect, it } from "vitest";
 
-import { ANSWERED_READ, APP_ROOT_ID, findRead, INBOX_READ, LIVE_FACTS, ROUTES, WORK_READ, SHELL_READ } from "../web/routes.js";
+import { ACCESS_READ, APP_ROOT_ID, findRead, LIVE_FACTS, ROUTES, WORK_READ, SHELL_READ } from "../web/routes.js";
 import { announce, parseFacts } from "./changes.js";
 import { storeItems } from "./github-copy.js";
 import { issue } from "./testing/fake-github.js";
@@ -99,7 +99,7 @@ describe("the sidebar's read", () => {
     const { running, browser } = await signedIn();
     const response = await browser.get(SHELL_READ.url);
     expect([response.status, response.headers.get("content-type")]).toEqual([200, "application/json"]);
-    expect(await response.json()).toEqual({ login: OWNER.login, inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 });
+    expect(await response.json()).toEqual({ login: OWNER.login, work: 0, incident: false, agents: [], moreAgents: 0 });
 
     // Work's count is what needs the reader (#7420): rows waiting in line move on their own, so they are not counted.
     for (const [position, state] of ["waiting", "waiting", "needs_yes", "held", "started"].entries()) {
@@ -135,7 +135,7 @@ describe("a React page's read (#7177)", () => {
     const live = createLive();
     const { browser } = await signedIn({ keptMs: 60_000, live });
     const find = findRead(new URLSearchParams({ q: "issue" })).url;
-    for (const path of [SHELL_READ.url, WORK_READ.url, find, INBOX_READ.url, ANSWERED_READ.url]) {
+    for (const path of [SHELL_READ.url, WORK_READ.url, find]) {
       const first = await browser.get(path);
       expect(first.status, path).toBe(200);
       expect(first.headers.get("cache-control"), path).toBe("private, no-cache");
@@ -160,16 +160,20 @@ describe("a React page's read (#7177)", () => {
     announce(live, ["playbook"]);
     for (const [index, path] of [SHELL_READ.url, WORK_READ.url].entries()) expect((await browser.get(path, { "If-None-Match": tags[index] ?? "" })).status, path).toBe(304);
     // Comments read in from GitHub are on one item and no list (#7186): every list read is kept, though the server pages still hear "talk".
-    const lists = [SHELL_READ.url, WORK_READ.url, find, INBOX_READ.url];
+    const lists = [SHELL_READ.url, WORK_READ.url, find, ACCESS_READ.url];
     const listTags = await Promise.all(lists.map(async (path) => (await browser.get(path)).headers.get("etag") ?? ""));
     announce(live, ["talk"], 7, []);
     for (const [index, path] of lists.entries()) expect((await browser.get(path, { "If-None-Match": listTags[index] ?? "" })).status, path).toBe(304);
-    // The Inbox is read again when what only its reader can do changes (#7180): a gap reported, an issue that is theirs by hand.
-    for (const area of ["gaps", "issues", "cards", "agents"] as const) {
-      const tag = (await browser.get(INBOX_READ.url)).headers.get("etag") ?? "";
+    // Work is read again when what only its reader can do changes (#7600, once the Inbox's): a gap reported, an issue that is
+    // theirs by hand, a card, an agent, a claim gone stuck. Access, when a gap is reported or granted.
+    for (const area of ["gaps", "issues", "cards", "agents", "stalls"] as const) {
+      const tag = (await browser.get(WORK_READ.url)).headers.get("etag") ?? "";
       announce(live, [area]);
-      expect((await browser.get(INBOX_READ.url, { "If-None-Match": tag })).status, area).toBe(200);
+      expect((await browser.get(WORK_READ.url, { "If-None-Match": tag })).status, area).toBe(200);
     }
+    const access = (await browser.get(ACCESS_READ.url)).headers.get("etag") ?? "";
+    announce(live, ["gaps"]);
+    expect((await browser.get(ACCESS_READ.url, { "If-None-Match": access })).status).toBe(200);
   });
 
   it("keeps one person's answer from another, and keeps nothing when the server keeps nothing", async () => {

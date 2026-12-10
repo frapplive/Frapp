@@ -475,7 +475,7 @@ describe("the pages", () => {
     expect(text).toContain("Releases itself in 8 hours");
     expect(text).not.toContain("at the release time");
     // Its press is the Now line's action, which drops under the words on a phone, beside starting another agent.
-    expect(html).toMatch(/<div class="grp now"><div class="r ac" role="status">[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
+    expect(html).toMatch(/<div class="grp now"><div class="r ac" role="status">[\s\S]*?<div class="ra"><form method="post" action="\/stalls\/1\/release"/);
     expect(html).toContain('<a class="btn gh sm" href="#agents">Start another agent</a>');
 
     const pressed = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
@@ -483,7 +483,7 @@ describe("the pages", () => {
     expect(labelsOf(github.issues.get(1))).toEqual(["P2"]);
     expect(github.comments.get(1)?.[0]?.body).toContain(`${STRANGER.login}, from the Frapp console`);
     expect((await stallOf(db, 1))?.releasedAt).toEqual(after(4));
-    expect(await (await browser.get("/issues/1")).text()).not.toContain('action="/inbox/stalls/1/release"');
+    expect(await (await browser.get("/issues/1")).text()).not.toContain('action="/stalls/1/release"');
   });
 
   it("offers Release it under the state when the Now line leads with the open pull request, and says a refused release on the issue's page (#7076)", async () => {
@@ -498,9 +498,9 @@ describe("the pages", () => {
     await browser.signIn(STRANGER);
     const html = await (await browser.get("/issues/1")).text();
     // One press on the page, in the State block, since the Now line speaks of the pull request.
-    expect(html.match(/action="\/inbox\/stalls\/1\/release"/g)).toHaveLength(1);
-    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stuck since[\s\S]*?<div class="ra"><form method="post" action="\/inbox\/stalls\/1\/release"/);
-    const refused = await browser.post("/inbox/stalls/1/release", { csrf: csrfOf(html) });
+    expect(html.match(/action="\/stalls\/1\/release"/g)).toHaveLength(1);
+    expect(html).toMatch(/<div class="r ac"><span class="s wt"[^>]*><\/span><div class="bx"><div class="tt">Stuck since[\s\S]*?<div class="ra"><form method="post" action="\/stalls\/1\/release"/);
+    const refused = await browser.post("/stalls/1/release", { csrf: csrfOf(html) });
     expect(refused.status).toBe(403);
     const page = await refused.text();
     expect(page).toContain("<title>#1 Quiet work");
@@ -685,7 +685,7 @@ describe("the Stuck list on the Roadmap (#7181)", () => {
     // A claim's row: its own fix. A restart gives it back and starts a fresh plan; a failing pull request of its own is fixed there.
     const claim = data.stuck.rows.find((one) => one.key === "stall-101");
     expect(claim?.detail).toBe("#101 · Account A · No activity for 4 hours");
-    expect(claim?.press).toEqual({ fix: "restart", words: "Restart", path: "/inbox/stalls/101/restart" });
+    expect(claim?.press).toEqual({ fix: "restart", words: "Restart", path: "/stalls/101/restart" });
     // Its fix can be refused (a pull request nobody here can fix, a fix already under way), so Give back is always beside it.
     expect(claim?.giveBack).toEqual({ fix: "give_back", words: "Give back", path: "/inbox/stalls/101/release" });
     const own = data.stuck.rows.find((one) => one.key === "stall-300");
