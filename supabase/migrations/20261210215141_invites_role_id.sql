@@ -9,7 +9,8 @@
 --
 -- 1. `invites.role_id`: the role the invite grants, by id. Nullable, and set
 --    null when the role is deleted, so a deleted role's invite keeps today's
---    behaviour (the API falls back to the name, then to Everyone). The name
+--    behaviour (the API falls back to the name, then to Everyone; a role
+--    created later under that name still captures it, #7621). The name
 --    column stays: installed phone builds still send and read names.
 --
 -- 2. Backfill: every invite whose name matches a role in its chapter gets
@@ -31,7 +32,7 @@ alter table public.invites
     references public.roles (id) on delete set null;
 
 comment on column public.invites.role_id is
-  'The role this invite grants, by id, so a renamed role still applies at redeem (#7613). Null for an invite whose role was deleted or that names no role in its chapter; the API then matches `role` by name. See 20261210215141_invites_role_id.sql.';
+  'The role this invite grants, by id, so a renamed role still applies at redeem (#7613). Null for an invite whose role was deleted, one that named no role in its chapter when this column was added, and one an older API made; the API then matches `role` by name. See 20261210215141_invites_role_id.sql.';
 
 create index if not exists invites_role_id_idx
   on public.invites (role_id)

@@ -11,8 +11,9 @@ export interface Invite {
   /**
    * The role the invite grants, by id (#7613), so renaming the role after
    * the invite went out doesn't change what it grants. Null for an invite
-   * made before the column existed whose name matched no role, and for one
-   * whose role was deleted (`on delete set null`).
+   * made before the column existed whose name matched no role then, for one
+   * an older API made while the migration was ahead of it, and for one whose
+   * role was deleted (`on delete set null`).
    */
   role_id: string | null;
   expires_at: string;

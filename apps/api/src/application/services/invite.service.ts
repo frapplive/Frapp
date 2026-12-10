@@ -594,6 +594,21 @@ export class InviteService {
     const current = links.find(
       (link) => inviteRoleIn(context, link)?.id === role.id,
     );
+    // The database still allows one live link per stored NAME
+    // (`invites_one_chapter_link_per_role`, kept so the #7613 migration only
+    // adds). Another role's link made under this name, before that role was
+    // renamed, would refuse the insert below; refuse first, before this
+    // role's own link is turned off, rather than leave it with none.
+    const holder = links.find(
+      (link) =>
+        link.role === role.name && inviteRoleIn(context, link)?.id !== role.id,
+    );
+    if (holder) {
+      throw new ConflictException({
+        code: 'invite.chapter_link_conflict',
+        message: `A chapter link made before a role was renamed still uses the name "${role.name}". Turn off the ${withCurrentRoleName(context, holder).role} link first, then make this one.`,
+      });
+    }
     if (current) await this.inviteRepo.markRevoked(current.id);
     let invite: Invite;
     try {
@@ -602,7 +617,7 @@ export class InviteService {
       );
     } catch (error) {
       // Another officer made one for this role at the same moment
-      // (`invites_one_chapter_link_per_role`).
+      // (`invites_one_chapter_link_per_role_id`, or the name index above).
       if (isUniqueViolation(error)) {
         throw new ConflictException({
           code: 'invite.chapter_link_conflict',
@@ -1702,12 +1717,14 @@ function namedRole(context: RankContext, roleName: string): Role | undefined {
 
 /**
  * The role `invite` stands for (#7613): the role with its `role_id`, so a
- * rename since it was made changes nothing. Only an invite without an id (one
- * made before `role_id` existed whose name matched no role then, or one whose
- * role was deleted) is matched by the name it was made under, as every invite
- * was before. An id that no longer resolves is not matched by name: a role
- * created later under the old name must not capture it. Undefined when
- * neither finds a role.
+ * rename since it was made changes nothing. An invite without an id is
+ * matched by the name it was made under, as every invite was before: one made
+ * before `role_id` existed whose name matched no role then, one an older API
+ * made while the migration was ahead of it, and one whose role was deleted
+ * (`on delete set null` clears the id). That last kind is still captured by a
+ * role created later under its old name, as before #7613 (#7621). An id
+ * that doesn't resolve in this read (a role deleted while it ran) is not
+ * matched by name. Undefined when neither finds a role.
  */
 function inviteRoleIn(
   context: RankContext,

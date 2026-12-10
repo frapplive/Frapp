@@ -3676,8 +3676,9 @@ describe('InviteService', () => {
         );
       });
 
-      it("isn't captured by a role that took its old name", async () => {
-        // The invite's role is gone from this read, and another role now
+      it("isn't captured by a role that took its old name while its id still stands", async () => {
+        // The invite's role is missing from this read (deleted while it ran;
+        // a committed delete clears the id, #7621), and another role now
         // carries the name it was made under: the id decides, so the
         // newcomer is not granted the other role.
         mockRoleRepo.findByChapter.mockResolvedValue([
@@ -3782,6 +3783,53 @@ describe('InviteService', () => {
         expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('link-old');
       });
 
+      it("refuses a link whose name another role's older link still holds, before turning anything off", async () => {
+        // The committee role was called "Pledge" when its link was made; a new
+        // "Pledge" role, which already has a link, now wants a fresh one. The
+        // name index would refuse the insert, so nothing is turned off first.
+        mockRoleRepo.findByChapter.mockResolvedValue([
+          everyoneRole,
+          committee('Committee renamed'),
+          roleFixture({ id: 'role-pledge', name: 'Pledge', display_order: 6 }),
+        ]);
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'link-committee',
+            role: 'Pledge',
+            role_id: 'role-committee',
+            reusable: true,
+          }),
+          inviteRow({
+            id: 'link-pledge',
+            role: 'Pledge 2',
+            role_id: 'role-pledge',
+            reusable: true,
+          }),
+        ]);
+
+        const made = service.createChapterLink('ch-1', 'user-1', 'Pledge');
+
+        await expect(made).rejects.toBeInstanceOf(ConflictException);
+        await expect(made).rejects.toThrow(
+          'Turn off the Committee renamed link first',
+        );
+        expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
+        expect(mockInviteRepo.create).not.toHaveBeenCalled();
+      });
+
+      it("the Directory's Invited list names the current name", async () => {
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({ role: 'Committee', role_id: 'role-committee' }),
+        ]);
+        mockMemberRepo.findByChapter.mockResolvedValue([]);
+        mockUserRepo.findDisplayIdentitiesByIds.mockResolvedValue([]);
+
+        const list = await service.findInvited('ch-1', 'user-1');
+
+        expect(JSON.stringify(list)).toContain('"role":"Committee renamed"');
+        expect(JSON.stringify(list)).not.toContain('"role":"Committee"');
+      });
+
       it("the link view's default-role link follows a rename", async () => {
         chapterDefaultRoleId = 'role-committee';
         mockInviteRepo.findChapterLinks.mockResolvedValue([
@@ -3837,6 +3885,30 @@ describe('InviteService', () => {
         expect(rows.map((row) => [row.id, row.role])).toEqual([
           ['inv-brother', 'Brother'],
         ]);
+      });
+
+      it('judges two invites made under one name by their own roles', async () => {
+        // Both were made as "Pledge": one for the board role that carried the
+        // name then, one for the brothers' role that carries it now. Each is
+        // judged by its id, not by whichever was judged first.
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({
+            id: 'inv-vp',
+            chapter_id: CHAPTER_ID,
+            role: 'Pledge',
+            role_id: ROLE.vicePresident,
+          }),
+          inviteRow({
+            id: 'inv-brother',
+            chapter_id: CHAPTER_ID,
+            role: 'Pledge',
+            role_id: ROLE.brother,
+          }),
+        ]);
+
+        const rows = await service.findByChapter(CHAPTER_ID, USER.riskChair);
+
+        expect(rows.map((row) => row.id)).toEqual(['inv-brother']);
       });
 
       it("won't let a chair revoke it either", async () => {
