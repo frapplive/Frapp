@@ -12,6 +12,7 @@ import {
   type TextStyle,
   type ViewStyle,
 } from "react-native";
+import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import type { ChatMessage, ThreadLastReply } from "@repo/chat-core/types";
 import {
   messageFlagCaption,
@@ -453,12 +454,7 @@ export function MessageRowFrame({
   // server's (`chat_messages.mentions`), the same set the notifier used. A
   // viewer's own message lights up too when it reaches them (their own
   // `@here`, a role they hold), as on Discord (Paul, 2026-11-13).
-  const mentionsViewer =
-    !!viewerId &&
-    // A deleted message no longer counts as a mention anywhere else (the
-    // unread badge skips it, the push is gone), so its tombstone stays plain.
-    !message.is_deleted &&
-    message.mentions.includes(viewerId);
+  const pinged = mentionsViewer(message, viewerId);
   // The channel's display on this phone: its pin, else the default (#3787).
   const density = useChatDensity(message.channel_id);
   const compact = density === "compact";
@@ -532,7 +528,7 @@ export function MessageRowFrame({
     >
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
-      ) : mentionsViewer ? (
+      ) : pinged ? (
         <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {quote ? (
@@ -1384,8 +1380,7 @@ function BubbleRowFrame({
   styles: ReturnType<typeof createStyles>;
   children: ReactNode;
 }) {
-  const mentionsViewer =
-    !!viewerId && !message.is_deleted && message.mentions.includes(viewerId);
+  const pinged = mentionsViewer(message, viewerId);
   const holidayFlair = useHolidayFlairOn();
   const hanukkahCandles = useHanukkahCandlesOn();
   const isSystem = message.sender_id === SYSTEM_SENDER_ID;
@@ -1413,7 +1408,7 @@ function BubbleRowFrame({
     >
       {flag?.important ? (
         <ImportantHighlight style={styles.mentionHighlight} />
-      ) : mentionsViewer ? (
+      ) : pinged ? (
         <AddressedHighlight testID="message-mentions-viewer" />
       ) : null}
       {startsRun ? null : (

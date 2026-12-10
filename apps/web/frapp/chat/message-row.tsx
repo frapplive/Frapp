@@ -2,6 +2,7 @@
 
 import { memo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
+import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { readDrawnCard } from "@repo/chat-core/card-lines";
 import {
@@ -139,10 +140,7 @@ function SentMessage({
   const failed = message._status === "failed";
   const receipt = kit.receiptOf(message);
   const albumOffer = kit.albumOfferOf(message);
-  const mentionsViewer =
-    !!kit.viewerId &&
-    !message.is_deleted &&
-    message.mentions.includes(kit.viewerId);
+  const pinged = mentionsViewer(message, kit.viewerId);
   const held = menuOpen || picking || pickingMore;
   const time = formatClockShort(message.created_at);
   const fullTime = formatTimestampFull(message.created_at) ?? undefined;
@@ -158,7 +156,7 @@ function SentMessage({
       className={cn(
         ROW_CLASS,
         startsRun ? RUN_START_ROW_CLASS : "fr:py-0.5",
-        mentionsViewer
+        pinged
           ? MENTION_ROW_CLASS
           : lit
             ? LIT_ROW_CLASS

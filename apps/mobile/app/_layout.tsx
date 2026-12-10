@@ -26,6 +26,10 @@ import { KeyboardProviderGuarded } from "@/lib/keyboard";
 import { FIGTREE_FACES, FrappThemeProvider, useFrappTheme } from "@/lib/theme";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initMobilePostHog } from "@/lib/posthog/client";
+import {
+  sentryCacheOrderReporter,
+  setCacheOrderReporter,
+} from "@repo/chat-core/cache";
 import { navigationThemeFor } from "@/lib/navigation-theme";
 import {
   buildMobileSentryOptions,
@@ -92,6 +96,8 @@ if (sentryDsn) {
     ],
     beforeSend: withPostHogSentryCorrelation(options.beforeSend),
   });
+  // A chat cache drawn out of order is sorted and reported here (#7581).
+  setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 }
 
 // Hold the native splash until the launch logo has drawn the same emblem over
