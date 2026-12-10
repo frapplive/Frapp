@@ -94,8 +94,9 @@ describe("the corners-and-spacing sets", () => {
   // #7560: a composer that grows keeps one line's pill but stops its corner
   // at half that height, so a long draft is a rounded rectangle.
   it("rounds the composer's one line fully, and stops its corner there as it grows", () => {
-    expect(radius.composer).toBe(size.composer / 2);
-    expect(shapeOverrides("soft").radius.composer).toBe(24);
+    // Half of one line as web draws it: 48 inside, a 1px edge each side.
+    expect(radius.composer).toBe((size.composer + 2) / 2);
+    expect(shapeOverrides("soft").radius.composer).toBe(25);
     for (const set of ["balanced", "crisp"] as const) {
       const { composer, control } = shapeOverrides(set).radius;
       expect(composer).toBe(control);

@@ -575,12 +575,14 @@ export const radius = {
   field: 9999,
   /**
    * The composer, and Ask's one-row box: a field that grows with its words.
-   * Half the composer's one-line height, so one line is the same pill a
-   * search field is, but the corner stops there as the box grows: a long
-   * draft is a rounded rectangle whose words keep one line's inset, not a
-   * stretched capsule (#7560).
+   * Half the one-line box as drawn (the composer's 48 inside, plus a 1px
+   * edge top and bottom), so one line is the same pill a search field is,
+   * but the corner stops there as the box grows: a long draft is a rounded
+   * rectangle whose words keep one line's inset, not a stretched capsule
+   * (#7560). Where the edge is a hairline (the phone), the box is a touch
+   * under 50 and the corner is drawn at half its height.
    */
-  composer: size.composer / 2,
+  composer: size.composer / 2 + 1,
   full: 9999,
 } as const;
 
