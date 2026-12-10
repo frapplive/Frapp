@@ -97,6 +97,7 @@ export const RECRUITMENT_WORDS = {
   removeCode: "Remove code",
   moreFor: (name: string) => `More for ${name}`,
   showQr: "Show QR code",
+  shareLink: "Share link",
   question: "Question",
   newQuestion: "New question",
   questionTitle: "Question",

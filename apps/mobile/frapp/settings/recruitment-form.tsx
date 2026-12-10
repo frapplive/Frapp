@@ -80,7 +80,7 @@ function LinkTools({
 }) {
   const entries: MenuEntry[] = [
     {
-      label: WORDS.form.copyLink,
+      label: WORDS.shareLink,
       icon: "share",
       onSelect: () => void Share.share({ message: fullUrl(target.path) }),
     },

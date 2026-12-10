@@ -59,7 +59,7 @@ const query = (data: unknown, failed = false) => ({
   error: failed ? new TypeError("Failed to fetch") : null,
   refetch: vi.fn(),
 });
-const mutation = (fn: ReturnType<typeof vi.fn>) => ({
+const mutation = (fn: (value: unknown) => unknown) => ({
   mutate: (
     value: unknown,
     handlers?: {
