@@ -167,10 +167,27 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useGoogleDriveStatus: () => ({ data: state.drive }),
     useSyncGoogleDrive: () => mutation(state.sync),
     useConnectGoogleDrive: () => mutation(state.connect),
+    useConnectPickedGoogleDrive: () => mutation(vi.fn()),
     useGoogleDriveLinkInfo: () => ({ data: { available: false } }),
     useAddGoogleDriveLink: () => mutation(vi.fn()),
+    // Drive's settings over Resources (3C13): its own spec is Settings'.
+    useDriveSettings: () => ({
+      manages: true,
+      rootFolder: null,
+      status: { isPending: false, isError: false },
+      available: true,
+      connection:
+        (state.drive as { connection?: unknown } | undefined)?.connection ?? null,
+      value: null,
+      stateLine: "Synced today",
+      disconnecting: false,
+      disconnect: vi.fn(),
+    }),
   };
 });
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: false }),
+}));
 
 let nextId = 0;
 
@@ -922,6 +939,30 @@ describe("Google Drive (3C11)", () => {
       screen.getByRole("button", { name: "Can't reach the folder in Google Drive" }),
     );
     expect(screen.queryByRole("button", { name: "Check again now" })).toBeNull();
+  });
+
+  it("sends a Documents officer without Settings to Drive's settings over Resources", async () => {
+    state.data = resources(officerLibrary());
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Up to date with Google Drive" }));
+    expect(screen.getByRole("link", { name: "Drive settings" })).toHaveAttribute(
+      "href",
+      "/documents?panel=drive",
+    );
+  });
+
+  it("draws Drive's settings at ?panel=drive, only for a manager", () => {
+    state.data = resources(officerLibrary());
+    state.drive = { available: true, service_account_email: null, picker: null, connection };
+    state.params = new URLSearchParams("panel=drive");
+    const view = render(<ResourcesPage />);
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeInTheDocument();
+    expect(screen.getByText("Chapter files")).toBeInTheDocument();
+    view.unmount();
+    state.data = resources({ ...officerLibrary(), manages: false });
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
   });
 
   it("shows no symbol to a member who doesn't manage documents", () => {

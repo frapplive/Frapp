@@ -1,14 +1,12 @@
 "use client";
 
 import { ArrowUpRight, Triangle } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import {
   DRIVE_STATUS_WORDS,
-  RESOURCES_WORDS,
   driveFolderLine,
   driveShortfallNote,
   driveSyncState,
-  useConnectGoogleDrive,
   useGoogleDriveStatus,
   useSyncGoogleDrive,
   type DriveSyncState,
@@ -19,11 +17,9 @@ import { errorCopy } from "@repo/hooks/error-copy";
 import { featurePage } from "@repo/hooks/settings-feature-page";
 import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { toastLine } from "../root/toast-bridge";
-import { todaysPage } from "./resource-paths";
+import { drivePanelPath } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
-import { Dialog } from "../ui/dialog";
-import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { toast } from "../ui/toast";
@@ -34,15 +30,15 @@ const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=d
 /**
  * Where Drive's settings open for this viewer: the Resources page of
  * Settings for one who has it (it takes the chapter's config permissions),
- * else today's Documents panel, which a Documents officer
- * (`chapter_docs:manage`) without them still reaches Disconnect from.
+ * else the same view over Resources (`?panel=drive`, 3C13, #7505), which a
+ * Documents officer (`chapter_docs:manage`) without them reaches.
  */
 function useDriveSettingsHref(): string {
   const granted = useMyPermissions().data?.permissions;
   const permissions = Array.isArray(granted) ? granted : [];
   return CHAPTER_CONFIG_PERMISSIONS.every((key) => can(key, permissions))
     ? DRIVE_SETTINGS_PATH
-    : todaysPage("/documents");
+    : drivePanelPath();
 }
 
 const CHAPTER_CONFIG_PERMISSIONS = [
@@ -156,90 +152,5 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
         </div>
       </div>
     </Popover>
-  );
-}
-
-/**
- * Connect on day one (R4Empty): the chapter's Drive folder by its link,
- * once it is shared with Frapp. Google's own folder picker, which today's
- * Drive panel opens first, is still to come in the new look.
- */
-export function ConnectDriveDialog({
-  open,
-  onClose,
-}: {
-  open: boolean;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => (next ? undefined : onClose())}
-      title={DRIVE_STATUS_WORDS.connectTitle}
-    >
-      {open ? <ConnectForm onClose={onClose} /> : null}
-    </Dialog>
-  );
-}
-
-function ConnectForm({ onClose }: { onClose: () => void }) {
-  const status = useGoogleDriveStatus();
-  const connect = useConnectGoogleDrive();
-  const [link, setLink] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const trimmed = link.trim();
-
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (!trimmed || connect.isPending) return;
-    connect.mutate(
-      { folderLink: trimmed, whoCanSee: null },
-      {
-        onSuccess: () => {
-          toast({ line: DRIVE_STATUS_WORDS.connected });
-          onClose();
-        },
-        onError: (failure) =>
-          setError(
-            errorCopy(failure, undefined, { serverWritesForMembers: true }),
-          ),
-      },
-    );
-  };
-
-  return (
-    <form onSubmit={submit} className="fr:flex fr:flex-col fr:gap-4.5">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {DRIVE_STATUS_WORDS.connectLine(
-          status.data?.service_account_email ?? null,
-        )}
-      </p>
-      <Field label={DRIVE_STATUS_WORDS.folderLink} error={error}>
-        <TextField
-          size="base"
-          autoFocus
-          value={link}
-          placeholder={DRIVE_STATUS_WORDS.folderLinkPlaceholder}
-          onChange={(event) => {
-            setLink(event.target.value);
-            setError(null);
-          }}
-        />
-      </Field>
-      <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-        <Button size="small" onClick={onClose}>
-          {RESOURCES_WORDS.cancel}
-        </Button>
-        <Button
-          size="small"
-          variant="main"
-          type="submit"
-          pending={connect.isPending}
-          unmet={trimmed ? null : DRIVE_STATUS_WORDS.folderLink}
-        >
-          {DRIVE_STATUS_WORDS.connect}
-        </Button>
-      </div>
-    </form>
   );
 }

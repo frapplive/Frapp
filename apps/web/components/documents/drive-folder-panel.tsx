@@ -52,6 +52,8 @@ import type {
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import {
+  DRIVE_SHARE_CHECK_MS,
+  DRIVE_SHARE_WAIT_MS,
   DrivePickerError,
   forgetDrivePickerSignIn,
   pickDriveFolder,
@@ -436,13 +438,9 @@ const NEW_PICK_FORM: PickForm = {
 
 /** The API's answer for a picked folder the officer must share themselves. */
 const SHARE_BY_HAND = "google_drive.share_by_hand";
-/** How often the dialog asks again while it waits for that share. */
-const SHARE_CHECK_MS = 10_000;
-/**
- * How long it waits. A sign-in is only reused with more than this left
- * (`google-drive-picker.ts`), so the wait never outlives it.
- */
-const SHARE_WAIT_MS = 10 * 60_000;
+/** How often the dialog asks again while it waits for that share, and how long. */
+const SHARE_CHECK_MS = DRIVE_SHARE_CHECK_MS;
+const SHARE_WAIT_MS = DRIVE_SHARE_WAIT_MS;
 
 /** A failure a later check may not meet: the network, the server, a limit. */
 function passing(caught: unknown): boolean {

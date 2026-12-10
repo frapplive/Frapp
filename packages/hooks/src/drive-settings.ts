@@ -8,6 +8,7 @@ import {
   useDisconnectGoogleDrive,
   useGoogleDriveStatus,
 } from "./use-google-drive";
+import { useDocumentFolders } from "./use-documents";
 import { useMyPermissions } from "./use-user";
 
 /**
@@ -16,18 +17,19 @@ import { useMyPermissions } from "./use-user";
  * its state, Connect while none is, and Disconnect, which asks first. The
  * routes need `chapter_docs:manage` and Documents on.
  *
- * Who sees what a folder brings in (#5220) and Google's own picker stay on
- * today's Documents panel until the new look draws them. Web's view and the
- * phone's screen both draw this model.
+ * Who sees what the folder brings in is the connected folder's own Who can
+ * see and edit (3C9's screen, opened on the folder sync made for it: #5220,
+ * #7505). Web's view and the phone's screen both draw this model; web's
+ * Connect opens Google's own picker first (3C13, #7305).
  */
 export const DRIVE_SETTINGS_WORDS = {
   title: DRIVE_STATUS_WORDS.label,
   notConnected: "Not connected",
   connect: DRIVE_STATUS_WORDS.connectTitle,
   openFolder: DRIVE_STATUS_WORDS.openFolder,
-  /** Who sees what it brings in: today's Documents panel. */
+  /** Who sees what it brings in: the connected folder's Who can see and edit. */
   access: "Who sees its files",
-  accessLine: "Set on today's Documents page until it's rebuilt.",
+  accessLine: "Its subfolders start the same way.",
   disconnect: "Disconnect",
   disconnectTitle: (folder: string) => `Disconnect ${folder}?`,
   disconnectLine:
@@ -39,6 +41,27 @@ export const DRIVE_SETTINGS_WORDS = {
   line: "Files in the connected folder show in Documents and stay up to date.",
   offline: CHAPTER_CHANNELS_WORDS.offline,
 } as const;
+
+/**
+ * The folder sync made for the connected Drive folder, when the viewer may
+ * set who sees it (Can manage): what "Who sees its files" opens. Null
+ * before the first pass has made it, or for a viewer who can't manage it.
+ */
+export function driveRootFolder<
+  Folder extends {
+    drive_folder_id?: string | null;
+    my_level?: string | null;
+  },
+>(
+  folders: readonly Folder[] | null | undefined,
+  connection: { folder_id: string } | null | undefined,
+): Folder | null {
+  if (!connection || !Array.isArray(folders)) return null;
+  const root = folders.find(
+    (folder) => folder.drive_folder_id === connection.folder_id,
+  );
+  return root && root.my_level === "manage" ? root : null;
+}
 
 /** Who may connect and disconnect: the Drive routes' permission. */
 export function canManageDrive(
@@ -59,8 +82,13 @@ export function useDriveSettings({
   const status = useGoogleDriveStatus({ enabled: enabled && manages });
   const disconnect = useDisconnectGoogleDrive();
   const connection = status.data?.connection ?? null;
+  const folders = useDocumentFolders({
+    enabled: enabled && manages && !!connection,
+  });
   return {
     manages,
+    /** The connected folder's row in Documents, for Who sees its files. */
+    rootFolder: driveRootFolder(folders.data, connection),
     status,
     available: status.data?.available ?? false,
     connection,

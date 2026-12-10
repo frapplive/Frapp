@@ -22,6 +22,14 @@ const FOLDER_MIME = "application/vnd.google-apps.folder";
  * before it does.
  */
 const TOKEN_MARGIN_MS = 15 * 60_000;
+/**
+ * While the officer shares a picked folder with Frapp by hand (the API's
+ * `google_drive.share_by_hand`), Connect asks again this often, and for this
+ * long: shorter than `TOKEN_MARGIN_MS`, so the wait never outlives the
+ * sign-in. Both apps' Connect dialogs wait by these.
+ */
+export const DRIVE_SHARE_CHECK_MS = 10_000;
+export const DRIVE_SHARE_WAIT_MS = 10 * 60_000;
 /** How long the picker module may take to load before it counts as failed. */
 const LOAD_TIMEOUT_MS = 15_000;
 const LOAD_FAILED =

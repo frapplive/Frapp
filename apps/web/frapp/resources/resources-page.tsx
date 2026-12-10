@@ -41,6 +41,7 @@ import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
 import { folderPath, todaysPage, uploadPath } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
+import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
 import { ResourcesEmpty } from "./resources-empty";
 import { ResourcesMinutes } from "./resources-minutes";
@@ -83,7 +84,7 @@ const VIEW_LABELS: Record<ResourcesView, string> = {
  * place (3C6, #7298), and `?access=<id>` into a folder's Who can see and
  * edit or a file's Who can see (3C9, #7301): the addresses today's page
  * opens the same jobs at. The Drive symbol beside the title is 3C11's
- * (#7303).
+ * (#7303); `?panel=drive` is Drive's settings (3C13, #7505).
  */
 export function ResourcesPage() {
   const router = useRouter();
@@ -174,6 +175,11 @@ export function ResourcesPage() {
         onBack={backToPlace}
       />
     );
+  }
+  // Drive's settings, for whoever manages the documents (3C13, #7505): the
+  // Drive symbol's Drive settings for one without Settings' Resources page.
+  if (view === "documents" && panelParam === "drive" && data.viewer.manages) {
+    return <DrivePane onBack={backToPlace} />;
   }
   if (view === "documents" && accessParam && data.index) {
     const accessFolder = data.folderRows?.find((row) => row.id === accessParam);

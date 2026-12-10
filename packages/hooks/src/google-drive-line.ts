@@ -132,4 +132,27 @@ export const DRIVE_STATUS_WORDS = {
   connect: "Connect",
   connected: "Connected. Copying the folder now",
   cantConnect: "Couldn't connect the folder",
+  /**
+   * Connect by picking (3C13, #7505; #5583 on today's page): Google's own
+   * folder picker first, wherever this server has one, and the link one
+   * press away.
+   */
+  pickLine:
+    "Pick the folder in Google Drive. Frapp sees only the folder you pick.",
+  chooseFolder: "Choose a folder in Google Drive",
+  untitledFolder: "Untitled folder",
+  pickAgain: "Choose another folder",
+  cantPick: "Couldn't open Google's folder picker. Try again.",
+  useLink: "Paste a folder link instead",
+  usePicker: "Choose it in Google Drive instead",
+  /** The one step Google leaves to the officer: share it with Frapp. */
+  shareTitle: "Share it with Frapp as a Viewer",
+  shareLine:
+    "Google lets Frapp share only an empty folder by itself. Share this one in Drive and it connects here on its own.",
+  waiting: "Waiting for the share",
+  notShared: "Not shared yet",
+  checkShare: "Check again",
+  copyAddress: "Copy address",
+  copyFailed: "Couldn't copy. Select the address and copy it instead.",
+  connectedFolder: (name: string) => `${name} connected. Copying it now`,
 } as const;
