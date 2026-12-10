@@ -34,15 +34,24 @@ import { Symbol } from "../ui/symbol";
  * conversation the message is in included. The match is that shared rule's,
  * not the picker primitive's word-starts, so the same letters leave the
  * same conversations here and on web, in the same order.
+ *
+ * Send to a channel on posted minutes (#7285) asks where the same way, with
+ * its own title.
  */
 export function ForwardPicker({
   open,
   viewerId,
   onPick,
   onClose,
+  title = FORWARD_SHEET_TITLE,
 }: {
   open: boolean;
   viewerId: string | null;
+  /**
+   * The sheet's title: "Forward to", or "Send minutes to" where posted
+   * minutes are sent the same way (#7285).
+   */
+  title?: string;
   /** The conversation picked. The picker closes itself. */
   onPick: (destination: ForwardDestination) => void;
   onClose: () => void;
@@ -50,7 +59,7 @@ export function ForwardPicker({
   return (
     // The sheet draws nothing while closed, so each opening starts with an
     // empty search.
-    <Sheet open={open} onClose={onClose} title={FORWARD_SHEET_TITLE}>
+    <Sheet open={open} onClose={onClose} title={title}>
       <Destinations
         viewerId={viewerId}
         onPick={(destination) => {

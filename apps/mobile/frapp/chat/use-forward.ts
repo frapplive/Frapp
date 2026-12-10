@@ -14,6 +14,10 @@ import {
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
+  takeStagedMinutes,
+  type StagedMinutes,
+} from "@repo/chat-core/staged-minutes";
+import {
   chatMessagesKey,
   type ChannelCache,
   type RawChatMessage,
@@ -33,6 +37,7 @@ import { useConnection } from "@/lib/connection/use-connection";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
+import { MINUTES_SEND_WORDS } from "./minutes-send";
 
 /**
  * Forward in one conversation on the phone (#7028; web's `conversation.tsx`,
@@ -50,6 +55,11 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
  * says Forwarded. Offline it is held with a line saying so. One that fails
  * rejects, so the composer keeps the message and the note waiting; Send
  * again reuses its idempotency key until the note changes.
+ *
+ * Posted minutes sent here from the event page's Send to a channel (#7285)
+ * wait in the same strip, taken the same way (`staged-minutes`): one thing
+ * waits at a time, so minutes and a forward replace each other. Their Send
+ * is `useSendMinutesHere`'s.
  */
 export function useForward({
   channelId,
@@ -69,9 +79,9 @@ export function useForward({
   /** The forward is in the timeline: take the list to it. */
   onLanded: () => void;
 }): {
-  /** The message waiting above the composer, or `null`. */
+  /** The message, or the minutes, waiting above the composer, or `null`. */
   target: ComposerTarget | null;
-  /** Its remove: nothing is forwarded. */
+  /** Its remove: nothing is forwarded or sent. */
   cancel: () => void;
   /** A message's sheet picked where it goes (`useMessageActions`). */
   forwardTo: (waiting: ForwardTarget, destination: ForwardDestination) => void;
@@ -106,17 +116,28 @@ export function useForward({
       text: forwardTargetLine(waiting),
     });
   };
+  const waitToSendMinutes = (minutes: StagedMinutes) => {
+    if (!canWait) {
+      toast({ line: MINUTES_SEND_WORDS.unavailable });
+      return;
+    }
+    setTarget({ kind: "minutes", ...minutes });
+  };
   // Taken in an effect, once, each time this conversation comes to the
   // front: the names are read as it arrives. Taking lets go of one staged
   // for any other conversation.
   const wait = useRef(waitToForward);
+  const waitMinutes = useRef(waitToSendMinutes);
   useEffect(() => {
     wait.current = waitToForward;
+    waitMinutes.current = waitToSendMinutes;
   });
   useEffect(() => {
     if (!focused) return;
     const waiting = takeStagedForward(channelId);
     if (waiting) wait.current(waiting);
+    const minutes = takeStagedMinutes(channelId);
+    if (minutes) waitMinutes.current(minutes);
   }, [channelId, focused]);
 
   const forwardTo = useCallback(
@@ -165,6 +186,11 @@ export function useForward({
     cancel: useCallback(() => setTarget(null), []),
     forwardTo,
     send,
-    hold: isOffline && target ? COMPOSER_WORDS.forwardOffline : null,
+    hold:
+      isOffline && target
+        ? target.kind === "minutes"
+          ? MINUTES_SEND_WORDS.offline
+          : COMPOSER_WORDS.forwardOffline
+        : null,
   };
 }
