@@ -14,6 +14,8 @@ import {
   type DriveSyncState,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { featurePage } from "@repo/hooks/settings-feature-page";
+import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
@@ -22,7 +24,9 @@ import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { toast } from "../ui/toast";
-import { todaysPage } from "./resource-paths";
+
+/** Drive's settings in the new Settings (3F8, #7450). */
+const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=documents&view=drive`;
 
 const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
   current: "fr:text-ok",
@@ -106,10 +110,9 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               <ArrowUpRight aria-hidden="true" />
             </a>
           </Button>
-          {/* Who sees what it brings in and Disconnect stay on today's
-              Drive panel until the new look draws Drive's settings (#7303). */}
+          {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
           <Button size="small" asChild>
-            <a href={todaysPage("/documents")}>{DRIVE_STATUS_WORDS.settings}</a>
+            <a href={DRIVE_SETTINGS_PATH}>{DRIVE_STATUS_WORDS.settings}</a>
           </Button>
         </div>
       </div>

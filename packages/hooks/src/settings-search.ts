@@ -120,6 +120,18 @@ export const SETTINGS_PAGE_VIEWS = [
   "event-types",
   "sections",
   "drive",
+  // 3F9 (#7451): Points and hours' tools, Recruitment's lists.
+  "ledger",
+  "service-history",
+  "study-zones",
+  "goal-points",
+  "goal-service",
+  "goal-study",
+  "interest-form",
+  "stages",
+  "tags",
+  // 3F10 (#7452): Plan and billing's invoices.
+  "invoices",
 ] as const;
 
 export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
@@ -915,6 +927,45 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       },
     };
   }),
+  // Recruitment's stages and tags are edited with `rush:manage`
+  // (`rushPipelineAccess`), not `chapter-config:manage`, so a recruitment
+  // chair (R12Chair) has the Recruitment page and opens straight to it
+  // (3F9, #7451). Only who is shown the page changes; the server's rule
+  // doesn't. Only the new Settings lists these (`newSettingsOnly`).
+  {
+    id: "recruitment-stages",
+    label: "Recruitment stages",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment", view: "stages" },
+    newSettingsOnly: true,
+    keywords: ["rush", "pipeline", "stages", "columns", "prospects"],
+    requires: ["members:view", "rush:view", "rush:manage"],
+    module: "rush",
+    web: { page: "rush", params: { page: "stages" } },
+    phone: {
+      screen: "/module-settings",
+      params: { module: "rush", page: "stages" },
+      chapterOnly: true,
+    },
+  },
+  {
+    id: "recruitment-tags",
+    label: "Recruitment tags",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment", view: "tags" },
+    newSettingsOnly: true,
+    keywords: ["rush", "labels", "tags", "prospects"],
+    requires: ["members:view", "rush:view", "rush:manage"],
+    module: "rush",
+    web: { page: "rush", params: { page: "tags" } },
+    phone: {
+      screen: "/module-settings",
+      params: { module: "rush", page: "tags" },
+      chapterOnly: true,
+    },
+  },
   {
     id: "channels",
     label: "Channels",

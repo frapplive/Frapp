@@ -63,6 +63,6 @@ describe("a feature page", () => {
   it("reads the lists a page opens from its address", () => {
     expect(settingsPageView("reports")).toBe("reports");
     expect(settingsPageView("channels")).toBe("channels");
-    expect(settingsPageView("ledger")).toBeUndefined();
+    expect(settingsPageView("not-a-view")).toBeUndefined();
   });
 });

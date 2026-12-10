@@ -87,6 +87,16 @@ describe("the new Settings' pages", () => {
     ).toEqual([...USER, "chapter-chat", "reports"]);
   });
 
+  it("gives a recruitment chair Recruitment, from rush:manage (3F9)", () => {
+    const chair = {
+      ...as(["members:view", "rush:view", "rush:manage"]),
+      newSettings: true,
+    };
+    expect(ids(chair)).toEqual([...USER, "recruitment"]);
+    expect(ids({ ...chair, newSettings: false })).toEqual(USER);
+    expect(ids(as(["members:view", "rush:view"]))).toEqual(USER);
+  });
+
   it("hides an area whose module is off", () => {
     expect(
       ids({
