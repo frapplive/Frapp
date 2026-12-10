@@ -43,9 +43,18 @@ class FrappChatPushModule : Module() {
       appContext.reactContext?.let { ChatPushPresentationDelegate(it).stackedMessageIds() } ?: emptyMap()
     }
 
-    // At sign-out: the conversation shortcuts chat pushes published.
+    // At sign-out: the conversation shortcuts chat pushes published, and the
+    // stacked chat entries (#7079), which the next member's pushes would
+    // otherwise be added to.
     Function("clearChatShortcuts") {
-      appContext.reactContext?.let { ChatNotifications.clearShortcuts(it) }
+      appContext.reactContext?.let { context ->
+        ChatNotifications.clearShortcuts(context)
+        try {
+          ChatPushPresentationDelegate(context).dismissStacks()
+        } catch (e: Exception) {
+          android.util.Log.w("FrappChatPush", "Clearing stacked chat pushes failed", e)
+        }
+      }
       Unit
     }
   }

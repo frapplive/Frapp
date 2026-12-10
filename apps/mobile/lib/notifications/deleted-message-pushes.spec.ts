@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  chatPushesIn,
   chatPushMessageId,
   pushesQuotingMessages,
 } from "./deleted-message-pushes";
@@ -97,5 +98,49 @@ describe("pushesQuotingMessages (#4470)", () => {
     const presented = [single("a", "m3", "n3")];
     expect(pushesQuotingMessages(presented, new Set(["m1"]))).toEqual([]);
     expect(pushesQuotingMessages(presented, new Set(["m3"]))).toEqual(["a"]);
+  });
+});
+
+describe("chatPushesIn (#5154, #7079)", () => {
+  test("a single push names its own message and chapter", () => {
+    const presented = [
+      push("a", {
+        target: { screen: "chat", channelId: "c1" },
+        messageId: "m1",
+        chapterId: "ch1",
+      }),
+    ];
+    expect(chatPushesIn(presented)).toEqual([
+      { messageId: "m1", chapterId: "ch1" },
+    ]);
+  });
+
+  test("a stacked entry names every message it shows, once", () => {
+    const presented = [
+      push("a", {
+        target: { screen: "chat", channelId: "c1" },
+        messageId: "m3",
+        chapterId: "ch1",
+      }),
+    ];
+    const stacks = new Map([["a", ["m1", "m2", "m3"]]]);
+    expect(chatPushesIn(presented, stacks)).toEqual([
+      { messageId: "m1", chapterId: "ch1" },
+      { messageId: "m2", chapterId: "ch1" },
+      { messageId: "m3", chapterId: "ch1" },
+    ]);
+  });
+
+  test("a reminder or non-chat entry names none, stacked or not", () => {
+    const presented = [
+      push("r", {
+        target: { screen: "chat", channelId: "c1" },
+        reminder: true,
+        messageId: "m1",
+      }),
+      push("e", { target: { screen: "events" }, messageId: "m2" }),
+    ];
+    const stacks = new Map([["r", ["m0"]]]);
+    expect(chatPushesIn(presented, stacks)).toEqual([]);
   });
 });

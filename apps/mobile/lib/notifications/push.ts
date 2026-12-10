@@ -4,17 +4,15 @@ import { isWebOrExpoGo } from "../expo-go";
 import { createIsolatedModule } from "../isolated-module";
 import { requireNotifications } from "./push-module";
 import { isRecord, str } from "../more/narrow";
+import { chatChannelIdFrom, isThreadChatPush } from "./targets";
 import {
-  chatChannelIdFrom,
-  isThreadChatPush,
-  pushChapterIdFrom,
-} from "./targets";
-import {
-  chatPushMessageId,
+  chatPushesIn,
   pushesQuotingMessages,
+  type PresentedChatPush,
 } from "./deleted-message-pushes";
 import { chatPushStacks } from "./chat-push-style";
 import { PUSH_ACTION_CATEGORIES } from "./push-actions";
+export type { PresentedChatPush } from "./deleted-message-pushes";
 import type {
   NotificationsModule,
   PresentedNotification,
@@ -475,27 +473,24 @@ export async function presentedChatChannelIds(): Promise<Set<string>> {
   return ids;
 }
 
-/** A single-message chat push in the tray: its message, and its chapter. */
-export interface PresentedChatPush {
-  messageId: string;
-  /** `null` from a server that doesn't send it (`pushChapterIdFrom`). */
-  chapterId: string | null;
-}
-
 /**
  * The single-message chat pushes still in the tray (`chatPushMessageId`), for
  * the foreground check that asks the server which of their messages were
- * deleted while the app was closed (#5154).
+ * deleted while the app was closed (#5154). An entry Android stacked (#7079)
+ * also names every earlier message it shows (`chatPushStacks`), under the
+ * newest push's chapter, since one conversation is one chapter's.
  */
 export async function presentedChatPushes(): Promise<PresentedChatPush[]> {
-  const pushes = new Map<string, PresentedChatPush>();
-  for (const data of await presentedPushData()) {
-    const messageId = chatPushMessageId(data);
-    if (messageId !== null && !pushes.has(messageId)) {
-      pushes.set(messageId, { messageId, chapterId: pushChapterIdFrom(data) });
-    }
+  const mod = localOnlyModule();
+  if (!mod) return [];
+  let presented: PresentedNotification[];
+  try {
+    presented = await mod.getPresentedNotificationsAsync();
+  } catch {
+    // As in `clearReadChatNotifications`: nothing is found.
+    return [];
   }
-  return [...pushes.values()];
+  return chatPushesIn(presented, chatPushStacks());
 }
 
 /**

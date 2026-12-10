@@ -45,7 +45,8 @@ internal data class ChatPush(
   /**
    * The tray entry this push joins (#7079): one per conversation, like the
    * iPhone's `thread-id`. `chat:<channelId>:thread:<threadRootId>` for a thread
-   * reply (a thread clears on its own read, apart from its channel), else
+   * reply (the channel-read clear leaves thread pushes alone, so a thread
+   * never shares its channel's entry), else
    * `chat:<channelId>`, else `sender:<senderId>`. Null for a push with no
    * readable sender and for a reminder (`data.reminder`): those stand alone.
    */

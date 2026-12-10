@@ -43,7 +43,9 @@ export function drawsChatPushes(): boolean {
  * At sign-out, removes the conversation shortcuts chat pushes published on
  * Android (the launcher's long-press menu, the system's conversation
  * settings), so the next person on the phone doesn't see the last member's
- * conversations, names and photos. A no-op anywhere the module isn't.
+ * conversations, names and photos. It also cancels the stacked chat entries
+ * in the tray (#7079), which the next member's pushes would otherwise join.
+ * A no-op anywhere the module isn't.
  */
 export function clearChatShortcuts(): void {
   try {

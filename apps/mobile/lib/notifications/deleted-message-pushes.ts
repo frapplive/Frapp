@@ -1,5 +1,5 @@
 import { isRecord, str } from "../more/narrow";
-import { chatChannelIdFrom } from "./targets";
+import { chatChannelIdFrom, pushChapterIdFrom } from "./targets";
 import type { PresentedNotification } from "./push-types";
 
 /**
@@ -48,4 +48,37 @@ export function pushesQuotingMessages(
       return stacked?.some((m) => messageIds.has(m)) === true;
     })
     .map((n) => n.request.identifier);
+}
+
+/** A chat message a tray entry shows: its id, and its chapter. */
+export interface PresentedChatPush {
+  messageId: string;
+  /** `null` from a server that doesn't send it (`pushChapterIdFrom`). */
+  chapterId: string | null;
+}
+
+/**
+ * Every message the tray's chat entries show, for the foreground check that
+ * asks the server which were deleted while the app was closed (#5154): each
+ * single-message push's own `messageId`, and for an entry Android stacked
+ * (#7079) every earlier message `stacks` lists under its identifier, under
+ * the newest push's chapter, since one conversation is one chapter's.
+ */
+export function chatPushesIn(
+  presented: readonly PresentedNotification[],
+  stacks: ReadonlyMap<string, readonly string[]> = new Map(),
+): PresentedChatPush[] {
+  const pushes = new Map<string, PresentedChatPush>();
+  for (const n of presented) {
+    const data = n.request.content.data;
+    const own = chatPushMessageId(data);
+    if (own === null) continue;
+    const chapterId = pushChapterIdFrom(data);
+    const stacked = stacks.get(n.request.identifier) ?? [];
+    for (const messageId of [...stacked, own]) {
+      if (!pushes.has(messageId))
+        pushes.set(messageId, { messageId, chapterId });
+    }
+  }
+  return [...pushes.values()];
 }
