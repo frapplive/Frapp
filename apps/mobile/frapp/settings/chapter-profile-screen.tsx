@@ -217,11 +217,9 @@ function LookRows({ settings }: { settings: ChapterProfileSettings }) {
   const openView = useOpenView();
   const background = useChapterChatBackground();
   const config = settings.configQuery.data;
-  const branding = {
-    ...settings.branding,
-    show_greek_letters:
-      settings.branding.show_greek_letters !== false && !settings.lettersHidden,
-  };
+  // The mark draws through `chapterMarkFor`, which keeps an organization's
+  // hidden letters out (FIJI).
+  const branding = settings.branding;
   return (
     <Group>
       <Row

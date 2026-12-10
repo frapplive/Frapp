@@ -58,6 +58,12 @@ const ALLOWED: Record<string, string> = {
     "the phone's Settings input for the field (#6027), not drawn for an organization that hides its letters",
   "apps/mobile/components/settings/chapter-mark-page.tsx":
     "the phone's Chapter mark preview (#6027), which feeds resolveChapterMark",
+  "apps/web/frapp/settings/chapter-profile-about.tsx":
+    "the new Settings' Identity and founding input for the field (#7446), not drawn for an organization that hides its letters",
+  "apps/mobile/frapp/settings/chapter-profile-about.tsx":
+    "the phone's new Identity and founding input for the field (#7446), not drawn for an organization that hides its letters",
+  "packages/hooks/src/settings-chapter-profile.ts":
+    "the new Settings' words for the Greek letters field's label and placeholder (#7446)",
   "apps/web/components/settings/settings-chapter-mark-card.tsx":
     "the Settings preview, which feeds resolveChapterMark",
   "apps/mobile/app/(auth)/create-chapter.tsx":

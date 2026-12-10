@@ -19,6 +19,7 @@ import {
 } from "@repo/hooks";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
+  chapterMarkDraftOf,
   chapterMarkLettersDiff,
   chapterMarkShortNameDiff,
 } from "@repo/hooks/chapter-tab";
@@ -72,11 +73,9 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
   const patch = usePatchOrgConfig();
   const lettersPending = usePendingConfigKeys().has("branding");
   const canManage = settings.canManage && !isOffline;
-  const branding = {
-    ...settings.branding,
-    show_greek_letters:
-      settings.branding.show_greek_letters !== false && !settings.lettersHidden,
-  };
+  // The mark draws through `chapterMarkFor`, which keeps an organization's
+  // hidden letters out (FIJI).
+  const branding = settings.branding;
   return (
     <>
       {settings.canManage ? null : <ReadOnlyLine />}
@@ -107,7 +106,7 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
                 trailing={
                   <Switch
                     label={WORDS.showLetters}
-                    checked={branding.show_greek_letters}
+                    checked={chapterMarkDraftOf(branding).showLetters}
                     disabled={!canManage || lettersPending}
                     onCheckedChange={(next) =>
                       patch
