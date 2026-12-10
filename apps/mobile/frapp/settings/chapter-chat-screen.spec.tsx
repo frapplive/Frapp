@@ -14,6 +14,10 @@ const state = vi.hoisted(() => ({
   patch: vi.fn(),
   offline: false,
   setTier: vi.fn(),
+  categories: [] as { id: string; name: string; display_order: number }[],
+  createCategory: vi.fn(() => true),
+  removeCategory: vi.fn(async () => true),
+  saveChannel: vi.fn(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -43,6 +47,37 @@ vi.mock("@repo/hooks", async () => {
   ];
   return {
     ...actual,
+    useChannelTree: () => ({
+      loaded: state.channels !== undefined,
+      failed: false,
+      retry: vi.fn(),
+      channels: state.channels ?? [],
+      categories: state.categories,
+      sections: actual.channelTree(
+        (state.channels ?? []) as never[],
+        state.categories,
+      ),
+    }),
+    useCategoryActions: () => ({
+      waiting: false,
+      create: state.createCategory,
+      rename: vi.fn(async () => true),
+      remove: state.removeCategory,
+      move: vi.fn(),
+    }),
+    useNewChannelForm: () => ({
+      name: "study",
+      setName: vi.fn(),
+      categoryId: "none",
+      setCategoryId: vi.fn(),
+      isPrivate: false,
+      setPrivate: vi.fn(),
+      problem: null,
+      unmet: null,
+      sending: false,
+      categoryOptions: [{ value: "none", label: "No category" }],
+      save: state.saveChannel,
+    }),
     useChapterAccent: () => null,
     useFeatureModule: (module?: { key: string }) => ({
       ready: true,
@@ -156,6 +191,7 @@ describe("the phone's Chapter › Chat", () => {
     state.channels = [GENERAL, ANNOUNCE];
     state.reports = { open: [report()] };
     state.offline = false;
+    state.categories = [];
     state.setModule.mockResolvedValue(true);
     state.resolve.mockResolvedValue({});
   });
@@ -261,6 +297,29 @@ describe("the phone's Chapter › Chat", () => {
     await draw(<ChannelsScreen />);
     await press("general");
     expect(router.push).toHaveBeenCalledWith("/channel-settings?channelId=c1");
+  });
+
+  it("puts each channel under its category, with the categories to arrange", async () => {
+    state.categories = [{ id: "k1", name: "Social", display_order: 0 }];
+    state.channels = [GENERAL, { ...ANNOUNCE, category_id: "k1" }];
+    await draw(<ChannelsScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("Categories");
+    expect(said.indexOf("Social")).toBeLessThan(said.indexOf("announcements"));
+    expect(said).toContain("No category");
+  });
+
+  it("opens New channel and creates it", async () => {
+    await draw(<ChannelsScreen />);
+    await press("New channel");
+    await press("Create channel");
+    expect(state.saveChannel).toHaveBeenCalled();
+  });
+
+  it("offers no New channel without channels:create", async () => {
+    state.permissions = ["channels:manage"];
+    await draw(<ChannelsScreen />);
+    expect(named("New channel")).toHaveLength(0);
   });
 
   describe("the report queue (#6104)", () => {

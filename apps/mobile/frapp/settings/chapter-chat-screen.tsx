@@ -46,6 +46,7 @@ import {
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { settingsPageRoute } from "../shell/places";
+import { ChannelsView } from "./chapter-channels";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, radius, space, text } from "../theme";
 import { Button } from "../ui/button";
@@ -184,55 +185,14 @@ function ChatTools() {
   );
 }
 
-/** The chapter's channels, each opening its settings where they are today. */
+/** The chapter's channels and categories (`chapter-channels.tsx`). */
 export function ChannelsScreen() {
   const open = useShellNav();
-  const { query, rows } = useChannelRows();
   return (
-    <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={CHAT_TITLE}
-          title={CHAPTER_CHAT_WORDS.channels}
-        />
-      }
-    >
-      {query.data === undefined ? (
-        query.isError ? (
-          <ErrorCard
-            title={CHAPTER_CHAT_WORDS.channelsFailed}
-            onRetry={() => void query.refetch()}
-          />
-        ) : null
-      ) : rows.length === 0 ? (
-        <EmptyLine line={CHAPTER_CHAT_WORDS.noChannels} />
-      ) : (
-        <View>
-          <Group>
-            {[...rows]
-              .sort((a, b) => a.name.localeCompare(b.name))
-              .map((channel) => (
-                <Row
-                  key={channel.id}
-                  size="compact"
-                  lead={
-                    <Symbol
-                      name="channel"
-                      size="small"
-                      tint={color.textFaint}
-                    />
-                  }
-                  title={channel.name}
-                  trailing={opens}
-                  onOpen={() => open(todayChannelSettings(channel.id))}
-                />
-              ))}
-          </Group>
-          <Footnote>{CHAPTER_CHAT_WORDS.channelsLine}</Footnote>
-        </View>
-      )}
-    </Screen>
+    <ChannelsView
+      backTo={CHAT_TITLE}
+      onOpenChannel={(channelId) => open(todayChannelSettings(channelId))}
+    />
   );
 }
 
