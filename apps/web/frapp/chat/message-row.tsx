@@ -4,9 +4,9 @@ import { memo, useState, type ReactNode } from "react";
 import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
-import { readDrawnCard } from "@repo/chat-core/card-lines";
+import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import {
-  isCardMessage,
+  isDrawnCard,
   opensThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
@@ -187,6 +187,8 @@ function SentMessageBody({
   const wordsState: keyof typeof WORDS_STATE_CLASSES =
     confirmed || failed ? "settled" : "sending";
   const card = readDrawnCard(message);
+  const note =
+    card?.kind === "minutes" ? minutesCardNote(message, card.payload) : null;
 
   const row = (
     <div
@@ -255,7 +257,26 @@ function SentMessageBody({
           </div>
         ) : null}
         {card ? (
-          <MessageCard message={message} card={card} kit={kit} />
+          <>
+            {/* Minutes sent to the channel carry the sender's note above
+                the card, never the fallback line the card already says. */}
+            {note ? (
+              <div
+                className={cn(
+                  "fr:text-body fr:break-words fr:whitespace-pre-wrap",
+                  WORDS_STATE_CLASSES[wordsState],
+                )}
+              >
+                <MessageBody content={note} chips={chips} />
+                {showsEditedMarker(message) ? (
+                  <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
+                    {MESSAGE_WORDS.edited}
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
+            <MessageCard message={message} card={card} kit={kit} />
+          </>
         ) : (
           <div
             className={cn(
@@ -403,7 +424,7 @@ export function Words({
   if (message.is_deleted) {
     return <span className="fr:text-text-faint">{MESSAGE_WORDS.deleted}</span>;
   }
-  if (isCardMessage(message)) {
+  if (isDrawnCard(message)) {
     return (
       <span className="fr:text-text-muted">
         <EmojiText text={replyPreviewText(message)} />

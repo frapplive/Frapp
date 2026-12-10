@@ -16,11 +16,13 @@ import {
   isModuleEnabled,
   isUnnamedGroupDmName,
   mentionPicksIn,
+  minutesCardFallback,
   readMentionPicks,
   unnamedGroupDmName,
   withoutObjectReplacement,
   type ChatMessageFlag,
   type MentionPick,
+  type MinutesCardPayload,
 } from '@repo/validation';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
 import { loadOrganizedCard, stampCardClosed } from './card-close';
@@ -251,6 +253,10 @@ const SERVER_ONLY_KINDS: ReadonlySet<ChatMessageKind> = new Set([
   // Frapp sender. A client that could post one would be writing in Frapp's
   // name with sources it made up.
   'ask_answer',
+  // Posted minutes sent to a channel (#7285). Written only by
+  // `sendMinutesCard`, from minutes `MeetingService.channelCardFor` read under
+  // their own rule, so nobody can put another name or day on a meeting.
+  'minutes',
 ]);
 
 /**
@@ -1661,6 +1667,56 @@ export class ChatService {
     return { ...masked, deduplicated };
   }
 
+  /**
+   * Send posted minutes to a channel or DM as a card (#7285,
+   * `spec/behavior/meetings.md` § Sending minutes to a channel): the card the
+   * caller (`MeetingController.send`) read with `MeetingService.channelCardFor`,
+   * which refuses a draft and minutes the sender can't read. The channel's own
+   * rules apply as to any send. With no note typed, `content` is the card's
+   * one line in the sender's zone, which a build that can't draw the card
+   * shows instead. A retry with the same `client_message_id` answers the
+   * message already sent.
+   */
+  async sendMinutesCard(input: {
+    card: Omit<MinutesCardPayload, 'content_is_label'>;
+    chapter_id: string;
+    sender_id: string;
+    channel_id: string;
+    content?: string | null;
+    client_message_id?: string | null;
+    mention_picks?: readonly MentionPick[] | null;
+  }): Promise<MaskedChatMessage & { deduplicated: boolean }> {
+    const note = withoutObjectReplacement(input.content ?? '');
+    const typed = note.trim() !== '';
+    const content = typed
+      ? note
+      : minutesCardFallback(
+          input.card,
+          (await this.notifications.timeZoneFor(input.sender_id)) ?? undefined,
+        );
+    const payload: MinutesCardPayload = {
+      ...input.card,
+      content_is_label: !typed,
+    };
+    const { message, deduplicated } = await this.sendMessage({
+      chapter_id: input.chapter_id,
+      channel_id: input.channel_id,
+      sender_id: input.sender_id,
+      content,
+      kind: 'minutes',
+      payload: { ...payload },
+      client_message_id: input.client_message_id ?? null,
+      mention_picks: typed ? (input.mention_picks ?? null) : null,
+      system_originated: true,
+    });
+    const masked = await this.maskOne(
+      message,
+      input.chapter_id,
+      input.sender_id,
+    );
+    return { ...masked, deduplicated };
+  }
+
   /** The copy a forward of `source` carries, or a 400 when it can't be forwarded. */
   private async forwardedCopyOf(
     source: ChatMessage,
@@ -1922,9 +1978,10 @@ export class ChatService {
 
     // A card's body is its payload, and its `content` is the line a push,
     // the channel preview and search read for it (a form's or sign-up's
-    // title, a poll's question): not the member's words to edit. The clients
-    // hide Edit on every card (`CARD_KINDS` in `@repo/chat-core`); this is the
-    // rule, so an edit can't make that line disagree with the card.
+    // title, a poll's question, a minutes card's line): not the member's
+    // words to edit. The clients offer Edit on a text message only
+    // (`canEditMessage` in `@repo/chat-core`); this is the rule, so an edit
+    // can't make that line disagree with the card.
     if ((message.kind ?? 'text') !== 'text') {
       throw new BadRequestException('A card cannot be edited');
     }

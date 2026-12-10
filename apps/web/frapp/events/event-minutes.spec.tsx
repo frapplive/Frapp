@@ -1,5 +1,11 @@
 import { handedEventFormName } from "@repo/chat-core/event-form";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
@@ -216,8 +222,14 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
           "Three people on each kitchen crew",
           "Every member takes three or four nights a semester.",
         ),
-        decision("Formal moves to Saturday, February 20", "Moved for the venue."),
-        decision("$600 for twelve new study room chairs", "From the house fund."),
+        decision(
+          "Formal moves to Saturday, February 20",
+          "Moved for the venue.",
+        ),
+        decision(
+          "$600 for twelve new study room chairs",
+          "From the house fund.",
+        ),
         decision("A second fridge", "For the third floor."),
         decision("A brotherhood retreat", "In March."),
       ],
@@ -245,7 +257,9 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
       ],
       overdue: 1,
       done: [task(8, "Book the DJ", "done", "Ada", true, "t8")],
-      notTasks: [task(9, "Think about spring", null, "Nobody named yet · Not a task")],
+      notTasks: [
+        task(9, "Think about spring", null, "Nobody named yet · Not a task"),
+      ],
       mine: 2,
     },
     ...overrides,
@@ -295,21 +309,33 @@ describe("a meeting's minutes on its event page", () => {
         .getAllByRole("tab")
         .map((tab) => tab.textContent),
     ).toEqual(["Summary", "Notes", "Tasks", "People"]);
-    expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen
+        .getByRole("tab", { name: "Summary" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
     expect(screen.getByText("Yours from this meeting")).toBeTruthy();
     expect(screen.getByText("Submit your spring housing form")).toBeTruthy();
     expect(screen.getByText("Due Thursday, December 3")).toBeTruthy();
-    expect(screen.getByText("Formal moves to Saturday, February 20.")).toBeTruthy();
+    expect(
+      screen.getByText("Formal moves to Saturday, February 20."),
+    ).toBeTruthy();
     // A date with its event opens it; one without doesn't.
     expect(
-      screen.getByRole("link", { name: "Friday, December 4" }).getAttribute("href"),
+      screen
+        .getByRole("link", { name: "Friday, December 4" })
+        .getAttribute("href"),
     ).toContain("e2");
-    expect(screen.getByText("Power Point Night · On the calendar")).toBeTruthy();
+    expect(
+      screen.getByText("Power Point Night · On the calendar"),
+    ).toBeTruthy();
     // A Yours row opens the task it became; one with no task isn't a button.
     expect(
       screen.queryByRole("link", { name: "Submit your spring housing form" }),
     ).toBeNull();
-    expect(screen.queryByRole("link", { name: "Wednesday, December 9" })).toBeNull();
+    expect(
+      screen.queryByRole("link", { name: "Wednesday, December 9" }),
+    ).toBeNull();
   });
 
   it("opens the task a Yours row became on the task page", () => {
@@ -327,7 +353,9 @@ describe("a meeting's minutes on its event page", () => {
     state.minutes = posted();
     state.canCreateEvents = false;
     const { unmount } = render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("button", { name: "Add to Calendar" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Add to Calendar" }),
+    ).toBeNull();
     unmount();
     state.canCreateEvents = true;
     render(<EventPage eventId="e1" />);
@@ -335,7 +363,9 @@ describe("a meeting's minutes on its event page", () => {
     const adds = screen.getAllByRole("button", { name: "Add to Calendar" });
     expect(adds).toHaveLength(1);
     await userEvent.click(adds[0]!);
-    expect(state.routerPush).toHaveBeenCalledWith("/events?new=1&day=2026-12-09");
+    expect(state.routerPush).toHaveBeenCalledWith(
+      "/events?new=1&day=2026-12-09",
+    );
     expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
     state.canCreateEvents = false;
   });
@@ -369,7 +399,9 @@ describe("a meeting's minutes on its event page", () => {
     expect(screen.getByText("A brotherhood retreat")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Show fewer" })).toBeTruthy();
 
-    expect(screen.getByText("Whether seniors keep their parking spots")).toBeTruthy();
+    expect(
+      screen.getByText("Whether seniors keep their parking spots"),
+    ).toBeTruthy();
     expect(screen.getByText("Tabled from Sunday, November 22")).toBeTruthy();
     expect(screen.getByText("20 topics")).toBeTruthy();
     await userEvent.click(screen.getByRole("button", { name: "Transcript" }));
@@ -379,12 +411,19 @@ describe("a meeting's minutes on its event page", () => {
   it("offers Edit minutes in the ⋯ only to whoever may edit them", async () => {
     state.minutes = posted();
     const { unmount } = render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+    // Any reader may send them to a channel (#7285); only an editor edits.
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(
+      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Edit minutes/ })).toBeNull();
     unmount();
     state.minutes = posted({ canEdit: true });
     render(<EventPage eventId="e1" />);
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
-    await userEvent.click(screen.getByRole("menuitem", { name: /Edit minutes/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /Edit minutes/ }),
+    );
     expect(state.pushHref).toHaveBeenCalledWith("/events?minutes=m1");
   });
 
@@ -430,7 +469,9 @@ describe("a part of the minutes on its own page", () => {
       },
     };
     render(<EventsPlace />);
-    expect(screen.getByRole("heading", { level: 1, name: "Announcements" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Announcements" }),
+    ).toBeTruthy();
     expect(screen.getByText("Housing forms are due Thursday")).toBeTruthy();
     expect(screen.getByText("Treasurer:", { exact: false })).toBeTruthy();
   });
@@ -438,7 +479,9 @@ describe("a part of the minutes on its own page", () => {
   it("ignores a part it doesn't know, and opens the event", () => {
     state.params = new URLSearchParams("event=e1&part=decisions");
     render(<EventsPlace />);
-    expect(screen.getByRole("heading", { level: 1, name: "Chapter" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Chapter" }),
+    ).toBeTruthy();
   });
 
   it("reads Discussion by topic", () => {
@@ -459,7 +502,9 @@ describe("a part of the minutes on its own page", () => {
       },
     };
     render(<EventsPlace />);
-    expect(screen.getByRole("heading", { level: 2, name: "Kitchen crews" })).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Kitchen crews" }),
+    ).toBeTruthy();
     expect(screen.getByText("Three on a crew")).toBeTruthy();
   });
 
@@ -469,7 +514,9 @@ describe("a part of the minutes on its own page", () => {
       "Elias Brandt: Next is kitchen crews.\nSpeaker 4: Does that mean more nights?",
     );
     render(<EventsPlace />);
-    expect(screen.getByText("Chapter · Sunday, November 29 · 2 voices")).toBeTruthy();
+    expect(
+      screen.getByText("Chapter · Sunday, November 29 · 2 voices"),
+    ).toBeTruthy();
     // A named member leads with a face; a numbered voice is a chip.
     expect(screen.getByRole("img", { name: "Elias Brandt" })).toBeTruthy();
     expect(screen.getByText("Speaker 4")).toBeTruthy();
@@ -488,7 +535,9 @@ describe("a part of the minutes on its own page", () => {
     state.params = new URLSearchParams("event=e1&part=transcript");
     state.part = transcript("Speaker 1: Hello.");
     render(<EventsPlace />);
-    await userEvent.click(screen.getByRole("button", { name: /Back to Chapter/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Back to Chapter/ }),
+    );
     expect(state.close).toHaveBeenCalledWith(["part"]);
   });
 
@@ -496,7 +545,9 @@ describe("a part of the minutes on its own page", () => {
     state.params = new URLSearchParams("event=e1&part=old_business");
     state.part = { status: "gone" };
     render(<EventsPlace />);
-    expect(screen.getByText("This part of the minutes isn't here.")).toBeTruthy();
+    expect(
+      screen.getByText("This part of the minutes isn't here."),
+    ).toBeTruthy();
   });
 });
 
@@ -543,7 +594,12 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     state.people = {
       status: "ready",
       missed: [
-        { userId: "u3", name: "Sam Whitlock", avatarUrl: null, status: "excused" },
+        {
+          userId: "u3",
+          name: "Sam Whitlock",
+          avatarUrl: null,
+          status: "excused",
+        },
         { userId: "u4", name: "Ben Carver", avatarUrl: null, status: "absent" },
       ],
       came: [
@@ -559,9 +615,13 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.getByRole("button", { name: "Late" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excused" })).toBeTruthy();
     // The past card and the page's own People moved into the tab.
-    expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Edit attendance" }),
+    ).toHaveLength(1);
     expect(screen.queryByText("Who's coming")).toBeNull();
-    await userEvent.click(screen.getByRole("button", { name: "Edit attendance" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Edit attendance" }),
+    );
     expect(state.push).toHaveBeenCalledWith({ attend: "1" });
   });
 
@@ -614,7 +674,9 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     render(<EventPage eventId="e1" />);
     // EventPeople's skeleton, in the tab; the past card keeps Edit attendance.
     expect(screen.getByLabelText("Who's coming")).toBeTruthy();
-    expect(screen.getAllByRole("button", { name: "Edit attendance" })).toHaveLength(1);
+    expect(
+      screen.getAllByRole("button", { name: "Edit attendance" }),
+    ).toHaveLength(1);
   });
 
   it("has no People tab where the chapter shows readers no attendance", () => {
@@ -627,7 +689,10 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
   });
 });
 
-const NAMES: Record<string, string> = { tess: "Tess Vaughn", sam: "Sam Whitlock" };
+const NAMES: Record<string, string> = {
+  tess: "Tess Vaughn",
+  sam: "Sam Whitlock",
+};
 
 /** The reader's own draft under the tabs (3B7), with an editor to change it. */
 function draftMinutes(
@@ -638,7 +703,11 @@ function draftMinutes(
   const base = posted() as Extract<EventMinutes, { status: "posted" }>;
   return {
     status: "draft",
-    meeting: { id: "m1", event_name: "Chapter", status: "draft" } as DraftMinutes["meeting"],
+    meeting: {
+      id: "m1",
+      event_name: "Chapter",
+      status: "draft",
+    } as DraftMinutes["meeting"],
     tabs: ["summary", "notes", "tasks", "people"],
     savedLine: "Saved at 9:41 PM",
     summary: { ...base.summary, yours: [] },
@@ -670,7 +739,11 @@ const item = (patch: Partial<MeetingActionItem>): MeetingActionItem => ({
 
 describe("the reader's own draft under the tabs (3B7)", () => {
   const items = [
-    item({ text: "Send the housing form", owner_user_id: "tess", due_date: "2026-11-30" }),
+    item({
+      text: "Send the housing form",
+      owner_user_id: "tess",
+      due_date: "2026-11-30",
+    }),
     item({ text: "Submit your housing form", audience: "invited" }),
     item({ text: "Ask the university about a washer" }),
   ];
@@ -690,7 +763,9 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     // Edit is the minutes'; the event's own moves to the ⋯.
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     await waitFor(() =>
-      expect(state.pushHref).toHaveBeenCalledWith(expect.stringContaining("minutes=m1")),
+      expect(state.pushHref).toHaveBeenCalledWith(
+        expect.stringContaining("minutes=m1"),
+      ),
     );
     await userEvent.click(screen.getByRole("button", { name: /^More/ }));
     await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
@@ -706,7 +781,9 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     expect(screen.getByText("1 · In the minutes, not yet tasks")).toBeTruthy();
     expect(
       // Named as the roster names them (this spec's roster names each by id).
-      screen.getByRole("button", { name: "Who Send the housing form is for, tess" }),
+      screen.getByRole("button", {
+        name: "Who Send the housing form is for, tess",
+      }),
     ).toBeTruthy();
     expect(
       screen.getByRole("button", {
@@ -735,19 +812,28 @@ describe("the reader's own draft under the tabs (3B7)", () => {
         name: "Who Ask the university about a washer is for, Add someone",
       }),
     );
-    await userEvent.click(screen.getByRole("checkbox", { name: "Sam Whitlock" }));
+    await userEvent.click(
+      screen.getByRole("checkbox", { name: "Sam Whitlock" }),
+    );
     expect(edit).toHaveBeenLastCalledWith({
       action_items: [
         items[0],
         items[1],
-        { ...items[2], owner_user_id: "sam", assignee_ids: null, audience: null },
+        {
+          ...items[2],
+          owner_user_id: "sam",
+          assignee_ids: null,
+          audience: null,
+        },
       ],
     });
     await userEvent.click(
       screen.getByRole("button", { name: "More for Send the housing form" }),
     );
     await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
-    expect(edit).toHaveBeenLastCalledWith({ action_items: [items[1], items[2]] });
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [items[1], items[2]],
+    });
   });
 
   it("posts with the named items made tasks, then lands on Tasks", async () => {
@@ -771,7 +857,9 @@ describe("the reader's own draft under the tabs (3B7)", () => {
     const loadTheirs = vi.fn(async () => true);
     state.minutes = draftMinutes(items, { stale: true, loadTheirs });
     render(<EventPage eventId="e1" />);
-    await userEvent.click(screen.getByRole("button", { name: /Load their version/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: /Load their version/ }),
+    );
     expect(loadTheirs).toHaveBeenCalled();
   });
 });
@@ -815,7 +903,9 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
   it("draws nothing with nothing waiting", () => {
     state.minutes = posted();
     render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("region", { name: "Suggested tasks" })).toBeNull();
+    expect(
+      screen.queryByRole("region", { name: "Suggested tasks" }),
+    ).toBeNull();
   });
 
   it("names everyone the minutes named, one at a time, and creates it as shown", async () => {
@@ -832,9 +922,13 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
         name: "Who Bring two folding tables is for, tess and sam",
       }),
     ).toBeTruthy();
-    await userEvent.click(within(region).getByRole("button", { name: "Next suggestion" }));
+    await userEvent.click(
+      within(region).getByRole("button", { name: "Next suggestion" }),
+    );
     expect(shown.next).toHaveBeenCalled();
-    await userEvent.click(within(region).getByRole("button", { name: "Create task" }));
+    await userEvent.click(
+      within(region).getByRole("button", { name: "Create task" }),
+    );
     await waitFor(() => expect(shown.create).toHaveBeenCalled());
     expect(state.toast).toHaveBeenCalledWith({ line: "Task created" });
   });
@@ -854,7 +948,9 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
       }),
     ).toBeTruthy();
     expect(
-      screen.getByRole("button", { name: /^Suggested: a week after the meeting/ }).className,
+      screen.getByRole("button", {
+        name: /^Suggested: a week after the meeting/,
+      }).className,
     ).toContain("border-dashed");
   });
 
@@ -874,14 +970,20 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     await userEvent.click(
       screen.getByRole("menuitem", { name: "Change before creating" }),
     );
-    expect(screen.getByRole("heading", { name: "Change before creating" })).toBeTruthy();
     expect(
-      (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement).value,
+      screen.getByRole("heading", { name: "Change before creating" }),
+    ).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement)
+        .value,
     ).toBe("Bring two folding tables");
   });
 
   it("sends it to the next meeting's agenda, with Undo in the toast", async () => {
-    const undo = vi.fn(async () => ({ ok: true as const, line: "Put back in suggested tasks" }));
+    const undo = vi.fn(async () => ({
+      ok: true as const,
+      line: "Put back in suggested tasks",
+    }));
     const shown = card({
       toAgenda: vi.fn(async () => ({
         ok: true as const,
@@ -909,7 +1011,9 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     expect(said.action.label).toBe("Undo");
     await said.action.onAction();
     expect(undo).toHaveBeenCalled();
-    expect(state.toast).toHaveBeenLastCalledWith({ line: "Put back in suggested tasks" });
+    expect(state.toast).toHaveBeenLastCalledWith({
+      line: "Put back in suggested tasks",
+    });
   });
 
   it("offers Report this only to a member who may use AI, and opens the report", async () => {
@@ -926,7 +1030,9 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "More for Bring two folding tables" }),
     );
-    await userEvent.click(screen.getByRole("menuitem", { name: "Report this" }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Report this" }),
+    );
     expect(screen.getByText("Report this suggestion")).toBeTruthy();
   });
 
@@ -946,9 +1052,13 @@ describe("the suggested-task card on posted minutes (3B7)", () => {
     render(<EventPage eventId="e1" />);
     expect(screen.getByText("Looks like a task you already have")).toBeTruthy();
     expect(screen.getByText("Bring folding tables")).toBeTruthy();
-    await userEvent.click(screen.getByRole("button", { name: "Already a task" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Already a task" }),
+    );
     await waitFor(() => expect(shown.sameAsTwin).toHaveBeenCalled());
-    await userEvent.click(screen.getByRole("button", { name: "Create anyway" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Create anyway" }),
+    );
     expect(shown.notTwin).toHaveBeenCalled();
   });
 });

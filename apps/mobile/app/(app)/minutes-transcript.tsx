@@ -14,6 +14,9 @@ import {
   SkeletonText,
 } from "@/components/state-block";
 import { TranscriptLines } from "@/components/minutes/transcript-lines";
+import { arrivedByLink } from "@/lib/links/link-arrival";
+import { useMinutesLinkHandoff } from "@/lib/links/link-handoff";
+import { firstParam } from "@/lib/route-params";
 import { useFrappTheme } from "@/lib/theme";
 
 /**
@@ -26,11 +29,54 @@ import { useFrappTheme } from "@/lib/theme";
  */
 export default function MinutesTranscriptScreen() {
   if (isBetaOffModule("meetings")) return <Redirect href="/you" />;
-  return <MinutesTranscriptBody />;
+  return <MinutesTranscriptRoute />;
+}
+
+/**
+ * A link from outside the app (`lib/links/link-handoff.ts`) opens the
+ * transcript where the new Frapp keeps it, for an account whose preview
+ * switch answers on (3B12, #7290): over its meeting's screen
+ * (`/x/minutes-part`), or a draft's in the editor. The minutes' own
+ * Transcript row never carries the mark, so it keeps this screen.
+ */
+function MinutesTranscriptRoute() {
+  const params = useLocalSearchParams();
+  const id = firstParam(params.id);
+  const held = useMinutesLinkHandoff(
+    id,
+    "transcript",
+    arrivedByLink(params.from),
+  );
+  if (!held) return <MinutesTranscriptBody />;
+  return (
+    <ScreenShell
+      back={{
+        label: "Minutes",
+        href: { pathname: "/minutes-details", params: { id: id ?? "" } },
+      }}
+      title={MEETING_COPY.transcript}
+    >
+      <TranscriptSkeleton />
+    </ScreenShell>
+  );
+}
+
+function TranscriptSkeleton() {
+  const { tokens } = useFrappTheme();
+  return (
+    <SkeletonRegion label={MEETING_COPY.transcript}>
+      {(["92%", "84%", "88%", "70%", "90%", "60%"] as const).map((width) => (
+        <SkeletonText
+          key={width}
+          role={tokens.typography.role.body}
+          width={width}
+        />
+      ))}
+    </SkeletonRegion>
+  );
 }
 
 function MinutesTranscriptBody() {
-  const { tokens } = useFrappTheme();
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const id = Array.isArray(params.id) ? params.id[0] : (params.id ?? "");
   const meetingQuery = useMeeting(id || null);
@@ -63,17 +109,7 @@ function MinutesTranscriptBody() {
   if (meetingQuery.isPending || (recordingQuery.isPending && !transcript)) {
     return (
       <ScreenShell back={back} title={title}>
-        <SkeletonRegion label={MEETING_COPY.transcript}>
-          {(["92%", "84%", "88%", "70%", "90%", "60%"] as const).map(
-            (width) => (
-              <SkeletonText
-                key={width}
-                role={tokens.typography.role.body}
-                width={width}
-              />
-            ),
-          )}
-        </SkeletonRegion>
+        <TranscriptSkeleton />
       </ScreenShell>
     );
   }

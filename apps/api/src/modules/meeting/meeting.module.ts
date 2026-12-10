@@ -10,11 +10,15 @@ import { MEMBER_REPOSITORY } from '#domain/repositories/member.repository.interf
 import { EventModule } from '../event/event.module';
 import { RbacModule } from '../rbac/rbac.module';
 import { NotificationModule } from '../notification/notification.module';
+import { ChatModule } from '../chat/chat.module';
 
 @Module({
   // EventModule → EventService: the event read rule decides who reads the
   // minutes, and a meeting with no event gets one through it.
-  imports: [EventModule, RbacModule, NotificationModule],
+  // ChatModule → ChatService: posted minutes sent to a channel (#7285) go
+  // through the channel's own send. ChatModule imports nothing of Meetings
+  // (EventModule already reaches it), so there is no cycle.
+  imports: [EventModule, RbacModule, NotificationModule, ChatModule],
   controllers: [MeetingController],
   providers: [
     MeetingService,

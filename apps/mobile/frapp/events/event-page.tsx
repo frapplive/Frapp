@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
+import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
+import { useViewerUserId } from "@repo/hooks";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
@@ -14,6 +16,7 @@ import {
 } from "@repo/hooks/event-page";
 import {
   EVENT_PAGE_COPY,
+  MINUTES_CARD_WORDS,
   MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   eventTypeColorKeyOrNull,
@@ -21,8 +24,10 @@ import {
   type MinutesTab,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { ForwardPicker } from "../chat/forward-picker";
 import {
   attendancePath,
+  channelPath,
   eventEditPath,
   minutesPartPath,
   minutesPath,
@@ -32,6 +37,7 @@ import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
 import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
@@ -85,6 +91,12 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * action items tasks as it posts and lands on Tasks, and Edit minutes in
  * the ⋯ opens the one-page editor. A posted meeting's suggested-task card's
  * Change before creating opens the task form over this screen.
+ *
+ * Posted minutes add "Send to a channel" to the ⋯ for anyone who reads them
+ * (#7285, `spec/behavior/meetings.md` § Sending minutes to a channel), as
+ * web's: the forward picker asks where, and the conversation picked opens
+ * with the minutes waiting above its composer (`stageMinutes`), as Forward
+ * does. Nothing is sent until Send there.
  */
 export function EventScreen({
   eventId,
@@ -107,6 +119,8 @@ export function EventScreen({
   const [changing, setChanging] = useState<SuggestionChange | null>(null);
   useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
+  const [sendingMinutes, setSendingMinutes] = useState(false);
+  const viewerId = useViewerUserId();
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
@@ -123,6 +137,36 @@ export function EventScreen({
     setAskWaiting(false);
     if (offer) setAsking(true);
   }
+
+  // The ⋯'s rows for the minutes: Send to a channel on posted minutes, for
+  // anyone who reads them; Edit minutes for whoever may edit them.
+  const minutesMore: MenuEntry[] = [
+    ...(minutes.status === "posted"
+      ? [
+          {
+            label: MINUTES_CARD_WORDS.sendToChannel,
+            icon: "forward" as const,
+            onSelect: () => setSendingMinutes(true),
+          },
+        ]
+      : []),
+    ...((minutes.status === "posted" && minutes.canEdit) ||
+    minutes.status === "draft"
+      ? [
+          {
+            label: MINUTES_PAGE_COPY.editMinutes,
+            icon: "edit" as const,
+            // A change from the draft's tabs still waiting to save goes
+            // first, so the editor opens on it rather than on a version its
+            // own next save would be refused against.
+            onSelect: () =>
+              void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
+                router.push(minutesPath(minutes.meeting.id)),
+              ),
+          },
+        ]
+      : []),
+  ];
 
   // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
   const minutesBar = useMinutesBarElement(
@@ -214,22 +258,8 @@ export function EventScreen({
             ) : undefined
           }
           more={
-            page.status === "ready" &&
-            ((minutes.status === "posted" && minutes.canEdit) ||
-              minutes.status === "draft")
-              ? [
-                  {
-                    label: MINUTES_PAGE_COPY.editMinutes,
-                    icon: "edit",
-                    // A change from the draft's tabs still waiting to save
-                    // goes first, so the editor opens on it rather than on a
-                    // version its own next save would be refused against.
-                    onSelect: () =>
-                      void (draft ? draft.editor.save() : Promise.resolve()).then(
-                        () => router.push(minutesPath(minutes.meeting.id)),
-                      ),
-                  },
-                ]
+            page.status === "ready" && minutesMore.length > 0
+              ? minutesMore
               : undefined
           }
         />
@@ -255,6 +285,18 @@ export function EventScreen({
           editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
           open={asking}
           onClose={() => setAsking(false)}
+        />
+      ) : null}
+      {minutes.status === "posted" ? (
+        <ForwardPicker
+          open={sendingMinutes}
+          viewerId={viewerId}
+          title={MINUTES_CARD_WORDS.pickerTitle}
+          onPick={(destination) => {
+            stageMinutes(destination.id, stagedMinutesOf(minutes.meeting));
+            router.push(channelPath(destination.id));
+          }}
+          onClose={() => setSendingMinutes(false)}
         />
       ) : null}
       {guard.dialog}

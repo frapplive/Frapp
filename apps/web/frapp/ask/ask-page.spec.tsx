@@ -71,6 +71,7 @@ vi.mock("@repo/hooks", () => ({
   }),
   useAskSuggestions: () => ({ suggestions: state.suggestions }),
   useActStatus: () => ({ data: ["task"] }),
+  useMinutesMeetings: () => ({ byId: new Map() }),
   useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
   useViewerDisplayName: () => "Jordan",

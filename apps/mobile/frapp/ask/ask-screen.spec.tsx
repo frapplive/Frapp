@@ -52,6 +52,8 @@ vi.mock("@/lib/auth-session", () => ({
 }));
 vi.mock("@repo/hooks", () => ({
   ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
+  useMinutesMeetings: () => ({ byId: new Map() }),
+  minutesOpening: () => ({ kind: "today", meetingId: "" }),
   askStarterStore: (options: { keyPrefix: string }) => ({
     keyPrefix: options.keyPrefix,
     read: async () => null,

@@ -28,6 +28,7 @@ import {
   useAskThumbs,
   useChannels,
   useFetchBackworkResource,
+  useMinutesMeetings,
   useSmoothText,
   type AskConversation,
   type AskExchange,
@@ -47,6 +48,7 @@ import {
   askQuestionShown,
   askSourceBackworkId,
   askSourceChip,
+  askSourceOpenTarget,
   askUnavailableLine,
   askUnavailableOffersRetry,
   moreLabel,
@@ -516,7 +518,12 @@ function SourceOpener({
   const opened = useContext(SourceOpened);
   const fetchResource = useFetchBackworkResource();
   const [pending, setPending] = useState(false);
-  const href = askSourceHref(source);
+  // Minutes open on their meeting's page (3B12, #7290), found in the
+  // minutes list, which is read only for a minutes source.
+  const minutes = useMinutesMeetings({
+    enabled: askSourceOpenTarget(source)?.type === "meeting",
+  });
+  const href = askSourceHref(source, minutes.byId);
   const backworkId = askSourceBackworkId(source);
   const pressableClass = cn(className, pressClassName, FOCUS_CLASS);
   if (backworkId) {

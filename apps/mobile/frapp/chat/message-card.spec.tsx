@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ChatMessage } from "@repo/chat-core/types";
 
 /**
- * The event, poll and task cards in a conversation on the phone (R6Cards,
+ * The event, poll, task and minutes cards in a conversation on the phone (R6Cards,
  * step 4f of #6851), drawn by the message row in place of the card's one
  * line. Case for case web's `apps/web/frapp/chat/message-card.spec.tsx`,
  * with the words read from the same shared constants.
@@ -48,6 +48,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  // The minutes card's stripe (#7285), read from the same event and types.
+  useEventTypeColorKey: () => {
+    const typeId = (
+      data.event as { data?: { event_type_id?: string | null } } | undefined
+    )?.data?.event_type_id;
+    const type = typeId
+      ? (data.eventTypes as { id: string; color_key?: string | null }[]).find(
+          (entry) => entry.id === typeId,
+        )
+      : undefined;
+    return type?.color_key ?? null;
+  },
   useRequiredOfViewer: () => () => data.required,
   useMemberDisplayNames: () => ({
     avatarFor: (id: string) => (id === "a" ? "https://x.test/a.png" : null),
@@ -78,6 +90,8 @@ import { TASK_ACTION_LABELS } from "@repo/hooks";
 import {
   CHAT_CARD_WORDS,
   MESSAGE_WORDS,
+  MINUTES_CARD_WORDS,
+  minutesCardLine,
   recordMentionToken,
 } from "@repo/validation";
 import { color, eventTypeColor, opacity } from "@/frapp/theme";
@@ -853,5 +867,106 @@ describe("a card in the row", () => {
       [],
     );
     expect(tree!.root.findAllByProps({ testID: "bubble-theirs" })).toEqual([]);
+  });
+});
+
+const MINUTES_PAYLOAD = {
+  meeting_id: "meeting-1",
+  event_id: "e9",
+  title: "Chapter",
+  starts_at: new Date(2026, 10, 29, 19, 0).toISOString(),
+  meeting_type: "chapter",
+  other_label: null,
+  content_is_label: false,
+};
+const MINUTES_LINE = minutesCardLine(
+  MINUTES_PAYLOAD as Parameters<typeof minutesCardLine>[0],
+);
+
+describe("the minutes card (#7285)", () => {
+  it("draws its type, the meeting's name and day, and opens the event", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e9", event_type_id: "type-chapter" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-chapter", name: "Chapter meeting", color_key: "amber" },
+    ];
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: MINUTES_PAYLOAD,
+      }),
+    );
+    const lines = text().split("\n");
+    expect(lines).toContain(MINUTES_CARD_WORDS.type);
+    expect(lines).toContain("Chapter");
+    expect(MINUTES_LINE).toBe("Sunday, November 29 · Chapter meeting");
+    expect(text()).toContain(MINUTES_LINE);
+    // In the event type's colour, as web's: the board's yellow is a
+    // Chapter meeting's type.
+    const stripe = tree!.root.findByProps({ testID: "card-stripe-amber" });
+    expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
+    const [open] = controls("button", MINUTES_CARD_WORDS.open);
+    press(open!);
+    expect(data.opened).toEqual([recordMentionToken("event", "e9")]);
+  });
+
+  it("draws the sender's note above the card", () => {
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: MINUTES_PAYLOAD,
+      }),
+    );
+    const all = text();
+    expect(all).toContain("minutes are up");
+    expect(all.indexOf("minutes are up")).toBeLessThan(
+      all.indexOf(MINUTES_CARD_WORDS.type),
+    );
+  });
+
+  it("draws no note when the words are the server's line for older builds", () => {
+    const fallback = `Minutes · Chapter · ${MINUTES_LINE}`;
+    draw(
+      message({
+        kind: "minutes",
+        content: fallback,
+        payload: { ...MINUTES_PAYLOAD, content_is_label: true },
+      }),
+    );
+    expect(text()).not.toContain(fallback);
+    expect(text()).toContain(MINUTES_LINE);
+  });
+
+  it("draws the note in a bubble above the card in Bubbles", () => {
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: MINUTES_PAYLOAD,
+      }),
+      { density: "bubbles" },
+    );
+    expect(
+      tree!.root.findAllByProps({ testID: "bubble-theirs" }).length,
+    ).toBeGreaterThan(0);
+    expect(tree!.root.findAllByProps({ testID: "message-card" })).toHaveLength(
+      1,
+    );
+  });
+
+  it("offers no Open once the event was deleted", () => {
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: { ...MINUTES_PAYLOAD, event_id: null },
+      }),
+    );
+    expect(text()).toContain(MINUTES_LINE);
+    expect(controls("button", MINUTES_CARD_WORDS.open)).toEqual([]);
   });
 });

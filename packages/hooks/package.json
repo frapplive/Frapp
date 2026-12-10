@@ -16,6 +16,7 @@
   "dependencies": {
     "@repo/api-sdk": "*",
     "@repo/chapter-theme": "*",
+    "@repo/chat-core": "*",
     "@repo/color": "*",
     "@repo/formatting": "*",
     "@repo/observability": "*",

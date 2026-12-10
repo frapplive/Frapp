@@ -3474,7 +3474,14 @@ describe('ChatService', () => {
       mockChannelRepo.findById.mockResolvedValue(baseChannel);
       mockMessageRepo.create.mockResolvedValue(baseMessage);
 
-      for (const kind of ['points', 'system_audit', 'hours', 'rush'] as const) {
+      for (const kind of [
+        'points',
+        'system_audit',
+        'hours',
+        'rush',
+        // A minutes card names a meeting; only `sendMinutesCard` writes one (#7285).
+        'minutes',
+      ] as const) {
         await expect(
           service.sendMessage({
             chapter_id: 'ch-1',
@@ -5390,6 +5397,81 @@ describe('ChatService', () => {
 
   // #4864: a forward is a text message in the destination, sent by the
   // forwarder, carrying a server-built copy of the original.
+  describe('sendMinutesCard (#7285)', () => {
+    const CARD = {
+      meeting_id: 'mtg-1',
+      event_id: 'evt-1',
+      title: 'Chapter',
+      starts_at: '2026-11-29T23:00:00.000Z',
+      meeting_type: 'chapter' as const,
+      other_label: null,
+    };
+    const send = (overrides: Record<string, unknown> = {}) =>
+      service.sendMinutesCard({
+        card: CARD,
+        chapter_id: 'ch-1',
+        sender_id: 'user-1',
+        channel_id: 'ch-chan-1',
+        ...overrides,
+      });
+
+    beforeEach(() => {
+      mockChannelRepo.findById.mockResolvedValue(baseChannel);
+      mockMessageRepo.create.mockImplementation(async (row) => ({
+        ...baseMessage,
+        ...row,
+        id: 'min-1',
+      }));
+    });
+
+    it('posts the server’s card under the sender’s note', async () => {
+      const result = await send({
+        content: 'minutes are up',
+        client_message_id: 'cm-1',
+      });
+      expect(mockMessageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          sender_id: 'user-1',
+          content: 'minutes are up',
+          kind: 'minutes',
+          client_message_id: 'cm-1',
+          payload: { ...CARD, content_is_label: false },
+        }),
+      );
+      expect(result).toMatchObject({ id: 'min-1', deduplicated: false });
+    });
+
+    it('writes the card’s one line, in the sender’s zone, when no note was typed', async () => {
+      mockNotificationService.timeZoneFor.mockResolvedValueOnce(
+        'America/Chicago',
+      );
+      await send({ content: '   ' });
+      expect(mockMessageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: 'Minutes · Chapter · Sunday, November 29 · Chapter meeting',
+          payload: { ...CARD, content_is_label: true },
+        }),
+      );
+    });
+
+    it('names the day in UTC when the sender’s zone is unknown', async () => {
+      await send({ card: { ...CARD, starts_at: '2026-11-30T03:00:00.000Z' } });
+      expect(mockMessageRepo.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          content: 'Minutes · Chapter · Monday, November 30 · Chapter meeting',
+        }),
+      );
+    });
+
+    it('holds the channel’s own rules: no card in a channel the sender can’t reach', async () => {
+      mockChannelRepo.findById.mockResolvedValue(null);
+      await expect(send({ content: 'hi' })).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mockMessageRepo.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe('forwardMessage', () => {
     const DEST = 'ch-dest';
     const destChannel: ChatChannel = {

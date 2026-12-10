@@ -40,6 +40,22 @@ describe("the link mark", () => {
     }
   });
 
+  it("marks today's minutes screens, which hand off to the meeting (3B12)", () => {
+    expect(markLinkArrival("/minutes-details?id=m")).toBe(
+      "/minutes-details?id=m&from=link",
+    );
+    expect(markLinkArrival("frapp://minutes-transcript?id=m")).toBe(
+      "frapp://minutes-transcript?id=m&from=link",
+    );
+    // "Minutes posted" pushes today's minutes screen.
+    expect(
+      markTargetArrival({ pathname: "/minutes-details", params: { id: "m" } }),
+    ).toEqual({
+      pathname: "/minutes-details",
+      params: { id: "m", from: "link" },
+    });
+  });
+
   it("marks a check-in or event route in every form a link takes", () => {
     expect(markLinkArrival("https://app.frapp.live/check-in?event=e&t=x")).toBe(
       "https://app.frapp.live/check-in?event=e&t=x&from=link",
@@ -58,7 +74,7 @@ describe("the link mark", () => {
 
   it("leaves every other route, and a path already marked, as it came", () => {
     for (const link of [
-      "/minutes-details?id=m",
+      "/minutes-series?id=m",
       "frapp://chat?channelId=c",
       "https://app.frapp.live/join?t=abc",
       "/event-details?id=e&from=link",

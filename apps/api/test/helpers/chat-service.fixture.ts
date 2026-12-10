@@ -212,10 +212,12 @@ export async function createChatServiceFixture() {
       | 'notifyChapter'
       | 'markChatChannelNotificationsRead'
       | 'rewriteChatMessagePreview'
+      | 'timeZoneFor'
     >
   > = {
     notifyUser: jest.fn().mockResolvedValue(undefined),
     notifyChapter: jest.fn().mockResolvedValue(undefined),
+    timeZoneFor: jest.fn().mockResolvedValue(null),
     markChatChannelNotificationsRead: jest.fn().mockResolvedValue(undefined),
     rewriteChatMessagePreview: jest.fn().mockResolvedValue(undefined),
   };

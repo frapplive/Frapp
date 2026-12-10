@@ -1,4 +1,9 @@
 import {
+  minutesOpening,
+  minutesOpeningWebHref,
+  type MeetingSummary,
+} from "@repo/hooks";
+import {
   askSourceOpenTarget,
   frappLinkWebHref,
   type AskSource,
@@ -32,10 +37,18 @@ const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
  * document in Resources, the meeting's minutes, the message in its channel,
  * or the page its live data came from. Which sources open at all is
  * `askSourceOpenTarget`, shared with the phone and today's web; the
- * document, minutes and message addresses are the app's one link shape
- * (`frappLinkWebHref`). A backwork file downloads instead.
+ * document and message addresses are the app's one link shape
+ * (`frappLinkWebHref`). Minutes open where a press on them opens anywhere
+ * in the new look (3B12, #7290; `minutesOpening`): posted on their
+ * meeting's page, a draft in the editor, found in `minutes` (the list
+ * `useMinutesMeetings` reads); minutes not in it yet keep their own
+ * `/meetings/<id>`, which the new look hands on the same way
+ * (`events/meeting-address.tsx`). A backwork file downloads instead.
  */
-export function askSourceHref(source: AskSource): string | null {
+export function askSourceHref(
+  source: AskSource,
+  minutes?: ReadonlyMap<string, Pick<MeetingSummary, "event_id" | "status">>,
+): string | null {
   const target = askSourceOpenTarget(source);
   if (!target) return null;
   switch (target.type) {
@@ -45,12 +58,18 @@ export function askSourceHref(source: AskSource): string | null {
         kind: "document",
         document_id: target.document_id,
       });
-    case "meeting":
+    case "meeting": {
+      const meeting = minutes?.get(target.meeting_id);
+      if (meeting) {
+        const opening = minutesOpening(target.meeting_id, meeting);
+        if (opening.kind !== "today") return minutesOpeningWebHref(opening);
+      }
       return frappLinkWebHref({
         id: source.id,
         kind: "minutes",
         meeting_id: target.meeting_id,
       });
+    }
     case "message":
       return frappLinkWebHref({
         id: source.id,

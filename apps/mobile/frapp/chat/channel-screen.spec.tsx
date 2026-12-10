@@ -57,6 +57,8 @@ const state = vi.hoisted(() => ({
   pickLevel: vi.fn(),
   /** Forward (#7028): the request, the cache it merges into, the link. */
   forwardSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
+  /** Send to a channel's card (#7285), as Forward's request. */
+  minutesSend: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(),
   merged: [] as unknown[],
   /** What the merge made of a loaded cache, and of none. */
   mergedInto: [] as unknown[],
@@ -100,6 +102,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
     mutate: state.rename,
     isPending: false,
   }),
+  // A forward's and minutes' Send go through `useChannelPass`
+  // (`@repo/hooks/channel-pass`), which reads these from this module.
+  useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
+  useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
@@ -143,7 +149,6 @@ vi.mock("@repo/hooks", async () => {
     useSidebarPinsKnown: () => true,
     useSetChannelPinned: () => ({ mutate: state.pinToTop }),
     useLeaveChannel: () => ({ mutate: state.leave }),
-    useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
     ...newMessages,
     ...useNew,
     MARK_AS_READ_LABEL: rowActions.MARK_AS_READ_LABEL,
@@ -356,6 +361,7 @@ import {
   MESSAGE_MENU_WORDS,
   MESSAGE_WORDS,
   MESSAGES_PAGE_WORDS,
+  MINUTES_CARD_WORDS,
   moreLabel,
   REACTORS_WORDS,
   REMINDER_WORDS,
@@ -401,6 +407,10 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
+import {
+  stageMinutes,
+  takeStagedMinutes,
+} from "@repo/chat-core/staged-minutes";
 import { chatMessagesKey } from "@repo/chat-core/types";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
@@ -499,6 +509,8 @@ describe("a channel on the phone", () => {
     state.mergedInto = [];
     state.offline = false;
     takeStagedForward("nowhere");
+    state.minutesSend = vi.fn(async () => ({ id: "card-1" }));
+    takeStagedMinutes("nowhere");
     state.setReminder.mockReset();
     state.background = {};
     state.pickerMembers = [];
@@ -1975,6 +1987,91 @@ describe("a channel on the phone", () => {
       act(() => tree?.unmount());
       await draw();
       expect(state.toasts).toContain(FORWARD_UNAVAILABLE_BODY);
+      expect(strip()).toHaveLength(0);
+    });
+  });
+
+  /**
+   * #7285: posted minutes sent here from the event page wait in the strip a
+   * forward uses, and go through their own request.
+   */
+  describe("minutes sent from the event page", () => {
+    const MINUTES = {
+      meetingId: "meeting-1",
+      name: "Chapter",
+      text: "Sunday, November 29 · Chapter meeting",
+    };
+    const strip = () =>
+      pressables().filter(
+        (node) => node.props.accessibilityLabel === MINUTES_CARD_WORDS.dontSend,
+      );
+
+    it("takes the staged minutes as it opens, and sends them with the note", async () => {
+      state.chat = { ...state.chat, draft: "minutes are up" };
+      stageMinutes("ch1", MINUTES);
+      await draw();
+      expect(strip()).toHaveLength(1);
+      expect(screenText(tree!)).toContain(MINUTES.text);
+      // Taken once.
+      expect(takeStagedMinutes("ch1")).toBeNull();
+      await press(COMPOSER_WORDS.send);
+      expect(state.minutesSend).toHaveBeenCalledTimes(1);
+      expect(state.minutesSend.mock.calls[0]![0]).toMatchObject({
+        meetingId: "meeting-1",
+        channelId: "ch1",
+        content: "minutes are up",
+        mentionPicks: [],
+      });
+      expect(state.minutesSend.mock.calls[0]![0].clientMessageId).toBeTruthy();
+      // Never the outbox, nor a forward.
+      expect(state.chat.send).not.toHaveBeenCalled();
+      expect(state.forwardSend).not.toHaveBeenCalled();
+      expect(state.merged).toEqual([chatMessagesKey("ch1")]);
+      expect(state.mergedInto[0]).toEqual({
+        cache: { loaded: true },
+        row: { id: "card-1" },
+      });
+      expect(state.toasts).toContain(MINUTES_CARD_WORDS.sent);
+      expect(strip()).toHaveLength(0);
+    });
+
+    it("keeps one key per minutes and note when Send is pressed again", async () => {
+      state.minutesSend = vi.fn(async () => {
+        throw Object.assign(new Error("down"), { status: 503 });
+      });
+      stageMinutes("ch1", MINUTES);
+      await draw();
+      await press(COMPOSER_WORDS.send);
+      await press(COMPOSER_WORDS.send);
+      expect(strip()).toHaveLength(1);
+      const keys = state.minutesSend.mock.calls.map(
+        ([input]) => input.clientMessageId,
+      );
+      expect(keys[0]).toBeTruthy();
+      expect(keys[1]).toBe(keys[0]);
+    });
+
+    it("lets minutes staged for another conversation go", async () => {
+      stageMinutes("ch2", MINUTES);
+      await draw();
+      expect(strip()).toHaveLength(0);
+      expect(takeStagedMinutes("ch2")).toBeNull();
+    });
+
+    it("is held offline with its own line", async () => {
+      state.offline = true;
+      stageMinutes("ch1", MINUTES);
+      await draw();
+      expect(screenText(tree!)).toContain(MINUTES_CARD_WORDS.offline);
+    });
+
+    it("says so where the conversation can't post", async () => {
+      state.channels = [
+        { id: "ch1", name: "general", type: "TEXT", can_post: false },
+      ];
+      stageMinutes("ch1", MINUTES);
+      await draw();
+      expect(state.toasts).toContain(MINUTES_CARD_WORDS.unavailable);
       expect(strip()).toHaveLength(0);
     });
   });

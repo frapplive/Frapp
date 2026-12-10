@@ -86,6 +86,8 @@ export const FEATURE_EVENTS = {
     feature: 'meetings',
     properties: ['meeting_type', 'has_decisions', 'has_action_items'],
   },
+  // Posted minutes sent to a channel as a card (#7285).
+  'minutes-sent-to-channel': { feature: 'meetings', properties: ['has_note'] },
   // An officer asks for minutes drafted from their notes (#4312). No
   // property: the AI call itself is counted by the gateway's own event.
   'meeting-draft-requested': {

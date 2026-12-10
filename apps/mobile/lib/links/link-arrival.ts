@@ -54,6 +54,11 @@ export const HANDED_OFF_PATHNAMES: readonly string[] = [
   // to Documents on Minutes with the mark (`app/(app)/minutes.tsx`).
   "/documents",
   "/minutes",
+  // Minutes (3B12, #7290): "Minutes posted" and the minutes' reminders
+  // push today's minutes screen, which hands them to their meeting's
+  // screen, its transcript or the editor (`useMinutesLinkHandoff`).
+  "/minutes-details",
+  "/minutes-transcript",
 ];
 
 /** The routes' last segments, as a link's path or host names them. */

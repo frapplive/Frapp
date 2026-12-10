@@ -82,6 +82,17 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "has no close to draw and lights no sidebar row. The flip PR decides " +
     "whether it stays as an internal page or goes, and removes this line " +
     "either way.",
+  // Today's minutes addresses (3B12, #7290), rewritten for a previewer by
+  // `MEETING_ADDRESSES` in `frapp/preview.js`: each reads the minutes and
+  // replaces itself with their meeting's page in Calendar (which lights its
+  // row and closes), the editor for a draft, or today's page. It draws a
+  // skeleton for that moment and is never a page a member stays on.
+  "/x/meetings/[id]":
+    "Resolves /meetings/<id> to the minutes' event page, then replaces itself.",
+  "/x/meetings/[id]/notes":
+    "Resolves /meetings/<id>/notes to the event page, then replaces itself.",
+  "/x/meetings/[id]/transcript":
+    "Resolves /meetings/<id>/transcript to the transcript's page, then replaces itself.",
   // Recruitment's public pages (3G9, #7422): a prospect's, with no account,
   // so they sit outside the shell (`app/(frapp)/(public)/x/layout.tsx`) and
   // have no sidebar to light or app to close back to. `PUBLIC_ROUTES` in

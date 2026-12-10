@@ -655,7 +655,9 @@ Known limits until Stage 1:
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
-  which since that slice opens its conversation at the message it is about. Its search opened the
+  which since that slice opens its conversation at the message it is about, and a minutes notice
+  that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
+  the posted minutes are. Its search opened the
   bare page too until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
   its links when it lands and empties its list.
 - Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached

@@ -39,18 +39,25 @@ const LEAD_CLASS = "fr:size-icon-small fr:shrink-0 fr:text-text-muted";
  * `@repo/hooks/forward-destinations`', the ones today's Forward offers:
  * postable only, no hidden direct conversations, no audit log, the
  * conversation the message is in included.
+ *
+ * Send to a channel on posted minutes (#7285) asks where with the same
+ * picker under its own title ("Send minutes to"), and the conversation
+ * picked opens with the minutes waiting the same way.
  */
 export function ForwardPicker({
   open,
   viewerId,
   onPick,
   onClose,
+  title = FORWARD_SHEET_TITLE,
 }: {
   open: boolean;
   viewerId: string | null;
   /** The conversation picked. The picker closes itself. */
   onPick: (destination: ForwardDestination) => void;
   onClose: () => void;
+  /** What it asks: "Forward to", or "Send minutes to". */
+  title?: string;
 }) {
   // A pick hands the focus on to the composer, so closing doesn't take it
   // back to the menu that opened this.
@@ -59,7 +66,7 @@ export function ForwardPicker({
     <Dialog
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
-      title={FORWARD_SHEET_TITLE}
+      title={title}
       onCloseAutoFocus={(event) => {
         if (!picked.current) return;
         picked.current = false;
@@ -69,6 +76,7 @@ export function ForwardPicker({
       {/* Mounted while open, so each opening starts with an empty search. */}
       {open ? (
         <Destinations
+          title={title}
           viewerId={viewerId}
           onPick={(destination) => {
             picked.current = true;
@@ -82,9 +90,11 @@ export function ForwardPicker({
 }
 
 function Destinations({
+  title,
   viewerId,
   onPick,
 }: {
+  title: string;
   viewerId: string | null;
   onPick: (destination: ForwardDestination) => void;
 }) {
@@ -123,7 +133,7 @@ function Destinations({
     <Command
       shouldFilter={false}
       loop
-      label={FORWARD_SHEET_TITLE}
+      label={title}
       className="fr:overflow-hidden fr:rounded-group fr:border fr:border-line fr:outline-none"
     >
       {/* No `autoFocus`: the dialog puts the focus on its first field itself,

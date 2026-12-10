@@ -275,10 +275,9 @@ describe("a meeting with no minutes yet, on the phone", () => {
     await draw();
     await press(MINUTES_NOT_YET_COPY.record);
     expect(state.card.byHand).toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m1", record: "1" },
-    });
+    expect(state.push).toHaveBeenCalledWith(
+      "/x/recording?meeting=m1&event=e1&record=1",
+    );
   });
 
   it("adds a note-taker from the chapter's members, leaving out the viewer", async () => {

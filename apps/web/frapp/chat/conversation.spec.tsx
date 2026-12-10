@@ -19,6 +19,10 @@ import {
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
+  stageMinutes,
+  takeStagedMinutes,
+} from "@repo/chat-core/staged-minutes";
+import {
   chatMessagesKey,
   normalizeRow,
   type ChatMessage,
@@ -40,6 +44,7 @@ import {
   CONVERSATION_MENU_WORDS,
   CREATE_CARD_WORDS,
   MESSAGE_MENU_WORDS,
+  MINUTES_CARD_WORDS,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
 import { closeAddress } from "@/lib/address/address";
@@ -110,6 +115,9 @@ const page = vi.hoisted(() => ({
   forward: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
     async () => ({}),
   ),
+  sendMinutes: vi.fn<(input: Record<string, unknown>) => Promise<unknown>>(
+    async () => ({}),
+  ),
   offline: false,
   setQueryData: vi.fn(),
   /** What the channel's album read answers, and whether it was asked. */
@@ -145,6 +153,10 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   }),
   useSetChannelNotificationLevel: () => ({ mutate: page.setLevel }),
   useNameGroupConversation: () => ({ mutate: page.rename, isPending: false }),
+  // A forward's and minutes' Send go through `useChannelPass`
+  // (`@repo/hooks/channel-pass`), which reads these from this module.
+  useForwardMessage: () => ({ mutateAsync: page.forward }),
+  useSendMinutes: () => ({ mutateAsync: page.sendMinutes }),
 }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -173,7 +185,6 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetChannelPinned: () => ({ mutate: page.pinToTop }),
   useLeaveChannel: () => ({ mutate: page.leave }),
   useViewerUserId: () => "u1",
-  useForwardMessage: () => ({ mutateAsync: page.forward }),
 }));
 vi.mock("@/lib/providers/network-provider", async (importOriginal) => ({
   ...(await importOriginal<
@@ -452,10 +463,12 @@ beforeEach(() => {
   page.timeline = null;
   page.composer = null;
   page.forward = vi.fn(async () => ({}));
+  page.sendMinutes = vi.fn(async () => ({}));
   page.offline = false;
   page.setQueryData = vi.fn();
   // Nothing waits from the spec before.
   takeStagedForward("none");
+  takeStagedMinutes("none");
   document.cookie = "frapp_chat_members_hidden=0; Path=/";
   presence.isReady = true;
   presence.status = "online";
@@ -1389,6 +1402,91 @@ describe("Forward is pick, then go (#6524)", () => {
     await userEvent.click(screen.getByRole("button", { name: "to here" }));
     expect(closeAddress).toHaveBeenCalledWith([CHAT_THREAD_PARAM]);
     expect(target()).toMatchObject({ kind: "forward", messageId: "m2" });
+  });
+});
+
+describe("minutes sent here from their event page (#7285)", () => {
+  const MINUTES = {
+    meetingId: "meeting-1",
+    name: "Chapter",
+    text: "Sunday, November 29 · Chapter meeting",
+  };
+  const target = () => page.composer!.target as Record<string, unknown> | null;
+  const send = (note: string, picks: unknown[] = []) =>
+    (
+      page.composer!.onSendMinutes as (
+        id: string,
+        note: string,
+        picks: unknown[],
+      ) => Promise<void>
+    )("meeting-1", note, picks);
+
+  it("wait above the composer of the conversation they were sent to", () => {
+    stageMinutes("c1", MINUTES);
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toEqual({ kind: "minutes", ...MINUTES });
+    expect(page.sendMinutes).not.toHaveBeenCalled();
+  });
+
+  it("are let go by any other conversation opening", () => {
+    stageMinutes("c2", MINUTES);
+    render(<Conversation channel={CHANNEL} />);
+    expect(target()).toBeNull();
+    expect(takeStagedMinutes("c2")).toBeNull();
+  });
+
+  it("say so where the conversation that opens has no composer", () => {
+    stageMinutes("c1", MINUTES);
+    render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
+    expect(page.toast).toHaveBeenCalledWith({
+      line: MINUTES_CARD_WORDS.unavailable,
+    });
+  });
+
+  it("Send posts the card here with the note and the people picked in it", async () => {
+    const row = { id: "n1", channel_id: "c1" };
+    page.sendMinutes = vi.fn(async () => row);
+    stageMinutes("c1", MINUTES);
+    render(<Conversation channel={CHANNEL} />);
+    const pick = { user_id: "u2", label: "Maya Kim" };
+    await send("minutes are up @Maya Kim", [pick]);
+    expect(page.sendMinutes).toHaveBeenCalledWith({
+      meetingId: "meeting-1",
+      channelId: "c1",
+      content: "minutes are up @Maya Kim",
+      mentionPicks: [pick],
+      clientMessageId: expect.any(String),
+    });
+    expect(page.setQueryData).toHaveBeenCalledWith(
+      chatMessagesKey("c1"),
+      expect.any(Function),
+    );
+    expect(page.toast).toHaveBeenCalledWith({
+      line: MINUTES_CARD_WORDS.sent,
+    });
+  });
+
+  it("sends again under one key after a lost answer, and a changed note under a new one", async () => {
+    page.sendMinutes = vi.fn(async () => {
+      throw new Error("no answer");
+    });
+    stageMinutes("c1", MINUTES);
+    render(<Conversation channel={CHANNEL} />);
+    await expect(send("up")).rejects.toThrow();
+    await expect(send("up")).rejects.toThrow();
+    await expect(send("up now")).rejects.toThrow();
+    const keys = page.sendMinutes.mock.calls.map(
+      ([input]) => input.clientMessageId,
+    );
+    expect(keys[1]).toBe(keys[0]);
+    expect(keys[2]).not.toBe(keys[0]);
+  });
+
+  it("are held while offline, with no outbox to wait in", () => {
+    page.offline = true;
+    stageMinutes("c1", MINUTES);
+    render(<Conversation channel={CHANNEL} />);
+    expect(page.composer!.hold).toBe(MINUTES_CARD_WORDS.offline);
   });
 });
 

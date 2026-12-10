@@ -10,8 +10,8 @@ import { MessageRow, type RowKit } from "./message-row";
 import { emojiSources, notoPath } from "@/tests/emoji";
 
 /**
- * The event, poll and task cards in a conversation (R6Cards), drawn by the
- * message row in place of the card's one line.
+ * The event, poll, task and minutes cards in a conversation (R6Cards,
+ * R15Meetings), drawn by the message row in place of the card's one line.
  */
 const data = vi.hoisted(() => ({
   now: 0,
@@ -38,6 +38,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  // The minutes card's stripe (#7285), read from the same event and types.
+  useEventTypeColorKey: () => {
+    const typeId = (
+      data.event as { data?: { event_type_id?: string | null } } | undefined
+    )?.data?.event_type_id;
+    const type = typeId
+      ? (data.eventTypes as { id: string; color_key?: string | null }[]).find(
+          (entry) => entry.id === typeId,
+        )
+      : undefined;
+    return type?.color_key ?? null;
+  },
   useRequiredOfViewer: () => () => data.required,
   useMemberDisplayNames: () => ({
     avatarFor: (id: string) => (id === "a" ? "/a.png" : null),
@@ -721,6 +733,85 @@ describe("the task card", () => {
         .getByRole("link", { name: CHAT_CARD_WORDS.openTask })
         .getAttribute("href"),
     ).toBe("/events?task=t1");
+  });
+});
+
+const MINUTES_PAYLOAD = {
+  meeting_id: "meeting-1",
+  event_id: "e1",
+  title: "Chapter",
+  starts_at: new Date(2026, 10, 29, 18, 48).toISOString(),
+  meeting_type: "chapter",
+  other_label: null,
+  content_is_label: false,
+};
+
+describe("the minutes card (#7285)", () => {
+  it("draws Minutes, the meeting's name, its day and kind, and opens the event", () => {
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: MINUTES_PAYLOAD,
+      }),
+    );
+    const row = screen.getByRole("listitem");
+    expect(within(row).getByText("Minutes")).toBeTruthy();
+    expect(within(row).getByText("Chapter")).toBeTruthy();
+    expect(
+      within(row).getByText("Sunday, November 29 · Chapter meeting"),
+    ).toBeTruthy();
+    expect(
+      within(row).getByRole("link", { name: "Open" }).getAttribute("href"),
+    ).toBe("/events?event=e1");
+    // The note the sender typed, above the card.
+    expect(within(row).getByText("minutes are up")).toBeTruthy();
+  });
+
+  it("has nothing to open once the event is gone", () => {
+    draw(
+      message({
+        kind: "minutes",
+        content: "minutes are up",
+        payload: { ...MINUTES_PAYLOAD, event_id: null },
+      }),
+    );
+    expect(screen.queryByRole("link", { name: "Open" })).toBeNull();
+    expect(screen.getByText("Chapter")).toBeTruthy();
+  });
+
+  it("never draws the fallback line when the sender typed no note", () => {
+    const fallback =
+      "Minutes · Chapter · Sunday, November 29 · Chapter meeting";
+    draw(
+      message({
+        kind: "minutes",
+        content: fallback,
+        payload: { ...MINUTES_PAYLOAD, content_is_label: true },
+      }),
+    );
+    expect(screen.queryByText(fallback)).toBeNull();
+    expect(screen.getByText("Minutes")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open" })).toBeTruthy();
+  });
+
+  it("draws its stripe in the event type's colour, or plain without one", () => {
+    data.event = {
+      data: { id: "e1", event_type_id: "type-1" },
+      error: null,
+    };
+    data.eventTypes = [{ id: "type-1", name: "Chapter", color_key: "amber" }];
+    draw(message({ kind: "minutes", payload: MINUTES_PAYLOAD }));
+    const row = screen.getByRole("listitem");
+    expect(row.querySelector(".fr\\:bg-event-amber")).not.toBeNull();
+    cleanup();
+
+    // A member the event doesn't invite can't read it: plain.
+    data.event = { data: undefined, error: { status: 404 } };
+    draw(message({ kind: "minutes", payload: MINUTES_PAYLOAD }));
+    const plain = screen.getByRole("listitem");
+    expect(plain.querySelector(".fr\\:bg-line-strong")).not.toBeNull();
+    expect(plain.querySelector("[class*='fr:bg-event-']")).toBeNull();
   });
 });
 

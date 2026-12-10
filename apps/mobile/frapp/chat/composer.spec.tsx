@@ -105,6 +105,7 @@ import {
   COMPOSER_WORDS,
   CREATE_CARD_WORDS,
   GIF_PICKER_WORDS,
+  MINUTES_CARD_WORDS,
   taskMentionToken,
   tooLongRefusal,
 } from "@repo/validation";
@@ -956,6 +957,133 @@ describe("a message waiting to be forwarded on the phone", () => {
     expect(sendButton().props.disabled).toBe(true);
     // The strip and its remove stay.
     expect(byLabel(COMPOSER_WORDS.stopForwarding)).toHaveLength(1);
+  });
+});
+
+/**
+ * #7285: posted minutes sent here from the event page wait in the strip a
+ * forward uses, and go as a forward does: with or without a note.
+ */
+describe("minutes waiting to be sent on the phone", () => {
+  let tree: ReactTestRenderer | undefined;
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const TARGET = {
+    kind: "minutes" as const,
+    meetingId: "meeting-1",
+    name: "Chapter",
+    text: "Sunday, November 29 · Chapter meeting",
+  };
+  const draw = async (props: Partial<Parameters<typeof Composer>[0]> = {}) => {
+    const ui = (
+      <FrappUi>
+        <Composer
+          placeholder="Message # Brothers"
+          draft=""
+          onDraft={vi.fn()}
+          onSend={vi.fn()}
+          canSend
+          error={null}
+          mentions={null}
+          target={TARGET}
+          onCancelTarget={vi.fn()}
+          onForward={vi.fn(async () => undefined)}
+          onSendMinutes={vi.fn(async () => undefined)}
+          {...props}
+        />
+      </FrappUi>
+    );
+    await act(async () => {
+      if (tree) tree.update(ui);
+      else tree = create(ui);
+    });
+  };
+  const byLabel = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
+    );
+  const press = async (label: string) => {
+    const [node] = byLabel(label);
+    expect(node, label).toBeDefined();
+    await act(async () => node!.props.onPress?.({ nativeEvent: {} }));
+  };
+  const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
+  const said = () => screenText(tree!);
+
+  it("names the minutes, the meeting and its day", async () => {
+    await draw();
+    expect(said()).toMatch(
+      new RegExp(`${MINUTES_CARD_WORDS.type} · \\s*Chapter`),
+    );
+    expect(said()).toContain("Sunday, November 29 · Chapter meeting");
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
+  });
+
+  it("goes with no note at all, never as a forward or a message", async () => {
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onForward = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    await draw({ onSendMinutes, onForward, onSend, onCancelTarget });
+    expect(sendButton().props.disabled).toBe(false);
+    await press(COMPOSER_WORDS.send);
+    expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
+    expect(onForward).not.toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+  });
+
+  it("sends the draft as its note with the people picked in it", async () => {
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onDraft = vi.fn();
+    const pick = { user_id: "u7", label: "Maya Kim" };
+    await draw({
+      draft: "minutes are up @Maya Kim",
+      draftPicks: { people: [pick], links: [] },
+      onDraftPicksChange: vi.fn(),
+      onSendMinutes,
+      onDraft,
+    });
+    await press(COMPOSER_WORDS.send);
+    expect(onSendMinutes).toHaveBeenCalledWith(
+      "meeting-1",
+      "minutes are up @Maya Kim",
+      [pick],
+    );
+    expect(onDraft).toHaveBeenCalledWith("");
+  });
+
+  it("is removed by its own button, and nothing is sent", async () => {
+    const onCancelTarget = vi.fn();
+    const onSendMinutes = vi.fn(async () => undefined);
+    await draw({ onCancelTarget, onSendMinutes });
+    await press(MINUTES_CARD_WORDS.dontSend);
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(onSendMinutes).not.toHaveBeenCalled();
+  });
+
+  it("stays waiting with its note when it fails, and says why", async () => {
+    const onCancelTarget = vi.fn();
+    const onSendMinutes = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 404 });
+    });
+    await draw({ draft: "minutes are up", onSendMinutes, onCancelTarget });
+    await press(COMPOSER_WORDS.send);
+    expect(said()).toContain(MINUTES_CARD_WORDS.unavailable);
+    expect(onCancelTarget).not.toHaveBeenCalled();
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
+  });
+
+  it("waits offline with its own line", async () => {
+    await draw({ hold: MINUTES_CARD_WORDS.offline });
+    expect(said()).toContain(MINUTES_CARD_WORDS.offline);
+    expect(sendButton().props.disabled).toBe(true);
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
   });
 });
 
