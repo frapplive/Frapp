@@ -639,7 +639,7 @@ const styles = StyleSheet.create({
     paddingLeft: size.controlInset,
     paddingRight: space[1.5],
     paddingVertical: space[1.5],
-    borderRadius: radius.field,
+    borderRadius: radius.composer,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: color.fieldEdge,
     backgroundColor: color.pane,

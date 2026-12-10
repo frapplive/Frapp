@@ -1,0 +1,54 @@
+import { createRef } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+
+import { radius, size } from "../theme";
+import { FrappUi } from "../ui/provider";
+import { AskField } from "./ask-field";
+
+let tree: ReactTestRenderer | undefined;
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+const flat = (style: unknown): Record<string, unknown> =>
+  Array.isArray(style)
+    ? Object.assign({}, ...style.map(flat))
+    : style && typeof style === "object"
+      ? (style as Record<string, unknown>)
+      : {};
+
+// #7560: Ask's one-row box grows with its words as the composer does, so it
+// keeps one line's pill but stops its corner there instead of stretching into
+// a capsule.
+describe("Ask's field on the phone", () => {
+  it("rounds its one-row box with the composer's corner", () => {
+    act(() => {
+      tree = create(
+        <FrappUi>
+          <AskField
+            field={createRef()}
+            value=""
+            onChange={() => undefined}
+            onSend={() => undefined}
+            unmet={null}
+            tall={false}
+          />
+        </FrappUi>,
+      );
+    });
+    const boxes = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        flat(node.props.style).minHeight === size.composer &&
+        flat(node.props.style).flexDirection === "row",
+    );
+    expect(boxes).toHaveLength(1);
+    expect(flat(boxes[0]!.props.style).borderRadius).toBe(radius.composer);
+    expect(radius.composer).toBeLessThan(radius.field);
+  });
+});

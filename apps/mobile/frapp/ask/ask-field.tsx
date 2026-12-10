@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     gap: space[2.5],
     minHeight: size.composer,
-    borderRadius: radius.field,
+    borderRadius: radius.composer,
     paddingVertical: space[1.5],
     paddingRight: space[1.5],
     paddingLeft: space[4],
