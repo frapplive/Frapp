@@ -121,7 +121,12 @@ export function ProfilePane({
 
   const name = profile.displayName ?? "";
   const roleIds = member?.role_ids ?? [];
-  const canAddRole = dir.can.giveRole && dir.givableRoles.length > 0;
+  // The roles you may give yourself, by the rank rules too (#7534), as
+  // the Directory's member pane works them out for anyone else.
+  const givable = member
+    ? dir.givableRolesFor({ userId: member.id, roleIds })
+    : [];
+  const canAddRole = dir.can.giveRole && givable.length > 0;
   const addRole = canAddRole && member ? () => setAsking("role") : undefined;
 
   if (editing) {
@@ -143,6 +148,7 @@ export function ProfilePane({
             memberId={member.id}
             name={name}
             dir={dir}
+            givable={givable}
             held={roleIds}
           />
         ) : null}
@@ -249,6 +255,7 @@ export function ProfilePane({
           memberId={member.id}
           name={name}
           dir={dir}
+          givable={givable}
           held={roleIds}
         />
       ) : null}

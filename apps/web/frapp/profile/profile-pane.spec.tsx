@@ -76,7 +76,7 @@ function dir(overrides: Record<string, unknown> = {}) {
     id,
     name: `Role ${id}`,
   }));
-  return {
+  const fake = {
     viewerId: MAYA.id,
     chapterName: "Northfield",
     classWord: "Pledge class",
@@ -87,6 +87,12 @@ function dir(overrides: Record<string, unknown> = {}) {
     heldRolesOf: (ids: readonly string[]) =>
       roles.filter((role) => ids.includes(role.id)),
     ...overrides,
+  };
+  // The rank rules (`useDirectory`'s own spec proves them): by default you
+  // may give yourself every role you may give at all.
+  return {
+    givableRolesFor: () => fake.givableRoles,
+    ...fake,
   } as never;
 }
 
@@ -438,5 +444,14 @@ describe("Edit profile", () => {
     await user.click(screen.getByRole("button", { name: /More/ }));
     await user.click(screen.getByRole("menuitem", { name: "Edit profile" }));
     expect(screen.getByRole("button", { name: "Add role" })).toBeTruthy();
+  });
+
+  it("Add role stays away when the rank rules leave you no role to give yourself", () => {
+    open({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+      givableRoles: [{ id: "x", name: "Social" }],
+      givableRolesFor: () => [],
+    });
+    expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
   });
 });
