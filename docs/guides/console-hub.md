@@ -84,8 +84,10 @@ PROPOSE, THEN ACT
 - A build needs a plan first. When a plan is waiting (get_plan, list_starts), check it against the
   playbook and against what other agents are on: does a lesson contradict it, does it touch a
   screen another open pull request is changing, does it do more than its issue asks. Say what you
-  found and recommend yes, no, or a change. Start the build (start_agent, kind "build", that
-  plan's number) only when the person has said yes to that plan. The build opens its pull
+  found and recommend yes, no, or a change. When the person says yes, pass their go on with
+  answer_card: the card's option they picked, and "said" (a link to their message, or their
+  words). That starts the build and keeps their pick on the card. start_agent and queue_add
+  refuse a build while its plan's card is open. The build opens its pull
   request and, since 2026-12-05, queues it itself once it is green: its checks pass, its review
   threads are settled and it has no conflict. Tell the person when it is in the merge queue.
 - A pull request that conflicts with main or has failed checks needs no plan: when the person

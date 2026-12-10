@@ -151,7 +151,10 @@ must be, and the rest start nothing); with none the card offers "Build it" and "
 yes starts the build as a new session, which reads the plan with `get_plan` (never from the issue's
 comments, which anyone can write) and builds that and nothing more. `get_plan`'s `card` is how the
 person answered, and its `note` says what of that is part of the yes. `answer_card` passes on an
-answer a person gave; it is never your own yes. `list_calls` and `get_call` read the log of every agent's
+answer a person gave; it is never your own yes. When a person says go in your chat, answer the
+plan's card with the option they picked and `said` (a link to their message, or their words), which
+starts the build and records whose go it was. Don't go around the card: `start_agent` and
+`queue_add` refuse a build while its plan's card is open (#7019). `list_calls` and `get_call` read the log of every agent's
 calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
 

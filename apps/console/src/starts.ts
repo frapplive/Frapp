@@ -1580,7 +1580,8 @@ export async function giveBack(db: Db, now = new Date()): Promise<{ start: numbe
         // Its row in the start queue waits for a yes again, as the plan does (#7018).
         await lineUpGivenBack(tx, start, now);
         await tx.query(
-          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, returned_start = $2 " +
+          "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, " +
+            "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, returned_start = $2 " +
             "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
             // Only a card whose answer was this yes: an option that builds, or none (the yes given from the issue's page or a tool). A "Hold", or words typed, stays.
             "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",

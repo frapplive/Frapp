@@ -273,6 +273,10 @@ export interface Card {
   answerText: string | null;
   answeredBy: string | null;
   answeredAt: Date | null;
+  /** What the person said when their answer was passed on from a chat (#7019): a link to their message, or their words; null otherwise. */
+  said: string | null;
+  /** The agent connection that passed the answer on (answer_card), for the person it acts for; null when the person pressed it themselves. */
+  relayedBy: { connectionId: number; label: string } | null;
   askedAt: Date;
   /** What its plan says will change (#7054); every part empty on a card posted without them. */
   facts: PlanFacts;
@@ -311,7 +315,10 @@ export interface Answerer extends Actor {
 }
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
-type CardPick = { option: number } | { text: string };
+type CardPick = ({ option: number } | { text: string }) & { said?: string | null };
+
+/** The most a relayed answer's `said` keeps: a link to the person's message, or their words (#7019). */
+export const SAID_MOST = 1_000;
 
 /**
  * What came of resuming an answered `ask` card (#6887 step 2b): a resume started, or waiting in the start queue; or
@@ -394,6 +401,24 @@ export function buildOption(card: Pick<Card, "options">): number | null {
 /** True when the card's own answer was the yes that started its plan's build: an option that builds was picked on it. */
 export const startedTheBuild = (card: Pick<Card, "answerOption" | "options" | "planId">) => card.planId !== null && card.answerOption !== null && card.options[card.answerOption]?.builds === true;
 
+/**
+ * Why an agent's build of a plan is refused while the plan's card is open (#7019): the person's go is passed on by answering
+ * the card, so the option they picked and their words are kept on it. Names the card and its numbered options.
+ */
+export function aroundCardWords(card: Pick<Card, "id" | "planId" | "options">): string {
+  const options = card.options.map((option, index) => `${index + 1} "${option.label}"`).join(", ");
+  return (
+    `Plan ${card.planId ?? ""} waits on card ${card.id}. Pass on the person's pick with answer_card: card ${card.id}, option N (${options}), ` +
+    'and "said": their words or a link to their message. Picking an option that starts the build starts it, as this call would have.'
+  );
+}
+
+/** Who passed an answer on from a chat, and what the person said there (#7019); nothing for a press on the Work page. */
+export const relayOf = (card: Pick<Card, "said" | "relayedBy">) => ({
+  ...(card.relayedBy ? { relayed_by: card.relayedBy.label } : {}),
+  ...(card.said ? { said: card.said } : {}),
+});
+
 /** What was answered, in words: the option's label, the words typed, or that the yes came from elsewhere. */
 export function answerOf(card: Card): { picked: string | null; text: string | null } {
   return { picked: pickedLabel(card.options, card.answerOption), text: card.answerText };
@@ -418,6 +443,9 @@ interface CardRecord {
   answer_text: string | null;
   answered_by_login: string | null;
   answered_at: Stamp | null;
+  answer_said: string | null;
+  relayed_by_connection_id: string | number | null;
+  relayed_by_label: string | null;
   created_at: Stamp;
   outcome: string | null;
   changes: PlanChange[] | string | null;
@@ -446,7 +474,7 @@ interface CardRecord {
 
 const CARD_SELECT =
   "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
-  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
+  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.answer_said, c.relayed_by_connection_id, c.relayed_by_label, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
   "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
   `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting, ` +
@@ -478,6 +506,11 @@ const toCard = (row: CardRecord): Card => ({
   answerText: row.answer_text,
   answeredBy: row.answered_by_login,
   answeredAt: row.answered_at ? new Date(row.answered_at) : null,
+  said: row.answer_said ?? null,
+  relayedBy:
+    row.relayed_by_connection_id === null || row.relayed_by_connection_id === undefined
+      ? null
+      : { connectionId: Number(row.relayed_by_connection_id), label: row.relayed_by_label ?? "" },
   askedAt: new Date(row.created_at),
   facts: { outcome: row.outcome, changes: jsonOf(row.changes) ?? [], youWillSee: jsonOf(row.you_will_see) ?? [], pull: row.pull, size: jsonOf(row.size) },
   pull:
@@ -565,6 +598,9 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
         if (!card.options[pick.option]) throw new NotValid(`Card ${id} has no such option.`);
         option = pick.option;
       }
+      // What the person said, passed on by the session they speak to (#7019): cleaned as typed words are. Only an agent relays.
+      const said = by.agent && pick.said ? withoutSecretShapes(withoutControls(pick.said).trim(), NOT_RECORDED).slice(0, SAID_MOST) || null : null;
+      const relay = by.agent ? { connectionId: by.agent.connectionId, label: by.agent.label } : null;
       const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
       if (builds && card.state === "open") {
         const found = await readItem(db, card.issue);
@@ -575,8 +611,9 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       const at = now();
       // The card is taken in one step, so of two presses one answers it and the other finds it answered.
       const { rows } = await db.query(
-        "update console.agent_cards set state = 'answered', answer_option = $2, answer_text = $3, answered_by_github_id = $4, answered_by_login = $5, answered_at = $6 where id = $1 and state = 'open' returning id",
-        [id, option, text, by.githubId, by.login, at],
+        "update console.agent_cards set state = 'answered', answer_option = $2, answer_text = $3, answered_by_github_id = $4, answered_by_login = $5, answered_at = $6, " +
+          "answer_said = $7, relayed_by_connection_id = $8, relayed_by_label = $9 where id = $1 and state = 'open' returning id",
+        [id, option, text, by.githubId, by.login, at, said, relay?.connectionId ?? null, relay?.label ?? null],
       );
       if (!rows.length) {
         // A second press on a card already answered: when its plan's build is in line, the press is told where (#7187).
@@ -608,6 +645,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
           // meanwhile (a yes from the issue's page in the same moment) leaves it answered, as that yes would have.
           await db.query(
             "update console.agent_cards c set state = case p.state when 'waiting' then 'open' when 'replaced' then 'withdrawn' else 'answered' end, answer_option = null, answer_text = null, " +
+              "answer_said = null, relayed_by_connection_id = null, relayed_by_label = null, " +
               "answered_by_github_id = case when p.state = 'built' then c.answered_by_github_id end, answered_by_login = case when p.state = 'built' then c.answered_by_login end, " +
               "answered_at = case when p.state = 'built' then c.answered_at end " +
               "from console.agent_plans p where p.id = c.plan_id and c.id = $1 and c.state = 'answered' and c.answered_at = $2",
@@ -621,7 +659,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       if (!builds && card.planId !== null) {
         await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, ...(relay ? { relayed_by: relay.connectionId, said: said !== null } : {}), start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
       // An `ask` card's answer to a session that has stopped starts one that picks its work up (#6887 step 2b). A failure
       // to start leaves the card answered, and the sweep tries again.
       let resumed: Resumed | null = null;

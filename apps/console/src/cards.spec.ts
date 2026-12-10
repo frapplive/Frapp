@@ -239,19 +239,19 @@ describe("the card a plan is posted with", () => {
   it("is given to the plans that were already waiting when cards arrived", async () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
-    // 0023, 0028 and 0037 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
+    // 0023, 0028, 0037 and 0046 add to the cards table, so they run again after it; 0028's columns on starts go too, since it adds them once.
     await db.exec(
       "alter table console.agent_starts drop constraint agent_starts_resume_card, drop column card, drop column resumes_start, drop column resumes; " +
         "alter table console.agent_queue drop constraint agent_queue_resume_card, drop column resume_card, drop column resumes_start; " +
         "drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; " +
-        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql');",
+        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql', '0046_card_said.sql');",
     );
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql", "0046_card_said.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -445,14 +445,39 @@ describe("answering a card", () => {
     expect(answered.next).not.toMatch(/No slot was free/);
   });
 
-  it("closes the open card when a tool adds its plan's build to the queue, as answered by the person it acts for (#7187)", async () => {
-    const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
-    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+  it("refuses a tool's build around an open card, naming the card and its options, and keeps the go passed on with answer_card (#7019)", async () => {
+    const { run, cards, db, fired } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan.", options: THREE, recommended_because: "Step 2 depends on nothing else." });
     const [card] = await cards.open();
-    expect(await run("queue_add", "hub", { issue: 1, kind: "build", plan: posted.plan })).toMatchObject({ waiting: true, place: 1 });
-    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: null, answerText: null, answeredBy: OWNER.login });
-    expect(await cards.open()).toEqual([]);
-    expect(await run("get_plan", "hub", { plan: posted.plan })).toMatchObject({ state: "waiting", card: { picked: null, note: expect.stringMatching(/from the issue's page or by start_agent/) } });
+    const words = `Plan ${posted.plan} waits on card ${card?.id}. Pass on the person's pick with answer_card: card ${card?.id}, option N (1 "Build it as written", 2 "Build step 1 only", 3 "Hold: needs a decision on X"), and "said"`;
+    for (const name of ["queue_add", "start_agent"]) await expect(run(name, "hub", { issue: 1, kind: "build", plan: posted.plan })).rejects.toThrow(words);
+    // Nothing was queued or started, and the card still waits.
+    expect(fired).toEqual([]);
+    expect((await db.query("select 1 from console.agent_queue where plan_id = $1 and kind = 'build' and state <> 'needs_yes'", [posted.plan])).rows).toEqual([]);
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "open", answeredBy: null });
+
+    // The person's go, passed on by the session they speak to: the option, their words, and which connection relayed it.
+    const answered = await run("answer_card", "hub", { card: card?.id, option: 1, said: "https://claude.ai/chat/abc  go ahead\u0007" });
+    expect(answered).toMatchObject({ changed: true, waiting: true, place: 1, answer: { picked: "Build it as written", by: OWNER.login, relayed_by: "Account A", said: "https://claude.ai/chat/abc  go ahead" } });
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: 0, said: "https://claude.ai/chat/abc  go ahead", relayedBy: { label: "Account A" } });
+    expect(await run("get_plan", "builder", { plan: posted.plan })).toMatchObject({
+      card: { picked: "Build it as written", relayed_by: "Account A", said: "https://claude.ai/chat/abc  go ahead", started_the_build: true, note: expect.stringMatching(/picked in chat and relayed by Account A/) },
+    });
+    expect((await run("list_cards", "hub", { answered: true })).cards).toMatchObject([{ card: card?.id, answer: { relayed_by: "Account A", said: "https://claude.ai/chat/abc  go ahead" } }]);
+    // A second build asked for once the card is answered and its build is in line is handed that row, not refused.
+    expect(await run("queue_add", "hub", { issue: 1, kind: "build", plan: posted.plan })).toMatchObject({ waiting: true, already: true });
+    // The audit row names the relaying connection and that words were given.
+    const { rows } = await db.query<{ detail: Record<string, unknown> }>("select detail from console.audit_log where action = 'card_answered' order by id desc limit 1");
+    expect(rows[0]?.detail).toMatchObject({ card: card?.id, option: 0, said: true, relayed_by: expect.any(Number) });
+  });
+
+  it("keeps a press on Work apart from a relayed answer: no connection, no words (#7019)", async () => {
+    const { run, cards } = await desk(ITEMS, () => ({ ok: false, reason: "http_429" }));
+    await run("post_plan", "planner", { issue: 1, plan: "The plan." });
+    const [card] = await cards.open();
+    // `said` from a press is not kept: only an agent passes a person's words on.
+    await cards.answer(card?.id ?? 0, { option: 0, said: "ignored" }, { ...owner, owner: true });
+    expect(await cards.get(card?.id ?? 0)).toMatchObject({ state: "answered", answerOption: 0, said: null, relayedBy: null });
   });
 
   it("leaves no build waiting for a yes once the card is answered with something that builds nothing, and a later yes still builds (#7187)", async () => {
@@ -595,10 +620,11 @@ describe("answering a card", () => {
     expect(made.fired).toHaveLength(1);
   });
 
-  it("is answered too when the yes is given from the issue's page or by start_agent", async () => {
-    const { run, cards } = await desk();
+  it("is answered too when the yes is given from the issue's page", async () => {
+    const { run, cards, queue } = await desk();
     const posted = await run("post_plan", "planner", { issue: 1, plan: "The plan." });
-    await run("start_agent", "hub", { issue: 1, kind: "build", plan: posted.plan });
+    // The issue page's Build press is the person's own (http/start-http.ts): it is not refused around the open card, and closes it.
+    await queue.add({ kind: "build", issue: 1, plan: posted.plan as number, account: null, by: owner });
     expect(await cards.open()).toEqual([]);
     expect((await cards.answered()).cards).toMatchObject([{ planId: posted.plan, state: "answered", answerOption: null, answerText: null, answeredBy: OWNER.login }]);
   });

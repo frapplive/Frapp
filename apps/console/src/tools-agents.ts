@@ -8,7 +8,7 @@
  */
 
 import { liveOn, liveWords, sameKindOnItsWay } from "./issue-now.js";
-import { answerOf, CHANGE_STATES, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
+import { answerOf, aroundCardWords, askedIt, CHANGE_STATES, relayOf, describePlanCard, planCard, planFacts, startedTheBuild, WHERE, type Card } from "./cards.js";
 import { fixPlace, GAP_KINDS, gapSentence, NEEDED_FOR_MOST, readKnown, reportGap, startWarnings, startWords, waitsOn, warningLines, warningSentence, WHAT_MOST } from "./gaps.js";
 import type { Acts } from "./github-act.js";
 import { NotValid } from "./github-act.js";
@@ -130,13 +130,29 @@ function named(all: readonly Account[], name: string, person: string | undefined
 /** What a build is to make of the card's answer. An answer that held the plan is not the yes: the yes came later, from the issue's page or a tool. */
 function cardNote(card: Card, state: Plan["state"]): string {
   if (card.state !== "answered") return "Nobody has answered this card.";
-  if (startedTheBuild(card)) return "This answer is the yes that started the build: the option picked is part of it.";
+  if (startedTheBuild(card))
+    return card.relayedBy
+      ? `This answer is the yes that started the build: it was picked in chat and relayed by ${card.relayedBy.label}${card.said ? ', and "said" is what the person said' : ""}. The option picked is part of it.`
+      : "This answer is the yes that started the build: the option picked is part of it.";
   const { picked, text } = answerOf(card);
   if (!picked && !text) return "The yes was given from the issue's page or by start_agent, with no option picked.";
   if (state !== "built") return "This answer started nothing, and the plan no longer waits for a yes. It can still be built from its issue's page or with start_agent.";
   return text
     ? "These words were typed before the yes, which was given later from the issue's page or by start_agent. They held the plan then: read them as what the person wanted changed, and build the plan with that in mind."
     : "This option held the plan. The yes was given later, from the issue's page or by start_agent: the option is not part of it.";
+}
+
+/**
+ * An agent's build of a plan whose card is still open is refused (#7019): the go goes through answer_card, so the card keeps
+ * which option was picked and the person's words. A card already answered (a build after "Hold", or one already in line)
+ * and a plan with no card are let through. The issue page's own Build press does not come here: it is the person's.
+ */
+async function notAroundCard(context: ToolContext, plan: number): Promise<void> {
+  const card = await context.cards?.forPlan(plan);
+  if (card?.state !== "open") return;
+  // The session that posted the plan is refused further on, for saying yes to itself: answer_card would refuse it too.
+  if (askedIt(card, context.session ? { session: context.session.id, link: context.session.sessionLink, githubId: context.caller.githubId } : null)) return;
+  throw new NotValid(aroundCardWords(card));
 }
 
 export const agentTools = ({ target, writer }: Kit): Tool[] => [
@@ -174,6 +190,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     title: "Start an agent on an issue",
     description:
       'Start a new Claude Code session in one of the connected accounts, on one issue. kind "plan" has it read the issue, post a plan and stop. kind "build" has it do the work of the plan waiting on that issue, and is refused when no plan is waiting: starting the build is the yes, so start one only when a person has read that plan and said yes to it, and give its number as "plan". ' +
+      'While the plan\'s card is open, a build is refused: pass on the person\'s go with answer_card (the option they picked, and "said": their words or a link), which starts the build and keeps their pick on the card. kind "build" here is for a plan whose card is already answered. ' +
       `Leave "account" out to let the console choose: ${ACCOUNT_ORDER.join(", ")} first, then an account that checked in within the hour; one at its usage limit or not picking up starts (silent_since in list_accounts) is passed over; named, the start waits in the start queue until that account can take it (queue_list shows it). When fewer agents are running than the console's "At a time" allows, it starts now; otherwise it waits in line and starts on its own (the answer then says waiting and its place). ` +
       'When an agent is live on the issue (it says it is starting or working and called the console in the last few minutes, or a start on it has not checked in yet), the start is refused with who is on it: ask the person you act for, and send again: true only if they want a second agent on it. Your own session does not count. A stuck claim is not live. A start of the same kind on the issue that is still in line or holds a slot is never doubled, whatever "again" says: the call is handed it, with "already": true and its "status" (#7182).',
     writes: true,
@@ -198,6 +215,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         if (!waiting) throw new NotStarted(`No plan is waiting on #${args.issue}. Start with a plan.`);
         throw new NotValid(`A build names the plan it is the yes to. Plan ${waiting.id} waits on #${args.issue}: get_plan reads it, and its number goes in "plan" once a person has said yes to it.`);
       }
+      if (args.kind === "build" && args.plan) await notAroundCard(context, args.plan);
       // An agent live on it makes a second start deliberate (#6950), the same test the issue's page asks with.
       if (!args.again) {
         const live = await liveOn(context.db, desk, args.issue, context.now, context.session?.id ?? null);
@@ -241,7 +259,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
     description:
       'Add a start to the start queue (#7018): the console runs a few agents at a time (the "At a time" setting) and starts the top row of the line whenever a slot frees, Admin first. kind "plan" plans the issue; kind "build" is the yes to the plan waiting on it (give its number as "plan"), so add one only when a person has said yes to that plan. ' +
       'Give "after" to hold the row until that issue is closed or a pull request that closes it merged. A plan goes to the bottom of the line; a build takes the place its plan\'s row was given when the plan was posted (right under the plan\'s own start), or the top when it has none. ' +
-      "A build added here is that plan's yes: its card (reviewed on its row of the console's Work page) closes as answered by the person you act for, and a build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
+      "A build is refused while its plan's card is open: pass on the person's go with answer_card (the option they picked, and \"said\": their words or a link), which queues the build and keeps their pick on the card. A build asked for again on a plan whose build is already in line is handed that row (\"already\": true), not refused. " +
       "When a slot is free it starts at once, as start_agent does. Whoever asked, or the owner, can take a waiting row out of the line with Remove on the Work page or Cancel on the issue's page. Only the owner reorders the line, on the Work page; holding a row is not built. Call it only when the person you act for asked for it.",
     writes: true,
     input: {
@@ -257,6 +275,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
       if (refusal) throw new NotStarted(refusal);
       notWhileStarting(await context.writing());
       if (args.kind === "build" && !args.plan) throw new NotValid("A build names the plan it is the yes to, in \"plan\".");
+      if (args.kind === "build" && args.plan) await notAroundCard(context, args.plan);
       if (args.after === args.issue) throw new NotValid("A row cannot wait for its own issue.");
       // An unknown "after" would hold the row for ever.
       if (args.after) await target(context, args.after);
@@ -480,7 +499,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
         posted: plan.postedAt.toISOString(),
         state: plan.state,
         text: plan.body,
-        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
+        ...(card ? { card: { question: card.question, ...answerOf(card), answered_by: card.answeredBy, answered_at: card.answeredAt?.toISOString() ?? null, ...relayOf(card), started_the_build: startedTheBuild(card), note: cardNote(card, plan.state) } } : {}),
         // What became of it since (journeys.ts); null for a plan posted moments ago, before its journey was worked out.
         journey: await journeyOfPlan(context.db, plan.id).then((journey) => (journey ? journeyAnswer(journey) : null)),
       };
