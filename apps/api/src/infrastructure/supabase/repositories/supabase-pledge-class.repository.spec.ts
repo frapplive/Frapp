@@ -265,18 +265,4 @@ describe('SupabasePledgeClassRepository — fraternal order', () => {
       repo.setFraternalOrder(CHAPTER_A, classes),
     ).rejects.toMatchObject({ name: 'SupabaseQueryError', code: '23514' });
   });
-
-  it('rankClassesByOrderNumber calls the RPC, and nothing for no classes', async () => {
-    const { rpc, repo } = repoWhoseRpc({ data: [], error: null });
-
-    await repo.rankClassesByOrderNumber(CHAPTER_A, [], []);
-    expect(rpc).not.toHaveBeenCalled();
-
-    await repo.rankClassesByOrderNumber(CHAPTER_A, [CLASS_A], ['m1']);
-    expect(rpc).toHaveBeenCalledWith('rank_pledge_classes_by_order_number', {
-      p_chapter_id: CHAPTER_A,
-      p_class_ids: [CLASS_A],
-      p_member_ids: ['m1'],
-    });
-  });
 });

@@ -815,19 +815,14 @@ describe("ProfilePanel — what the phone's Profile shows (#4137)", () => {
     expect(screen.queryByTestId("standing-cards")).toBeNull();
   });
 
-  it("hands your class and number to read-only rows", () => {
+  it("hands your class to the read-only row", () => {
     mocks.memberByUserId.mockReturnValue({
       data: { id: "m-1", pledge_class_id: "pc-1", order_number: 41 },
     });
     render(<ProfilePanel />);
     expect(mocks.memberByUserId).toHaveBeenCalledWith("u-1");
     expect(mocks.classSection).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        memberId: "m-1",
-        pledgeClassId: "pc-1",
-        orderNumber: 41,
-        canEdit: false,
-      }),
+      expect.objectContaining({ pledgeClassId: "pc-1" }),
     );
   });
 

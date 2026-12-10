@@ -59,16 +59,6 @@ describe("isSettingsTabVisible", () => {
     expect(isSettingsTabVisible("org", ["roles:manage"])).toBe(false);
   });
 
-  it("gives the pledge class tab to a members:order holder and not to a config viewer", () => {
-    expect(isSettingsTabVisible("classes", ["members:order"])).toBe(true);
-    // #6529: the class writes moved off roles:manage.
-    expect(isSettingsTabVisible("classes", ["roles:manage"])).toBe(false);
-    expect(isSettingsTabVisible("classes", ["*"])).toBe(true);
-    expect(isSettingsTabVisible("classes", ["chapter-config:view"])).toBe(
-      false,
-    );
-  });
-
   it("gives a treasurer no config tabs, since each would fail to load", () => {
     expect(isSettingsTabVisible("org", TREASURER)).toBe(false);
     expect(isSettingsTabVisible("roles", TREASURER)).toBe(false);

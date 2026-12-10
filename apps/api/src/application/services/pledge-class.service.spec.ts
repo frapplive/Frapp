@@ -98,7 +98,6 @@ describe('PledgeClassService', () => {
       delete: jest.fn(),
       assignMembers: jest.fn().mockResolvedValue([]),
       setFraternalOrder: jest.fn().mockResolvedValue([]),
-      rankClassesByOrderNumber: jest.fn().mockResolvedValue(undefined),
     };
     memberRepo = { findByChapter: jest.fn().mockResolvedValue([]) };
     groupRepo = createChapterGroupRepoMock();
@@ -348,6 +347,10 @@ describe('PledgeClassService', () => {
 
   describe('assign', () => {
     it('writes every listed member in one call and returns what was stored', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: null, order_number: 2 }),
+        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: 9 }),
+      ]);
       repo.assignMembers.mockResolvedValue([
         memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 2 }),
         memberFixture({ id: 'm2', pledge_class_id: null, order_number: 9 }),
@@ -409,6 +412,9 @@ describe('PledgeClassService', () => {
     );
 
     it('sends the RPC only the three fields, whatever else the request carried', async () => {
+      memberRepo.findByChapter.mockResolvedValue([
+        memberFixture({ id: 'm1', pledge_class_id: null, order_number: 1 }),
+      ]);
       const assignment = {
         member_id: 'm1',
         pledge_class_id: 'a',
@@ -612,42 +618,34 @@ describe('PledgeClassService', () => {
   });
 
   // #6529: a legacy editor's number change re-orders the class by number.
-  describe('assign, since the order is stored', () => {
-    it('re-orders a class when a member who stayed in it got a new number', async () => {
+  describe('assign, since the order is stored (#6529)', () => {
+    it('ignores a sent order number: each member keeps the one they have', async () => {
       memberRepo.findByChapter.mockResolvedValue([
         memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 1 }),
-        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: 2 }),
-      ]);
-      repo.assignMembers.mockResolvedValue([
-        memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 2 }),
-        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: 1 }),
+        memberFixture({ id: 'm2', pledge_class_id: 'a', order_number: null }),
       ]);
 
       await service.assign(CHAPTER, USER.president, [
-        { member_id: 'm1', pledge_class_id: 'a', order_number: 2 },
-        { member_id: 'm2', pledge_class_id: 'a', order_number: 1 },
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 7 },
+        { member_id: 'M2', pledge_class_id: 'b', order_number: 3 },
       ]);
 
-      expect(repo.rankClassesByOrderNumber).toHaveBeenCalledWith(
-        CHAPTER,
-        ['a'],
-        ['m1', 'm2'],
-      );
+      expect(repo.assignMembers).toHaveBeenCalledWith(CHAPTER, [
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 1 },
+        { member_id: 'm2', pledge_class_id: 'b', order_number: null },
+      ]);
     });
 
-    it('leaves a class change alone: the trigger lands the member by last name', async () => {
+    it('judges no one for a number alone, since it changes nothing', async () => {
       memberRepo.findByChapter.mockResolvedValue([
-        memberFixture({ id: 'm1', pledge_class_id: null, order_number: 4 }),
-      ]);
-      repo.assignMembers.mockResolvedValue([
-        memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 4 }),
+        memberFixture({ id: 'm1', pledge_class_id: 'a', order_number: 1 }),
       ]);
 
       await service.assign(CHAPTER, USER.president, [
-        { member_id: 'm1', pledge_class_id: 'a', order_number: 4 },
+        { member_id: 'm1', pledge_class_id: 'a', order_number: 5 },
       ]);
 
-      expect(repo.rankClassesByOrderNumber).not.toHaveBeenCalled();
+      expect(rbac.getRankContext).not.toHaveBeenCalled();
     });
   });
 

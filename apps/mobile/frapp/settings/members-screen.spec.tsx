@@ -55,8 +55,8 @@ vi.mock("@repo/hooks", async () => {
     typeof import("@repo/hooks/settings-pages")
   >("@repo/hooks/settings-pages");
   const editor = await vi.importActual<
-    typeof import("@repo/hooks/pledge-class-editor")
-  >("@repo/hooks/pledge-class-editor");
+    typeof import("@repo/hooks/pledge-class-roster")
+  >("@repo/hooks/pledge-class-roster");
   const groups = await vi.importActual<typeof import("@repo/hooks/use-groups")>(
     "@repo/hooks/use-groups",
   );

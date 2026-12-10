@@ -68,8 +68,9 @@ import { pageSurfaces } from "@/lib/surfaces";
  * Birthday (#4959), and more of the fields the API's `UpdateUserDto` lets a
  * member edit (major, graduation year, and city and company when the editor
  * shows them, below), and after Graduation the member's
- * pledge class and order number (#3939), which live on the membership and are
- * drawn only when an officer has set them. Display name heads the screen and
+ * pledge class (#3939), which lives on the membership and is drawn only
+ * when the member has one; the typed order number decides nothing since
+ * #6529 and is not shown. Display name heads the screen and
  * bio gets its own card.
  *
  * ## Editing
@@ -210,15 +211,15 @@ export function ProfileDetails({
   const styles = createStyles(tokens);
   const { email: sessionEmail } = useAuthSession();
   const viewerUserId = useViewerUserId();
-  // The viewer's pledge class and order number (#3939) live on their member
-  // profile, not on `/v1/users/me`. Each row is drawn only when set, unlike
-  // the "Not set" rows below: those are the member's own to fill in, and
-  // these are an officer's, so an empty one would be a row the member can do
-  // nothing about, in a chapter that may keep neither.
+  // The viewer's pledge class (#3939) lives on their member profile, not on
+  // `/v1/users/me`. Its row is drawn only when set, unlike the "Not set" rows
+  // below: those are the member's own to fill in, and this is an officer's,
+  // so an empty one would be a row the member can do nothing about, in a
+  // chapter that may keep no classes.
   //
   // That read and the class list both take `members:view`, the Directory's
   // gate, so a viewer without it is not asked for either (an empty id leaves
-  // the query off) and sees neither row, as they see no Directory.
+  // the query off) and sees no row, as they see no Directory.
   const canViewMembers = can("members:view", usePermissionList());
   const memberQuery = useMemberByUserId(
     canViewMembers ? (viewerUserId ?? "") : "",
