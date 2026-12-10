@@ -1,6 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import {
+  messageRowState,
+  otherRealMemberId,
+  startDmFailedTitle,
+} from "@repo/chat-core/message-member";
 import { formatWeekdayDay } from "@repo/formatting";
 import {
   MEMBER_CONTACT_COPY,
@@ -13,8 +18,11 @@ import {
   memberFacts,
   type MemberFact,
 } from "./directory-page";
+import { dmChannelIdOf } from "./dm-search";
 import { cutChips } from "./member-assignments";
 import { useStandings } from "./standings";
+import { useGetOrCreateDm } from "./use-chat";
+import { useBlockedUserIds } from "./use-chat-safety";
 import type { Directory } from "./use-directory";
 import {
   useCorrectMemberProfile,
@@ -28,9 +36,9 @@ import {
  * 3D3) as web's pane (`apps/web/frapp/directory/member-pane.tsx`) and the
  * phone's screen (`apps/mobile/frapp/directory/member-screen.tsx`) both work
  * it out, so the two can't drift: the "..." actions, their line, facts,
- * roles and points, and the writes behind Edit name and year, Give a role
- * and Remove. Each app keeps its drawing and Message (`@repo/chat-core`'s,
- * which this package doesn't depend on), and says a toast its own way.
+ * roles and points, Message, and the writes behind Edit name and year, Give
+ * a role and Remove. Each app keeps its drawing, opens a conversation at its
+ * own address, and says a toast its own way.
  */
 
 export type MemberPageMember = NonNullable<
@@ -402,4 +410,46 @@ export function useRemoveMemberAsk({
           say.toast(say.failedLine(WORDS.removeFailed(name), error)),
       }),
   };
+}
+
+/**
+ * The page's Message: another real member you haven't blocked
+ * (`@repo/chat-core/message-member`). Pressing it retries a block list that
+ * failed to load, or opens the direct conversation with them, starting it if
+ * there is none. `openChannel` is each app's own address for a conversation.
+ */
+export function useMemberMessage(input: {
+  userId: string;
+  viewerId: string | null;
+  name: string;
+  openChannel: (channelId: string) => void;
+  say: MemberPageSay;
+}) {
+  const { userId, viewerId, name, openChannel, say } = input;
+  const blockList = useBlockedUserIds();
+  const dm = useGetOrCreateDm({ awaitRefetch: false });
+  const state = messageRowState({
+    memberId: otherRealMemberId(userId, viewerId),
+    blockList,
+  });
+  const message = () => {
+    if (state.kind === "retry") {
+      blockList.retry();
+      return;
+    }
+    if (state.kind !== "ready") return;
+    dm.mutate(
+      { member_id: userId },
+      {
+        onSuccess: (data) => {
+          const channelId = dmChannelIdOf(data);
+          if (channelId) openChannel(channelId);
+          else say.toast(startDmFailedTitle(name));
+        },
+        onError: (error) =>
+          say.toast(say.failedLine(startDmFailedTitle(name), error)),
+      },
+    );
+  };
+  return { state, pending: dm.isPending, message };
 }

@@ -7,7 +7,7 @@ import type {
 /**
  * For specs only: the recruitment pipeline's rows, typed from the API's own
  * schemas so a contract change breaks every spec that builds one at compile
- * time. A `.ts` file, unlike `resources-fixtures.tsx`, because the apps'
+ * time. A `.ts` file, like `resources-fixtures.ts`, because the apps'
  * recruitment specs import it too (`@repo/hooks/rush-fixtures`); no product
  * code does.
  *

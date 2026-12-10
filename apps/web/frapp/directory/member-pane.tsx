@@ -6,9 +6,6 @@ import { Pencil, Trash2, UserPlus } from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
-  dmChannelIdOf,
-  useBlockedUserIds,
-  useGetOrCreateDm,
   useMemberDisplayNames,
   type Directory,
   type MemberFact,
@@ -19,18 +16,14 @@ import {
   useEditMemberName,
   useGiveMemberRole,
   useMemberBody,
+  useMemberMessage,
   useMemberPage,
   useRemoveMemberAsk,
   type MemberAsk,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
-import {
-  messageRowDescription,
-  messageRowState,
-  otherRealMemberId,
-  startDmFailedTitle,
-} from "@repo/chat-core/message-member";
+import { messageRowDescription } from "@repo/chat-core/message-member";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
 import { chatAddress } from "../shell/open-channel";
 import { Button } from "../ui/button";
@@ -185,32 +178,17 @@ function MemberBody({
   const body = useMemberBody(member, dir);
   const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
 
-  // Message: another real member you haven't blocked (`message-member`).
-  const blockList = useBlockedUserIds();
-  const dm = useGetOrCreateDm({ awaitRefetch: false });
-  const messageState = messageRowState({
-    memberId: otherRealMemberId(userId, dir.viewerId),
-    blockList,
+  const {
+    state: messageState,
+    pending: messagePending,
+    message,
+  } = useMemberMessage({
+    userId,
+    viewerId: dir.viewerId,
+    name,
+    openChannel: (channelId) => router.push(chatAddress(channelId, "direct")),
+    say: SAY,
   });
-  const message = () => {
-    if (messageState.kind === "retry") {
-      blockList.retry();
-      return;
-    }
-    if (messageState.kind !== "ready") return;
-    dm.mutate(
-      { member_id: userId },
-      {
-        onSuccess: (data) => {
-          const channelId = dmChannelIdOf(data);
-          if (channelId) router.push(chatAddress(channelId, "direct"));
-          else toast({ line: startDmFailedTitle(name) });
-        },
-        onError: (error) =>
-          toast({ line: SAY.failedLine(startDmFailedTitle(name), error) }),
-      },
-    );
-  };
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -232,7 +210,7 @@ function MemberBody({
             <Button
               variant="main"
               size="small"
-              pending={dm.isPending || messageState.kind === "checking"}
+              pending={messagePending || messageState.kind === "checking"}
               unmet={
                 messageState.kind === "waitingForNetwork"
                   ? messageRowDescription(messageState)

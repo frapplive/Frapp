@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShownRows } from "./shown-rows";
 import {
   EVENT_PAGE_WORDS,
   filterEventPeople,
@@ -33,19 +34,23 @@ export function useEventPeopleList(page: Ready): {
   choose: (filter: EventPeopleFilter) => void;
   /** Everyone the choice holds; `visible` is what shows of them. */
   shown: EventPagePerson[];
-  visible: EventPagePerson[];
+  visible: readonly EventPagePerson[];
   emptyLine: string;
   /** Show all N or Show fewer, or null while the list shows whole. */
   moreLabel: string | null;
   toggleMore: () => void;
 } | null {
   const [filter, setFilter] = useState<EventPeopleFilter>("all");
-  const [open, setOpen] = useState(false);
   const people = page.people;
+  const roster = people?.kind === "roster";
+  const shown = !people
+    ? []
+    : roster
+      ? filterEventPeople(people.rows, filter)
+      : people.rows;
+  const list = useShownRows(shown, EVENT_PEOPLE_SHOWN, EVENT_PAGE_WORDS);
   if (!people) return null;
 
-  const roster = people.kind === "roster";
-  const shown = roster ? filterEventPeople(people.rows, filter) : people.rows;
   return {
     roster,
     title: roster ? EVENT_PAGE_WORDS.people : EVENT_PAGE_WORDS.whosComing,
@@ -66,19 +71,14 @@ export function useEventPeopleList(page: Ready): {
     filter,
     choose: (next) => {
       setFilter(next);
-      setOpen(false);
+      list.fold();
     },
     shown,
-    visible: open ? shown : shown.slice(0, EVENT_PEOPLE_SHOWN),
+    visible: list.visible,
     emptyLine: roster
       ? EVENT_PAGE_WORDS.nobodyHere
       : EVENT_PAGE_WORDS.nobodyYet,
-    moreLabel:
-      shown.length > EVENT_PEOPLE_SHOWN
-        ? open
-          ? EVENT_PAGE_WORDS.showFewer
-          : EVENT_PAGE_WORDS.showAll(shown.length)
-        : null,
-    toggleMore: () => setOpen(!open),
+    moreLabel: list.cuts ? list.label : null,
+    toggleMore: list.toggle,
   };
 }

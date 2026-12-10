@@ -6,6 +6,7 @@ import {
   type MeetingActionItem,
   type MinutesTab,
 } from "@repo/validation";
+import { useShownRows } from "./shown-rows";
 import { useComingUpTracking } from "./coming-up-tracking";
 import {
   filterMinutesTasks,
@@ -85,15 +86,17 @@ export function useMinutesShownRows<T>(
   moreLabel: string;
   toggleAll: () => void;
 } {
-  const [all, setAll] = useState(false);
-  const cuts = minutesPreviewCuts(rows.length, shown);
+  const list = useShownRows(
+    rows,
+    shown,
+    MINUTES_PAGE_COPY,
+    minutesPreviewCuts(rows.length, shown),
+  );
   return {
-    visible: all || !cuts ? rows : rows.slice(0, shown),
-    cuts,
-    moreLabel: all
-      ? MINUTES_PAGE_COPY.showFewer
-      : MINUTES_PAGE_COPY.showAll(rows.length),
-    toggleAll: () => setAll(!all),
+    visible: list.visible,
+    cuts: list.cuts,
+    moreLabel: list.label,
+    toggleAll: list.toggle,
   };
 }
 

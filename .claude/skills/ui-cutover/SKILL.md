@@ -113,7 +113,7 @@ primitive ([`ui-development` § Data layer for UI](../ui-development/SKILL.md#da
 **Traps that cost a fix round.**
 - Legacy hooks and types can't cross the fence (`use-composer-staging`, `revealFor`, the
   `@repo/theme` paints; #7085, #6976). Mirror web's new-tree code, or move the helper to
-  `@repo/chat-core` or `@repo/hooks` (`@repo/hooks` doesn't depend on chat-core, #7016).
+  `@repo/chat-core` or `@repo/hooks` (`@repo/hooks` may import chat-core, never the reverse; #7585).
 - A hook moved into `@repo/hooks` escapes specs that mock the barrel: mock it at its own path
   (`@repo/hooks/use-chat`, #6992) and rerun mobile `lib/chat` too.
 - A fixture's calendar day can change in `mobile-tests-tokyo` (#7061 merged red; fixed in #7070).

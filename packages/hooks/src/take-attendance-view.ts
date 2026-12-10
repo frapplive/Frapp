@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useShownRows } from "./shown-rows";
 import {
   findTakeAttendanceNames,
   TAKE_ATTENDANCE_MARKS,
@@ -38,20 +39,19 @@ export function useTakeAttendanceFind(groups: TakeAttendanceGroups): {
  * N. `moreLabel` is null while the group is short enough to show whole.
  */
 export function useTakeAttendanceGroupRows(people: TakeAttendancePerson[]): {
-  shown: TakeAttendancePerson[];
+  shown: readonly TakeAttendancePerson[];
   moreLabel: string | null;
   toggle: () => void;
 } {
-  const [open, setOpen] = useState(false);
+  const list = useShownRows(
+    people,
+    TAKE_ATTENDANCE_SHOWN,
+    TAKE_ATTENDANCE_WORDS,
+  );
   return {
-    shown: open ? people : people.slice(0, TAKE_ATTENDANCE_SHOWN),
-    moreLabel:
-      people.length > TAKE_ATTENDANCE_SHOWN
-        ? open
-          ? TAKE_ATTENDANCE_WORDS.showFewer
-          : TAKE_ATTENDANCE_WORDS.showAll(people.length)
-        : null,
-    toggle: () => setOpen(!open),
+    shown: list.visible,
+    moreLabel: list.cuts ? list.label : null,
+    toggle: list.toggle,
   };
 }
 

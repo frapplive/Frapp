@@ -4,10 +4,7 @@ import { useRouter } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
   dialable,
-  dmChannelIdOf,
-  useBlockedUserIds,
   useDirectory,
-  useGetOrCreateDm,
   useMemberDisplayNames,
   type Directory,
   type MemberFact,
@@ -20,18 +17,14 @@ import {
   useEditMemberName,
   useGiveMemberRole,
   useMemberBody,
+  useMemberMessage,
   useMemberPage,
   useRemoveMemberAsk,
   type MemberPageMember,
   type MemberPageSay,
 } from "@repo/hooks/member-page";
 import { REMOVE_CONFIRM_BODY } from "@repo/hooks/member-removal-copy";
-import {
-  messageRowDescription,
-  messageRowState,
-  otherRealMemberId,
-  startDmFailedTitle,
-} from "@repo/chat-core/message-member";
+import { messageRowDescription } from "@repo/chat-core/message-member";
 import { useChapterModules } from "../chat/chapter-modules";
 import { channelPath } from "../shell/places";
 import { color, size, space, text } from "../theme";
@@ -174,32 +167,17 @@ function MemberBody({
   const body = useMemberBody(member, dir);
   const { alumnus, line, facts, phone, email, held, cut, missingBase } = body;
 
-  // Message: another real member you haven't blocked (`message-member`).
-  const blockList = useBlockedUserIds();
-  const dm = useGetOrCreateDm({ awaitRefetch: false });
-  const messageState = messageRowState({
-    memberId: otherRealMemberId(userId, dir.viewerId),
-    blockList,
+  const {
+    state: messageState,
+    pending: messagePending,
+    message,
+  } = useMemberMessage({
+    userId,
+    viewerId: dir.viewerId,
+    name,
+    openChannel: (channelId) => router.push(channelPath(channelId)),
+    say: SAY,
   });
-  const message = () => {
-    if (messageState.kind === "retry") {
-      blockList.retry();
-      return;
-    }
-    if (messageState.kind !== "ready") return;
-    dm.mutate(
-      { member_id: userId },
-      {
-        onSuccess: (data) => {
-          const channelId = dmChannelIdOf(data);
-          if (channelId) router.push(channelPath(channelId));
-          else toast({ line: startDmFailedTitle(name) });
-        },
-        onError: (error) =>
-          toast({ line: SAY.failedLine(startDmFailedTitle(name), error) }),
-      },
-    );
-  };
   const open = (address: string) =>
     void Linking.openURL(address).catch(() => undefined);
 
@@ -228,7 +206,7 @@ function MemberBody({
               variant="main"
               size="base"
               label={WORDS.message}
-              pending={dm.isPending || messageState.kind === "checking"}
+              pending={messagePending || messageState.kind === "checking"}
               unmet={
                 messageState.kind === "waitingForNetwork"
                   ? messageRowDescription(messageState)
