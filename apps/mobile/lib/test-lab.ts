@@ -3,25 +3,36 @@ import * as Device from "expo-device";
 import { Platform } from "react-native";
 
 /**
- * Whether this install is running on a Firebase Test Lab device (#3749).
+ * Whether this install is running on Google Play's pre-launch robot, a
+ * Firebase Test Lab device (#3749).
  *
- * Google Play's pre-launch report runs every uploaded build on Test Lab, and
- * Test Lab marks its devices with the Android system setting
- * `firebase.test.lab` = `"true"`, which Firebase documents as the way an app
- * tells it is under test there, pre-launch reports included
- * (https://firebase.google.com/docs/test-lab/android/android-studio,
- * https://firebase.google.com/docs/test-lab/troubleshooting). Reading
- * `Settings.System` needs native code, so the app's own Expo module
- * (`modules/test-lab`) does it.
+ * Google Play's pre-launch report runs every uploaded Android build on Test
+ * Lab. Two signals answer, either one enough:
  *
- * The module is optional on purpose. No store update reaches a binary
- * without it (the module is a native input, so it came with `expo.version`
- * 0.16.0), but Expo Go and a development client built before it run this JS
- * too, and a hard `requireNativeModule` would crash them at launch. A missing
- * module, iOS (Play's pre-launch report is Android), or a read that throws all
- * answer `false`: a real member's phone is never filed as a robot.
+ *  - **An x86 CPU.** Play's device names itself a phone (a "OnePlus8Pro" at
+ *    288x448) but lists `x86_64` and `x86` among its instruction sets: it is
+ *    an emulator. Proven by the probe tags shipped 2026-12-02: all 23 of the
+ *    robot's events in Sentry in the 14 days to 2026-12-10 listed them, and
+ *    no member's Android phone in those days did (each listed `arm64-v8a`
+ *    alone). Read through `expo-device`, which every binary
+ *    already has, so it reaches every installed build by update.
+ *  - **`firebase.test.lab` = `"true"`.** Firebase documents this Android
+ *    system setting as how an app tells it is under test
+ *    (https://firebase.google.com/docs/test-lab/android/android-studio), so
+ *    the app's own Expo module (`modules/test-lab`) reads it. Play's
+ *    pre-launch device hasn't set it (0.16.0 builds 15 to 17 and 0.18.0
+ *    build 25 all read `false`), but a Test Lab run started by hand does.
+ *
+ * The module is optional on purpose: Expo Go and a development client built
+ * before it run this JS too, and a hard `requireNativeModule` would crash
+ * them at launch. iOS, a missing module, and a read that throws all answer
+ * `false` for the setting. Apple's review devices are told apart in
+ * `sentry/options.ts` instead, from the kernel Sentry already reads.
  */
 type TestLabModule = { isTestLab(): boolean };
+
+/** The instruction sets no phone a member carries reports (#3749). */
+const EMULATOR_ABIS = new Set(["x86", "x86_64"]);
 
 let cached: boolean | undefined;
 
@@ -33,58 +44,28 @@ export function isFirebaseTestLab(): boolean {
 
 function readTestLab(): boolean {
   if (Platform.OS !== "android") return false;
+  return hasEmulatorCpu() || readsTestLabSetting();
+}
+
+function hasEmulatorCpu(): boolean {
   try {
-    const native = requireOptionalNativeModule<TestLabModule>("FrappTestLab");
-    return typeof native?.isTestLab === "function" && native.isTestLab() === true;
+    return (Device.supportedCpuArchitectures ?? []).some((abi) =>
+      EMULATOR_ABIS.has(abi),
+    );
   } catch {
     return false;
   }
 }
 
-/**
- * Sentry tags that show what this Android device reports about itself, beside
- * {@link isFirebaseTestLab}'s answer (#3749).
- *
- * A diagnostic. Play's pre-launch device reported as `staging` on Frapp
- * Staging 0.16.0 builds 15, 16 and 17, although build 17's Gradle log shows
- * `modules/test-lab` compiled and linked with no minify step: on that device
- * `firebase.test.lab` isn't `"true"`. These tags record what it does carry, so
- * the robot check is keyed on a signal seen on Play's device rather than a
- * guessed one. They come from `expo-device`, which every binary already has,
- * so they reach the robot by update with no new native code:
- *
- *  - `device_is_device`: `false` when Expo's emulator check matches (generic
- *    or `sdk` products, `goldfish` / `ranchu` hardware, among others). Play's
- *    device runs x86 code under a phone's model name, so this is the first
- *    candidate.
- *  - `android_abis`: the CPU instruction sets. Every Play robot event so far
- *    listed x86 ones, which no phone a member carries has.
- *  - `android_product`, `android_design`, `android_fingerprint`: the build
- *    identity, for a signal neither of the above catches.
- *
- * None of it names a person: it describes the phone model and OS build, as
- * Sentry's own device context does. Remove once the robot check uses a proven
- * signal. `{}` on iOS, where Play's robot never runs.
- */
-export function testLabProbeTags(): Record<string, string> {
-  if (Platform.OS !== "android") return {};
-  const tags: Record<string, string> = {
-    test_lab_is_robot: String(isFirebaseTestLab()),
-  };
-  const fields: [string, unknown][] = [
-    ["device_is_device", Device.isDevice],
-    ["android_abis", Device.supportedCpuArchitectures?.join(",")],
-    ["android_product", Device.productName],
-    ["android_design", Device.designName],
-    ["android_fingerprint", Device.osBuildFingerprint],
-  ];
-  for (const [key, value] of fields) {
-    if (typeof value === "string" || typeof value === "boolean") {
-      // Sentry drops a tag value over 200 characters.
-      tags[key] = String(value).slice(0, 200);
-    }
+function readsTestLabSetting(): boolean {
+  try {
+    const native = requireOptionalNativeModule<TestLabModule>("FrappTestLab");
+    return (
+      typeof native?.isTestLab === "function" && native.isTestLab() === true
+    );
+  } catch {
+    return false;
   }
-  return tags;
 }
 
 /** Tests only. */

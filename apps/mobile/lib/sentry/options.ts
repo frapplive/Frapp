@@ -130,20 +130,55 @@ function environment(): string {
 export const TEST_LAB_SENTRY_ENVIRONMENT = "test-lab";
 
 /**
- * A Test Lab event's own fingerprint: `test-lab`, then whatever the event
- * already had (a reporter's `['signed-out-auth', …]`), or Sentry's default
- * grouping.
+ * The environment Apple's review devices report under (FRAPP-MOBILE-20,
+ * FRAPP-MOBILE-21).
+ *
+ * App Review installs each TestFlight and App Store build on Apple's own
+ * iPhones, in Cupertino on wired ethernet, and tries every sign-in button.
+ * Those phones have no Apple ID or Google account set up for the sheet, so
+ * the native Apple and Google sheets give out (`ERR_REQUEST_UNKNOWN`, `-1`)
+ * and the app falls back to the browser (#6881), and each visit paged as a
+ * members' sign-in failure: 2026-11-19, 11-22, 11-23, 12-04 and 12-10.
+ *
+ * What tells them apart is the kernel. Sentry's native device context reads
+ * it into `contexts.os.kernel_version`, merged before `beforeSend`. Every
+ * review device ran Apple's internal `DEVELOPMENT` kernel
+ * (`.../DEVELOPMENT_ARM64_T8140`); a shipped iPhone runs `RELEASE`
+ * (`.../RELEASE_ARM64_T8140`), as the member iPhone event checked did.
+ */
+export const APP_REVIEW_SENTRY_ENVIRONMENT = "app-review";
+
+const DEVELOPMENT_KERNEL = /\/DEVELOPMENT_/;
+
+function isAppleReviewDevice(event: ErrorEvent): boolean {
+  const kernel = event.contexts?.os?.kernel_version;
+  return typeof kernel === "string" && DEVELOPMENT_KERNEL.test(kernel);
+}
+
+/**
+ * A store robot's event: its own environment, and its own fingerprint, the
+ * environment's name then whatever the event already had (a reporter's
+ * `['signed-out-auth', …]`), or Sentry's default grouping.
  *
  * The environment alone doesn't keep the robot apart. A Sentry issue spans
  * environments and regresses as a whole: a robot event in a resolved member
- * issue would reopen it without paging (no rule names `test-lab`), and the
- * next member's failure in it would then page no one either, because the
- * issue was already unresolved. Native crashes skip JS `beforeSend` and so
- * still group with members'; a crash pages on its first event anyway.
+ * issue would reopen it without paging (no rule names `test-lab` or
+ * `app-review`), and the next member's failure in it would then page no one
+ * either, because the issue was already unresolved. Native crashes skip JS
+ * `beforeSend` and so still group with members'; a crash pages on its first
+ * event anyway.
  */
-function withTestLabFingerprint(event: ErrorEvent): ErrorEvent {
+function asRobot(event: ErrorEvent, environment: string): ErrorEvent {
   const own = event.fingerprint?.length ? event.fingerprint : ["{{ default }}"];
-  return { ...event, fingerprint: [TEST_LAB_SENTRY_ENVIRONMENT, ...own] };
+  return { ...event, environment, fingerprint: [environment, ...own] };
+}
+
+function classifyRobot(event: ErrorEvent, testLab: boolean): ErrorEvent {
+  if (testLab) return asRobot(event, TEST_LAB_SENTRY_ENVIRONMENT);
+  if (isAppleReviewDevice(event)) {
+    return asRobot(event, APP_REVIEW_SENTRY_ENVIRONMENT);
+  }
+  return event;
 }
 
 /**
@@ -178,12 +213,6 @@ export type MobileSentryReleaseExtras = {
    * every event under {@link TEST_LAB_SENTRY_ENVIRONMENT}.
    */
   testLab?: boolean;
-  /**
-   * What the device reports behind `testLab` (`testLabProbeTags`, #3749), as
-   * tags on every event. A diagnostic until the robot check uses a proven
-   * signal.
-   */
-  probeTags?: Record<string, string>;
 };
 
 /**
@@ -229,8 +258,9 @@ export type MobileSentryReleaseExtras = {
  *
  * `release` / `dist` are optional extras resolved at init from expo-application
  * so this module stays free of native imports. Git SHA is a tag, not the
- * release name. `testLab` is read the same way, from the app's own native
- * module, and replaces the environment when it is set.
+ * release name. `testLab` is read the same way, from the device at launch,
+ * and replaces the environment when it is set. An Apple review device is
+ * known only from each event's kernel, so `beforeSend` refiles it.
  */
 export function buildMobileSentryOptions(
   dsn: string,
@@ -250,18 +280,11 @@ export function buildMobileSentryOptions(
       : { sampleRate: SENTRY_ERROR_SAMPLE_RATE }),
     ...(extras.release ? { release: extras.release } : {}),
     ...(extras.dist ? { dist: extras.dist } : {}),
-    ...(extras.gitSha || extras.probeTags
-      ? {
-          initialScope: {
-            tags: {
-              ...extras.probeTags,
-              ...(extras.gitSha ? { git_sha: extras.gitSha } : {}),
-            },
-          },
-        }
+    ...(extras.gitSha
+      ? { initialScope: { tags: { git_sha: extras.gitSha } } }
       : {}),
     beforeSend: (event: ErrorEvent) =>
-      scrubError(extras.testLab ? withTestLabFingerprint(event) : event),
+      scrubError(classifyRobot(event, extras.testLab === true)),
     beforeSendTransaction: (event: TransactionEvent) => scrubTransaction(event),
     beforeBreadcrumb: (breadcrumb: Breadcrumb) =>
       scrubRecordedBreadcrumb(breadcrumb),

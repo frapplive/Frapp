@@ -1,6 +1,6 @@
 import * as Application from "expo-application";
 import Constants from "expo-constants";
-import { isFirebaseTestLab, testLabProbeTags } from "../test-lab";
+import { isFirebaseTestLab } from "../test-lab";
 import { formatMobileSentryDist, formatMobileSentryRelease } from "./release";
 import type { MobileSentryReleaseExtras } from "./options";
 
@@ -26,12 +26,10 @@ export function readMobileSentryReleaseExtras(): MobileSentryReleaseExtras {
   const dist = formatMobileSentryDist(Application.nativeBuildVersion);
   const gitSha = gitShaFromExpoExtra();
   const testLab = isFirebaseTestLab();
-  const probeTags = testLabProbeTags();
   return {
     ...(release ? { release } : {}),
     ...(dist ? { dist } : {}),
     ...(gitSha ? { gitSha } : {}),
     ...(testLab ? { testLab } : {}),
-    ...(Object.keys(probeTags).length > 0 ? { probeTags } : {}),
   };
 }

@@ -1,26 +1,18 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  isFirebaseTestLab,
-  resetTestLabForTests,
-  testLabProbeTags,
-} from "./test-lab";
+import { isFirebaseTestLab, resetTestLabForTests } from "./test-lab";
 
 /**
- * Test Lab attribution (#3749). What these pin: only an Android binary whose
- * own module reads `firebase.test.lab` as true is a robot, and every other
- * answer (iOS, a build from before the module, a module that throws) is a
- * member's phone.
+ * Test Lab attribution (#3749). What these pin: an Android device is the
+ * robot when it lists an x86 CPU (Play's pre-launch device) or its own module
+ * reads `firebase.test.lab` as true, and every other answer (iOS, an ARM
+ * phone, a build from before the module, a read that throws) is a member's
+ * phone.
  */
 
 const memberPhone = {
-  isDevice: true,
   supportedCpuArchitectures: ["arm64-v8a", "armeabi-v7a"] as string[] | null,
-  productName: "phone" as string | null,
-  designName: "phone" as string | null,
-  osBuildFingerprint: "brand/phone/phone:14/AB1/1:user/release-keys" as
-    string | null,
 };
 const device = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock("expo-device", () => device);
@@ -40,6 +32,38 @@ afterEach(() => {
 });
 
 describe("isFirebaseTestLab", () => {
+  beforeEach(() => {
+    Object.assign(device, memberPhone);
+  });
+
+  it("is true on Play's pre-launch device, which lists x86 CPUs, without the setting", () => {
+    Platform.OS = "android";
+    withModule({ isTestLab: () => false });
+    // What Play's "OnePlus8Pro" reported on 0.18.0 build 25, 2026-12-10.
+    device.supportedCpuArchitectures = [
+      "x86_64",
+      "arm64-v8a",
+      "x86",
+      "armeabi-v7a",
+      "armeabi",
+    ];
+    expect(isFirebaseTestLab()).toBe(true);
+  });
+
+  it("is false on a member's ARM phone", () => {
+    Platform.OS = "android";
+    withModule({ isTestLab: () => false });
+    device.supportedCpuArchitectures = ["arm64-v8a"];
+    expect(isFirebaseTestLab()).toBe(false);
+  });
+
+  it("is false when the phone reports no CPU list", () => {
+    Platform.OS = "android";
+    withModule(null);
+    device.supportedCpuArchitectures = null;
+    expect(isFirebaseTestLab()).toBe(false);
+  });
+
   it("is true on Android when the module reads the Test Lab setting", () => {
     Platform.OS = "android";
     withModule({ isTestLab: () => true });
@@ -78,6 +102,7 @@ describe("isFirebaseTestLab", () => {
   it("never asks on iOS", () => {
     Platform.OS = "ios";
     withModule({ isTestLab: () => true });
+    device.supportedCpuArchitectures = ["x86_64"];
     expect(isFirebaseTestLab()).toBe(false);
     expect(requireModule).not.toHaveBeenCalled();
   });
@@ -89,53 +114,5 @@ describe("isFirebaseTestLab", () => {
     isFirebaseTestLab();
     isFirebaseTestLab();
     expect(isTestLab).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe("testLabProbeTags", () => {
-  beforeEach(() => {
-    Object.assign(device, memberPhone);
-  });
-
-  it("tags what an Android phone reports, beside the Test Lab answer", () => {
-    Platform.OS = "android";
-    withModule({ isTestLab: () => false });
-    Object.assign(device, {
-      isDevice: false,
-      supportedCpuArchitectures: ["x86_64", "arm64-v8a", "x86"],
-      productName: "sdk_gphone_x86",
-      designName: "generic_x86",
-      osBuildFingerprint:
-        "google/sdk_gphone_x86/generic_x86:11/RSR1/1:user/release-keys",
-    });
-    expect(testLabProbeTags()).toEqual({
-      test_lab_is_robot: "false",
-      device_is_device: "false",
-      android_abis: "x86_64,arm64-v8a,x86",
-      android_product: "sdk_gphone_x86",
-      android_design: "generic_x86",
-      android_fingerprint:
-        "google/sdk_gphone_x86/generic_x86:11/RSR1/1:user/release-keys",
-    });
-  });
-
-  it("skips what the phone doesn't report, and keeps each value under Sentry's 200 characters", () => {
-    Platform.OS = "android";
-    withModule(null);
-    Object.assign(device, {
-      supportedCpuArchitectures: null,
-      productName: null,
-      osBuildFingerprint: "x".repeat(300),
-    });
-    const tags = testLabProbeTags();
-    expect(tags).not.toHaveProperty("android_abis");
-    expect(tags).not.toHaveProperty("android_product");
-    expect(tags.test_lab_is_robot).toBe("false");
-    expect(tags.android_fingerprint).toHaveLength(200);
-  });
-
-  it("is empty on iOS", () => {
-    Platform.OS = "ios";
-    expect(testLabProbeTags()).toEqual({});
   });
 });
