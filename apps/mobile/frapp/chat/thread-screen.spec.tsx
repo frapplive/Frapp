@@ -299,7 +299,10 @@ describe("a thread on the phone", () => {
   it("draws its title, the way back to the conversation, the first message, how many replied, and the replies", async () => {
     await draw();
     const text = screenText(tree!);
-    expect(text).toContain(SIDE_PANE_WORDS.thread);
+    // Its title is the first message's first line (#7602).
+    expect(tree!.root.findByType(Header).props.title).toBe(
+      "Who's driving Friday?",
+    );
     expect(labelled("Back to # general").length).toBeGreaterThan(0);
     expect(text).toContain("Who's driving Friday?");
     expect(text).toContain(MESSAGE_WORDS.replies(2));

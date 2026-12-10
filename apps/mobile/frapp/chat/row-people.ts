@@ -1,13 +1,7 @@
 import { useLayoutEffect, useMemo, useRef } from "react";
 import type { BlockState } from "@repo/chat-core/blocks";
-import {
-  authorProfileUserId,
-  mentionedUserId,
-} from "@repo/chat-core/profile-targets";
 import { reactionActionType, type ChatMessage } from "@repo/chat-core/types";
 import {
-  resolveAuthorAvatar,
-  resolveAuthorLabel,
   useAuthorAvatars,
   useChannels,
   useChapterRoster,
@@ -16,11 +10,8 @@ import {
   useMemberDisplayNames,
   useMentionRoles,
 } from "@repo/hooks";
-import {
-  forwardedFacts,
-  replyQuote,
-  type ReplyQuote,
-} from "@repo/hooks/chat-row-facts";
+import { replyQuote, type ReplyQuote } from "@repo/hooks/chat-row-facts";
+import { chatRowPeople, mentionTargets } from "@repo/hooks/chat-row-people";
 import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { memberPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
@@ -36,16 +27,14 @@ export type PersonFace = Pick<
 
 /**
  * Who wrote each row, made once per screen, for a channel and for a thread
- * pushed over it (#6979): the sender's name, face, initials' colour and
- * role mark, a person's name by id (a thread summary's faces) and their
- * face by id (who reacted, #6627), and the Holiday season's flair. One home, so a thread's rows name people as its
- * channel's do.
- *
- * And what today's chat draws that the first rows didn't (#7590): Frapp's
- * crest on its own posts and an imported author's own picture (#1231),
- * whose page a tap on the name, the face or an `@` chip opens (#3726), a
- * forwarded copy's author and channel (#4864). A reply's quote is
- * `useReplyQuotes`, read by each row for its own parent.
+ * pushed over it (#6979). The people themselves are web's too
+ * (`chatRowPeople`, #7602): the sender's name, face, initials' colour and
+ * role mark, a person's name and face by id (a thread summary's faces, who
+ * reacted, #6627), whose page a tap on the name, the face or an `@` chip
+ * opens (#3726), a forwarded copy's author and channel (#4864). The phone's
+ * own: Frapp's bundled crest, the Holiday season's flair, and where a
+ * profile opens. A reply's quote is `useReplyQuotes`, read by each row for
+ * its own parent.
  */
 export function useRowPeople(input: {
   channelId: string;
@@ -74,33 +63,25 @@ export function useRowPeople(input: {
   const flairOn = useHolidayFlair() && !namesPending;
   const candles = useHanukkahCandles();
   return useMemo(() => {
-    const nameOf = (userId: string) =>
-      resolveAuthorLabel({ sender_id: userId }, nameFor, null);
+    const { authorOf, ...people } = chatRowPeople({
+      nameFor,
+      avatarFor,
+      avatarTintFor,
+      roleColorFor,
+      imported,
+      channels,
+      viewerId,
+      systemAvatar,
+    });
     return {
+      ...people,
       authorOf: (message: ChatMessage) => ({
-        name: resolveAuthorLabel(message, nameFor, null),
-        src:
-          message.sender_id === SYSTEM_SENDER_ID
-            ? systemAvatar()
-            : resolveAuthorAvatar(message, avatarFor, imported),
-        profileId: authorProfileUserId(message, nameFor),
-        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
-        roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
-        // A post the system wrote gets none, as in today's chat.
+        ...authorOf(message),
+        // A post the system wrote gets no flair, as in today's chat.
         flair: message.sender_id !== SYSTEM_SENDER_ID,
-      }),
-      nameOf,
-      faceOf: (userId: string) => ({
-        name: nameOf(userId),
-        src: avatarFor(userId),
-        tint: avatarTintFor(userId),
       }),
       flair: { on: flairOn, candles },
       openProfile: (userId: string) => nav(memberPath(userId)),
-      mentionedIn: (message: ChatMessage, handle: string) =>
-        mentionedUserId(message, handle, nameFor),
-      forwardOf: (message: ChatMessage, blockState: BlockState) =>
-        forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
     };
   }, [
     nameFor,
@@ -136,18 +117,14 @@ export function reactionToggle(
 }
 
 /**
- * Who a conversation's `@` words could have addressed, which a row's chips
- * are read against (`useMentionChips`): the chapter's names and its roles,
- * chapter-wide, since a message's names are resolved chapter-wide. The
- * roster is the read `useMemberDisplayNames` already makes.
+ * Who a conversation's `@` words could have addressed (`mentionTargets`),
+ * for the provider around its rows. The roster is the read
+ * `useMemberDisplayNames` already makes.
  */
 export function useMentionTargets() {
   const members = useChapterRoster().data;
   const roles = useMentionRoles().data;
-  return useMemo(
-    () => ({ members, roleNames: roles?.map((role) => role.name) }),
-    [members, roles],
-  );
+  return useMemo(() => mentionTargets(members, roles), [members, roles]);
 }
 
 /**

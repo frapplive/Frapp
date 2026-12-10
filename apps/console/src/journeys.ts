@@ -567,7 +567,7 @@ function rowOf(row: Row): JourneyRow {
   };
 }
 
-/** The journeys of the plans on `issues`, oldest plan first: step 3's JSON reads and step 11's funnel read this. */
+/** The journeys of the plans on `issues`, oldest plan first: step 3's JSON reads read this. */
 export async function journeysFor(db: Db, issues: readonly number[]): Promise<JourneyRow[]> {
   const { rows } = await db.query<Row>(`select ${COLUMNS} from ${FROM} where j.issue = any($1::int[]) order by j.plan_id`, [[...issues]]);
   return rows.map(rowOf);
@@ -579,23 +579,37 @@ export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | 
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
-/** A journey with who posted its plan: the account the Metrics page's filter names it under, with its builds' accounts. */
+/** A journey with who posted its plan: the account (person and name) the Metrics page counts it under, with its builds' accounts. */
 export interface PostedJourney extends JourneyRow {
   postedBy: string;
+  /** The poster's GitHub login: two people's connections may share a name (#7377). */
+  postedLogin: string;
 }
+
+type PostedRow = Row & { by_label: string; by_login: string };
+const postedOf = (row: PostedRow): PostedJourney => ({ ...rowOf(row), postedBy: row.by_label, postedLogin: row.by_login });
 
 /**
  * Every journey whose plan was posted from `from` to `to`, oldest first: the
- * Metrics funnel (metrics.ts) counts each one once. Bounded by the plan's
+ * Metrics page (metrics.ts) counts each one once. Bounded by the plan's
  * post time, which has no index of its own (only with its issue, and for
  * waiting plans), so this reads the plans table through: a few hundred rows.
  */
 export async function journeysPosted(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
-  const { rows } = await db.query<Row & { by_label: string }>(
-    `select ${COLUMNS}, p.by_label from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
+  const { rows } = await db.query<PostedRow>(
+    `select ${COLUMNS}, p.by_label, p.by_login from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
     [from, to],
   );
-  return rows.map((row) => ({ ...rowOf(row), postedBy: row.by_label }));
+  return rows.map(postedOf);
+}
+
+/** Every journey that merged from `from` to `to`, oldest merge first, whenever its plan was posted: Metrics' merge counts. */
+export async function journeysMerged(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
+  const { rows } = await db.query<PostedRow>(
+    `select ${COLUMNS}, p.by_label, p.by_login from ${FROM} where j.merged_at >= $1 and j.merged_at <= $2 order by j.merged_at, j.plan_id`,
+    [from, to],
+  );
+  return rows.map(postedOf);
 }
 
 /** The most `listJourneys` answers. */
@@ -662,7 +676,7 @@ export function keepJourneys({ db, live, log, waitMs = 5_000 }: { db: Db; live: 
     try {
       const list = open ? [...new Set([...asked, ...(await issuesToRefresh(db))])] : asked;
       // A journey written is announced on its own: a plan, card or pull request change reaches it seconds later, and what
-      // reads journeys (the Metrics funnel) would otherwise have read them before they moved. Nothing here hears it back.
+      // reads journeys (the Metrics page) would otherwise have read them before they moved. Nothing here hears it back.
       if (list.length && (await refreshJourneys(db, { issues: list })) > 0) announce(live, ["journeys"]);
     } catch (error) {
       log(JSON.stringify({ event: "journeys_failed", reason: error instanceof Error ? error.message : String(error) }));

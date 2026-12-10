@@ -34,6 +34,15 @@ export type RowKit = {
   /** A person's name, for a reaction's list and a quote. */
   nameOf: (userId: string) => string;
   /**
+   * A person's face by id, for who answered a thread: their photo, or their
+   * initials on their own tint. Left out where no row draws one.
+   */
+  faceOf?: (userId: string) => {
+    name: string;
+    src: string | null;
+    tint: { fill: string; text: string } | null;
+  };
+  /**
    * The message's reactions after the viewer's block list
    * (`visibleReactions`, #2632): what its chips count and name.
    */

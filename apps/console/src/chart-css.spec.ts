@@ -3,9 +3,9 @@ import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-import { barsHeight, BARS_SHOWN, CHART_HEIGHT, FUNNEL_HEIGHT } from "../web/kit/chart-size.js";
+import { barsHeight, BARS_SHOWN, CHART_HEIGHT } from "../web/kit/chart-size.js";
 
-// The React pages' kit charts (web/kit/chart.tsx, funnel.tsx) draw at their box's real width and a
+// The React pages' kit charts (web/kit/chart.tsx, bars.tsx) draw at their box's real width and a
 // fixed height. height:auto on their svg would scale the drawing, text and all, with the card again:
 // a 1,450px card drew 15px numbers 35px tall (#7388). The heights are said in CSS too, because the
 // console's icon rule (base.css) gives every svg 18px; this spec holds the two in step.
@@ -31,7 +31,6 @@ describe("the console's style sheets", () => {
   it("give the charts the heights they are drawn at", () => {
     const height = (selector: string) => rules.filter((rule) => rule.selector.split(",").includes(selector)).map((rule) => /(?:^|;)\s*height\s*:\s*(\d+)px/.exec(rule.body)?.[1]).filter(Boolean).at(-1);
     expect(height(".chart>svg")).toBe(String(CHART_HEIGHT));
-    expect(height(".chart .fbox>svg")).toBe(String(FUNNEL_HEIGHT));
     // Bars grow a row a bar, so each count has its own height.
     for (let n = 1; n <= BARS_SHOWN; n += 1) expect([n, height(`.bars>svg.r${n}`)]).toEqual([n, String(barsHeight(n))]);
   });

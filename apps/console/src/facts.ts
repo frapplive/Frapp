@@ -396,20 +396,6 @@ export const JOURNEY_END_WORD: Record<JourneyEnd, string> = {
   replaced: "Superseded by a re-plan",
 };
 
-/**
- * The Metrics funnel's steps (#7185): each plan is counted once, at the
- * furthest it got, whatever account did each part. Approved: the owner said
- * yes. Built: a build of it began. Opened: a pull request for its issue
- * opened ("Fixes", "Part of" or stacked). Merged: that pull request merged.
- */
-export const FUNNEL_STEPS = ["plans", "approved", "built", "opened", "merged"] as const;
-export type FunnelStep = (typeof FUNNEL_STEPS)[number];
-
-export const FUNNEL_STEP_WORD: Record<FunnelStep, string> = { plans: "Plans", approved: "Approved", built: "Built", opened: "Opened", merged: "Merged" };
-
-/** Why a journey that ended without a pull request did, when no start failure says: its pull request closed unmerged, or its session finished with none. */
-export const ENDED_WHY_WORD = { closed: "Its pull request closed, not merged", finished: "Its session finished with none" } as const;
-
 /** A journey's one word: its end when it has one, else its stage. */
 export const journeyWord = (journey: { stage: JourneyStage; end: JourneyEnd | null }) => (journey.end ? JOURNEY_END_WORD[journey.end] : JOURNEY_STAGE_WORD[journey.stage]);
 

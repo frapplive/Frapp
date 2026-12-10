@@ -87,9 +87,9 @@ describe("environment tagging", () => {
       const { buildMobileSentryOptions, TEST_LAB_SENTRY_ENVIRONMENT } =
         await loadOptions();
       expect(TEST_LAB_SENTRY_ENVIRONMENT).toBe("test-lab");
-      expect(
-        buildMobileSentryOptions(DSN, { testLab: true }).environment,
-      ).toBe("test-lab");
+      expect(buildMobileSentryOptions(DSN, { testLab: true }).environment).toBe(
+        "test-lab",
+      );
       expect(
         buildMobileSentryOptions(DSN, { testLab: false }).environment,
       ).toBe(profile);
@@ -119,6 +119,62 @@ describe("environment tagging", () => {
     ]);
     expect(send(member, auth)?.fingerprint).toEqual(auth.fingerprint);
     expect(send(member, { type: undefined })?.fingerprint).toBeUndefined();
+  });
+
+  it("files Apple's review iPhones under app-review, from their DEVELOPMENT kernel (FRAPP-MOBILE-20)", async () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    const { buildMobileSentryOptions, APP_REVIEW_SENTRY_ENVIRONMENT } =
+      await loadOptions();
+    expect(APP_REVIEW_SENTRY_ENVIRONMENT).toBe("app-review");
+    const options = buildMobileSentryOptions(DSN);
+    const send = (e: object) =>
+      options.beforeSend!(e as never, {}) as {
+        environment?: string;
+        fingerprint?: string[];
+      } | null;
+    const withKernel = (kernel_version: string) => ({
+      type: undefined,
+      environment: "staging",
+      fingerprint: [
+        "signed-out-auth",
+        "oauth_start",
+        "native_sheet_failed",
+        "apple",
+      ],
+      contexts: { os: { name: "iOS", kernel_version } },
+    });
+    // The kernels these events carried, read 2026-12-10.
+    const review = send(
+      withKernel(
+        "Darwin Kernel Version 27.2.0: Tue Oct 13 21:28:07 PDT 2026; root:xnu_development-13432.42.3~28/DEVELOPMENT_ARM64_T8140",
+      ),
+    );
+    expect(review?.environment).toBe("app-review");
+    expect(review?.fingerprint).toEqual([
+      "app-review",
+      "signed-out-auth",
+      "oauth_start",
+      "native_sheet_failed",
+      "apple",
+    ]);
+    const member = send(
+      withKernel(
+        "Darwin Kernel Version 25.5.0: Thu Apr 23 20:39:55 PDT 2026; root:xnu-12377.122.4~1/RELEASE_ARM64_T8140",
+      ),
+    );
+    expect(member?.environment).toBe("staging");
+    expect(member?.fingerprint?.[0]).toBe("signed-out-auth");
+  });
+
+  it("leaves an event without a kernel where it was", async () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "production");
+    const { buildMobileSentryOptions } = await loadOptions();
+    const out = buildMobileSentryOptions(DSN).beforeSend!(
+      { type: undefined, environment: "production", contexts: {} } as never,
+      {},
+    ) as { environment?: string; fingerprint?: string[] } | null;
+    expect(out?.environment).toBe("production");
+    expect(out?.fingerprint).toBeUndefined();
   });
 });
 
@@ -180,22 +236,6 @@ describe("shipped options", () => {
       (options.initialScope as { tags?: { git_sha?: string } } | undefined)
         ?.tags?.git_sha,
     ).toBe(gitSha);
-  });
-
-  it("puts the Test Lab probe's tags beside the git SHA (#3749)", async () => {
-    const { buildMobileSentryOptions } = await loadOptions();
-    const options = buildMobileSentryOptions(DSN, {
-      gitSha: "abc123",
-      probeTags: { test_lab_is_robot: "false", device_is_device: "false" },
-    });
-    expect(
-      (options.initialScope as { tags?: Record<string, string> } | undefined)
-        ?.tags,
-    ).toEqual({
-      test_lab_is_robot: "false",
-      device_is_device: "false",
-      git_sha: "abc123",
-    });
   });
 
   it("omits release when extras are missing rather than inventing a git SHA", async () => {
