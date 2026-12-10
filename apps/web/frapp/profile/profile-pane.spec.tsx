@@ -17,6 +17,11 @@ const state = vi.hoisted(() => ({
   save: vi.fn(),
   settings: vi.fn(),
   settingsData: { status: "online" } as Record<string, unknown>,
+  requestPhotoUrl: vi.fn(),
+  confirmPhoto: vi.fn(),
+  removePhoto: vi.fn(),
+  put: vi.fn(),
+  downscale: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -27,6 +32,7 @@ vi.mock("next/navigation", () => ({
 vi.mock("../chat/chapter-modules", () => ({
   useChapterModules: () => ({ status: "ready", isEnabled: () => false }),
 }));
+vi.mock("@/lib/downscale-image", () => ({ downscaleImage: state.downscale }));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentUser: () => ({ data: state.me, isError: false }),
@@ -43,9 +49,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isPending: false,
   }),
   useActiveChapterId: () => "chapter-1",
-  useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
-  useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
-  useRemoveAvatar: () => ({ mutate: vi.fn() }),
+  useRequestAvatarUploadUrl: () => ({ mutateAsync: state.requestPhotoUrl }),
+  useConfirmAvatar: () => ({ mutateAsync: state.confirmPhoto }),
+  useRemoveAvatar: () => ({ mutate: state.removePhoto }),
+  putSignedUpload: state.put,
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
@@ -100,6 +107,19 @@ beforeEach(() => {
   state.save.mockReset().mockResolvedValue({});
   state.settings.mockReset().mockResolvedValue({});
   state.settingsData = { status: "online" };
+  state.requestPhotoUrl.mockReset().mockResolvedValue({
+    upload_url: "https://upload.test/photo",
+    storage_path: "chapters/chapter-1/profiles/me/photo.jpg",
+  });
+  state.confirmPhoto.mockReset().mockResolvedValue({});
+  state.removePhoto.mockReset();
+  state.put.mockReset().mockResolvedValue(undefined);
+  state.downscale
+    .mockReset()
+    .mockImplementation(
+      async (image: { body: File; filename: string; contentType: string }) =>
+        image,
+    );
   dropAllKeptDrafts();
 });
 afterEach(cleanup);
@@ -177,13 +197,62 @@ describe("your page", () => {
   });
 });
 
+describe("your photo", () => {
+  async function photoMenu() {
+    const user = userEvent.setup();
+    open();
+    await user.click(screen.getByRole("button", { name: /More/ }));
+    await user.click(screen.getByRole("menuitem", { name: "Change photo" }));
+    return user;
+  }
+
+  it("with a photo, Change photo opens Upload and Remove, and Remove removes it", async () => {
+    state.me = { ...MAYA, avatar_url: "https://storage.test/me.jpg" };
+    const user = await photoMenu();
+    const items = screen
+      .getAllByRole("menuitem")
+      .map((item) => item.textContent);
+    expect(items).toContain("Upload a photo");
+    expect(items).toContain("Remove photo");
+    screen.getByRole("menuitem", { name: "Remove photo" }).focus();
+    await user.keyboard("{Enter}");
+    expect(state.removePhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it("an image goes up in the three steps: ask for a place, put it, confirm", async () => {
+    const user = userEvent.setup();
+    open();
+    const file = new File(["img"], "me.png", { type: "image/png" });
+    await user.upload(screen.getByLabelText("Upload a photo"), file);
+    expect(state.downscale).toHaveBeenCalled();
+    expect(state.requestPhotoUrl).toHaveBeenCalledWith({
+      filename: "me.png",
+      content_type: "image/png",
+      size_bytes: 3,
+    });
+    expect(state.put).toHaveBeenCalledWith({
+      signedUrl: "https://upload.test/photo",
+      body: file,
+      contentType: "image/png",
+    });
+    expect(state.confirmPhoto).toHaveBeenCalledWith(
+      "chapters/chapter-1/profiles/me/photo.jpg",
+    );
+    // In that order.
+    expect(state.requestPhotoUrl.mock.invocationCallOrder[0]).toBeLessThan(
+      state.put.mock.invocationCallOrder[0]!,
+    );
+    expect(state.put.mock.invocationCallOrder[0]).toBeLessThan(
+      state.confirmPhoto.mock.invocationCallOrder[0]!,
+    );
+  });
+});
+
 describe("a custom status's Clear after", () => {
   async function openLine() {
     const user = userEvent.setup();
     open();
-    await user.click(
-      screen.getByRole("button", { name: /^Status: / }),
-    );
+    await user.click(screen.getByRole("button", { name: /^Status: / }));
     await user.click(
       screen.getByRole("menuitem", { name: "Set a custom status" }),
     );
