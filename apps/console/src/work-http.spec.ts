@@ -145,7 +145,6 @@ describe("the Work read of the line", () => {
     const data = await owner.work();
     expect({ atATime: data.atATime, running: data.running, owner: data.owner }).toEqual({ atATime: 1, running: 1, owner: true });
     expect(data.sections.map((one) => [one.key, one.title, one.folded])).toEqual([
-      ["needs_you", "Needs you", false],
       ["running", "Running", false],
       ["up_next", "Up next", false],
       ["done", "Done today", true],
@@ -179,6 +178,7 @@ describe("the Work read of the line", () => {
         menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
         parent: null,
         chips: [],
+        run: { mark: "starting", word: "Starting", step: null, where: "Account A · just now", continues: null, checks: null },
       },
     ]);
     expect(lineOf(data)).toEqual([

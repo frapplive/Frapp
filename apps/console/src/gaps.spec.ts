@@ -426,3 +426,19 @@ describe("check_in's model (#7129)", () => {
     expect(agents.accounts.find((one) => one.label === "Account A")).toMatchObject({ model: "Opus 5.5", about: expect.stringContaining("Its agents run on Opus 5.5") });
   });
 });
+
+describe("check_in's plan step (#7467; Paul, 2026-12-10)", () => {
+  it("keeps the step a session says it is on while it stays on the issue, refuses a step past its plan, and clears it on another issue", async () => {
+    const { db } = await console_();
+    const agent = await session(await account(db, "Account A"));
+    const stepOf = async () => (await db.query<{ step: number | null; steps: number | null; step_name: string | null }>("select step, steps, step_name from console.agent_sessions")).rows[0];
+    expect((await call(agent, "check_in", { issue: 11, state: "working", step: 7, steps: 6 })).isError).toBe(true);
+    expect((await call(agent, "check_in", { issue: 11, state: "working", step: 2 })).isError).toBe(true);
+    expect((await call(agent, "check_in", { issue: 11, state: "working", step: 3, steps: 6, step_name: "Write  the\ntests" })).value).toMatchObject({ checked_in: true });
+    expect(await stepOf()).toEqual({ step: 3, steps: 6, step_name: "Write the tests" });
+    await call(agent, "check_in", { issue: 11, state: "waiting_for_review" });
+    expect(await stepOf()).toEqual({ step: 3, steps: 6, step_name: "Write the tests" });
+    await call(agent, "check_in", { issue: 12, state: "working" });
+    expect(await stepOf()).toEqual({ step: null, steps: null, step_name: null });
+  });
+});

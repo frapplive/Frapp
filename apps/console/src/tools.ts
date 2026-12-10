@@ -14,7 +14,7 @@
  * What a tool is, and the maker these lists use, are in tool-kit.ts.
  */
 
-import { checkIn, CHECK_IN_STATES, MODEL_MOST, MODEL_SHAPE, NOTE_MOST } from "./agent-door.js";
+import { checkIn, CHECK_IN_STATES, MODEL_MOST, MODEL_SHAPE, NOTE_MOST, STEP_NAME_MOST, STEPS_MOST } from "./agent-door.js";
 import { BOARD_STATES, isPriority, KINDS, NotValid, PRIORITIES, type Acts } from "./github-act.js";
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
@@ -192,6 +192,13 @@ const TRACKER: Tool[] = [
         max: MODEL_MOST,
         optional: true,
       },
+      step: {
+        ...NUMBER,
+        description: 'Which part of your plan you are on, from 1, with "steps" and "step_name": the Work page shows "step 3 of 6" on your row. Send it each time you move to the next part; a check-in without it keeps the last one.',
+        optional: true,
+      },
+      steps: { ...NUMBER, description: 'With "step": how many parts your plan has.', optional: true },
+      step_name: { type: "string", description: `With "step": the part's name in a few words ("Write the migration"). At most ${STEP_NAME_MOST} characters.`, max: STEP_NAME_MOST, optional: true },
       connectors: {
         type: "strings",
         description: `On your first check-in: the names of the connectors (MCP servers) this session has, such as "Sentry" or "Supabase". Names only; the first ${CONNECTORS_MOST} are kept. The console keeps what each account can reach from it, and a connector you were missing is marked granted.`,
@@ -210,9 +217,14 @@ const TRACKER: Tool[] = [
       if (args.branch !== undefined && !/^[\w\-./]+$/.test(args.branch)) throw new NotValid('"branch" is not a branch name.');
       if (args.model !== undefined && !MODEL_SHAPE.test(args.model)) throw new NotValid('"model" is not a model name, such as "claude-opus-5-5".');
       if (args.resets_at !== undefined && args.state !== "limit_hit") throw new NotValid('"resets_at" goes with the state "limit_hit".');
+      if ((args.step === undefined) !== (args.steps === undefined)) throw new NotValid('"step" and "steps" go together: which part you are on, and how many there are.');
+      if (args.step_name !== undefined && args.step === undefined) throw new NotValid('"step_name" goes with "step" and "steps".');
+      if (args.step !== undefined && args.steps !== undefined && (args.step < 1 || args.steps > STEPS_MOST || args.step > args.steps))
+        throw new NotValid(`"step" is from 1 to "steps", and "steps" at most ${STEPS_MOST}.`);
+      const stepName = args.step_name === undefined ? null : withoutSecretShapes(args.step_name.replace(/\s+/g, " ").trim(), "[hidden]").slice(0, STEP_NAME_MOST) || null;
       const resets = args.resets_at === undefined ? null : resetTime(args.resets_at, context.now);
       if (typeof resets === "string") throw new NotValid(resets);
-      await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note, model: args.model ?? null }, context.now);
+      await checkIn(context.db, context.session.id, { issue: args.issue ?? null, branch: args.branch ?? null, sessionLink: args.session_link ?? null, state: args.state, note, model: args.model ?? null, step: args.step !== undefined && args.steps !== undefined ? { at: args.step, of: args.steps, name: stepName } : null }, context.now);
       // Said on the account, not only the session, so a later check-in does not erase when its limit was hit (usage.ts).
       if (args.state === "limit_hit") {
         await markLimit(context.db, { githubId: context.caller.githubId, label: context.caller.label }, { until: resets, by: context.caller.label, byAgent: true }, context.now);

@@ -1,5 +1,5 @@
 /* The Work page (web/pages/work.tsx, #7420): one row per piece of work, with its symbol, title, track, ties and its one
-   button; the slot dots in the header; and the graph of what waits on what, drawn at its real pixel size. */
+   button; the slot dots in the header; and the running rows' moving marks. */
 .slots{display:inline-flex;gap:5px;align-items:center;margin-left:14px;flex:none}
 .slot{width:10px;height:10px;border-radius:50%;border:2px solid var(--line2)}
 .slot.on{background:var(--acc-solid);border-color:var(--acc-solid)}
@@ -79,14 +79,42 @@
 .chip.press .el{min-width:0}
 .chip.press .s{width:12px;height:12px}
 
-/* The graph: one SVG at real pixel size, its nodes HTML placed by the drawing's own attributes; it scrolls sideways inside its own box. */
-.wg{overflow-x:auto;padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px}
-.wge{display:block;overflow:visible;width:auto;height:auto}
-.wge>g>path{fill:none;stroke:var(--mut2);stroke-width:1.5}
-.wge>g>path.open{stroke-dasharray:5 4}
-.wgl{display:flex;align-items:center;gap:8px;height:100%;padding:0 10px;border-radius:10px;border:1px solid var(--line2);background:var(--pane);font-size:13px;font-weight:400;color:inherit;min-width:0}
-a.wgl:hover{border-color:var(--acc-bd);color:inherit}
-.wgl .el{min-width:0}
+/* A running row (#7467): its moving mark in the gutter, its state over its plan's steps, and on the right its pull request,
+   checks and where it runs, or when it continues. Taller than a row in line, so the two lines breathe. */
+.wr.wrun{grid-template-columns:44px minmax(0,1fr) auto minmax(150px,auto) 32px;grid-template-areas:"grip main chips end menu" ". said said said said";min-height:72px;padding-top:10px;padding-bottom:10px}
+.wrun>.rmk{grid-area:grip;justify-self:center}
+.wrun>.wre{flex-direction:column;align-items:flex-end;gap:4px;text-align:right}
+.wrun>.wre .mt{font-size:12.5px}
+.wrt{display:flex;align-items:center;gap:10px}
+.wst{display:flex;align-items:center;gap:10px;margin-top:5px;font-size:13px;color:var(--mut);min-width:0}
+.wst b{color:#f5f5f5;font-weight:600;white-space:nowrap}
+.wsb{display:flex;gap:3px;width:150px;flex:none}
+.wsb i{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1)}
+.wsb i.d{background:var(--acc-solid)}
+.wsb i.n{background:var(--acc-solid);animation:rmk-pulse 1.4s ease-in-out infinite}
+.wpr{display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:999px;border:1px solid var(--line2);color:#f5f5f5;font-size:12.5px;font-weight:600;white-space:nowrap}
+.wpr:hover{border-color:var(--acc-bd);color:var(--acc)}
+.wpr svg{width:12px;height:12px}
+.wck{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.ckr{width:14px;height:14px;fill:none;stroke-width:3}
+.ckr .ck0{stroke:rgba(255,255,255,.14)}
+.ckr .ck1{stroke:var(--ok)}
+.wck.bad{color:var(--bad)}
+.wck.bad .ckr .ck1{stroke:var(--bad)}
+.wco{font-size:12.5px;font-weight:600;color:var(--warn);white-space:nowrap}
+/* The marks: a turning ring builds, a slower green one watches checks, a pause mark waits for the reset, a soft pulse plans,
+   a still ring is starting, a still dot is a pull request no agent is on. */
+.rmk{width:22px;height:22px;border-radius:50%;flex:none;box-sizing:border-box}
+.rmk.build{border:2.5px solid var(--acc-bg);border-top-color:var(--acc-solid);animation:rmk-turn 1s linear infinite}
+.rmk.checks{border:2.5px solid color-mix(in srgb,var(--ok) 25%,transparent);border-top-color:var(--ok);animation:rmk-turn 1.6s linear infinite}
+.rmk.paused{border:2px solid var(--mut2);display:grid;place-items:center}
+.rmk.paused:after{content:"";width:6px;height:8px;border-left:2px solid var(--mut);border-right:2px solid var(--mut)}
+.rmk.plan{border:1.5px solid var(--acc-bd);background:radial-gradient(circle,var(--acc-solid) 0 3px,transparent 4px);animation:rmk-pulse 1.4s ease-in-out infinite}
+.rmk.starting{border:2px dashed var(--line2)}
+.rmk.still{width:10px;height:10px;background:var(--mut2)}
+@keyframes rmk-turn{to{transform:rotate(360deg)}}
+@keyframes rmk-pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.rmk,.wsb i.n{animation:none}}
 
 /* Below 720px the track sits under the title, and the button under the track. */
 @media (max-width:720px){
@@ -94,6 +122,9 @@ a.wgl:hover{border-color:var(--acc-bd);color:inherit}
   .wr>.wt{margin-top:6px;overflow-x:auto;max-width:100%;width:auto;justify-content:flex-start}
   .wr>.wc{justify-content:flex-start;max-width:none;margin-top:4px}
   .wr>.we{justify-self:start;margin-top:6px;flex-wrap:wrap}
+  .wr.wrun{grid-template-columns:32px minmax(0,1fr) 32px;grid-template-areas:"grip main menu" ". chips chips" ". end end" ". said said"}
+  .wrun>.wre{align-items:flex-start;text-align:left;margin-top:6px}
+  .wsb{width:96px}
   .wr.tied{padding-left:28px}
   .wr.tied:before{left:14px}
   .stp{width:34px}

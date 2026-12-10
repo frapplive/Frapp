@@ -4,11 +4,12 @@ import { Outlet, ScrollRestoration, useLocation, useNavigate } from "react-route
 
 import { listen } from "../live.js";
 import { Sidebar } from "./sidebar.js";
+import { StatusBar } from "./status-bar.js";
 import { TopBar } from "./top-bar.js";
 
 /**
  * The signed-in window around every React page: the bar that says something
- * is loading, the sidebar, and one pane. It listens for changes while it is
+ * is loading, the sidebar, and one pane with the sites' and accounts' bar on top. It listens for changes while it is
  * open (live.ts), and opens Find from the keyboard. `ScrollRestoration` puts a page back where it was scrolled
  * to when Back or Forward returns to it, a full load from a server page too.
  */
@@ -40,6 +41,7 @@ export function Shell() {
       <TopBar />
       <Sidebar />
       <main className="pane">
+        <StatusBar />
         <Outlet />
       </main>
       <ScrollRestoration />

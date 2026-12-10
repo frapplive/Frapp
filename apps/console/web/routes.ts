@@ -111,6 +111,30 @@ export interface WorkChip {
   href: string;
 }
 
+/**
+ * What a running row draws (#7467; Paul, 2026-12-10, picked as drawn on the top bar and running rows page): the mark on
+ * its left that moves while it works, its state in a word, how far along its plan it is, its pull request's checks, and
+ * when one its account's limit paused carries on.
+ */
+export interface WorkRun {
+  /**
+   * The mark: a turning ring while it builds or fixes, a slower green one while its pull request's checks run, a pause mark
+   * at its account's limit, a soft pulse while it plans, a still ring before its session reaches the console, and a still
+   * dot for a pull request no agent is on.
+   */
+  mark: "build" | "checks" | "paused" | "plan" | "starting" | "still";
+  /** "Building", "Checks running", "Paused at Burner Account's limit", "Planning", "Starting". */
+  word: string;
+  /** Which part of its plan it said it is on; null until it says. */
+  step: { at: number; of: number; name: string | null } | null;
+  /** "Burner Account · 70 min"; null for a pull request no agent is on. */
+  where: string | null;
+  /** "Continues at 11:20 PM" while its account's limit pauses it; null otherwise. */
+  continues: string | null;
+  /** Its pull request's checks, once GitHub has some; null before. */
+  checks: { passed: number; total: number; running: number; failed: number } | null;
+}
+
 /** One piece of work: an issue with its plan, its start and its pull request together, or a pull request or a start alone. */
 export interface WorkRow {
   key: string;
@@ -144,6 +168,8 @@ export interface WorkRow {
   parent: string | null;
   /** The rest it waits on, as chips. */
   chips: readonly WorkChip[];
+  /** What it draws while it runs; null outside Running. */
+  run: WorkRun | null;
 }
 
 export interface WorkSectionData {
@@ -156,12 +182,6 @@ export interface WorkSectionData {
   rows: readonly WorkRow[];
 }
 
-/** The graph view: the open work and what it waits on, left to right. An edge is solid once its source merged, dashed while open. */
-export interface WorkGraph {
-  nodes: readonly { key: string; number: number | null; title: string; symbol: WorkSymbol; word: string }[];
-  edges: readonly { from: string; to: string; solid: boolean }[];
-}
-
 /** `GET /work.json`: every row with every word it shows (#7420). */
 export interface WorkData {
   /** How many agents run at once (Settings' "At a time"): one slot dot each. */
@@ -169,8 +189,8 @@ export interface WorkData {
   /** How many starts hold a slot now: the filled dots. */
   running: number;
   owner: boolean;
+  /** Its sections in order; Needs you only when it holds a row (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing"). */
   sections: readonly WorkSectionData[];
-  graph: WorkGraph;
   /** "Copied from GitHub 3m ago", or that it never was. */
   synced: string;
 }
