@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Trash2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ChevronDown,
+  ChevronRight,
+  Trash2,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 import {
   useDeleteRoleTier,
@@ -176,9 +182,11 @@ function TierBody({
 
   const remove = () => {
     setConfirming(false);
-    deleteTier.mutateAsync(tier.id).then(onBack, (error: unknown) =>
-      failed(ROLES_PAGE_WORDS.deleteFailed(tier.name), error),
-    );
+    deleteTier
+      .mutateAsync(tier.id)
+      .then(onBack, (error: unknown) =>
+        failed(ROLES_PAGE_WORDS.deleteFailed(tier.name), error),
+      );
   };
 
   // Only what the viewer may do is listed (R4Menus); Delete waits, greyed
@@ -219,7 +227,11 @@ function TierBody({
         },
       ]
     : [];
-  const confirmWords = deleteTierConfirm(tier.name, words.singular, words.plural);
+  const confirmWords = deleteTierConfirm(
+    tier.name,
+    words.singular,
+    words.plural,
+  );
 
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
@@ -260,7 +272,9 @@ function TierBody({
         <Row
           size="compact"
           title={ROLES_PAGE_WORDS.rolesInTier(words.singular)}
-          onOpen={tierRoles.length > 0 ? () => setRolesOpen(!rolesOpen) : undefined}
+          onOpen={
+            tierRoles.length > 0 ? () => setRolesOpen(!rolesOpen) : undefined
+          }
           trailing={
             <>
               <RowValue>{tierRoles.length}</RowValue>
@@ -304,9 +318,7 @@ function TierBody({
         holderName={tier.name}
         extra={held}
         isOn={(permission) => held.includes(permission)}
-        onToggle={(permission, on) =>
-          void overlay.toggle(tier, permission, on)
-        }
+        onToggle={(permission, on) => void overlay.toggle(tier, permission, on)}
         lockedReason={lockedReason}
         rowLockedReason={(permission, on) =>
           switchLockedReason(reach, permission, on)

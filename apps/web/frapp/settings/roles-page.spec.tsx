@@ -60,9 +60,9 @@ vi.mock("@repo/hooks", async () => {
 });
 
 vi.mock("@repo/hooks/roles-page", async () => {
-  const actual = await vi.importActual<
-    typeof import("@repo/hooks/roles-page")
-  >("@repo/hooks/roles-page");
+  const actual = await vi.importActual<typeof import("@repo/hooks/roles-page")>(
+    "@repo/hooks/roles-page",
+  );
   const { useRolesDataFrom } = await vi.importActual<
     typeof import("@repo/hooks/use-roles-data")
   >("@repo/hooks/use-roles-data");
@@ -214,18 +214,24 @@ describe("Roles and permissions", () => {
 
   it("draws a group per tier with its permissions, its roles and who holds them", () => {
     render(<RolesPage context={context()} />);
-    expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Exec board" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Chairs" })).toBeInTheDocument();
     expect(screen.getAllByText("2 on")).toHaveLength(1);
     // One holder reads as their name; two as a count.
     expect(screen.getByText("Alex Rivera")).toBeInTheDocument();
     expect(
-      screen.getByRole("button", { name: "Recruitment Chair" }).closest(
-        "[role=listitem]",
-      ),
+      screen
+        .getByRole("button", { name: "Recruitment Chair" })
+        .closest("[role=listitem]"),
     ).toHaveTextContent(/2$/);
-    expect(screen.getAllByRole("button", { name: "Add role" }).length).toBeGreaterThan(1);
-    expect(screen.getByRole("button", { name: "Add a tier" })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole("button", { name: "Add role" }).length,
+    ).toBeGreaterThan(1);
+    expect(
+      screen.getByRole("button", { name: "Add a tier" }),
+    ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Groups" })).toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Transfer presidency" }),
@@ -274,8 +280,9 @@ describe("Roles and permissions", () => {
   it("adds a role in its tier and opens it", async () => {
     state.createRole.mockResolvedValue({ id: "r-stew" });
     render(<RolesPage context={context()} />);
-    const chairs = screen.getByRole("heading", { name: "Chairs" })
-      .parentElement!;
+    const chairs = screen.getByRole("heading", {
+      name: "Chairs",
+    }).parentElement!;
     await userEvent.click(
       within(chairs).getByRole("button", { name: "Add role" }),
     );
@@ -312,12 +319,16 @@ describe("Roles and permissions", () => {
       await userEvent.click(
         within(chairs).getByRole("button", { name: "Permissions" }),
       );
-      expect(screen.getByRole("heading", { name: "Chairs" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Chairs" }),
+      ).toBeInTheDocument();
       expect(screen.getByText("Roles in this tier")).toBeInTheDocument();
       await userEvent.click(
         screen.getByRole("button", { name: "Roles and permissions" }),
       );
-      expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Exec board" }),
+      ).toBeInTheDocument();
     });
 
     it("switches a permission for the whole tier, and snaps back when it fails", async () => {
@@ -349,8 +360,7 @@ describe("Roles and permissions", () => {
       });
       expect(locked).toBeDisabled();
       expect(
-        screen.getAllByText("Locked · Your own role does not have this")
-          .length,
+        screen.getAllByText("Locked · Your own role does not have this").length,
       ).toBeGreaterThan(0);
       expect(
         screen.getByRole("switch", { name: "Create events for Chairs" }),
@@ -386,7 +396,9 @@ describe("Roles and permissions", () => {
         name: "Roles and permissions",
       });
       await userEvent.click(backs[backs.length - 1]!);
-      expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+      expect(
+        screen.getByRole("heading", { name: "Exec board" }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -502,9 +514,7 @@ describe("Roles and permissions", () => {
     it("says so with no groups", () => {
       state.groups = [];
       render(<RolesPage context={context()} view="groups" />);
-      expect(
-        screen.getByText(ROLES_GROUPS_EMPTY),
-      ).toBeInTheDocument();
+      expect(screen.getByText(ROLES_GROUPS_EMPTY)).toBeInTheDocument();
     });
   });
 

@@ -190,7 +190,11 @@ function TierBody({
         },
       ]
     : [];
-  const confirmWords = deleteTierConfirm(tier.name, words.singular, words.plural);
+  const confirmWords = deleteTierConfirm(
+    tier.name,
+    words.singular,
+    words.plural,
+  );
 
   return (
     <Screen header={header(tier.name, more)}>

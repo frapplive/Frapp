@@ -37,9 +37,7 @@ export function useOffline(): boolean {
   return useConnection().isOffline;
 }
 
-export const opens = (
-  <Symbol name="open" size="small" tint={color.textFaint} />
-);
+export const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 
 /** A row's value, quiet before its chevron. */
 export function RowValue({ children }: { children: ReactNode }) {

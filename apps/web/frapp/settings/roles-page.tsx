@@ -414,9 +414,7 @@ function Overview({
 /** One muted line under a group: what its rows share. */
 function Footnote({ children }: { children: ReactNode }) {
   return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-      {children}
-    </p>
+    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
   );
 }
 
@@ -577,10 +575,7 @@ function TransferBody({
   } | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { membersQuery } = data;
-  const candidates = presidencyCandidates(
-    membersQuery.data,
-    data.reach.userId,
-  );
+  const candidates = presidencyCandidates(membersQuery.data, data.reach.userId);
   const confirmWords = transferPresidencyConfirm(asking?.name ?? "");
 
   const confirm = () => {

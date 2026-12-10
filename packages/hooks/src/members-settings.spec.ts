@@ -40,9 +40,9 @@ describe("membersPageRows", () => {
       names: false,
     });
     // The classes take `roles:manage` and the `members:view` their reads do.
-    expect(
-      membersPageRows({ permissions: ["roles:manage"] }).classes,
-    ).toBe(false);
+    expect(membersPageRows({ permissions: ["roles:manage"] }).classes).toBe(
+      false,
+    );
     expect(
       membersPageRows({ permissions: ["roles:manage", "members:view"] })
         .classes,

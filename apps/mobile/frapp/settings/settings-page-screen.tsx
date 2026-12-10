@@ -22,6 +22,7 @@ import {
   ConversationsYouChangedScreen,
   NotificationsScreen,
 } from "./notifications-screen";
+import { RolesPageScreen } from "./roles-screen";
 import { SemesterPageScreen } from "./semester-screen";
 import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
 
@@ -80,6 +81,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   // 3F4 (#7446).
   "chapter-profile": ({ view }) => <ChapterProfilePageScreen view={view} />,
   semester: SemesterPageScreen,
+  // 3F5 (#7447).
+  roles: RolesPageScreen,
 };
 
 /**

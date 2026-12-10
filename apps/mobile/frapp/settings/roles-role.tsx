@@ -117,8 +117,7 @@ export function RoleScreen({ roleId }: { roleId: string | undefined }) {
 }
 
 function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
-  const { roles, tiers, reach, canManage, words, memberCounts, holders } =
-    data;
+  const { roles, tiers, reach, canManage, words, memberCounts, holders } = data;
   const isOffline = useOffline();
   const router = useRouter();
   const updateRole = useUpdateRole();
@@ -145,12 +144,10 @@ function RoleBody({ data, role }: { data: RolesPageData; role: TieredRole }) {
   const writable = editable && !isOffline;
 
   const save = (body: Parameters<typeof updateRole.mutateAsync>[0]["body"]) =>
-    updateRole
-      .mutateAsync({ id: role.id, body })
-      .catch((error: unknown) => {
-        failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
-        throw error;
-      });
+    updateRole.mutateAsync({ id: role.id, body }).catch((error: unknown) => {
+      failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
+      throw error;
+    });
   const stepTo = (by: -1 | 1) =>
     void stepper
       .step(role, by)
@@ -471,7 +468,13 @@ function ColorPicker({
           <Group>
             <Row
               size="compact"
-              lead={<Symbol name="unavailable" size="small" tint={color.textMuted} />}
+              lead={
+                <Symbol
+                  name="unavailable"
+                  size="small"
+                  tint={color.textMuted}
+                />
+              }
               title={roleColorLabel(null)}
               current={value === null}
               onOpen={() => pick(null)}
@@ -576,7 +579,10 @@ function OverrideList({
                       lead={
                         row.setApart ? (
                           <View
-                            style={[styles.mark, { backgroundColor: accent.text }]}
+                            style={[
+                              styles.mark,
+                              { backgroundColor: accent.text },
+                            ]}
                           />
                         ) : undefined
                       }

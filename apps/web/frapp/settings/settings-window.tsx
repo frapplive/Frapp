@@ -38,6 +38,7 @@ import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { ChapterProfilePage } from "./chapter-profile-page";
 import { ChatPage } from "./chat-page";
 import { NotificationsPage } from "./notifications-page";
+import { RolesPage } from "./roles-page";
 import { SemesterPage } from "./semester-page";
 
 /**
@@ -79,6 +80,8 @@ export const BUILT_PAGE_VIEWS: Partial<
   // 3F4 (#7446).
   "chapter-profile": ChapterProfilePage,
   semester: SemesterPage,
+  // 3F5 (#7447).
+  roles: RolesPage,
 };
 
 /**

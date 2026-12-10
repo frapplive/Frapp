@@ -62,9 +62,9 @@ vi.mock("@repo/hooks", () => ({
 }));
 
 vi.mock("@repo/hooks/roles-page", async () => {
-  const actual = await vi.importActual<
-    typeof import("@repo/hooks/roles-page")
-  >("@repo/hooks/roles-page");
+  const actual = await vi.importActual<typeof import("@repo/hooks/roles-page")>(
+    "@repo/hooks/roles-page",
+  );
   const { useRolesDataFrom } = await vi.importActual<
     typeof import("@repo/hooks/use-roles-data")
   >("@repo/hooks/use-roles-data");

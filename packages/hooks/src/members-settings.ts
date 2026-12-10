@@ -92,8 +92,7 @@ export const MEMBERS_PAGE_WORDS = {
   tooManyChanges: (max: number) =>
     `That is more than ${max} changes at once. Save a smaller set first.`,
   /** A class's members list, under its heading: "4 · Fraternal order". */
-  membersCount: (count: number, orderTerm: string) =>
-    `${count} · ${orderTerm}`,
+  membersCount: (count: number, orderTerm: string) => `${count} · ${orderTerm}`,
   removeFromClass: (name: string, className: string) =>
     `Remove ${name} from ${className}`,
   classFull: (max: number) => `This chapter has ${max}, the most it can hold.`,
@@ -155,7 +154,11 @@ export function newestPledgeClass(
 }
 
 /** A list moved one row: the row at `from` dropped onto `to`'s place. */
-export function movedList<T>(list: readonly T[], from: number, to: number): T[] {
+export function movedList<T>(
+  list: readonly T[],
+  from: number,
+  to: number,
+): T[] {
   const next = [...list];
   const [moved] = next.splice(from, 1);
   if (moved === undefined) return [...list];
@@ -332,7 +335,6 @@ export function usePledgeClassOrder(
     read,
     classes,
     saving: pending !== null,
-    move: (from: number, to: number) =>
-      void save(movedList(classes, from, to)),
+    move: (from: number, to: number) => void save(movedList(classes, from, to)),
   };
 }

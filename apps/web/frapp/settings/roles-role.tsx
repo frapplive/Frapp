@@ -110,9 +110,7 @@ export function RoleView({
 }) {
   const { rolesQuery, tiersQuery, roles } = data;
   const role = roles.find((candidate) => candidate.id === roleId) ?? null;
-  const head = (
-    <ViewHead backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />
-  );
+  const head = <ViewHead backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />;
   if (rolesQuery.isPending || tiersQuery.isPending) {
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
@@ -133,11 +131,7 @@ export function RoleView({
     return (
       <div className="fr:flex fr:flex-col fr:gap-4">
         {head}
-        <GoneLine
-          what="role"
-          backTo={ROLES_PAGE_WORDS.title}
-          onBack={onBack}
-        />
+        <GoneLine what="role" backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />
       </div>
     );
   }
@@ -180,12 +174,10 @@ function RoleBody({
   const writable = editable && !isOffline;
 
   const save = (body: Parameters<typeof updateRole.mutateAsync>[0]["body"]) =>
-    updateRole
-      .mutateAsync({ id: role.id, body })
-      .catch((error: unknown) => {
-        failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
-        throw error;
-      });
+    updateRole.mutateAsync({ id: role.id, body }).catch((error: unknown) => {
+      failed(ROLES_PAGE_WORDS.saveFailed(role.name), error);
+      throw error;
+    });
 
   const stepTo = (by: -1 | 1) =>
     void stepper
@@ -196,9 +188,11 @@ function RoleBody({
 
   const remove = () => {
     setConfirming(false);
-    deleteRole.mutateAsync(role.id).then(onBack, (error: unknown) =>
-      failed(ROLES_PAGE_WORDS.deleteFailed(role.name), error),
-    );
+    deleteRole
+      .mutateAsync(role.id)
+      .then(onBack, (error: unknown) =>
+        failed(ROLES_PAGE_WORDS.deleteFailed(role.name), error),
+      );
   };
 
   const menu: MenuEntry[] =
@@ -262,7 +256,9 @@ function RoleBody({
             entry !== "separator" || (index > 0 && index < all.length - 1),
         )}
       />
-      {everyone ? <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine> : null}
+      {everyone ? (
+        <LockedLine>{ROLES_PAGE_WORDS.everyoneLine}</LockedLine>
+      ) : null}
       {lockedReason ? <LockedLine>{lockedReason}</LockedLine> : null}
       <NameField
         value={role.name}
@@ -279,7 +275,9 @@ function RoleBody({
               data={data}
               role={role}
               disabled={!writable || everyone || isActiveRole(role)}
-              onPick={(tierId) => void save({ tier_id: tierId }).catch(() => {})}
+              onPick={(tierId) =>
+                void save({ tier_id: tierId }).catch(() => {})
+              }
             />
           }
         />
@@ -297,7 +295,9 @@ function RoleBody({
         <Row
           size="compact"
           title={ROLES_PAGE_WORDS.members}
-          onOpen={names.length > 0 ? () => setMembersOpen(!membersOpen) : undefined}
+          onOpen={
+            names.length > 0 ? () => setMembersOpen(!membersOpen) : undefined
+          }
           trailing={
             <>
               <RowValue>{roleHoldersValue(count, names)}</RowValue>
@@ -325,7 +325,9 @@ function RoleBody({
         <Row
           size="compact"
           title={
-            everyone ? ROLES_PAGE_WORDS.everyoneMention : ROLES_PAGE_WORDS.mention
+            everyone
+              ? ROLES_PAGE_WORDS.everyoneMention
+              : ROLES_PAGE_WORDS.mention
           }
           trailing={
             <Switch
@@ -515,7 +517,10 @@ function ColorPicker({
             FOCUS_CLASS,
           )}
         >
-          <Ban aria-hidden="true" className="fr:size-icon-small fr:text-text-muted" />
+          <Ban
+            aria-hidden="true"
+            className="fr:size-icon-small fr:text-text-muted"
+          />
           {roleColorLabel(null)}
         </button>
         <div
@@ -628,7 +633,9 @@ function OverrideList({
                     <SetApartPicker
                       label={`${entry.label} for ${role.name}`}
                       value={row.choice}
-                      shown={row.holds ? ROLES_PAGE_WORDS.on : ROLES_PAGE_WORDS.off}
+                      shown={
+                        row.holds ? ROLES_PAGE_WORDS.on : ROLES_PAGE_WORDS.off
+                      }
                       setApart={row.setApart}
                       options={options}
                       disabled={
