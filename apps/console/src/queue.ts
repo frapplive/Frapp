@@ -30,7 +30,7 @@ import { incidentTarget, investigateRefusal } from "./investigations.js";
 import { afterMet, IN_LINE, NO_BUILD_ANSWER, NO_BUILD_REASON, PLACE } from "./plan-standing.js";
 import { atATime } from "./settings.js";
 import { edge, reopenCard } from "./queue-rows.js";
-import { accountWhy, COUNTED, kindWord, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
+import { accountWhy, COUNTED, depthOf, isDepth, kindWord, noDeepWords, taskOf, type Depth, METER_FRESH_MINUTES, NO_ROOM_TO_FINISH, NotStarted, notStartable, SAME_START_MINUTES, STEPS_ONLY, type AnyKind, type Placed, type QueueAsk, type QueueKind, type StartAsk, type Started, type Starts } from "./starts.js";
 import { blockedRefusal, isLive, requeues, startNowConfirm, type FixJob } from "./facts.js";
 import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
@@ -89,6 +89,8 @@ export interface QueueRow {
   roomConfirm: string | null;
   /** For a job (#7584): the scheduled job it runs (job-list.ts); null for any other row. Its `title` is the job's name. */
   job?: string | null;
+  /** The depth the asker picked (#7010); null for its kind's own (a build: its plan's recommendation). */
+  depth?: Depth | null;
   createdAt: Date;
 }
 
@@ -244,6 +246,7 @@ interface QueueRecord {
   pace_waived?: boolean | null;
   scheduled_job?: string | null;
   due_at?: Date | string | null;
+  depth?: string | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
@@ -282,6 +285,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   roomConfirm: row.state === "waiting" ? (row.room_confirm ?? null) : null,
   blockedBy: [],
   job: row.scheduled_job ?? null,
+  depth: isDepth(row.depth) ? row.depth : null,
   createdAt: new Date(row.created_at),
 });
 
@@ -302,6 +306,7 @@ const askOf = (row: QueueRecord): StartAsk => ({
   ...(row.kind === "resume" ? { card: num(row.resume_card ?? null), resumesStart: num(row.resumes_start ?? null) } : {}),
   ...(row.kind === "job" ? { scheduledJob: row.scheduled_job ?? null, dueAt: row.due_at ? new Date(row.due_at) : null } : {}),
   ...(row.pace_waived ? { pace: false as const } : {}),
+  ...(isDepth(row.depth) ? { depth: row.depth } : {}),
 });
 
 export function createQueue({
@@ -495,8 +500,8 @@ export function createQueue({
         }
         const position = await edge(tx, true);
         const { rows } = await tx.query<{ id: string | number }>(
-          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, position, state, reason, requeued_from, created_at, changed_at) " +
-            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, $2, 'waiting', $3, $4, $5, $5 " +
+          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, position, state, reason, requeued_from, created_at, changed_at) " +
+            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, depth, $2, 'waiting', $3, $4, $5, $5 " +
             "from console.agent_queue where id = $1 returning id",
           [one.row, position, why.slice(0, 400), one.start, now()],
         );
@@ -673,13 +678,13 @@ export function createQueue({
 
   /** The start a row made, read back when another pass started it. */
   async function startedOf(startId: number): Promise<Started> {
-    const { rows } = await db.query<{ id: string | number; account_label: string; account_github_id: string | number; account_login: string; kind: Started["kind"]; issue: number | null; session_url: string | null }>(
-      "select id, account_label, account_github_id, account_login, kind, issue, session_url from console.agent_starts where id = $1",
+    const { rows } = await db.query<{ id: string | number; account_label: string; account_github_id: string | number; account_login: string; kind: Started["kind"]; issue: number | null; session_url: string | null; depth: Started["depth"] }>(
+      "select id, account_label, account_github_id, account_login, kind, issue, session_url, depth from console.agent_starts where id = $1",
       [startId],
     );
     const row = rows[0];
     if (!row) throw new NotStarted("The start was made, but its record is gone.");
-    return { id: Number(row.id), account: row.account_label, accountGithubId: Number(row.account_github_id), accountLogin: row.account_login, kind: row.kind, issue: row.issue, sessionUrl: row.session_url };
+    return { id: Number(row.id), account: row.account_label, accountGithubId: Number(row.account_github_id), accountLogin: row.account_login, kind: row.kind, issue: row.issue, sessionUrl: row.session_url, depth: row.depth };
   }
 
   async function one(id: number): Promise<QueueRow | null> {
@@ -787,8 +792,8 @@ export function createQueue({
         // The yes: the plan's own row, waiting for it since the plan was posted, takes its place in line.
         const { rows: yes } = await tx.query<{ id: string | number }>(
           "update console.agent_queue set state = 'waiting', reason = null, by_github_id = $2, by_login = $3, by_connection_id = $4, by_label = $5, by_session = $6, " +
-            "account_github_id = $7, account_label = $8, after_issue = coalesce($9, after_issue), changed_at = $10 where id = (select id from console.agent_queue where plan_id = $1 and state = 'needs_yes' order by id desc limit 1) returning id",
-          [plan, ask.by.githubId, ask.by.login, ask.agent?.connectionId ?? null, ask.agent?.label ?? null, ask.agent?.session ?? null, ask.account?.githubId ?? null, ask.account?.label ?? null, ask.after ?? null, now()],
+            "account_github_id = $7, account_label = $8, after_issue = coalesce($9, after_issue), changed_at = $10, depth = $11 where id = (select id from console.agent_queue where plan_id = $1 and state = 'needs_yes' order by id desc limit 1) returning id",
+          [plan, ask.by.githubId, ask.by.login, ask.agent?.connectionId ?? null, ask.agent?.label ?? null, ask.agent?.session ?? null, ask.account?.githubId ?? null, ask.account?.label ?? null, ask.after ?? null, now(), ask.depth ?? null],
         );
         if (yes[0]) {
           const id = Number(yes[0].id);
@@ -800,8 +805,8 @@ export function createQueue({
       // and a fix goes first (#7417), since what is stacked on its pull request waits on it.
       const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore");
       const { rows } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start, scheduled_job, due_at) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20, $21, $22) returning id",
+        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start, scheduled_job, due_at, depth) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20, $21, $22, $23) returning id",
         [
           ask.kind,
           ask.issue,
@@ -825,6 +830,7 @@ export function createQueue({
           ask.kind === "resume" ? (ask.resumesStart ?? null) : null,
           ask.kind === "job" ? (ask.scheduledJob ?? null) : null,
           ask.kind === "job" ? (ask.dueAt ?? null) : null,
+          ask.depth ?? null,
         ],
       );
       const id = Number(rows[0]?.id);
@@ -835,6 +841,15 @@ export function createQueue({
 
   return {
     async add(ask) {
+      // A deep start with nowhere to go is refused now, in words, not left in line to be refused at the top (#7010).
+      if (ask.depth === "deep") {
+        depthOf(ask, null, null);
+        // A spec's queue without accounts leaves the check to starts.ts, which refuses the same at the top.
+        const all = starts.accounts ? await starts.accounts() : null;
+        const named = all && ask.account ? all.find((one) => one.githubId === ask.account?.githubId && one.label === ask.account.label) : null;
+        if (named && !taskOf(named, "deep")) throw new NotStarted(noDeepWords(named.label));
+        if (all && !all.some((one) => taskOf(one, "deep"))) throw new NotStarted(noDeepWords(null));
+      }
       const { id, already } = await enter(ask);
       wanted.add(id);
       try {

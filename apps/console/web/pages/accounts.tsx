@@ -23,6 +23,7 @@ import {
   ACCOUNTS_READ,
   ACCOUNTS_REMOVE_PATH,
   ACCOUNTS_TEST_PATH,
+  depthOf,
   GATEWAY_PATH,
   LIMIT_CLEAR_PATH,
   LIMIT_PATH,
@@ -37,6 +38,7 @@ import {
   type AccountsData,
   type SetupStep,
   type StartLine,
+  type TaskDepth,
 } from "../routes.js";
 import { Notice, type Line } from "../kit/notice.js";
 
@@ -168,6 +170,11 @@ function AccountRowView({ account, data, onLine }: { account: AccountRow; data: 
   const pressed = (path: string, fields: Record<string, string>) => void press(path, fields).then((answer) => onLine(lineOf(answer)));
   const items: MenuItem[] = [
     ...(account.presses.includes("test") ? [{ label: "Start a test agent", onPress: () => pressed(ACCOUNTS_TEST_PATH, { label: account.label }), disabled: busy }] : []),
+    // The deep task (#7010): a second saved task on a stronger model, set up the same step by step.
+    ...(account.presses.includes("add_deep") ? [{ label: "Add a deep task", onPress: () => dialog.open(setupHref(account.label, undefined, "deep")) }] : []),
+    ...(account.presses.includes("test_deep") ? [{ label: "Test the deep task", onPress: () => pressed(ACCOUNTS_TEST_PATH, { label: account.label, depth: "deep" }), disabled: busy }] : []),
+    ...(account.presses.includes("replace_deep") ? [{ label: "Replace the deep task", onPress: () => dialog.open(setupHref(account.label, 3, "deep")) }] : []),
+    ...(account.presses.includes("remove_deep") ? [{ label: "Remove the deep task", onPress: () => dialog.open(removeHref(account.label, "deep")) }] : []),
     ...(account.presses.includes("remove") ? [{ label: "Remove the start address", onPress: () => dialog.open(removeHref(account.label)) }] : []),
   ];
   return (
@@ -230,7 +237,7 @@ function AddressFields({ replacing, url, setUrl, token, setToken }: { replacing:
 }
 
 /** A start address stored for one account: the setup's third step, and Replace. Saved, it goes where the server says. */
-function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answer: Extract<AccountsAnswer, { href: string }>) => void) {
+function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answer: Extract<AccountsAnswer, { href: string }>) => void, depth: TaskDepth = "standard") {
   const { busy, press } = usePress();
   const [url, setUrl] = useState("");
   const [token, setToken] = useState("");
@@ -239,7 +246,7 @@ function useAddressForm(label: string, from: "setup" | "replace", onSaved: (answ
     event.preventDefault();
     if (busy) return;
     setProblem(null);
-    const answer = await press(ACCOUNTS_ADDRESS_PATH, { label, url, token, ...(from === "replace" ? { from } : {}) }, (said) => {
+    const answer = await press(ACCOUNTS_ADDRESS_PATH, { label, url, token, ...(from === "replace" ? { from } : {}), ...(depth === "deep" ? { depth } : {}) }, (said) => {
       if ("href" in said) onSaved(said);
     });
     // The token is never kept in the page past a press, saved or not.
@@ -284,43 +291,54 @@ function PromptBlock({ data, title }: { data: AccountsData; title: string }) {
  * console cannot see, so they only say what to pick there. The third takes the two values Claude hands back; the
  * fourth starts a test agent and shows what came of it.
  */
-function SetupDialog({ account, data, step, onLine }: { account: AccountRow; data: AccountsData; step: SetupStep; onLine: (line: Line) => void }) {
+function SetupDialog({ account, data, step, depth, onLine }: { account: AccountRow; data: AccountsData; step: SetupStep; depth: TaskDepth; onLine: (line: Line) => void }) {
   const history = useDialogHistory(ACCOUNTS_PATH);
   const label = account.label;
   const close = history.close;
-  const tested = account.lastTest?.symbol === "ok";
+  // The deep task (#7010) is set up the same way, as a second task: what is stored and tested is its own.
+  const deep = depth === "deep";
+  const ready = deep ? account.deep.ready : account.ready;
+  const lastTest = deep ? account.deep.lastTest : account.lastTest;
+  const tested = lastTest?.symbol === "ok";
+  const hrefAt = (at: SetupStep) => setupHref(label, at, depth);
   // A step on Claude counts as done once the setup has moved past it; the two the console can see, when it sees them.
-  const done = (at: number) => (at === 4 ? tested : at === 3 ? account.ready : account.ready || at < step);
-  const address = useAddressForm(label, "setup", (answer) => {
-    onLine({ bad: false, words: answer.notice });
-    history.next(answer.href);
-  });
+  const done = (at: number) => (at === 4 ? tested : at === 3 ? ready : ready || at < step);
+  const address = useAddressForm(
+    label,
+    "setup",
+    (answer) => {
+      onLine({ bad: false, words: answer.notice });
+      history.next(answer.href);
+    },
+    depth,
+  );
   const test = usePress();
   const [testProblem, setTestProblem] = useState<string | null>(null);
   const startTest = async () => {
     setTestProblem(null);
-    const answer = await test.press(ACCOUNTS_TEST_PATH, { label, from: "setup" });
+    const answer = await test.press(ACCOUNTS_TEST_PATH, { label, from: "setup", ...(deep ? { depth } : {}) });
     if ("problem" in answer) setTestProblem(answer.problem);
     else onLine(lineOf(answer));
   };
   const back =
     step > 1 ? (
-      <Button quiet onPress={() => mayLeave(address.token) && history.back(setupHref(label, (step - 1) as SetupStep))}>
+      <Button quiet onPress={() => mayLeave(address.token) && history.back(hrefAt((step - 1) as SetupStep))}>
         Back
       </Button>
     ) : null;
-  const next = <Button onPress={() => history.next(setupHref(label, (step + 1) as SetupStep))}>Next</Button>;
+  const next = <Button onPress={() => history.next(hrefAt((step + 1) as SetupStep))}>Next</Button>;
 
   return (
-    <Dialog title={`Set up ${label}`} onClose={close} unsaved={step === 3 && address.token ? TOKEN_UNSAVED : null}>
-      <Steps names={SETUP_STEPS} step={step} done={done} hrefOf={(at) => setupHref(label, at as SetupStep)} state={history.stay} />
+    <Dialog title={deep ? `Add a deep task to ${label}` : `Set up ${label}`} onClose={close} unsaved={step === 3 && address.token ? TOKEN_UNSAVED : null}>
+      <Steps names={SETUP_STEPS} step={step} done={done} hrefOf={(at) => hrefAt(at as SetupStep)} state={history.stay} />
       {step === 1 ? (
         <>
           <DialogBody>
-            <h3>Make a scheduled task</h3>
+            <h3>{deep ? "Make a second scheduled task" : "Make a scheduled task"}</h3>
             <dl className="dkv">
               <Fact label="On Claude" value={<Link to={data.tasks.href}>{data.tasks.label}</Link>} more={`signed in to ${label}`} />
               <Fact label="Press" value="New task" more="then Set up manually, if a menu opens" />
+              {deep ? <Fact label="Model" value={data.deepModel.value} more={data.deepModel.more} /> : null}
               <Fact label="Prompt" value={data.prompt.version} more="not expected to change again" />
             </dl>
             <PromptBlock data={data} title="Its prompt" />
@@ -352,7 +370,7 @@ function SetupDialog({ account, data, step, onLine }: { account: AccountRow; dat
                 {data.noKey}
               </p>
             )}
-            <AddressFields replacing={account.ready} url={address.url} setUrl={address.setUrl} token={address.token} setToken={address.setToken} />
+            <AddressFields replacing={ready} url={address.url} setUrl={address.setUrl} token={address.token} setToken={address.setToken} />
             <Refusal problem={address.problem} />
           </DialogBody>
           <DialogFoot said={SEALED}>
@@ -367,11 +385,11 @@ function SetupDialog({ account, data, step, onLine }: { account: AccountRow; dat
           <DialogBody>
             <h3>Start a test agent</h3>
             <div className="grp">
-              {account.lastTest ? (
-                <StartRowView start={account.lastTest} />
+              {lastTest ? (
+                <StartRowView start={lastTest} />
               ) : (
                 <div className="r">
-                  <span className="mt">{account.ready ? "None started yet." : "It has no start address yet."}</span>
+                  <span className="mt">{ready ? "None started yet." : "It has no start address yet."}</span>
                 </div>
               )}
             </div>
@@ -381,13 +399,13 @@ function SetupDialog({ account, data, step, onLine }: { account: AccountRow; dat
             {back}
             {tested ? (
               <>
-                <Button quiet disabled={!account.ready || test.busy} onPress={() => void startTest()}>
+                <Button quiet disabled={!ready || test.busy} onPress={() => void startTest()}>
                   Test again
                 </Button>
                 <Button onPress={close}>Done</Button>
               </>
             ) : (
-              <Button disabled={!account.ready || test.busy} onPress={() => void startTest()}>
+              <Button disabled={!ready || test.busy} onPress={() => void startTest()}>
                 Start a test agent
               </Button>
             )}
@@ -432,7 +450,8 @@ function ReplaceDialog({ account, data }: { account: AccountRow; data: AccountsD
 }
 
 /** Removing a start address, which is hard on purpose (#6880): it names what stops working, and asks for the account's name typed out first. The server holds to it too. */
-function RemoveDialog({ account }: { account: AccountRow }) {
+function RemoveDialog({ account, depth }: { account: AccountRow; depth: TaskDepth }) {
+  const deep = depth === "deep";
   const { close } = useDialogHistory(ACCOUNTS_PATH);
   const { busy, press } = usePress();
   const [typed, setTyped] = useState("");
@@ -440,7 +459,7 @@ function RemoveDialog({ account }: { account: AccountRow }) {
   const remove = async (event: FormEvent) => {
     event.preventDefault();
     setProblem(null);
-    const answer = await press(ACCOUNTS_REMOVE_PATH, { label: account.label, typed }, (said) => {
+    const answer = await press(ACCOUNTS_REMOVE_PATH, { label: account.label, typed, ...(deep ? { depth } : {}) }, (said) => {
       if ("problem" in said) return;
       carryLine(ACCOUNTS_PATH, said.notice);
       close();
@@ -448,10 +467,14 @@ function RemoveDialog({ account }: { account: AccountRow }) {
     if ("problem" in answer) setProblem(answer.problem);
   };
   return (
-    <Dialog title={`Remove the start address of ${account.label}`} onClose={close}>
+    <Dialog title={deep ? `Remove the deep task of ${account.label}` : `Remove the start address of ${account.label}`} onClose={close}>
       <form onSubmit={(event) => void remove(event)}>
         <DialogBody>
-          <p>Agents can no longer be started in {account.label}. Its scheduled task on Claude stays, and starting again there needs the token and the address pasted in again.</p>
+          <p>
+            {deep
+              ? `Deep agents can no longer be started in ${account.label}; standard ones still are. Its second scheduled task on Claude stays, and adding it again needs the token and the address pasted in again.`
+              : `Agents can no longer be started in ${account.label}${account.deep.ready ? ", and its deep task goes too" : ""}. Its scheduled task on Claude stays, and starting again there needs the token and the address pasted in again.`}
+          </p>
           <div className="fg">
             <label className="lb" htmlFor="acc-typed">
               {"Type the account's name to remove it"}
@@ -468,7 +491,7 @@ function RemoveDialog({ account }: { account: AccountRow }) {
             Cancel
           </Button>
           <Button type="submit" disabled={busy || typed.trim() !== account.label}>
-            Remove the start address
+            {deep ? "Remove the deep task" : "Remove the start address"}
           </Button>
         </DialogFoot>
       </form>
@@ -501,11 +524,14 @@ function AccountsView({ over }: { over: "replace" | "remove" | null }) {
 
   // A dialog opens only on one of this reader's own accounts: Replace and Remove on one with an address. Anything else closes.
   const asked = over ? search.get("label") : search.get("setup");
-  const account = asked === null ? undefined : data?.accounts.find((one) => one.own && one.label === asked && (over === null || one.ready));
+  // The deep task's dialogs (#7010) open only on an account whose standard task is stored; removing it, only on one that has it.
+  const depth = depthOf(search.get("depth"));
+  const opens = (one: AccountRow) => (over === null ? depth === "standard" || one.ready : over === "remove" && depth === "deep" ? one.deep.ready : one.ready);
+  const account = asked === null ? undefined : data?.accounts.find((one) => one.own && one.label === asked && opens(one));
   useEffect(() => {
     if (data && asked !== null && !account) void navigate(ACCOUNTS_PATH, { replace: true });
   }, [data, asked, account, navigate]);
-  const step = setupStepOf(search.get("step")) ?? (account?.ready ? 4 : 1);
+  const step = setupStepOf(search.get("step")) ?? ((depth === "deep" ? account?.deep.ready : account?.ready) ? 4 : 1);
 
   return (
     <>
@@ -583,9 +609,9 @@ function AccountsView({ over }: { over: "replace" | "remove" | null }) {
         over === "replace" ? (
           <ReplaceDialog account={account} data={data} />
         ) : over === "remove" ? (
-          <RemoveDialog account={account} />
+          <RemoveDialog account={account} depth={depth} />
         ) : (
-          <SetupDialog key={account.label} account={account} data={data} step={step} onLine={setLine} />
+          <SetupDialog key={`${account.label}-${depth}`} account={account} data={data} step={step} depth={depth} onLine={setLine} />
         )
       ) : null}
     </>

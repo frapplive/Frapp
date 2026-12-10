@@ -101,6 +101,27 @@ describe("the Inbox page (#7180)", () => {
     await screen.findByRole("heading", { level: 1, name: "Work" });
   });
 
+  it("starts a build at the depth its plan recommends, which the reader may switch, and holds Deep off with the reason where no account has one (#7010)", async () => {
+    const deep = card(1, { depth: { recommended: "deep", deepOff: null } });
+    const { asked } = await opened({ ...INBOX, decisions: [deep] }, () => ({ status: 200, body: { href: "/work#row-41" } }));
+    const plan = screen.getByRole("article", { name: "Outcome 1" });
+    const depths = within(plan).getByRole("group", { name: "Build depth" });
+    expect(within(depths).getByRole("button", { name: /Deep/ }).getAttribute("aria-pressed")).toBe("true");
+    expect(within(plan).getByRole("button", { name: /Build it \(deep\)/ })).toBeTruthy();
+    // Switched to standard, the yes says so.
+    fireEvent.click(within(depths).getByRole("button", { name: "Standard" }));
+    fireEvent.click(within(plan).getByRole("button", { name: /^Build it/ }));
+    await waitFor(() => expect(posts(asked)).toEqual(["POST /inbox/1/answer option=1&depth=standard"]));
+  });
+
+  it("holds Deep off, saying why, while no account has a deep task", async () => {
+    await opened({ ...INBOX, decisions: [card(1, { depth: { recommended: "deep", deepOff: "No Claude account has a deep task yet. Add one in Accounts." } })] });
+    const depths = within(screen.getByRole("article", { name: "Outcome 1" })).getByRole("group", { name: "Build depth" });
+    const deep = within(depths).getByRole("button", { name: /Deep/ }) as HTMLButtonElement;
+    expect([deep.disabled, deep.title]).toEqual([true, "No Claude account has a deep task yet. Add one in Accounts."]);
+    expect(within(depths).getByRole("button", { name: "Standard" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("says what came of any other answer, and folds the card away on the next read", async () => {
     const { asked, reads } = await opened(INBOX, (path) => {
       reads["/inbox.json"] = { ...INBOX, decisions: [], answered: 3 };

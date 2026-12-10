@@ -541,6 +541,11 @@ export interface InboxCard {
   planHtml: string | null;
   /** Who answers it, said when the reader may not (cards.ts `mayAnswer`); null when they may. The Inbox lists only cards its reader may answer. */
   answeredBy: string | null;
+  /**
+   * For a card with an option that builds (#7010): the depth its plan recommends, which a person may switch before the
+   * press, and why deep cannot be picked (no account has a deep task), or null when it can. Null on any other card.
+   */
+  depth?: { recommended: TaskDepth; deepOff: string | null } | null;
 }
 
 /** One step only the reader's hands can do: an agent waiting on them, a gap only they can grant, or a `[human]` issue of theirs. */
@@ -1361,10 +1366,18 @@ export const SETUP_STEPS = ["Task", "Trigger", "Start address", "Test"] as const
 export type SetupStep = 1 | 2 | 3 | 4;
 export const setupStepOf = (asked: string | null): SetupStep | null => (asked === "1" || asked === "2" || asked === "3" || asked === "4" ? (Number(asked) as SetupStep) : null);
 const labelled = (path: string, key: string, label: string, more: Record<string, string> = {}) => `${path}?${new URLSearchParams({ [key]: label, ...more }).toString()}`;
-/** One account's setup, over Starting agents. With no step it opens where the account is: at the test once it has an address. */
-export const setupHref = (label: string, step?: SetupStep): string => labelled(ACCOUNTS_PATH, "setup", label, step ? { step: String(step) } : {});
+/**
+ * Which of an account's two saved tasks a dialog is about (#7010): standard, or deep (a second task on a stronger model).
+ * The same words as the server's (src/starts.ts `DEPTHS`); only a deep one is said in an address.
+ */
+export type TaskDepth = "standard" | "deep";
+const deepPart = (depth: TaskDepth): Record<string, string> => (depth === "deep" ? { depth } : {});
+export const depthOf = (asked: string | null): TaskDepth => (asked === "deep" ? "deep" : "standard");
+/** One account's setup, over Starting agents. With no step it opens where the account is: at the test once it has an address. With deep, it adds the account's deep task. */
+export const setupHref = (label: string, step?: SetupStep, depth: TaskDepth = "standard"): string =>
+  labelled(ACCOUNTS_PATH, "setup", label, { ...(step ? { step: String(step) } : {}), ...deepPart(depth) });
 export const replaceHref = (label: string): string => labelled(ACCOUNTS_REPLACE_PATH, "label", label);
-export const removeHref = (label: string): string => labelled(ACCOUNTS_REMOVE_PATH, "label", label);
+export const removeHref = (label: string, depth: TaskDepth = "standard"): string => labelled(ACCOUNTS_REMOVE_PATH, "label", label, deepPart(depth));
 /** The id of an account's row on Starting agents, so a warning elsewhere (an issue's start warnings) links to it. */
 export const accountAnchor = (account: { githubId: number; label: string }) => `account-${account.githubId}-${account.label.replace(/[^A-Za-z0-9]+/g, "-")}`;
 
@@ -1383,7 +1396,7 @@ export interface StartLine {
 }
 
 /** What a reader may press on an account's row: only on their own account. */
-export type AccountPress = "set_up" | "replace" | "test" | "remove" | "mark_limit" | "clear_limit";
+export type AccountPress = "set_up" | "replace" | "test" | "remove" | "mark_limit" | "clear_limit" | "add_deep" | "replace_deep" | "test_deep" | "remove_deep";
 
 /** One Claude account on Starting agents. Every word is the server's (src/http/accounts-data.ts). */
 export interface AccountRow {
@@ -1408,6 +1421,8 @@ export interface AccountRow {
   presses: readonly AccountPress[];
   /** This reader's newest test start in it, for the setup's last step: on their own accounts only. */
   lastTest: StartLine | null;
+  /** Its deep task (#7010): whether one is stored, whether its prompt is out of date, and this reader's newest test of it. */
+  deep: { ready: boolean; stale: boolean; lastTest: StartLine | null };
 }
 
 /** `GET /settings/accounts.json`. */
@@ -1421,6 +1436,8 @@ export interface AccountsData {
   prompt: { text: string; version: string };
   /** Where the setup's first two steps happen, on Claude. */
   tasks: { href: string; label: string; repository: string };
+  /** What the deep task's setup says to pick in the task's model selector (#7010). */
+  deepModel: { value: string; more: string };
   /** How long a person can mark their account at its limit for, and the one picked first. */
   limitHours: readonly { value: number; words: string }[];
   limitDefault: number;

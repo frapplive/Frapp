@@ -130,7 +130,7 @@ export const HUB_TOOLS: Tool[] = [
     name: "get_start",
     title: "Read what your start asks of you",
     description:
-      "The start this session was begun with, by the number in its payload: its kind, the console's fixed steps for that kind, and the ids it carries (its issue, or a Hub channel and message for an answer, or for a resume the card it hands over and the earlier start's plan, branch and pull request, or for a scheduled job the job and the skill it follows). Follow those steps. Pass the saved prompt's version as \"prompt_version\": it tells the console which prompt this account's task runs. Refused for a start made in another account.",
+      "The start this session was begun with, by the number in its payload: its kind, its depth (standard, or deep for a start of the account's second task on a stronger model), the console's fixed steps for that kind, and the ids it carries (its issue, or a Hub channel and message for an answer, or for a resume the card it hands over and the earlier start's plan, branch and pull request, or for a scheduled job the job and the skill it follows). Follow those steps. Pass the saved prompt's version as \"prompt_version\": it tells the console which prompt this account's task runs. Refused for a start made in another account.",
     writes: true,
     input: {
       start: { type: "integer", description: "The start's number, from the payload.", min: 1 },
@@ -141,6 +141,8 @@ export const HUB_TOOLS: Tool[] = [
       return {
         start: found.start,
         kind: found.kind,
+        // Which of the account's tasks started it (#7010): a deep one runs the stronger model its person picked.
+        depth: found.depth,
         steps: found.steps,
         model: MODEL_ASK,
         issue: found.issue,

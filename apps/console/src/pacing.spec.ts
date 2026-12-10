@@ -52,6 +52,9 @@ describe("what a start uses, from the usage history", () => {
     const learned = learn(new Map([["1\nA", { readings, spans: builds }]]));
     expect(learned.build).toEqual({ use: 14, minutes: 40, learnedFrom: LEARN_LEAST });
     expect(learned.plan).toBe(DEFAULT_USE.plan);
+    // Deep builds (#7010) are learned apart: the standard ones above leave the deep figure at its default, and five deep ones learn it.
+    expect(learned.deep_build).toBe(DEFAULT_USE.deep_build);
+    expect(learn(new Map([["1\nA", { readings, spans: builds.map((span) => ({ ...span, kind: "deep_build" as const })) }]]))).toMatchObject({ build: DEFAULT_USE.build, deep_build: { use: 14, minutes: 40, learnedFrom: LEARN_LEAST } });
     // One build short, the default stands; a run the history does not cover is not counted.
     expect(learn(new Map([["1\nA", { readings, spans: [...builds.slice(1), { id: 9, kind: "build", from: at(-60), to: at(-20) }] }]])).build).toBe(DEFAULT_USE.build);
   });
@@ -100,6 +103,8 @@ describe("what a start uses, from the usage history", () => {
 
   it("names a resumed build a build, a fix a fix, and the rest plans", () => {
     expect([paceKind("build"), paceKind("resume", "build"), paceKind("resume", "plan"), paceKind("chore"), paceKind("investigate"), paceKind("answer"), paceKind("job")]).toEqual(["build", "build", "plan", "chore", "plan", "plan", "build"]);
+    // A deep start's build and plan are their own kinds (#7010); a fix is never deep.
+    expect([paceKind("build", null, "deep"), paceKind("resume", "build", "deep"), paceKind("plan", null, "deep"), paceKind("chore", null, "deep"), paceKind("plan", null, "standard")]).toEqual(["deep_build", "deep_build", "deep_plan", "chore", "plan"]);
   });
 });
 

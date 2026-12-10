@@ -27,7 +27,7 @@ import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
 import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
-import { NotStarted, notStartable, type PlanCard } from "./starts.js";
+import { NotStarted, notStartable, type Depth, type PlanCard } from "./starts.js";
 import { item as readItem } from "./work.js";
 
 type CardOption = PlanCard["options"][number];
@@ -264,6 +264,10 @@ export interface Card {
   planId: number | null;
   /** The plan's words, for a card about one. */
   planBody: string | null;
+  /** The depth its plan recommends for the build (#7010): a build picked on it runs there unless the person switches it. Standard for any other card. */
+  planDepth: Depth;
+  /** True while some connected account has a deep task, so the card's build may be switched to deep (#7010). */
+  deepReady: boolean;
   question: string;
   options: CardOption[];
   reason: string;
@@ -311,7 +315,8 @@ export interface Answerer extends Actor {
 }
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
-type CardPick = { option: number } | { text: string };
+/** An option picked, with the depth its build runs at when the person switched it (#7010); or a person's own words. */
+type CardPick = { option: number; depth?: Depth } | { text: string };
 
 /**
  * What came of resuming an answered `ask` card (#6887 step 2b): a resume started, or waiting in the start queue; or
@@ -410,6 +415,8 @@ interface CardRecord {
   by_session: string | null;
   plan_id: string | number | null;
   plan_body: string | null;
+  plan_depth?: string | null;
+  deep_ready?: boolean | null;
   question: string;
   options: CardOption[] | string;
   reason: string;
@@ -445,7 +452,10 @@ interface CardRecord {
 }
 
 const CARD_SELECT =
-  "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, c.question, c.options, c.reason, c.state, " +
+  "select c.id, c.issue, i.title, c.by_github_id, c.by_login, c.by_label, c.by_session, c.plan_id, p.body as plan_body, p.depth as plan_depth, " +
+  // Whether a build may be switched to deep (#7010): some open account has a deep task.
+  "(c.plan_id is not null and exists (select 1 from console.agent_start_addresses d join console.agent_connections k on k.github_id = d.github_id and k.label = d.label " +
+  "where d.depth = 'deep' and k.revoked_at is null)) as deep_ready, c.question, c.options, c.reason, c.state, " +
   "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
   "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
@@ -470,6 +480,8 @@ const toCard = (row: CardRecord): Card => ({
   bySession: row.by_session,
   planId: row.plan_id === null ? null : Number(row.plan_id),
   planBody: row.plan_body,
+  planDepth: row.plan_depth === "deep" ? "deep" : "standard",
+  deepReady: row.deep_ready === true,
   question: row.question,
   options: jsonOf(row.options) ?? [],
   reason: row.reason,
@@ -594,6 +606,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
             kind: "build",
             issue: card.issue,
             plan: card.planId,
+            ...("depth" in pick && pick.depth ? { depth: pick.depth } : {}),
             account: null,
             prefer: { githubId: card.byGithubId, label: card.byLabel },
             by: { githubId: by.githubId, login: by.login },

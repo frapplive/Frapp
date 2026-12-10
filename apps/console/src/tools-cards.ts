@@ -9,7 +9,7 @@ import { markHanded } from "./card-answers.js";
 import { answerOf, ANSWER_MOST, ASK_OPEN_MOST, askCard, askedIt, LABEL_MOST, mayAnswer, OPTIONS_MOST, recommendedOf, type Card, type Cards, type Resumed } from "./cards.js";
 import { NotAllowed, NotValid } from "./github-act.js";
 import { personFor } from "./home.js";
-import { NotStarted } from "./starts.js";
+import { DEPTHS, NotStarted } from "./starts.js";
 import { tool, type Tool, type ToolContext } from "./tool-kit.js";
 import { item as readItem } from "./work.js";
 
@@ -148,6 +148,12 @@ export const CARD_TOOLS: Tool[] = [
       card: { type: "integer", description: "The card's number, from list_cards.", min: 1 },
       option: { type: "integer", description: "The number of the option picked, from 1.", min: 1, max: OPTIONS_MOST, optional: true },
       text: { type: "string", description: "The person's own answer, when none of the options fits.", max: ANSWER_MOST, optional: true },
+      depth: {
+        type: "string",
+        description: "With an option that starts the build: the depth the person picked for it, when they switched it from the one the plan recommends (#7010). deep runs on the account's stronger task. Left out, the plan's own.",
+        enum: DEPTHS,
+        optional: true,
+      },
     },
     async run(context, args) {
       const desk = cards(context);
@@ -155,7 +161,7 @@ export const CARD_TOOLS: Tool[] = [
       // The session is how the one that asked is told apart, so a call that names none is not let answer.
       if (!context.session) throw new NotAllowed("A card is answered from a session, so the console can tell it is not the one that asked. Connect again and call from there.");
       const person = personFor({ allowlist: context.people }, context.caller);
-      const answered = await desk.answer(args.card, args.option !== undefined ? { option: args.option - 1 } : { text: args.text ?? "" }, {
+      const answered = await desk.answer(args.card, args.option !== undefined ? { option: args.option - 1, ...(args.depth ? { depth: args.depth } : {}) } : { text: args.text ?? "" }, {
         githubId: person.githubId,
         login: person.login,
         owner: person.owner,

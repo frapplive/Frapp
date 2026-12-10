@@ -17,7 +17,7 @@ import { gap, grantGap, mayGrant } from "../gaps.js";
 import { NotAllowed, NotValid, refusalWords, type Acts, type Asker } from "../github-act.js";
 import { INBOX_KINDS, personFor, waitingOn } from "../home.js";
 import type { Session } from "../sessions.js";
-import { ACCOUNTS_PATH, NotStarted } from "../starts.js";
+import { ACCOUNTS_PATH, isDepth, NotStarted } from "../starts.js";
 import { clock } from "../day.js";
 import { outOfUsageNow, releaseOne } from "../stalls.js";
 import { hrefOf, item as readItem, type Item } from "../work.js";
@@ -174,7 +174,9 @@ export function createCardRoutes(host: CardHost) {
       let answered: Awaited<ReturnType<Cards["answer"]>>;
       try {
         if (option !== null && !/^[1-4]$/.test(option)) throw new NotValid("That is not one of the card's options.");
-        answered = await cards.answer(id, option !== null ? { option: Number(option) - 1 } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
+        // The depth a person switched a build to on the card (#7010); left out, its plan's.
+        const depth = form.get("depth");
+        answered = await cards.answer(id, option !== null ? { option: Number(option) - 1, ...(isDepth(depth) ? { depth } : {}) } : { text: form.get("text") ?? "" }, { githubId: person.githubId, login: person.login, owner: person.owner });
       } catch (error) {
         if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
         const status = error instanceof NotStarted && error.failed ? 502 : error instanceof NotAllowed ? 403 : 409;

@@ -66,7 +66,7 @@ export function agentsRow(agent: WorkingAgent & Partial<Pick<AgentRow, "stages">
     title: workTitle(agent),
     named: agent.workingOn !== null,
     number: agent.workingOn,
-    detail: [agent.label, `${startLead(agent)}${agent.summary.words}`, ...(agent.stages ? [agent.stages] : []), `for ${agent.login}`, `last call ${agoInline(agent.lastSeenAt, now)}`].join(" · "),
+    detail: [agent.label, ...(agent.depth === "deep" ? ["Deep"] : []), `${startLead(agent)}${agent.summary.words}`, ...(agent.stages ? [agent.stages] : []), `for ${agent.login}`, `last call ${agoInline(agent.lastSeenAt, now)}`].join(" · "),
     symbol: agent.summary.symbol,
     words: agent.summary.words,
   };
@@ -259,7 +259,7 @@ export function agentData({ agent, notes, messages, calls, earlier, card, reader
     details: [
       detail("Connection", agent.label),
       detail("Acting for", agent.login),
-      ...(agent.start === null ? [] : [detail("Start", `start ${agent.start}`)]),
+      ...(agent.start === null ? [] : [detail("Start", `start ${agent.start}${agent.depth === "deep" ? " · deep task" : ""}`)]),
       ...(agent.ownPlan ? [detail("Plan", `plan ${agent.ownPlan.id}`)] : []),
       ...(agent.branch ? [detail("Branch", agent.branch, true)] : []),
       ...(agent.checkedInAt ? [detail("Checked in", ago(agent.checkedInAt, now))] : []),
