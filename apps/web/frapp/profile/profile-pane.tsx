@@ -129,7 +129,6 @@ export function ProfilePane({
       <>
         <EditProfile
           profile={profile}
-          alumnus={member?.is_alumni === true}
           heldRoles={dir.heldRolesOf(roleIds)}
           focus={editing.focus}
           photo={photo}
@@ -181,7 +180,6 @@ export function ProfilePane({
       facts={ownFacts({
         profile: {
           ...profile,
-          isAlumni: member?.is_alumni === true,
           orderNumber: member?.order_number ?? null,
         },
         phoneShown: formatPhone(profile.phone),

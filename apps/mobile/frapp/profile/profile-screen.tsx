@@ -213,7 +213,6 @@ export function ProfileScreen() {
   const facts = ownFacts({
     profile: {
       ...profile,
-      isAlumni: member?.is_alumni === true,
       orderNumber: member?.order_number ?? null,
     },
     phoneShown: formatPhone(profile.phone),

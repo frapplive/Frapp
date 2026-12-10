@@ -11,7 +11,9 @@ import {
 } from "@repo/hooks/kept-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
+  showsCityAndCompany,
   unsavedChangesLine,
   type OwnProfile,
 } from "@repo/hooks/own-profile";
@@ -30,6 +32,7 @@ import {
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
+  PROFILE_FIELD_COPY,
   PRONOUNS_MAX_LENGTH,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
@@ -59,27 +62,13 @@ export function useHasOwnProfileDraft(): boolean {
   return hasKeptDraft(keys.draft(FORM));
 }
 
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
-
 /**
  * Edit profile, in the same pane as your Profile (R9bEdit): Cancel and Save
  * in the header, your photo with its camera, then the fields in the board's
  * order (name, phone, major, graduating year and birthday, Share my birthday,
  * bio), then the ones the board leaves out but today's Profile edits, so none
- * is lost (pronouns, and an alumnus's city and company), then your roles,
+ * is lost (pronouns, and from your graduation year on your city and
+ * company, by the shared `showsAfterGraduation`), then your roles,
  * read-only, with Add role for someone who may give roles.
  *
  * One rule decides what Save sends and what it refuses: `profilePatch` in
@@ -97,7 +86,6 @@ const MONTHS = [
  */
 export function EditProfile({
   profile,
-  alumnus,
   heldRoles,
   focus,
   photo,
@@ -106,7 +94,6 @@ export function EditProfile({
   width,
 }: {
   profile: OwnProfile;
-  alumnus: boolean;
   heldRoles: readonly { id: string; name: string }[];
   /** The field an Add opened it on. */
   focus: string | null;
@@ -193,6 +180,17 @@ export function EditProfile({
   };
 
   const name = profile.displayName ?? "";
+  // City and Company follow the saved values and the year saved or typed, so
+  // clearing one doesn't take its field away mid-edit.
+  const afterGraduation = showsCityAndCompany(profile, draft.graduationYear);
+  // "No birthday" clears month, day and year together.
+  const setMonth = (month: string) => {
+    set("birthdayMonth", month);
+    if (month === "") {
+      set("birthdayDay", "");
+      set("birthdayYear", "");
+    }
+  };
   const focusOn = (field: ProfileDraftField) => focus === field;
 
   return (
@@ -278,6 +276,7 @@ export function EditProfile({
               value={draft.phone}
               type="tel"
               autoComplete="tel"
+              placeholder={PROFILE_FIELD_COPY.phone.placeholder}
               autoFocus={focusOn("phone")}
               onChange={(event) =>
                 set("phone", typedPhone(event.target.value, draft.phone))
@@ -293,6 +292,7 @@ export function EditProfile({
             <TextField
               value={draft.major}
               maxLength={MAJOR_MAX_LENGTH}
+              placeholder={PROFILE_FIELD_COPY.major.placeholder}
               autoFocus={focusOn("major")}
               onChange={(event) => set("major", event.target.value)}
             />
@@ -304,6 +304,7 @@ export function EditProfile({
                 value={draft.graduationYear}
                 inputMode="numeric"
                 maxLength={4}
+                placeholder={PROFILE_FIELD_COPY.graduationYear.placeholder}
                 autoFocus={focusOn("graduationYear")}
                 onChange={(event) => set("graduationYear", event.target.value)}
               />
@@ -322,11 +323,8 @@ export function EditProfile({
                 label={WORDS.birthdayMonth}
                 placeholder={WORDS.birthdayMonth}
                 value={draft.birthdayMonth || null}
-                options={MONTHS.map((month, index) => ({
-                  value: String(index + 1),
-                  label: month,
-                }))}
-                onChange={(month) => set("birthdayMonth", month)}
+                options={BIRTHDAY_MONTH_OPTIONS}
+                onChange={setMonth}
               />
               <TextField
                 aria-label={WORDS.birthdayDay}
@@ -363,6 +361,7 @@ export function EditProfile({
             <TextArea
               value={draft.bio}
               maxLength={USER_BIO_MAX_LENGTH}
+              placeholder={PROFILE_FIELD_COPY.bio.placeholder}
               autoFocus={focusOn("bio")}
               onChange={(event) => set("bio", event.target.value)}
             />
@@ -372,16 +371,18 @@ export function EditProfile({
             <TextField
               value={draft.pronouns}
               maxLength={PRONOUNS_MAX_LENGTH}
+              placeholder={PROFILE_FIELD_COPY.pronouns.placeholder}
               onChange={(event) => set("pronouns", event.target.value)}
             />
           </Field>
 
-          {alumnus || draft.city || draft.company ? (
+          {afterGraduation ? (
             <div className="fr:grid fr:grid-cols-2 fr:gap-3">
               <Field label={WORDS.city} error={problemOn("city")}>
                 <TextField
                   value={draft.city}
                   maxLength={USER_CITY_MAX_LENGTH}
+                  placeholder={PROFILE_FIELD_COPY.city.placeholder}
                   autoFocus={focusOn("city")}
                   onChange={(event) => set("city", event.target.value)}
                 />
@@ -390,6 +391,7 @@ export function EditProfile({
                 <TextField
                   value={draft.company}
                   maxLength={USER_COMPANY_MAX_LENGTH}
+                  placeholder={PROFILE_FIELD_COPY.company.placeholder}
                   autoFocus={focusOn("company")}
                   onChange={(event) => set("company", event.target.value)}
                 />

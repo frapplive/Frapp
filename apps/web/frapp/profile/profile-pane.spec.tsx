@@ -247,16 +247,65 @@ describe("Edit profile", () => {
 
   it("a kept draft follows a field another device changed, keeping only real edits", async () => {
     const { user, view } = await edit();
-    await user.type(screen.getByLabelText("Major"), " and Economics");
+    // A stray space is no edit; a new line in the bio is one.
+    await user.type(screen.getByLabelText("Major"), " ");
+    await user.type(screen.getByLabelText("Bio"), " Go Frapp.");
     view.unmount();
-    state.me = { ...MAYA, phone: "+15185550199", major: "Computer Science" };
+    state.me = {
+      ...MAYA,
+      phone: "+15185550199",
+      major: "Economics",
+      bio: "Junior from Rochester.",
+    };
     open();
     expect((screen.getByLabelText("Phone") as HTMLInputElement).value).toBe(
       "(518) 555-0199",
     );
+    // Without the rebase the old "Computer Science " would stay and a Save
+    // would write it back over the other device's change.
     expect((screen.getByLabelText("Major") as HTMLInputElement).value).toBe(
-      "Computer Science and Economics",
+      "Economics",
     );
+    expect((screen.getByLabelText("Bio") as HTMLTextAreaElement).value).toBe(
+      "Sophomore from Rochester. Go Frapp.",
+    );
+  });
+
+  it("No birthday clears month, day and year together", async () => {
+    state.me = { ...MAYA, birthday_year: 2006 };
+    const { user } = await edit();
+    await user.click(screen.getByRole("button", { name: "Birthday March" }));
+    await user.click(screen.getByRole("option", { name: "No birthday" }));
+    expect((screen.getByLabelText("Day") as HTMLInputElement).value).toBe("");
+    expect(
+      (screen.getByLabelText("Year, optional") as HTMLInputElement).value,
+    ).toBe("");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({
+      birthday_month: null,
+      birthday_day: null,
+      birthday_year: null,
+    });
+  });
+
+  it("City and Company show from the graduation year on, and stay while cleared", async () => {
+    const { user } = await edit();
+    // Graduating 2028: not yet.
+    expect(screen.queryByLabelText("City")).toBeNull();
+    const year = screen.getByLabelText("Graduating");
+    await user.clear(year);
+    await user.type(year, "2024");
+    expect(screen.getByLabelText("City")).toBeTruthy();
+    cleanup();
+    dropAllKeptDrafts();
+    state.me = { ...MAYA, current_city: "Boston" };
+    const again = await edit();
+    const city = screen.getByLabelText("City");
+    await again.user.clear(city);
+    // Cleared mid-edit, the field stays so the member can see what they did.
+    expect(screen.getByLabelText("City")).toBeTruthy();
+    await again.user.click(screen.getByRole("button", { name: "Save" }));
+    expect(state.save).toHaveBeenCalledWith({ current_city: "" });
   });
 
   it("Add role shows only for someone who may give roles", async () => {

@@ -9,8 +9,10 @@ import {
   useKeptFormDraft,
 } from "@repo/hooks/kept-drafts";
 import {
+  BIRTHDAY_MONTH_OPTIONS,
   OWN_PROFILE_WORDS as WORDS,
   ownProfileOf,
+  showsCityAndCompany,
   unsavedChangesLine,
   type OwnProfile,
 } from "@repo/hooks/own-profile";
@@ -29,6 +31,7 @@ import {
 import {
   DISPLAY_NAME_MAX_LENGTH,
   MAJOR_MAX_LENGTH,
+  PROFILE_FIELD_COPY,
   PRONOUNS_MAX_LENGTH,
   USER_BIO_MAX_LENGTH,
   USER_CITY_MAX_LENGTH,
@@ -49,21 +52,6 @@ import { DraftRestored, useUnsavedGuard } from "../ui/unsaved-guard";
 const FORM = "own-profile";
 
 type Kept = { base: ProfileDraft; edits: ProfileEdits };
-
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-] as const;
 
 /**
  * Edit profile on the phone (R9bPhones, "Editing" and "Closing with changes
@@ -170,6 +158,17 @@ function EditProfileForm({
   };
 
   const focusOn = (field: ProfileDraftField) => focus === field;
+  // City and Company follow the saved values and the year saved or typed, so
+  // clearing one doesn't take its field away mid-edit (web's rule too).
+  const afterGraduation = showsCityAndCompany(profile, draft.graduationYear);
+  // "No birthday" clears month, day and year together.
+  const setMonth = (month: string) => {
+    set("birthdayMonth", month);
+    if (month === "") {
+      set("birthdayDay", "");
+      set("birthdayYear", "");
+    }
+  };
 
   return (
     <Screen
@@ -233,6 +232,7 @@ function EditProfileForm({
             value={draft.phone}
             keyboardType="phone-pad"
             autoComplete="tel"
+            placeholder={PROFILE_FIELD_COPY.phone.placeholder}
             autoFocus={focusOn("phone")}
             onChangeText={(value) =>
               set("phone", typedPhone(value, draft.phone))
@@ -248,6 +248,7 @@ function EditProfileForm({
           <TextField
             value={draft.major}
             maxLength={MAJOR_MAX_LENGTH}
+            placeholder={PROFILE_FIELD_COPY.major.placeholder}
             autoFocus={focusOn("major")}
             onChangeText={(value) => set("major", value)}
           />
@@ -260,6 +261,7 @@ function EditProfileForm({
                 value={draft.graduationYear}
                 keyboardType="number-pad"
                 maxLength={4}
+                placeholder={PROFILE_FIELD_COPY.graduationYear.placeholder}
                 autoFocus={focusOn("graduationYear")}
                 onChangeText={(value) => set("graduationYear", value)}
               />
@@ -279,11 +281,8 @@ function EditProfileForm({
                   label={WORDS.birthdayMonth}
                   placeholder={WORDS.birthdayMonth}
                   value={draft.birthdayMonth || null}
-                  options={MONTHS.map((month, index) => ({
-                    value: String(index + 1),
-                    label: month,
-                  }))}
-                  onChange={(month) => set("birthdayMonth", month)}
+                    options={BIRTHDAY_MONTH_OPTIONS}
+                  onChange={setMonth}
                 />
                 <View style={styles.part}>
                   <TextField
@@ -322,6 +321,7 @@ function EditProfileForm({
           <TextArea
             value={draft.bio}
             maxLength={USER_BIO_MAX_LENGTH}
+            placeholder={PROFILE_FIELD_COPY.bio.placeholder}
             autoFocus={focusOn("bio")}
             onChangeText={(value) => set("bio", value)}
           />
@@ -331,26 +331,33 @@ function EditProfileForm({
           <TextField
             value={draft.pronouns}
             maxLength={PRONOUNS_MAX_LENGTH}
+            placeholder={PROFILE_FIELD_COPY.pronouns.placeholder}
             onChangeText={(value) => set("pronouns", value)}
           />
         </Field>
 
-        <Field label={WORDS.city} error={problemOn("city")}>
-          <TextField
-            value={draft.city}
-            maxLength={USER_CITY_MAX_LENGTH}
-            autoFocus={focusOn("city")}
-            onChangeText={(value) => set("city", value)}
-          />
-        </Field>
-        <Field label={WORDS.company} error={problemOn("company")}>
-          <TextField
-            value={draft.company}
-            maxLength={USER_COMPANY_MAX_LENGTH}
-            autoFocus={focusOn("company")}
-            onChangeText={(value) => set("company", value)}
-          />
-        </Field>
+        {afterGraduation ? (
+          <>
+            <Field label={WORDS.city} error={problemOn("city")}>
+              <TextField
+                value={draft.city}
+                maxLength={USER_CITY_MAX_LENGTH}
+                placeholder={PROFILE_FIELD_COPY.city.placeholder}
+                autoFocus={focusOn("city")}
+                onChangeText={(value) => set("city", value)}
+              />
+            </Field>
+            <Field label={WORDS.company} error={problemOn("company")}>
+              <TextField
+                value={draft.company}
+                maxLength={USER_COMPANY_MAX_LENGTH}
+                placeholder={PROFILE_FIELD_COPY.company.placeholder}
+                autoFocus={focusOn("company")}
+                onChangeText={(value) => set("company", value)}
+              />
+            </Field>
+          </>
+        ) : null}
       </View>
       {guard.dialog}
     </Screen>

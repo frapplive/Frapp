@@ -256,4 +256,61 @@ describe("Edit profile on the phone", () => {
     expect(text()).toContain("Draft restored");
     expect(field("Major").props.value).toBe("Computer Science and Economics");
   });
+
+  it("a kept draft follows a field another device changed, keeping only real edits", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    // A stray space is no edit; a new line in the bio is one.
+    await type("Major", "Computer Science ");
+    await type("Bio", "Sophomore from Rochester. Go Frapp.");
+    act(() => tree!.unmount());
+    state.me = {
+      ...MAYA,
+      major: "Economics",
+      bio: "Junior from Rochester.",
+    };
+    await draw(<EditProfileScreen focus={null} />);
+    // Without the rebase the old "Computer Science " would stay and a Save
+    // would write it back over the other device's change.
+    expect(field("Major").props.value).toBe("Economics");
+    expect(field("Bio").props.value).toBe(
+      "Sophomore from Rochester. Go Frapp.",
+    );
+  });
+
+  it("No birthday clears month, day and year together", async () => {
+    state.me = { ...MAYA, birthday_year: 2006 };
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Month, March");
+    const none = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function" &&
+          node.props.accessibilityLabel === "No birthday",
+      )
+      .at(0)!;
+    await act(async () => none.props.onPress());
+    expect(field("Day").props.value).toBe("");
+    expect(field("Year, optional").props.value).toBe("");
+    await press("Save");
+    expect(state.save).toHaveBeenCalledWith({
+      birthday_month: null,
+      birthday_day: null,
+      birthday_year: null,
+    });
+  });
+
+  it("City and Company show from the graduation year on, and stay while cleared", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    // Graduating 2028: not yet.
+    expect(() => field("City")).toThrow();
+    await type("Graduating", "2024");
+    expect(field("City")).toBeTruthy();
+    act(() => tree!.unmount());
+    dropAllKeptDrafts();
+    state.me = { ...MAYA, current_city: "Boston" };
+    await draw(<EditProfileScreen focus={null} />);
+    await type("City", "");
+    expect(field("City")).toBeTruthy();
+  });
 });

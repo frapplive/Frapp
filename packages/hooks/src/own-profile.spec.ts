@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { ownStatusLine } from "./member-status";
-import { ownFacts, ownProfileOf, unsavedChangesLine } from "./own-profile";
+import {
+  BIRTHDAY_MONTH_OPTIONS,
+  ownFacts,
+  ownProfileOf,
+  showsCityAndCompany,
+  unsavedChangesLine,
+} from "./own-profile";
 import { draftFromProfile } from "./profile-draft";
 
 const base = draftFromProfile({
@@ -85,17 +91,70 @@ describe("ownFacts (R9bBeside, R9bPhones)", () => {
     });
     expect(facts.at(-1)).toMatchObject({ key: "email", value: "a@b.edu" });
   });
-  it("leads an alumnus with company and city", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  it("leads with company and city from the graduation year on", () => {
     const facts = ownFacts({
-      profile: { isAlumni: true },
+      profile: { graduationYear: 2026 },
       phoneShown: "",
       className: null,
       ...words,
+      now,
     });
-    expect(facts.slice(0, 2).map((fact) => fact.key)).toEqual([
-      "company",
-      "city",
+    expect(facts.slice(0, 2).map((fact) => [fact.key, fact.value])).toEqual([
+      ["company", null],
+      ["city", null],
     ]);
+  });
+  it("leaves them out for a year still ahead, unless one holds a value", () => {
+    const ahead = ownFacts({
+      profile: { graduationYear: 2028 },
+      phoneShown: "",
+      className: null,
+      ...words,
+      now,
+    });
+    expect(ahead.some((fact) => fact.key === "city")).toBe(false);
+    const held = ownFacts({
+      profile: { graduationYear: 2028, currentCity: "Boston" },
+      phoneShown: "",
+      className: null,
+      ...words,
+      now,
+    });
+    expect(held.find((fact) => fact.key === "city")?.value).toBe("Boston");
+  });
+});
+
+describe("showsCityAndCompany (spec/behavior/members.md § Profiles)", () => {
+  const now = new Date("2026-12-10T12:00:00Z");
+  it("reads the saved year, or the one typed", () => {
+    expect(showsCityAndCompany({ graduationYear: 2025 }, "", now)).toBe(true);
+    expect(showsCityAndCompany({ graduationYear: 2028 }, "2028", now)).toBe(
+      false,
+    );
+    expect(showsCityAndCompany({ graduationYear: null }, "2024", now)).toBe(
+      true,
+    );
+    // A year half typed is no year.
+    expect(showsCityAndCompany({ graduationYear: null }, "202", now)).toBe(
+      false,
+    );
+  });
+  it("keeps showing while a saved city or company holds a value", () => {
+    expect(
+      showsCityAndCompany({ graduationYear: 2029, currentCompany: "Acme" }),
+    ).toBe(true);
+  });
+});
+
+describe("BIRTHDAY_MONTH_OPTIONS", () => {
+  it("leads with No birthday, a blank value, then the twelve months", () => {
+    expect(BIRTHDAY_MONTH_OPTIONS[0]).toEqual({
+      value: "",
+      label: "No birthday",
+    });
+    expect(BIRTHDAY_MONTH_OPTIONS).toHaveLength(13);
+    expect(BIRTHDAY_MONTH_OPTIONS[3]).toEqual({ value: "3", label: "March" });
   });
 });
 

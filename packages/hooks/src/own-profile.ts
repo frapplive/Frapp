@@ -11,6 +11,8 @@ import {
   type BirthdayVisibility,
   isDisplayNameLocked,
   parseBirthdayVisibility,
+  PROFILE_FIELD_COPY,
+  showsAfterGraduation,
 } from "@repo/validation";
 import type { ProfileDraft, ProfileDraftField } from "./profile-draft";
 
@@ -42,22 +44,31 @@ export const OWN_PROFILE_WORDS = {
   loading: "Loading your profile",
   loadFailed: "Your profile didn't load. Check your connection.",
   retry: "Try again",
-  // Edit profile's fields, in the board's order (R9bEdit).
-  firstName: "First name",
-  lastName: "Last name",
+  // Edit profile's fields, in the board's order (R9bEdit). The labels every
+  // profile form shares are `PROFILE_FIELD_COPY`'s, so a wording fix lands on
+  // every form (`spec/ui/design-system/writing.md` § Form copy); the words
+  // here are the ones it doesn't have.
+  firstName: PROFILE_FIELD_COPY.firstName.label,
+  lastName: PROFILE_FIELD_COPY.lastName.label,
   nameLocked: "Your chapter set your name. Ask an officer to change it.",
-  phone: "Phone",
-  major: "Major",
+  phone: PROFILE_FIELD_COPY.phone.label,
+  major: PROFILE_FIELD_COPY.major.label,
+  /**
+   * The board's word (R9bEdit), and the label of the fact it fills on About
+   * (`DIRECTORY_WORDS.graduating`), where today's forms say "Grad year".
+   */
   graduating: "Graduating",
   birthday: "Birthday",
   birthdayMonth: "Month",
   birthdayDay: "Day",
   birthdayYear: "Year",
+  /** The month list's first row, which clears month, day and year at once. */
+  noBirthday: "No birthday",
   shareBirthday: "Share my birthday with my chapter",
-  pronouns: "Pronouns",
-  bio: "Bio",
-  city: "City",
-  company: "Company",
+  pronouns: PROFILE_FIELD_COPY.pronouns.label,
+  bio: PROFILE_FIELD_COPY.bio.label,
+  city: PROFILE_FIELD_COPY.city.label,
+  company: PROFILE_FIELD_COPY.company.label,
   saved: "Profile saved",
   saveFailed: "Your profile didn't save",
   // Set status (R9bStatus, R15Profile's status with an end).
@@ -133,7 +144,54 @@ const MONTHS = [
   "October",
   "November",
   "December",
+] as const;
+
+/**
+ * Edit profile's month list: "No birthday" first, whose blank value clears
+ * the whole birthday (the form clears day and year with it, and
+ * `profilePatch` sends all three as null), then January to December.
+ */
+export const BIRTHDAY_MONTH_OPTIONS: readonly {
+  value: string;
+  label: string;
+}[] = [
+  { value: "", label: OWN_PROFILE_WORDS.noBirthday },
+  ...MONTHS.map((month, index) => ({ value: String(index + 1), label: month })),
 ];
+
+/**
+ * Whether City and Company show, on About and in Edit profile: the shared
+ * rule (`showsAfterGraduation`, `spec/behavior/members.md` § Profiles), from
+ * the graduation year on, or while either holds a value. It reads the
+ * SAVED city and company, so clearing one mid-edit doesn't hide its field,
+ * and the saved year or the one typed (`typedYear`), so a year typed in
+ * shows them before Save and a saved one keeps them.
+ */
+export function showsCityAndCompany(
+  profile: {
+    graduationYear?: number | null;
+    currentCity?: string | null;
+    currentCompany?: string | null;
+  },
+  typedYear?: string,
+  now: Date = new Date(),
+): boolean {
+  const typed = typedYear?.trim() ?? "";
+  const years = [
+    profile.graduationYear ?? null,
+    /^\d+$/.test(typed) ? Number(typed) : null,
+  ];
+  return years.some((graduationYear) =>
+    showsAfterGraduation(
+      {
+        graduationYear,
+        city: profile.currentCity,
+        company: profile.currentCompany,
+      },
+      now,
+    ),
+  );
+}
 
 /** One fact on About: its label, its value, or `null` for Add. */
 export type OwnFact = {
@@ -159,12 +217,13 @@ export type OwnFact = {
  * fill them in (MANIFEST, Round 9 second pass). Nothing reads as zero.
  *
  * Your class is the chapter's to set, so it shows only when you have one;
- * so does your email, which you don't edit here. An alumnus leads with where
- * they are now, as their page does in the Directory.
+ * so does your email, which you don't edit here. From your graduation year
+ * on (`showsCityAndCompany`, the rule Edit profile draws its fields by),
+ * you lead with where you are now, as an alumnus's page does in the
+ * Directory.
  */
 export function ownFacts(input: {
   profile: {
-    isAlumni?: boolean;
     graduationYear?: number | null;
     major?: string | null;
     birthdayMonth?: number | null;
@@ -181,11 +240,13 @@ export function ownFacts(input: {
   className: string | null;
   classWord: string;
   graduatingWord: string;
+  /** Today, for the graduation-year rule; tests pin it. */
+  now?: Date;
 }): OwnFact[] {
   const { profile, className, classWord } = input;
   const text = (value: string | null | undefined) => value?.trim() || null;
   const facts: OwnFact[] = [];
-  if (profile.isAlumni) {
+  if (showsCityAndCompany(profile, undefined, input.now)) {
     facts.push({
       key: "company",
       label: OWN_PROFILE_WORDS.company,
