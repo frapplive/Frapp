@@ -51,6 +51,10 @@ vi.mock("./chapter-chat-screen", () => ({
   ChannelsScreen: () => null,
   ReportQueueScreen: () => null,
 }));
+vi.mock("./resources-screen", () => ({
+  ResourcesScreen: () => null,
+  DriveScreen: () => null,
+}));
 vi.mock("./meetings-screen", () => ({
   MeetingsScreen: () => null,
   MeetingSectionsScreen: () => null,
