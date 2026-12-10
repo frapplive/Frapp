@@ -8,6 +8,7 @@ import {
   classifyGateDrift,
   fetchAppliedWithRetry,
   driftGateOptions,
+  readLandings,
   readMigrationsAtRef,
   resolveSource,
   runDriftGate,
@@ -779,4 +780,53 @@ test("the CLI wires a snapshot's deploy-since state to the classifier, and its c
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+// ── Landing time from main's branch activity (2026-12-10) ─────────────────
+// A merge queue commit is stamped when the queue built it. 3f15f3e was stamped
+// 22:32:30Z and reached main at 23:00:32Z, so its migration read 28 minutes
+// into the grace before any deploy could start.
+
+const QUEUED = "supabase/migrations/20261210215141_invites_role_id.sql";
+const QUEUED_SHA = "3f15f3e78e0ade570b1bcd8e251ae40cd6a12fd5";
+
+function gitWithSha({ path, sha, stampMs }) {
+  return (args) => {
+    if (args[0] === "ls-tree") return `${path}\n`;
+    if (args[0] === "log") return `${sha} ${stampMs / SECOND}\n`;
+    throw new Error(`unexpected git ${args[0]}`);
+  };
+}
+
+test("readMigrationsAtRef dates a queued commit from when it reached main", () => {
+  const runGit = gitWithSha({ path: QUEUED, sha: QUEUED_SHA, stampMs: NOW - 40 * 60 * SECOND });
+  const landings = new Map([[QUEUED_SHA, NOW - 5 * 60 * SECOND]]);
+
+  const [only] = readMigrationsAtRef({ ref: "origin/main", runGit, landings });
+  assert.equal(only.landedMs, NOW - 5 * 60 * SECOND);
+
+  const result = classifyGateDrift({ main: [only], applied: [], nowMs: NOW, graceMs });
+  assert.equal(result.status, "clean", "a migration on main for five minutes is in grace");
+});
+
+test("readMigrationsAtRef falls back to commit time for a commit the activity list lacks", () => {
+  const runGit = gitWithSha({ path: QUEUED, sha: QUEUED_SHA, stampMs: NOW - 40 * 60 * SECOND });
+  const [only] = readMigrationsAtRef({ ref: "origin/main", runGit, landings: new Map() });
+  assert.equal(only.landedMs, NOW - 40 * 60 * SECOND);
+});
+
+test("readLandings maps SHAs to landing times and tolerates bad input", () => {
+  const file = JSON.stringify([
+    { after: QUEUED_SHA, timestamp: "2026-12-10T23:00:32Z", activity_type: "merge_queue_merge" },
+    { after: "abc", timestamp: "not a time" },
+    { timestamp: "2026-12-10T23:00:32Z" },
+  ]);
+  const landings = readLandings("x.json", { readFile: () => file, warn: () => {} });
+  assert.equal(landings.get(QUEUED_SHA), Date.parse("2026-12-10T23:00:32Z"));
+  assert.equal(landings.size, 1);
+
+  const warnings = [];
+  assert.equal(readLandings("x.json", { readFile: () => "{", warn: (w) => warnings.push(w) }).size, 0);
+  assert.equal(warnings.length, 1);
+  assert.equal(readLandings(undefined).size, 0);
 });

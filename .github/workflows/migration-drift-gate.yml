@@ -157,6 +157,20 @@ jobs:
         with:
           on-stale: use
 
+      # When each commit reached main. A merge queue commit is stamped when the
+      # queue built it, up to its whole CI run earlier, which used up the grace
+      # before any deploy could start (2026-12-10). Best-effort: without the
+      # file the gate dates by commit time, as before.
+      - name: Read when main's commits landed
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh api "repos/${GITHUB_REPOSITORY}/activity?ref=refs/heads/main&per_page=100" > "${RUNNER_TEMP}/main-landings.json"; then
+            echo "::warning::Could not read main's branch activity; dating migrations by commit time."
+            echo "[]" > "${RUNNER_TEMP}/main-landings.json"
+          fi
+          echo "DRIFT_GATE_LANDINGS=${RUNNER_TEMP}/main-landings.json" >> "$GITHUB_ENV"
+
       - name: Check migration drift against staging
         env:
           # Staging's ref comes from .github/environments.json; its applied
