@@ -9,6 +9,7 @@ import {
   AI_REPORT_REASONS,
   aiReportAttachedLine,
   type AiReportReason,
+  type AiReportSubject,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
@@ -49,6 +50,7 @@ function failureLine(error: unknown): string {
  */
 export function ReportAnswerDialog({
   askId,
+  subject = "ask_answer",
   receipt,
   initialReason = null,
   onClose,
@@ -56,6 +58,11 @@ export function ReportAnswerDialog({
 }: {
   /** The turn's id, which the report names. */
   askId: string;
+  /**
+   * What is reported, `askId` being its id: an Ask answer, or a suggested
+   * task from minutes (3B7, #7289), which has no receipt and keeps no text.
+   */
+  subject?: Extract<AiReportSubject, "ask_answer" | "ai_suggestion">;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -78,7 +85,12 @@ export function ReportAnswerDialog({
     : policy.isError || policy.data === null
       ? true
       : null;
-  const keepsText = serverKeeps === null ? null : serverKeeps && !!receipt;
+  // An answer's text exists only in its receipt; a suggestion's is the
+  // server's own.
+  const keepsText =
+    serverKeeps === null
+      ? null
+      : serverKeeps && (subject !== "ask_answer" || !!receipt);
 
   const close = () => {
     if (!report.isPending) onClose();
@@ -89,7 +101,7 @@ export function ReportAnswerDialog({
     setFailure(null);
     try {
       const filed = await report.mutateAsync({
-        subject: "ask_answer",
+        subject,
         subjectId: askId,
         reason,
         note,
@@ -111,7 +123,7 @@ export function ReportAnswerDialog({
     <Dialog
       open
       onOpenChange={(next) => (next ? undefined : close())}
-      title={AI_REPORT_COPY.titles.ask_answer}
+      title={AI_REPORT_COPY.titles[subject]}
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
@@ -149,7 +161,7 @@ export function ReportAnswerDialog({
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
           {keepsText === null
             ? null
-            : aiReportAttachedLine("ask_answer", keepsText)}
+            : aiReportAttachedLine(subject, keepsText)}
         </p>
         {failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">

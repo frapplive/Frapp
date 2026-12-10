@@ -81,15 +81,20 @@ export function minutesTabSectionLabel(key: MeetingSectionKey): string {
 
 /**
  * The tabs a meeting's page shows: all four once its minutes are posted,
- * none before. A meeting with no minutes has no tabs at all (the R15Meetings
- * board), and a draft is its author's own page until it is posted; whether
- * the author reviews a draft under these tabs is the draft page's call
- * (#6452's step 3B7), not this rule's.
+ * and on a draft its reader may edit (#6452's step 3B7, #7289; R7Draft,
+ * R7Phones 8), where the author reviews it before Post minutes. A meeting
+ * with no minutes has no tabs at all (R15Meetings). The event page narrows
+ * a draft further, to its author's own (`useEventMinutes`): an officer who
+ * may edit someone else's draft gets its row, not its tabs.
  */
 export function minutesTabs(
-  minutes: { status: MeetingStatus } | null | undefined,
+  minutes:
+    | { status: MeetingStatus; can_edit?: boolean | null }
+    | null
+    | undefined,
 ): readonly MinutesTab[] {
-  return minutes?.status === "posted" ? MINUTES_TABS : [];
+  if (minutes?.status === "posted") return MINUTES_TABS;
+  return minutes?.status === "draft" && minutes.can_edit ? MINUTES_TABS : [];
 }
 
 /**

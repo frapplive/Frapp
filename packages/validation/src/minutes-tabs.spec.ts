@@ -60,7 +60,14 @@ describe("the tabs a meeting's page shows", () => {
     expect(MINUTES_TABS).toEqual(["summary", "notes", "tasks", "people"]);
   });
 
-  it("shows none for a draft, or a meeting with no minutes", () => {
+  it("shows all four on a draft only to whoever may edit it (3B7)", () => {
+    expect(minutesTabs({ status: "draft", can_edit: true })).toEqual(
+      MINUTES_TABS,
+    );
+    expect(minutesTabs({ status: "draft", can_edit: false })).toEqual([]);
+  });
+
+  it("shows none for a draft nobody here may edit, or a meeting with no minutes", () => {
     expect(minutesTabs({ status: "draft" })).toEqual([]);
     expect(minutesTabs(null)).toEqual([]);
     expect(minutesTabs(undefined)).toEqual([]);

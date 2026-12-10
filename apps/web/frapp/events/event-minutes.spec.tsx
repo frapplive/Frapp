@@ -1,14 +1,21 @@
 import { handedEventFormName } from "@repo/chat-core/event-form";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  DraftMinutes,
   EventMinutes,
   MinutesPartPage as MinutesPartData,
   PostedMinutes,
 } from "@repo/hooks/event-minutes";
+import type { SuggestedTaskCard } from "@repo/hooks/suggested-task-card";
 import type { EventPage as EventPageData } from "@repo/hooks/event-page";
-import { transcriptTurns } from "@repo/validation";
+import {
+  EMPTY_MEETING_CONTENT,
+  minutesDraftTasksOf,
+  transcriptTurns,
+  type MeetingActionItem,
+} from "@repo/validation";
 import { EventPage } from "./event-page";
 import { EventsPlace } from "./events-place";
 
@@ -33,6 +40,9 @@ const state = vi.hoisted(() => ({
   assign: vi.fn(),
   pushHref: vi.fn(),
   canCreateEvents: false,
+  card: null as unknown,
+  toast: vi.fn(),
+  permissions: [] as string[],
 }));
 
 // Opening today's pages (a task, the minutes editor) replaces the document;
@@ -74,11 +84,14 @@ vi.mock("@repo/hooks/event-page", async (importOriginal) => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // `/events` reads who may open its forms (#7008); none opens here.
-  useMyPermissions: () => ({ data: { permissions: [] } }),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
   useDecideEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
   useSendEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useEditEventExcuse: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useWithdrawEventExcuse: () => ({ mutate: vi.fn(), isPending: false }),
+  useAcceptAiSuggestion: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
+  useReportAi: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({
     nameFor: (id: string) => id,
     avatarFor: () => null,
@@ -89,6 +102,25 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 vi.mock("@repo/hooks/coming-up-tracking", () => ({
   useComingUpTracking: () => ({ canCreateEvents: state.canCreateEvents }),
 }));
+// The card's rules are `suggested-task-card.spec.ts`'s; this draws it.
+vi.mock("@repo/hooks/suggested-task-card", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/suggested-task-card")>()),
+  useSuggestedTaskCard: () => state.card,
+}));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/event-who-choices")>()),
+  useWhoChoices: () => ({
+    choices: [
+      { kind: "person", id: "tess", name: "Tess Vaughn" },
+      { kind: "person", id: "sam", name: "Sam Whitlock" },
+    ],
+    memberCount: 2,
+    nameOf: () => "",
+    loading: false,
+    failed: false,
+  }),
+}));
+vi.mock("../ui/toast", () => ({ toast: state.toast, Toaster: () => null }));
 vi.mock("../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: null, loading: false }),
 }));
@@ -221,6 +253,9 @@ function posted(overrides: Partial<PostedMinutes> = {}): EventMinutes {
 }
 
 beforeEach(() => {
+  state.card = null;
+  state.permissions = [];
+  state.toast.mockReset();
   state.page = page;
   state.minutes = { status: "none" };
   state.people = { status: "ready", missed: [], came: [], edit: null };
@@ -589,5 +624,331 @@ describe("a posted meeting's Tasks and People (3B3)", () => {
     expect(screen.queryByRole("tab", { name: "People" })).toBeNull();
     // The page keeps its own list.
     expect(screen.getByText("Who's coming")).toBeTruthy();
+  });
+});
+
+const NAMES: Record<string, string> = { tess: "Tess Vaughn", sam: "Sam Whitlock" };
+
+/** The reader's own draft under the tabs (3B7), with an editor to change it. */
+function draftMinutes(
+  items: MeetingActionItem[],
+  editor: Partial<DraftMinutes["editor"]> = {},
+): EventMinutes {
+  const content = { ...EMPTY_MEETING_CONTENT, action_items: items };
+  const base = posted() as Extract<EventMinutes, { status: "posted" }>;
+  return {
+    status: "draft",
+    meeting: { id: "m1", event_name: "Chapter", status: "draft" } as DraftMinutes["meeting"],
+    tabs: ["summary", "notes", "tasks", "people"],
+    savedLine: "Saved at 9:41 PM",
+    summary: { ...base.summary, yours: [] },
+    notes: base.notes,
+    tasks: minutesDraftTasksOf(items, (id) => NAMES[id] ?? id),
+    editor: {
+      draft: { meeting_type: "chapter", other_label: "", content },
+      dirty: false,
+      stale: false,
+      saving: false,
+      posting: false,
+      savedAt: null,
+      failure: null,
+      edit: vi.fn(),
+      post: vi.fn(async () => true),
+      loadTheirs: vi.fn(async () => true),
+      save: vi.fn(async () => null),
+      ...editor,
+    } as unknown as DraftMinutes["editor"],
+  } as EventMinutes;
+}
+
+const item = (patch: Partial<MeetingActionItem>): MeetingActionItem => ({
+  text: "Book the hall",
+  owner_user_id: null,
+  due_date: null,
+  ...patch,
+});
+
+describe("the reader's own draft under the tabs (3B7)", () => {
+  const items = [
+    item({ text: "Send the housing form", owner_user_id: "tess", due_date: "2026-11-30" }),
+    item({ text: "Submit your housing form", audience: "invited" }),
+    item({ text: "Ask the university about a washer" }),
+  ];
+
+  it("opens in four tabs with its chip, its save line, Edit and Post minutes", async () => {
+    state.minutes = draftMinutes(items);
+    state.page = { ...page, canEdit: true };
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Draft · Only you can see it")).toBeTruthy();
+    expect(screen.getByText("Saved at 9:41 PM · 43 of 50 came")).toBeTruthy();
+    expect(
+      within(screen.getByRole("tablist", { name: "Minutes of Chapter" }))
+        .getAllByRole("tab")
+        .map((tab) => tab.textContent),
+    ).toEqual(["Summary", "Notes", "Tasks", "People"]);
+    expect(screen.getByRole("button", { name: "Post minutes" })).toBeTruthy();
+    // Edit is the minutes'; the event's own moves to the ⋯.
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await waitFor(() =>
+      expect(state.pushHref).toHaveBeenCalledWith(expect.stringContaining("minutes=m1")),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Edit event" }));
+    expect(state.routerPush).toHaveBeenCalledWith("/events?event=e1&edit=1");
+    state.page = page;
+  });
+
+  it("lists who has someone, then nobody named, with their chips", () => {
+    state.minutes = draftMinutes(items);
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Has someone")).toBeTruthy();
+    expect(screen.getByText("1 · In the minutes, not yet tasks")).toBeTruthy();
+    expect(
+      // Named as the roster names them (this spec's roster names each by id).
+      screen.getByRole("button", { name: "Who Send the housing form is for, tess" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Who Submit your housing form is for, Everyone invited",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "Who Ask the university about a washer is for, Add someone",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", {
+        name: "When Ask the university about a washer is due, Add a date",
+      }),
+    ).toBeTruthy();
+  });
+
+  it("saves a name, several names and a removal through the draft's own edit", async () => {
+    const edit = vi.fn();
+    state.minutes = draftMinutes(items, { edit });
+    state.params = new URLSearchParams("event=e1&tab=tasks");
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", {
+        name: "Who Ask the university about a washer is for, Add someone",
+      }),
+    );
+    await userEvent.click(screen.getByRole("checkbox", { name: "Sam Whitlock" }));
+    expect(edit).toHaveBeenLastCalledWith({
+      action_items: [
+        items[0],
+        items[1],
+        { ...items[2], owner_user_id: "sam", assignee_ids: null, audience: null },
+      ],
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Send the housing form" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+    expect(edit).toHaveBeenLastCalledWith({ action_items: [items[1], items[2]] });
+  });
+
+  it("posts with the named items made tasks, then lands on Tasks", async () => {
+    const post = vi.fn(async () => true);
+    state.minutes = draftMinutes(items, { post });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
+    await waitFor(() => expect(post).toHaveBeenCalled());
+    expect(state.toast).toHaveBeenCalledWith({ line: "Minutes posted" });
+    expect(state.replace).toHaveBeenCalledWith({ tab: "tasks" });
+  });
+
+  it("stays put when the post didn't land", async () => {
+    state.minutes = draftMinutes(items, { post: vi.fn(async () => false) });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: "Post minutes" }));
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("says someone else saved, and offers their version", async () => {
+    const loadTheirs = vi.fn(async () => true);
+    state.minutes = draftMinutes(items, { stale: true, loadTheirs });
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(screen.getByRole("button", { name: /Load their version/ }));
+    expect(loadTheirs).toHaveBeenCalled();
+  });
+});
+
+function card(patch: Partial<SuggestedTaskCard> = {}): SuggestedTaskCard {
+  return {
+    at: 0,
+    count: 3,
+    item: {
+      id: "s1",
+      task: { title: "Bring two folding tables", description: null },
+    } as SuggestedTaskCard["item"],
+    title: "Bring two folding tables",
+    context: "For Power Point Night.",
+    who: { kind: "people", userIds: ["tess", "sam"] },
+    whoLabel: "Tess Vaughn and Sam Whitlock",
+    whoGuessed: false,
+    due: "2026-12-04",
+    dueGuessed: false,
+    flagged: false,
+    busy: false,
+    creating: false,
+    twin: null,
+    canAgenda: true,
+    previous: null,
+    next: vi.fn(),
+    pickWho: vi.fn(),
+    pickDue: vi.fn(),
+    guessed: undefined,
+    create: vi.fn(async () => ({ ok: true as const, line: "Task created" })),
+    createWith: vi.fn(),
+    dismiss: vi.fn(async () => null),
+    toAgenda: vi.fn(),
+    sameAsTwin: vi.fn(async () => ({ ok: true as const, line: "Noted" })),
+    notTwin: vi.fn(),
+    ...patch,
+  };
+}
+
+describe("the suggested-task card on posted minutes (3B7)", () => {
+  it("draws nothing with nothing waiting", () => {
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    expect(screen.queryByRole("region", { name: "Suggested tasks" })).toBeNull();
+  });
+
+  it("names everyone the minutes named, one at a time, and creates it as shown", async () => {
+    const shown = card();
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    const region = screen.getByRole("region", { name: "Suggested tasks" });
+    expect(within(region).getByText("1 of 3")).toBeTruthy();
+    expect(within(region).getByText("For Power Point Night.")).toBeTruthy();
+    expect(
+      within(region).getByRole("button", {
+        // Named as the roster names them (this spec's roster names each by id).
+        name: "Who Bring two folding tables is for, tess and sam",
+      }),
+    ).toBeTruthy();
+    await userEvent.click(within(region).getByRole("button", { name: "Next suggestion" }));
+    expect(shown.next).toHaveBeenCalled();
+    await userEvent.click(within(region).getByRole("button", { name: "Create task" }));
+    await waitFor(() => expect(shown.create).toHaveBeenCalled());
+    expect(state.toast).toHaveBeenCalledWith({ line: "Task created" });
+  });
+
+  it("reads Everyone invited, and dashes Frapp's guess", () => {
+    state.card = card({
+      who: { kind: "invited" },
+      whoLabel: "Everyone invited",
+      due: "2026-12-06",
+      dueGuessed: true,
+    });
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    expect(
+      screen.getByRole("button", {
+        name: "Who Bring two folding tables is for, Everyone invited",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: /^Suggested: a week after the meeting/ }).className,
+    ).toContain("border-dashed");
+  });
+
+  it("dismisses from the ⋯, and opens the task form to change it first", async () => {
+    const shown = card();
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Dismiss" }));
+    expect(shown.dismiss).toHaveBeenCalled();
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Change before creating" }),
+    );
+    expect(screen.getByRole("heading", { name: "Change before creating" })).toBeTruthy();
+    expect(
+      (screen.getByRole("textbox", { name: "Task name" }) as HTMLInputElement).value,
+    ).toBe("Bring two folding tables");
+  });
+
+  it("sends it to the next meeting's agenda, with Undo in the toast", async () => {
+    const undo = vi.fn(async () => ({ ok: true as const, line: "Put back in suggested tasks" }));
+    const shown = card({
+      toAgenda: vi.fn(async () => ({
+        ok: true as const,
+        line: "Added to Chapter, Sunday, December 13",
+        detail: null,
+        meetingId: "e9",
+        undo,
+      })),
+    });
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: "Add to next meeting's agenda" }),
+    );
+    await waitFor(() => expect(state.toast).toHaveBeenCalled());
+    const said = state.toast.mock.calls.at(-1)![0] as {
+      line: string;
+      action: { label: string; onAction: () => Promise<void> };
+    };
+    expect(said.line).toBe("Added to Chapter, Sunday, December 13");
+    expect(said.action.label).toBe("Undo");
+    await said.action.onAction();
+    expect(undo).toHaveBeenCalled();
+    expect(state.toast).toHaveBeenLastCalledWith({ line: "Put back in suggested tasks" });
+  });
+
+  it("offers Report this only to a member who may use AI, and opens the report", async () => {
+    state.card = card();
+    state.minutes = posted();
+    const { unmount } = render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    expect(screen.queryByRole("menuitem", { name: "Report this" })).toBeNull();
+    unmount();
+    state.permissions = ["ai:use"];
+    render(<EventPage eventId="e1" />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "More for Bring two folding tables" }),
+    );
+    await userEvent.click(screen.getByRole("menuitem", { name: "Report this" }));
+    expect(screen.getByText("Report this suggestion")).toBeTruthy();
+  });
+
+  it("asks about a task the chapter already has before making a second", async () => {
+    const shown = card({
+      twin: {
+        id: "t9",
+        title: "Bring folding tables",
+        status: "todo",
+        due: null,
+        points_awarded: false,
+        sent_back_at: null,
+      } as unknown as SuggestedTaskCard["twin"],
+    });
+    state.card = shown;
+    state.minutes = posted();
+    render(<EventPage eventId="e1" />);
+    expect(screen.getByText("Looks like a task you already have")).toBeTruthy();
+    expect(screen.getByText("Bring folding tables")).toBeTruthy();
+    await userEvent.click(screen.getByRole("button", { name: "Already a task" }));
+    await waitFor(() => expect(shown.sameAsTwin).toHaveBeenCalled());
+    await userEvent.click(screen.getByRole("button", { name: "Create anyway" }));
+    expect(shown.notTwin).toHaveBeenCalled();
   });
 });

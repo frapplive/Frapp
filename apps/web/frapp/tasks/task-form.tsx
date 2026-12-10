@@ -27,14 +27,21 @@ import {
   useCreateTask,
   useMemberDisplayNames,
   useMyPermissions,
+  useAcceptAiSuggestion,
   useUpdateTask,
   useViewerUserId,
+  type AiSuggestionGuess,
 } from "@repo/hooks";
+import {
+  suggestedTaskRefusal,
+  suggestionEditsFromForm,
+} from "@repo/hooks/suggested-task-card";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
+  AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
@@ -170,6 +177,96 @@ export function NewTaskPane({
       onDiscard={kept.discard}
       failure={kept.failure}
       changed={kept.changed}
+    />
+  );
+}
+
+/** A suggested task as Change before creating opens it. */
+export interface SuggestionFormSeed {
+  suggestionId: string;
+  title: string;
+  description: string | null;
+  assigneeIds: string[];
+  due: string | null;
+  /** What the card guessed, for the change log only. */
+  guessed?: AiSuggestionGuess;
+}
+
+/**
+ * Change before creating (cutover 3B7, #7289; `spec/behavior/meetings.md`
+ * § Suggested tasks): New task's own form, opened on the suggestion as the
+ * card stood, whose Create task accepts the suggestion with exactly what the
+ * form holds, so the task is made under the officer's permission, keeps the
+ * minutes' id and is no longer offered.
+ */
+export function SuggestionTaskPane({
+  seed,
+  onClose,
+  onCreated,
+  back,
+}: {
+  seed: SuggestionFormSeed;
+  onClose: () => void;
+  onCreated: () => void;
+  back?: { to: string; onBack: () => void };
+}) {
+  const accept = useAcceptAiSuggestion();
+  const paid = usePaidWriteHold();
+  const [draft, setDraft] = useState<TaskFormDraft>(() => ({
+    ...taskFormDraftFrom({
+      title: seed.title,
+      assigneeIds: seed.assigneeIds,
+      due: seed.due,
+    }),
+    description: seed.description ?? "",
+  }));
+  const [changed, setChanged] = useState(false);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const submit = async () => {
+    const checked = checkTaskForm(draft, new Date());
+    if (!checked.ok) {
+      setProblem({ field: checked.field, text: checked.problem });
+      return;
+    }
+    setProblem(null);
+    setFailure(null);
+    const body = checked.value;
+    try {
+      await accept.mutateAsync({
+        id: seed.suggestionId,
+        guessed: seed.guessed,
+        task: suggestionEditsFromForm(body, draft.assigneeIds),
+      });
+      toast({ line: AI_SUGGESTION_COPY.created });
+      onCreated();
+    } catch (error) {
+      setFailure(suggestedTaskRefusal(error));
+    }
+  };
+
+  return (
+    <TaskFormFrame
+      heading={AI_SUGGESTION_COPY.change}
+      actionLabel={AI_SUGGESTION_COPY.accept}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        setChanged(true);
+        setDraft(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={accept.isPending || paid.loading}
+      onAction={() => void submit()}
+      onClose={onClose}
+      back={back}
+      width="fill"
+      restored={false}
+      onDiscard={onClose}
+      failure={failure}
+      changed={changed}
     />
   );
 }

@@ -34,6 +34,13 @@ type PickerPillProps = {
   /** Its sheet is open. */
   held?: boolean;
   disabled?: boolean;
+  /**
+   * Outlined dashed with a value: one Frapp filled in, not one the person
+   * picked (a suggested task's guessed who or day, #7289).
+   */
+  dashed?: boolean;
+  /** Outlined in the warning tone: asked for and still missing. */
+  warn?: boolean;
   onPress: () => void;
 };
 
@@ -56,6 +63,8 @@ export function PickerPill({
   lead,
   held = false,
   disabled = false,
+  dashed = false,
+  warn = false,
   onPress,
 }: PickerPillProps) {
   const field = useFieldControl();
@@ -74,7 +83,8 @@ export function PickerPill({
       style={({ pressed }) => [
         styles.pill,
         step === "chip" && styles.pillChip,
-        empty && styles.pillEmpty,
+        (empty || dashed) && styles.pillEmpty,
+        warn && styles.pillWarn,
         field?.invalid && styles.pillInvalid,
         (pressed || held) && styles.pillHeld,
         disabled && styles.disabled,
@@ -291,6 +301,7 @@ const styles = StyleSheet.create({
     paddingRight: space[2],
   },
   pillEmpty: { borderStyle: "dashed" },
+  pillWarn: { borderColor: color.warnEdge },
   pillHeld: { backgroundColor: color.fillActive },
   disabled: { opacity: opacity.disabled },
   value: { flexShrink: 1, ...text("label", "semibold"), color: color.text },
