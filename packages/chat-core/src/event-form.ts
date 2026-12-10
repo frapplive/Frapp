@@ -199,6 +199,66 @@ export function eventFormDraftOf(
   };
 }
 
+/** An event an Ask card proposes, as the form reads it (`NewEventSuggestionDto`). */
+export interface ProposedEventForForm {
+  name: string;
+  description?: string | null;
+  location?: string | null;
+  start_time: string;
+  end_time: string;
+  point_value: number | null;
+  event_type_id?: string | null;
+  is_mandatory: boolean;
+  attendance?: EventAttendanceDraft | null;
+  recurrence_rule?: string | null;
+  timing?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  is_tentative?: boolean | null;
+  calendar_only?: boolean | null;
+}
+
+/**
+ * An Ask card's event as the form's draft, for its Edit (#7367, R15Ask
+ * "Editing a card in place"): its days or times, who it invites, the type it
+ * matched, its repeat, and its points, or the points typed into the card's
+ * empty field when it had none (#5148), so Edit never makes something
+ * Confirm wouldn't. A card with no invite list (one made before #5853)
+ * invites everyone as `is_mandatory` says.
+ */
+export function eventFormDraftOfProposal(
+  event: ProposedEventForForm,
+  typedPoints: string,
+): EventFormDraft {
+  const attendance = event.attendance
+    ? {
+        ...attendanceToWire(event.attendance),
+        calendar_only: event.attendance.calendarOnly === true,
+      }
+    : { is_mandatory: event.is_mandatory, others_invited: true };
+  const draft = eventFormDraftOf(
+    {
+      name: event.name,
+      start_time: event.start_time,
+      end_time: event.end_time,
+      location: event.location ?? null,
+      description: event.description ?? null,
+      point_value: event.point_value,
+      attendance,
+      event_type_id: event.event_type_id ?? null,
+      timing: event.timing ?? null,
+      start_date: event.start_date ?? null,
+      end_date: event.end_date ?? null,
+      is_tentative: event.is_tentative ?? null,
+      calendar_only: event.calendar_only ?? null,
+    },
+    event.recurrence_rule ?? null,
+  );
+  return event.point_value === null
+    ? { ...draft, pointsInput: typedPoints.trim() }
+    : draft;
+}
+
 /**
  * The draft's shape. The board draws no Time TBD, so a stored one opens
  * timed with its times blank, and saving it asks for them.
@@ -777,7 +837,11 @@ export function eventFormSave(
   if (isEmptyEventPatch(patch)) return { kind: "unchanged" };
   const conflict = saveConflictFor(target, patch);
   if (conflict) return { kind: "conflict", problem: conflict };
-  return { kind: "save", scope: saveScopeFor(target, patch, options.now), patch };
+  return {
+    kind: "save",
+    scope: saveScopeFor(target, patch, options.now),
+    patch,
+  };
 }
 
 /**
@@ -852,7 +916,8 @@ export const EVENT_FORM_LABELS = {
   cantOpen: "Couldn't open this event",
   opening: "Opening the event",
   seriesRefused: SERIES_SCOPE_COPY.seriesRefused,
-  cantSave: "That change can't be saved. Check the times and try something else.",
+  cantSave:
+    "That change can't be saved. Check the times and try something else.",
 } as const;
 
 /**
@@ -864,7 +929,9 @@ export const EVENT_FORM_LABELS = {
  */
 let handedPrefill: { name: string; date: string } | null = null;
 
-export function handEventFormPrefill(prefill: { name: string; date: string } | null): void {
+export function handEventFormPrefill(
+  prefill: { name: string; date: string } | null,
+): void {
   handedPrefill = prefill;
 }
 
@@ -878,7 +945,9 @@ export function handedEventFormName(date: string | null): string | undefined {
 /** Why Create can't be pressed yet, or `null`: a name first, then a time. */
 export function eventFormUnmet(draft: EventFormDraft): string | null {
   if (eventFormReady(draft)) return null;
-  return draft.name.trim() ? EVENT_FORM_WORDS.needsTime : EVENT_FORM_WORDS.needsName;
+  return draft.name.trim()
+    ? EVENT_FORM_WORDS.needsTime
+    : EVENT_FORM_WORDS.needsName;
 }
 
 /**

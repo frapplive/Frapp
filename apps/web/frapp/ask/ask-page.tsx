@@ -12,10 +12,12 @@ import {
 import {
   ASK_STARTER_KEY_PREFIX,
   askStarterStore,
+  useActStatus,
   useAsk,
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
+  useMyPermissions,
   useViewerDisplayName,
   useViewerUserId,
   type AskExchange,
@@ -25,6 +27,7 @@ import {
   ASK_COPY,
   SHELL_WORDS,
   askSavedLine,
+  can,
   formatAiAnswerDate,
   type AskSuggestion,
 } from "@repo/validation";
@@ -116,18 +119,27 @@ function AskLoading() {
 
 function AskConversationPane({ onClose }: { onClose?: () => void }) {
   const host = useAskHost();
-  const { exchanges, working, ask, retry, reset } = useAsk();
+  const {
+    exchanges,
+    working,
+    ask,
+    retry,
+    reset,
+    setProposal,
+    resolveProposal,
+    resolveCard,
+  } = useAsk();
   const status = useAskStatus();
   const refetchStatus = status.refetch;
   const { ensureConsent, consentDialog } = useMeetGate();
-  // No cards yet: the page can't show or confirm one until the cards' step
-  // (3E6), so it asks for answers only, never offers the request
-  // suggestion, and the starter doesn't say Frapp can do things. A request
-  // typed anyway is answered in words.
-  const canAct = false;
-  const suggestions = useAskSuggestions({ enabled: true }).suggestions.filter(
-    (suggestion) => !suggestion.request,
-  );
+  // A request comes back as a card (`./ask-card`, 3E6). No request for a
+  // member without `ai:act`: the server would answer 403. Which actions the
+  // chapter has on only words the opening.
+  const permissions = useMyPermissions().data?.permissions;
+  const mayAct = !!permissions && can("ai:act", permissions);
+  const acts = useActStatus({ enabled: mayAct }).data ?? null;
+  const canAct = acts !== null && acts.length > 0;
+  const { suggestions } = useAskSuggestions({ enabled: true });
   const displayName = useViewerDisplayName();
   const opening = useAskStarter({
     userId: useViewerUserId(),
@@ -165,7 +177,9 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
   const options = (): AskOptions => ({
     // The server keeps nothing from a client that didn't show the line.
     savedNoticeShown: savedUntil !== null,
-    actions: false,
+    // The list of actions only words the opening: a request typed before it
+    // arrives, or after it failed to load, must still come back as a card.
+    actions: mayAct,
     gate: ensureConsent,
   });
 
@@ -273,6 +287,7 @@ function AskConversationPane({ onClose }: { onClose?: () => void }) {
                 >
                   <AskTurn
                     exchange={exchange}
+                    cards={{ setProposal, resolveProposal, resolveCard }}
                     busy={working && exchange.phase !== "working"}
                     onRetry={() => void retry(exchange.id, options())}
                     onThinkHarder={() =>

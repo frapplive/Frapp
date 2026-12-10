@@ -73,7 +73,10 @@ vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
-  useActEventAudience: () => ({ mutateAsync: hooks.audience, isPending: false }),
+  useActEventAudience: () => ({
+    mutateAsync: hooks.audience,
+    isPending: false,
+  }),
 }));
 
 vi.mock("@repo/hooks", async (importOriginal) => ({

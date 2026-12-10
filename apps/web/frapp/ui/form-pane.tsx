@@ -7,6 +7,7 @@ import {
   type ComponentPropsWithRef,
   type ReactNode,
 } from "react";
+import { CONTROL_WORDS } from "@repo/validation";
 import { Button } from "./button";
 import { cn } from "./cn";
 import { Pane, PaneBody } from "./pane";
@@ -91,7 +92,10 @@ export function PropertyRow({
         </div>
       </div>
       {problem ? (
-        <p role="alert" className="fr:m-0 fr:px-4 fr:pb-2 fr:text-meta fr:text-bad">
+        <p
+          role="alert"
+          className="fr:m-0 fr:px-4 fr:pb-2 fr:text-meta fr:text-bad"
+        >
           {problem}
         </p>
       ) : null}
@@ -119,6 +123,7 @@ export function FormPane({
   after,
   guard,
   width,
+  inCard = false,
 }: {
   heading: string;
   /** The main button's words: "Create poll", "Give", "Save". */
@@ -138,8 +143,49 @@ export function FormPane({
   guard: ReturnType<typeof useUnsavedGuard>;
   /** Beside a conversation it is the side pane; in Calendar, the page. */
   width?: "side" | "fill";
+  /**
+   * Grown in place inside a card (an Ask card's Edit, R15Ask "Editing a
+   * card in place"): no pane and no X. The heading is a quiet word over the
+   * title, and the main button and Cancel sit under the rows, where the
+   * card's own buttons were.
+   */
+  inCard?: boolean;
 }) {
   const reasonId = useId();
+  if (inCard) {
+    return (
+      <section aria-label={heading} className="fr:flex fr:flex-col fr:gap-4">
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{heading}</p>
+        {restored ? <DraftRestored onDiscard={onDiscard} /> : null}
+        {title}
+        {failure ? (
+          <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
+            {failure}
+          </p>
+        ) : null}
+        <Group>{children}</Group>
+        {after}
+        <div className="fr:flex fr:items-center fr:gap-2">
+          <Button
+            variant="main"
+            unmet={unmet}
+            pending={pending}
+            aria-describedby={unmet ? reasonId : undefined}
+            onClick={onAction}
+          >
+            {actionLabel}
+          </Button>
+          <Button onClick={() => guard.attempt(onClose)}>
+            {CONTROL_WORDS.cancel}
+          </Button>
+        </div>
+        <span id={reasonId} hidden>
+          {unmet}
+        </span>
+        {guard.dialog}
+      </section>
+    );
+  }
   return (
     <Pane width={width ?? (back ? "fill" : "side")} aria-label={heading}>
       <PaneHeader

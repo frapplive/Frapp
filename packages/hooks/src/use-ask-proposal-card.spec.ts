@@ -116,9 +116,15 @@ describe("askCardHeadline and askCardResolutionLine", () => {
 
   it("says how a card ended", () => {
     expect(
-      askCardResolutionLine({ kind: "done", line: "Task created.", page: "tasks" }),
+      askCardResolutionLine({
+        kind: "done",
+        line: "Task created.",
+        page: "tasks",
+      }),
     ).toBe("Task created.");
-    expect(askCardResolutionLine({ kind: "cancelled" })).toBe(ACT_COPY.cancelled);
+    expect(askCardResolutionLine({ kind: "cancelled" })).toBe(
+      ACT_COPY.cancelled,
+    );
     expect(askCardResolutionLine({ kind: "gone" })).toBe(ACT_COPY.gone);
   });
 });
@@ -141,7 +147,11 @@ describe("askCardResultLink", () => {
       ),
     ).toEqual({ href: "/calendar?event=e-1", label: ACT_COPY.open_event });
     expect(
-      askCardResultLink({ kind: "done", line: "", page: "events" }, false, routes),
+      askCardResultLink(
+        { kind: "done", line: "", page: "events" },
+        false,
+        routes,
+      ),
     ).toEqual({ href: "/calendar", label: ACT_COPY.open_events });
   });
 
@@ -153,8 +163,11 @@ describe("askCardResultLink", () => {
 
   it("opens Activity for a task, and nothing for a card that didn't happen", () => {
     expect(
-      askCardResultLink({ kind: "done", line: "", page: "tasks" }, false, routes)
-        ?.href,
+      askCardResultLink(
+        { kind: "done", line: "", page: "tasks" },
+        false,
+        routes,
+      )?.href,
     ).toBe("/activity");
     expect(askCardResultLink({ kind: "gone" }, true, routes)).toBeNull();
   });

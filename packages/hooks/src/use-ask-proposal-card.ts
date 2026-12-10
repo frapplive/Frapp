@@ -84,6 +84,8 @@ export interface AskCardRoutes {
   standings: string;
   /** Activity, where tasks live since #5948. */
   activity: string;
+  /** What the link to `activity` says, where it isn't Activity. */
+  activityLabel?: string;
   /** The calendar. */
   events: string;
   /** One event. */
@@ -111,7 +113,10 @@ export function askCardResultLink(
         ? { href: routes.event(resolution.id), label: ACT_COPY.open_event }
         : { href: routes.events, label: ACT_COPY.open_events };
     case "tasks":
-      return { href: routes.activity, label: ACT_COPY.open_activity };
+      return {
+        href: routes.activity,
+        label: routes.activityLabel ?? ACT_COPY.open_activity,
+      };
     default:
       return null;
   }
@@ -145,11 +150,7 @@ export interface AskCardEdits {
 
 /** A field on a card whose value Confirm can't send, with why. */
 export type AskCardField =
-  | "amount"
-  | "reason"
-  | "taskName"
-  | "taskPoints"
-  | "eventPoints";
+  "amount" | "reason" | "taskName" | "taskPoints" | "eventPoints";
 
 /**
  * What reading a card's fields came to: the edits to send, a field to mark
@@ -423,7 +424,9 @@ export function useAskProposalCard(
         ends.onDone(
           actPointsDoneLine(
             edits.points?.amount ?? points.amount,
-            outcome?.adjusted ?? targets?.length ?? points.target_user_ids.length,
+            outcome?.adjusted ??
+              targets?.length ??
+              points.target_user_ids.length,
             outcome?.skipped ?? 0,
           ),
           "points",
@@ -582,7 +585,8 @@ export function askEventInvitees(
   const roleEntries = Object.entries(attendance.roles);
   for (const [roleId, status] of roleEntries) {
     if (invited(status)) continue;
-    for (const id of directory.sets.get(roleId)?.memberIds ?? []) ids.delete(id);
+    for (const id of directory.sets.get(roleId)?.memberIds ?? [])
+      ids.delete(id);
   }
   for (const [roleId, status] of roleEntries) {
     if (!invited(status)) continue;

@@ -12,6 +12,7 @@ import {
   EVENT_FORM_WORDS,
   eventFormDraftFrom,
   eventFormDraftOf,
+  eventFormDraftOfProposal,
   eventFormEditValues,
   eventFormCardFor,
   eventFormNoCardLine,
@@ -619,7 +620,10 @@ describe("eventFormSave", () => {
 
   it("asks Change which events? on a repeating event still to come", () => {
     const t = target("WEEKLY");
-    const draft = { ...eventFormDraftOf(t.event, "WEEKLY"), location: "Room 204" };
+    const draft = {
+      ...eventFormDraftOf(t.event, "WEEKLY"),
+      location: "Room 204",
+    };
     const saved = eventFormSave(t, draft, officer);
     expect(saved).toMatchObject({ kind: "save", scope: "ask" });
   });
@@ -661,7 +665,9 @@ describe("eventFormCardFor", () => {
   });
 
   it("posts none for an all-day or calendar-only event", () => {
-    expect(eventFormCardFor({ ...body, timing: "all_day" })).toBe("notPostable");
+    expect(eventFormCardFor({ ...body, timing: "all_day" })).toBe(
+      "notPostable",
+    );
     expect(eventFormCardFor({ ...body, calendar_only: true })).toBe(
       "notPostable",
     );
@@ -670,10 +676,80 @@ describe("eventFormCardFor", () => {
 
 describe("the handed name", () => {
   it("is read for its own day only, and let go", () => {
-    handEventFormPrefill({ name: "Composite photo retake", date: "2026-12-09" });
+    handEventFormPrefill({
+      name: "Composite photo retake",
+      date: "2026-12-09",
+    });
     expect(handedEventFormName("2026-12-09")).toBe("Composite photo retake");
     expect(handedEventFormName("2026-12-10")).toBeUndefined();
     handEventFormPrefill(null);
     expect(handedEventFormName("2026-12-09")).toBeUndefined();
+  });
+});
+
+describe("eventFormDraftOfProposal (#7367)", () => {
+  const proposed = {
+    name: "Cabinet Meeting",
+    description: "Budget, formal",
+    location: "Chapter room",
+    // Sunday 8 to 9 PM in Los Angeles, the spec's zone.
+    start_time: "2026-12-07T04:00:00.000Z",
+    end_time: "2026-12-07T05:00:00.000Z",
+    point_value: 5,
+    event_type_id: "type-cab",
+    is_mandatory: false,
+    attendance: {
+      everyone: "not_invited" as const,
+      roles: { cab: "required" as const },
+    },
+    recurrence_rule: null,
+  };
+
+  it("opens on the card's event: its time, place, type, invites and points", () => {
+    const draft = eventFormDraftOfProposal(proposed, "");
+    expect(draft).toMatchObject({
+      name: "Cabinet Meeting",
+      date: "2026-12-06",
+      startTime: "20:00",
+      endTime: "21:00",
+      location: "Chapter room",
+      description: "Budget, formal",
+      eventTypeId: "type-cab",
+      pointsInput: "5",
+      required: true,
+      allDay: false,
+    });
+    expect(draft.attendance.roles).toEqual({ cab: "required" });
+    expect(draft.attendance.everyone).toBe("not_invited");
+  });
+
+  it("takes the points typed on the card when it had none of its own", () => {
+    expect(
+      eventFormDraftOfProposal({ ...proposed, point_value: null }, " 3 ")
+        .pointsInput,
+    ).toBe("3");
+  });
+
+  it("opens a dated card on its days, and a card with no invite list on everyone", () => {
+    const draft = eventFormDraftOfProposal(
+      {
+        ...proposed,
+        attendance: null,
+        is_mandatory: true,
+        timing: "all_day",
+        start_date: "2026-12-12",
+        end_date: "2026-12-13",
+        is_tentative: true,
+      },
+      "",
+    );
+    expect(draft).toMatchObject({
+      date: "2026-12-12",
+      allDay: true,
+      lastDay: "2026-12-13",
+      tentative: true,
+      required: true,
+    });
+    expect(draft.attendance.everyone).toBe("required");
   });
 });

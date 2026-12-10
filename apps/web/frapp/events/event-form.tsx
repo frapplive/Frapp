@@ -49,6 +49,7 @@ import {
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  ACT_COPY,
   can,
   CREATE_CARD_WORDS,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -71,7 +72,12 @@ import { Chip, EventDot, EVENT_COLOR_CLASSES, eventColorOf } from "../ui/chip";
 import { cn } from "../ui/cn";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { LinkButton } from "../ui/section-header";
@@ -114,9 +120,16 @@ export function NewEventPane({
   onCreated,
   back,
   width,
+  seed,
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
+  /**
+   * Opened from an Ask card's Edit (#7367): the card's event as the form's
+   * draft, kept under the card's own key. The form grows inside the card,
+   * and Cancel keeps what was typed, so Edit opens on it again.
+   */
+  seed?: { draft: EventFormDraft; key: string };
   /** The conversation's viewer, so the plus's Draft mark finds this draft. */
   viewerId?: string | null;
   onClose: () => void;
@@ -138,11 +151,13 @@ export function NewEventPane({
     {
       viewerId,
       channelId:
-        chat?.channelId ?? calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
+        seed?.key ??
+        chat?.channelId ??
+        calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
       onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
     },
     "event",
-    () => eventFormDraftFrom(prefill),
+    () => seed?.draft ?? eventFormDraftFrom(prefill),
   );
   const grants = useEventFormGrants();
   const [problem, setProblem] = useState<Problem>(null);
@@ -184,8 +199,7 @@ export function NewEventPane({
     void kept.send(async () => {
       try {
         const created = (await create.mutateAsync(body)) as
-          | { id?: unknown }
-          | undefined;
+          { id?: unknown } | undefined;
         toast({
           line:
             chat && card && card !== "card"
@@ -197,7 +211,10 @@ export function NewEventPane({
       } catch (error) {
         // The answer was lost: it may exist, so the form closes and says to
         // check, as `postFromForm` does, rather than inviting a second (#1717).
-        if (error instanceof Error && error.message === EVENT_CREATE_UNCONFIRMED) {
+        if (
+          error instanceof Error &&
+          error.message === EVENT_CREATE_UNCONFIRMED
+        ) {
           toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
           return null;
         }
@@ -220,9 +237,9 @@ export function NewEventPane({
 
   return (
     <EventFormFrame
-      heading={EVENT_FORM_LABELS.newTitle}
+      heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
       onFindTime={chat?.findTime ? () => setFinding(true) : undefined}
-      actionLabel={EVENT_FORM_LABELS.create}
+      actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
         setProblem(null);
@@ -233,11 +250,12 @@ export function NewEventPane({
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
-        kept.drop();
+        if (!seed) kept.drop();
         onClose();
       }}
       back={back}
       width={width}
+      inCard={!!seed}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}
@@ -341,7 +359,10 @@ function EditEventForm({
     null,
   );
 
-  const send = (patchScope: Extract<ReturnType<typeof eventFormSave>, { kind: "save" }>, scope: EventEditScope) => {
+  const send = (
+    patchScope: Extract<ReturnType<typeof eventFormSave>, { kind: "save" }>,
+    scope: EventEditScope,
+  ) => {
     const request = saveRequestFor(target, patchScope.patch, scope);
     void kept.send(async () => {
       try {
@@ -466,9 +487,12 @@ function EventFormFrame({
   failure,
   changed,
   onFindTime,
+  inCard,
 }: {
   heading: string;
   actionLabel: string;
+  /** Grown inside an Ask card (`FormPane`'s `inCard`). */
+  inCard?: boolean;
   /** From a conversation: the first row, Find a time instead. */
   onFindTime?: () => void;
   draft: EventFormDraft;
@@ -525,6 +549,7 @@ function EventFormFrame({
       onClose={onClose}
       back={back}
       width={width}
+      inCard={inCard}
       restored={restored}
       onDiscard={onDiscard}
       failure={failure}
@@ -568,11 +593,7 @@ function EventFormFrame({
                     lead={dot ? <EventDot type={dot} /> : undefined}
                     onPress={() =>
                       update(
-                        withEventFormType(
-                          draft,
-                          type,
-                          grants.setsRequirements,
-                        ),
+                        withEventFormType(draft, type, grants.setsRequirements),
                       )
                     }
                   >
@@ -636,7 +657,9 @@ function EventFormFrame({
     >
       {onFindTime ? (
         <div className="fr:flex fr:min-h-row fr:items-center fr:px-4">
-          <LinkButton onClick={onFindTime}>{EVENT_FORM_LABELS.findTime}</LinkButton>
+          <LinkButton onClick={onFindTime}>
+            {EVENT_FORM_LABELS.findTime}
+          </LinkButton>
         </div>
       ) : null}
       <PropertyRow label={EVENT_FORM_LABELS.when} problem={problemOf("when")}>
@@ -681,7 +704,10 @@ function EventFormFrame({
           </>
         )}
       </PropertyRow>
-      <PropertyRow label={EVENT_FORM_LABELS.repeats} problem={problemOf("repeat")}>
+      <PropertyRow
+        label={EVENT_FORM_LABELS.repeats}
+        problem={problemOf("repeat")}
+      >
         {draft.allDay ? null : (
           <RepeatPicker
             owner="event"
@@ -766,9 +792,7 @@ function EventFormFrame({
                     : withEventFormWhoRemoved(draft, choice.kind, choice.id),
                 )
               }
-              trigger={
-                <Button size="small">{EVENT_FORM_LABELS.addWho}</Button>
-              }
+              trigger={<Button size="small">{EVENT_FORM_LABELS.addWho}</Button>}
             />
           </>
         )}

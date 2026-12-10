@@ -224,9 +224,9 @@ describe("AskConversation", () => {
       open();
       // Held in place unseen, and out of the accessibility tree.
       expect(
-        screen.queryByText(/^Good (morning|afternoon|evening)/)?.closest(
-          "[aria-hidden='true']",
-        ) ?? null,
+        screen
+          .queryByText(/^Good (morning|afternoon|evening)/)
+          ?.closest("[aria-hidden='true']") ?? null,
       ).not.toBeNull();
       expect(screen.queryByText("Hey Marcus, I'm Frapp.")).toBeNull();
       expect(
