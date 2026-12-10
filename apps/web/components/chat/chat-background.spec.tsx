@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { render } from "@testing-library/react";
 import { CHAT_BACKGROUND_PHOTO_SCRIM_ALPHA } from "@repo/theme/chat-backgrounds";
-import { ChatBackground, paintStyle } from "./chat-background";
+import { paintStyle } from "@/lib/chat/chat-background-paint";
+import { ChatBackground } from "./chat-background";
 
 const state = vi.hoisted(() => ({
   data: undefined as
