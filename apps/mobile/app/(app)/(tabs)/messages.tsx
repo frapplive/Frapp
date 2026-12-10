@@ -68,7 +68,7 @@ import { NewMessageSheet } from "@/components/chat/new-message-sheet";
 import {
   START_DM_FAILED_BODY,
   startDmFailedTitle,
-} from "@/lib/directory/start-dm";
+} from "@repo/chat-core/message-member";
 import {
   displayChannelName,
   hiddenChannels,

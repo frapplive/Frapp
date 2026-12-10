@@ -18,8 +18,9 @@ import { PLACE_PATHS } from "../shell/pages";
 const PAGE_PATHS_BY_SOURCE: Record<AskSourcePage, string | null> = {
   members: PLACE_PATHS.directory,
   events: PLACE_PATHS.calendar,
-  // Your own points panel, and the Directory ranked by points: addresses
-  // today's pages open (`LEGACY_ADDRESS_PARAMS`) until the new ones learn them.
+  // Your own points panel, an address today's page opens
+  // (`LEGACY_ADDRESS_PARAMS`) until the new one learns it, and the Directory
+  // ranked by points, which the new Directory reads (`?sort=points`, 3D2).
   points: standingHref("points"),
   standings: POINTS_STANDINGS_HREF,
   dues: null,

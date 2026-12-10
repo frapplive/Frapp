@@ -121,8 +121,12 @@ const people = () =>
     )
     .map(
       (node) =>
-        node.find((each) => each.props.accessible === true).props
-          .accessibilityLabel as string,
+        // The row opens the person's page, so it is a button.
+        node.find(
+          (each) =>
+            each.props.accessibilityRole === "button" &&
+            typeof each.props.accessibilityLabel === "string",
+        ).props.accessibilityLabel as string,
     );
 const isOpen = () =>
   tree!.root.findAll((node) => node.props.accessibilityViewIsModal === true)
@@ -213,6 +217,31 @@ describe("who reacted", () => {
     expect(isOpen()).toBe(true);
     await draw({ messages: [reacted], scope: "ch2" });
     expect(isOpen()).toBe(false);
+  });
+
+  it("opens a person's page from their row, and comes back on the same tab", async () => {
+    vi.mocked(router.useRouter().push).mockClear();
+    await draw({ messages: [reacted] });
+    await open("m1", "reaction:🎉");
+    const row = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        node.props.accessibilityLabel === "Sam Ortiz",
+    );
+    await act(async () => row.props.onPress());
+    expect(vi.mocked(router.useRouter().push)).toHaveBeenCalledWith(
+      "/x/member?member=u2",
+    );
+    // The page is in front: the sheet stepped aside.
+    expect(isOpen()).toBe(false);
+    act(() => __blur());
+    expect(isOpen()).toBe(false);
+    // Back from the page: the sheet is there again, on 🎉.
+    act(() => __refocus());
+    expect(isOpen()).toBe(true);
+    expect(tabs().find(({ on }) => on)?.label).toBe(
+      REACTORS_WORDS.tab("🎉", 1),
+    );
   });
 
   it("closes from its Done", async () => {

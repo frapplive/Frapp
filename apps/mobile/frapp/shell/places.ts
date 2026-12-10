@@ -89,6 +89,8 @@ export const SHELL_PATHS = {
   thread: "/x/thread",
   /** A channel's members, pushed over it (#6979): `membersPath`. */
   members: "/x/members",
+  /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
+  member: "/x/member",
   /** A search inside a conversation, pushed over it (#6993). */
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
@@ -188,6 +190,17 @@ export function threadPath(channelId: string, rootId: string): string {
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */
+export const MEMBER_PARAM = "member";
+
+/**
+ * The path of one member's page, `/x/member?member=<userId>` (3D3, #7435):
+ * pushed from a Directory row, a channel's members and who reacted.
+ */
+export function memberPath(userId: string): string {
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
 }
 
 /** Resources' name for the place it stands in (3C3, #7295). */
