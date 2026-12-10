@@ -82,8 +82,10 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * in @repo/validation), saved through `PATCH /v1/users/me`. The photo stays on the screen
  * itself (`components/profile/profile-photo.tsx`), where it already edits.
  *
- * The rules (what is sent, what is refused) live in `lib/more/edit-profile.ts`.
- * This file wires them to fields.
+ * The rules (what is sent, what is refused) live in
+ * `packages/hooks/src/profile-draft.ts`, which `lib/more/edit-profile.ts`
+ * re-exports beside the phone's field widths and labels. This file wires
+ * them to fields.
  *
  * ## The draft holds only what the member typed
  *
@@ -97,7 +99,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * the member changed. A field typed to the profile's value leaves the edits,
  * and on a refetch a moved field that held no change (spaces aside) follows
  * the new profile
- * (`lib/more/edit-profile.ts` `applyEdit`, `rebaseEdits`; the refetch rule is
+ * (`applyEdit`, `rebaseEdits` in `packages/hooks/src/profile-draft.ts`; the refetch rule is
  * `keepsTypedValue` in `@repo/validation`, which web `/profile` shares, #3392).
  *
  * Dismissing, saving or cancelling drops the edits, except that a sheet closed

@@ -8,7 +8,7 @@
  * administers zones from the app still has members who study in them.
  */
 import { isValidZoneOutline, studyZoneRulesLine } from "@repo/validation";
-import { num, records, str } from "../more/narrow";
+import { num, records, str } from "../narrow";
 
 /** One corner of a zone's outline, as `study_geofences.coordinates` stores it. */
 export interface ZoneCorner {
@@ -27,7 +27,7 @@ export interface StudyZoneModel {
   /**
    * The polygon the server checks a fix against, or empty when the row's
    * outline is unreadable. Only used to say where the member is before they
-   * tap Start (`lib/study/proximity.ts`); the server stays the judge.
+   * tap Start (`./proximity.ts`); the server stays the judge.
    */
   outline: ZoneCorner[];
 }

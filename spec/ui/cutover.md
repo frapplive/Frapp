@@ -250,7 +250,7 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
   (`chat/clipboard-files`; added 2026-12-04, #6450). Backwork opened its zip of a narrowed list
   (`backwork-zip`) and bulk upload's batch with everything it goes through (`bulk-upload/*`'s queue,
   read, hash and stall, and `backwork-bulk/*`: the session, the PDF, the suggested boxes, the
@@ -474,7 +474,9 @@ Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/p
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
 #7294 to #7297; its Backwork view at `/documents?view=backwork` and Backwork's bulk upload at
 `/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view),
-Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436),
+Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436)
+with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 and 3D6, #7437 and
+#7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
@@ -539,7 +541,9 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 in Messages' header and the plus's Message tile, #6720 adds Appearance
 (`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
 attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
-(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
+(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
+Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
+(`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
 changed and Blocked members, 3F2, #7444), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to

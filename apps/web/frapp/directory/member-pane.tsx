@@ -584,7 +584,7 @@ function EditNameDialog({
 }
 
 /** Give a role to this one member: the roles the viewer may give that they don't hold. */
-function GiveRoleDialog({
+export function GiveRoleDialog({
   open,
   onOpenChange,
   memberId,

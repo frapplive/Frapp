@@ -1,7 +1,7 @@
 /**
  * Narrowing and derivation for `GET /v1/study-sessions` and every study-session
  * mutation, over a route that ships no OpenAPI response schema (so the SDK
- * types its body `never` — the wall `lib/more/narrow.ts` documents).
+ * types its body `never` — the wall `apps/mobile/lib/more/narrow.ts` documents).
  *
  * ## The rule this module exists to enforce
  *
@@ -23,14 +23,10 @@
  * locally is the wall-clock gap since that watermark. Nothing accumulates
  * across a pause, because the watermark stops moving.
  */
-import { isRecord, num, records, str } from "../more/narrow";
+import { isRecord, num, records, str } from "../narrow";
 
 export type StudySessionStatus =
-  | "ACTIVE"
-  | "COMPLETED"
-  | "EXPIRED"
-  | "PAUSED_EXPIRED"
-  | "LOCATION_INVALID";
+  "ACTIVE" | "COMPLETED" | "EXPIRED" | "PAUSED_EXPIRED" | "LOCATION_INVALID";
 
 export interface StudySessionModel {
   id: string;
@@ -60,9 +56,13 @@ const STATUSES: ReadonlySet<string> = new Set<StudySessionStatus>([
  * `ACTIVE` is the only non-terminal one — and a *paused* session is still
  * ACTIVE, which is why pausing is read off `pausedAt` and never off `status`.
  */
-export const TERMINAL_STATUSES: ReadonlySet<StudySessionStatus> = new Set<
-  StudySessionStatus
->(["COMPLETED", "EXPIRED", "PAUSED_EXPIRED", "LOCATION_INVALID"]);
+export const TERMINAL_STATUSES: ReadonlySet<StudySessionStatus> =
+  new Set<StudySessionStatus>([
+    "COMPLETED",
+    "EXPIRED",
+    "PAUSED_EXPIRED",
+    "LOCATION_INVALID",
+  ]);
 
 export function isTerminal(status: StudySessionStatus): boolean {
   return TERMINAL_STATUSES.has(status);
@@ -130,10 +130,7 @@ export function selectSessionHistory(data: unknown): StudySessionModel[] {
  * heartbeat will convert into whole minutes — so the number never runs ahead of
  * what the member will actually be paid for.
  */
-export function creditedSeconds(
-  session: StudySessionModel,
-  now: Date,
-): number {
+export function creditedSeconds(session: StudySessionModel, now: Date): number {
   const banked = session.totalForegroundMinutes * 60;
   if (session.pausedAt !== null || isTerminal(session.status)) return banked;
 
@@ -182,7 +179,9 @@ export function isReportingStale(
 export function settleIfEnded(
   response: unknown,
   activeSessionId: string | null,
-): { ended: true; notice: string; session: StudySessionModel } | { ended: false } {
+):
+  | { ended: true; notice: string; session: StudySessionModel }
+  | { ended: false } {
   const session = narrowSession(response);
   if (!session || !isTerminal(session.status)) return { ended: false };
   if (activeSessionId !== null && session.id !== activeSessionId) {
@@ -212,3 +211,45 @@ export function endedNotice(session: StudySessionModel): string {
       return "Session ended.";
   }
 }
+
+/**
+ * What a finished session's row says when it credited nothing, or null.
+ *
+ * A real history holds `EXPIRED` and `LOCATION_INVALID` sessions, which award
+ * **zero** points (`spec/behavior/study-sessions.md` § Points Award). A row
+ * that showed their duration as silently as a clean finish would tell the
+ * member they banked time they did not. `COMPLETED` and `PAUSED_EXPIRED` both
+ * award, so they say nothing. Both phones' rows read it (moved out of today's
+ * `components/study/session-row.tsx` for the new Profile, #7438).
+ */
+export function zeroAwardNote(status: StudySessionStatus): string | null {
+  const award = zeroAward(status);
+  return award ? `${award.word} · no points` : null;
+}
+
+/**
+ * A session that credited nothing, in parts: the word its row's symbol
+ * wears, and why, in `endedNotice`'s terms (an `EXPIRED` session left the
+ * zone OR stopped reporting; it isn't only "you left"). Null for a session
+ * that awards points (`COMPLETED`, `PAUSED_EXPIRED`) or is still running.
+ * The new Frapp's study rows on both apps read it through `studyLine` in
+ * `@repo/hooks/profile-records`.
+ */
+export function zeroAward(
+  status: StudySessionStatus,
+): { word: string; reason: string } | null {
+  return ZERO_AWARD[status] ?? null;
+}
+
+const ZERO_AWARD: Partial<
+  Record<StudySessionStatus, { word: string; reason: string }>
+> = {
+  EXPIRED: {
+    word: "Ended early",
+    reason: "You left the study zone, or the app stopped reporting",
+  },
+  LOCATION_INVALID: {
+    word: "Location unconfirmed",
+    reason: "Your location couldn't be read accurately enough",
+  },
+};

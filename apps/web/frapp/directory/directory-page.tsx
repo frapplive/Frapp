@@ -51,6 +51,7 @@ import {
 } from "./give-role-mode";
 import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
+import { ProfilePane } from "../profile/profile-pane";
 import { MemberPane } from "./member-pane";
 import { OfficeList } from "./office-list";
 
@@ -83,7 +84,7 @@ const OUTCOME_CLASSES = {
  * it draws, is `useDirectory` (`@repo/hooks`), which the phone's Directory
  * reads too.
  */
-export function DirectoryPage() {
+export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const router = useRouter();
   const params = useSearchParams();
   const single = useWindowForm() !== "wide";
@@ -105,15 +106,27 @@ export function DirectoryPage() {
   const [inviting, setInviting] = useState(false);
   const mode = useGiveRoleMode(dir);
 
-  const openId = params.get(P.member);
+  // Your Profile (#7437) is this page at `/profile`, with your own pane
+  // open beside the list (R9bBeside); opening anyone else goes to the
+  // Directory's address for them, and closing yours leaves the list.
+  const openId = own ? dir.viewerId : params.get(P.member);
   const openMember = (userId: string) => {
+    if (own) {
+      if (userId !== dir.viewerId) {
+        router.push(
+          `${PLACE_PATHS.directory}?${P.member}=${encodeURIComponent(userId)}`,
+        );
+      }
+      return;
+    }
     // Opening one over another replaces it, so Back closes the pane rather
     // than walking through every member looked at.
     const changes = { [P.member]: userId };
     if (openId) replaceAddress(changes);
     else pushAddress(changes);
   };
-  const closeMember = () => closeAddress([P.member]);
+  const closeMember = () =>
+    own ? router.push(PLACE_PATHS.directory) : closeAddress([P.member]);
   const setList = (next: DirectoryList) => {
     mode.leave();
     replaceAddress({
@@ -158,15 +171,24 @@ export function DirectoryPage() {
 
   const member =
     openId && dir.status === "ready" ? (
-      <MemberPane
-        key={openId}
-        userId={openId}
-        dir={dir}
-        gone={gone}
-        onOpenMember={openMember}
-        onClose={closeMember}
-        back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
-      />
+      openId === dir.viewerId ? (
+        <ProfilePane
+          key="own"
+          dir={dir}
+          onClose={closeMember}
+          back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
+        />
+      ) : (
+        <MemberPane
+          key={openId}
+          userId={openId}
+          dir={dir}
+          gone={gone}
+          onOpenMember={openMember}
+          onClose={closeMember}
+          back={single ? { to: WORDS.title, onBack: closeMember } : undefined}
+        />
+      )
     ) : null;
 
   const invite = dir.can.invite ? (
