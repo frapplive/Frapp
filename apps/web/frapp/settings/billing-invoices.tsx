@@ -36,7 +36,8 @@ import { RowValue } from "./notifications-page";
  * here to the new list.
  */
 const TODAYS_INVOICES_PAGE = (() => {
-  const [pathname = "/settings", search = ""] = BILLING_INVOICES_PATH.split("?");
+  const [pathname = "/settings", search = ""] =
+    BILLING_INVOICES_PATH.split("?");
   return currentAppAddress(pathname, search);
 })();
 

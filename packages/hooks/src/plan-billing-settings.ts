@@ -11,6 +11,7 @@ import {
   type StatusSymbolName,
   type SubscriptionStatus,
 } from "@repo/validation";
+import { billingReturnUrl } from "./billing-paths";
 import { memberFallbackLabel, memberLabel } from "./display-names";
 import { errorCopy } from "./error-copy";
 import { MODULE_HOMES } from "./settings-search";
@@ -47,23 +48,13 @@ import { useCurrentUser, useMyPermissions } from "./use-user";
 /** Where a chapter writes to change a plan Frapp set, or to close for good. */
 export const FRAPP_TEAM_EMAIL = "team@frapp.live";
 
-/**
- * Today's Plan and billing (#3827). Stripe's returns still land here, so the
- * request each Stripe call sends is the one today's page sends: the page
- * there runs the wait for Stripe's webhook (#860).
- */
-export const BILLING_SETTINGS_PATH = "/settings?tab=billing";
-
-/** Today's member invoices page, for what the new list doesn't do yet. */
-export const BILLING_INVOICES_PATH = `${BILLING_SETTINGS_PATH}&page=invoices`;
-
-/** Stripe's way back: Checkout's success and cancel URLs, the Portal's return. */
-export function billingReturnUrl(
-  origin: string,
-  checkout: "success" | "cancelled" | "returned",
-): string {
-  return `${origin}${BILLING_SETTINGS_PATH}&checkout=${checkout}`;
-}
+// Today's Plan and billing path, its invoices page and Stripe's way back
+// live in `./billing-paths`, with no reads, so today's web shares them.
+export {
+  BILLING_INVOICES_PATH,
+  BILLING_SETTINGS_PATH,
+  billingReturnUrl,
+} from "./billing-paths";
 
 export const PLAN_BILLING_WORDS = {
   title: "Plan and billing",

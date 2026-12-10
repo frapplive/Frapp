@@ -18,8 +18,7 @@ const state = vi.hoisted(() => ({
   chapterError: false,
   billing: {
     data: { stripe_customer_id: "cus_1" } as
-      | { stripe_customer_id?: string | null }
-      | undefined,
+      { stripe_customer_id?: string | null } | undefined,
     isPending: false,
     isSuccess: true,
     isError: false,
@@ -52,25 +51,27 @@ vi.mock("@repo/validation", async (importOriginal) => ({
   isBetaOffModule: (key: string) => state.betaOff.includes(key),
 }));
 vi.mock("@repo/hooks/use-chapters", () => ({
-  useCurrentChapter: () => state.counted({
-    data:
-      state.chapterPending || state.chapterError
-        ? undefined
-        : { subscription_status: state.status, past_due_since: null },
-    isPending: state.chapterPending,
-    isError: state.chapterError,
-    fetchStatus: state.chapterPending ? "fetching" : "idle",
-    isFetching: false,
-    refetch: state.refetch,
-  }),
+  useCurrentChapter: () =>
+    state.counted({
+      data:
+        state.chapterPending || state.chapterError
+          ? undefined
+          : { subscription_status: state.status, past_due_since: null },
+      isPending: state.chapterPending,
+      isError: state.chapterError,
+      fetchStatus: state.chapterPending ? "fetching" : "idle",
+      isFetching: false,
+      refetch: state.refetch,
+    }),
 }));
 vi.mock("@repo/hooks/use-billing", () => ({
-  useBillingStatus: () => state.counted({
-    ...state.billing,
-    fetchStatus: state.billing.isPending ? "fetching" : "idle",
-    isFetching: false,
-    refetch: state.refetch,
-  }),
+  useBillingStatus: () =>
+    state.counted({
+      ...state.billing,
+      fetchStatus: state.billing.isPending ? "fetching" : "idle",
+      isFetching: false,
+      refetch: state.refetch,
+    }),
   useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
   useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
 }));
@@ -82,14 +83,15 @@ vi.mock("@repo/hooks/use-user", () => ({
   useCurrentUser: () => ({ data: { id: "u1", email: "a@example.test" } }),
 }));
 vi.mock("@repo/hooks/use-invoices", () => ({
-  useInvoices: () => state.counted({
-    data: state.invoices,
-    isSuccess: state.invoices !== undefined,
-    isError: state.invoicesError,
-    error: state.invoicesError ? new Error("boom") : null,
-    isFetching: false,
-    refetch: vi.fn(),
-  }),
+  useInvoices: () =>
+    state.counted({
+      data: state.invoices,
+      isSuccess: state.invoices !== undefined,
+      isError: state.invoicesError,
+      error: state.invoicesError ? new Error("boom") : null,
+      isFetching: false,
+      refetch: vi.fn(),
+    }),
   useOverdueInvoices: () => ({
     data: [{ id: "i1" }],
     isSuccess: true,
@@ -129,7 +131,8 @@ const FALL: Invoice = {
 };
 
 /** Words no control on the phone's billing screens may carry. */
-const PURCHASE = /checkout|pay|upgrade|portal|stripe|subscribe|restart|mark paid|void|send/i;
+const PURCHASE =
+  /checkout|pay|upgrade|portal|stripe|subscribe|restart|mark paid|void|send/i;
 
 /** Plan and billing on the phone (3F10, #7452): read-only. */
 describe("the phone's Plan and billing", () => {
@@ -178,12 +181,16 @@ describe("the phone's Plan and billing", () => {
   it("says a viewer without billing:view can't open it, and reads nothing", async () => {
     state.permissions = [];
     await draw();
-    expect(said()).toContain("Your role can't open the chapter's plan and billing.");
+    expect(said()).toContain(
+      "Your role can't open the chapter's plan and billing.",
+    );
     expect(said()).not.toContain("Manage on the web");
     expect(state.reads).toBe(0);
     act(() => tree?.unmount());
     await draw("invoices");
-    expect(said()).toContain("Your role can't open the chapter's plan and billing.");
+    expect(said()).toContain(
+      "Your role can't open the chapter's plan and billing.",
+    );
     expect(state.reads).toBe(0);
   });
 
@@ -203,7 +210,9 @@ describe("the phone's Plan and billing", () => {
       state.invoices = [FALL];
       await draw();
       for (const name of controlNames()) expect(name).not.toMatch(PURCHASE);
-      expect(said()).not.toMatch(/Manage in Stripe|Complete checkout|Update payment method|Restart subscription/);
+      expect(said()).not.toMatch(
+        /Manage in Stripe|Complete checkout|Update payment method|Restart subscription/,
+      );
       act(() => tree?.unmount());
       await draw("invoices");
       for (const name of controlNames()) expect(name).not.toMatch(PURCHASE);

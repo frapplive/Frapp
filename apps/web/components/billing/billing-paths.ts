@@ -2,15 +2,15 @@
  * Where billing lives on web: the Plan and billing row of Chapter settings
  * (#3827). `/billing` is only a redirect now, so Stripe's return URLs point
  * here directly rather than bouncing through it. The path and Stripe's way
- * back are defined once, in `@repo/hooks/plan-billing-settings`, which the
+ * back are defined once, in `@repo/hooks/billing-paths`, which the
  * new Settings (3F10) sends the same requests from.
  */
-import { BILLING_SETTINGS_PATH } from "@repo/hooks/plan-billing-settings";
+import { BILLING_SETTINGS_PATH } from "@repo/hooks/billing-paths";
 
 export {
   BILLING_SETTINGS_PATH,
   billingReturnUrl,
-} from "@repo/hooks/plan-billing-settings";
+} from "@repo/hooks/billing-paths";
 
 /**
  * The pages Plan and billing's rows open (#6031): the plan table, and the
