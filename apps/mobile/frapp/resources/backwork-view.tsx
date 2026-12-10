@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useRef, useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   BACKWORK_SHOWN,
@@ -16,7 +16,6 @@ import {
   type LibraryRow,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { shareDocumentFile } from "@/lib/more/document-file";
 import { color, size, space, text } from "../theme";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
@@ -31,6 +30,7 @@ import { Sheet } from "../ui/sheet";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each menu row's symbol (R4Phones2's, as Documents' are). */
 const SYMBOLS: Partial<Record<BackworkMenuAction, SymbolName>> = {
@@ -167,9 +167,12 @@ function BackworkList({
 }) {
   const menu = useBackworkMenu(viewer, coursesReady, hold);
   const [all, setAll] = useState(false);
-  const [allFor, setAllFor] = useState(search.results);
-  if (allFor !== search.results) {
-    setAllFor(search.results);
+  // A new search or filter starts at the top of its list again; a refetch
+  // (after a delete, a rename, a merge) keeps the list as long as it was.
+  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
+  const [allFor, setAllFor] = useState(searchKey);
+  if (allFor !== searchKey) {
+    setAllFor(searchKey);
     setAll(false);
   }
   const results = search.results;
@@ -241,28 +244,10 @@ function useBackworkMenu(
   const remove = useDeleteBackworkResource();
   const [details, setDetails] = useState<LibraryRow | null>(null);
   const [deleting, setDeleting] = useState<LibraryRow | null>(null);
-  // One share sheet at a time, and the latest tap wins: iOS refuses a
-  // second sheet over the first (lesson 120, as Documents guards it).
-  const sharing = useRef<string | null>(null);
-
-  const share = (row: LibraryRow) => {
-    const id = row.resource.id;
-    sharing.current = id;
-    fetchResource(id)
-      .then((read) => shareDocumentFile(id, read, () => sharing.current === id))
-      .then(
-        (shared) => {
-          if (!shared && sharing.current === id) {
-            toast({ line: BACKWORK_WORDS.cantDownload });
-          }
-        },
-        (error: unknown) =>
-          toast({ line: toastLine(BACKWORK_WORDS.cantDownload, errorCopy(error)) }),
-      )
-      .finally(() => {
-        if (sharing.current === id) sharing.current = null;
-      });
-  };
+  // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
+  const shareOne = useShareOneSheet(BACKWORK_WORDS.cantDownload);
+  const share = (row: LibraryRow) =>
+    shareOne(row.resource.id, () => fetchResource(row.resource.id));
 
   const entries = (row: LibraryRow): MenuEntry[] => {
     const list: MenuEntry[] = [];

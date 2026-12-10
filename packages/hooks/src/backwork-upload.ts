@@ -147,6 +147,11 @@ export const BACKWORK_UPLOAD_WORDS = {
       ? "1 draft was saved without opening it. Check its pages before it's filled in or published."
       : `${count.toLocaleString("en-US")} drafts were saved without opening them. Check their pages before they're filled in or published.`,
   cantLoadDrafts: "Your drafts didn't load",
+  /** Asked before a chapter switch or sign-out drops what isn't uploaded. */
+  dropTitle: "Drop documents that aren't uploaded?",
+  dropSwitch: "Switch chapters",
+  dropSignOut: "Sign out",
+  cantCheckRole: "Couldn't check whether you can upload backwork",
   noChapter: "Pick a chapter to upload backwork to it.",
   noRole: "Your role can't upload backwork. Ask an officer who manages roles.",
 } as const;

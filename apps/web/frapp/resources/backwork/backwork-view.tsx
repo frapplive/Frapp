@@ -217,10 +217,12 @@ function BackworkList({
 }) {
   const menu = useBackworkMenu(library, viewer, hold);
   const [all, setAll] = useState(false);
-  // A new search or filter starts at the top of its list again.
-  const [allFor, setAllFor] = useState(search.results);
-  if (allFor !== search.results) {
-    setAllFor(search.results);
+  // A new search or filter starts at the top of its list again; a refetch
+  // (after a delete, a rename, a merge) keeps the list as long as it was.
+  const searchKey = `${query}\u0000${search.filterRows.map((row) => row.value).join("\u0000")}`;
+  const [allFor, setAllFor] = useState(searchKey);
+  if (allFor !== searchKey) {
+    setAllFor(searchKey);
     setAll(false);
   }
   const zip = useBackworkZip();

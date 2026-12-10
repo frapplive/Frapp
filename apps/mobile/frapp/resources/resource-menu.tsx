@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
@@ -28,7 +28,6 @@ import {
   minutesWebHref,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { shareDocumentFile } from "@/lib/more/document-file";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -53,6 +52,7 @@ import {
   type ResourceTarget,
 } from "./resource-dialogs";
 import { MoveResourceSheet } from "./resource-move";
+import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each row's symbol (R4Phones2). */
 const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
@@ -167,35 +167,10 @@ export function useResourceMenu(
     });
   };
 
-  // One share sheet at a time, and the latest tap wins: iOS refuses a
-  // second sheet over the first, as today's Documents screen guards.
-  const sharing = useRef<string | null>(null);
-
-  // A file is handed to the share sheet, saved or opened in an app the
-  // member picks, never shown as a page (`chapter-docs.md` § Two links,
-  // #4409): the same for a tap and for Save or share.
-  const shareFile = (doc: ResourceDocumentRow) => {
-    sharing.current = doc.id;
-    fetchUrl
-      .mutateAsync(doc.id)
-      .then((read) =>
-        shareDocumentFile(doc.id, read, () => sharing.current === doc.id),
-      )
-      .then(
-        (shared) => {
-          if (!shared && sharing.current === doc.id) {
-            toast({ line: RESOURCES_WORDS.cantDownload });
-          }
-        },
-        (error: unknown) =>
-          toast({
-            line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
-          }),
-      )
-      .finally(() => {
-        if (sharing.current === doc.id) sharing.current = null;
-      });
-  };
+  // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
+  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const shareFile = (doc: ResourceDocumentRow) =>
+    shareOne(doc.id, () => fetchUrl.mutateAsync(doc.id));
 
   const openFile = (doc: ResourceDocumentRow) => {
     if (doc.meeting_id) openMinutes(doc.meeting_id);

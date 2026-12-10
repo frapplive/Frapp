@@ -10,6 +10,7 @@ import {
   draftRowState,
   publishUnmet,
   queueRowState,
+  useMyPermissions,
   type BackworkDraft,
 } from "@repo/hooks";
 import { useAuthUserId } from "@/lib/auth/use-auth-user-id";
@@ -40,13 +41,12 @@ import { Pane, PaneBody } from "../../ui/pane";
 import { Picker } from "../../ui/picker";
 import { Group, Row } from "../../ui/row";
 import { LinkButton, SectionHeader } from "../../ui/section-header";
-import { EmptyLine, Skeleton, SkeletonRow } from "../../ui/states";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
-import { BACKWORK_VIEW_PATH } from "./backwork-paths";
+import { BACKWORK_UPLOAD_PATH, BACKWORK_VIEW_PATH } from "./backwork-paths";
 import { BoxEditor } from "./box-editor";
 import { DocumentFieldsForm, DraftFieldsForm } from "./upload-fields";
 
-const PATH = "/backwork/upload";
 
 type Item = QueueItem<Prepared, Submission>;
 type Workspace = ReturnType<typeof useBulkWorkspace>;
@@ -77,14 +77,25 @@ export function BackworkUploadPage() {
   // in next in this tab (`session.ts`).
   const userId = useAuthUserId();
   const { access } = useShellAccess();
+  const permissionsRead = useMyPermissions();
   const viewer = backworkViewer(access.permissions);
   const router = useRouter();
-  const page = shellPage(PATH);
+  const page = shellPage(BACKWORK_UPLOAD_PATH);
   const back = () => router.push(BACKWORK_VIEW_PATH);
 
   let body: ReactNode = null;
   if (!chapterId) body = <EmptyLine>{W.noChapter}</EmptyLine>;
-  else if (!access.permissions || !userId) {
+  else if (!access.permissions && permissionsRead.isError) {
+    // Offline or refused: say so with Try again, never an endless skeleton.
+    body = (
+      <ErrorCard
+        title={W.cantCheckRole}
+        error={permissionsRead.error}
+        retrying={permissionsRead.isFetching}
+        onRetry={() => void permissionsRead.refetch()}
+      />
+    );
+  } else if (!access.permissions || !userId) {
     body = (
       <Skeleton label={W.title}>
         <SkeletonRow lead="thing" />
@@ -143,9 +154,18 @@ function UploadWorkspace({
     (draft) => draftRowState(draft, review.failures.get(draft.id) ?? null).symbol === "done",
   ).length;
   const selected = selecting ? review.liveSelected : [];
-  // The selection's checked drafts when some are picked, else every
-  // checked draft (`useDraftsReview`).
-  const targets = review.publishTargets;
+  // The selection's checked drafts while Select shows some picked, else
+  // every draft whose pages are checked. A selection left from a refused
+  // publish (`publishIds` keeps the refused ones picked) never narrows
+  // Publish unseen: outside Select it is not shown, so it is not used.
+  const checked = review.drafts
+    .filter((draft) => !draft.draft_fields?.pages_unchecked)
+    .map((draft) => draft.id);
+  const targets = selected.length > 0 ? review.publishTargets : checked;
+  const stopSelecting = () => {
+    setSelecting(false);
+    review.setSelected(new Set());
+  };
 
   const onDrop = (event: DragEvent) => {
     event.preventDefault();
@@ -189,7 +209,7 @@ function UploadWorkspace({
   );
 
   const side = review.checking ? null : selecting && selected.length > 0 ? (
-    <SelectedPane review={review} hold={hold} onDone={() => setSelecting(false)} />
+    <SelectedPane review={review} hold={hold} single={single} onDone={stopSelecting} />
   ) : opened ? (
     <DraftPane
       draft={opened}
@@ -204,8 +224,9 @@ function UploadWorkspace({
 
   const main = (
     <Pane
-      width={side ? "narrow" : "fill"}
-      hidden={single && side !== null}
+      // In a narrow window the side's content joins this pane under the
+      // list, so the list, the pages and Publish never leave the screen.
+      width={side && !single ? "narrow" : "fill"}
       onDragOver={(event) => event.preventDefault()}
       onDrop={onDrop}
     >
@@ -265,8 +286,11 @@ function UploadWorkspace({
                     {review.drafts.length > 0 ? (
                       <LinkButton
                         onClick={() => {
-                          setSelecting(!selecting);
-                          review.setSelected(new Set());
+                          if (selecting) stopSelecting();
+                          else {
+                            review.setSelected(new Set());
+                            setSelecting(true);
+                          }
                         }}
                       >
                         {selecting ? W.doneSelecting : W.select}
@@ -288,6 +312,7 @@ function UploadWorkspace({
                     item={item}
                     current={item.id === ws.snapshot.currentId && !opened}
                     ws={ws}
+                    hold={hold}
                   />
                 ))}
                 {review.drafts.map((draft) => (
@@ -303,7 +328,8 @@ function UploadWorkspace({
                 ))}
               </Group>
             </section>
-            {!opened && !selecting ? <InHand ws={ws} /> : null}
+            {!opened && !selecting ? <InHand ws={ws} hold={hold} /> : null}
+            {single ? side : null}
           </>
         )}
         {pickers}
@@ -314,7 +340,7 @@ function UploadWorkspace({
   return (
     <>
       {main}
-      {side}
+      {single ? null : side}
     </>
   );
 }
@@ -375,13 +401,26 @@ function MenuRow({
 }
 
 /** A file not saved yet: loading, the one in hand, uploading, or failed. */
-function QueueRow({ item, current, ws }: { item: Item; current: boolean; ws: Workspace }) {
+function QueueRow({
+  item,
+  current,
+  ws,
+  hold,
+}: {
+  item: Item;
+  current: boolean;
+  ws: Workspace;
+  hold: string | null;
+}) {
   const state = queueRowState(item.status, item.failedStage);
   const entries: MenuEntry[] = [];
   if (item.status === "failed") {
+    // A retried upload is a paid write, greyed with the rest (`hold`).
     entries.push({
       label: W.tryAgain,
       icon: <RotateCcw />,
+      disabled: Boolean(hold),
+      detail: hold ?? undefined,
       onSelect: () => ws.queue.retry(item.id),
     });
   }
@@ -487,7 +526,7 @@ function DraftRow({
  * pages in the editor, or why it couldn't be opened. While Save all the
  * rest runs, how many are left and Stop.
  */
-function InHand({ ws }: { ws: Workspace }) {
+function InHand({ ws, hold }: { ws: Workspace; hold: string | null }) {
   const { current } = ws;
   if (ws.savingRest && current) {
     const left = ws.snapshot.items.filter((it) =>
@@ -500,7 +539,7 @@ function InHand({ ws }: { ws: Workspace }) {
           <EmptyLine
             action={
               <>
-                <LinkButton onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
+                <LinkButton disabled={Boolean(hold)} onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
                 <LinkButton onClick={() => ws.queue.remove(current.id)}>{W.skipAndGoOn}</LinkButton>
               </>
             }
@@ -536,7 +575,7 @@ function InHand({ ws }: { ws: Workspace }) {
         <EmptyLine
           action={
             <>
-              <LinkButton onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
+              <LinkButton disabled={Boolean(hold)} onClick={() => ws.queue.retry(current.id)}>{W.tryAgain}</LinkButton>
               <LinkButton onClick={() => ws.queue.remove(current.id)}>{W.skip}</LinkButton>
             </>
           }
@@ -577,7 +616,11 @@ function PageWaiting({ label }: { label: string }) {
   );
 }
 
-/** The side pane's frame: beside the list, or the whole window when narrow. */
+/**
+ * The side pane's frame: a pane beside the list, or in a narrow window a
+ * section of the list's own pane, under the pages, with the same menu and
+ * close.
+ */
 function SidePane({
   title,
   single,
@@ -591,15 +634,28 @@ function SidePane({
   more?: readonly MenuEntry[];
   children: ReactNode;
 }) {
+  if (single) {
+    return (
+      <section
+        aria-label={title}
+        className="fr:flex fr:shrink-0 fr:flex-col fr:gap-3 fr:border-t fr:border-line fr:pt-4"
+      >
+        <SectionHeader
+          title={title}
+          action={
+            <div className="fr:flex fr:items-center fr:gap-3">
+              {more ? <MoreMenu size="small" label={`More for ${title}`} entries={more} /> : null}
+              {onClose ? <LinkButton onClick={onClose}>{W.close}</LinkButton> : null}
+            </div>
+          }
+        />
+        {children}
+      </section>
+    );
+  }
   return (
-    <Pane width={single ? "fill" : "side"} aria-label={title}>
-      <PaneHeader
-        compact
-        title={title}
-        more={more}
-        back={single && onClose ? { to: W.title, onBack: onClose } : undefined}
-        onClose={single ? undefined : onClose}
-      />
+    <Pane width="side" aria-label={title}>
+      <PaneHeader compact title={title} more={more} onClose={onClose} />
       <PaneBody>{children}</PaneBody>
     </Pane>
   );
@@ -743,10 +799,12 @@ function DraftPane({
 function SelectedPane({
   review,
   hold,
+  single,
   onDone,
 }: {
   review: Review;
   hold: string | null;
+  single: boolean;
   onDone: () => void;
 }) {
   const [column, setColumn] = useState<DraftColumn>("semester");
@@ -755,9 +813,7 @@ function SelectedPane({
   const patch = cellPatch(column, value);
   const count = review.liveSelected.length;
   return (
-    <Pane width="side" aria-label={W.selected(count)}>
-      <PaneHeader compact title={W.selected(count)} onClose={onDone} />
-      <PaneBody>
+    <SidePane title={W.selected(count)} single={single} onClose={onDone}>
         <form
           className="fr:flex fr:flex-col fr:gap-3"
           onSubmit={(event) => {
@@ -815,8 +871,7 @@ function SelectedPane({
             </Button>
           </div>
         </form>
-      </PaneBody>
-    </Pane>
+    </SidePane>
   );
 }
 

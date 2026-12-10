@@ -29,6 +29,20 @@ const state = vi.hoisted(() => ({
   publish: vi.fn(),
   toggle: vi.fn(),
   setCheckingId: vi.fn(),
+  setSelected: vi.fn(),
+  narrow: false,
+  permissionsFailed: false,
+  refetchPermissions: vi.fn(),
+}));
+
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMyPermissions: () => ({
+    isError: state.permissionsFailed,
+    error: state.permissionsFailed ? new TypeError("Failed to fetch") : null,
+    isFetching: false,
+    refetch: state.refetchPermissions,
+  }),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -45,7 +59,9 @@ vi.mock("../../shell/use-shell-access", () => ({
     places: new Set(),
   }),
 }));
-vi.mock("../../shell/use-window-form", () => ({ useWindowForm: () => "wide" }));
+vi.mock("../../shell/use-window-form", () => ({
+  useWindowForm: () => (state.narrow ? "rail" : "wide"),
+}));
 vi.mock("../../chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
@@ -85,7 +101,7 @@ vi.mock("@/lib/backwork-bulk/use-drafts-review", () => ({
     drafts: state.drafts,
     autofill: { running: new Set(), stopped: null },
     selected: state.selected,
-    setSelected: vi.fn(),
+    setSelected: state.setSelected,
     liveSelected: [...state.selected],
     toggle: state.toggle,
     failures: new Map(),
@@ -124,6 +140,8 @@ beforeEach(() => {
   state.drafts = [];
   state.publishTargets = [];
   state.selected = new Set();
+  state.narrow = false;
+  state.permissionsFailed = false;
   for (const fn of [state.push, state.submit, state.remove, state.save, state.publish, state.toggle]) {
     fn.mockClear();
   }
@@ -199,14 +217,56 @@ describe("the files", () => {
     expect(state.publish).toHaveBeenCalledWith(["d1"]);
   });
 
-  it("greys every paid write on a lapsed chapter, saying why", () => {
-    state.hold = "This chapter's plan has lapsed";
+  it("greys every paid write on a lapsed chapter, saying why", async () => {
+    const held = "This chapter's plan has lapsed";
+    state.hold = held;
+    state.items = [
+      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
+      { id: "q2", file: file("B.pdf"), status: "failed", failedStage: "finish" },
+    ];
+    state.currentId = "q1";
     state.drafts = [draft("d1", { title: "Quiz" })];
     state.publishTargets = ["d1"];
     render(<BackworkUploadPage />);
-    expect(screen.getByRole("button", { name: "Publish 1 document" })).toHaveAccessibleDescription(
-      "This chapter's plan has lapsed",
+    expect(screen.getByRole("button", { name: "Publish 1 document" })).toHaveAccessibleDescription(held);
+    const pane = screen.getByRole("region", { name: "A.pdf" });
+    const save = within(pane).getByRole("button", { name: "Save and next" });
+    expect(save).toHaveAccessibleDescription(held);
+    await userEvent.click(save);
+    expect(state.submit).not.toHaveBeenCalled();
+    expect(within(pane).getByRole("button", { name: "Save all the rest" })).toBeDisabled();
+    // A retried upload is a paid write too.
+    await userEvent.click(screen.getByRole("button", { name: "More for B.pdf" }));
+    expect(screen.getByRole("menuitem", { name: /Try again/ })).toHaveAttribute(
+      "aria-disabled",
+      "true",
     );
+  });
+
+  it("keeps the list and the pages on screen in a narrow window", () => {
+    state.narrow = true;
+    state.items = [
+      { id: "q1", file: file("A.pdf"), status: "ready", prepared: { pageCount: 1 } },
+    ];
+    state.currentId = "q1";
+    render(<BackworkUploadPage />);
+    expect(screen.getByText("Pages editor")).toBeVisible();
+    expect(screen.getByText("Needs its details")).toBeVisible();
+    // The details are a section of the same pane, under the pages.
+    const details = screen.getByRole("region", { name: "A.pdf" });
+    expect(details.tagName).toBe("SECTION");
+    expect(within(details).getByRole("button", { name: "Save and next" })).toBeInTheDocument();
+  });
+
+  it("says when it can't check the role, with Try again", async () => {
+    state.permissions = undefined;
+    state.permissionsFailed = true;
+    render(<BackworkUploadPage />);
+    expect(
+      screen.getByText("Couldn't check whether you can upload backwork"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.refetchPermissions).toHaveBeenCalled();
   });
 });
 
@@ -244,6 +304,16 @@ describe("a saved draft", () => {
 });
 
 describe("Select", () => {
+  it("never lets a selection it doesn't show narrow Publish", async () => {
+    // Left picked by a refused publish, outside Select.
+    state.drafts = [draft("d1", { title: "A" }), draft("d2", { title: "B" })];
+    state.selected = new Set(["d1"]);
+    state.publishTargets = ["d1"];
+    render(<BackworkUploadPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Publish 2 documents" }));
+    expect(state.publish).toHaveBeenCalledWith(["d1", "d2"]);
+  });
+
   it("sets one field across the picked drafts", async () => {
     state.drafts = [draft("d1", { title: "A" }), draft("d2", { title: "B" })];
     state.selected = new Set(["d1", "d2"]);

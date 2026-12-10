@@ -440,6 +440,43 @@ describe("the phone's Resources", () => {
       expect(text).not.toContain("Rename");
     });
 
+    it("presents only the latest tap's share sheet", async () => {
+      state.backwork = [
+        ...state.backwork,
+        { ...(state.backwork[0] as object), id: "bw-2", title: "Final 1", storage_path: "chapters/c/backwork/bw-2/f.pdf" },
+      ];
+      const asked: Array<() => boolean> = [];
+      vi.mocked(shareDocumentFile).mockImplementation(async (_id, _read, shouldPresent) => {
+        asked.push(shouldPresent);
+        return true;
+      });
+      // The first file's link arrives only after the second tap.
+      type Read = { id: string; downloadUrl: string };
+      let release: (value: Read) => void = () => {};
+      state.fetchBackwork.mockImplementationOnce(
+        () => new Promise<Read>((resolve) => (release = resolve)),
+      );
+      await draw();
+      await press("Backwork");
+      await press("Midterm 2");
+      await press("Final 1");
+      await act(async () => release({ id: "bw-1", downloadUrl: "https://files.test/a" }));
+      expect(asked).toHaveLength(2);
+      // The second's sheet was asked for first; the first, once its link
+      // came, is not presented over it.
+      expect(asked[1]!()).toBe(false);
+    });
+
+    it("greys an admin's Delete on a lapsed chapter", async () => {
+      state.permissions = ["backwork:upload", "backwork:admin"];
+      state.hold = "This chapter's plan has lapsed";
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      const del = named("Delete");
+      expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
     it("says drafts wait on the web", async () => {
       state.drafts = [{ id: "d1" }];
       await draw();

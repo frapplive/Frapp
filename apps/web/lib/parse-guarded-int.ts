@@ -24,3 +24,28 @@ export function parseGuardedInt(raw: string, min = 0): number | undefined {
   if (!Number.isSafeInteger(parsed) || parsed < min) return undefined;
   return parsed;
 }
+
+/** A text draft kept while `parse` accepts it: `""` when cleared, else `undefined`. */
+export function guardDraft(
+  raw: string,
+  parse: (text: string) => number | undefined,
+): string | undefined {
+  const trimmed = raw.trim();
+  if (trimmed === "") return "";
+  return parse(trimmed) === undefined ? undefined : trimmed;
+}
+
+/**
+ * The keystroke guard for an integer input whose draft is held as text, so
+ * the field can be cleared and stays cleared: `""` for an empty input, the
+ * trimmed text when {@link parseGuardedInt} accepts it, and `undefined` for
+ * anything else, so the caller keeps the previous draft.
+ *
+ * It has no floor above 0, on purpose. Deleting the 3 of "30" leaves a
+ * transient "0", and a year passes through "2" on the way to "2026", so a
+ * field's own floor is checked at submit, where `parseGuardedInt(draft, min)`
+ * reads the draft.
+ */
+export function guardIntDraft(raw: string): string | undefined {
+  return guardDraft(raw, (text) => parseGuardedInt(text));
+}

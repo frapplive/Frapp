@@ -13,6 +13,7 @@ import {
   isUnredactedStudentCopy,
 } from "@repo/validation";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
+import { guardIntDraft } from "@/lib/parse-guarded-int";
 import { cellPatch, cellText, type DraftColumn } from "@/lib/backwork-bulk/drafts";
 import { Field, TextField } from "../../ui/field";
 import { Picker } from "../../ui/picker";
@@ -145,8 +146,6 @@ function FieldsLayout({
   );
 }
 
-/** Only digits, as today's form takes a number (`guardIntDraft`). */
-const digits = (raw: string) => raw.replace(/\D+/g, "").slice(0, 4);
 
 /** The document in hand: what is typed is kept as it is typed. */
 export function DocumentFieldsForm({
@@ -172,9 +171,14 @@ export function DocumentFieldsForm({
           size="base"
           value={value[key]}
           inputMode={numeric ? "numeric" : undefined}
-          onChange={(event) =>
-            set(key, numeric ? digits(event.target.value) : event.target.value)
-          }
+          onChange={(event) => {
+            // A number takes today's keystroke guard: anything it can't
+            // read keeps the previous text (`guardIntDraft`).
+            const next = numeric
+              ? guardIntDraft(event.target.value)
+              : event.target.value;
+            if (next !== undefined) set(key, next);
+          }}
         />
       )}
       extra={

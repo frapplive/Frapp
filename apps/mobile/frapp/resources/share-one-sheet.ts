@@ -1,0 +1,37 @@
+import { useRef } from "react";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { shareDocumentFile } from "@/lib/more/document-file";
+import { toast, toastLine } from "../ui/toast";
+
+/**
+ * Hands a file to the share sheet, saved or opened in an app the member
+ * picks, never shown as a page (`chapter-docs.md` § Two links, #4409), for
+ * Documents and Backwork alike. One share sheet at a time, and the latest
+ * tap wins: iOS refuses a second sheet over the first (lesson 120), so a
+ * file whose link arrives after a later tap is not presented, and says
+ * nothing.
+ *
+ * `read` fetches the file's signed link (`GET /v1/documents/{id}`, or
+ * `/v1/backwork/{id}`); `cantLine` is the screen's words for a file that
+ * couldn't be had.
+ */
+export function useShareOneSheet(cantLine: string) {
+  const sharing = useRef<string | null>(null);
+  return (id: string, read: () => Promise<unknown>) => {
+    sharing.current = id;
+    read()
+      .then((payload) =>
+        shareDocumentFile(id, payload, () => sharing.current === id),
+      )
+      .then(
+        (shared) => {
+          if (!shared && sharing.current === id) toast({ line: cantLine });
+        },
+        (error: unknown) =>
+          toast({ line: toastLine(cantLine, errorCopy(error)) }),
+      )
+      .finally(() => {
+        if (sharing.current === id) sharing.current = null;
+      });
+  };
+}

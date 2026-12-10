@@ -278,7 +278,7 @@ function movedActivityRedirects() {
 /**
  * Backwork (3C12 and 3C13, #7304 and #7305): with the switch on, today's
  * `/backwork` opens Resources' Backwork view, `/documents?view=backwork`,
- * unless it names a panel only today's page has (`LEGACY_ADDRESS_PARAMS`).
+ * unless it names a panel only today's page has (`BACKWORK_KEPT_PARAMS`).
  * And back: the view's address where today's app answers (another
  * browser, after leaving the preview, or marked for today's app) opens
  * today's `/backwork`, since today's Documents has no Backwork view.

@@ -21,12 +21,13 @@
 //   node scripts/resources-scale.mjs measure-backwork --chapter <id> --token <jwt> [--dump <file>]
 //   node scripts/resources-scale.mjs clean-backwork   --chapter <id>
 //
-// `seed-backwork` writes published `backwork_resources` rows (with the
-// departments, professors and named courses they file under) whose
+// `seed-backwork` writes published `backwork_resources` rows whose
 // `storage_path` sits under `backwork/scale-…/` and names a file that does
-// not exist; it never calls Storage. `clean-backwork` deletes exactly those
-// rows, then the departments, professors and courses the seed named that no
-// file uses any more. `measure-backwork` times the four reads the Backwork
+// not exist (it never calls Storage), filed under departments it makes
+// (named "… (scale seed)", skipping any code the chapter has already) with
+// their named courses, and professors named "Scale Professor …".
+// `clean-backwork` deletes exactly those rows, then the seed's departments
+// (their courses with them) and professors once no file uses them. `measure-backwork` times the four reads the Backwork
 // view makes, and `--dump` saves them for
 // `packages/hooks/src/backwork-scale.spec.ts` (`BACKWORK_SCALE_DUMP=<file>`).
 //
@@ -77,13 +78,23 @@ function args() {
   return { command, options };
 }
 
-/** A local address, or the script stops: it must never reach a hosted project. */
+/**
+ * A local address, or the script stops: it must never reach a hosted
+ * project. The host a client would actually use is checked: `pg` takes a
+ * `?host=` in the URL (or a socket path) over the URL's own, and falls back
+ * to `PGHOST`, so either is refused here unless it is this machine too.
+ */
 function localOnly(url, what) {
-  const host = new URL(url).hostname;
-  if (host !== "127.0.0.1" && host !== "localhost") {
-    fail(
-      `${what} is ${host}, not this machine. This script only runs locally.`,
-    );
+  const parsed = new URL(url);
+  const local = (host) => host === "127.0.0.1" || host === "localhost";
+  const hosts = [parsed.hostname, ...parsed.searchParams.getAll("host")];
+  if (process.env.PGHOST) hosts.push(process.env.PGHOST);
+  for (const host of hosts) {
+    if (!local(host)) {
+      fail(
+        `${what} is ${host || "(none)"}, not this machine. This script only runs locally.`,
+      );
+    }
   }
   return url;
 }
@@ -453,10 +464,17 @@ const BACKWORK_PROFESSORS = Array.from(
   (_, i) => `Scale Professor ${String.fromCharCode(65 + (i % 26))}${i}`,
 );
 const BACKWORK_MARK = "/backwork/scale-";
+/**
+ * A seeded department's name ends with this, so the clean deletes only the
+ * departments the seed made, and their courses with them; a department the
+ * chapter had already is never reused, renamed or given a seeded course.
+ */
+const BACKWORK_DEPARTMENT_MARK = " (scale seed)";
 
 async function seedBackwork({ chapter, user }) {
   if (!chapter || !user) fail("seed-backwork needs --chapter <id> and --user <id>");
   const next = random(7305);
+  let seededDepartments = 0;
   const client = database();
   await client.connect();
   try {
@@ -468,14 +486,25 @@ async function seedBackwork({ chapter, user }) {
       fail("This chapter already holds a scale backwork library. Run clean-backwork first.");
     }
     await client.query("begin");
+    // A code the chapter has already is left alone: the seed files only
+    // under departments it makes, which carry its mark.
+    const taken = await client.query(
+      "select upper(trim(code)) as code from backwork_departments where chapter_id = $1",
+      [chapter],
+    );
+    const used = new Set(taken.rows.map((row) => row.code));
     const departments = [];
     for (const [code, name] of BACKWORK_DEPARTMENTS) {
+      if (used.has(code)) continue;
       const row = await client.query(
-        `insert into backwork_departments (chapter_id, code, name) values ($1, $2, $3)
-         on conflict (chapter_id, code) do update set code = excluded.code returning id`,
-        [chapter, code, name],
+        "insert into backwork_departments (chapter_id, code, name) values ($1, $2, $3) returning id",
+        [chapter, code, `${name ?? code}${BACKWORK_DEPARTMENT_MARK}`],
       );
       departments.push({ id: row.rows[0].id, code });
+    }
+    seededDepartments = departments.length;
+    if (departments.length === 0) {
+      fail("Every department code the seed uses is already this chapter's. Nothing seeded.");
     }
     const professors = [];
     for (const name of BACKWORK_PROFESSORS) {
@@ -552,7 +581,7 @@ async function seedBackwork({ chapter, user }) {
     await client.end();
   }
   console.log(
-    `Seeded ${BACKWORK_FILES} backwork files under ${BACKWORK_DEPARTMENTS.length} departments and ${BACKWORK_PROFESSORS.length} professors.`,
+    `Seeded ${BACKWORK_FILES} backwork files under ${seededDepartments} new departments and ${BACKWORK_PROFESSORS.length} professors.`,
   );
 }
 
@@ -565,17 +594,17 @@ async function cleanBackwork({ chapter }) {
       "delete from backwork_resources where chapter_id = $1 and storage_path like $2",
       [chapter, `%${BACKWORK_MARK}%`],
     );
-    // Only the entries the seed names, and only once no file uses them.
-    const codes = BACKWORK_DEPARTMENTS.map(([code]) => code);
+    // Only the entries the seed made, and only once no file uses them; a
+    // seeded department's courses go with it.
     const professors = await client.query(
       `delete from backwork_professors p where p.chapter_id = $1 and p.name = any($2)
        and not exists (select 1 from backwork_resources r where r.professor_id = p.id)`,
       [chapter, BACKWORK_PROFESSORS],
     );
     const departments = await client.query(
-      `delete from backwork_departments d where d.chapter_id = $1 and d.code = any($2)
+      `delete from backwork_departments d where d.chapter_id = $1 and d.name like $2
        and not exists (select 1 from backwork_resources r where r.department_id = d.id)`,
-      [chapter, codes],
+      [chapter, `%${BACKWORK_DEPARTMENT_MARK}`],
     );
     console.log(
       `Removed ${files.rowCount} backwork files, ${professors.rowCount} professors and ${departments.rowCount} departments (their courses with them).`,
@@ -588,38 +617,15 @@ async function cleanBackwork({ chapter }) {
 async function measureBackwork({ chapter, token, dump, runs = "5" }) {
   if (!chapter || !token)
     fail("measure-backwork needs --chapter <id> and --token <jwt>");
-  const api = localOnly(
-    process.env.RESOURCES_SCALE_API_URL ?? "http://localhost:3001",
-    "The API",
+  await measureReads(
+    { chapter, token, dump, runs },
+    (api) => ({
+      resources: `${api}/v1/backwork`,
+      departments: `${api}/v1/backwork/departments`,
+      professors: `${api}/v1/backwork/professors`,
+      courses: `${api}/v1/backwork/courses`,
+    }),
   );
-  const headers = { authorization: `Bearer ${token}`, "x-chapter-id": chapter };
-  const reads = {
-    resources: `${api}/v1/backwork`,
-    departments: `${api}/v1/backwork/departments`,
-    professors: `${api}/v1/backwork/professors`,
-    courses: `${api}/v1/backwork/courses`,
-  };
-  const count = Number(runs);
-  if (!Number.isInteger(count) || count < 1)
-    fail("--runs must be a whole number, 1 or more");
-  const answers = {};
-  for (const [name, url] of Object.entries(reads)) {
-    const times = [];
-    let last;
-    for (let i = 0; i < count; i += 1) {
-      last = await timed(url, headers);
-      times.push(last.ms);
-    }
-    answers[name] = last.body;
-    const sorted = [...times].sort((a, b) => a - b);
-    console.log(
-      `${name}: ${last.body.length} rows, ${(last.bytes / 1024).toFixed(0)} KB; first ${times[0].toFixed(0)} ms, median ${sorted[Math.floor(sorted.length / 2)].toFixed(0)} ms over ${times.length} reads`,
-    );
-  }
-  if (dump) {
-    writeFileSync(dump, JSON.stringify(answers));
-    console.log(`Saved the four answers to ${dump}`);
-  }
 }
 
 async function timed(url, headers) {
@@ -635,15 +641,24 @@ async function timed(url, headers) {
 async function measure({ chapter, token, dump, runs = "5" }) {
   if (!chapter || !token)
     fail("measure needs --chapter <id> and --token <jwt>");
+  await measureReads({ chapter, token, dump, runs }, (api) => ({
+    documents: `${api}/v1/documents?minutes=true`,
+    folders: `${api}/v1/documents/folders`,
+  }));
+}
+
+/**
+ * Times each read the screens make, `runs` times, from the local API, and
+ * with `dump` saves the last answers as one JSON object by name: `measure`
+ * and `measure-backwork` read through here, so their numbers compare.
+ */
+async function measureReads({ chapter, token, dump, runs }, readsFor) {
   const api = localOnly(
     process.env.RESOURCES_SCALE_API_URL ?? "http://localhost:3001",
     "The API",
   );
   const headers = { authorization: `Bearer ${token}`, "x-chapter-id": chapter };
-  const reads = {
-    documents: `${api}/v1/documents?minutes=true`,
-    folders: `${api}/v1/documents/folders`,
-  };
+  const reads = readsFor(api);
   const count = Number(runs);
   if (!Number.isInteger(count) || count < 1)
     fail("--runs must be a whole number, 1 or more");
@@ -663,7 +678,7 @@ async function measure({ chapter, token, dump, runs = "5" }) {
   }
   if (dump) {
     writeFileSync(dump, JSON.stringify(answers));
-    console.log(`Saved both answers to ${dump}`);
+    console.log(`Saved the answers to ${dump}`);
   }
 }
 
