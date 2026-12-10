@@ -1,5 +1,5 @@
 import { isViewableImage } from "@repo/chat-core/attachments";
-import { classifyFile } from "@repo/hooks/document-library";
+import { classifyFile } from "./document-library";
 
 /** How a file is shown: drawn in place, or a notice that offers the file. */
 export type PreviewKind = "pdf" | "image" | "none";
@@ -13,8 +13,9 @@ export type PreviewKind = "pdf" | "image" | "none";
  * recorded. Guessing from a name is safe here because neither path loads the
  * file as a page: pdf.js parses bytes, and an `<img>` decodes or fails.
  *
- * The one rule for both viewers on web: the new look's (3C7, #7299) and
- * today's (`components/documents/document-viewer.tsx`), which reads it here.
+ * The one rule for every viewer: the new look's on web (3C7, #7299) and on
+ * the phone (3C8, #7300), and today's on web
+ * (`components/documents/document-viewer.tsx`).
  */
 export function previewKind(doc: {
   content_type?: string | null;
@@ -27,4 +28,18 @@ export function previewKind(doc: {
   if (file.type === "application/pdf") return "pdf";
   if (isViewableImage(file.type)) return "image";
   return "none";
+}
+
+/**
+ * The word a viewer's "can't be previewed" card names a kind by. An image
+ * type the viewer doesn't draw (one outside chat's raster list) is still a
+ * "Photo" to the library, and "Photos can't be previewed" would be untrue
+ * beside the photos that do: it is a file, said plainly.
+ */
+export function previewLabel(doc: {
+  content_type?: string | null;
+  storage_path?: string | null;
+}): string {
+  const { label, kind } = classifyFile(doc);
+  return kind === "image" ? "File" : label;
 }

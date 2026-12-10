@@ -1,5 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
-import * as Clipboard from "expo-clipboard";
+import { useState, type ReactNode } from "react";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -28,7 +27,6 @@ import {
   minutesWebHref,
 } from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { shareDocumentFile } from "@/lib/more/document-file";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -36,14 +34,18 @@ import {
   uploadDocumentVersion,
 } from "@/lib/more/document-upload";
 import { asRoute } from "@/lib/href";
+import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import {
   resourceAccessPath,
+  resourceFilePath,
   resourceUploadPath,
   resourcesPath,
 } from "../shell/places";
+import { fileOpening } from "./open-file";
+import { canDrawPdf } from "./pdf-file";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
@@ -53,6 +55,7 @@ import {
   type ResourceTarget,
 } from "./resource-dialogs";
 import { MoveResourceSheet } from "./resource-move";
+import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each row's symbol (R4Phones2). */
 const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
@@ -100,9 +103,10 @@ function openMinutes(meetingId: string) {
 }
 
 function copyLink(path: string) {
-  void Clipboard.setStringAsync(`${webAppOrigin()}${path}`).then(
-    () => toast({ line: RESOURCES_WORDS.linkCopied }),
-    () => toast({ line: RESOURCES_WORDS.copyFailed }),
+  copyText(
+    `${webAppOrigin()}${path}`,
+    RESOURCES_WORDS.linkCopied,
+    RESOURCES_WORDS.copyFailed,
   );
 }
 
@@ -126,10 +130,10 @@ type Dialog =
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *
- * A tap hands a file to the share sheet until the phone's viewer (3C8,
- * #7300; web's is 3C7), as today's
- * Documents screen does, and opens minutes on their meeting's screen until
- * 3B builds its own. Upload
+ * A tap opens a PDF or a photo in the phone's viewer (3C8, #7300; web's is
+ * 3C7), hands any other file to the share sheet, as today's Documents
+ * screen does, and opens minutes on their meeting's screen until 3B builds
+ * its own (`open-file.ts`). Upload
  * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
  * New folder and Move open a dialog and a sheet, and Upload a new version
  * picks the file and sends it.
@@ -167,39 +171,26 @@ export function useResourceMenu(
     });
   };
 
-  // One share sheet at a time, and the latest tap wins: iOS refuses a
-  // second sheet over the first, as today's Documents screen guards.
-  const sharing = useRef<string | null>(null);
-
-  // A file is handed to the share sheet, saved or opened in an app the
-  // member picks, never shown as a page (`chapter-docs.md` § Two links,
-  // #4409): the same for a tap and for Save or share.
-  const shareFile = (doc: ResourceDocumentRow) => {
-    sharing.current = doc.id;
-    fetchUrl
-      .mutateAsync(doc.id)
-      .then((read) =>
-        shareDocumentFile(doc.id, read, () => sharing.current === doc.id),
-      )
-      .then(
-        (shared) => {
-          if (!shared && sharing.current === doc.id) {
-            toast({ line: RESOURCES_WORDS.cantDownload });
-          }
-        },
-        (error: unknown) =>
-          toast({
-            line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
-          }),
-      )
-      .finally(() => {
-        if (sharing.current === doc.id) sharing.current = null;
-      });
-  };
+  // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
+  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const shareFile = (doc: ResourceDocumentRow) =>
+    shareOne(doc.id, () => fetchUrl.mutateAsync(doc.id));
 
   const openFile = (doc: ResourceDocumentRow) => {
-    if (doc.meeting_id) openMinutes(doc.meeting_id);
-    else shareFile(doc);
+    switch (fileOpening(doc, { drawsPdf: canDrawPdf() })) {
+      case "minutes":
+        if (doc.meeting_id) openMinutes(doc.meeting_id);
+        return;
+      case "viewer":
+        // Opening a file drops a sheet still on its way from an earlier
+        // tap, so it never lands over the file now open.
+        shareOne.drop();
+        router.push(asRoute(resourceFilePath(doc.id)));
+        return;
+      case "share":
+        shareFile(doc);
+        return;
+    }
   };
 
   const pin = (
@@ -360,5 +351,13 @@ export function useResourceMenu(
     </>
   );
 
-  return { fileEntries, folderEntries, openFile, moveFiles, newFolder, dialogs };
+  return {
+    fileEntries,
+    folderEntries,
+    openFile,
+    shareFile,
+    moveFiles,
+    newFolder,
+    dialogs,
+  };
 }

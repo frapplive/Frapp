@@ -22,7 +22,7 @@ import { Pane } from "../ui/pane";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
-import { previewKind } from "./preview-kind";
+import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import type { useResourceMenu } from "./resource-menu";
 import { folderPath, minutesPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";
@@ -149,17 +149,6 @@ export function ResourceFile({
       {menu.dialogs}
     </Pane>
   );
-}
-
-/**
- * The word the notice names a kind by. An image type the viewer doesn't draw
- * (one outside chat's raster list) is still a "Photo" to the library, and
- * "Photos can't be previewed" would be untrue beside the photos that do: it
- * is a file, said plainly.
- */
-function previewLabel(doc: ResourceDocumentRow): string {
-  const { label, kind } = classifyFile(doc);
-  return kind === "image" ? "File" : label;
 }
 
 /**

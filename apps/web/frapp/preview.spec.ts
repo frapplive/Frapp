@@ -14,6 +14,8 @@ import {
 } from "@repo/validation/web-addresses";
 import {
   ACTIVITY_KEPT_PARAMS,
+  BACKWORK_KEPT_PARAMS,
+  BACKWORK_VIEW_ADDRESS,
   CHAPTER_TASK_PARAMS,
   CURRENT_APP_PARAM,
   LEARNED_ADDRESS_PARAMS,
@@ -144,6 +146,10 @@ describe("new Frapp preview routing", () => {
       // Upload and Who can see are the new page's (3C6 #7298, 3C9 #7301).
       ["/documents?folder=f1&panel=upload", "/x/documents"],
       ["/documents?access=x", "/x/documents"],
+      // Backwork is Resources' second view, and its bulk upload a page of
+      // the new tree (3C12 and 3C13, #7304 and #7305).
+      ["/documents?view=backwork", "/x/documents"],
+      ["/backwork/upload", "/x/backwork/upload"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -154,12 +160,14 @@ describe("new Frapp preview routing", () => {
       // A link or a notification that names a thing opens today's page.
       "/events?hours=1",
       "/documents?type=x",
-      "/members?member=x",
+      "/members?new=1",
       "/rush?view=follow-up",
       "/settings?page=roles",
+      // Today's single-file Upload and clean-up list (3C13, #7305).
+      "/backwork?panel=upload",
+      "/backwork?panel=cleanup",
       // Pages the new tree doesn't serve.
       "/activity",
-      "/backwork",
       "/eventsx",
     ])("with the cookie on, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
@@ -277,10 +285,16 @@ describe("new Frapp preview routing", () => {
         "new",
         "edit",
       ],
-      "/documents": ["folder", "document", "panel", "access"],
+      "/documents": ["folder", "document", "panel", "access", "view"],
       "/rush": ["prospect"],
+      "/members": ["tab", "member", "sort"],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
+    expect(Object.values(WEB_ADDRESS_PARAMS.members)).toEqual([
+      "tab",
+      "member",
+      "sort",
+    ]);
     expect(WEB_ADDRESS_PARAMS.chat.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.messages.message).toBe("message");
     expect(WEB_ADDRESS_PARAMS.chat.thread).toBe("thread");
@@ -353,6 +367,7 @@ describe("new Frapp preview routing", () => {
       MOVED_TASK_PARAMS.length +
       CHAPTER_TASK_PARAMS.length +
       8 +
+      3 +
       Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
       expect.objectContaining({
@@ -564,6 +579,40 @@ describe("Activity's addresses in the new Calendar", () => {
       expect(new URL(view!, "http://frapp.test").pathname).toBe("/activity");
     }
     expect(redirectedTo("/events?view=tasks", ON)).toBeNull();
+  });
+});
+
+describe("Backwork's old links (3C13, #7305)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+  it("sends today's /backwork to Resources' Backwork view with the switch on", () => {
+    const sent = redirectedTo("/backwork", ON);
+    expect(sent).toBe(BACKWORK_VIEW_ADDRESS);
+    expect(servedFrom(newFrappRewrites(), sent!, ON)).toBe("/x/documents");
+  });
+
+  it.each<[string, string]>([
+    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [`/backwork?${key}=x`, ON]),
+    ["/backwork?panel=cleanup", ON],
+    [`/backwork?${CURRENT_APP_PARAM}=0`, ON],
+    ["/backwork", ""],
+    ["/backwork/upload", ON],
+  ])("leaves %s where it is (cookie %j)", (address, cookie) => {
+    expect(redirectedTo(address, cookie)).toBeNull();
+  });
+
+  it("sends the view's address to today's /backwork where today's app answers", () => {
+    for (const address of [
+      "/documents?view=backwork",
+      `/documents?view=backwork&${CURRENT_APP_PARAM}=0`,
+    ]) {
+      const cookie = address.includes(CURRENT_APP_PARAM) ? ON : "";
+      const sent = new URL(redirectedTo(address, cookie)!, "http://frapp.test");
+      expect(sent.pathname).toBe("/backwork");
+      // And today's /backwork, so reached, stays there.
+      expect(redirectedTo(`${sent.pathname}${sent.search}`, cookie)).toBeNull();
+    }
+    expect(redirectedTo("/documents?view=backwork", ON)).toBeNull();
+    expect(redirectedTo("/documents?view=other", "")).toBeNull();
   });
 });
 

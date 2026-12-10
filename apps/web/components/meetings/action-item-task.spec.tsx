@@ -34,6 +34,12 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: vi.fn() }),
 }));
 vi.mock("@repo/hooks", async () => ({
+  // Which listed suggestions are tasks waiting, as the hooks say it (#7289).
+  isWaitingTask: (
+    await vi.importActual<typeof import("@repo/hooks/use-ai-suggestions")>(
+      "@repo/hooks/use-ai-suggestions",
+    )
+  ).isWaitingTask,
   actionItemTaskIsFor: (
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks")
   ).actionItemTaskIsFor,

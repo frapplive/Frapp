@@ -4,7 +4,6 @@ import { useCurrentUser } from "@repo/hooks";
 import {
   NEW_ACTION_LABELS,
   PLUS_SHEET_WORDS,
-  availableNewActions,
   can,
   type NewActionKey,
 } from "@repo/validation";
@@ -16,7 +15,8 @@ import {
 import { color, opacity, radius, size, space, text } from "../theme";
 import { QuickActions, Sheet } from "../ui/sheet";
 import { Symbol } from "../ui/symbol";
-import { NEW_ACTION_SYMBOLS, SHELL_PATHS, plusSheetActions } from "./places";
+import { newActionPath, useNewActionKeys } from "./new-actions";
+import { NEW_ACTION_SYMBOLS, SHELL_PATHS } from "./places";
 import { useShellAccess } from "./use-shell-access";
 
 /**
@@ -24,19 +24,17 @@ import { useShellAccess } from "./use-shell-access";
  * line that opens Frapp Intelligence and the things this member starts
  * most. "What it holds is unchanged; it is redrawn as a sheet": the actions,
  * their order, their words and who may use each are the app's one New list
- * (`availableNewActions`) less Host check-in ({@link plusSheetActions}),
- * and the set shown is the one the member arranged
- * in the current app (`lib/quick-actions`), or its first six.
+ * (`availableNewActions`) less Host check-in (`useNewActionKeys`, which
+ * the Ask page's buttons read too), and the set shown is the one the member
+ * arranged in the current app (`lib/quick-actions`), or its first six.
  *
- * The ask line is a door, not a field: it opens Frapp Intelligence, whose
- * own stage builds the page that takes the words. Until then typing
- * here would lose them, so nothing is typed here (principle 21). It is
- * drawn only for someone who may ask.
+ * The ask line is a door, not a field: it opens Frapp Intelligence's page
+ * (`/x/ask`, 3E5), which takes the words, so nothing is typed here
+ * (principle 21). It is drawn only for someone who may ask.
  *
- * Every tile but Search and Message (which opens New message, #6989)
- * opens the placeholder its family replaces. Not
- * built, and named in the PR: arranging the set (press and hold in the
- * current app), which is the plus's own piece of a later stage.
+ * Where each tile opens is `newActionPath`. Not built: arranging the set
+ * (press and hold in the current app), which is the plus's own piece of a
+ * later stage.
  */
 export function PlusSheet({
   open,
@@ -48,7 +46,7 @@ export function PlusSheet({
   /** Opens a path, by the shell's rule (`useShellNav`). */
   onOpen: (path: string) => void;
 }) {
-  const { chapter, permissions, council } = useShellAccess();
+  const { permissions, council } = useShellAccess();
   const { chapterId } = useAuthSession();
   const userId = (useCurrentUser().data as { id?: string } | undefined)?.id;
 
@@ -64,13 +62,7 @@ export function PlusSheet({
     };
   }, [open, userId, chapterId]);
 
-  const available = plusSheetActions(
-    availableNewActions({
-      permissions,
-      enabledModules: chapter?.enabled_modules,
-      council,
-    }),
-  );
+  const available = useNewActionKeys();
   const shown = resolveQuickActions(saved, available);
   const mayAsk = !council && can("ai:use", permissions);
 
@@ -78,19 +70,7 @@ export function PlusSheet({
     onClose();
     onOpen(path);
   };
-  const openAction = (key: NewActionKey) =>
-    go(
-      key === "search"
-        ? SHELL_PATHS.search
-        : key === "message"
-          ? SHELL_PATHS.newMessage
-          : // Calendar's own forms (3A9, #7008), as web's New opens them.
-            key === "newEvent"
-            ? SHELL_PATHS.eventNew
-            : key === "newTask"
-              ? SHELL_PATHS.taskNew
-              : `${SHELL_PATHS.newThing}?action=${key}`,
-    );
+  const openAction = (key: NewActionKey) => go(newActionPath(key));
 
   return (
     <Sheet open={open} onClose={onClose} label={PLUS_SHEET_WORDS.title}>

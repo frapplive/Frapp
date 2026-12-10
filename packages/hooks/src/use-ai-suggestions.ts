@@ -47,6 +47,18 @@ export type AiSuggestionDecideItem =
 export type AiSuggestionDecideOutcome =
   components["schemas"]["AiSuggestionDecideOutcomeDto"];
 
+/** A suggested task still waiting, with its task to show. */
+export type WaitingTaskSuggestion = AiSuggestion & {
+  task: NonNullable<AiSuggestion["task"]>;
+};
+
+/** Whether a listed suggestion is a task still waiting to be decided. */
+export function isWaitingTask(
+  item: AiSuggestion,
+): item is WaitingTaskSuggestion {
+  return item.kind === "task" && item.task !== null;
+}
+
 export interface AiSuggestionSourceRef {
   type: AiSuggestionSourceType;
   id: string;

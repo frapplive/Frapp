@@ -17,9 +17,9 @@ import {
 } from "@/frapp/preview.js";
 
 /**
- * "New Frapp", in your menu, for an account on the preview allowlist only
- * (cutover Stage 0, #6443; `spec/ui/cutover.md`). Everyone else gets nothing:
- * the API answers `allowed: false` and this draws no row.
+ * "New Frapp", in your menu (cutover Stage 0, #6443; `spec/ui/cutover.md`).
+ * Every account sees it since 2026-12-10; if the API ever answers
+ * `allowed: false`, this draws no row.
  *
  * Turning it on sets the `frapp_new` cookie and opens Messages, which the new
  * app now serves. Deleted at the cutover sweep (#6440).

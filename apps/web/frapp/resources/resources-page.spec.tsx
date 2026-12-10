@@ -46,6 +46,29 @@ const state = vi.hoisted(() => ({
   connect: vi.fn(),
   reread: vi.fn(),
   replaceFile: vi.fn(),
+  permissions: [] as string[],
+  enabledModules: {} as Record<string, boolean>,
+  hold: null as string | null,
+}));
+
+// Who has which view, and whether a paid write can be made: the shell's
+// read and the chapter's plan, held here so each case says what it needs.
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: {
+      permissions: state.permissions,
+      enabledModules: state.enabledModules,
+    },
+    places: new Set(),
+  }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("./backwork/backwork-view", () => ({
+  BackworkView: ({ hold }: { hold: string | null }) => (
+    <p>{`Backwork's list${hold ? `, held: ${hold}` : ""}`}</p>
+  ),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -254,6 +277,9 @@ beforeEach(() => {
   state.rename.mockReset();
   state.deleteFolder.mockReset();
   state.data = resources(officerLibrary());
+  state.permissions = [];
+  state.enabledModules = {};
+  state.hold = null;
 });
 
 afterEach(cleanup);
@@ -350,6 +376,63 @@ describe("a member's view", () => {
       within(section("Folders")).getByRole("button", { name: "Minutes" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Minutes")).toBeInTheDocument();
+  });
+});
+
+describe("Documents and Backwork (3C12)", () => {
+  it("offers Backwork only to a member who may browse it", () => {
+    render(<ResourcesPage />);
+    expect(screen.queryByRole("tab", { name: "Backwork" })).toBeNull();
+    cleanup();
+    state.permissions = ["backwork:upload"];
+    render(<ResourcesPage />);
+    expect(screen.getByRole("tab", { name: "Backwork" })).toBeInTheDocument();
+  });
+
+  it("puts the view in the address, so Back and a link land on it", async () => {
+    state.permissions = ["backwork:upload"];
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("tab", { name: "Backwork" }));
+    expect(state.push).toHaveBeenCalledWith("/documents?view=backwork");
+  });
+
+  it("opens Backwork from its address, with bulk upload as its Upload", async () => {
+    state.permissions = ["backwork:upload"];
+    state.params = new URLSearchParams("view=backwork");
+    render(<ResourcesPage />);
+    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Upload" }));
+    expect(state.push).toHaveBeenCalledWith("/backwork/upload");
+  });
+
+  it("keeps Documents for a member the address names Backwork to who can't browse it", () => {
+    state.params = new URLSearchParams("view=backwork");
+    render(<ResourcesPage />);
+    expect(screen.queryByText("Backwork's list")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Pinned" })).toBeInTheDocument();
+  });
+
+  it("opens on Backwork alone when documents and minutes are off", () => {
+    state.permissions = ["backwork:admin"];
+    state.enabledModules = { documents: false, meetings: false };
+    render(<ResourcesPage />);
+    expect(screen.getByText("Backwork's list")).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Documents" })).toBeNull();
+    // An admin without upload has no Upload here.
+    expect(screen.queryByRole("button", { name: "Upload" })).toBeNull();
+  });
+
+  it("hands an admin's clean-up list to today's page", async () => {
+    state.permissions = ["backwork:admin"];
+    state.params = new URLSearchParams("view=backwork");
+    render(<ResourcesPage />);
+    await userEvent.click(screen.getByRole("button", { name: /More/ }));
+    await userEvent.click(
+      screen.getByRole("menuitem", { name: /Clean up professors and departments/ }),
+    );
+    expect(state.push).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/backwork\?panel=cleanup&frapp_new=/),
+    );
   });
 });
 

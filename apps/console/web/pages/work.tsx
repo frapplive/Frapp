@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Fragment, useEffect, useState, type DragEvent, type KeyboardEvent } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import { postForm } from "../api.js";
 import { Button } from "../kit/button.js";
@@ -8,13 +8,13 @@ import { CardView, useCardAnswer } from "../kit/card.js";
 import { Failed } from "../kit/failed.js";
 import { Icon } from "../kit/icon.js";
 import { Menu, type MenuItem } from "../kit/menu.js";
+import { resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { PressChip } from "../kit/press-chip.js";
 import { Track, WorkIcon } from "../kit/track.js";
-import { WorkGraphView } from "../kit/work-graph.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { SHELL_READ, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkSectionData } from "../routes.js";
+import { SHELL_READ, WORK_PATH, WORK_READ, type FixAnswer, type WorkData, type WorkRow, type WorkRun, type WorkSectionData } from "../routes.js";
 
 /** Where a row is moved to, as `POST /queue/:id/move` reads it. */
 type Place = { to: "top" } | { to: "end" } | { to: "before"; before: number };
@@ -92,8 +92,95 @@ interface RowProps {
   menu: readonly MenuItem[];
 }
 
+/** "step 3 of 6 · Write the tests". */
+/** Past this many steps a plan's bar is one filled line: a segment each would be too thin to see. */
+const STEP_SEGMENTS_MOST = 12;
+
+const stepWords = (step: NonNullable<WorkRun["step"]>) => `step ${step.at} of ${step.of}${step.name ? ` · ${step.name}` : ""}`;
+
+/**
+ * A running row (#7467; the top bar and running rows page, picked as drawn 2026-12-10): the mark on its left moves while
+ * its agent works, its state is one word over a bar of its plan's steps, and on its right its pull request, the checks
+ * done of all, and where it runs, or when a start its account's limit paused carries on.
+ */
+function RunRow({ row, run, tied, marked, open, busy, said, onReview, onBuild, onFix, menu }: Omit<RowProps, "drag"> & { run: WorkRun }) {
+  const now = useMinute();
+  const checks = run.checks;
+  const done = checks ? checks.passed + checks.failed : 0;
+  return (
+    <div className={`r wr wrun${tied ? " tied" : ""}${marked ? " hit" : ""}`} id={row.key} data-row={row.row ?? undefined} title={row.detail}>
+      <span className={`rmk ${run.mark}`} role="img" aria-label={run.word} />
+      <span className="wm">
+        <span className="tt el">
+          {row.number !== null ? <span className="mono mu">#{row.number} </span> : null}
+          {row.href ? <Link to={row.href}>{row.title}</Link> : row.title}
+        </span>
+        <span className="wst">
+          <b>{run.word}</b>
+          {run.step ? (
+            <>
+              {run.step.of <= STEP_SEGMENTS_MOST ? (
+                <span className="wsb" role="img" aria-label={stepWords(run.step)}>
+                  {Array.from({ length: run.step.of }, (_, index) => (
+                    <i key={index} className={index + 1 < (run.step?.at ?? 0) ? "d" : index + 1 === run.step?.at ? (run.mark === "paused" ? "d" : "n") : ""} />
+                  ))}
+                </span>
+              ) : (
+                <svg className="wsb wsl" viewBox="0 0 100 5" preserveAspectRatio="none" role="img" aria-label={stepWords(run.step)}>
+                  <rect className="wsl0" x="0" y="0" width="100" height="5" rx="2.5" />
+                  <rect className="wsl1" x="0" y="0" width={Math.round((run.step.at / run.step.of) * 100)} height="5" rx="2.5" />
+                </svg>
+              )}
+              <span className="mt el">{stepWords(run.step)}</span>
+            </>
+          ) : null}
+        </span>
+      </span>
+      {row.chips.length ? (
+        <span className="wc">
+          {row.chips.map((chip) => (
+            <Link key={chip.number} to={chip.href} className="chip tie" title={`Waits on #${chip.number} ${chip.title}`} aria-label={`Waits on #${chip.number} ${chip.title}`}>
+              <Icon name="tie" />#{chip.number}
+            </Link>
+          ))}
+        </span>
+      ) : null}
+      <span className="we wre">
+        <span className="wrt">
+          {row.pull ? (
+            <a className="wpr" href={row.pull.githubHref} target="_blank" rel="noopener noreferrer" aria-label={`Pull request #${row.pull.number} on GitHub (new tab)`}>
+              PR {row.pull.number}
+              <Icon name="out" className="mno" />
+            </a>
+          ) : null}
+          {checks ? (
+            <span className={`wck${checks.failed ? " bad" : ""}`} title={`${checks.passed} passed, ${checks.failed} failed, ${checks.running} running`}>
+              <svg className="ckr" viewBox="0 0 16 16" aria-hidden="true">
+                <circle className="ck0" cx="8" cy="8" r="6" />
+                {done ? <circle className="ck1" cx="8" cy="8" r="6" pathLength={100} strokeDasharray={`${Math.round((done / checks.total) * 100)} 100`} transform="rotate(-90 8 8)" /> : null}
+              </svg>
+              {done}/{checks.total} checks
+            </span>
+          ) : null}
+          {row.chip ? <PressChip chip={row.chip} /> : null}
+          <RowButton row={row} open={open} busy={busy} onReview={onReview} onBuild={onBuild} onFix={onFix} />
+        </span>
+        {run.continuesAt ? <span className="wco">Continues at {resetWords(run.continuesAt, now)}</span> : null}
+        {run.where ? <span className="mt">{run.where}</span> : null}
+      </span>
+      <Menu label={`More for ${subject(row)}`} items={menu} />
+      {said?.key === row.key ? (
+        <p className={`wsd note${said.bad ? " bad" : ""}`} role={said.bad ? "alert" : "status"}>
+          {said.words}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
 /** One piece of work: its symbol, title, track, what else it waits on, its one button, and its ⋮ menu. */
 function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onFix, menu }: RowProps) {
+  if (row.run) return <RunRow row={row} run={row.run} tied={tied} marked={marked} open={open} busy={busy} said={said} onReview={onReview} onBuild={onBuild} onFix={onFix} menu={menu} />;
   return (
     <div
       className={`r wr${tied ? " tied" : ""}${marked ? " hit" : ""}${drag?.className ?? ""}`}
@@ -156,15 +243,13 @@ function Row({ row, tied, marked, open, busy, said, drag, onReview, onBuild, onF
  * Review opens the plan's card inside the row, Build gives a yes again, Fix starts a fix at once, and Merge opens the
  * pull request on GitHub in a new tab. Sections: Needs you, Running, Up next (numbered, and the owner reorders it by
  * dragging a row or with the arrow keys on its grip), and Done today, folded. A row that waits on another hangs under
- * it; what else it waits on is a small chip. The graph shows the open work and its waits left to right. No press moves
+ * it; what else it waits on is a small chip. A running row shows its agent at work (`RunRow`). No press moves
  * the reader to another page: each one says what came of it on its row. Every word comes from the server.
  */
 export function WorkPage() {
   const client = useQueryClient();
-  const [search] = useSearchParams();
   const navigate = useNavigate();
   const { hash } = useLocation();
-  const graph = search.get("view") === "graph";
   const { data, isError } = useQuery(queryOf<WorkData>(WORK_READ));
   const [said, setSaid] = useState<Said>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -194,8 +279,8 @@ export function WorkPage() {
   const target = hash.slice(1);
 
   useEffect(() => {
-    document.title = `${graph ? "Graph · " : ""}Work · Frapp Console`;
-  }, [graph]);
+    document.title = "Work · Frapp Console";
+  }, []);
   // A link to one row (`/work#row-12` where a start landed, `/work#issue-7420` where a plan is reviewed) or a section lands on it.
   useEffect(() => {
     if (!ready || !target) return;
@@ -406,14 +491,6 @@ export function WorkPage() {
             ))}
           </span>
         ) : null}
-        <span className="seg" role="group" aria-label="View">
-          <Link to={WORK_PATH} current={!graph}>
-            List
-          </Link>
-          <Link to={`${WORK_PATH}?view=graph`} current={graph}>
-            Graph
-          </Link>
-        </span>
       </PageHeader>
       <div className="col">
         <Failed failed={isError} />
@@ -422,12 +499,7 @@ export function WorkPage() {
             {problem ?? card.problem}
           </p>
         ) : null}
-        {data && graph ? (
-          <section className="st" aria-label="Graph">
-            {data.graph.nodes.length ? <WorkGraphView graph={data.graph} hrefOf={(key) => `${WORK_PATH}#${key}`} /> : <p className="note">Nothing open waits on anything.</p>}
-          </section>
-        ) : null}
-        {data && !graph
+        {data
           ? data.sections.map((section) =>
               section.folded ? (
                 <details key={section.key} className="st wfold" id={section.key} open={section.rows.some(isMarked) || target === section.key}>

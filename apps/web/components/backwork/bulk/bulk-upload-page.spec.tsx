@@ -60,7 +60,7 @@ vi.mock("@/lib/backwork-bulk/session", () => ({
     ended: () => false,
   }),
 }));
-vi.mock("./use-suggested-boxes", () => ({
+vi.mock("@/lib/backwork-bulk/use-suggested-boxes", () => ({
   useSuggestedBoxes: (item: Item | null) =>
     item?.prepared ? { id: item.id, boxes: { 1: [BOX] }, textLength: 500 } : null,
 }));
@@ -99,7 +99,10 @@ vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (select: (s: { activeChapterId: string }) => unknown) => select({ activeChapterId: "c1" }),
 }));
 vi.mock("@/lib/auth/use-auth-user-id", () => ({ useAuthUserId: () => "u1" }));
-vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast: vi.fn() }) }));
+vi.mock("@/lib/hooks/use-toast", () => ({
+  toast: vi.fn(),
+  useToast: () => ({ toast: vi.fn() }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useConfirmBackworkUpload: () => ({}),

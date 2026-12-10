@@ -86,6 +86,7 @@ vi.mock("@repo/hooks/use-members", () => ({
   }),
 }));
 
+import { useRouter } from "expo-router";
 import { CHANNEL_VIEW_WORDS, SIDE_PANE_WORDS } from "@repo/validation";
 import { MembersScreen } from "@/frapp/chat/members-screen";
 import { FrappUi } from "@/frapp/ui/provider";
@@ -172,6 +173,21 @@ describe("a channel's members on the phone", () => {
     expect(drawn.indexOf("channel details")).toBeGreaterThan(-1);
     expect(drawn.indexOf("channel details")).toBeLessThan(
       drawn.indexOf("Exec board"),
+    );
+  });
+
+  it("opens a reader's page from their row (3D3)", async () => {
+    state.members = [member("a", true)];
+    await draw();
+    const row = tree!.root.find(
+      (node) =>
+        node.props.accessibilityRole === "button" &&
+        typeof node.props.accessibilityLabel === "string" &&
+        node.props.accessibilityLabel.startsWith("Name a"),
+    );
+    await act(async () => row.props.onPress());
+    expect(vi.mocked(useRouter)().push).toHaveBeenCalledWith(
+      "/x/member?member=a",
     );
   });
 

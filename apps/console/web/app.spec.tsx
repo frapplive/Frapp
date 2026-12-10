@@ -24,7 +24,7 @@ describe("a link", () => {
   it("navigates in the app to a moved page, loads a server page in full, and leaves the console in a new tab", () => {
     expect(kindOf("/find?q=x", "https://console.frapp.live")).toBe("app");
     expect(kindOf("/roadmap?tab=quiet", "https://console.frapp.live")).toBe("app");
-    expect(kindOf("/work?view=graph", "https://console.frapp.live")).toBe("app");
+    expect(kindOf("/work", "https://console.frapp.live")).toBe("app");
     expect(kindOf("/issues/12", "https://console.frapp.live")).toBe("page");
     expect(kindOf("https://console.frapp.live/find", "https://console.frapp.live")).toBe("app");
     expect(kindOf("https://github.com/frapplive/Frapp/issues/12", "https://console.frapp.live")).toBe("out");

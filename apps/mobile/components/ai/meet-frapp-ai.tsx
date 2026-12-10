@@ -11,6 +11,7 @@ import { Path } from "react-native-svg";
 import * as WebBrowser from "expo-web-browser";
 import { BottomSheetModal } from "@gorhom/bottom-sheet";
 import { errorCopy, shouldMeetFrappAi, useFrappAiChoice } from "@repo/hooks";
+import { useAiConsentPrompt } from "@repo/hooks/ai-consent-prompt";
 import { SignetTokens } from "@repo/theme/signet";
 import { FRAPP_AI_COPY, joinNames, type FrappAiPoint } from "@repo/validation";
 import { ChatGlyph, TasksGlyph } from "@/components/tab-glyphs";
@@ -315,39 +316,29 @@ export function useAiConsentGate(): {
 } {
   const choice = useFrappAiChoice();
   const sheetRef = useRef<BottomSheetModal>(null);
-  const settle = useRef<((ok: boolean) => void) | null>(null);
-  const { readConsent } = choice;
-
-  const finish = useCallback((ok: boolean) => {
-    settle.current?.(ok);
-    settle.current = null;
-  }, []);
-  // A screen that goes away with the sheet up answers No. Nothing else would
-  // settle the promise: the sheet's own close is not promised on unmount,
-  // and a caller that outlives the screen (a question asked from a channel,
-  // which waits in the one Ask conversation, #4713) would wait forever and
-  // hold every later question behind it.
-  useEffect(() => () => finish(false), [finish]);
-
-  const ensureConsent = useCallback(async (): Promise<boolean> => {
-    const state = await readConsent();
-    if (!state) return false;
-    if (state.answer === "yes") return true;
-    // A second press while the sheet is up answers the first one's question.
-    settle.current?.(false);
-    return new Promise<boolean>((resolve) => {
-      settle.current = resolve;
-      sheetRef.current?.present();
-    });
-  }, [readConsent]);
+  // The promise, a second call answering the first, and a screen that goes
+  // away with the sheet up answering No are the shared prompt's
+  // (`@repo/hooks/ai-consent-prompt`), which web's two trees draw over too.
+  // A caller that outlives the screen (a question asked from a channel,
+  // which waits in the one Ask conversation, #4713) would otherwise wait
+  // forever and hold every later question behind it.
+  const { ensureConsent, asking, answer } = useAiConsentPrompt(
+    choice.readConsent,
+  );
+  // Presented once the sheet is there to present: it is drawn only once the
+  // member's standing has been read.
+  const drawn = !!choice.consent;
+  useEffect(() => {
+    if (asking && drawn) sheetRef.current?.present();
+  }, [asking, drawn]);
 
   const consentSheet = choice.consent ? (
     <MeetFrappAiSheet
       ref={sheetRef}
-      onAnswered={finish}
+      onAnswered={answer}
       // After `onAnswered`, so a swipe away with no answer settles as No and
       // an answered sheet's close settles nothing twice.
-      onClosed={() => finish(false)}
+      onClosed={() => answer(false)}
     />
   ) : null;
 

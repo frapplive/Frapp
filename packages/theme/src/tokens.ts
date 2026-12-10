@@ -121,6 +121,13 @@ export const color = {
    * `tokens.spec.ts` holds it to that blend.
    */
   windowButton: "#acacad",
+  /**
+   * The box drawn over a page to black out a name or an ID before it is
+   * uploaded (Backwork's bulk upload, 3C13, #7305): the black the flattener
+   * burns in (`apps/web/lib/backwork-bulk/flatten-page.ts`), so what is
+   * drawn is what the file gets.
+   */
+  redaction: "#000000",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",
@@ -902,6 +909,8 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a Copy button's check stands in for its symbol once copied. */
+  copiedShown: 2000,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,

@@ -40,6 +40,7 @@ import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
 import { PAGE_PATHS } from "./pages";
 
@@ -83,6 +84,7 @@ export function AccountMenu({
   /** Opens one of your pages, by its address. */
   onOpen: (path: string) => void;
 }) {
+  const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const pathname = usePathname();
   const whatsNewUnread = useWhatsNewUnread();
   const user = useCurrentUser().data as
@@ -137,10 +139,14 @@ export function AccountMenu({
   };
 
   const signOut = () => {
-    void signOutCurrentSession().then(
-      () => window.location.assign(SIGN_IN_PATH),
-      () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
-    );
+    // Bulk upload's batch ends with the account: ask first (#3499).
+    void confirmDrop("sign-out").then((agreed) => {
+      if (!agreed) return;
+      void signOutCurrentSession().then(
+        () => window.location.assign(SIGN_IN_PATH),
+        () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
+      );
+    });
   };
 
   const entries: MenuEntry[] = [
@@ -226,48 +232,51 @@ export function AccountMenu({
     : label;
 
   return (
-    <Menu
-      label={label}
-      align="start"
-      side="top"
-      entries={entries}
-      head={
-        <div className="fr:min-w-0">
-          <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
-          {user?.email ? (
-            <p className="fr:truncate fr:text-small fr:text-text-faint">
-              {user.email}
-            </p>
-          ) : null}
-        </div>
-      }
-      trigger={
-        form === "rail" ? (
-          <button
-            type="button"
-            aria-label={buttonLabel}
-            className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
-          >
-            {face(true)}
-          </button>
-        ) : (
-          <button
-            type="button"
-            aria-label={buttonLabel}
-            className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
-          >
-            {face(false)}
-            <span className="fr:min-w-0 fr:flex-1">
-              <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
-                {name}
+    <>
+      {dropDialog}
+      <Menu
+        label={label}
+        align="start"
+        side="top"
+        entries={entries}
+        head={
+          <div className="fr:min-w-0">
+            <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
+            {user?.email ? (
+              <p className="fr:truncate fr:text-small fr:text-text-faint">
+                {user.email}
+              </p>
+            ) : null}
+          </div>
+        }
+        trigger={
+          form === "rail" ? (
+            <button
+              type="button"
+              aria-label={buttonLabel}
+              className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
+            >
+              {face(true)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={buttonLabel}
+              className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
+            >
+              {face(false)}
+              <span className="fr:min-w-0 fr:flex-1">
+                <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
+                  {name}
+                </span>
+                <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                  {statusLine}
+                </span>
               </span>
-              <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                {statusLine}
-              </span>
-            </span>
-          </button>
-        )
-      }
-    />
+            </button>
+          )
+        }
+      />
+    </>
   );
 }

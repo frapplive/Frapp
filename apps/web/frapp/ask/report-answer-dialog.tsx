@@ -8,7 +8,10 @@ import {
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
+  aiReportFailureLine,
+  aiReportKeepsText,
   type AiReportReason,
+  type AiReportSubject,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
 import { Button } from "../ui/button";
@@ -21,20 +24,6 @@ const REASONS = AI_REPORT_REASONS.map((reason) => ({
   value: reason,
   label: AI_REPORT_COPY.reasons[reason],
 }));
-
-/** What a failed report says, by the server's code. */
-function failureLine(error: unknown): string {
-  switch (codeOf(error)) {
-    case "ai.report.too_old":
-      return AI_REPORT_COPY.too_old;
-    case "ai.report.receipt_invalid":
-      return AI_REPORT_COPY.receipt_invalid;
-    case "ai.report.not_found":
-      return AI_REPORT_COPY.gone;
-    default:
-      return AI_REPORT_COPY.failed;
-  }
-}
 
 /**
  * Report this, for an Ask answer (#4315; `spec/behavior/ai.md` § Stored AI
@@ -49,6 +38,7 @@ function failureLine(error: unknown): string {
  */
 export function ReportAnswerDialog({
   askId,
+  subject = "ask_answer",
   receipt,
   initialReason = null,
   onClose,
@@ -56,6 +46,11 @@ export function ReportAnswerDialog({
 }: {
   /** The turn's id, which the report names. */
   askId: string;
+  /**
+   * What is reported, `askId` being its id: an Ask answer, or a suggested
+   * task from minutes (3B7, #7289), which has no receipt and keeps no text.
+   */
+  subject?: Extract<AiReportSubject, "ask_answer" | "ai_suggestion">;
   /** The answer's `report_receipt`, as it came. */
   receipt: string | null;
   /** The reason a thumbs down already gave, so it isn't picked twice. */
@@ -73,12 +68,7 @@ export function ReportAnswerDialog({
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen; if that read fails, the line says the most a report
   // could keep. An answer with no receipt keeps none of its text.
-  const serverKeeps = policy.data
-    ? policy.data.keeps_text
-    : policy.isError || policy.data === null
-      ? true
-      : null;
-  const keepsText = serverKeeps === null ? null : serverKeeps && !!receipt;
+  const keepsText = aiReportKeepsText(policy, subject, receipt);
 
   const close = () => {
     if (!report.isPending) onClose();
@@ -89,7 +79,7 @@ export function ReportAnswerDialog({
     setFailure(null);
     try {
       const filed = await report.mutateAsync({
-        subject: "ask_answer",
+        subject,
         subjectId: askId,
         reason,
         note,
@@ -103,7 +93,7 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(failureLine(error));
+      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
     }
   }
 
@@ -111,7 +101,7 @@ export function ReportAnswerDialog({
     <Dialog
       open
       onOpenChange={(next) => (next ? undefined : close())}
-      title={AI_REPORT_COPY.titles.ask_answer}
+      title={AI_REPORT_COPY.titles[subject]}
       line={AI_REPORT_COPY.who_reads}
       actions={
         <>
@@ -149,7 +139,7 @@ export function ReportAnswerDialog({
         <p className="fr:m-0 fr:min-h-10 fr:text-meta fr:text-text-muted">
           {keepsText === null
             ? null
-            : aiReportAttachedLine("ask_answer", keepsText)}
+            : aiReportAttachedLine(subject, keepsText)}
         </p>
         {failure ? (
           <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">

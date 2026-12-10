@@ -33,6 +33,10 @@ export const NEW_FRAPP_PREFIX = "/x";
  * `/rush`, New at `/ask`. Each is a placeholder until its stage builds it,
  * and each keeps today's address until the flip decides otherwise.
  *
+ * `/backwork/upload` is Backwork's bulk upload (3C13, #7305). `/backwork`
+ * itself is not served: it is Resources' Backwork view, so the switch sends
+ * it to `/documents?view=backwork` (`backworkRedirects`).
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -42,6 +46,7 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/chat",
   "/events",
   "/documents",
+  "/backwork/upload",
   "/members",
   "/rush",
   "/ask",
@@ -166,11 +171,17 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // place's key, or, on a link from before, by its full name; and opens a
   // file in its viewer (3C7, #7299) by `document`; Upload over a place
   // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
-  // (`access`, 3C9, #7301) are the new page's too.
-  "/documents": Object.freeze(["folder", "document", "panel", "access"]),
+  // (`access`, 3C9, #7301) are the new page's too, and so is its Backwork
+  // view (`view=backwork`, 3C12, #7304).
+  "/documents": Object.freeze(["folder", "document", "panel", "access", "view"]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
+  // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
+  // (`tab`), the sort that also groups (`sort`, today's values where one
+  // exists), and a member open beside the list (`member`). Today's `new`
+  // stays on today's page.
+  "/members": Object.freeze(["tab", "member", "sort"]),
 });
 
 /**
@@ -270,6 +281,52 @@ function movedActivityRedirects() {
 }
 
 /**
+ * Backwork (3C12 and 3C13, #7304 and #7305): with the switch on, today's
+ * `/backwork` opens Resources' Backwork view, `/documents?view=backwork`,
+ * unless it names a panel only today's page has (`BACKWORK_KEPT_PARAMS`).
+ * And back: the view's address where today's app answers (another
+ * browser, after leaving the preview, or marked for today's app) opens
+ * today's `/backwork`, since today's Documents has no Backwork view.
+ * `/backwork/upload` keeps its address in both apps.
+ */
+export const BACKWORK_VIEW_ADDRESS = "/documents?view=backwork";
+
+/**
+ * Today's single-file Upload sheet and its clean-up list (`?panel=`, as
+ * `WEB_ADDRESS_PARAMS.backwork` names it) stay on today's Backwork: the new
+ * look's upload is bulk upload, and its clean-up list is today's still.
+ */
+export const BACKWORK_KEPT_PARAMS = Object.freeze(["panel"]);
+
+function backworkRedirects() {
+  return [
+    {
+      source: "/backwork",
+      has: ON,
+      missing: [CURRENT_APP_PARAM, ...BACKWORK_KEPT_PARAMS].map((key) => ({
+        type: "query",
+        key,
+      })),
+      destination: BACKWORK_VIEW_ADDRESS,
+      permanent: false,
+    },
+    ...[
+      { missing: ON },
+      { has: [{ type: "query", key: CURRENT_APP_PARAM }] },
+    ].map((today) => ({
+      source: "/documents",
+      has: [
+        ...(today.has ?? []),
+        { type: "query", key: "view", value: "backwork" },
+      ],
+      ...(today.missing ? { missing: today.missing } : {}),
+      destination: "/backwork",
+      permanent: false,
+    })),
+  ];
+}
+
+/**
  * Addresses that name something only today's page can open (a conversation,
  * an event, a folder, a "new message" intent), by the query parameters that
  * name it. While the new page can't open them, they stay on today's page
@@ -285,7 +342,7 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
   "/documents": Object.freeze(["type", "new"]),
-  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
   "/settings": Object.freeze([
@@ -358,6 +415,7 @@ function missingParams(route) {
 export function newFrappRedirects() {
   return [
     ...movedActivityRedirects(),
+    ...backworkRedirects(),
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [

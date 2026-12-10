@@ -1,6 +1,6 @@
 "use client";
 
-import { MemberFacingError } from "@repo/hooks/error-copy";
+import { MemberFacingError, errorCopy } from "@repo/hooks/error-copy";
 import { statusOf } from "@repo/api-sdk";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import {
@@ -12,7 +12,6 @@ import { signedUploadTimeoutMs } from "@repo/hooks/put-signed-upload";
 import { useChapterStore } from "@/lib/stores/chapter-store";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { toast } from "@/lib/hooks/use-toast";
-import { getErrorMessage } from "@/lib/utils";
 import type { BulkFields } from "@/lib/backwork-bulk/fields";
 import { finishUpload } from "@/lib/backwork-bulk/finish";
 import { within } from "@/lib/bulk-upload/stall";
@@ -264,8 +263,8 @@ function createSession(userId: string, chapterId: string): BulkSession {
     // draft (the API says which): nothing to save.
     isFinal: (error) => statusOf(error) === 409,
     describeError: (error, stage) => {
-      if (statusOf(error) === 409) return getErrorMessage(error, "Already in the library.");
-      return getErrorMessage(
+      if (statusOf(error) === 409) return errorCopy(error, "Already in the library.");
+      return errorCopy(
         error,
         stage === "prepare" ? "This PDF couldn't be loaded." : "The upload failed. Retry it.",
       );

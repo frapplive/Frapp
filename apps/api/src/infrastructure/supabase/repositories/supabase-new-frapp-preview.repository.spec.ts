@@ -11,8 +11,8 @@ import {
  * `new_frapp_preview` (#6443) is per person, not per chapter: the switch shows
  * one account the new app in every chapter it is in, so the table is
  * untenanted here and every read and write is pinned to the person instead.
- * The write is an update, never an upsert, so it can't put an account on the
- * allowlist.
+ * Since 2026-12-10 every account may preview, so the write is an upsert that
+ * adds the account's row on its first press.
  */
 
 const ADDED = '2026-12-01T10:00:00.000Z';
@@ -61,10 +61,14 @@ describe('SupabaseNewFrappPreviewRepository — keyed by the person', () => {
     );
   });
 
-  it('setSwitchedOn adds no row for someone not on the allowlist', async () => {
-    await expect(repo.setSwitchedOn(USER_B, true)).resolves.toBeNull();
-    expect(
-      harness.rows('new_frapp_preview').some((row) => row.user_id === USER_B),
-    ).toBe(false);
+  it('setSwitchedOn adds the row on a person’s first press, and only theirs', async () => {
+    await expect(repo.setSwitchedOn(USER_B, true)).resolves.toEqual(
+      expect.objectContaining({ user_id: USER_B, switched_on: true }),
+    );
+    const rows = harness.rows('new_frapp_preview');
+    expect(rows.filter((row) => row.user_id === USER_B)).toHaveLength(1);
+    expect(rows.find((row) => row.user_id === USER_A)).toEqual(
+      expect.objectContaining({ switched_on: false, switched_at: null }),
+    );
   });
 });

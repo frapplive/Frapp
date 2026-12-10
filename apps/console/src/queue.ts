@@ -190,7 +190,7 @@ export interface RunningStart {
   /** The row of the line it was started from; null for a start made before the queue. */
   row: number | null;
   /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
-  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
+  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy; step: { at: number; of: number; name: string | null } | null } | null;
   /** While this is ahead, its account is at its usage limit (usage.ts) or out by its own fresh meter reading (meter.ts `outUntil`): a tile with a session says it is paused, and it holds no slot. */
   limitUntil: Date | null;
   /** When a start with no session yet stops holding its slot. */
@@ -332,6 +332,9 @@ export function createQueue({
       last_seen_at: Date | string | null;
       state: string | null;
       tied_by: TiedBy | null;
+      step: number | null;
+      steps: number | null;
+      step_name: string | null;
     }>(RUNNING_STARTS, runningCutoffs(now()));
     // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
     // runs still works) pauses what runs in it, as a limit someone said does (#7467).
@@ -346,7 +349,7 @@ export function createQueue({
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
-      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by } : null;
+      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by, step: row.step !== null && row.steps !== null ? { at: Number(row.step), of: Number(row.steps), name: row.step_name } : null } : null;
       return {
         start: Number(row.id),
         kind: row.kind,

@@ -11,7 +11,7 @@ import {
   toLibraryRows,
   type BackworkResource,
 } from "./backwork-library";
-import { highlightRuns } from "@repo/hooks/fuzzy-match";
+import { highlightRuns } from "./fuzzy-match";
 
 function resource(overrides: Partial<BackworkResource>): BackworkResource {
   return {

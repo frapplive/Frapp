@@ -35,7 +35,7 @@ export function isNewFrappPath(pathname: string): boolean {
   return pathname === "/x" || pathname.startsWith("/x/");
 }
 
-/** Whether this account is on the preview allowlist, so You draws the row. */
+/** Whether the API lets this account preview (every account since 2026-12-10), so You draws the row. */
 export function useNewFrappAllowed(): boolean {
   return useNewFrappPreview().data?.allowed === true;
 }

@@ -95,7 +95,7 @@ import {
   type BackworkResource,
   type LibraryFilters,
   type LibraryRow,
-} from "@/components/backwork/backwork-library";
+} from "@repo/hooks/backwork-library";
 import {
   MAX_BACKWORK_ZIP_FILES,
   ZipTooLargeError,

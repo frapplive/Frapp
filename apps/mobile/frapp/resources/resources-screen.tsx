@@ -3,18 +3,23 @@ import { router } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import {
   RESOURCES_WORDS,
+  backworkViewer,
   isResourcesDayOne,
   movableFiles,
   placeFromParam,
+  resourcesViews,
   useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
 } from "@repo/hooks";
 import { SHELL_PLACE_NAMES } from "@repo/validation";
 import { asRoute } from "@/lib/href";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { resourceUploadPath } from "../shell/places";
+import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
 import type { MenuEntry } from "../ui/menu";
+import { BackworkView } from "./backwork-view";
 import { DriveStatusButton } from "./drive-status";
 import { size, space } from "../theme";
 import { Header } from "../ui/header";
@@ -31,10 +36,10 @@ import { ResourcesTopView } from "./resources-top";
 
 type ResourcesView = "documents" | "backwork";
 
-const VIEWS = [
-  { value: "documents", label: RESOURCES_WORDS.documents },
-  { value: "backwork", label: RESOURCES_WORDS.backwork },
-] as const satisfies readonly { value: ResourcesView; label: string }[];
+const VIEW_LABELS: Record<ResourcesView, string> = {
+  documents: RESOURCES_WORDS.documents,
+  backwork: RESOURCES_WORDS.backwork,
+};
 
 /**
  * Resources on the phone (3C3, #7295; boards R4Phones, R4Phones2,
@@ -44,13 +49,21 @@ const VIEWS = [
  * screen, pushed over the one it was opened from (`?folder=<key>`), with
  * the folder's name as the title and the path under it, so Back steps out.
  * What each part lists is worked out once for both apps
- * (`@repo/hooks/resources-view`).
+ * (`@repo/hooks/resources-view`). Backwork is the second view, for whoever
+ * may browse it (`resourcesViews`; 3C12, #7304, `backwork-view.tsx`).
  */
 export function ResourcesScreen({ folder }: { folder: string | null }) {
-  const data = useResourcesData();
+  const { access } = useShellAccess();
+  const views = resourcesViews(access);
+  const backwork = backworkViewer(access.permissions);
+  const { hold } = usePaidWriteHold();
+  const data = useResourcesData({ enabled: views.includes("documents") });
   const library = useResourceSearchLibrary(data.index);
   const now = useNowDate();
-  const [view, setView] = useState<ResourcesView>("documents");
+  const [picked, setView] = useState<ResourcesView | null>(null);
+  // The view picked, while this member still has it; else their first.
+  const view: ResourcesView =
+    picked && views.includes(picked) ? picked : views[0]!;
   const [typed, setTyped] = useState("");
   const query = useDeferredValue(typed);
   const place = data.index ? placeFromParam(data.index, folder) : undefined;
@@ -61,7 +74,7 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
 
   let body;
   if (view === "backwork") {
-    body = <EmptyLine line={RESOURCES_WORDS.backworkSoon} />;
+    body = <BackworkView viewer={backwork} hold={hold} />;
   } else if (data.failed) {
     body = (
       <View style={styles.inset}>
@@ -161,7 +174,11 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
           lead="back"
           title={title}
           more={more}
-          status={<DriveStatusButton enabled={data.viewer.manages} />}
+          status={
+            view === "documents" ? (
+              <DriveStatusButton enabled={data.viewer.manages} />
+            ) : undefined
+          }
           action={
             mayUpload && view === "documents" ? (
               <Button
@@ -175,10 +192,10 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
             ) : undefined
           }
           views={
-            place ? undefined : (
+            place || views.length < 2 ? undefined : (
               <ViewSwitch
                 label={RESOURCES_WORDS.views}
-                views={VIEWS}
+                views={views.map((value) => ({ value, label: VIEW_LABELS[value] }))}
                 value={view}
                 onChange={setView}
               />

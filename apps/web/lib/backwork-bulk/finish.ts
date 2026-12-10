@@ -12,7 +12,7 @@ import {
   readSignedUpload,
 } from "@repo/validation";
 import { within } from "@/lib/bulk-upload/stall";
-import { parseGuardedInt } from "@/lib/utils";
+import { parseGuardedInt } from "@/lib/parse-guarded-int";
 import type { BulkFields } from "./fields";
 import { countBoxes, type BoxesByPage } from "./geometry";
 import type { FlattenOptions } from "./pdf";

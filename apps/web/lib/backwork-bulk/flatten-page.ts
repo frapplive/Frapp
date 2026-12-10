@@ -5,6 +5,7 @@ import {
   type PlacedText,
   type RawTextItem,
 } from "./text-layer";
+import { color } from "@repo/theme/tokens";
 
 /**
  * The per-page steps of flattening (#3499) that don't need a browser, so the
@@ -103,7 +104,9 @@ export function burnBoxes(
   boxes: readonly Box[],
   scale: number,
 ): void {
-  ctx.fillStyle = "#000";
+  // The black the editor draws boxes in (`redaction`), so what is drawn is
+  // what the file gets.
+  ctx.fillStyle = color.redaction;
   for (const box of boxes) {
     // Rounded outward and one pixel over, so antialiasing never leaves a
     // readable edge.

@@ -28,7 +28,13 @@ vi.mock("@repo/hooks/use-tasks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks/use-tasks")>()),
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: vi.fn() }),
 }));
-vi.mock("@repo/hooks", () => ({
+vi.mock("@repo/hooks", async () => ({
+  // Which listed suggestions are tasks waiting, as the hooks say it (#7289).
+  isWaitingTask: (
+    await vi.importActual<typeof import("@repo/hooks/use-ai-suggestions")>(
+      "@repo/hooks/use-ai-suggestions",
+    )
+  ).isWaitingTask,
   // Task photos (#4565): no photo reads or uploads in these cases.
   useRequestTaskPhotoUploadUrl: () => ({ mutateAsync: vi.fn() }),
   useTaskPhotoUrl: () => ({ data: undefined }),

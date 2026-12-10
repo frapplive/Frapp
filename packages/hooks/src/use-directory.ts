@@ -1,0 +1,609 @@
+"use client";
+
+/**
+ * The new tree's Directory, read once for both apps (#6454, 3D2): web's
+ * `frapp/directory/directory-page.tsx` and the phone's
+ * `frapp/directory/directory-screen.tsx` call this and only draw what it
+ * answers, so the two lists hold the same members, in the same order, under
+ * the same filters.
+ *
+ * What it reads: the chapter's member list (actives and alumni are split on
+ * the server's `is_alumni`, as today's Directory does), the roles and tiers
+ * a row's office is ranked by, the pledge classes, the viewer's permissions,
+ * the phone reach an officer filters by, the standing a "Most" sort ranks by,
+ * the Invited list for someone who can invite, and a typed search
+ * (`GET /v1/members/search`, actives and alumni together).
+ *
+ * What it doesn't decide: which modules are on (each app reads its own gate
+ * and passes `pointsOn` and `serviceOn`), and where the list and sort live
+ * (web keeps them in the address; the phone in state).
+ */
+import { useDeferredValue, useMemo, useState } from "react";
+import {
+  can,
+  compareRolesByRank,
+  heldRoles,
+  isActiveRole,
+  isBaseRole,
+  needsBaseRole,
+  PHONE_REACH_FILTER_OPTIONS,
+  PHONE_REACH_LABEL,
+  permissionsNotGivable,
+  tierPositionsOf,
+  topRoleTitle,
+  type PhoneReachFilter,
+} from "@repo/validation";
+import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
+import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
+import { directoryFilterRows } from "./directory-filter-rows";
+import {
+  directoryRowLine,
+  filterDirectoryMembers,
+  type DirectoryStatus,
+} from "./directory-list";
+import {
+  alumnusRowLine,
+  directorySorts,
+  groupByClassYear,
+  groupByOffice,
+  groupByPledgeClass,
+  offeredSort,
+  searchWords,
+  sortStanding,
+  DIRECTORY_WORDS,
+  type ClassSection,
+  type DirectoryList,
+  type DirectorySort,
+  type DirectorySortOption,
+  type OfficeSection,
+} from "./directory-page";
+import { memberLabel } from "./display-names";
+import { usesFraternalOrder } from "./fraternal-order";
+import { filtersOn, type FilterRow } from "./filter-rows";
+import { NO_BASE_ROLE_FILTER, NO_BASE_ROLE_LABEL } from "./member-assignments";
+import {
+  assignsRole,
+  callerReach,
+  memberStanding,
+  normalizeTieredRoles,
+  normalizeTiers,
+} from "./role-tiers";
+import { useMemberPhoneReach } from "./member-phone-reach";
+import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
+import { useCurrentChapter } from "./use-chapters";
+import { useInvitedList } from "./use-invites";
+import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
+import { usePledgeClasses } from "./use-pledge-classes";
+import { useRoleTiers } from "./use-role-tiers";
+import { useRoles } from "./use-roles";
+import { useMyPermissions, useViewerUserId } from "./use-user";
+
+/** One member as a Directory row draws them. */
+export type DirectoryRow = {
+  member: MemberProfile;
+  name: string;
+  /**
+   * The row's one line (R8Dir): office then class for an active, class year
+   * and city for an alumnus, "No base role yet" for an officer's view of a
+   * member without one. `null` with nothing to say.
+   */
+  line: string | null;
+  /**
+   * `false` while the roles or tiers still load: the line would name the
+   * wrong office and then change (note 275), so the row draws a skeleton
+   * line until it is `true`.
+   */
+  lineReady: boolean;
+  /** Hasn't finished setting up: the yellow waiting symbol. */
+  pending: boolean;
+  /** Their place under a "Most" sort, or `null` (unranked, or another sort). */
+  rank: number | null;
+  /** How many share that place, them included. */
+  tied: number;
+  /** Their total under a "Most" sort, as the row prints it. */
+  figure: string | null;
+  /** The viewer's own row, which a ranking marks. */
+  own: boolean;
+};
+
+const FILTER_ORDER = [
+  "role",
+  "class",
+  "year",
+  "status",
+  "phone-reach",
+  "period",
+];
+
+const NO_FILTER = {
+  roleId: null as string | null,
+  year: null as string | null,
+  classId: null as string | null,
+  status: null as DirectoryStatus | null,
+  phoneReach: null as PhoneReachFilter | null,
+};
+
+export function useDirectory(input: {
+  list: DirectoryList;
+  /** The sort asked for (the address's `sort`, or the phone's pick). */
+  sort: string | null;
+  pointsOn: boolean;
+  serviceOn: boolean;
+}) {
+  const viewerId = useViewerUserId();
+  const chapter = useCurrentChapter();
+  const words = memberViewVocabulary(chapter.data);
+  const classWord = vocab("class", words);
+  const membersRead = useMembers();
+  const rolesRead = useRoles();
+  const tiersRead = useRoleTiers();
+  const classesRead = usePledgeClasses();
+  const permissionsRead = useMyPermissions();
+  const permissions = permissionsRead.data?.permissions;
+  const canInvite = can("members:invite", permissions);
+  const canGiveRole = can("roles:manage", permissions);
+  const invitedRead = useInvitedList({ enabled: canInvite });
+  // Invited only for someone who can invite: anyone else asking for it
+  // (a shared link, or a permission taken away while it is open) gets
+  // Actives, with Actives' sorts and filters.
+  // A council has no alumni (no Alumni role), so its Directory is the one
+  // list of members, as today's is (#5933).
+  const council = chapter.data?.kind === "council";
+  const list: DirectoryList =
+    (input.list === "invited" && !canInvite) ||
+    (input.list === "alumni" && council)
+      ? "actives"
+      : input.list;
+  const { reach } = useMemberPhoneReach();
+  const seesPhoneReach = reach?.scope === "chapter";
+
+  const [query, setQuery] = useState("");
+  const typed = query.trim();
+  const deferred = useDeferredValue(typed);
+  const searchRead = useMemberSearch(deferred);
+  const [picks, setPicks] = useState(NO_FILTER);
+  const [window, setWindow] = useState<string>(DEFAULT_STANDINGS_WINDOW);
+
+  const roles = useMemo(
+    () => parseChapterRoles(rolesRead.data),
+    [rolesRead.data],
+  );
+  const positions = useMemo(
+    () => tierPositionsOf(tiersRead.data ?? []),
+    [tiersRead.data],
+  );
+  const classes = useMemo(() => classesRead.data ?? [], [classesRead.data]);
+  const classNameOf = useMemo(() => {
+    const byId = new Map(classes.map((entry) => [entry.id, entry.name]));
+    return (id: string | null | undefined) =>
+      id ? (byId.get(id) ?? null) : null;
+  }, [classes]);
+
+  const all = useMemo(() => membersRead.data ?? [], [membersRead.data]);
+  const actives = useMemo(() => all.filter((m) => m.is_alumni !== true), [all]);
+  const alumni = useMemo(() => all.filter((m) => m.is_alumni === true), [all]);
+
+  const keepsClasses =
+    classesRead.data !== undefined && usesFraternalOrder(classes, actives);
+  const sortOptions: DirectorySortOption[] = useMemo(
+    () =>
+      directorySorts({
+        list,
+        classWord: keepsClasses ? classWord : null,
+        points: input.pointsOn,
+        service: input.serviceOn,
+      }),
+    [list, keepsClasses, classWord, input.pointsOn, input.serviceOn],
+  );
+  const sort: DirectorySort = offeredSort(input.sort, sortOptions);
+  const metric = list === "actives" ? sortStanding(sort) : null;
+  const standings = useStandings(metric, window);
+
+  // A line waits for the roles and the tiers (note 275); a failed tier read
+  // ranks without them rather than waiting for ever.
+  const lineReady =
+    rolesRead.data !== undefined &&
+    (tiersRead.data !== undefined || tiersRead.isError);
+  const rankableRoles = useMemo(
+    () => roles.filter((role) => !role.everyone),
+    [roles],
+  );
+  // A title never names the Actives base role, which every active holds
+  // (R8Dir), as a row's line doesn't (`directoryRowLine`).
+  const titleRoles = useMemo(
+    () => rankableRoles.filter((role) => !isActiveRole(role)),
+    [rankableRoles],
+  );
+
+  const rowOf = (member: MemberProfile): DirectoryRow => {
+    const userId = member.user_id;
+    const missingBase =
+      canGiveRole && needsBaseRole(roles, member.role_ids ?? []);
+    // A member still missing a base role keeps their office and class, and
+    // an officer sees what is missing after them (R8Exec).
+    const facts = member.is_alumni
+      ? alumnusRowLine(member)
+      : directoryRowLine({
+          roles: rankableRoles,
+          roleIds: member.role_ids ?? [],
+          positions,
+          className: classNameOf(member.pledge_class_id),
+        });
+    const line =
+      missingBase && !member.is_alumni
+        ? [facts, DIRECTORY_WORDS.noBaseRoleYet].filter(Boolean).join(" · ")
+        : facts;
+    const rank = metric ? standings.rankOf(userId) : null;
+    return {
+      member,
+      name: memberLabel(member.display_name, userId),
+      line,
+      lineReady: member.is_alumni ? true : lineReady,
+      pending: member.has_completed_onboarding !== true,
+      rank,
+      tied: metric ? standings.tiedOf(userId) : 0,
+      figure: metric ? standings.figure(standings.totalOf(userId)) : null,
+      own: userId === viewerId,
+    };
+  };
+
+  // The filters: the board's five rows in its order and words (R15Directory),
+  // with Major and Groups left off (groups are removed) and Sort in its own
+  // pill. A standing's period stays in the panel, uncounted.
+  const listed = list === "alumni" ? alumni : actives;
+  const yearOptions = useMemo(
+    () =>
+      [
+        ...new Set(
+          listed
+            .map((m) => m.graduation_year)
+            .filter((y): y is number => typeof y === "number"),
+        ),
+      ]
+        .sort((a, b) => a - b)
+        .map((y) => ({ value: String(y), label: String(y) })),
+    [listed],
+  );
+  const roleOptions = useMemo(
+    () => [
+      ...(canGiveRole && roles.some(isBaseRole)
+        ? [{ value: NO_BASE_ROLE_FILTER, label: NO_BASE_ROLE_LABEL }]
+        : []),
+      ...roles
+        .filter((role) => !role.everyone)
+        .filter((role) => list === "alumni" || role.system_key !== "ALUMNI")
+        .map((role) => ({
+          value: role.id,
+          label: role.name,
+          color: role.color,
+        })),
+    ],
+    [roles, canGiveRole, list],
+  );
+  const live = {
+    roleId: roleOptions.some((o) => o.value === picks.roleId)
+      ? picks.roleId
+      : null,
+    year: yearOptions.some((o) => o.value === picks.year) ? picks.year : null,
+    classId: classNameOf(picks.classId) ? picks.classId : null,
+    status: picks.status,
+    phoneReach: seesPhoneReach ? picks.phoneReach : null,
+  };
+  const set = (patch: Partial<typeof NO_FILTER>) =>
+    setPicks((current) => ({ ...current, ...patch }));
+  const built = directoryFilterRows({
+    role: {
+      options: roleOptions,
+      value: live.roleId,
+      onChange: (roleId) => set({ roleId }),
+    },
+    major: { options: [], value: null, onChange: () => {} },
+    year: {
+      options: yearOptions,
+      value: live.year,
+      onChange: (year) => set({ year }),
+    },
+    pledgeClass: {
+      label: classWord,
+      options: keepsClasses
+        ? classes.map((entry) => ({ value: entry.id, label: entry.name }))
+        : [],
+      value: live.classId,
+      onChange: (classId) => set({ classId }),
+    },
+    status: {
+      value: live.status,
+      onChange: (status) => set({ status: status as DirectoryStatus | null }),
+    },
+    phoneReach: seesPhoneReach
+      ? {
+          label: PHONE_REACH_LABEL,
+          options: PHONE_REACH_FILTER_OPTIONS,
+          value: live.phoneReach,
+          onChange: (value) =>
+            set({ phoneReach: value as PhoneReachFilter | null }),
+        }
+      : null,
+    sort: { options: [], value: sort, defaultValue: sort, onChange: () => {} },
+    period: metric
+      ? {
+          options: standings.windowOptions,
+          value: standings.window,
+          onChange: setWindow,
+        }
+      : null,
+  });
+  const filters: FilterRow[] =
+    list === "invited"
+      ? []
+      : FILTER_ORDER.flatMap((key) => {
+          const row = built.find((r) => r.key === key);
+          if (!row) return [];
+          return key === "year"
+            ? [{ ...row, label: DIRECTORY_WORDS.graduating }]
+            : [row];
+        });
+  const filterCount = filtersOn(filters).length;
+
+  // Plain computations: a list of a chapter's size (about 50 actives, a few
+  // hundred alumni) filters and sorts in well under a frame, and the React
+  // compiler memoises what it can.
+  const filtered = filterDirectoryMembers(
+    listed,
+    {
+      roleId: live.roleId,
+      graduationYear: live.year !== null ? Number(live.year) : null,
+      pledgeClassId: live.classId,
+      status: live.status,
+      phoneReach: live.phoneReach,
+      majorMemberIds: null,
+    },
+    {
+      chapterRoles: roles,
+      reachOf: (userId) => reach?.byUserId.get(userId),
+    },
+  );
+
+  const byName = (a: MemberProfile, b: MemberProfile) =>
+    memberLabel(a.display_name, a.user_id).localeCompare(
+      memberLabel(b.display_name, b.user_id),
+      undefined,
+      { sensitivity: "base" },
+    );
+
+  // The flat list: by name, or by a standing (placed first, then by name).
+  const flat = [...filtered].sort(
+    metric
+      ? (a, b) => {
+          const totalA = standings.totalOf(a.user_id);
+          const totalB = standings.totalOf(b.user_id);
+          const placedA = totalA > 0;
+          if (placedA !== totalB > 0) return placedA ? -1 : 1;
+          return totalB - totalA || byName(a, b);
+        }
+      : byName,
+  );
+
+  const grouped: OfficeSection<MemberProfile>[] =
+    sort === "office" && list === "actives"
+      ? groupByOffice({
+          members: filtered,
+          roles,
+          tiers: tiersRead.data ?? [],
+          positions,
+        })
+      : [];
+  // Under a filter an office whose holder is filtered out isn't empty, so
+  // it is left out rather than read "Nobody yet".
+  const offices =
+    filterCount > 0
+      ? grouped
+          .map((section) => ({
+            ...section,
+            rows: section.rows.filter((row) => row.holders.length > 0),
+          }))
+          .filter((section) => section.rows.length > 0)
+      : grouped;
+  const classSections: ClassSection<MemberProfile>[] =
+    list === "actives" && sort === "order:asc"
+      ? groupByPledgeClass({
+          members: filtered,
+          classes,
+          noneTitle: DIRECTORY_WORDS.noPledgeClass(classWord),
+        })
+      : list === "alumni" && sort === "year"
+        ? groupByClassYear(filtered)
+        : [];
+
+  // A typed search looks through actives and alumni at once (R15Directory),
+  // in two short lists, with the typed words to light.
+  const searched = searchRead.data ?? [];
+  const found = {
+    actives: searched.filter((m) => m.is_alumni !== true).sort(byName),
+    alumni: searched.filter((m) => m.is_alumni === true).sort(byName),
+  };
+
+  // The rank rules the API holds giving to (#4071, #5903), from the one copy
+  // `role-tiers` reads for today's role editor: a control that would always
+  // be refused isn't offered. The API stays the authority.
+  const tieredRoles = useMemo(
+    () => normalizeTieredRoles(rolesRead.data),
+    [rolesRead.data],
+  );
+  const tierRows = useMemo(
+    () => normalizeTiers(tiersRead.data),
+    [tiersRead.data],
+  );
+  const myRoleIds = useMemo(() => {
+    if (!viewerId || !membersRead.data) return null;
+    const me = membersRead.data.find((m) => m.user_id === viewerId);
+    return me ? [...(me.role_ids ?? [])] : null;
+  }, [membersRead.data, viewerId]);
+  const rankReach = useMemo(
+    () =>
+      callerReach(
+        myRoleIds,
+        permissions ?? null,
+        tieredRoles,
+        tierRows,
+        viewerId,
+      ),
+    [myRoleIds, permissions, tieredRoles, tierRows, viewerId],
+  );
+
+  // The roles an officer may give: never a locked one (the President's
+  // wildcard moves only through Transfer presidency), never the Everyone
+  // role, never one carrying a permission the viewer lacks (#5730), as
+  // today's bulk assign offers them, and never one ranked out of their reach.
+  // An officer outside the tiers reaches no other member, so gives nothing.
+  const givableRoles: ChapterRole[] = useMemo(() => {
+    if (!canGiveRole) return [];
+    if (
+      rankReach.known &&
+      !rankReach.wildcard &&
+      !Number.isFinite(rankReach.rank)
+    ) {
+      return [];
+    }
+    const caller = permissions && {
+      wildcard: permissions.includes("*"),
+      held: new Set(permissions),
+    };
+    const tieredById = new Map(tieredRoles.map((role) => [role.id, role]));
+    return roles.filter((role) => {
+      if (role.everyone || role.locked) return false;
+      if (
+        caller &&
+        permissionsNotGivable(caller, role.permissions, roles).length > 0
+      ) {
+        return false;
+      }
+      const tiered = tieredById.get(role.id);
+      return (
+        !rankReach.known || !tiered || assignsRole(rankReach, tiered, tierRows)
+      );
+    });
+  }, [roles, permissions, canGiveRole, rankReach, tieredRoles, tierRows]);
+
+  /** The roles the viewer may give this one member: on a member ranked above them, only roles below their own (#5903). */
+  const givableRolesFor = (member: {
+    userId: string;
+    roleIds: readonly string[];
+  }): ChapterRole[] => {
+    if (!rankReach.known) return givableRoles;
+    const standing = memberStanding(rankReach, member, tieredRoles, tierRows);
+    const tieredById = new Map(tieredRoles.map((role) => [role.id, role]));
+    return givableRoles.filter((role) => {
+      const tiered = tieredById.get(role.id);
+      return !tiered || assignsRole(rankReach, tiered, tierRows, standing);
+    });
+  };
+
+  const invited = invitedRead.data;
+  return {
+    status: membersRead.data
+      ? ("ready" as const)
+      : membersRead.isError
+        ? ("error" as const)
+        : ("loading" as const),
+    error: membersRead.error,
+    retry: () => void membersRead.refetch(),
+    /** The list shown: the one asked for, or Actives for Invited without members:invite. */
+    list,
+    /** The member list's read, for a check that an addressed member is gone. */
+    read: membersRead,
+    chapterName: chapter.data?.name ?? null,
+    classWord,
+    classNameOf,
+    viewerId,
+    counts: {
+      actives: actives.length,
+      alumni: alumni.length,
+      invited: invited?.waiting.length ?? 0,
+    },
+    can: { invite: canInvite, giveRole: canGiveRole, seesPhoneReach },
+    /** A council: one list of members, no Alumni (#5933). */
+    council,
+    modules: { points: input.pointsOn, service: input.serviceOn },
+    /** A member's phone reach, for an officer who sees the chapter's. */
+    reachOf: (userId: string) =>
+      seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
+    /** A member's title, their highest-ranked office, once the roles and tiers are read. */
+    titleOf: (roleIds: readonly string[]): string | null =>
+      lineReady ? topRoleTitle(titleRoles, roleIds, positions) : null,
+    /** The roles a member holds, highest first, the Everyone role left out. */
+    heldRolesOf: (roleIds: readonly string[]): ChapterRole[] =>
+      heldRoles(rankableRoles, [...roleIds]).sort((a, b) =>
+        compareRolesByRank(a, b, positions),
+      ),
+    /** A member of the list as a row draws them, by `users.id`; `null` when the list doesn't hold them. */
+    rowFor: (userId: string): DirectoryRow | null => {
+      const member = all.find((m) => m.user_id === userId);
+      return member ? rowOf(member) : null;
+    },
+    roles,
+    givableRoles,
+    givableRolesFor,
+    sort,
+    sortOptions,
+    standing: metric
+      ? {
+          isLoading: standings.isLoading,
+          isError: standings.isError,
+          retry: standings.refetch,
+        }
+      : null,
+    filters,
+    filterCount,
+    clearFilters: () => setPicks(NO_FILTER),
+    /** Narrows the list to one role's holders: an office row with several. */
+    showRole: (roleId: string) => setPicks({ ...NO_FILTER, roleId }),
+    /** How many the list holds under the filters, of how many it holds. */
+    shown: filtered.length,
+    total: listed.length,
+    rows: flat.map(rowOf),
+    offices: offices.map((section) => ({
+      ...section,
+      rows: section.rows.map((row) => ({
+        role: row.role,
+        holders: row.holders.map(rowOf),
+      })),
+    })),
+    classSections: classSections.map((section) => ({
+      key: section.key,
+      title: section.title,
+      rows: section.rows.map(({ member, rank }) => ({
+        ...rowOf(member),
+        rank,
+        tied: rank === null ? 0 : 1,
+      })),
+    })),
+    search: {
+      query,
+      setQuery,
+      on: typed.length > 0,
+      /** The typed words, lower-cased, to light in a name. */
+      words: searchWords(typed),
+      loading: typed.length > 0 && (deferred !== typed || searchRead.isPending),
+      isError: searchRead.isError && searchRead.data === undefined,
+      retry: () => void searchRead.refetch(),
+      actives: found.actives.map(rowOf),
+      alumni: found.alumni.map(rowOf),
+    },
+    invited: {
+      status: invited
+        ? ("ready" as const)
+        : invitedRead.isError
+          ? ("error" as const)
+          : ("loading" as const),
+      error: invitedRead.error,
+      retry: () => void invitedRead.refetch(),
+      waiting: invited?.waiting ?? [],
+      recent: invited?.recent ?? [],
+    },
+  };
+}
+
+export type Directory = ReturnType<typeof useDirectory>;
+export type DirectoryRowSection = Directory["classSections"][number];
+export type DirectoryOfficeSection = Directory["offices"][number];

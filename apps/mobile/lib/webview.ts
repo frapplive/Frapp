@@ -4,6 +4,8 @@ import type { WebViewModule } from "./webview-types";
 
 export type {
   WebViewComponent,
+  WebViewHandle,
+  WebViewMessageEvent,
   WebViewModule,
   WebViewNavigation,
   WebViewProps,
@@ -19,15 +21,19 @@ export type {
  * the platform split in `webview-module.ts` / `webview-module.native.ts`, and
  * a caller without it opens the link in the in-app browser instead.
  *
- * Only the three video players load in it: see `LinkPreviewVideo` and
- * `stayOnPlayer` in `components/chat/link-preview-card.tsx`, which keep the
- * WebView's top frame on the video's own player page. Don't render
- * arbitrary web content in it: Android's WebView shares a FileProvider
- * authority with Stripe (#6430).
+ * Only two things load in it: the three video players (see
+ * `LinkPreviewVideo` and `stayOnPlayer` in
+ * `components/chat/link-preview-card.tsx`, which keep the WebView's top
+ * frame on the video's own player page), and the phone's PDF viewer, our
+ * own static page (`frapp/resources/pdf-file.tsx`, 3C8, #7300). Don't
+ * render arbitrary web content in it: Android's WebView shares a
+ * FileProvider authority with Stripe (#6430), reached only from a page's
+ * `<input type="file">` chooser. Neither page has one, and the viewer's
+ * page has no inputs, links or network at all.
  */
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",
-  whenUnavailable: "video links open in the browser.",
+  whenUnavailable: "video links open in the browser, and PDFs in the share sheet.",
   load: requireWebView,
 });
 

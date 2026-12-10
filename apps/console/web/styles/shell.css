@@ -51,6 +51,46 @@ svg.dots{stroke-width:3}
 .hd h1{font-size:27px;font-weight:300;letter-spacing:-.02em;white-space:nowrap;line-height:36px}
 .col{padding:2px 28px 24px;display:flex;flex-direction:column;gap:18px;flex:1;min-width:0}
 
+/* The bar across the top of every page (#7467): sites as dots, a small meter per account, the circle that opens the panel. */
+.sbb{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:18px;height:40px;padding:0 12px 0 20px;border-bottom:1px solid var(--line);background:rgba(20,19,23,.94);border-radius:20px 20px 0 0;font-size:12.5px;flex:none}
+.sbu{display:flex;align-items:center;gap:16px;min-width:0}
+.sbs{display:flex;align-items:center;gap:6px}
+.sbs .s{width:9px;height:9px}
+.sbs .s:after{display:none}
+.sbs .s.wt{border-width:0;background:var(--warn)}
+.sbs .s.bad{background:var(--bad)}
+.sbc{display:flex;align-items:center;gap:14px;margin-left:auto;min-width:0}
+.sbm{display:flex;align-items:center;gap:6px;color:var(--mut);white-space:nowrap}
+.sbm b{min-width:16px;color:#f5f5f5;font-weight:600;font-variant-numeric:tabular-nums}
+.sbg{display:block;width:52px;height:6px;flex:none;stroke:none}
+.sbg .sbg0{fill:rgba(255,255,255,.08)}
+.sbg .sbg1{fill:rgba(255,255,255,.5)}
+.sbg .sbgn{fill:rgba(242,192,99,.45)}
+.sbm.hot .sbg1{fill:var(--warn)}
+.sbm.full .sbg1{fill:var(--bad)}
+.sbm.full b{color:var(--bad)}
+.sbm.none .sbg0{fill:none;stroke:rgba(255,255,255,.18);stroke-dasharray:3 3;stroke-width:1;vector-effect:non-scaling-stroke}
+.sbm.none b{color:var(--mut2)}
+.sbo{width:26px;height:26px;border-radius:50%;border:1px solid var(--line2);background:transparent;color:var(--mut);display:grid;place-items:center;font:inherit;font-size:11.5px;font-weight:700;padding:0;flex:none;font-variant-numeric:tabular-nums}
+.sbo.on{border-color:var(--acc-bd);background:var(--acc-bg);color:var(--acc)}
+.sbo:hover,.sbo[aria-expanded="true"]{box-shadow:0 0 0 3px rgba(231,200,107,.25)}
+.sbx{position:absolute;right:10px;top:calc(100% + 8px);width:440px;max-width:calc(100% - 20px);max-height:calc(100vh - 90px);overflow-y:auto;background:var(--float);border:1px solid var(--line2);border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.55);padding:14px;display:flex;flex-direction:column;gap:10px;z-index:7}
+.sbx h3{margin:0;font-size:13px;color:var(--mut);font-weight:600}
+.sxa{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sxh{display:flex;align-items:center;gap:8px;min-width:0;font-size:13.5px}
+.sxh b{font-weight:600;flex:none;max-width:45%}
+.sxh .mt{margin-left:auto;font-size:12.5px;color:var(--mut2);min-width:0}
+.sxm{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.sxw{display:flex;flex-direction:column;gap:3px;min-width:0}
+.sxw>.mt{font-size:11.5px;color:var(--mut2)}
+.sxs{display:flex;flex-direction:column;gap:5px}
+.sxsn{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0}
+.sxsn .s{width:12px;height:12px}
+.sxsn .s:after{display:none}
+.sxsn .mt{margin-left:auto;color:var(--mut2);font-variant-numeric:tabular-nums}
+.sxs .ups{height:14px}
+.sxl{align-self:flex-end;font-size:13px}
+
 /* A window too short for the places and the account row: the whole sidebar scrolls, with no bar. */
 @media (max-height:520px) and (min-width:821px){
   .sd{overflow-y:auto;scrollbar-width:none}
@@ -75,6 +115,10 @@ svg.dots{stroke-width:3}
   .me .bx{display:none}
   .me .menu.up .pop{top:calc(100% + 6px);bottom:auto}
   .pane{margin:12px;min-height:0}
+  .sbb{padding:0 8px 0 12px;gap:10px}
+  .sbs>.mu,.sbn{display:none}
+  .sbc{gap:10px}
+  .sbg{width:32px}
   .hd{flex-wrap:wrap;padding:10px 12px;row-gap:6px}
   .col{padding:2px 12px 16px}
 }

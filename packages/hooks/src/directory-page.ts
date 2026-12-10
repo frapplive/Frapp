@@ -1,0 +1,768 @@
+/**
+ * The new tree's Directory (#6454, 3D2 to 3D4; boards R8Dir, R8Office,
+ * R8Member, R8Bulk, R8Exec, R8Phones, R15Directory): its words, its five
+ * sorts, the groups "Sorted by office" and "Sorted by pledge class" draw, a
+ * member's facts, and an Invited row's line. Web (`apps/web/frapp/directory`)
+ * and the phone (`apps/mobile/frapp/directory`) both read them from here, so
+ * the two apps say the same things in the same order.
+ *
+ * The filter itself, the sort comparator and a row's one line are
+ * `./directory-list` (3D1); the filter's rows are `./directory-filter-rows`.
+ */
+import { formatPhone, formatWeekdayDay } from "@repo/formatting";
+import {
+  compareRolesByRank,
+  correctionDraft,
+  correctionPatch,
+  heldRoles,
+  isBaseRole,
+  isEveryoneRole,
+  type ProfileCorrectionPatch,
+  type RankableRole,
+  type TierPositions,
+} from "@repo/validation";
+import { memberLabel } from "./display-names";
+import {
+  fraternalOrderComparator,
+  fraternalRank,
+  type FraternalRankMember,
+} from "./fraternal-order";
+
+/** The Directory's three lists. Invited only for someone who can invite. */
+export type DirectoryList = "actives" | "alumni" | "invited";
+
+/**
+ * The new tree's sorts (R8Dir, R8Phones' sheet): one picker that sorts and
+ * groups. The values are today's `sort` address values where one exists (its short
+ * `points` and `service` read through `offeredSort`'s aliases), so
+ * a link from today's Directory keeps its order. Z to A and Fewest points are
+ * left out on purpose (MANIFEST § Round 8, "Left out on purpose").
+ */
+export type DirectorySort =
+  "name:asc" | "office" | "order:asc" | "points:desc" | "service:desc" | "year";
+
+export const DIRECTORY_DEFAULT_LIST_SORT: DirectorySort = "name:asc";
+
+export type DirectorySortOption = {
+  value: DirectorySort;
+  /** The row in the picker: "Most points". */
+  label: string;
+  /** The pill's words while it is the sort: "Sorted by most points". */
+  says: string;
+};
+
+function sortOption(value: DirectorySort, label: string): DirectorySortOption {
+  return {
+    value,
+    label,
+    says: `Sorted by ${label.charAt(0).toLowerCase()}${label.slice(1)}`,
+  };
+}
+
+/**
+ * The sorts a list offers. Actives: Name, Office, the chapter's word for a
+ * pledge class while it keeps classes, then Most points and Most service
+ * hours while their module is on. Alumni: Name and Class year (R8Phones'
+ * alumni, grouped by the year they graduated). Invited has no sort.
+ */
+export function directorySorts(input: {
+  list: DirectoryList;
+  /** The chapter's word for a pledge class ("Pledge class", "Line"), or `null` when it keeps none. */
+  classWord: string | null;
+  points: boolean;
+  service: boolean;
+}): DirectorySortOption[] {
+  if (input.list === "invited") return [];
+  if (input.list === "alumni") {
+    return [sortOption("name:asc", "Name"), sortOption("year", "Class year")];
+  }
+  return [
+    sortOption("name:asc", "Name"),
+    sortOption("office", "Office"),
+    ...(input.classWord ? [sortOption("order:asc", input.classWord)] : []),
+    ...(input.points ? [sortOption("points:desc", "Most points")] : []),
+    ...(input.service
+      ? [sortOption("service:desc", "Most service hours")]
+      : []),
+  ];
+}
+
+/**
+ * Today's short `sort` address values, which the app's own links still write
+ * (`POINTS_STANDINGS_HREF` is `/members?sort=points`), read as the sorts they
+ * name, as today's Directory reads them (`SORT_FROM_PARAM`).
+ */
+const SORT_ALIASES: Readonly<Record<string, string>> = {
+  points: "points:desc",
+  service: "service:desc",
+};
+
+/** `value` when the list offers it, else the list's default (name). */
+export function offeredSort(
+  value: string | null | undefined,
+  options: readonly DirectorySortOption[],
+): DirectorySort {
+  const asked = value ? (SORT_ALIASES[value] ?? value) : value;
+  return (
+    options.find((option) => option.value === asked)?.value ??
+    DIRECTORY_DEFAULT_LIST_SORT
+  );
+}
+
+/**
+ * The typed words to light in a name: lower-cased, each once, longest first,
+ * since where two words match at one place the first in the list wins (as
+ * search's `matchWords` orders them).
+ */
+export function searchWords(typed: string): string[] {
+  return [...new Set(typed.toLowerCase().split(/\s+/))]
+    .filter((word) => word.length > 0)
+    .sort((a, b) => b.length - a.length);
+}
+
+/** The sort as the address writes it: today's short value where it has one. */
+export function sortAddressValue(sort: string): string {
+  return (
+    Object.entries(SORT_ALIASES).find(([, full]) => full === sort)?.[0] ?? sort
+  );
+}
+
+/**
+ * An officer's Edit name and year, checked by the one copy of the rules
+ * (`@repo/validation` `correctionPatch`, which today's editor uses too): the
+ * field that can't be sent with its words, or the body holding only what
+ * changed (empty when nothing did).
+ */
+export function memberCorrection(
+  saved: { name: string; year: number | null },
+  draft: { name: string; year: string },
+): {
+  nameError: string | null;
+  yearError: string | null;
+  patch: ProfileCorrectionPatch | null;
+} {
+  const result = correctionPatch(
+    correctionDraft({ displayName: saved.name, graduationYear: saved.year }),
+    { name: draft.name, graduationYear: draft.year },
+  );
+  if (result.ok)
+    return { nameError: null, yearError: null, patch: result.patch };
+  return {
+    nameError: result.field === "name" ? result.message : null,
+    yearError: result.field === "graduationYear" ? result.message : null,
+    patch: null,
+  };
+}
+
+/** The standing a sort ranks by, or `null` for one that doesn't. */
+export function sortStanding(sort: DirectorySort): "points" | "service" | null {
+  if (sort === "points:desc") return "points";
+  if (sort === "service:desc") return "service";
+  return null;
+}
+
+/** The fields of a `GET /v1/members` row the groups read. */
+export type DirectoryGroupMember = FraternalRankMember & {
+  user_id: string;
+  role_ids?: readonly string[] | null;
+  graduation_year?: number | null;
+};
+
+/** A role as the office groups read it. */
+export type OfficeRole = RankableRole & {
+  is_system?: boolean;
+};
+
+export type OfficeRow<M> = {
+  role: OfficeRole;
+  /** Who holds it, by name. Empty: "Nobody yet". */
+  holders: M[];
+};
+
+export type OfficeSection<M> = {
+  /** The tier's id, or `"other"` for the roles in no tier. */
+  key: string;
+  title: string;
+  rows: OfficeRow<M>[];
+  /** The first section shows in full; the rest are cut to {@link OFFICE_PREVIEW_COUNT}. */
+  cut: boolean;
+};
+
+/** How many rows a cut office section shows before "Show all N" (R8Office). */
+export const OFFICE_PREVIEW_COUNT = 4;
+
+/**
+ * "Sorted by office" (R8Office): who holds what, by tier. Each tier is a
+ * section in the tier's order, its roles in rank order (`compareRolesByRank`,
+ * the order the Roles page lists them), each with the members holding it. The
+ * roles in no tier follow as one last section. The top tier shows in full and
+ * the rest are cut, because with 47 roles in use the list is long.
+ *
+ * Left out: the Everyone role every member holds and the three base roles
+ * (New Member, Actives, Alumni), which half the chapter holds and say nothing
+ * about an office. A tier with no roles left is dropped.
+ */
+export function groupByOffice<M extends DirectoryGroupMember>(input: {
+  members: readonly M[];
+  roles: readonly OfficeRole[];
+  tiers: readonly { id: string; name: string; position: number }[];
+  positions: TierPositions;
+  /** The heading for the roles in no tier. */
+  otherTitle?: string;
+}): OfficeSection<M>[] {
+  const { members, roles, tiers, positions } = input;
+  const offices = roles
+    .filter((role) => !isEveryoneRole(role) && !isBaseRole(role))
+    .sort((a, b) => compareRolesByRank(a, b, positions));
+  const holdersOf = new Map<string, M[]>();
+  for (const member of members) {
+    for (const role of heldRoles(offices, [...(member.role_ids ?? [])])) {
+      const list = holdersOf.get(role.id) ?? [];
+      list.push(member);
+      holdersOf.set(role.id, list);
+    }
+  }
+  const byName = (a: M, b: M) =>
+    memberLabel(a.display_name, a.user_id).localeCompare(
+      memberLabel(b.display_name, b.user_id),
+    );
+  const rowOf = (role: OfficeRole): OfficeRow<M> => ({
+    role,
+    holders: [...(holdersOf.get(role.id) ?? [])].sort(byName),
+  });
+  const known = new Set(tiers.map((tier) => tier.id));
+  const sections: OfficeSection<M>[] = [...tiers]
+    .sort((a, b) => a.position - b.position)
+    .map((tier) => ({
+      key: tier.id,
+      title: tier.name,
+      rows: offices.filter((role) => role.tier_id === tier.id).map(rowOf),
+      cut: true,
+    }));
+  const other = offices
+    .filter((role) => !role.tier_id || !known.has(role.tier_id))
+    .map(rowOf);
+  sections.push({
+    key: "other",
+    title: input.otherTitle ?? DIRECTORY_WORDS.otherRoles,
+    rows: other,
+    cut: true,
+  });
+  const kept = sections.filter((section) => section.rows.length > 0);
+  if (kept[0]) kept[0] = { ...kept[0], cut: false };
+  return kept;
+}
+
+export type ClassSection<M> = {
+  /** The class's id, or `"none"` for members with no class. */
+  key: string;
+  title: string;
+  rows: { member: M; rank: number | null }[];
+};
+
+/**
+ * "Sorted by pledge class": a section per class, oldest first, each in
+ * fraternal order, every row carrying its place in the whole chapter
+ * (`fraternalRank`, #6529). Members with no class, or whose class the list no
+ * longer holds, follow as one last section with no place. Empty classes are
+ * left out.
+ */
+export function groupByPledgeClass<M extends DirectoryGroupMember>(input: {
+  members: readonly M[];
+  classes: readonly { id: string; name: string }[];
+  /** The heading for members with no class: "No pledge class". */
+  noneTitle: string;
+}): ClassSection<M>[] {
+  const { members, classes } = input;
+  const ranks = fraternalRank(members, classes);
+  const compare = fraternalOrderComparator(classes);
+  const known = new Set(classes.map((entry) => entry.id));
+  const rowsOf = (list: M[]) =>
+    [...list].sort(compare).map((member) => ({
+      member,
+      rank: ranks.get(member.user_id) ?? null,
+    }));
+  const sections: ClassSection<M>[] = classes.map((entry) => ({
+    key: entry.id,
+    title: entry.name,
+    rows: rowsOf(members.filter((m) => m.pledge_class_id === entry.id)),
+  }));
+  sections.push({
+    key: "none",
+    title: input.noneTitle,
+    rows: rowsOf(
+      members.filter(
+        (m) => !m.pledge_class_id || !known.has(m.pledge_class_id),
+      ),
+    ),
+  });
+  return sections.filter((section) => section.rows.length > 0);
+}
+
+/**
+ * Alumni "Sorted by class year" (R8Phones): a section per graduating year,
+ * newest first ("Class of 2026"), by name inside, then the alumni with no
+ * year.
+ */
+export function groupByClassYear<M extends DirectoryGroupMember>(
+  members: readonly M[],
+): ClassSection<M>[] {
+  const byName = (a: M, b: M) =>
+    memberLabel(a.display_name, a.user_id).localeCompare(
+      memberLabel(b.display_name, b.user_id),
+    );
+  const years = [
+    ...new Set(
+      members
+        .map((m) => m.graduation_year)
+        .filter((year): year is number => typeof year === "number"),
+    ),
+  ].sort((a, b) => b - a);
+  const sections: ClassSection<M>[] = years.map((year) => ({
+    key: String(year),
+    title: DIRECTORY_WORDS.classOf(year),
+    rows: members
+      .filter((m) => m.graduation_year === year)
+      .sort(byName)
+      .map((member) => ({ member, rank: null })),
+  }));
+  const none = members
+    .filter((m) => typeof m.graduation_year !== "number")
+    .sort(byName);
+  if (none.length > 0) {
+    sections.push({
+      key: "none",
+      title: DIRECTORY_WORDS.noClassYear,
+      rows: none.map((member) => ({ member, rank: null })),
+    });
+  }
+  return sections;
+}
+
+/** An alumnus's row line (R8Phones, R15Directory): "Class of 2024 · Denver". */
+export function alumnusRowLine(member: {
+  graduation_year?: number | null;
+  current_city?: string | null;
+  current_company?: string | null;
+}): string | null {
+  const parts = [
+    typeof member.graduation_year === "number"
+      ? DIRECTORY_WORDS.classOf(member.graduation_year)
+      : null,
+    member.current_city?.trim() || null,
+    member.current_company?.trim() || null,
+  ].filter((part): part is string => !!part);
+  return parts.length > 0 ? parts.join(" · ") : null;
+}
+
+/** One fact on a member's page: a label and its value, in the page's order. */
+export type MemberFact = {
+  key:
+    | "company"
+    | "city"
+    | "class"
+    | "year"
+    | "major"
+    | "birthday"
+    | "phone"
+    | "email";
+  label: string;
+  value: string;
+  /** The raw value to copy, call or text, where it differs from what shows. */
+  raw?: string;
+};
+
+const MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * A member's facts as plain lines (R8Member, R15Directory's alumnus): an
+ * alumnus leads with where they are now, because that is what people look
+ * an alumnus up for. A fact the member hasn't given is left out, never drawn
+ * as "Not set" (an officer's "Set" rows are the page's own, R8Exec).
+ */
+export function memberFacts(input: {
+  member: {
+    is_alumni?: boolean | null;
+    current_company?: string | null;
+    current_city?: string | null;
+    graduation_year?: number | null;
+    major?: string | null;
+    birthday_month?: number | null;
+    birthday_day?: number | null;
+    phone?: string | null;
+    email?: string | null;
+    order_number?: number | null;
+  };
+  /** The member's class's name, or `null`. */
+  className: string | null;
+  /** The chapter's word for a pledge class. */
+  classWord: string;
+}): MemberFact[] {
+  const { member, className, classWord } = input;
+  const facts: MemberFact[] = [];
+  const push = (
+    key: MemberFact["key"],
+    label: string,
+    value: string | null | undefined,
+    raw?: string,
+  ) => {
+    const text = value?.trim();
+    if (text)
+      facts.push(
+        raw ? { key, label, value: text, raw } : { key, label, value: text },
+      );
+  };
+  if (member.is_alumni) {
+    push("company", DIRECTORY_WORDS.worksAt, member.current_company);
+    push("city", DIRECTORY_WORDS.livesIn, member.current_city);
+  }
+  const number =
+    typeof member.order_number === "number" ? member.order_number : null;
+  push(
+    "class",
+    classWord,
+    className
+      ? number !== null
+        ? `${className}, number ${number}`
+        : className
+      : null,
+  );
+  push(
+    "year",
+    DIRECTORY_WORDS.graduating,
+    typeof member.graduation_year === "number"
+      ? String(member.graduation_year)
+      : null,
+  );
+  push("major", DIRECTORY_WORDS.major, member.major);
+  const month = member.birthday_month;
+  const day = member.birthday_day;
+  push(
+    "birthday",
+    DIRECTORY_WORDS.birthday,
+    typeof month === "number" &&
+      month >= 1 &&
+      month <= 12 &&
+      typeof day === "number"
+      ? `${MONTHS[month - 1]} ${day}`
+      : null,
+  );
+  if (member.phone?.trim()) {
+    push(
+      "phone",
+      DIRECTORY_WORDS.phone,
+      formatPhone(member.phone),
+      member.phone.trim(),
+    );
+  }
+  push("email", DIRECTORY_WORDS.email, member.email);
+  return facts;
+}
+
+/** A member's phone number as a `tel:` or `sms:` address keeps it: digits and a leading +. */
+export function dialable(phone: string): string {
+  const trimmed = phone.trim();
+  const digits = trimmed.replace(/[^\d]/g, "");
+  return trimmed.startsWith("+") ? `+${digits}` : digits;
+}
+
+function dayWords(at: string | null | undefined, now: Date): string | null {
+  if (!at) return null;
+  const date = new Date(at);
+  if (Number.isNaN(date.getTime())) return null;
+  if (date.toDateString() === now.toDateString()) return "today";
+  return formatWeekdayDay(date, now);
+}
+
+/** The fields of an Invited row its line reads (`InvitedRowDto`). */
+export type InvitedLineRow = {
+  role: string;
+  email: string | null;
+  reusable: boolean;
+  status: "pending" | "joined" | "expired";
+  created_at: string;
+  expires_at: string;
+  invited_by_id: string;
+  invited_by_name: string;
+  joined_name: string | null;
+  joined_at: string | null;
+  use_count: number;
+};
+
+/** An Invited row's title: the address, who joined, or "A link". */
+export function invitedRowTitle(row: InvitedLineRow): string {
+  if (row.status === "joined" && row.joined_name?.trim()) {
+    return row.joined_name.trim();
+  }
+  if (row.reusable) return DIRECTORY_WORDS.aLink;
+  return row.email?.trim() || DIRECTORY_WORDS.anInvite;
+}
+
+/**
+ * An Invited row's one line (R15Directory): the role it grants, then what
+ * happened and when, and who sent it ("you" for the viewer).
+ * - Waiting: "As New Member · Sent today by you"; a link says how many used
+ *   it ("Used 2 times") once someone has, else who made it.
+ * - Joined: "Joined Saturday, November 28 · Invited by Cole Hartman".
+ * - Ran out: "As New Member · Ran out Sunday, November 22".
+ */
+export function invitedRowLine(
+  row: InvitedLineRow,
+  viewerId: string | null,
+  now: Date = new Date(),
+): string {
+  const by =
+    viewerId && row.invited_by_id === viewerId
+      ? "you"
+      : row.invited_by_name.trim() || null;
+  const role = `As ${row.role}`;
+  if (row.status === "joined") {
+    const when = dayWords(row.joined_at, now);
+    return [
+      when ? `Joined ${when}` : "Joined",
+      by ? (by === "you" ? "Invited by you" : `Invited by ${by}`) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  if (row.status === "expired") {
+    const when = dayWords(row.expires_at, now);
+    return [role, when ? `Ran out ${when}` : "Ran out"].join(" · ");
+  }
+  if (row.reusable) {
+    if (row.use_count > 0) {
+      return `${role} · ${DIRECTORY_WORDS.usedTimes(row.use_count)}`;
+    }
+    const made = dayWords(row.created_at, now);
+    return [
+      role,
+      [made ? `Made ${made}` : "Made", by ? `by ${by}` : null]
+        .filter(Boolean)
+        .join(" "),
+    ].join(" · ");
+  }
+  const sent = dayWords(row.created_at, now);
+  return [
+    role,
+    [sent ? `Sent ${sent}` : "Sent", by ? `by ${by}` : null]
+      .filter(Boolean)
+      .join(" "),
+  ].join(" · ");
+}
+
+/** The symbol an Invited row wears (R15Directory): waiting, joined or ran out. */
+export function invitedRowStatus(
+  row: Pick<InvitedLineRow, "status">,
+): "waiting" | "done" | "excused" {
+  if (row.status === "joined") return "done";
+  if (row.status === "expired") return "excused";
+  return "waiting";
+}
+
+/** The word under an Invited row's symbol, on hover or press. */
+export function invitedRowWord(row: Pick<InvitedLineRow, "status">): string {
+  if (row.status === "joined") return DIRECTORY_WORDS.joined;
+  if (row.status === "expired") return DIRECTORY_WORDS.ranOut;
+  return DIRECTORY_WORDS.waiting;
+}
+
+/** One member's answer from `POST /v1/members/give-role`, as the bulk mode shows it. */
+export type GiveRoleOutcome = "given" | "held" | "refused" | "failed";
+
+/** A `POST /v1/members/give-role` result's outcome, as the bulk mode names it. */
+export function giveRoleOutcome(result: {
+  outcome: "given" | "already_held" | "refused" | "failed";
+}): GiveRoleOutcome {
+  return result.outcome === "already_held" ? "held" : result.outcome;
+}
+
+/** The words for each outcome (R8Bulk). */
+export function giveRoleOutcomeWord(outcome: GiveRoleOutcome): string {
+  switch (outcome) {
+    case "given":
+      return DIRECTORY_WORDS.given;
+    case "held":
+      return DIRECTORY_WORDS.alreadyHeld;
+    case "refused":
+      return DIRECTORY_WORDS.refused;
+    default:
+      return DIRECTORY_WORDS.failed;
+  }
+}
+
+/**
+ * The Directory's words, on both apps (R8Dir to R8Exec, R8Phones,
+ * R15Directory). Today's shared copy (`DIRECTORY_COPY`,
+ * `MEMBER_CONTACT_COPY`, `member-removal-copy`) is read beside these where
+ * it already says the thing.
+ */
+export const DIRECTORY_WORDS = {
+  title: "Directory",
+  lists: "Lists",
+  actives: "Actives",
+  /** A council's one list, which has no actives or alumni (#5933). */
+  members: "Members",
+  alumni: "Alumni",
+  invited: "Invited",
+  searchActives: (count: number) => `Search ${count} actives`,
+  searchAlumni: (count: number) => `Search ${count} alumni`,
+  searchInvited: "Search invites",
+  sortBy: "Sort by",
+  loading: "Loading the directory",
+  /** R15Directory: what a search that found nobody looked through. */
+  nobodyNamed: (query: string) => `Nobody named ${query}`,
+  /** `alumni` is `null` for a council, which has one list of members. */
+  lookedThrough: (actives: number, alumni: number | null) =>
+    alumni === null
+      ? `Looked through ${actives} members`
+      : `Looked through ${actives} actives and ${alumni} alumni`,
+  inviteSomeone: "Invite someone",
+  invite: "Invite",
+  noActives: "No actives yet.",
+  noAlumni: "No alumni yet. Graduated members show here.",
+  noInvites: "Nobody is waiting to join.",
+  noMatch: "Nobody matches these filters.",
+  shownOf: (shown: number, total: number) => `${shown} of ${total}`,
+  clear: "Clear",
+  otherRoles: "Other roles",
+  nobodyYet: "Nobody yet",
+  people: (count: number) => (count === 1 ? "1 person" : `${count} people`),
+  showAll: (count: number) => `Show all ${count}`,
+  noPledgeClass: (word: string) => `No ${word.toLowerCase()}`,
+  classOf: (year: number) => `Class of ${year}`,
+  noClassYear: "No class year",
+  pending: "Not finished setting up",
+  noBaseRoleYet: "No base role yet",
+  waitingSection: "Waiting",
+  recentSection: "In the last 14 days",
+  aLink: "A link",
+  anInvite: "An invite",
+  usedTimes: (count: number) =>
+    count === 1 ? "Used once" : `Used ${count} times`,
+  waiting: "Waiting",
+  joined: "Joined",
+  ranOut: "Ran out",
+  copyLink: "Copy the link",
+  linkCopied: "Link copied",
+  copyLinkFailed: "Couldn't copy the link",
+  sendAgain: "Send again",
+  sentAgain: (email: string) => `Sent again to ${email}`,
+  sendAgainFailed: "Couldn't send it again",
+  takeBack: "Take it back",
+  takeBackTitle: (what: string) => `Take back the invite to ${what}?`,
+  takeBackLinkTitle: "Take back this link?",
+  takeBackLine: "The link stops working at once.",
+  takenBack: "Invite taken back",
+  takeBackFailed: "Couldn't take the invite back",
+  inviteActions: (what: string) => `Actions for ${what}`,
+  cantLoad: "Couldn't load the directory",
+  cantLoadInvited: "Couldn't load who was invited",
+  // A member's page.
+  memberLoading: "Loading the member",
+  memberGone: "This member isn't in the chapter anymore.",
+  message: "Message",
+  call: "Call",
+  text: "Text",
+  email: "Email",
+  worksAt: "Works at",
+  livesIn: "Lives in",
+  graduating: "Graduating",
+  major: "Major",
+  birthday: "Birthday",
+  phone: "Phone",
+  phoneApp: "Phone app",
+  notSet: "Not set",
+  set: "Set",
+  roles: "Roles",
+  moreRoles: (count: number) => `${count} more`,
+  fewerRoles: "Show fewer",
+  addRole: "Add role",
+  points: "Points",
+  pointsLine: (total: string, place: string | null) =>
+    place ? `${total} · ${place}` : total,
+  placeOf: (rank: number, of: number) => `${ordinal(rank)} of ${of}`,
+  moreDetails: "More details",
+  joinedOn: (day: string) => `Joined ${day}`,
+  invitedBy: (name: string) => `Invited by ${name}`,
+  joinedWithLink: "Joined with the chapter link",
+  memberActions: (name: string) => `More for ${name}`,
+  editNameAndYear: "Edit name and year",
+  giveRole: "Give a role",
+  removeFrom: (chapter: string) => `Remove from ${chapter}`,
+  removeTitle: (name: string, chapter: string) =>
+    `Remove ${name} from ${chapter}?`,
+  remove: "Remove",
+  removed: (name: string) => `${name} was removed`,
+  removeFailed: (name: string) => `Couldn't remove ${name}`,
+  nameLabel: "Name",
+  yearLabel: "Graduating year",
+  save: "Save",
+  saved: "Saved",
+  saveFailed: "Couldn't save the changes",
+  // Officer tools.
+  inviteTo: (chapter: string) => `Invite to ${chapter}`,
+  inviteAddresses: "Email addresses",
+  inviteAddressesHint: "Type or paste addresses",
+  notAnAddress: "One address is not finished",
+  notAddresses: (count: number) => `${count} addresses are not finished`,
+  tooManyAddresses: (max: number) =>
+    `Up to ${max} addresses at a time. Remove some, then send.`,
+  addAddressFirst: "Add an address first",
+  asRole: (role: string) => `As ${role}`,
+  send: (count: number) => (count > 0 ? `Send ${count}` : "Send"),
+  sent: (count: number) =>
+    count === 1 ? "Invite sent" : `${count} invites sent`,
+  sendFailed: "Couldn't send the invites",
+  someNotSent: (count: number) =>
+    count === 1 ? "1 invite wasn't sent" : `${count} invites weren't sent`,
+  linkTitle: "A link anyone can join with",
+  linkLine: (role: string, until: string) => `${role} · ${until}`,
+  makeLink: "Make a link",
+  makeLinkFailed: "Couldn't make the link",
+  removeAddress: (email: string) => `Remove ${email}`,
+  // Give a role to several (R8Bulk).
+  giveRoleToSeveral: "Give a role to several",
+  chosen: (count: number) => `${count} selected`,
+  choose: (name: string) => `Choose ${name}`,
+  cancel: "Cancel",
+  findRole: "Find a role",
+  showAllRoles: (count: number) => `Show all ${count} roles`,
+  pickSomeoneFirst: "Choose someone first",
+  giving: (role: string) => `Giving ${role}`,
+  given: "Given",
+  alreadyHeld: "Already held",
+  refused: "Not given",
+  failed: "Didn't go through",
+  retryFailed: "Try those again",
+  done: "Done",
+  gaveRole: (role: string, count: number) =>
+    `${role} given to ${count === 1 ? "1 member" : `${count} members`}`,
+} as const;
+
+function ordinal(n: number): string {
+  const mod100 = n % 100;
+  if (mod100 >= 11 && mod100 <= 13) return `${n}th`;
+  switch (n % 10) {
+    case 1:
+      return `${n}st`;
+    case 2:
+      return `${n}nd`;
+    case 3:
+      return `${n}rd`;
+    default:
+      return `${n}th`;
+  }
+}

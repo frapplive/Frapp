@@ -22,6 +22,7 @@ import {
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
   existingTaskLine,
+  isWaitingTask,
   useSimilarTasks,
   type AiSuggestion,
   type AiSuggestionDismissReason,
@@ -146,10 +147,6 @@ type Doing = "accept" | "dismiss" | "already" | "keep";
 
 type SuggestedTask = NonNullable<AiSuggestion["task"]>;
 type Waiting = AiSuggestion & { task: SuggestedTask };
-
-function isWaitingTask(item: AiSuggestion): item is Waiting {
-  return item.kind === "task" && item.task !== null;
-}
 
 type SuggestedEvent = NonNullable<AiSuggestion["event"]>;
 type WaitingEvent = AiSuggestion & { event: SuggestedEvent };
