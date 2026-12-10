@@ -1,3 +1,4 @@
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
@@ -21,8 +22,14 @@ export type RowKit = {
   reactionsOf: (message: ChatMessage) => ReactionState;
   /** The message a reply answers, where it is loaded. */
   quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
-  /** The message's menu: the five rows and More (`messageMenu`). */
-  menuOf: (message: ChatMessage) => readonly MenuEntry[];
+  /**
+   * The message's menu: the five rows and More (`messageMenu`). `photos` are
+   * the message's photos where its row has read them, for Download (#7567).
+   */
+  menuOf: (
+    message: ChatMessage,
+    photos?: readonly ViewerImage[],
+  ) => readonly MenuEntry[];
   /** Reply, where the member can. */
   canReply: boolean;
   startReply: (message: ChatMessage) => void;

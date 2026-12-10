@@ -43,8 +43,8 @@ import {
   ImageViewer,
   useImageViewer,
   type ImageViewerState,
-  type ViewerImage,
 } from "./image-viewer";
+import type { ViewerImage } from "@repo/chat-core/attachments";
 
 /**
  * The chat thread's image viewer on mobile (#2874), on the shared photo pager

@@ -930,6 +930,12 @@ export const timing = {
    * page at every pixel.
    */
   pageRedrawRest: 150,
+  /**
+   * Web: between one photo's download and the next when a message's photos
+   * download together (#7567). A browser takes a burst from one click as a
+   * pop-up storm and keeps only the first.
+   */
+  downloadGap: 250,
 } as const;
 
 export type TimingToken = keyof typeof timing;

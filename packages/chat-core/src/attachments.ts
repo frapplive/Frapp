@@ -74,6 +74,48 @@ export function viewableImageExtension(
   return (base !== null && VIEWABLE_IMAGE_EXTENSIONS.get(base)) || null;
 }
 
+/** One of a message's photos, as the phone's viewer and its Save read it. */
+export interface ViewerImage {
+  id: string;
+  filename: string;
+  contentType: string | null;
+  url: string;
+  /**
+   * The timeline's preview copy, already on disk from the thread, drawn
+   * while the original loads so the viewer opens on the photo, not a blank.
+   */
+  previewUrl: string | null;
+}
+
+/** The fields of an attachment row {@link viewerImages} reads. */
+interface AttachmentRow {
+  id: string;
+  filename: string;
+  content_type: string | null;
+  download_url: string;
+  preview_url?: string | null;
+}
+
+/**
+ * A message's images, in order: the attachments {@link isViewableImage}
+ * accepts. The phone's viewer pages through them, and Save to Photos and the
+ * message menu's Save or Download row (#7567) save them, so the three agree
+ * on what counts as a message's photos.
+ */
+export function viewerImages(
+  attachments: readonly AttachmentRow[],
+): ViewerImage[] {
+  return attachments
+    .filter((attachment) => isViewableImage(attachment.content_type))
+    .map((attachment) => ({
+      id: attachment.id,
+      filename: attachment.filename,
+      contentType: attachment.content_type,
+      url: attachment.download_url,
+      previewUrl: attachment.preview_url ?? null,
+    }));
+}
+
 /**
  * How many photos and files one message carries, on web (today's composer
  * and the new tree's) and on the phone. A pick, paste or drop past it

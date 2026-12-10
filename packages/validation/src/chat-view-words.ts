@@ -21,6 +21,19 @@ export const MESSAGE_MENU_WORDS = {
   /** Opens the message's thread beside the conversation (R6Menu, R6Thread). */
   replyInThread: "Reply in a thread",
   copyText: "Copy text",
+  /**
+   * A photo message's own photos to the computer, on web and the desktop app
+   * (#7567): Download, the photo viewer's word for it (`PHOTOS_COPY.download`).
+   */
+  downloadPhotos: (count: number) =>
+    count === 1 ? "Download photo" : `Download ${count} photos`,
+  /**
+   * The same on the phone: to the camera roll, named as the member's phone
+   * names it ("Photos" on iOS, "your gallery" on Android), as the photo
+   * viewer's Save says it.
+   */
+  savePhotos: (count: number, place: string) =>
+    count === 1 ? `Save to ${place}` : `Save ${count} photos to ${place}`,
   save: "Save",
   saved: "Remove from saved",
   pin: "Pin to the channel",

@@ -1,5 +1,5 @@
 import { useMessageAttachments } from "@repo/hooks";
-import { viewerImages } from "@/components/chat/image-viewer";
+import { viewerImages } from "@repo/chat-core/attachments";
 import { ListRow } from "@/components/list-section";
 import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { useSavePhotos } from "@/lib/use-save-photos";

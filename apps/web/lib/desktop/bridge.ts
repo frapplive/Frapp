@@ -42,6 +42,12 @@ export type DesktopBridge = {
   updateStatus?(): Promise<unknown>;
   /** Install the waiting update now: the app quits, installs and reopens. */
   restartToUpdate?(): void;
+  /**
+   * Just before a chat photo downloads: when it was taken (ISO), which the
+   * shell gives the saved file as its modified time (#7567). Absent in a
+   * shell built before #7567.
+   */
+  datePhotoDownload?(url: string, takenAt: string): void;
 };
 
 /** The shell's bridge, or `null` in a browser and on the server. */

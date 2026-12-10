@@ -288,6 +288,9 @@ export * from "./phone-reach";
 export * from "./photo-albums";
 // The phone's photo viewers' shared words.
 export * from "./photo-viewer";
+// The minimal EXIF a member's photo keeps (orientation, capture time), read
+// and written by the API's metadata stripper and the phone (#7567).
+export * from "./photo-exif";
 // What each points category is called, and the officer action's one name,
 // on web and phone (#5950).
 export * from "./point-category";

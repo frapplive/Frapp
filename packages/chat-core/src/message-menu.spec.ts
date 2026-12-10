@@ -3,6 +3,7 @@ import { MESSAGE_MENU_WORDS } from "@repo/validation";
 import {
   MESSAGE_MENU_ROW_LABELS,
   messageMenuRows,
+  savePhotosLabel,
   type MessageMenuRowsInput,
 } from "./message-menu";
 import { CLOSE_POLL_LABEL } from "./polls";
@@ -105,6 +106,28 @@ describe("messageMenuRows", () => {
     expect(MESSAGE_MENU_ROW_LABELS.closePoll).toBe(CLOSE_POLL_LABEL);
     expect(MESSAGE_MENU_ROW_LABELS.replyInThread).toBe(
       MESSAGE_MENU_WORDS.replyInThread,
+    );
+  });
+
+  it("puts a photo message's Save or Download right after Copy text (#7567)", () => {
+    expect(
+      messageMenuRows({ ...everything(false), canSavePhotos: true }).main,
+    ).toEqual(["reply", "replyInThread", "copyText", "savePhotos", "save"]);
+    expect(messageMenuRows({ ...NONE, canSavePhotos: true }).main).toEqual([
+      "savePhotos",
+      "save",
+    ]);
+    expect(messageMenuRows(everything(false)).main).not.toContain("savePhotos");
+  });
+
+  it("words the photo row for each app (#7567)", () => {
+    expect(savePhotosLabel({ app: "web" }, 1)).toBe("Download photo");
+    expect(savePhotosLabel({ app: "web" }, 3)).toBe("Download 3 photos");
+    expect(savePhotosLabel({ app: "phone", place: "Photos" }, 1)).toBe(
+      "Save to Photos",
+    );
+    expect(savePhotosLabel({ app: "phone", place: "your gallery" }, 2)).toBe(
+      "Save 2 photos to your gallery",
     );
   });
 });

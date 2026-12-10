@@ -10,6 +10,7 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CONTROL_WORDS,
+  jpegWithExif,
   MESSAGE_MENU_WORDS,
   tooLongRefusal,
 } from "@repo/validation";
@@ -18,7 +19,11 @@ import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Composer, heldReason } from "./composer";
-import { messageMenu, type MessageMenuInput } from "./message-menu";
+import {
+  downloadPhotos,
+  messageMenu,
+  type MessageMenuInput,
+} from "./message-menu";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;
 // these specs mount it without the API client.
@@ -109,6 +114,95 @@ function rows(entries: readonly MenuEntry[]): string[] {
       : [row];
   });
 }
+
+describe("Download photo (#7567)", () => {
+  const photo = (n: number) => ({
+    id: `p${n}`,
+    filename: `IMG_${n}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/signed/p${n}?download=IMG_${n}.jpg`,
+    previewUrl: null,
+  });
+
+  it("follows Copy text on a message with photos, counting them", () => {
+    expect(rows(menu({ photos: [photo(1)] })).slice(1, 4)).toEqual([
+      MESSAGE_MENU_WORDS.copyText,
+      "Download photo",
+      MESSAGE_MENU_WORDS.save,
+    ]);
+    expect(rows(menu({ photos: [photo(1), photo(2)] }))).toContain(
+      "Download 2 photos",
+    );
+  });
+
+  it("isn't offered on a message without photos", () => {
+    expect(rows(menu()).join()).not.toContain("Download");
+    expect(rows(menu({ photos: [] })).join()).not.toContain("Download");
+  });
+
+  it("downloads each photo through its signed link, a moment apart", () => {
+    vi.useFakeTimers();
+    try {
+      const clicked: { href: string; download: string }[] = [];
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(function (this: HTMLAnchorElement) {
+          clicked.push({ href: this.href, download: this.download });
+        });
+      downloadPhotos([photo(1), photo(2)], null, { bridge: null });
+      expect(clicked).toEqual([
+        { href: photo(1).url, download: "IMG_1.jpg" },
+      ]);
+      vi.runAllTimers();
+      expect(clicked.map((link) => link.download)).toEqual([
+        "IMG_1.jpg",
+        "IMG_2.jpg",
+      ]);
+      // Nothing is left in the page.
+      expect(document.querySelectorAll("a[download]")).toHaveLength(0);
+      click.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("in the desktop app, dates each file from its capture time, else the sent time", async () => {
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    const noted: [string, string][] = [];
+    const bridge = {
+      openExternal: async () => false,
+      datePhotoDownload: (url: string, at: string) => noted.push([url, at]),
+    };
+    const dated = jpegWithExif(
+      Uint8Array.from([0xff, 0xd8, 0xff, 0xdb, 0, 3, 0, 0xff, 0xda, 0, 2, 0x12, 0xff, 0xd9]),
+      1,
+      { dateTime: "2025:06:01 14:30:05", offset: "+02:00" },
+    )!;
+    const fetchPhoto = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes("p1")
+        ? new Response(new Blob([dated as BlobPart]), { status: 206 })
+        : new Response("", { status: 403 }),
+    ) as unknown as typeof fetch;
+    downloadPhotos([photo(1)], "2026-12-01T10:00:00.000Z", {
+      bridge,
+      fetchPhoto,
+    });
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(noted).toEqual([[photo(1).url, "2025-06-01T12:30:05.000Z"]]);
+    downloadPhotos([photo(2)], "2026-12-01T10:00:00.000Z", {
+      bridge,
+      fetchPhoto,
+    });
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    expect(noted[1]).toEqual([photo(2).url, "2026-12-01T10:00:00.000Z"]);
+    expect(fetchPhoto).toHaveBeenCalledWith(photo(1).url, {
+      headers: { Range: "bytes=0-131071" },
+    });
+    click.mockRestore();
+  });
+});
 
 describe("Close poll (#6804)", () => {
   it("comes first in More, before Pin, and never red", () => {

@@ -397,6 +397,8 @@ Each declaration pins `public = false`, an `allowed_mime_types` list, and `file_
 
 **Photo metadata (#6470):** no stored photo keeps the GPS position or device identifiers its EXIF carried. The phone re-encodes every JPEG it uploads, which writes none; and every write that claims an uploaded photo (a chat send, an album add, a task photo, a service proof, a document or minutes file, a Backwork file, a profile photo, a logo, a chat background) first strips the stored object losslessly, keeping only its orientation, as do Google Drive copies (`stripUploadedPhotoMetadata`, `apps/api/src/application/services/uploaded-photo-metadata.ts`). The server half covers the web app, which uploads files as picked, and older phone builds. Photos stored before it are #6494.
 
+_2026-12-10 ([#7567](https://github.com/frapplive/Frapp/issues/7567), asked by Paul):_ the capture time is kept too. The minimal block that goes back holds the orientation and `DateTimeOriginal` (with `OffsetTimeOriginal` and `SubSecTimeOriginal` where the camera wrote them), each written only in EXIF's own shape, so a saved photo is filed under the day it was taken. The phone reads the picker's `exif` for that date alone, drops the rest at the pick, and writes the same block into its re-encode. The reader and writer are one module, `packages/validation/src/photo-exif.ts`, shared by the API and the phone. A capture time places nobody, but it can say when a member was somewhere, which differs from the sent time for a photo taken days earlier: a privacy change Paul accepted with the plan.
+
 ---
 
 ## 8. Realtime (Supabase Realtime)

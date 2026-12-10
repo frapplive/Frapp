@@ -23,6 +23,7 @@ export const IPC = {
   takeUpdateProblem: "frapp-desktop:take-update-problem",
   updateStatus: "frapp-desktop:update-status",
   restartToUpdate: "frapp-desktop:restart-to-update",
+  datePhotoDownload: "frapp-desktop:date-photo-download",
 } as const;
 
 export type FrappDesktopBridge = {
@@ -65,6 +66,13 @@ export type FrappDesktopBridge = {
   updateStatus(): Promise<UpdateStatus>;
   /** Install the waiting update now: the app quits, installs and reopens. */
   restartToUpdate(): void;
+  /**
+   * Called just before the page downloads a chat photo (#7567): when the
+   * photo was taken (ISO), for the shell to give the saved file as its
+   * modified time. Only that address's next download is dated
+   * (`download-date.ts`).
+   */
+  datePhotoDownload(url: string, takenAt: string): void;
 };
 
 /** The badge stops counting where the dock does: macOS shows up to 99999. */
