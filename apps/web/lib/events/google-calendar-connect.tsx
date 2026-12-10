@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import {
   errorCopy,
+  GOOGLE_CALENDAR_CONNECT_COPY,
   GOOGLE_CALENDAR_RETURN_COPY,
   GOOGLE_CALENDAR_RETURN_PARAMS,
   googleCalendarDisconnectCopy,
@@ -17,14 +18,7 @@ import {
 import { useConfirmDialog } from "@/components/shared/confirm-dialog";
 import { useToast } from "@/lib/hooks/use-toast";
 
-/** Google Calendar on the web, which Open Google Calendar opens. */
-export const GOOGLE_CALENDAR_WEB = "https://calendar.google.com/calendar/r";
-
-/** The toast a finished sign-in shows, wherever it lands. */
-const GOOGLE_CALENDAR_CONNECTED_TOAST = {
-  title: "Google Calendar connected",
-  description: "Your events show up there within a minute.",
-} as const;
+export { GOOGLE_CALENDAR_WEB } from "@repo/hooks";
 
 /**
  * Google Calendar's connect and disconnect for one web screen: the Events
@@ -49,7 +43,7 @@ export function useGoogleCalendarConnection(
     } catch (error) {
       toast({
         variant: "destructive",
-        description: errorCopy(error, "Couldn't open Google. Try again."),
+        description: errorCopy(error, GOOGLE_CALENDAR_CONNECT_COPY.openFailed),
       });
     }
   }
@@ -63,11 +57,14 @@ export function useGoogleCalendarConnection(
     if (!ok) return;
     try {
       await disconnectMutation.mutateAsync();
-      toast({ description: "Google Calendar disconnected." });
+      toast({ description: GOOGLE_CALENDAR_CONNECT_COPY.disconnected });
     } catch (error) {
       toast({
         variant: "destructive",
-        description: errorCopy(error, "Couldn't disconnect. Try again."),
+        description: errorCopy(
+          error,
+          GOOGLE_CALENDAR_CONNECT_COPY.disconnectFailed,
+        ),
       });
     }
   }
@@ -123,7 +120,13 @@ export function useGoogleCalendarReturn() {
     if (!finish || !chapterId) return;
     pending.current = null;
     confirmConnect(finish)
-      .then(() => toast({ ...GOOGLE_CALENDAR_CONNECTED_TOAST }))
+      .then(() =>
+        // The toast a finished sign-in shows, wherever it lands.
+        toast({
+          title: GOOGLE_CALENDAR_CONNECT_COPY.connectedTitle,
+          description: GOOGLE_CALENDAR_CONNECT_COPY.connectedLine,
+        }),
+      )
       .catch((error: unknown) =>
         toast({
           variant: "destructive",

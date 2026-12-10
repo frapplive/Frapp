@@ -1,0 +1,118 @@
+import { renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  chapterId: "c1" as string | null,
+  confirmGoogle: vi.fn(),
+  confirmDiscord: vi.fn(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+const refresh = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@tanstack/react-query", () => ({ useQueryClient: () => ({}) }));
+vi.mock("@repo/chat-core/discord-author-reads", () => ({
+  discordAuthorsMovedByLink: () => ["d1"],
+  refreshTimelinesForDiscordAuthor: refresh,
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  const idle = { mutateAsync: vi.fn(), isPending: false };
+  return {
+    ...actual,
+    useActiveChapterId: () => state.chapterId,
+    useGoogleCalendarStatus: () => ({ data: undefined }),
+    useStartGoogleCalendarConnect: () => idle,
+    useDisconnectGoogleCalendar: () => idle,
+    useConfirmGoogleCalendarConnect: () => ({
+      mutateAsync: state.confirmGoogle,
+    }),
+    useDiscordAuthorLink: () => ({ data: undefined }),
+    useBeginDiscordAuthorLink: () => idle,
+    useConfirmDiscordAuthorLink: () => ({
+      mutateAsync: state.confirmDiscord,
+      isPending: false,
+    }),
+    useUnlinkDiscordAuthor: () => idle,
+  };
+});
+
+import { useDiscordRow, useGoogleCalendarRow } from "./linked-apps-actions";
+
+function arriveAt(search: string) {
+  window.history.replaceState(null, "", `/preferences${search}`);
+}
+
+/**
+ * The two sign-ins' returns to Settings › Linked apps (3F3, #7445): read
+ * once, taken out of the address at once, finished once.
+ */
+describe("Linked apps' returns", () => {
+  beforeEach(() => {
+    state.chapterId = "c1";
+    for (const fn of [
+      state.confirmGoogle,
+      state.confirmDiscord,
+      toast,
+      refresh,
+    ]) {
+      fn.mockReset();
+    }
+    state.confirmGoogle.mockResolvedValue(undefined);
+    state.confirmDiscord.mockResolvedValue({
+      discord_user_id: "d1",
+      messages_linked: 2,
+    });
+  });
+  afterEach(() => window.history.replaceState(null, "", "/"));
+
+  it("finishes Google's sign-in once and strips its code", async () => {
+    arriveAt("?section=apps&gcal=confirm&gcal_code=code&gcal_state=st");
+    const { rerender } = renderHook(() => useGoogleCalendarRow());
+    expect(window.location.search).toBe("?section=apps");
+    await waitFor(() =>
+      expect(state.confirmGoogle).toHaveBeenCalledWith({
+        code: "code",
+        state: "st",
+      }),
+    );
+    rerender();
+    expect(state.confirmGoogle).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith({
+        line: expect.stringContaining("Google Calendar connected"),
+      }),
+    );
+  });
+
+  it("waits for a chapter before finishing", async () => {
+    state.chapterId = null;
+    arriveAt("?section=apps&gcal=confirm&gcal_code=code&gcal_state=st");
+    const { rerender } = renderHook(() => useGoogleCalendarRow());
+    expect(state.confirmGoogle).not.toHaveBeenCalled();
+    state.chapterId = "c1";
+    rerender();
+    await waitFor(() => expect(state.confirmGoogle).toHaveBeenCalledTimes(1));
+  });
+
+  it("spends Discord's handshake once and strips it", async () => {
+    arriveAt("?section=apps&discord=pending&handshake=h1");
+    renderHook(() => useDiscordRow());
+    expect(window.location.search).toBe("?section=apps");
+    await waitFor(() =>
+      expect(state.confirmDiscord).toHaveBeenCalledWith({ handshake: "h1" }),
+    );
+    await waitFor(() => expect(refresh).toHaveBeenCalled());
+    expect(state.confirmDiscord).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing on an ordinary visit", () => {
+    arriveAt("?section=apps");
+    renderHook(() => useGoogleCalendarRow());
+    renderHook(() => useDiscordRow());
+    expect(state.confirmGoogle).not.toHaveBeenCalled();
+    expect(state.confirmDiscord).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+  });
+});

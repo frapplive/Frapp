@@ -4,6 +4,7 @@ import { DISCORD_ROUTES_WRITE_FOR_MEMBERS } from "@/lib/discord-error-copy";
 import { useCallback, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
+  DISCORD_LINK_FAILURE_COPY,
   DISCORD_LINK_RETURN_COPY,
   discordLinkedMessage,
   discordUnlinkedMessage,
@@ -120,7 +121,7 @@ export function DiscordRow() {
           variant: "destructive",
           description: getErrorMessage(
             error,
-            "Couldn't link your Discord account. Try again.",
+            DISCORD_LINK_FAILURE_COPY.confirm,
             DISCORD_ROUTES_WRITE_FOR_MEMBERS,
           ),
         });
@@ -141,7 +142,7 @@ export function DiscordRow() {
         variant: "destructive",
         description: getErrorMessage(
           error,
-          "Couldn't start linking your Discord account.",
+          DISCORD_LINK_FAILURE_COPY.start,
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,
         ),
       });
@@ -163,7 +164,7 @@ export function DiscordRow() {
         variant: "destructive",
         description: getErrorMessage(
           error,
-          "Couldn't unlink your Discord account.",
+          DISCORD_LINK_FAILURE_COPY.unlink,
           DISCORD_ROUTES_WRITE_FOR_MEMBERS,
         ),
       });

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CALENDAR_LINK_COPY,
   calendarAppLinks,
   useCalendarFeedLink,
   useResetCalendarFeedLink,
@@ -33,36 +34,34 @@ export function useCalendarLinkActions({ enabled }: { enabled: boolean }) {
       // undefined and the call throws before any promise exists.
       await navigator.clipboard.writeText(url);
       toast({
-        description:
-          "Link copied. Paste it where your calendar app adds a calendar by URL.",
+        description: CALENDAR_LINK_COPY.copied,
       });
     } catch {
       toast({
         variant: "destructive",
-        title: "Copy failed",
-        description: "Try again, or add it to a calendar app instead.",
+        title: CALENDAR_LINK_COPY.copyFailedTitle,
+        description: CALENDAR_LINK_COPY.copyFailedLine,
       });
     }
   }
 
   async function resetLink() {
     const ok = await confirm({
-      title: "Reset your calendar link?",
-      description:
-        "Calendars using your current link will go empty at their next update. Subscribe again with the new link afterwards.",
-      confirmLabel: "Reset link",
+      title: CALENDAR_LINK_COPY.resetTitle,
+      description: CALENDAR_LINK_COPY.resetLine,
+      confirmLabel: CALENDAR_LINK_COPY.resetConfirm,
       tone: "destructive",
     });
     if (!ok) return;
     try {
       await reset.mutateAsync();
       toast({
-        description: "Link reset. Subscribe again to keep your calendar.",
+        description: CALENDAR_LINK_COPY.resetDone,
       });
     } catch {
       toast({
         variant: "destructive",
-        description: "Couldn't reset your link. Try again.",
+        description: CALENDAR_LINK_COPY.resetFailed,
       });
     }
   }

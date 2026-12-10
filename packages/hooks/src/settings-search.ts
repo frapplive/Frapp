@@ -1267,6 +1267,21 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     phone: { screen: "/preferences", page: "ai", anchor: "ai" },
   },
   {
+    // Delete your History (R15Settings, Paul's pick of November 30): only
+    // the new Settings has it (`newSettingsOnly`), so today's search never
+    // sends anyone to a page without it.
+    id: "delete-history",
+    label: "Delete your History",
+    area: "personal",
+    section: "Frapp Intelligence",
+    home: { page: "intelligence" },
+    keywords: ["ask history", "clear chats", "delete chats", "ai history"],
+    needsAi: true,
+    newSettingsOnly: true,
+    web: { page: "ai", anchor: "ai" },
+    phone: { screen: "/preferences", page: "ai", anchor: "ai" },
+  },
+  {
     id: "sign-in",
     label: "Sign in",
     area: "personal",

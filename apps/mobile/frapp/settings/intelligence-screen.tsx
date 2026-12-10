@@ -1,0 +1,233 @@
+import { useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import * as WebBrowser from "expo-web-browser";
+import {
+  INTELLIGENCE_PAGE_WORDS,
+  SETTINGS_WINDOW_WORDS,
+  settingsPageById,
+  useAiChapterSettings,
+  useAiConsent,
+  useCurrentChapter,
+  useFrappAiChoice,
+  usePermissionList,
+} from "@repo/hooks";
+import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
+import {
+  AI_SWITCHES,
+  CONTROL_WORDS,
+  FRAPP_AI_COPY,
+  aiSwitchesInEffect,
+  can,
+} from "@repo/validation";
+import { PRIVACY_LINK } from "@/lib/more/legal";
+import { useMeetGate } from "../ask/meet-sheet";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
+import { color, font, space, text } from "../theme";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { Header } from "../ui/header";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { SETTINGS_LIST_TITLES } from "./settings-list";
+
+/**
+ * Your Frapp Intelligence page on the phone (3F3, #7445; R15Settings): the
+ * same rows in the same order and words as web's. Off, it is one row: the
+ * switch, which opens Meet Frapp Intelligence, the one place it is turned
+ * on (`spec/behavior/ai.md` § Consent). On, the switch turns it off at
+ * once, and Delete your History asks, then deletes every chat kept in this
+ * chapter. An officer who sees the chapter's switches
+ * (`chapter-config:view`) also has the door to them, under the chapter's
+ * name. Where the server has no AI the page has nothing to change.
+ */
+export function IntelligenceScreen() {
+  const consentRead = useAiConsent();
+  const choice = useFrappAiChoice();
+  const { ensureConsent, consentSheet } = useMeetGate();
+  const consent = choice.consent;
+
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={SETTINGS_LIST_TITLES.personal}
+          title={settingsPageById("intelligence").title}
+        />
+      }
+    >
+      {consent === undefined ? (
+        consentRead.isError ? (
+          <ErrorCard
+            title={FRAPP_AI_COPY.loadFailed}
+            error={consentRead.error}
+            retrying={consentRead.isFetching}
+            onRetry={() => void consentRead.refetch()}
+          />
+        ) : consentRead.isPaused ? (
+          // The first read waits for the network: a retry can't help.
+          <EmptyLine line={FRAPP_AI_COPY.offlineDescription} />
+        ) : (
+          <Skeleton label={FRAPP_AI_COPY.settingsTitle}>
+            <Group>
+              <SkeletonRow lead="none" size="compact" />
+            </Group>
+          </Skeleton>
+        )
+      ) : consent === null ? (
+        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
+      ) : (
+        <IntelligenceRows
+          on={consent.answer === "yes"}
+          pending={choice.pending}
+          turnOn={() => void ensureConsent().catch(() => undefined)}
+          turnOff={() =>
+            choice.notNow().then(
+              () => toast({ line: FRAPP_AI_COPY.turnedOff }),
+              () => toast({ line: FRAPP_AI_COPY.turnOffFailed }),
+            )
+          }
+        />
+      )}
+      {consentSheet}
+    </Screen>
+  );
+}
+
+function IntelligenceRows({
+  on,
+  pending,
+  turnOn,
+  turnOff,
+}: {
+  on: boolean;
+  pending: boolean;
+  turnOn: () => void;
+  turnOff: () => void;
+}) {
+  const open = useShellNav();
+  const chapterName = useCurrentChapter().data?.name;
+  const officer = can("chapter-config:view", usePermissionList());
+  const chapterAi = useAiChapterSettings({ enabled: officer });
+  const deleteAll = useDeleteAllAskConversations();
+  const [asking, setAsking] = useState(false);
+
+  async function deleteHistory() {
+    try {
+      const count = await deleteAll.mutateAsync();
+      setAsking(false);
+      toast({ line: INTELLIGENCE_PAGE_WORDS.deleted(count) });
+    } catch {
+      setAsking(false);
+      toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed });
+    }
+  }
+
+  return (
+    <View style={styles.groups}>
+      <View>
+        <Group>
+          <Row
+            title={FRAPP_AI_COPY.settingsSwitch}
+            meta={FRAPP_AI_COPY.settingsCaption}
+            trailing={
+              <Switch
+                label={FRAPP_AI_COPY.settingsSwitch}
+                checked={on}
+                disabled={pending}
+                onCheckedChange={(next) => (next ? turnOn() : turnOff())}
+              />
+            }
+          />
+          {on ? (
+            <Row
+              size="compact"
+              danger
+              title={INTELLIGENCE_PAGE_WORDS.deleteHistory}
+              onOpen={() => setAsking(true)}
+            />
+          ) : null}
+        </Group>
+        <Text style={styles.footnote}>
+          {FRAPP_AI_COPY.settingsFootnote}{" "}
+          <Text
+            accessibilityRole="link"
+            style={styles.link}
+            onPress={() =>
+              void WebBrowser.openBrowserAsync(PRIVACY_LINK.url).catch(
+                () => undefined,
+              )
+            }
+          >
+            {FRAPP_AI_COPY.privacyLink}
+          </Text>
+          .
+        </Text>
+      </View>
+      {officer && chapterAi.data ? (
+        <View>
+          {chapterName ? <SectionHeader title={chapterName} /> : null}
+          <Group>
+            <Row
+              size="compact"
+              title={INTELLIGENCE_PAGE_WORDS.chapterRow}
+              meta={INTELLIGENCE_PAGE_WORDS.chapterValue(
+                aiSwitchesInEffect(chapterAi.data),
+                AI_SWITCHES.length,
+              )}
+              trailing={
+                <Symbol name="open" size="small" tint={color.textFaint} />
+              }
+              onOpen={() =>
+                open(settingsPageRoute({ id: "chapter-intelligence" }))
+              }
+            />
+          </Group>
+        </View>
+      ) : null}
+      <Dialog
+        open={asking}
+        title={INTELLIGENCE_PAGE_WORDS.deleteHistoryTitle}
+        line={INTELLIGENCE_PAGE_WORDS.deleteHistoryLine(chapterName)}
+        onClose={() => setAsking(false)}
+        actions={
+          <>
+            <Button
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setAsking(false)}
+            />
+            <Button
+              size="base"
+              variant="danger"
+              label={INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
+              pending={deleteAll.isPending}
+              onPress={() => void deleteHistory()}
+            />
+          </>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  groups: { gap: space[4] },
+  footnote: {
+    ...text("meta"),
+    color: color.textMuted,
+    paddingHorizontal: space[1],
+    marginTop: space[1],
+  },
+  link: {
+    fontFamily: font.semibold,
+    color: color.text,
+    textDecorationLine: "underline",
+  },
+});

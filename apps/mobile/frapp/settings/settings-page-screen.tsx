@@ -16,8 +16,11 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { AccountScreen } from "./account-screen";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
+import { IntelligenceScreen } from "./intelligence-screen";
+import { LinkedAppsScreen } from "./linked-apps-screen";
 import {
   ConversationsYouChangedScreen,
   NotificationsScreen,
@@ -33,7 +36,8 @@ import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
  * `apps/web/frapp/settings/settings-window.tsx`). Until a page's new look
  * is built, it lists its settings under its tabs, each opening where it
  * lives today, lit at it; each step of 3F swaps its pages in (3F2, #7444:
- * Notifications and Chat).
+ * Notifications and Chat; 3F3, #7445: Linked apps, Frapp Intelligence and
+ * Account).
  */
 export function SettingsPageScreen({
   id,
@@ -113,6 +117,10 @@ export const BUILT_PAGE_SCREENS: Partial<
     ),
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+  // 3F3 (#7445).
+  "linked-apps": LinkedAppsScreen,
+  intelligence: IntelligenceScreen,
+  account: AccountScreen,
   // 3F4 (#7446).
   "chapter-profile": ({ view, straight }) => (
     <ChapterProfilePageScreen view={view} straight={straight} />

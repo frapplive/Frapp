@@ -87,6 +87,11 @@ type RowProps = {
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
   /**
+   * The row destroys something when opened (Delete account, Delete your
+   * History): its title is red, and it sits last (the menu's rule).
+   */
+  danger?: boolean;
+  /**
    * Actions a screen reader offers on the row beside its menu's (a rotor
    * entry on VoiceOver, TalkBack's actions menu), for what a finger does by
    * a gesture no screen reader can discover: the Chat list's swipe back to
@@ -129,6 +134,7 @@ function RowView({
   menuAs = "menu",
   label,
   spokenActions,
+  danger = false,
   radio = false,
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
@@ -146,6 +152,7 @@ function RowView({
             styles.title,
             emphasis === "unread" && styles.titleUnread,
             emphasis === "read" && styles.titleRead,
+            danger && styles.titleDanger,
           ]}
         >
           {lit && lit.length > 0 ? (
@@ -375,6 +382,7 @@ const styles = StyleSheet.create({
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
+  titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres

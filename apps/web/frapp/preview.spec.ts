@@ -150,6 +150,22 @@ describe("new Frapp preview routing", () => {
       // the new tree (3C12 and 3C13, #7304 and #7305).
       ["/documents?view=backwork", "/x/documents"],
       ["/backwork/upload", "/x/backwork/upload"],
+      // Where Google Calendar's, Discord's and Link a sign-in method's
+      // returns land, on Settings' built pages (3F3, #7445).
+      ["/preferences?section=apps", "/x/settings/linked-apps"],
+      [
+        "/preferences?section=apps&gcal=confirm&gcal_code=c&gcal_state=s",
+        "/x/settings/linked-apps",
+      ],
+      [
+        "/preferences?section=apps&discord=pending&handshake=h",
+        "/x/settings/linked-apps",
+      ],
+      ["/preferences?section=account&linking=google", "/x/settings/account"],
+      [
+        "/preferences?section=account&linking=apple&linkError=x",
+        "/x/settings/account",
+      ],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -169,6 +185,11 @@ describe("new Frapp preview routing", () => {
       // Pages the new tree doesn't serve.
       "/activity",
       "/eventsx",
+      // Today's other settings, until Settings' old-link map (3F10).
+      "/preferences",
+      "/preferences?section=invoices",
+      "/preferences?section=notifications",
+      "/preferences?section=apps&frapp_new=0",
     ])("with the cookie on, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
     });
@@ -206,6 +227,8 @@ describe("new Frapp preview routing", () => {
       "/f/sigma-spring",
       "/withdraw",
       "/recruitment/confirm",
+      "/preferences?section=apps",
+      "/preferences?section=account&linking=google",
     ])("without the cookie, %s stays on today's page", (address) => {
       expect(servedFrom(newFrappRewrites(), address, "")).toBeNull();
       expect(
@@ -591,7 +614,10 @@ describe("Backwork's old links (3C13, #7305)", () => {
   });
 
   it.each<[string, string]>([
-    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [`/backwork?${key}=x`, ON]),
+    ...BACKWORK_KEPT_PARAMS.map((key): [string, string] => [
+      `/backwork?${key}=x`,
+      ON,
+    ]),
     ["/backwork?panel=cleanup", ON],
     [`/backwork?${CURRENT_APP_PARAM}=0`, ON],
     ["/backwork", ""],
