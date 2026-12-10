@@ -1,7 +1,10 @@
 /*
- * The platform marks the Apps section names Frapp's apps by. Apple and
- * Android are Simple Icons' paths (CC0); Windows is its four panes; the web
- * is a plain globe, since Frapp runs in any browser, not one.
+ * The platform marks the Apps section names Frapp's apps by. The Apple and
+ * Android drawings are Simple Icons' paths: CC0 covers the drawings, not the
+ * marks, which stay their owners' trademarks under their own terms (Google
+ * asks for an attribution line wherever the Android robot appears; Apple
+ * limits its logo outside the store badges). Windows is its four panes; the
+ * web is a plain globe, since Frapp runs in any browser, not one.
  */
 
 type IconProps = { size?: number };

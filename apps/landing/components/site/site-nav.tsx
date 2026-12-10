@@ -31,15 +31,23 @@ function useAtEnd(own: React.RefObject<HTMLElement | null>) {
         document.querySelector(".closing .acts") ?? document.querySelector(".foot");
       if (!el || !end) return;
       if (!away) rest = el.getBoundingClientRect().bottom;
-      away = end.getBoundingClientRect().top < rest + 16;
+      // Never hide the nav out from under focus: a keyboard or screen
+      // reader user on one of its links keeps it until they move on.
+      const wrap = el.parentElement ?? el;
+      away =
+        end.getBoundingClientRect().top < rest + 16 && !wrap.contains(document.activeElement);
       setAtEnd(away);
     };
     check();
     window.addEventListener("scroll", check, { passive: true });
     window.addEventListener("resize", check);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", check);
     return () => {
       window.removeEventListener("scroll", check);
       window.removeEventListener("resize", check);
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", check);
     };
   }, [own]);
   return atEnd;

@@ -82,10 +82,13 @@ export function DesktopWindow() {
   );
 }
 
+// Dates match the rest of Home: the Events scene's chapter meeting is
+// Sunday, November 29, and the minutes keep grad dinner on April 18. Only a
+// state the app shows: events are required or not, with no RSVP.
 const EVENTS = [
-  { day: "Sat", date: "13", title: "Tailgate", when: "11:00 AM · Lot C", tag: "Going" },
-  { day: "Sun", date: "14", title: "Chapter", when: "7:00 PM · Main lounge", tag: "Mandatory" },
-  { day: "Fri", date: "19", title: "Grad dinner", when: "6:00 PM · The hall", tag: null },
+  { month: "Nov", date: "28", title: "Tailgate", when: "11:00 AM · Lot C", tag: null },
+  { month: "Nov", date: "29", title: "Chapter", when: "7:00 PM · Main lounge", tag: "Required" },
+  { month: "Apr", date: "18", title: "Grad dinner", when: "6:00 PM · The hall", tag: null },
 ];
 
 /** Frapp in a browser at app.frapp.live: the week's events. */
@@ -120,18 +123,18 @@ export function BrowserWindow() {
         </div>
         <div className="d-ev">
           <div className="d-eh">
-            Events<span>This week</span>
+            Events<span>Upcoming</span>
           </div>
           {EVENTS.map((e) => (
             <div key={e.title} className="d-er">
               <div className="d-dt">
                 <b>{e.date}</b>
-                {e.day}
+                {e.month}
               </div>
               <div className="d-et">
                 <div className="n">
                   {e.title}
-                  {e.tag ? <span className={e.tag === "Going" ? "d-tg d-go" : "d-tg"}>{e.tag}</span> : null}
+                  {e.tag ? <span className="d-tg">{e.tag}</span> : null}
                 </div>
                 <div className="s">{e.when}</div>
               </div>
@@ -143,11 +146,13 @@ export function BrowserWindow() {
   );
 }
 
+// Jordan's own: the alumni house is his from the minutes (not started yet,
+// as Home's Week section says), the grill from the hero's chat.
 const TASKS = [
   { title: "Book the bus for formal", due: "Thursday", done: false },
+  { title: "Ask if the alumni house is free", due: "Friday", done: false },
   { title: "Bring the grill", due: "Saturday", done: false },
-  { title: "Fix the back steps", due: "April 10", done: false },
-  { title: "Ask if the alumni house is free", due: "Friday", done: true },
+  { title: "Return the folding tables", due: "Monday", done: true },
 ];
 
 /** The phone app, iPhone or Android: Jordan's tasks. */

@@ -405,6 +405,15 @@ button {
     transform 320ms var(--site-ease),
     visibility 0s;
 }
+@media (prefers-reduced-motion: reduce) {
+  .navrow,
+  .bar.only-narrow,
+  .navrow.away,
+  .bar.only-narrow.away {
+    transition: none;
+    transform: none;
+  }
+}
 .navrow.away,
 .bar.only-narrow.away {
   opacity: 0;
@@ -2243,10 +2252,6 @@ button {
   font-weight: 600;
   background: rgba(255, 255, 255, 0.08);
   color: rgba(255, 255, 255, 0.78);
-}
-.dvw .d-tg.d-go {
-  background: rgba(75, 194, 98, 0.16);
-  color: #7fdc97;
 }
 
 /* The phone: a status bar and island, Jordan's tasks, a tab bar. */
