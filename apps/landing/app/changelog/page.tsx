@@ -9,7 +9,7 @@ import { ProsePage } from "../../components/site/prose-page";
 import { routeMetadata } from "../../lib/route-metadata";
 
 export const metadata: Metadata = routeMetadata({
-  title: "Changelog · Frapp",
+  title: "What's new · Frapp",
   description:
     "What's new in Frapp: the changes that reached members, newest first, in the same words the app's What's new uses.",
   path: "/changelog",

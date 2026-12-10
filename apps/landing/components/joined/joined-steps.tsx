@@ -187,8 +187,7 @@ function Joined({
           ) : null}
         </div>
         <div className="glass">
-          <h2 className="d">Bring your exec board.</h2>
-          <p>Send Frapp to the people who run your chapter.</p>
+          <h2 className="d">Who else runs your chapter?</h2>
           <ShareButton surface="joined" />
         </div>
       </section>

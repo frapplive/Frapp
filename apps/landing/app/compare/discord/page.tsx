@@ -5,7 +5,7 @@ import { routeMetadata } from "../../../lib/route-metadata";
 const page = COMPARE_PAGES.discord;
 
 export const metadata: Metadata = routeMetadata({
-  title: "Frapp and Discord · Frapp",
+  title: "Frapp and Discord",
   description: page.lead,
   path: "/compare/discord",
 });

@@ -17,7 +17,7 @@ import { toast, toastLine } from "../ui/toast";
  */
 export function useShareOneSheet(cantLine: string) {
   const sharing = useRef<string | null>(null);
-  return (id: string, read: () => Promise<unknown>) => {
+  const share = (id: string, read: () => Promise<unknown>) => {
     sharing.current = id;
     read()
       .then((payload) =>
@@ -34,4 +34,9 @@ export function useShareOneSheet(cantLine: string) {
         if (sharing.current === id) sharing.current = null;
       });
   };
+  /** Drops a sheet still on its way, so it never lands over what opened next. */
+  share.drop = () => {
+    sharing.current = null;
+  };
+  return share;
 }

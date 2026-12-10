@@ -12,8 +12,9 @@ export function prefersStill(): boolean {
 }
 
 /**
- * Starts a scene the first time a third of it is on screen (or at once, for
- * reduced motion or a browser without IntersectionObserver).
+ * Starts a scene the first time 30% of it is on screen, or it fills 30% of the
+ * screen (or at once, for reduced motion or a browser without
+ * IntersectionObserver).
  */
 export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
@@ -27,14 +28,22 @@ export function useSeen<T extends Element>(): [React.RefObject<T | null>, boolea
       const t = window.setTimeout(() => setRun(true), 0);
       return () => window.clearTimeout(t);
     }
+    // Starts once 30% of the scene is on screen, or once it fills 30% of the
+    // screen: a scene taller than the screen (the phone Minutes card is about
+    // 960px) never shows 30% of itself on the first screen, and sat blank.
+    const seen = (e: IntersectionObserverEntry) => {
+      if (!e.isIntersecting) return false;
+      const screen = e.rootBounds?.height ?? window.innerHeight;
+      return e.intersectionRect.height >= 0.3 * Math.min(e.boundingClientRect.height, screen);
+    };
     const io = new IntersectionObserver(
       (entries) => {
-        if (entries.some((e) => e.isIntersecting)) {
+        if (entries.some(seen)) {
           io.disconnect();
           setRun(true);
         }
       },
-      { threshold: 0.3 },
+      { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1] },
     );
     io.observe(el);
     return () => io.disconnect();

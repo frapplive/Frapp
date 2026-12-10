@@ -109,7 +109,7 @@ export const RESOURCE_MENU_LABELS: Record<ResourceMenuAction, string> = {
  * there is, and Download hands the file to the share sheet, which saves it
  * or sends it on (R4Phones2).
  */
-const PHONE_DOWNLOAD_LABEL = "Save or share";
+export const PHONE_DOWNLOAD_LABEL = "Save or share";
 
 /**
  * The menu's groups, ruled apart by a line as R4Menus draws them: reading

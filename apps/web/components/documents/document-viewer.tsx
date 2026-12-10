@@ -25,7 +25,7 @@ import { useDocumentDownload } from "@/components/documents/use-document-downloa
 import { DriveGlyph } from "@/components/documents/resources-glyphs";
 import type { ChapterDocument } from "@/components/documents/document-types";
 import { destroyPdf, loadPdf, renderPagePreview } from "@/lib/backwork-bulk/pdf";
-import { previewKind, type PreviewKind } from "@/frapp/resources/preview-kind";
+import { previewKind, type PreviewKind } from "@repo/hooks/preview-kind";
 import { cn } from "@/lib/utils";
 
 /** The attribute each row's open control carries, for focus to find it on close. */

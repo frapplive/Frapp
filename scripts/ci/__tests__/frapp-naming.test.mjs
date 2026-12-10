@@ -328,7 +328,7 @@ export const LANDING_ROUTE_TITLES = {
   "apps/landing/app/privacy/page.tsx": "Privacy Policy · Frapp",
   "apps/landing/app/ferpa/page.tsx": "FERPA Notice · Frapp",
   "apps/landing/app/about/page.tsx": "About · Frapp",
-  "apps/landing/app/changelog/page.tsx": "Changelog · Frapp",
+  "apps/landing/app/changelog/page.tsx": "What's new · Frapp",
   "apps/landing/app/chat/page.tsx": "Chat · Frapp",
   "apps/landing/app/events/page.tsx": "Events · Frapp",
   "apps/landing/app/tasks/page.tsx": "Tasks · Frapp",
@@ -337,9 +337,9 @@ export const LANDING_ROUTE_TITLES = {
   "apps/landing/app/ask/page.tsx": "Ask · Frapp",
   "apps/landing/app/chapters/page.tsx": "Chapters · Frapp",
   "apps/landing/app/apps/page.tsx": "Apps · Frapp",
-  "apps/landing/app/compare/groupme/page.tsx": "Frapp and GroupMe · Frapp",
-  "apps/landing/app/compare/discord/page.tsx": "Frapp and Discord · Frapp",
-  "apps/landing/app/joined/page.tsx": "You are on the list · Frapp",
+  "apps/landing/app/compare/groupme/page.tsx": "Frapp and GroupMe",
+  "apps/landing/app/compare/discord/page.tsx": "Frapp and Discord",
+  "apps/landing/app/joined/page.tsx": "Waitlist · Frapp",
 };
 
 /** Routes with no `<head>` of their own: the homepage owns the root one, and /join only redirects. */

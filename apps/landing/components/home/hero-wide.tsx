@@ -146,11 +146,20 @@ export function HeroWide() {
       });
     }
 
+    let lift = 212;
     const size = () => {
       const h = pinned ? Math.max(700, Math.min(880, window.innerHeight / zoom())) : 720;
       pstEl.style.height = `${h}px`;
       heroEl.style.height = `${pinned ? h + 1400 : h}px`;
       if (rows.current) rows.current.style.top = `${Math.round((h - 720) / 2)}px`;
+      // How far the window rises as it grows: up to 212px, but its top stops
+      // 104px below the top of the screen, clear of the docked pill (whose
+      // bottom sits at 92px), on a short laptop as on a tall one.
+      const was = winEl.style.transform;
+      winEl.style.transform = "none";
+      const base = winEl.getBoundingClientRect().top - pstEl.getBoundingClientRect().top;
+      winEl.style.transform = was;
+      lift = Math.max(0, Math.min(212, (base - 104) / zoom()));
     };
     const onScroll = () => {
       const r = heroEl.getBoundingClientRect();
@@ -160,7 +169,7 @@ export function HeroWide() {
       if (p > 0.02 && !done) finish();
       const k = clamp(p / 0.22);
       const e = k * k * (3 - 2 * k);
-      winEl.style.transform = `translate3d(0,${-212 * e}px,0) scale(${1 + 0.28 * e})`;
+      winEl.style.transform = `translate3d(0,${-lift * e}px,0) scale(${1 + 0.28 * e})`;
       winEl.style.height = `${322 + 48 * e}px`;
       if (head.current) {
         const o = 1 - clamp(p / 0.12);

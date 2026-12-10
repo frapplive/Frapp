@@ -20,9 +20,6 @@ const Catch = (
     <div className="pt">
       <b>Dates</b>Parking passes are due to the school by December 12.
     </div>
-    <div className="fs" style={{ marginTop: 14 }}>
-      Each line opens the message it came from.
-    </div>
   </FrappCard>
 );
 
@@ -60,7 +57,7 @@ const Agenda = (
 const Year = (
   <FrappCard key="year" title="Frapp noticed" when="Friday, 9:00 AM">
     <div className="ft">Alumni holiday dinner</div>
-    <div className="fs">Held on December 12, 2025. I don&apos;t see it on this year&apos;s calendar.</div>
+    <div className="fs">Held on December 12, 2025. Not on this year&apos;s calendar yet.</div>
     <div className="fa">
       <FlipButton label="Add to calendar" done="On the calendar" />
       <FlipButton label="Dismiss" done="Dismissed" ghost />
@@ -84,7 +81,7 @@ const Points = (
 const Nudge = (
   <FrappCard key="nudge" title="Frapp nudged Jordan" when="Wednesday, 4:30 PM">
     <div className="ft">Ask if the alumni house is free</div>
-    <div className="fs">Due Friday and not started yet. A good first step is to text the house manager.</div>
+    <div className="fs">Due Friday and not started yet. Start by texting the house manager.</div>
     <div className="fa">
       <FlipButton label="See the task" done="Opened" />
     </div>
@@ -168,9 +165,6 @@ const FromFile = (
     </div>
     <div className="fa">
       <span className="src">Budget, fall 2026</span>
-      <span className="fs" style={{ margin: "0 0 0 6px" }}>
-        Opens the file at that page
-      </span>
     </div>
   </FrappCard>
 );
@@ -214,9 +208,8 @@ const NoGuess = (
   <FrappCard key="noguess" title="Frapp did not guess">
     <div className="you">who won intramurals in 2019</div>
     <div className="ft" style={{ marginTop: 12 }}>
-      I couldn&apos;t find that in your chapter&apos;s documents, minutes or records.
+      Your chapter&apos;s documents, minutes and records don&apos;t say.
     </div>
-    <div className="fs">An answer with no source is never shown.</div>
   </FrappCard>
 );
 

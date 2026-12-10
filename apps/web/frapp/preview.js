@@ -177,6 +177,11 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
+  // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
+  // (`tab`), the sort that also groups (`sort`, today's values where one
+  // exists), and a member open beside the list (`member`). Today's `new`
+  // stays on today's page.
+  "/members": Object.freeze(["tab", "member", "sort"]),
 });
 
 /**
@@ -337,7 +342,7 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
   "/documents": Object.freeze(["type", "new"]),
-  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
   "/settings": Object.freeze([

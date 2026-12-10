@@ -89,6 +89,8 @@ export const SHELL_PATHS = {
   thread: "/x/thread",
   /** A channel's members, pushed over it (#6979): `membersPath`. */
   members: "/x/members",
+  /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
+  member: "/x/member",
   /** A search inside a conversation, pushed over it (#6993). */
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
@@ -113,6 +115,8 @@ export const SHELL_PATHS = {
   resourceUpload: "/x/resource-upload",
   /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/x/resource-access",
+  /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
+  resourceFile: "/x/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
@@ -190,6 +194,17 @@ export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
+/** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */
+export const MEMBER_PARAM = "member";
+
+/**
+ * The path of one member's page, `/x/member?member=<userId>` (3D3, #7435):
+ * pushed from a Directory row, a channel's members and who reacted.
+ */
+export function memberPath(userId: string): string {
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 
@@ -220,6 +235,14 @@ export function resourceUploadPath(folder: string | null): string {
 /** A folder's Who can see and edit, or a file's Who can see, by its id. */
 export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Resources' file viewer's name for its file (3C8). */
+export const RESOURCE_FILE_ID_PARAM = "id";
+
+/** A file opened in the phone's viewer, by its id. */
+export function resourceFilePath(id: string): string {
+  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /** The event screen's names for its event and Ask to be excused. */
@@ -417,6 +440,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,
+  SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
 ];
 

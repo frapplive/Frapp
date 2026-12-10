@@ -13,8 +13,8 @@ export const metadata: Metadata = routeMetadata({
 
 const HOW = [
   {
-    head: "Our chapter gets it first.",
-    body: "We run every change by our own chapter before it ever goes public, so we catch as many bugs as we can before you see them.",
+    head: "Every change runs through our chapter.",
+    body: "We use every change in our own chapter before it ever goes public.",
   },
   {
     head: "Less work, not more features.",
@@ -29,7 +29,7 @@ export default function AboutPage() {
       <section className="wrap page-head" aria-labelledby="about-title">
         <div className="eyebrow">About</div>
         <h1 className="d hl" id="about-title" style={{ maxWidth: "13ch" }}>
-          <span>Made by people who run a chapter.</span>
+          <span>We run a chapter too.</span>
         </h1>
         <p className="page-lead">
           Frapp started inside our own chapter at Rensselaer Polytechnic Institute in Troy, New York.

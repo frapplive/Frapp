@@ -252,7 +252,7 @@ function AskSection() {
     <>
       <section className="band only-wide" aria-labelledby="ask-w">
         <WashField fade="both" />
-        <div className="wrap" style={{ padding: "150px 80px 110px" }}>
+        <div className="wrap" style={{ padding: "110px 80px 80px" }}>
           <div className="split" style={{ gap: 60 }}>
             <div>
               <div className="lab">Ask</div>
