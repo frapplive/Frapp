@@ -68,6 +68,7 @@ export * from "./landing-channel";
 export * from "./legal-acceptance";
 export * from "./linked-apps";
 export * from "./meeting-capture";
+export * from "./meeting-sections-settings";
 export * from "./member-assignments";
 export * from "./member-avatar-color";
 export * from "./member-avatar-paint";

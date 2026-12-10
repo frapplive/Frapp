@@ -230,7 +230,8 @@ export function settingsPageView(
     value === "blocked" ||
     value === "channels" ||
     value === "reports" ||
-    value === "event-types"
+    value === "event-types" ||
+    value === "sections"
     ? value
     : undefined;
 }
@@ -275,6 +276,7 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   "chapter-chat",
   // 3F8 (#7450): Calendar, Meetings and Resources.
   "calendar",
+  "meetings",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {

@@ -21,6 +21,7 @@ import {
   ReportQueueScreen,
 } from "./chapter-chat-screen";
 import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
+import { MeetingSectionsScreen, MeetingsScreen } from "./meetings-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
   ConversationsYouChangedScreen,
@@ -107,6 +108,12 @@ export const BUILT_PAGE_SCREENS: Partial<
       <CalendarEventTypesScreen />
     ) : (
       <CalendarScreen tab={tab} can={can} straight={straight} />
+    ),
+  meetings: ({ view, can, straight }) =>
+    view === "sections" ? (
+      <MeetingSectionsScreen />
+    ) : (
+      <MeetingsScreen can={can} straight={straight} />
     ),
 };
 

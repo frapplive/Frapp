@@ -97,7 +97,8 @@ export type SettingsPageView =
   | "blocked"
   | "channels"
   | "reports"
-  | "event-types";
+  | "event-types"
+  | "sections";
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {
@@ -1022,7 +1023,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Sections in the minutes",
     area: "chapter",
     section: "Meetings",
-    home: { page: "meetings" },
+    home: { page: "meetings", view: "sections" },
     keywords: ["minutes template", "agenda", "officer reports", "minutes"],
     // `MeetingController` carries `members:view` on its class, and both
     // clients draw the sections only with it (#5634).
