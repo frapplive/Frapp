@@ -22,6 +22,15 @@ interface ChartProps {
   filter?: boolean;
   /** A dashed line across the plot at this value, with its words at its right end. */
   goal?: { value: number; label: string };
+  /** Bars only: one bar a step with the series stacked in it, in their order from the bottom, in place of side by side. */
+  stacked?: boolean;
+  /**
+   * Shaded spans behind the plot, each in its series' colour (an account out of usage): `from` and `to` are along the
+   * steps, 0 the first step's start and n the last one's end. Pointing at a step names the spans over it.
+   */
+  bands?: readonly { series: string; from: number; to: number; said: string }[];
+  /** Said after each number in the tooltip and to a screen reader: "%" for shares. */
+  suffix?: string;
 }
 
 const EDGE = { left: 8, right: 8, top: 12, bottom: 24 };
@@ -43,11 +52,13 @@ function dated(count: number, room: number): number[] {
  * no style written into a page). The lines and bars are clipped to the plot,
  * with the steps' dates under it. Pointing at,
  * or tabbing to, a step shows its numbers in a tooltip inside the drawing.
- * A goal, when given, is a dashed line across the plot.
+ * A goal, when given, is a dashed line across the plot. Stacked bars draw
+ * the series one over another in a single bar a step, and bands shade spans
+ * behind the plot in a series' colour, named in the step's tooltip.
  * With more than one series, a chip for each filters it out and back in:
  * this is the account filter. With nothing to plot it is not drawn.
  */
-export function Chart({ title, kind, series, points, filter = true, goal }: ChartProps) {
+export function Chart({ title, kind, series, points, filter = true, goal, stacked = false, bands = [], suffix = "" }: ChartProps) {
   const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const [at, setAt] = useState<number | null>(null);
   const [box, width] = useWidth<SVGSVGElement>();
@@ -57,7 +68,9 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
   const shown = series.filter((name) => !hidden.has(name));
   const colour = (name: string) => `k${(series.indexOf(name) % COLOURS) + 1}`;
   const valueOf = (point: ChartPoint, name: string) => point.values[name] ?? 0;
-  const most = Math.max(1, goal ? goal.value * 1.25 : 0, ...points.flatMap((point) => shown.map((name) => valueOf(point, name))));
+  const stack = stacked && kind === "bar";
+  const tallest = stack ? points.map((point) => shown.reduce((sum, name) => sum + valueOf(point, name), 0)) : points.flatMap((point) => shown.map((name) => valueOf(point, name)));
+  const most = Math.max(1, goal ? goal.value * 1.25 : 0, ...tallest);
   const height = CHART_HEIGHT;
   const room = width - EDGE.left - EDGE.right;
   const slot = room / points.length;
@@ -71,9 +84,16 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
       return next;
     });
 
+  const along = (step: number) => EDGE.left + slot * step;
+  const shaded = bands.filter((band) => shown.includes(band.series) && band.to > band.from);
+  // The spans over a step: what its tooltip and its name add.
+  const over = (index: number) => shaded.filter((band) => band.from < index + 1 && band.to > index);
+  const said = (point: ChartPoint, name: string) => `${name} ${valueOf(point, name)}${suffix}`;
+
   const pointed = at === null ? undefined : points[at];
-  const tipHeight = TIP_LINE * (shown.length + 1) + 12;
-  const tipW = pointed ? tipWidth([pointed.label, ...shown.map((name) => `${name} ${valueOf(pointed, name)}`)], width) : 0;
+  const tipLines = pointed && at !== null ? [pointed.label, ...shown.map((name) => said(pointed, name)), ...over(at).map((band) => band.said)] : [];
+  const tipHeight = TIP_LINE * tipLines.length + 12;
+  const tipW = pointed ? tipWidth(tipLines, width) : 0;
   const tipX = at === null ? 0 : Math.min(Math.max(x(at) - tipW / 2, 0), width - tipW);
   const barWidth = Math.max(1, (slot * 0.7) / Math.max(1, shown.length));
 
@@ -95,6 +115,12 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
             <rect x={EDGE.left} y={0} width={room} height={floor + 1} />
           </clipPath>
         </defs>
+        {shaded.map((band, index) => (
+          <g key={`band${index}`} className={`band ${colour(band.series)}`}>
+            <rect x={along(band.from)} y={EDGE.top - 6} width={Math.max(1, along(band.to) - along(band.from))} height={floor - EDGE.top + 6} />
+            <line x1={along(band.from)} x2={along(band.to)} y1={EDGE.top - 6} y2={EDGE.top - 6} />
+          </g>
+        ))}
         <line className="axis" x1={EDGE.left} x2={width - EDGE.right} y1={floor} y2={floor} />
         {dated(points.length, room).map((index) => {
           const label = fit(points[index]!.label, Math.max(slot, DATE_EVERY) - 8, DATE_EM);
@@ -118,18 +144,30 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
           ? shown.map((name) => (
               <polyline key={name} className={`ln ${colour(name)}`} points={points.map((point, index) => `${x(index)},${y(valueOf(point, name))}`).join(" ")} />
             ))
-          : points.flatMap((point, index) =>
-              shown.map((name, order) => (
-                <rect
-                  key={`${index}:${name}`}
-                  className={`br ${colour(name)}`}
-                  x={x(index) - (barWidth * shown.length) / 2 + barWidth * order}
-                  y={y(valueOf(point, name))}
-                  width={barWidth}
-                  height={floor - y(valueOf(point, name))}
-                />
-              )),
-            )}
+          : stack
+            ? points.flatMap((point, index) => {
+                let base = 0;
+                const width = Math.max(1, slot * 0.6);
+                return shown.map((name) => {
+                  const value = valueOf(point, name);
+                  const top = y(base + value);
+                  const bar = <rect key={`${index}:${name}`} className={`br ${colour(name)}`} x={x(index) - width / 2} y={top} width={width} height={y(base) - top} />;
+                  base += value;
+                  return bar;
+                });
+              })
+            : points.flatMap((point, index) =>
+                shown.map((name, order) => (
+                  <rect
+                    key={`${index}:${name}`}
+                    className={`br ${colour(name)}`}
+                    x={x(index) - (barWidth * shown.length) / 2 + barWidth * order}
+                    y={y(valueOf(point, name))}
+                    width={barWidth}
+                    height={floor - y(valueOf(point, name))}
+                  />
+                )),
+              )}
         </g>
         {points.map((point, index) => (
           <rect
@@ -141,7 +179,7 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
             height={height}
             tabIndex={0}
             role="img"
-            aria-label={`${point.label}: ${shown.map((name) => `${name} ${valueOf(point, name)}`).join(", ")}`}
+            aria-label={[`${point.label}: ${shown.map((name) => said(point, name)).join(", ")}`, ...over(index).map((band) => band.said)].join(". ")}
             onMouseEnter={() => setAt(index)}
             onFocus={() => setAt(index)}
             onBlur={() => setAt(null)}
@@ -151,14 +189,14 @@ export function Chart({ title, kind, series, points, filter = true, goal }: Char
           <g className="tip" transform={`translate(${tipX} 4)`} aria-hidden="true">
             <line className="at" x1={x(at) - tipX} x2={x(at) - tipX} y1={tipHeight} y2={floor - 4} />
             <rect width={tipW} height={tipHeight} rx={8} />
-            <text x={10} y={TIP_LINE + 2} className="th">
-              {fit(pointed.label, tipW - 20)}
-            </text>
-            {shown.map((name, order) => (
-              <text key={name} x={10} y={TIP_LINE * (order + 2) + 2} className={colour(name)}>
-                {fitCount(name, valueOf(pointed, name), tipW - 20)}
-              </text>
-            ))}
+            {tipLines.map((line, order) => {
+              const name = order > 0 && order <= shown.length ? shown[order - 1] : undefined;
+              return (
+                <text key={order} x={10} y={TIP_LINE * (order + 1) + 2} className={order === 0 ? "th" : name ? colour(name) : "tb"}>
+                  {name && pointed ? fitCount(name, `${valueOf(pointed, name)}${suffix}`, tipW - 20) : fit(line, tipW - 20)}
+                </text>
+              );
+            })}
           </g>
         ) : null}
       </svg>

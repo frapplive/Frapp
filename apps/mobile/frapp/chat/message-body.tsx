@@ -38,6 +38,7 @@ import { Emoji } from "../ui/emoji";
 import { useAccent } from "../ui/provider";
 import { OnAccentContext } from "./on-accent";
 import { OverBackgroundContext } from "./over-background";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { openBodyLink } from "./open-link";
 import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
@@ -202,8 +203,9 @@ export function parseMessageBody(
       [remarkMessageTitles, { content }],
       // A task's, an event's or a document's address is a URL too, so its
       // pill is lifted out before bare URLs are linked. On every body, as web's new chat runs it, so the
-      // two draw a pill for the same words.
-      remarkRecordMentions,
+      // two draw a pill for the same words. This build's own dashboard
+      // address counts as well as production's (#7609).
+      [remarkRecordMentions, { origins: [webAppOrigin()] }],
       [remarkBareUrls, { content }],
       remarkBreaks,
       [remarkMentionChips, { content, chips }],

@@ -146,7 +146,8 @@ function message(
   };
 }
 
-const ROOT = message("root", "u2", "chapter is 6:48 sunday. mandatory");
+const ROOT_TITLE = "chapter is 6:48 sunday. mandatory";
+const ROOT = message("root", "u2", ROOT_TITLE);
 const REPLIES = [
   message("r1", "u3", "in the chapter room?"),
   message("r2", "u1", "yes"),
@@ -245,8 +246,9 @@ function pane(
 describe("the thread pane", () => {
   it("draws its title, the conversation, the first message, how many replied, and the replies", () => {
     pane();
+    // Its title is the first message's first line (#7602).
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      SIDE_PANE_WORDS.thread,
+      ROOT_TITLE,
     );
     expect(screen.getByText("# Brothers")).toBeInTheDocument();
     const list = screen.getByRole("list", { name: SIDE_PANE_WORDS.thread });
@@ -264,7 +266,8 @@ describe("the thread pane", () => {
 
   it("prefers the channel's copy of the first message, which its realtime keeps current", () => {
     pane({ heldRoot: { ...ROOT, content: "chapter moved to 7" } });
-    expect(screen.getByText("chapter moved to 7")).toBeInTheDocument();
+    // In the title and in the row.
+    expect(screen.getAllByText("chapter moved to 7")).toHaveLength(2);
   });
 
   it("sends a reply into the thread and empties the box", async () => {
@@ -313,7 +316,9 @@ describe("the thread pane", () => {
     first.unmount();
 
     pane({ rootId: "picked", tools: tools({ mentions: MAYA }) });
-    const again = screen.getByPlaceholderText(SIDE_PANE_WORDS.threadPlaceholder);
+    const again = screen.getByPlaceholderText(
+      SIDE_PANE_WORDS.threadPlaceholder,
+    );
     expect(again).toHaveValue("ask @Maya Kim ");
     await userEvent.type(again, "{Enter}");
     expect(thread.current.send).toHaveBeenCalledWith(
@@ -371,7 +376,7 @@ describe("the thread pane", () => {
   it("follows the thread from its More", async () => {
     pane();
     await userEvent.click(
-      screen.getByRole("button", { name: moreLabel(SIDE_PANE_WORDS.thread) }),
+      screen.getByRole("button", { name: moreLabel(ROOT_TITLE) }),
     );
     await userEvent.click(
       screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.follow }),
@@ -383,7 +388,7 @@ describe("the thread pane", () => {
     thread.current.followState = "following";
     pane();
     await userEvent.click(
-      screen.getByRole("button", { name: moreLabel(SIDE_PANE_WORDS.thread) }),
+      screen.getByRole("button", { name: moreLabel(ROOT_TITLE) }),
     );
     await userEvent.click(
       screen.getByRole("menuitem", { name: SIDE_PANE_WORDS.unfollow }),
@@ -395,7 +400,7 @@ describe("the thread pane", () => {
     const onClose = vi.fn();
     pane({ onClose });
     await userEvent.click(
-      screen.getByRole("button", { name: closeLabel(SIDE_PANE_WORDS.thread) }),
+      screen.getByRole("button", { name: closeLabel(ROOT_TITLE) }),
     );
     expect(onClose).toHaveBeenCalled();
   });
@@ -405,7 +410,7 @@ describe("the thread pane", () => {
     pane({ back: { to: "# Brothers", onBack } });
     expect(
       screen.queryByRole("button", {
-        name: closeLabel(SIDE_PANE_WORDS.thread),
+        name: closeLabel(ROOT_TITLE),
       }),
     ).toBeNull();
     await userEvent.click(
@@ -470,9 +475,7 @@ describe("the thread pane", () => {
         name: MESSAGE_MENU_WORDS.forward,
       }),
     );
-    expect(forward).toHaveBeenCalledWith(
-      expect.objectContaining({ id: "r1" }),
-    );
+    expect(forward).toHaveBeenCalledWith(expect.objectContaining({ id: "r1" }));
   });
 
   it("asks before a reply is deleted, and deletes it from the thread", async () => {
@@ -593,7 +596,9 @@ describe("the thread pane", () => {
       },
     ];
     pane();
-    const chip = screen.getByRole("button", { name: "1 reacted with \u{1F44D}" });
+    const chip = screen.getByRole("button", {
+      name: "1 reacted with \u{1F44D}",
+    });
     chip.focus();
     expect(await screen.findByRole("tooltip")).toHaveTextContent(
       "Reacted with \u{1F44D} by Person u3",
@@ -782,15 +787,14 @@ describe("a GIF in a thread's reply (#6450 step 3b)", () => {
     ).not.toBeInTheDocument();
   });
 });
-  it("draws who is typing in the thread in Noto, keeping the characters", () => {
-    thread.current = { ...thread.current, typingUsers: ["🏈"] };
-    pane();
-    // The mocked name is "Person <id>", so this typist reads "Person 🏈".
-    const line = screen.getByText(/is typing/);
-    expect(line).toHaveTextContent("Person 🏈 is typing…");
-    expect(emojiSources(line)).toEqual([notoPath("🏈")]);
-  });
-
+it("draws who is typing in the thread in Noto, keeping the characters", () => {
+  thread.current = { ...thread.current, typingUsers: ["🏈"] };
+  pane();
+  // The mocked name is "Person <id>", so this typist reads "Person 🏈".
+  const line = screen.getByText(/is typing/);
+  expect(line).toHaveTextContent("Person 🏈 is typing…");
+  expect(emojiSources(line)).toEqual([notoPath("🏈")]);
+});
 
 describe("emoji in people's names (#6796)", () => {
   it("draws the person a direct thread is with, under its title, in Noto", () => {

@@ -111,6 +111,22 @@ describe("Bars", () => {
   });
 });
 
+describe("Bars that lead somewhere", () => {
+  it("draw no goal line without a goal, and press a row by click, Enter or Space as a link", () => {
+    const pressed: string[] = [];
+    const bars = BARS.map((one) => ({ ...one, onPress: () => pressed.push(one.key) }));
+    const { container } = draw(<Bars title="Stages" bars={bars} />);
+    expect(container.querySelector("line.goal")).toBeNull();
+    const rows = screen.getAllByRole("link");
+    expect(rows).toHaveLength(3);
+    fireEvent.click(rows[0]!);
+    fireEvent.keyDown(rows[1]!, { key: "Enter" });
+    fireEvent.keyDown(rows[2]!, { key: " " });
+    fireEvent.keyDown(rows[2]!, { key: "a" });
+    expect(pressed).toEqual(["/issues/:n", "/inbox.json", "/health.json"]);
+  });
+});
+
 describe("Chart's goal", () => {
   it("is a dashed line across the plot at its value, with its words", () => {
     const { container } = draw(<Chart title="Median" kind="line" series={["Median ms"]} points={[{ label: "12:00 PM", values: { "Median ms": 600 } }, { label: "12:05 PM", values: { "Median ms": 150 } }]} goal={{ value: 300, label: "Goal 300 ms" }} />);

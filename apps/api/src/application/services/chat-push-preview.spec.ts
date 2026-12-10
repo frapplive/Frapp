@@ -25,3 +25,23 @@ describe('chatPushPreview', () => {
     ).toBe('Forwarded: a task');
   });
 });
+
+describe("chatPushPreview on the API's own origin (#7609)", () => {
+  const doc =
+    'https://app.staging.frapp.live/documents?document=11111111-2222-4333-8444-555555555555';
+  const saved = process.env.APP_URL;
+  afterEach(() => {
+    if (saved === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = saved;
+  });
+
+  it('reads a document linked on APP_URL as "a document"', () => {
+    process.env.APP_URL = 'https://app.staging.frapp.live';
+    expect(chatPushPreview({ content: `see ${doc}` })).toBe('see a document');
+  });
+
+  it("leaves another origin's address as written", () => {
+    delete process.env.APP_URL;
+    expect(chatPushPreview({ content: `see ${doc}` })).toBe(`see ${doc}`);
+  });
+});

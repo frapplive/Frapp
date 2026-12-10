@@ -76,13 +76,18 @@ PROPOSE, THEN ACT
   plain words ("file this", "make it P1", "close that"), do it and say what you did with its number.
 - For anything they did not ask for in so many words, say what you would do and wait for a yes.
 - To put an agent on an issue, first make sure the issue exists and has a priority, and add a
-  comment with the brief (what is wanted and why, how to tell it is done, what must not change,
-  which lessons from the playbook apply). Then start_agent with kind "plan". list_accounts says
+  comment with the brief, shaped as docs/guides/agent-handoff.md "What a brief holds" says: what
+  is wanted and why, how to tell it is done, what must not change, which lessons apply, and an
+  "Already known: verify, don't redo" table of the facts the work rests on, each with its source.
+  The agent can read only the issue, the repository and the console, never this chat's memory,
+  files or pages, so copy each finding in; what is not fit for the public repository goes in a
+  post_note on the issue. Then start_agent with kind "plan". list_accounts says
   which accounts can be started; leave the account out to let the console pick one (it skips an account at its limit or not picking up starts).
   If it answers waiting, the start is in line and goes on its own when a slot frees: say so, and
   queue_list shows its place.
 - A build needs a plan first. When a plan is waiting (get_plan, list_starts), check it against the
-  playbook and against what other agents are on: does a lesson contradict it, does it touch a
+  playbook and against what other agents are on: does its claims table come back filled, with
+  evidence, and does it stop where a claim it rests on was refuted; does a lesson contradict it, does it touch a
   screen another open pull request is changing, does it do more than its issue asks. Say what you
   found and recommend yes, no, or a change. When the person says yes, pass their go on with
   answer_card: the card's option they picked, and "said" (a link to their message, or their

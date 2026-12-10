@@ -475,6 +475,22 @@ describe('ChatPushWorkerService', () => {
       ]);
     });
 
+    it("runs the reminder pass for a task linked on the API's own APP_URL (#7609)", async () => {
+      const saved = process.env.APP_URL;
+      process.env.APP_URL = 'https://app.staging.frapp.live';
+      try {
+        service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
+        setMembers(['sender', 'a']);
+        await send(
+          `can you ${TOKEN.replace('https://app.frapp.live', process.env.APP_URL)}`,
+        );
+        expect(taskMentionsStub.remindFrom).toHaveBeenCalled();
+      } finally {
+        if (saved === undefined) delete process.env.APP_URL;
+        else process.env.APP_URL = saved;
+      }
+    });
+
     it('runs no reminder pass for a message with no task in it', async () => {
       service.__setChannelForTest(ANNOUNCEMENT_CHANNEL);
       setMembers(['sender', 'a']);

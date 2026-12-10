@@ -18,10 +18,13 @@ import {
   mentionPicksIn,
   minutesCardFallback,
   readMentionPicks,
+  readRolePicks,
+  editedRolePicks,
   unnamedGroupDmName,
   withoutObjectReplacement,
   type ChatMessageFlag,
   type MentionPick,
+  type MentionRolePick,
   type MinutesCardPayload,
 } from '@repo/validation';
 import { channelAllowsThreads } from '#domain/utils/channel-access';
@@ -1427,7 +1430,7 @@ export class ChatService {
       input.content,
       input.mention_picks ?? [],
     );
-    const mentions = await this.mentions.resolveForSend(
+    const { mentions, rolePicks } = await this.mentions.resolveForSend(
       input.chapter_id,
       input.sender_id,
       input.content,
@@ -1491,6 +1494,10 @@ export class ChatService {
           ...(attachments.length > 0 ? attachmentMetadataOf(attachments) : {}),
           ...(gif ? { gif } : {}),
           ...(mentionPicks.length > 0 ? { mention_picks: mentionPicks } : {}),
+          // The roles, tiers and groups the body reached, by id (#7612): the
+          // server's own resolve, picked or typed, so every new message that
+          // names one carries it and a rename can't lose it.
+          ...(rolePicks.length > 0 ? { role_picks: rolePicks } : {}),
         },
         mentions,
         ...(input.forwarded_from
@@ -2021,7 +2028,8 @@ export class ChatService {
     // since left as `@Jane`, and hand it to whoever is the only Jane now.
     const storedPicks = readMentionPicks(message.metadata?.mention_picks);
     const mentionPicks = mentionPicksIn(content, [...picked, ...storedPicks]);
-    const mentions = await this.mentions.resolveForEdit(
+    const storedRolePicks = readRolePicks(message.metadata?.role_picks);
+    const edit = await this.mentions.resolveForEdit(
       chapterId,
       senderId,
       // Who can read it now, which the new body's mentions are narrowed to
@@ -2033,14 +2041,24 @@ export class ChatService {
       message.content ?? '',
       { previous: storedPicks, next: mentionPicks },
     );
+    const { mentions } = edit;
+    // A stored role pick the new body still writes is kept when the new
+    // resolve gave its label none (#7612): the role was renamed since, or a
+    // read failed, and the id is what still names it.
+    const rolePicks = editedRolePicks(content, edit.rolePicks, storedRolePicks);
 
     const edited = await this.messageRepo.update(messageId, {
       content,
       mentions,
       // Written only when there are picks to keep or to drop, so an ordinary
       // edit leaves the row's metadata as it was.
-      ...(storedPicks.length > 0 || mentionPicks.length > 0
-        ? { metadata: withPicks(message.metadata, mentionPicks) }
+      // The same for role picks (#7612): an old message gains them only when
+      // its edited body names a role, tier or group.
+      ...(storedPicks.length > 0 ||
+      mentionPicks.length > 0 ||
+      storedRolePicks.length > 0 ||
+      rolePicks.length > 0
+        ? { metadata: withPicks(message.metadata, mentionPicks, rolePicks) }
         : {}),
       edited_at: new Date().toISOString(),
     });
@@ -2778,14 +2796,20 @@ function attachmentCountOf(
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : 0;
 }
 
-/** `metadata` with its `mention_picks` replaced by `picks`, or dropped when none (#3835). */
+/**
+ * `metadata` with its `mention_picks` (#3835) and `role_picks` (#7612)
+ * replaced by `picks` and `rolePicks`, each dropped when none.
+ */
 function withPicks(
   metadata: Record<string, any> | null | undefined,
   picks: readonly MentionPick[],
+  rolePicks: readonly MentionRolePick[],
 ): Record<string, any> {
   const next: Record<string, any> = { ...(metadata ?? {}) };
   delete next.mention_picks;
+  delete next.role_picks;
   if (picks.length > 0) next.mention_picks = picks;
+  if (rolePicks.length > 0) next.role_picks = rolePicks;
   return next;
 }
 
@@ -2809,6 +2833,8 @@ function clientMetadata(
   // where the body still writes them: a client's own copy here would pin a
   // token to a member the send never checked.
   delete own.mention_picks;
+  // Role picks (#7612) are the server's resolve, never a client's word.
+  delete own.role_picks;
   return own;
 }
 

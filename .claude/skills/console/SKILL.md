@@ -153,7 +153,11 @@ in words; read it, and do not look for another way to do what it refused.
 ## When the console started you
 
 A session the console started is told so by its first message, with the issue and whether it is to
-plan or to build. To plan: read the issue and the lessons `check_in` hands you, post the plan with
+plan or to build. To plan: read the issue, its newest `Agent brief` comment and the lessons `check_in` hands you.
+When the brief has an "Already known: verify, don't redo" table, check each claim first with the
+cheapest check that settles it, open the plan with that table marked CONFIRMED, REFUTED or
+UNCHECKED and one line of evidence each, and don't research a confirmed claim again; if a claim the
+work rests on is refuted, say so in the plan instead of planning around it. Post the plan with
 `post_plan`, check in as waiting for review, and stop. The plan reaches a person as a card they
 answer in one press, so give `post_plan` the choices you see as `options` (2 to 4, one recommended,
 with `recommended_because`, and `builds: true` on each one that is a yes to the plan: at least one
@@ -164,6 +168,11 @@ person answered, and its `note` says what of that is part of the yes. `answer_ca
 answer a person gave; it is never your own yes. `list_calls` and `get_call` read the log of every agent's
 calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
+
+Report on the issue when your state changes (plan ready, blocked on a person, pull request ready,
+done or stopped), never to narrate progress, and send the agent or person who briefed you one line
+pointing to it with `send_message`. Every report has the same short shape, ending with what the
+brief left unclear: [`agent-handoff.md` § Reporting back](../../../docs/guides/agent-handoff.md#reporting-back).
 
 ## Other agents
 

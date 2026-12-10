@@ -604,7 +604,7 @@ export const METRIC_PERIOD_DEFAULT: MetricPeriod = 14;
 /** The period an address asks for, or the default for anything else. */
 export const periodOf = (asked: string | null): MetricPeriod => METRIC_PERIODS.find((days) => String(days) === asked) ?? METRIC_PERIOD_DEFAULT;
 
-/** A plan in a drop's list: its issue, and the one word for where it stands. */
+/** A plan in one of Metrics' lists: its issue, and the one word for where it stands or how long it took. */
 export interface MetricsPlan {
   plan: number;
   issue: number;
@@ -613,45 +613,98 @@ export interface MetricsPlan {
   href: string;
 }
 
-/** Where some of a step's plans went instead of the next step: its reason, and those plans. */
-export interface MetricsDrop {
-  /** What `?drop=` names, with its step: `built.ended_without_pull:closed`. */
-  key: string;
+/** A tile's change against the period before: its words ("Up 12% from 117"), its direction, and whether that is good news (null: neither). */
+export interface MetricsChange {
   word: string;
-  plans: readonly MetricsPlan[];
+  dir: "up" | "down" | "same";
+  good: boolean | null;
 }
 
-/** `GET /metrics.json`: one funnel and one usage chart for a period and an account. Every word a bar, a drop or a row says comes from the server. */
+/** One of the four tiles: its name, its big figure, the line under it, its change, and where pressing it leads. */
+export interface MetricsTile {
+  key: "merged" | "lead" | "never" | "room";
+  word: string;
+  figure: string;
+  sub: string;
+  /** Null when the period before holds no data to compare with, and on Room now. */
+  change: MetricsChange | null;
+  href: string | null;
+  /** Room now only: each account without room, and until when (ISO 8601, said in the reader's own time), or its state's word. */
+  outs?: readonly { name: string; until: string | null; word: string }[];
+}
+
+/** `GET /metrics.json` (#7601): shipping, waits, waste and account room for a period and an account. Every word comes from the server, but a reset time. */
 export interface MetricsData {
   days: MetricPeriod;
-  /** The filter's choices: each period in words ("7 days"), and every account seen in the period. */
+  /** The filter's choices: each period in words ("7 days"), and every account seen, by its name ("Account A (octo)" where two people share it). */
   periods: readonly { days: MetricPeriod; words: string }[];
   account: string | null;
   accounts: readonly string[];
-  /** The funnel, Plans to Merged; empty when no plan was posted in the period. Each step's drops are the plans that got no further. */
-  steps: readonly { key: string; word: string; count: number; drops: readonly MetricsDrop[] }[];
-  /** Hours at work and starts by day, one series per account; no series when nothing ran. */
-  usage: {
+  tiles: readonly MetricsTile[];
+  /** Plans posted in the period that never merged, by why (`?never=`), most first. */
+  never: readonly { key: string; word: string; plans: readonly MetricsPlan[] }[];
+  /** Pull requests merged per day, by the account that ran the plan's last build. */
+  chart: {
+    /** The finding, in words: "Account A merged 77 in 3 days, then ran out". */
+    heading: string;
     series: readonly string[];
-    points: readonly { label: string; hours: Readonly<Record<string, number>>; starts: Readonly<Record<string, number>> }[];
+    /** Per day: the count, and each account's share of the day's merges in whole percent. */
+    points: readonly { label: string; count: Readonly<Record<string, number>>; share: Readonly<Record<string, number>> }[];
+    /** An account out of usage, from and to in days along the chart (0 is the first day's start), and what it says. */
+    bands: readonly { series: string; from: number; to: number; said: string }[];
+    /** Said under the chart: how far back the shading reaches, when the period is longer. */
+    note: string | null;
   };
+  /** Where a merged plan's time goes: each stage's median and slowest tenth, and its slowest plans (`?stage=`). */
+  stages: readonly { key: string; word: string; medianMs: number; slowMs: number; median: string; slow: string; tip: string; plans: readonly MetricsPlan[] }[];
+  /** One row per account. */
+  rows: readonly {
+    key: string;
+    name: string;
+    builds: number;
+    merged: number;
+    landed: string;
+    neverRan: number;
+    symbol: StatusSymbol;
+    word: string;
+    /** While it is full: when it has room again (ISO 8601), said after `word` in the reader's own time. */
+    until: string | null;
+    meter: AgentsData["accounts"][number]["meter"];
+    /** Its weekly use over the kept readings, oldest first, and what pointing at it says. */
+    week: { points: readonly number[]; said: string };
+  }[];
+  /** The sparkline column's heading: how far back meter readings are kept ("Last 14 days"). */
+  history: string;
 }
 
-/** Metrics' address for a period, an account and an open drop, without the parts that are the default. */
-export function metricsHref({ days = METRIC_PERIOD_DEFAULT, account = null, drop = null, show = null }: { days?: number; account?: string | null; drop?: string | null; show?: string | null }): string {
+/** Metrics' address for a period, an account, the chart's view and an open list, without the parts that are the default. */
+export function metricsHref({
+  days = METRIC_PERIOD_DEFAULT,
+  account = null,
+  chart = null,
+  never = null,
+  stage = null,
+}: {
+  days?: number;
+  account?: string | null;
+  chart?: string | null;
+  never?: string | null;
+  stage?: string | null;
+}): string {
   const query = new URLSearchParams();
   if (days !== METRIC_PERIOD_DEFAULT) query.set("days", String(days));
   if (account) query.set("account", account);
-  if (show) query.set("show", show);
-  if (drop) query.set("drop", drop);
+  if (chart) query.set("chart", chart);
+  if (never) query.set("never", never);
+  if (stage) query.set("stage", stage);
   const search = query.toString();
   return search ? `${METRICS_PATH}?${search}` : METRICS_PATH;
 }
 
 /**
- * Metrics' read for an address: its period and account. A drop and the chart's tab are drawn from the same answer, so
- * they are not in it. The funnel changes when a journey is written (src/journeys.ts announces "journeys" once it has
- * caught up with a plan, card or pull request), and the usage chart when an agent starts or calls ("agents").
+ * Metrics' read for an address: its period and account. The chart's view and an open list are drawn from the same
+ * answer, so they are not in it. It changes when a journey is written (src/journeys.ts announces "journeys" once it has
+ * caught up with a plan, card or pull request), and when an account's meter or state moves ("agents").
  */
 export function metricsRead(search: URLSearchParams): Read {
   const days = periodOf(search.get("days"));
