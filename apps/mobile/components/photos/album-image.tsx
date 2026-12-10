@@ -3,7 +3,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
 import type { AlbumPhotoImage } from "@repo/hooks";
 import type { SignetTokens } from "@repo/theme/signet";
 import { PhotosGlyph } from "@/components/more/more-glyphs";
-import { PhotoImage } from "@/components/photo-image";
+import { PhotoImage } from "@/lib/photo-image";
 import { PhotoPagerStatus } from "@/components/photo-pager";
 import { useFrappTheme } from "@/lib/theme";
 
@@ -11,7 +11,7 @@ import { useFrappTheme } from "@/lib/theme";
  * One album photo or cover, cropped to the box it is given (#6263): its
  * ThumbHash blur until it loads, then the smaller copy (`preview_url`), and
  * the original when there is no copy or the copy fails, drawn by the
- * `PhotoImage` chat's photos draw with (`components/photo-image.tsx`).
+ * `PhotoImage` chat's photos draw with (`lib/photo-image.tsx`).
  *
  * The URLs are signed and re-minted on every read, so the disk cache is keyed
  * by `cacheKey` (the photo's id), and a re-read draws from disk rather than

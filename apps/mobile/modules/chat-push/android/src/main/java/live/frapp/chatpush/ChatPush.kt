@@ -42,6 +42,17 @@ internal data class ChatPush(
   val text: String?,
   /** `alert.silent`: a quieted push (quiet hours), posted without a sound. */
   val silent: Boolean,
+  /**
+   * The tray entry this push joins (#7079): one per conversation, like the
+   * iPhone's `thread-id`. `chat:<channelId>:thread:<threadRootId>` for a thread
+   * reply (the channel-read clear leaves thread pushes alone, so a thread
+   * never shares its channel's entry), else
+   * `chat:<channelId>`, else `sender:<senderId>`. Null for a push with no
+   * readable sender and for a reminder (`data.reminder`): those stand alone.
+   */
+  val stackKey: String?,
+  /** The message the push quotes (`data.messageId`), carried with its stack. */
+  val messageId: String?,
 ) {
   companion object {
     fun from(notification: Notification): ChatPush? {
@@ -56,16 +67,26 @@ internal data class ChatPush(
       val text = alert?.nonBlank("body") ?: content.text?.takeIf { it.isNotBlank() }
       // Not a chat push: no sender, and nothing the API wrote for this module.
       if (!hasSender && (alert == null || (title == null && text == null))) return null
-      val channelId = data.optJSONObject("target")?.nonBlank("channelId")
+      val target = data.optJSONObject("target")
+      val channelId = target?.nonBlank("channelId")
+      val threadRootId = target?.nonBlank("threadRootId")
+      val conversationId = channelId?.let { "chat:$it" } ?: senderId?.takeIf { hasSender }?.let { "sender:$it" }
+      val reminder = data.optBoolean("reminder")
       return ChatPush(
         senderId = senderId.takeIf { hasSender },
         senderName = senderName.takeIf { hasSender },
         senderImageUrl = communication?.nonBlank("senderImageUrl")?.takeIf { it.startsWith("https://") },
         groupName = communication?.nonBlank("groupName"),
-        conversationId = channelId?.let { "chat:$it" } ?: senderId?.takeIf { hasSender }?.let { "sender:$it" },
+        conversationId = conversationId,
         title = title,
         text = text,
         silent = alert?.optBoolean("silent") == true,
+        stackKey = when {
+          !hasSender || reminder -> null
+          channelId != null && threadRootId != null -> "chat:$channelId:thread:$threadRootId"
+          else -> conversationId
+        },
+        messageId = data.nonBlank("messageId"),
       )
     }
 
