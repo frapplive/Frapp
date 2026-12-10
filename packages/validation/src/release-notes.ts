@@ -127,6 +127,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = Object.freeze([
     title: "New in this update",
     changes: [
       "You get a notification when someone reacts to your message in chat.",
+      "Save a chat message's photos straight from its menu, and saved photos keep the day they were taken.",
+    ],
+    phone: [
+      "On Android, a chat channel's push notifications now stack into one notification that lists its latest messages.",
+      "Chat in New Frapp now shows the photos, files and GIFs sent in a message.",
     ],
   },
   {
