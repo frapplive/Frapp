@@ -16,8 +16,10 @@ import {
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { useMeetingsOn } from "./chapter-gates";
+import { minutesDocumentFacts } from "./document-library";
 import type { FilterRow } from "./filter-rows";
 import { matchesWordStarts } from "./fuzzy-match";
+import { changedTime, documentChangedAt } from "./resources-browse";
 import { useActivity } from "./use-activity";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
@@ -38,19 +40,19 @@ import type { ResourceDocumentRow, ResourcesPlace } from "./resources-view";
  *   every series folder inside it, flattened into one list. Starting from
  *   the filed rows, not `GET /v1/meetings`, keeps the folder's and the row's
  *   own who-can-see lists (`chapter-docs.md` § Who can see). Each row is
- *   joined by its minutes' id to `GET /v1/meetings` for its event and who
- *   posted it.
+ *   joined by its minutes' id to `GET /v1/meetings` for its event. R7Find's
+ *   "Posted by" is left out: that read carries who started the minutes,
+ *   not who posted them (`posted_by` is on the single read only).
  * - **Not posted yet** holds the drafts `GET /v1/meetings` returns this
  *   member (their own, and others' where they may read them), where each
  *   stands in the words the minutes rows already use, and, for whoever
  *   records minutes, the meetings that ended in the last 30 days with none
  *   (Activity's `minutes.to_write`), each with Write minutes.
+ * - **Series**: the series folders in it, each a row with its own menu
+ *   (rename, who can see), opening the same list for that series alone.
  * - **Files**: anything else in the folder (a chapter's own minutes PDFs,
  *   a folder an officer made) stays under the list, so nothing in the
- *   folder disappears.
- *
- * A series folder (`minutes_series_key` set to the series) is drawn as the
- * same list for that series alone: the dates do the folders' job.
+ *   folder disappears. The search reads their names too.
  */
 
 /** The filter over the list (R7Find's switch, in the header's Filter). */
@@ -71,8 +73,7 @@ export const MINUTES_LIST_WORDS = {
   folders: "Folders",
   noMinutesYet: "No minutes yet",
   writeMinutes: MEETING_LIST_COPY.writeMinutes,
-  postedByYou: "Posted by you",
-  postedBy: (name: string) => `Posted by ${name}`,
+  series: "Series",
   /** The filter's row and its options. */
   filter: "Meetings",
   filterLabels: {
@@ -87,7 +88,7 @@ export const MINUTES_LIST_WORDS = {
   /** Nothing yet: the folder holds no minutes and nothing waits. */
   empty: "No minutes yet. Minutes are filed here once they're posted.",
   /** A search or a filter that leaves nothing. */
-  noMatches: "No minutes match",
+  noMatches: "Nothing here matches",
   clearFilter: "Show all minutes",
 } as const;
 
@@ -139,6 +140,8 @@ export type MinutesList = {
   files: ResourceDocumentRow[];
   /** Folders in it that are no series folder (one an officer made). */
   folders: ResourcesPlace[];
+  /** The series folders directly in it, each opening its own list. */
+  series: ResourcesPlace[];
   /** How many rows each filter keeps, before the search. */
   counts: Record<MinutesListFilter, number>;
   /** Every row before the filter and the search: none means day one. */
@@ -168,8 +171,7 @@ function filterOf(type: MeetingType): MinutesListFilter | null {
 }
 
 function time(iso: string): number {
-  const at = Date.parse(iso);
-  return Number.isNaN(at) ? Number.NEGATIVE_INFINITY : at;
+  return changedTime(iso) ?? Number.NEGATIVE_INFINITY;
 }
 
 function byNewest(a: { at: string }, b: { at: string }): number {
@@ -230,6 +232,9 @@ export function minutesList({
     folders: [] as ResourcesPlace[],
   };
   gather(place, found);
+  const series = place.folders.filter(
+    (inside) => !!inside.folder?.minutes_series_key,
+  );
   const byId = new Map(
     (meetings ?? []).map((meeting) => [meeting.id, meeting]),
   );
@@ -240,6 +245,8 @@ export function minutesList({
     // A server from before #5949's `minutes` names the row by its title
     // and the day it was filed.
     const minutes = doc.minutes ?? {
+      meeting_id: doc.meeting_id!,
+      other_label: null,
       event_name: doc.title,
       event_start_time: doc.created_at,
       meeting_type: "other" as const,
@@ -253,18 +260,6 @@ export function minutesList({
     if (postedIds.has(meetingId)) continue;
     postedIds.add(meetingId);
     const meeting = byId.get(meetingId);
-    const tags = minutesRowTags({
-      status: "posted",
-      recorded: minutes.recorded,
-      decision_count: minutes.decision_count,
-      action_item_count: minutes.action_item_count,
-    }).map((tag) => tag.label);
-    const by = meeting?.created_by;
-    if (by) {
-      const name = by === viewerId ? null : nameFor(by);
-      if (by === viewerId) tags.push(MINUTES_LIST_WORDS.postedByYou);
-      else if (name) tags.push(MINUTES_LIST_WORDS.postedBy(name));
-    }
     posted.push({
       kind: "posted",
       key: `posted:${meetingId}`,
@@ -277,7 +272,7 @@ export function minutesList({
         minutes.event_start_time,
         now,
       ),
-      meta: tags.join(" · "),
+      meta: minutesDocumentFacts(minutes).join(" · "),
       gist: minutes.gist ?? null,
       at: minutes.event_start_time,
     });
@@ -346,15 +341,21 @@ export function minutesList({
     (filter === "all" || filterOf(row.type) === filter) &&
     matchesWordStarts(row.gist ? `${row.title} ${row.gist}` : row.title, query);
 
+  // The folder's other things have no meeting type: a type filter leaves
+  // them out, and the search reads their names.
+  const others = filter === "all";
+  const named = (label: string) => others && matchesWordStarts(label, query);
+
   return {
     notPosted: notPosted.filter(keeps),
     posted: posted.filter(keeps),
-    files: [...found.files].sort(
-      (a, b) =>
-        time(b.drive_modified_at || b.created_at) -
-        time(a.drive_modified_at || a.created_at),
-    ),
-    folders: found.folders,
+    files: found.files
+      .filter((doc) => named(doc.title))
+      .sort(
+        (a, b) => time(documentChangedAt(b)) - time(documentChangedAt(a)),
+      ),
+    folders: found.folders.filter((inside) => named(inside.label)),
+    series: series.filter((inside) => named(inside.label)),
     counts,
     total: every.length,
   };
@@ -363,21 +364,31 @@ export function minutesList({
 /**
  * The minutes this member may read (`GET /v1/meetings`) by their id, for a
  * Resources row that files them: Resources' menu opens them on their
- * meeting's page, and the Minutes list names who posted them. Read only
- * while the meetings module is on, which the read refuses otherwise.
+ * meeting's page, and the Minutes list finds their event. Read only while
+ * the meetings module is on, which the read refuses otherwise, and only
+ * where some minutes are in reach (`enabled`). `settled` once there is
+ * nothing more to wait for: read, failed, or not read at all.
  */
 export function useMinutesMeetings(options?: { enabled?: boolean }): {
   meetings: readonly MeetingSummary[] | undefined;
   byId: ReadonlyMap<string, MeetingSummary>;
+  settled: boolean;
+  refetch: () => void;
 } {
   const on = useMeetingsOn();
-  const query = useMeetings({ enabled: on && (options?.enabled ?? true) });
+  const enabled = on && (options?.enabled ?? true);
+  const query = useMeetings({ enabled });
   const meetings = query.data;
   const byId = useMemo(
     () => new Map((meetings ?? []).map((meeting) => [meeting.id, meeting])),
     [meetings],
   );
-  return { meetings, byId };
+  return {
+    meetings,
+    byId,
+    settled: !enabled || meetings !== undefined || query.isError,
+    refetch: () => void query.refetch(),
+  };
 }
 
 /** Where a press on minutes goes, on web and the phone alike. */
@@ -399,11 +410,11 @@ export function minutesOpening(
 }
 
 /**
- * Minutes' address on the web, for web's rows and both apps' Copy link:
+ * Minutes' address on the web, for web's rows and Resources' Open:
  * posted minutes on their meeting's page, whose Summary tab they open on
  * (3B2), a draft in the one-page editor (3B6), and minutes whose meeting is
- * gone on today's `/meetings/<id>`. An event's `/events?event=<id>` opens
- * on either app.
+ * gone on today's `/meetings/<id>`. Copy link gives `/meetings/<id>`
+ * itself, which names the minutes whatever has loaded.
  */
 export function minutesOpeningWebHref(opening: MinutesOpening): string {
   switch (opening.kind) {
@@ -429,7 +440,9 @@ export function minutesRowOpening(
 /**
  * The Minutes list for a place: the reads it needs (the minutes list, the
  * roster's names, and Activity's meetings with none for whoever records
- * minutes), and the list for the filter and the search.
+ * minutes), and the list for the filter and the search. `reread` reads the
+ * minutes and Activity again, for a Write minutes that found them already
+ * started, so the stale offer leaves.
  */
 export function useMinutesList({
   place,
@@ -441,9 +454,10 @@ export function useMinutesList({
   filter: MinutesListFilter;
   query: string;
   now: Date;
-}): MinutesList | null {
+}): { list: MinutesList | null; reread: () => void } {
   const enabled = isMinutesPlace(place);
-  const { meetings } = useMinutesMeetings({ enabled });
+  const minutes = useMinutesMeetings({ enabled });
+  const meetings = minutes.meetings;
   const permissions = usePermissionList();
   const meetingsOn = useMeetingsOn();
   const records = can("meetings:record", permissions) && meetingsOn;
@@ -451,7 +465,7 @@ export function useMinutesList({
   const toWrite = activity.data?.minutes?.to_write;
   const viewerId = useViewerUserId();
   const { nameFor } = useMemberDisplayNames();
-  return useMemo(
+  const list = useMemo(
     () =>
       place && enabled
         ? minutesList({
@@ -478,6 +492,13 @@ export function useMinutesList({
       query,
     ],
   );
+  return {
+    list,
+    reread: () => {
+      minutes.refetch();
+      if (records) void activity.refetch();
+    },
+  };
 }
 
 /**

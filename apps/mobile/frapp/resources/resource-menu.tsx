@@ -10,7 +10,6 @@ import {
   folderMenu,
   menuFolderOf,
   minutesOpening,
-  minutesOpeningWebHref,
   useDocumentDownloadUrl,
   useMinutesMeetings,
   useReplaceDocumentFile,
@@ -24,7 +23,11 @@ import {
   type ResourcesPlace,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
-import { documentWebHref, documentsFolderWebHref } from "@repo/validation";
+import {
+  documentWebHref,
+  documentsFolderWebHref,
+  minutesWebHref,
+} from "@repo/validation";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import {
   canPickFiles,
@@ -143,9 +146,12 @@ export function useResourceMenu(
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
   // Which meeting each minutes row files, for where a tap on it goes.
-  const { byId: minutesById } = useMinutesMeetings();
+  // Read only where some minutes are in the library.
+  const minutesMeetings = useMinutesMeetings({
+    enabled: !!data.index?.documents.some((doc) => doc.meeting_id),
+  });
   const minutesOf = (meetingId: string) =>
-    minutesOpening(meetingId, minutesById.get(meetingId));
+    minutesOpening(meetingId, minutesMeetings.byId.get(meetingId));
 
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.
@@ -234,7 +240,7 @@ export function useResourceMenu(
           case "copy-link":
             copyLink(
               doc.meeting_id
-                ? minutesOpeningWebHref(minutesOf(doc.meeting_id))
+                ? minutesWebHref(doc.meeting_id)
                 : documentWebHref(doc.id),
             );
             return;
@@ -355,6 +361,9 @@ export function useResourceMenu(
     fileEntries,
     folderEntries,
     openFile,
+    /** Where minutes open, once the minutes read has settled. */
+    minutesRoute: (meetingId: string) => minutesOpeningRoute(minutesOf(meetingId)),
+    minutesSettled: minutesMeetings.settled,
     shareFile,
     moveFiles,
     newFolder,

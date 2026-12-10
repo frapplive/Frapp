@@ -47,6 +47,7 @@ export function ResourcesMinutes({
   menu,
   filtered,
   onClearFilter,
+  reread,
 }: {
   list: MinutesList;
   index: ResourcesIndex;
@@ -55,17 +56,24 @@ export function ResourcesMinutes({
   /** A search or a filter is narrowing the list. */
   filtered: boolean;
   onClearFilter: () => void;
+  /** Reads the list again: Write minutes found them already started. */
+  reread: () => void;
 }) {
   const now = useNowDate();
   const minutes = useStartMinutes();
   const [starting, setStarting] = useState<string | null>(null);
 
+  // One start at a time: a second tap while one is out would start a
+  // second set of minutes.
   const write = async (row: Extract<MinutesListRow, { kind: "to-write" }>) => {
+    if (starting) return;
     setStarting(row.key);
     try {
       const started = await minutes.start({ kind: "event", event: row.event });
       router.push(asRoute(minutesPath(started.id)));
     } catch (error) {
+      // Someone else started them: read again, and the offer leaves.
+      if (error instanceof MinutesStartError && error.alreadyStarted) reread();
       toast({
         line:
           error instanceof MinutesStartError ? error.message : errorCopy(error),
@@ -107,14 +115,18 @@ export function ResourcesMinutes({
       />
     );
 
-  const rows = list.notPosted.length + list.posted.length;
-  const others = list.folders.length + list.files.length;
+  const shown =
+    list.notPosted.length +
+    list.posted.length +
+    list.series.length +
+    list.folders.length +
+    list.files.length;
   return (
     <>
-      {list.total === 0 && others === 0 ? (
+      {shown === 0 && !filtered ? (
         <EmptyLine line={MINUTES_LIST_WORDS.empty} />
       ) : null}
-      {rows === 0 && list.total > 0 && filtered ? (
+      {shown === 0 && filtered ? (
         <EmptyLine
           line={MINUTES_LIST_WORDS.noMatches}
           action={
@@ -146,9 +158,30 @@ export function ResourcesMinutes({
         </View>
       ) : null}
 
-      {/* Whatever else is in the folder, so nothing in it disappears; a
-          search narrows the minutes only. */}
-      {!filtered && list.folders.length > 0 ? (
+      {/* Each series folder keeps its row and its menu (rename, who can
+          see), and opens the list for that series alone. */}
+      {list.series.length > 0 ? (
+        <View style={styles.section}>
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.series}
+            count={list.series.length}
+          />
+          <Group>
+            {list.series.map((place) => (
+              <ResourceFolderRow
+                key={place.key}
+                place={place}
+                audience={data.audience}
+                showAudience={false}
+                entries={menu.folderEntries(place)}
+              />
+            ))}
+          </Group>
+        </View>
+      ) : null}
+
+      {/* Whatever else is in the folder, so nothing in it disappears. */}
+      {list.folders.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader
             title={MINUTES_LIST_WORDS.folders}
@@ -168,7 +201,7 @@ export function ResourcesMinutes({
         </View>
       ) : null}
 
-      {!filtered && list.files.length > 0 ? (
+      {list.files.length > 0 ? (
         <View style={styles.section}>
           <SectionHeader
             title={MINUTES_LIST_WORDS.files}

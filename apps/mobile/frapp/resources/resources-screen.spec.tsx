@@ -27,6 +27,7 @@ const state = vi.hoisted(() => ({
   meetings: [] as MeetingSummary[],
   toWrite: [] as ActivityMinutesToWrite[],
   startMinutes: vi.fn(),
+  rereadMinutes: vi.fn(),
 }));
 
 vi.mock("@/frapp/shell/use-shell-access", () => ({
@@ -86,25 +87,30 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useMinutesMeetings: () => ({
       meetings: state.meetings,
       byId: new Map(state.meetings.map((row) => [row.id, row])),
+      settled: true,
+      refetch: state.rereadMinutes,
     }),
     useMinutesList: ({
       place,
       filter,
       query,
       now,
-    }: Parameters<typeof actual.useMinutesList>[0]) =>
-      place && actual.isMinutesPlace(place)
-        ? actual.minutesList({
-            place,
-            meetings: state.meetings,
-            toWrite: state.toWrite,
-            viewerId: "user-viewer",
-            nameFor: (id) => MEMBER_NAMES[id] ?? null,
-            now,
-            filter,
-            query,
-          })
-        : null,
+    }: Parameters<typeof actual.useMinutesList>[0]) => ({
+      reread: state.rereadMinutes,
+      list:
+        place && actual.isMinutesPlace(place)
+          ? actual.minutesList({
+              place,
+              meetings: state.meetings,
+              toWrite: state.toWrite,
+              viewerId: "user-viewer",
+              nameFor: (id) => MEMBER_NAMES[id] ?? null,
+              now,
+              filter,
+              query,
+            })
+          : null,
+    }),
     useChapterAccent: () => null,
     useNow: () => NOW.getTime(),
     useNowDate: () => NOW,
@@ -651,13 +657,14 @@ describe("the phone's Resources", () => {
       expect(text).toContain("Recruitment Committee, Tuesday, December 1");
       expect(text).toContain("Tess Vaughn is drafting");
       expect(text).toContain("Chapter, Sunday, November 29");
-      expect(text).toContain("6 decisions · 18 action items · Posted by you");
-      expect(text).toContain("3 decisions · Posted by Tess Vaughn");
+      expect(text).toContain("6 decisions · 18 action items");
+      expect(text).toContain("3 decisions");
+      expect(text).not.toContain("Posted by");
       expect(text.indexOf("November 29")).toBeLessThan(text.indexOf("November 23"));
       expect(text).toContain("Spring minutes.pdf");
       expect(named("Chapter,")).toBeDefined();
-      // The series folder is no row of its own.
-      expect(named("Chapter")?.props.accessibilityLabel).not.toBe("Chapter");
+      // The series folder keeps its row, and its menu, under Series.
+      expect(text).toContain("Series");
     });
 
     it("opens posted minutes at their meeting and a draft in the editor", async () => {
@@ -677,6 +684,23 @@ describe("the phone's Resources", () => {
         event: { id: "event-dec-1", name: "Recruitment Committee" },
       });
       expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    });
+
+    it("filters by meeting type from the header's Filter", async () => {
+      await draw("folder-1");
+      await press("Filter");
+      // The sheet's Meetings picker, offering each type with its count.
+      const picker = tree!.root.find(
+        (node) => node.props.label === "Meetings" && !!node.props.options,
+      );
+      expect(
+        (picker.props.options as { label: string }[]).map((option) => option.label),
+      ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
+      await act(async () => picker.props.onChange("exec"));
+      const text = screenText(tree!);
+      expect(text).not.toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("Cabinet Meeting, Monday, November 23");
+      expect(text).toContain("Meetings: Exec");
     });
 
     it("draws a series folder as the list for that series", async () => {

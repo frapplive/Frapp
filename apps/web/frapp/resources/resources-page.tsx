@@ -125,7 +125,7 @@ export function ResourcesPage() {
   const query = useDeferredValue(typed);
   const now = useNowDate();
   // The Minutes folder's dated list (R7Find), null anywhere else.
-  const minutesList = useMinutesList({
+  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -233,6 +233,7 @@ export function ResourcesPage() {
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");
               setTyped("");

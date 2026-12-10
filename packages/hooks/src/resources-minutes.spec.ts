@@ -186,14 +186,11 @@ describe("minutesList", () => {
     ]);
   });
 
-  it("says what each holds, then who posted it", () => {
+  it("says what each holds, in the minutes rows' own words", () => {
     const [nov29, nov23, nov17, old] = list("Minutes").posted;
-    expect(nov29!.meta).toBe("6 decisions · 18 action items · Posted by you");
-    expect(nov23!.meta).toBe(
-      "Recorded · 3 decisions · 9 action items · Posted by Tess Vaughn",
-    );
-    expect(nov17!.meta).toBe("1 action item · Posted by Jordan Ellis");
-    // Minutes the meetings read doesn't return name nobody.
+    expect(nov29!.meta).toBe("6 decisions · 18 action items");
+    expect(nov23!.meta).toBe("Recorded · 3 decisions · 9 action items");
+    expect(nov17!.meta).toBe("1 action item");
     expect(old!.meta).toBe("");
   });
 
@@ -248,13 +245,27 @@ describe("minutesList", () => {
     expect(result.posted.map((row) => row.key)).toEqual(["posted:m-29"]);
   });
 
-  it("keeps the folder's other files and folders under the list", () => {
+  it("keeps the folder's series, other files and folders under the list", () => {
     const result = list("Minutes");
+    expect(result.series.map((place) => place.label)).toEqual([
+      "Chapter",
+      "Cabinet",
+    ]);
     expect(result.files.map((doc) => doc.title)).toEqual([
       "Fall minutes.pdf",
       "Spring minutes.pdf",
     ]);
     expect(result.folders.map((place) => place.label)).toEqual(["Scans"]);
+    // A type filter leaves out what has no meeting type.
+    const exec = list("Minutes", { filter: "exec" });
+    expect([exec.files, exec.folders, exec.series]).toEqual([[], [], []]);
+  });
+
+  it("finds the folder's own files by name in a search", () => {
+    const result = list("Minutes", { query: "spring" });
+    expect(result.files.map((doc) => doc.title)).toEqual(["Spring minutes.pdf"]);
+    expect(result.posted).toEqual([]);
+    expect(result.series).toEqual([]);
   });
 
   it("draws a series folder as the list for that series alone", () => {
@@ -294,6 +305,9 @@ describe("minutesList", () => {
       list("Minutes", { query: "formal" }).posted.map((row) => row.key),
     ).toEqual(["posted:m-29"]);
     expect(list("Minutes", { query: "budget" }).posted).toEqual([]);
+    // The meta line's words are not searched.
+    expect(list("Minutes", { query: "recorded" }).posted).toEqual([]);
+    expect(list("Minutes", { query: "decisions" }).posted).toEqual([]);
   });
 
   it("lists posted minutes before the meetings read answers", () => {

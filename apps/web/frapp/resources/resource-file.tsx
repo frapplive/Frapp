@@ -13,7 +13,7 @@ import {
   type ResourcesData,
 } from "@repo/hooks";
 import { classifyFile, driveLink, isDriveCopy } from "@repo/hooks/document-library";
-import { backLabel, closeLabel, minutesWebHref, moreLabel } from "@repo/validation";
+import { backLabel, closeLabel, moreLabel } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
@@ -58,9 +58,13 @@ export function ResourceFile({
   const index = data.index;
   const doc = index?.documents.find((row) => row.id === id) ?? null;
   const minutes = doc?.meeting_id ?? null;
+  // Minutes are no file: their address opens them where Resources' rows
+  // do, once the minutes read says where that is.
+  const minutesHref =
+    doc && minutes && menu.minutesSettled ? menu.fileHref(doc) : null;
   useEffect(() => {
-    if (minutes) router.replace(minutesWebHref(minutes));
-  }, [minutes, router]);
+    if (minutesHref) router.replace(minutesHref);
+  }, [minutesHref, router]);
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;
   const back = {

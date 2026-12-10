@@ -83,7 +83,7 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
   const [selecting, setSelecting] = useState(false);
   // The Minutes folder's dated list (R7Find), null anywhere else.
   const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
-  const minutesList = useMinutesList({
+  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
     place: place ?? null,
     filter: minutesFilter,
     query,
@@ -151,6 +151,7 @@ export function ResourcesScreen({ folder }: { folder: string | null }) {
             data={data}
             menu={menu}
             filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reread={rereadMinutes}
             onClearFilter={() => {
               setMinutesFilter("all");
               setTyped("");
