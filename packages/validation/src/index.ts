@@ -196,8 +196,6 @@ export * from "./meeting-recording";
 export * from "./meeting-start";
 // ── Meeting minutes (#4312) ──────────────────────────────────────────────────
 export * from "./meetings";
-// Posted minutes sent to a channel as a card (#7285).
-export * from "./minutes-card";
 // Copying a member's email or phone from their profile, web and phone.
 export * from "./member-contact-copy";
 // Both apps' Member fields rules: picker order, a new field's checks and body (#6029).
@@ -215,6 +213,8 @@ export * from "./mentions";
 export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
+// Posted minutes sent to a channel as a card (#7285).
+export * from "./minutes-card";
 // A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
 export * from "./minutes-draft-tasks";
 // The minutes' section editor, shared by the web and the phone (#4412).
@@ -225,12 +225,13 @@ export * from "./minutes-event-patch";
 export * from "./minutes-flow";
 // A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
 export * from "./minutes-not-yet";
-export * from "./minutes-schedule-line";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+// The Schedule row's line for a meeting with posted minutes (#7290).
+export * from "./minutes-schedule-line";
 // Which tab of a posted meeting's page each part of its minutes sits in (#6452).
 export * from "./minutes-tabs";
 export * from "./minutes-tell";
