@@ -579,23 +579,37 @@ export async function journeyOfPlan(db: Db, plan: number): Promise<JourneyRow | 
   return rows[0] ? rowOf(rows[0]) : null;
 }
 
-/** A journey with who posted its plan: the account the Metrics page's filter names it under, with its builds' accounts. */
+/** A journey with who posted its plan: the account (person and name) the Metrics page counts it under, with its builds' accounts. */
 export interface PostedJourney extends JourneyRow {
   postedBy: string;
+  /** The poster's GitHub login: two people's connections may share a name (#7377). */
+  postedLogin: string;
 }
+
+type PostedRow = Row & { by_label: string; by_login: string };
+const postedOf = (row: PostedRow): PostedJourney => ({ ...rowOf(row), postedBy: row.by_label, postedLogin: row.by_login });
 
 /**
  * Every journey whose plan was posted from `from` to `to`, oldest first: the
- * Metrics funnel (metrics.ts) counts each one once. Bounded by the plan's
+ * Metrics page (metrics.ts) counts each one once. Bounded by the plan's
  * post time, which has no index of its own (only with its issue, and for
  * waiting plans), so this reads the plans table through: a few hundred rows.
  */
 export async function journeysPosted(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
-  const { rows } = await db.query<Row & { by_label: string }>(
-    `select ${COLUMNS}, p.by_label from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
+  const { rows } = await db.query<PostedRow>(
+    `select ${COLUMNS}, p.by_label, p.by_login from ${FROM} where p.posted_at >= $1 and p.posted_at <= $2 order by p.posted_at, j.plan_id`,
     [from, to],
   );
-  return rows.map((row) => ({ ...rowOf(row), postedBy: row.by_label }));
+  return rows.map(postedOf);
+}
+
+/** Every journey that merged from `from` to `to`, oldest merge first, whenever its plan was posted: Metrics' merge counts. */
+export async function journeysMerged(db: Db, from: Date, to: Date): Promise<PostedJourney[]> {
+  const { rows } = await db.query<PostedRow>(
+    `select ${COLUMNS}, p.by_label, p.by_login from ${FROM} where j.merged_at >= $1 and j.merged_at <= $2 order by j.merged_at, j.plan_id`,
+    [from, to],
+  );
+  return rows.map(postedOf);
 }
 
 /** The most `listJourneys` answers. */

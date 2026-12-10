@@ -2,37 +2,56 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router";
 
+import { Bars } from "../kit/bars.js";
 import { Chart } from "../kit/chart.js";
-import { Funnel, type FunnelStep } from "../kit/funnel.js";
+import { MeterCell, resetWords, useMinute } from "../kit/meter.js";
 import { PageHeader } from "../kit/page-header.js";
 import { Row } from "../kit/row.js";
 import { Section } from "../kit/section.js";
+import { StatusMark } from "../kit/status-mark.js";
+import { Tile } from "../kit/tile.js";
 import { Link } from "../link.js";
 import { queryOf } from "../query.js";
-import { metricsHref, metricsRead, periodOf, type MetricsData } from "../routes.js";
+import { metricsHref, metricsRead, periodOf, type MetricsData, type MetricsTile } from "../routes.js";
 
-/** What the usage chart plots: its tab's words, and which numbers. */
-const SHOWS = [
-  { key: "hours", words: "Hours at work" },
-  { key: "starts", words: "Starts" },
+/** What the main chart plots: its tab's words. */
+const VIEWS = [
+  { key: "count", words: "Merged" },
+  { key: "share", words: "Share of merges" },
 ] as const;
-type Show = (typeof SHOWS)[number]["key"];
+type View = (typeof VIEWS)[number]["key"];
+
+/** Room now's line: each account without room, and until when in the reader's own time, or its state. */
+function roomLine(tile: MetricsTile, now: number): string {
+  if (!tile.outs?.length) return tile.sub;
+  return tile.outs.map((out) => (out.until ? `${out.name} full until ${resetWords(out.until, now)}` : `${out.name}: ${out.word}`)).join(" · ");
+}
+
+/** An account's weekly use over the kept readings, as a small line: pointing at it says what it shows. */
+function WeekLine({ points, said }: { points: readonly number[]; said: string }) {
+  if (points.length < 2) return <span className="mu spark-none">{said}</span>;
+  const at = (index: number) => (index / (points.length - 1)) * 100;
+  return (
+    <svg className="spark" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label={said}>
+      <title>{said}</title>
+      <polyline points={points.map((value, index) => `${at(index)},${23 - (Math.min(100, Math.max(0, value)) / 100) * 22}`).join(" ")} />
+    </svg>
+  );
+}
 
 /**
- * Metrics (#7185): one funnel of the period's plans, Plans to Merged, each
- * counted once whatever account did each part, and one usage chart of hours
- * at work or starts by day. The period and the account are filters in the
- * address, so Back and a reload keep them. Pointing at a bar says where the
- * plans that went no further went; pressing one of those reasons lists its
- * plans under the funnel, each opening its issue. Every word a bar, a reason
- * or a row says comes from the server.
+ * Metrics (#7601): four tiles (merged, plan to merged, plans that never
+ * merged, room now), merged pull requests per day stacked by the account that
+ * ran the last build with its out-of-usage spans shaded, where a merged plan's
+ * time goes, and one row per account. The period, the account, the chart's
+ * view and an open list are the address's, so Back and a reload keep them.
+ * Every word comes from the server, but a reset time, said in the reader's own.
  */
 export function MetricsPage() {
   const [search] = useSearchParams();
   const navigate = useNavigate();
   const { data, isError } = useQuery(queryOf<MetricsData>(metricsRead(search)));
-  const show: Show = search.get("show") === "starts" ? "starts" : "hours";
-  const dropAsked = search.get("drop");
+  const now = useMinute();
 
   useEffect(() => {
     document.title = "Metrics · Frapp Console";
@@ -41,25 +60,22 @@ export function MetricsPage() {
   // The filters are the address's, so a link drawn while the next answer is on its way already keeps them.
   const days = periodOf(search.get("days"));
   const account = search.get("account") || null;
+  const view: View = search.get("chart") === "share" ? "share" : "count";
+  const neverAsked = search.get("never");
+  const stageAsked = search.get("stage");
   // The address with one part changed, and the rest kept.
-  const here = (change: { days?: number; account?: string | null; drop?: string | null; show?: Show }) =>
+  const here = (change: { days?: number; account?: string | null; view?: View; never?: string | null; stage?: string | null }) =>
     metricsHref({
       days: change.days ?? days,
       account: change.account === undefined ? account : change.account,
-      drop: change.drop === undefined ? dropAsked : change.drop,
-      show: (change.show ?? show) === "hours" ? null : "starts",
+      chart: (change.view ?? view) === "share" ? "share" : null,
+      never: change.never === undefined ? neverAsked : change.never,
+      stage: change.stage === undefined ? stageAsked : change.stage,
     });
 
-  const drops = data?.steps.flatMap((step) => step.drops) ?? [];
-  const opened = drops.find((drop) => drop.key === dropAsked) ?? null;
-  const steps: FunnelStep[] = (data?.steps ?? []).map((step) => ({
-    key: step.key,
-    word: step.word,
-    count: step.count,
-    // Pressing the open reason again closes its list.
-    drops: step.drops.map((drop) => ({ key: drop.key, word: drop.word, count: drop.plans.length, on: drop.key === opened?.key, to: here({ drop: drop.key === opened?.key ? null : drop.key }) })),
-  }));
-  const usage = data?.usage;
+  const never = data && neverAsked ? data.never.filter((reason) => neverAsked === "all" || reason.key === neverAsked) : [];
+  const stage = data?.stages.find((one) => one.key === stageAsked) ?? null;
+  const chart = data?.chart;
 
   return (
     <>
@@ -68,8 +84,11 @@ export function MetricsPage() {
           <>
             <label className="fld pick">
               <span className="mu">Account</span>
-              {/* A change of filter is an address, so Back undoes it; an open list belongs to the funnel it came from. */}
-              <select value={account && data.accounts.includes(account) ? account : ""} onChange={(event) => void navigate(here({ account: event.target.value || null, drop: null }))}>
+              {/* A change of filter is an address, so Back undoes it; an open list belongs to the numbers it came from. */}
+              <select
+                value={account && data.accounts.includes(account) ? account : ""}
+                onChange={(event) => void navigate(here({ account: event.target.value || null, never: null, stage: null }))}
+              >
                 <option value="">All</option>
                 {data.accounts.map((name) => (
                   <option key={name} value={name}>
@@ -80,7 +99,7 @@ export function MetricsPage() {
             </label>
             <nav className="seg" aria-label="Period">
               {data.periods.map((period) => (
-                <Link key={period.days} to={here({ days: period.days, drop: null })} current={period.days === days}>
+                <Link key={period.days} to={here({ days: period.days, never: null, stage: null })} current={period.days === days}>
                   {period.words}
                 </Link>
               ))}
@@ -94,30 +113,124 @@ export function MetricsPage() {
             The console did not answer. Open the page again.
           </p>
         ) : null}
-        <Funnel title="Plans, followed to their end" steps={steps} />
-        {opened ? (
-          <Section title={opened.word}>
-            {opened.plans.map((plan) => (
+        {data ? (
+          <div className="tiles">
+            {data.tiles.map((tile) => (
+              <Tile
+                key={tile.key}
+                word={tile.word}
+                figure={tile.figure}
+                change={tile.change}
+                sub={tile.key === "room" ? roomLine(tile, now) : tile.sub}
+                to={tile.href && tile.key === "never" ? here({ never: neverAsked ? null : "all", stage: null }) : tile.href}
+              />
+            ))}
+          </div>
+        ) : null}
+        {never.map((reason) => (
+          <Section key={reason.key} title={`${reason.word} · ${reason.plans.length}`}>
+            {reason.plans.map((plan) => (
+              <Row key={plan.plan} to={plan.href} title={`#${plan.issue}${plan.title ? ` ${plan.title}` : ""}`} detail={`Plan ${plan.plan} · ${plan.word}`} />
+            ))}
+          </Section>
+        ))}
+        {chart ? (
+          <section className="st" aria-label="Merged by day">
+            <div className="mhd">
+              <h2 className="sec">{chart.heading}</h2>
+              {chart.series.length ? (
+                <nav className="seg mseg" aria-label="Chart view">
+                  {VIEWS.map((one) => (
+                    <Link key={one.key} to={here({ view: one.key })} current={one.key === view}>
+                      {one.words}
+                    </Link>
+                  ))}
+                </nav>
+              ) : null}
+            </div>
+            <Chart
+              title={view === "share" ? "Share of merges by day" : "Merged by day"}
+              kind="bar"
+              stacked
+              filter={false}
+              series={chart.series}
+              points={chart.points.map((point) => ({ label: point.label, values: view === "share" ? point.share : point.count }))}
+              bands={chart.bands}
+              {...(view === "share" ? { suffix: "%" } : {})}
+            />
+            {chart.note && chart.series.length ? <p className="note">{chart.note}</p> : null}
+          </section>
+        ) : null}
+        {data && data.stages.some((one) => one.plans.length) ? (
+          <section className="st" aria-label="Where a merged plan's time goes">
+            <h2 className="sec">Where a merged plan&apos;s time goes</h2>
+            <Bars
+              title="Where a merged plan's time goes"
+              legend={["Median", "Slowest tenth"]}
+              bars={data.stages.map((one) => ({
+                key: one.key,
+                label: one.word,
+                ms: one.medianMs,
+                slowMs: one.slowMs,
+                said: one.median,
+                bad: false,
+                tip: one.tip,
+                onPress: () => void navigate(here({ stage: one.key === stageAsked ? null : one.key, never: null })),
+              }))}
+            />
+          </section>
+        ) : null}
+        {stage ? (
+          <Section title={`${stage.word}: the slowest plans`}>
+            {stage.plans.map((plan) => (
               <Row key={plan.plan} to={plan.href} title={`#${plan.issue}${plan.title ? ` ${plan.title}` : ""}`} detail={`Plan ${plan.plan} · ${plan.word}`} />
             ))}
           </Section>
         ) : null}
-        {usage && usage.series.length ? (
-          <section className="st" aria-label="Usage">
-            <nav className="seg mseg" aria-label="Usage chart">
-              {SHOWS.map((one) => (
-                <Link key={one.key} to={here({ show: one.key })} current={one.key === show}>
-                  {one.words}
-                </Link>
-              ))}
-            </nav>
-            <Chart
-              title={SHOWS.find((one) => one.key === show)?.words ?? ""}
-              kind="line"
-              filter={false}
-              series={usage.series}
-              points={usage.points.map((point) => ({ label: point.label, values: show === "starts" ? point.starts : point.hours }))}
-            />
+        {data && data.rows.length ? (
+          <section className="st" aria-label="Accounts">
+            <h2 className="sec">Accounts</h2>
+            <div className="grp mtw">
+              <table className="mtb">
+                <thead>
+                  <tr>
+                    <th scope="col">Account</th>
+                    <th scope="col">Builds</th>
+                    <th scope="col">Merged</th>
+                    <th scope="col">Landed</th>
+                    <th scope="col">Never ran</th>
+                    <th scope="col">5-hour</th>
+                    <th scope="col">Week</th>
+                    <th scope="col">Last 14 days</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((row) => (
+                    <tr key={row.key}>
+                      <th scope="row">
+                        <span className="man">
+                          <StatusMark symbol={row.symbol} word={row.word} />
+                          <Link to={here({ account: row.name, never: null, stage: null })}>{row.name}</Link>
+                        </span>
+                        <span className="mt">{row.word}</span>
+                      </th>
+                      <td>{row.builds}</td>
+                      <td>{row.merged}</td>
+                      <td>{row.landed}</td>
+                      <td>{row.neverRan}</td>
+                      {row.meter.windows.map((window) => (
+                        <td key={window.name}>
+                          <MeterCell window={window} readAt={row.meter.readAt} now={now} />
+                        </td>
+                      ))}
+                      <td>
+                        <WeekLine points={row.week.points} said={row.week.said} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </section>
         ) : null}
       </div>

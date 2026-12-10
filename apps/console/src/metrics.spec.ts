@@ -2,188 +2,301 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import type { MetricsData } from "../web/routes.js";
 import { metricsHref, metricsRead, periodOf } from "../web/routes.js";
-import type { Db } from "./db.js";
-import { journeyWord, type JourneyEnd, type JourneyStage, type PullNow } from "./facts.js";
-import { refreshJourneys, type PostedJourney } from "./journeys.js";
-import { funnelOf, readFunnel, readUsage, usageFor, type FunnelFacts } from "./metrics.js";
 import { announce } from "./changes.js";
+import type { Db } from "./db.js";
+import { journeyWord, type JourneyEnd, type JourneyStage } from "./facts.js";
+import { refreshJourneys, type PostedJourney } from "./journeys.js";
+import { changeOf, dayPosition, metricsOf, outSpans, quantile, readMetrics, spanWords, type AccountsNow, type MetricsFacts } from "./metrics.js";
 import { createLive } from "./live.js";
+import { dayStartsFor } from "./day.js";
+import { PROMPT_VERSION, type Account } from "./starts.js";
 import { OWNER, start, testDatabase, WEB, type Running } from "./testing/harness.js";
 
 /**
- * The Metrics page (#7185): the funnel counts each plan once, followed along
- * its journey to the furthest it got, whatever account did each part, and
- * says where the rest went; usage is hours and starts by day. Names are made up.
+ * The Metrics page (#7601): merged pull requests and how long they took,
+ * plans that never merged and why, and each account's room. The fixture is
+ * shaped like the issue's Dec 6-10 check; names are made up.
  */
 
-// Noon in the owner's time zone on Dec 14.
-const NOON = new Date("2026-12-14T17:00:00Z");
-const hoursAgo = (hours: number) => new Date(NOON.getTime() - hours * 3_600_000);
+// 5 PM in the owner's time zone on Dec 10.
+const NOW = new Date("2026-12-10T22:00:00Z");
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+const PAUL = { id: 1, login: "paul" };
+const SHAWN = { id: 2, login: "shawn" };
+const ADMIN = "Admin";
+const BURNER = "Burner";
+const SHAWN_LABEL = "Shawn";
+
+const account = (who: { id: number; login: string }, label: string, over: Partial<Account> = {}): Account => ({
+  githubId: who.id,
+  login: who.login,
+  label,
+  ready: true,
+  setAt: NOW,
+  startedLastHour: 0,
+  room: 25,
+  planRoom: 25,
+  lastStartAt: null,
+  working: [],
+  limitUntil: null,
+  promptSeenAt: NOW,
+  promptVersion: PROMPT_VERSION,
+  lastCheckInAt: null,
+  silentSince: null,
+  lastTestAt: null,
+  testOut: false,
+  buildUntakenAt: null,
+  signedIn: true,
+  refusedFor: null,
+  ...over,
+});
 
 // ── The rule ─────────────────────────────────────────────────────────────────
 
-let plans = 0;
+let ids = 0;
 type Build = PostedJourney["builds"][number];
-type Pull = PostedJourney["pulls"][number];
-const build = (account: string, outcome = "started", reason: string | null = null): Build => ({ start: ++plans, account, login: "octo", at: hoursAgo(5).toISOString(), outcome, reason });
-const pull = (number: number, state: Pull["state"], how: Pull["how"] = "fixes"): Pull => ({
-  number,
-  state,
-  opened: hoursAgo(3).toISOString(),
-  merged: state === "merged" ? hoursAgo(1).toISOString() : null,
-  how,
-});
 
-/** A journey as the table holds it: by default a plan Account A posted that waits for a yes. */
-function journey(over: { stage?: JourneyStage; end?: JourneyEnd | null; approved?: boolean; builds?: Build[]; pulls?: Pull[]; postedBy?: string; issue?: number } = {}): PostedJourney {
-  const stage = over.stage ?? "waiting_for_yes";
+/** A journey: posted at `posted`, by default by Paul's Admin, with its stages as long as given and its builds. */
+function journey(over: {
+  posted: Date;
+  by?: { login: string; label: string };
+  stage?: JourneyStage;
+  end?: JourneyEnd | null;
+  yes?: number;
+  build?: number;
+  review?: number;
+  builds?: { login: string; label: string }[];
+  merged?: boolean;
+}): PostedJourney {
+  const stage = over.stage ?? (over.merged ? "merged" : "waiting_for_yes");
   const end = over.end ?? null;
-  const pulls = over.pulls ?? [];
-  const merged = pulls.find((one) => one.merged);
-  const planId = ++plans;
+  const approvedAt = over.yes === undefined ? null : new Date(over.posted.getTime() + over.yes);
+  const openedAt = approvedAt && over.build !== undefined ? new Date(approvedAt.getTime() + over.build) : null;
+  const mergedAt = openedAt && over.merged && over.review !== undefined ? new Date(openedAt.getTime() + over.review) : null;
+  const builds: Build[] = (over.builds ?? []).map((one) => ({ start: ++ids, account: one.label, login: one.login, at: (approvedAt ?? over.posted).toISOString(), outcome: "started", reason: null }));
+  const by = over.by ?? { login: PAUL.login, label: ADMIN };
+  const planId = ++ids;
   return {
     planId,
-    issue: over.issue ?? 100 + planId,
-    postedAt: hoursAgo(10),
-    postedBy: over.postedBy ?? "Account A",
+    issue: 7000 + planId,
+    postedAt: over.posted,
+    postedBy: by.label,
+    postedLogin: by.login,
     stage,
     end,
     word: journeyWord({ stage, end }),
-    approvedAt: over.approved ? hoursAgo(8) : null,
-    approvedBy: over.approved ? "octo-owner" : null,
-    builds: over.builds ?? [],
-    pulls,
-    openedAt: pulls[0] ? new Date(pulls[0].opened) : null,
-    mergedAt: merged?.merged ? new Date(merged.merged) : null,
+    approvedAt,
+    approvedBy: approvedAt ? "paul" : null,
+    builds,
+    pulls: openedAt ? [{ number: 9000 + planId, state: mergedAt ? "merged" : "open", opened: openedAt.toISOString(), merged: mergedAt?.toISOString() ?? null, how: "fixes" }] : [],
+    openedAt,
+    mergedAt,
     follows: null,
     supersededBy: end === "replaced" ? planId + 1 : null,
-    workedOutAt: NOON,
+    workedOutAt: NOW,
   };
 }
 
-const facts = (journeys: PostedJourney[], pulls: Record<number, PullNow> = {}): FunnelFacts => ({
-  journeys,
-  titles: new Map(journeys.map((one) => [one.issue, `Issue ${one.issue}`])),
-  pulls: new Map(Object.entries(pulls).map(([number, state]) => [Number(number), state])),
+const ACCOUNTS = { [ADMIN]: { login: PAUL.login, label: ADMIN }, [BURNER]: { login: PAUL.login, label: BURNER }, [SHAWN_LABEL]: { login: SHAWN.login, label: SHAWN_LABEL } };
+
+/**
+ * Dec 6-10 as the issue counted it: 131 merged (Admin 77 on Dec 6-8, then out until Dec 11 23:00Z; Burner 29; Shawn 25),
+ * each waiting 11 minutes for a yes, building 40 and in review 56, but a slow tenth in review 5 hours. 68 more plans never
+ * merged: 42 replaced, 12 ended without a pull request, 11 refused, 3 still building. Builds: Admin 96 that began and 7
+ * that never ran, Burner 40 and 6, Shawn 46 and 5.
+ */
+function december(): MetricsFacts {
+  const merged: PostedJourney[] = [];
+  const spread = (count: number, label: keyof typeof ACCOUNTS, first: string, days: number) => {
+    for (let index = 0; index < count; index++) {
+      const posted = new Date(Date.parse(first) + ((index * days * 20) / count) * HOUR);
+      const slow = merged.length % 10 === 0;
+      merged.push(journey({ posted, by: ACCOUNTS[label], yes: 11 * MINUTE, build: 40 * MINUTE, review: slow ? 5 * HOUR : 56 * MINUTE, builds: [ACCOUNTS[label]], merged: true }));
+    }
+  };
+  spread(77, ADMIN, "2026-12-06T13:00:00Z", 2.4);
+  spread(29, BURNER, "2026-12-06T13:00:00Z", 4);
+  spread(25, SHAWN_LABEL, "2026-12-06T13:00:00Z", 4);
+  const never: PostedJourney[] = [];
+  const add = (count: number, end: JourneyEnd | null, stage: JourneyStage) => {
+    for (let index = 0; index < count; index++) never.push(journey({ posted: new Date(Date.parse("2026-12-07T15:00:00Z") + index * MINUTE), end, stage, by: ACCOUNTS[BURNER] }));
+  };
+  add(42, "replaced", "waiting_for_yes");
+  add(12, "ended_without_pull", "building");
+  add(11, "refused", "waiting_for_yes");
+  add(3, null, "building");
+  const builds = (label: keyof typeof ACCOUNTS, began: number, neverRan: number) => [
+    ...Array.from({ length: began }, () => ({ ...ACCOUNTS[label], at: new Date("2026-12-07T12:00:00Z"), began: true, neverRan: false })),
+    ...Array.from({ length: neverRan }, () => ({ ...ACCOUNTS[label], at: new Date("2026-12-07T12:00:00Z"), began: false, neverRan: true })),
+  ];
+  return {
+    posted: [...merged, ...never],
+    merged,
+    titles: new Map(),
+    earliest: new Date("2026-12-01T12:00:00Z"),
+    builds: [...builds(ADMIN, 96, 7), ...builds(BURNER, 40, 6), ...builds(SHAWN_LABEL, 46, 5)],
+    readings: [],
+    limits: [{ githubId: PAUL.id, label: ADMIN, hitAt: new Date("2026-12-08T23:00:00Z"), until: new Date("2026-12-11T23:00:00Z") }],
+  };
+}
+
+const NOW_ACCOUNTS: AccountsNow = {
+  accounts: [account(PAUL, ADMIN, { limitUntil: new Date("2026-12-11T23:00:00Z") }), account(PAUL, BURNER), account(SHAWN, SHAWN_LABEL)],
+  meters: new Map(),
+};
+
+const tile = (data: MetricsData, key: string) => data.tiles.find((one) => one.key === key);
+
+describe("the Metrics numbers", () => {
+  it("count merges by the account that ran the last build, and say the finding in words", () => {
+    const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, null);
+    expect(tile(data, "merged")).toMatchObject({ figure: "131", sub: "18.7 a day" });
+    expect(data.chart.series).toEqual([ADMIN, BURNER, SHAWN_LABEL]);
+    const totals = (name: string) => data.chart.points.reduce((sum, point) => sum + (point.count[name] ?? 0), 0);
+    expect([totals(ADMIN), totals(BURNER), totals(SHAWN_LABEL)]).toEqual([77, 29, 25]);
+    // Admin merged nothing on Dec 9 or 10: it was out.
+    expect(data.chart.points.slice(-2).map((point) => [point.label, point.count[ADMIN]])).toEqual([
+      ["December 9", 0],
+      ["December 10", 0],
+    ]);
+    expect(data.chart.heading).toBe("Admin merged 77 in 3 days, then ran out");
+    // Its out span is shaded from Dec 8, 6 PM in the owner's zone, to now.
+    expect(data.chart.bands).toEqual([{ series: ADMIN, from: expect.closeTo(4.75, 2), to: expect.closeTo(6.71, 2), said: "Admin out of usage, Dec 8, 18:00 to now" }]);
+    // A day's shares add to 100.
+    const day = data.chart.points.find((point) => point.label === "December 7")!;
+    expect(Object.values(day.share).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(99);
+  });
+
+  it("time a merged plan from post to merge, and each stage, with the slowest tenth", () => {
+    const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, null);
+    expect(tile(data, "lead")).toMatchObject({ figure: "1.8 hours", sub: "Slowest tenth 5.9 hours" });
+    expect(data.stages.map((stage) => [stage.word, stage.median, stage.slow])).toEqual([
+      ["Waiting for a yes", "11 minutes", "11 minutes"],
+      ["Building to pull request", "40 minutes", "40 minutes"],
+      ["Pull request open to merged", "56 minutes", "5 hours"],
+    ]);
+    // A stage's list is its ten slowest plans, slowest first.
+    expect(data.stages[2]?.plans).toHaveLength(10);
+    expect(data.stages[2]?.plans[0]?.word).toBe("5 hours");
+  });
+
+  it("say what share of the period's plans never merged, by why, and list them", () => {
+    const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, null);
+    expect(tile(data, "never")).toMatchObject({
+      figure: "34%",
+      sub: "42 replaced by a re-plan · 12 ended without a pull request · 11 refused · 3 still going",
+      href: "/metrics?days=7&never=all",
+    });
+    expect(data.never.map((reason) => [reason.key, reason.plans.length])).toEqual([
+      ["replaced", 42],
+      ["ended_without_pull", 12],
+      ["refused", 11],
+      ["going", 3],
+    ]);
+    expect(data.never[0]?.plans[0]?.href).toMatch(/^\/issues\/\d+$/);
+  });
+
+  it("give each account its builds, merges, landed share and builds that never ran, and its state now", () => {
+    const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, null);
+    expect(data.rows.map((row) => [row.name, row.builds, row.merged, row.landed, row.neverRan, row.symbol])).toEqual([
+      [ADMIN, 96, 77, "80%", 7, "wt"],
+      [BURNER, 40, 29, "73%", 6, "ok"],
+      [SHAWN_LABEL, 46, 25, "54%", 5, "ok"],
+    ]);
+    expect(data.rows[0]?.word).toBe("Full until Dec 11, 18:00");
+    expect(data.rows[0]?.meter.windows.map((window) => window.name)).toEqual(["5-hour", "Week"]);
+    // Room now: two of three, naming the one that is out and until when, for the page to say in the reader's time.
+    expect(tile(data, "room")).toMatchObject({ figure: "2 of 3", change: null, outs: [{ name: ADMIN, until: "2026-12-11T23:00:00.000Z", word: "Out of usage" }] });
+  });
+
+  it("narrow everything to one account", () => {
+    const data = metricsOf(december(), NOW_ACCOUNTS, 7, NOW, BURNER);
+    expect(data.account).toBe(BURNER);
+    expect(tile(data, "merged")?.figure).toBe("29");
+    expect(data.chart.series).toEqual([BURNER]);
+    expect(data.chart.bands).toEqual([]);
+    expect(data.rows.map((row) => row.name)).toEqual([BURNER]);
+    expect(tile(data, "room")).toMatchObject({ figure: "Has room", sub: "Takes new starts" });
+    // An account nobody has is All.
+    expect(metricsOf(december(), NOW_ACCOUNTS, 7, NOW, "Nobody").account).toBeNull();
+  });
+
+  it("compare with the period before only once it holds data", () => {
+    const facts = december();
+    expect(metricsOf({ ...facts, earliest: new Date("2026-11-20T12:00:00Z") }, NOW_ACCOUNTS, 7, NOW, null).tiles.map((one) => one.change)).toEqual([
+      { word: "Up from 0", dir: "up", good: true },
+      null,
+      null,
+      null,
+    ]);
+    // The console's first plan came after the period before began: nothing to compare with.
+    expect(metricsOf({ ...facts, earliest: new Date("2026-12-05T12:00:00Z") }, NOW_ACCOUNTS, 7, NOW, null).tiles.every((one) => one.change === null)).toBe(true);
+    expect(changeOf(131, 100, false, String)).toEqual({ word: "Up 31% from 100", dir: "up", good: true });
+    expect(changeOf(2, 3, true, (value) => `${value} hours`)).toEqual({ word: "Down 33% from 3 hours", dir: "down", good: true });
+    expect(changeOf(34, 30, true, (value) => `${value}%`, true)).toEqual({ word: "Up 4 points from 30%", dir: "up", good: false });
+    expect(changeOf(5, 5, true, String)).toEqual({ word: "Same as the period before", dir: "same", good: null });
+  });
+
+  it("keep two people's connections of the same name apart (#7377)", () => {
+    const octo = { login: "octo", label: "Account A" };
+    const other = { login: "other", label: "Account A" };
+    const posted = [
+      journey({ posted: new Date("2026-12-09T15:00:00Z"), by: octo, yes: MINUTE, build: MINUTE, review: MINUTE, builds: [octo], merged: true }),
+      journey({ posted: new Date("2026-12-09T15:00:00Z"), by: other, yes: MINUTE, build: MINUTE, review: MINUTE, builds: [other], merged: true }),
+      journey({ posted: new Date("2026-12-09T16:00:00Z"), by: other, yes: MINUTE, build: MINUTE, review: MINUTE, builds: [other], merged: true }),
+    ];
+    const facts: MetricsFacts = { posted, merged: posted, titles: new Map(), earliest: null, builds: [], readings: [], limits: [] };
+    const all = metricsOf(facts, { accounts: [], meters: new Map() }, 7, NOW, null);
+    expect(all.accounts).toEqual(["Account A (octo)", "Account A (other)"]);
+    expect(all.chart.series).toEqual(["Account A (octo)", "Account A (other)"]);
+    expect(metricsOf(facts, { accounts: [], meters: new Map() }, 7, NOW, "Account A (other)").tiles[0]?.figure).toBe("2");
+  });
+
+  it("say so when nothing merged", () => {
+    const empty: MetricsFacts = { posted: [], merged: [], titles: new Map(), earliest: null, builds: [], readings: [], limits: [] };
+    const data = metricsOf(empty, { accounts: [], meters: new Map() }, 14, NOW, null);
+    expect(data.chart.heading).toBe("No pull requests merged in these 14 days");
+    expect(data.tiles.map((one) => one.figure)).toEqual(["0", "None merged", "No plans", "0 of 0"]);
+    expect(data.rows).toEqual([]);
+  });
 });
 
-const counts = (steps: MetricsData["steps"]) => steps.map((step) => [step.word, step.count]);
-const dropsOf = (steps: MetricsData["steps"], step: string) => steps.find((one) => one.key === step)?.drops.map((drop) => [drop.word, drop.plans.length]);
-
-describe("the funnel", () => {
-  it("counts each plan once at the furthest it got, a Part of or stacked pull request as Opened", () => {
-    const steps = funnelOf(
-      facts([
-        journey(),
-        journey({ stage: "in_line", approved: true }),
-        journey({ stage: "building", approved: true, builds: [build("Account A")] }),
-        journey({ stage: "pull_open", approved: true, builds: [build("Account A")], pulls: [pull(1, "open", "part_of")] }),
-        journey({ stage: "pull_open", approved: true, builds: [build("Account A")], pulls: [pull(2, "open", "branch")] }),
-        journey({ stage: "merged", approved: true, builds: [build("Account A")], pulls: [pull(3, "merged")] }),
-      ]),
-      null,
-    );
-    expect(counts(steps)).toEqual([
-      ["Plans", 6],
-      ["Approved", 5],
-      ["Built", 4],
-      ["Opened", 3],
-      ["Merged", 1],
-    ]);
-    expect(dropsOf(steps, "plans")).toEqual([["Waiting for a yes", 1]]);
-    expect(dropsOf(steps, "approved")).toEqual([["Build in line", 1]]);
-    expect(dropsOf(steps, "built")).toEqual([["Building", 1]]);
-    expect(dropsOf(steps, "merged")).toEqual([]);
+describe("the parts of the rule", () => {
+  it("say a span in words, never abbreviated", () => {
+    expect([0, MINUTE, 11 * MINUTE, 2.2 * HOUR, HOUR, 50 * HOUR].map(spanWords)).toEqual(["0 minutes", "1 minute", "11 minutes", "2.2 hours", "1 hour", "2.1 days"]);
   });
 
-  it("counts a rebuild after a dead account once, under either account", () => {
-    const rebuilt = journey({ stage: "merged", approved: true, builds: [build("Account A", "given_back", "never_picked_up"), build("Account B")], pulls: [pull(4, "merged")] });
-    const all = funnelOf(facts([rebuilt]), null);
-    expect(counts(all).map(([, count]) => count)).toEqual([1, 1, 1, 1, 1]);
-    expect(counts(funnelOf(facts([rebuilt]), "Account B")).map(([, count]) => count)).toEqual([1, 1, 1, 1, 1]);
-    expect(counts(funnelOf(facts([rebuilt]), "Account A")).map(([, count]) => count)).toEqual([1, 1, 1, 1, 1]);
+  it("take the median and the slowest tenth", () => {
+    expect(quantile([], 0.5)).toBeNull();
+    expect(quantile([5, 1, 3], 0.5)).toBe(3);
+    expect(quantile([...Array(10).keys()], 0.9)).toBe(8);
   });
 
-  it("names a plan superseded by a re-plan, held, refused or never picked up where it stopped", () => {
-    const steps = funnelOf(
-      facts([
-        journey({ end: "replaced" }),
-        journey({ end: "replaced" }),
-        journey({ end: "refused" }),
-        journey({ stage: "in_line", end: "held", approved: true }),
-        journey({ stage: "in_line", end: "never_picked_up", approved: true, builds: [build("Account A", "given_back", "never_picked_up")] }),
-      ]),
-      null,
-    );
-    expect(dropsOf(steps, "plans")).toEqual([
-      ["Superseded by a re-plan", 2],
-      ["Refused", 1],
-    ]);
-    expect(dropsOf(steps, "approved")).toEqual([
-      ["Held", 1],
-      ["Not picked up", 1],
+  it("join a meter's readings at 100% to the next below, with the limit mark", () => {
+    const facts: MetricsFacts = {
+      ...december(),
+      readings: [
+        { githubId: 2, label: "S", at: new Date("2026-12-09T10:00:00Z"), session: 50, weekly: 90 },
+        { githubId: 2, label: "S", at: new Date("2026-12-09T11:00:00Z"), session: 100, weekly: 90 },
+        { githubId: 2, label: "S", at: new Date("2026-12-09T12:00:00Z"), session: 100, weekly: 91 },
+        { githubId: 2, label: "S", at: new Date("2026-12-09T14:00:00Z"), session: 3, weekly: 91 },
+        { githubId: 2, label: "S", at: new Date("2026-12-10T20:00:00Z"), session: 40, weekly: 100 },
+      ],
+      limits: [{ githubId: 2, label: "S", hitAt: new Date("2026-12-09T13:00:00Z"), until: new Date("2026-12-09T15:00:00Z") }],
+    };
+    expect(outSpans(facts, 2, "S", NOW).map((span) => [span.from.toISOString(), span.to.toISOString()])).toEqual([
+      ["2026-12-09T11:00:00.000Z", "2026-12-09T15:00:00.000Z"],
+      ["2026-12-10T20:00:00.000Z", NOW.toISOString()],
     ]);
   });
 
-  it("splits a build that ended without a pull request by why", () => {
-    const steps = funnelOf(
-      facts([
-        journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A")] }),
-        journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A")] }),
-        journey({ stage: "pull_open", end: "ended_without_pull", approved: true, builds: [build("Account A")], pulls: [pull(5, "closed")] }),
-      ]),
-      null,
-    );
-    expect(dropsOf(steps, "built")).toEqual([["Ended without a pull request: Its session finished with none", 2]]);
-    // Its pull request opened, then closed unmerged: it reached Opened, and went no further.
-    expect(dropsOf(steps, "opened")).toEqual([["Ended without a pull request: Its pull request closed, not merged", 1]]);
-  });
-
-  it("counts as Built only a build that began: not one Anthropic refused, nor one still waiting on Anthropic", () => {
-    const steps = funnelOf(
-      facts([
-        journey({ stage: "building", end: "ended_without_pull", approved: true, builds: [build("Account A", "failed", "http_429")] }),
-        journey({ stage: "building", approved: true, builds: [build("Account A", "asked")] }),
-        journey({ stage: "building", approved: true, builds: [build("Account A", "given_back", "never_picked_up"), build("Account B")] }),
-      ]),
-      null,
-    );
-    expect(counts(steps).map(([, count]) => count)).toEqual([3, 3, 1, 0, 0]);
-    expect(dropsOf(steps, "approved")).toEqual([
-      ["Building", 1],
-      ["Ended without a pull request: This account has started as many sessions as Anthropic allows for now.", 1],
-    ]);
-  });
-
-  it("keeps a pull request the copy already calls merged or closed where its journey stands, until the journey catches up", () => {
-    const open = (number: number) => journey({ stage: "pull_open", approved: true, builds: [build("Account A")], pulls: [pull(number, "open")] });
-    const steps = funnelOf(facts([open(20), open(21)], { 20: "merged", 21: "closed" }), null);
-    expect(dropsOf(steps, "opened")).toEqual([["Open", 2]]);
-  });
-
-  it("tells an open pull request from one in the merge queue, a draft, and one that needs a fix", () => {
-    const open = (number: number, state: Pull["state"] = "open") => journey({ stage: "pull_open", approved: true, builds: [build("Account A")], pulls: [pull(number, state)] });
-    const steps = funnelOf(facts([open(10), open(11), open(12), open(13, "draft"), open(14)], { 10: "merge_queue", 11: "merge_queue", 12: "open", 13: "draft", 14: "needs_fix" }), null);
-    expect(dropsOf(steps, "opened")).toEqual([
-      ["Merge queue", 2],
-      ["Draft", 1],
-      ["Needs a fix", 1],
-      ["Open", 1],
-    ]);
-    const queued = steps.find((step) => step.key === "opened")?.drops[0];
-    expect(queued?.key).toBe("opened.pull:merge_queue");
-    // Newest plan first, each opening its issue.
-    const [newer, older] = queued?.plans ?? [];
-    expect(newer!.plan).toBeGreaterThan(older!.plan);
-    expect([newer!.title, newer!.href, newer!.word]).toEqual([`Issue ${newer!.issue}`, `/issues/${newer!.issue}`, "Pull request open"]);
-  });
-
-  it("holds an account's plans, the ones it posted or built, and draws nothing with none", () => {
-    const journeys = [journey({ postedBy: "Account A" }), journey({ postedBy: "Account B" }), journey({ postedBy: "Account B", stage: "building", approved: true, builds: [build("Account A")] })];
-    expect(funnelOf(facts(journeys), "Account A")[0]?.count).toBe(2);
-    expect(funnelOf(facts(journeys), "Account B")[0]?.count).toBe(2);
-    expect(funnelOf(facts(journeys), "Account C")).toEqual([]);
-    expect(funnelOf(facts([]), null)).toEqual([]);
+  it("place a moment along the chart's days", () => {
+    const bounds = dayStartsFor(NOW, 7);
+    expect(dayPosition(bounds, bounds[0]!)).toBe(0);
+    expect(dayPosition(bounds, new Date(bounds[3]!.getTime() + 12 * HOUR))).toBeCloseTo(3.5);
+    expect(dayPosition(bounds, new Date(0))).toBe(0);
   });
 });
 
@@ -194,8 +307,8 @@ describe("the page's address", () => {
 
   it("leaves out what is the default, and reads only the period and the account", () => {
     expect(metricsHref({})).toBe("/metrics");
-    expect(metricsHref({ days: 7, account: "Account A", drop: "plans.replaced", show: "starts" })).toBe("/metrics?days=7&account=Account+A&show=starts&drop=plans.replaced");
-    const read = metricsRead(new URLSearchParams("days=30&account=Account+A&drop=plans.replaced&show=starts"));
+    expect(metricsHref({ days: 7, account: "Account A", chart: "share", never: "all", stage: "yes" })).toBe("/metrics?days=7&account=Account+A&chart=share&never=all&stage=yes");
+    const read = metricsRead(new URLSearchParams("days=30&account=Account+A&never=all&chart=share"));
     expect([read.key, read.url]).toEqual([["metrics", "30", "Account A"], "/metrics.json?days=30&account=Account+A"]);
     expect(metricsRead(new URLSearchParams("days=9")).url).toBe("/metrics.json?days=14");
   });
@@ -217,10 +330,12 @@ async function database(): Promise<Db> {
   return db;
 }
 
-async function planRow(db: Db, issue: number, posted: Date, label = "Account A"): Promise<number> {
+const hoursAgo = (hours: number) => new Date(NOW.getTime() - hours * HOUR);
+
+async function planRow(db: Db, issue: number, posted: Date, label = "Account A", login = "octo"): Promise<number> {
   const { rows } = await db.query<{ id: number }>(
-    "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, posted_at, state) values ($1, 'The plan.', 1, 'octo', $2, $3, 'waiting') returning id",
-    [issue, label, posted],
+    "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, posted_at, state) values ($1, 'The plan.', 1, $2, $3, $4, 'waiting') returning id",
+    [issue, login, label, posted],
   );
   return Number(rows[0]!.id);
 }
@@ -233,110 +348,53 @@ async function buildRow(db: Db, issue: number, at: Date, label = "Account A", pl
   if (planId) await db.query("update console.agent_plans set state = 'built', decided_by_login = 'octo-owner', decided_at = $3, build_start_id = $2 where id = $1", [planId, rows[0]!.id, at]);
 }
 
-async function issueRow(db: Db, number: number, created: Date, pull?: { body: string; inQueue?: boolean }): Promise<void> {
+async function itemRow(db: Db, number: number, created: Date, pull?: { body: string; mergedAt?: Date }): Promise<void> {
   const closes = pull ? [...pull.body.matchAll(/\bfixes\s+#(\d+)/gi)].map((match) => Number(match[1])) : [];
   await db.query(
-    "insert into console.github_items (number, is_pull, title, state, body, closes, created_at, updated_at) values ($1, $2, $3, 'open', $4, $5::jsonb, $6, $6)",
-    [number, Boolean(pull), `Item ${number}`, pull?.body ?? null, JSON.stringify(closes), created],
+    "insert into console.github_items (number, is_pull, title, state, body, closes, created_at, updated_at, merged_at) values ($1, $2, $3, $4, $5, $6::jsonb, $7, $7, $8)",
+    [number, Boolean(pull), `Item ${number}`, pull?.mergedAt ? "closed" : "open", pull?.body ?? null, JSON.stringify(closes), created, pull?.mergedAt ?? null],
   );
-  if (pull?.inQueue) {
-    await db.query("insert into console.github_pulls (number, head_sha, head_ref, base_ref, item_updated_at, read_at, in_queue) values ($1, 'abc', 'branch', 'main', $2, $2, true)", [number, created]);
-  }
 }
 
-/** Three plans in the last 7 days (one built by Account B, its pull request in the merge queue) and one long before. */
+/**
+ * Plans on issues 1 to 3 in the last 7 days, the one on issue 2 built by Account B and merged; a plan posted 40 days
+ * ago on issue 4 whose pull request merged yesterday; and one long before on issue 3.
+ */
 async function seeded(): Promise<Db> {
   const db = await database();
-  await issueRow(db, 1, hoursAgo(200));
-  await issueRow(db, 2, hoursAgo(200));
-  await issueRow(db, 3, hoursAgo(200));
+  for (const issue of [1, 2, 3, 4]) await itemRow(db, issue, hoursAgo(2000));
   await planRow(db, 1, hoursAgo(30));
   const built = await planRow(db, 2, hoursAgo(28));
   await buildRow(db, 2, hoursAgo(27), "Account B", built);
-  await issueRow(db, 40, hoursAgo(20), { body: "Fixes #2", inQueue: true });
+  await itemRow(db, 40, hoursAgo(20), { body: "Fixes #2", mergedAt: hoursAgo(10) });
   await planRow(db, 3, hoursAgo(26), "Account B");
-  await planRow(db, 3, new Date("2026-11-01T15:00:00Z"));
-  await refreshJourneys(db, { now: NOON });
+  const old = await planRow(db, 4, hoursAgo(40 * 24));
+  await buildRow(db, 4, hoursAgo(40 * 24 - 1), "Account A", old);
+  await itemRow(db, 41, hoursAgo(30), { body: "Fixes #4", mergedAt: hoursAgo(24) });
+  await planRow(db, 3, new Date("2026-10-01T15:00:00Z"));
+  await refreshJourneys(db, { now: NOW });
   return db;
 }
 
-describe("the funnel's read", () => {
-  it("reads only the period's plans, with each issue's title and an open pull request's state", async () => {
-    const read = await readFunnel(await seeded(), 7, NOON);
-    expect(read.journeys.map((one) => [one.issue, one.postedBy])).toEqual([
-      [1, "Account A"],
-      [2, "Account A"],
-      [3, "Account B"],
+describe("the Metrics read", () => {
+  it("reads plans by their post time and merges by their merge time, two periods back", async () => {
+    const read = await readMetrics(await seeded(), 7, NOW);
+    expect(read.posted.map((one) => [one.issue, one.postedBy, one.postedLogin])).toEqual([
+      [1, "Account A", "octo"],
+      [2, "Account A", "octo"],
+      [3, "Account B", "octo"],
     ]);
-    expect(read.titles.get(2)).toBe("Item 2");
-    expect(read.pulls.get(40)).toBe("merge_queue");
-    const steps = funnelOf(read, null);
-    expect(counts(steps)).toEqual([
-      ["Plans", 3],
-      ["Approved", 1],
-      ["Built", 1],
-      ["Opened", 1],
-      ["Merged", 0],
-    ]);
-    expect(dropsOf(steps, "opened")).toEqual([["Merge queue", 1]]);
-    // Account B posted one plan and built another.
-    expect(funnelOf(read, "Account B")[0]?.count).toBe(2);
-  });
-
-  it("is bounded by the plan's post time", async () => {
-    const db = await seeded();
-    const asked: string[] = [];
-    const watched: Db = { ...db, query: (text, params) => (asked.push(text), db.query(text, params)) };
-    await readFunnel(watched, 30, NOON);
-    expect(asked[0]).toMatch(/where p\.posted_at >= \$1 and p\.posted_at <= \$2/);
-  });
-});
-
-/** One call through the door, under its account's connection, in session `session`. */
-async function callRow(db: Db, label: string, at: Date, session: string) {
-  const found = await db.query<{ id: string | number }>("select id from console.agent_connections where label = $1", [label]);
-  const id =
-    found.rows[0]?.id ??
-    (
-      await db.query<{ id: string | number }>(
-        "insert into console.agent_connections (github_id, github_login, label, client_id, client_name, last_used_at) values (1, 'octo', $1, 'frapp-console', 'Claude', $2) returning id",
-        [label, at],
-      )
-    ).rows[0]?.id;
-  await db.query("insert into console.agent_calls (at, connection_id, label, session_id, method, tool, outcome) values ($1, $2, $3, $4, 'tools/call', 'get_issue', 'ok')", [at, id, label, session]);
-}
-
-describe("the usage read", () => {
-  it("gives hours at work and starts by day and account, over 30 days", async () => {
-    const db = await database();
-    // Account A worked two hours on Dec 13, and three weeks before; Account B made a start on Dec 14 and one that failed.
-    await callRow(db, "Account A", new Date("2026-12-13T15:00:00Z"), "s1");
-    await callRow(db, "Account A", new Date("2026-12-13T17:00:00Z"), "s1");
-    await callRow(db, "Account A", new Date("2026-11-22T15:00:00Z"), "s2");
-    await callRow(db, "Account A", new Date("2026-11-22T15:30:00Z"), "s2");
-    await buildRow(db, 9, new Date("2026-12-14T15:00:00Z"), "Account B");
-    await db.query(
-      "insert into console.agent_starts (account_github_id, account_login, account_label, kind, issue, by_github_id, by_login, outcome, reason, created_at) values (1, 'octo', 'Account B', 'build', 9, 1, 'octo', 'failed', 'http_429', $1)",
-      [new Date("2026-12-14T16:00:00Z")],
-    );
-    const usage = await readUsage(db, 30, NOON);
-    expect(usage.series).toEqual(["Account A", "Account B"]);
-    expect(usage.points).toHaveLength(30);
-    expect(usage.points.at(-1)).toEqual({ label: "December 14", hours: { "Account A": 0, "Account B": 0 }, starts: { "Account A": 0, "Account B": 1 } });
-    expect(usage.points.at(-2)?.hours).toEqual({ "Account A": 2, "Account B": 0 });
-    expect(usage.points.find((point) => point.label === "November 22")?.hours["Account A"]).toBe(0.5);
-    // Seven days leave out November.
-    const week = await readUsage(db, 7, NOON);
-    expect(week.points.map((point) => point.label)).toEqual(["December 8", "December 9", "December 10", "December 11", "December 12", "December 13", "December 14"]);
-    expect(usageFor(week, "Account B").series).toEqual(["Account B"]);
-    expect(usageFor(week, "Account B").points.at(-1)?.starts).toEqual({ "Account B": 1 });
-    expect(usageFor(week, "Account C")).toEqual({ series: [], points: [] });
+    // The plan posted 40 days ago merged yesterday: it counts as a merge, not as a plan of the period.
+    expect(read.merged.map((one) => one.issue)).toEqual([4, 2]);
+    expect(read.titles.get(4)).toBe("Item 4");
+    expect(read.earliest?.toISOString()).toBe("2026-10-01T15:00:00.000Z");
+    expect(read.builds.map((one) => [one.label, one.began])).toEqual([["Account B", true]]);
   });
 });
 
 describe("the Metrics page's address", () => {
   it("answers the shell page, and its read, filtered, with nothing to someone signed out", async () => {
-    running = await start({ db: await seeded(), now: () => NOON });
+    running = await start({ db: await seeded(), now: () => NOW });
     const browser = running.browser();
     await browser.signIn(OWNER);
     const page = await browser.get("/metrics?days=7&account=Account+B");
@@ -347,13 +405,13 @@ describe("the Metrics page's address", () => {
     expect(all.days).toBe(7);
     expect(all.periods.map((period) => period.words)).toEqual(["7 days", "14 days", "30 days"]);
     expect([all.account, all.accounts]).toEqual([null, ["Account A", "Account B"]]);
-    expect(all.steps.map((step) => step.count)).toEqual([3, 1, 1, 1, 0]);
+    expect(all.tiles.map((one) => one.figure).slice(0, 1)).toEqual(["2"]);
 
     const one = (await (await browser.get("/metrics.json?days=7&account=Account+B")).json()) as MetricsData;
-    expect([one.account, one.steps[0]?.count]).toEqual(["Account B", 2]);
+    expect([one.account, one.tiles[0]?.figure]).toEqual(["Account B", "1"]);
     // A period or an account the page does not offer is the default.
     const odd = (await (await browser.get("/metrics.json?days=9&account=Nobody")).json()) as MetricsData;
-    expect([odd.days, odd.account, odd.steps[0]?.count]).toEqual([14, null, 3]);
+    expect([odd.days, odd.account]).toEqual([14, null]);
 
     const stranger = await fetch(`${running.origin}/metrics.json`, { redirect: "manual" });
     expect(stranger.status).toBe(401);
@@ -364,16 +422,16 @@ describe("the Metrics read kept by the server", () => {
   it("is kept a while, and read again once a journey is written", async () => {
     const db = await seeded();
     const live = createLive();
-    running = await start({ db, now: () => NOON, live, keptMs: 60_000 });
+    running = await start({ db, now: () => NOW, live, keptMs: 60_000 });
     const browser = running.browser();
     await browser.signIn(OWNER);
-    const plans = async () => ((await (await browser.get("/metrics.json?days=7")).json()) as MetricsData).steps[0]?.count;
-    expect(await plans()).toBe(3);
+    const never = async () => ((await (await browser.get("/metrics.json?days=7")).json()) as MetricsData).never.reduce((sum, reason) => sum + reason.plans.length, 0);
+    expect(await never()).toBe(2);
     await planRow(db, 1, hoursAgo(2));
-    await refreshJourneys(db, { now: NOON });
+    await refreshJourneys(db, { now: NOW });
     // Kept: the page asked again for some other change.
-    expect(await plans()).toBe(3);
+    expect(await never()).toBe(2);
     announce(live, ["journeys"]);
-    expect(await plans()).toBe(4);
+    expect(await never()).toBe(3);
   });
 });

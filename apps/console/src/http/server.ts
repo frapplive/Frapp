@@ -46,13 +46,13 @@ import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAt
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { readPacing } from "../pacing.js";
-import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
+import { metricsOf, readMetrics } from "../metrics.js";
 
 /**
  * What a speed source whose key is not stored offers the owner (#7401): web's "Connect Vercel". The API reads with
@@ -654,27 +654,21 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics is read again whenever an agent works or a plan moves, and its numbers are counts over days: one read per
-  // period serves every account for a while, and the filter is applied to it. A journey written moves the funnel, so
-  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh.
+  // Metrics is read again whenever an agent works or a plan moves, and most of its numbers are counts over days: one
+  // read per period serves every account for a while, and the filter is applied to it. A journey written moves those, so
+  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh. The accounts as they
+  // stand now (Room now, each row's Now) are read on their own, kept as briefly as Health › Agents keeps its rows.
   async function metricsData(url: URL): Promise<MetricsData> {
     const days = periodOf(url.searchParams.get("days"));
-    const kept = await cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
-      const [funnel, usage] = await Promise.all([readFunnel(db, days, now()), readUsage(db, days, now())]);
-      return { funnel, usage };
-    });
-    const accounts = accountsIn(kept.funnel, kept.usage);
+    const [facts, accounts] = await Promise.all([
+      cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, () => readMetrics(db, days, now())),
+      cache.kept("metrics:accounts", { areas: [], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
+        const [list, read] = await Promise.all([starts.accounts(), accountFacts(db, now())]);
+        return { accounts: list, meters: read.meters ?? new Map(), ...(read.stops ? { stops: read.stops } : {}) };
+      }),
+    ]);
     // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
-    const asked = (url.searchParams.get("account") ?? "").trim();
-    const account = accounts.includes(asked) ? asked : null;
-    return {
-      days,
-      periods: METRIC_PERIODS.map((period) => ({ days: period, words: `${period} days` })),
-      account,
-      accounts,
-      steps: funnelOf(kept.funnel, account),
-      usage: usageFor(kept.usage, account),
-    };
+    return metricsOf(facts, accounts, days, now(), (url.searchParams.get("account") ?? "").trim() || null);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {

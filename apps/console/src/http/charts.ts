@@ -1,7 +1,7 @@
 /**
  * What the server says of a chart (#6949): the shared colours the server pages draw with, days in words, a round axis
  * top, uptime shares, and one sentence for a row of days (an account's tool calls on Starting agents, #7405). The
- * React pages draw with web/kit/chart.tsx, web/kit/bars.tsx and web/kit/funnel.tsx.
+ * React pages draw with web/kit/chart.tsx and web/kit/bars.tsx.
  */
 
 import { count } from "./text.js";
