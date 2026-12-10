@@ -25210,7 +25210,7 @@
     },
     "/v1/users/me/new-frapp": {
       "get": {
-        "description": "Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.",
+        "description": "Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), and whether their switch is on. An account that never pressed it reads `{ allowed: true, on: false }`.",
         "operationId": "NewFrappPreviewController_get_v1",
         "parameters": [],
         "responses": {
@@ -25246,7 +25246,7 @@
         ]
       },
       "put": {
-        "description": "Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.",
+        "description": "Any signed-in account can turn it on or off; the first press adds its row. Idempotent: setting it to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.",
         "operationId": "NewFrappPreviewController_set_v1",
         "parameters": [],
         "requestBody": {
@@ -25269,9 +25269,6 @@
                 }
               }
             }
-          },
-          "403": {
-            "description": "The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written."
           },
           "default": {
             "description": "Error",
@@ -52146,11 +52143,11 @@
         "properties": {
           "allowed": {
             "type": "boolean",
-            "description": "Whether the caller is on the preview allowlist and so sees the \"New Frapp\" switch. False for every account not added by hand on staging."
+            "description": "Whether the caller sees the \"New Frapp\" switch. True for every signed-in account since 2026-12-10."
           },
           "on": {
             "type": "boolean",
-            "description": "Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false."
+            "description": "Whether the switch is on, so the caller sees the new app."
           }
         },
         "required": [
@@ -52163,7 +52160,7 @@
         "properties": {
           "on": {
             "type": "boolean",
-            "description": "Turn the new app on (true) or off (false). Only an account on the preview allowlist can turn it on."
+            "description": "Turn the new app on (true) or off (false)."
           }
         },
         "required": [

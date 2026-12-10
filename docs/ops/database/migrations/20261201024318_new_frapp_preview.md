@@ -13,6 +13,8 @@ Adds `new_frapp_preview`, the allowlist and per-account switch for previewing th
 - **Checks**: `select relrowsecurity from pg_class where oid = 'public.new_frapp_preview'::regclass;` is `t`; `select count(*) from pg_policies where tablename = 'new_frapp_preview';` is `0`; `select count(*) from public.new_frapp_preview;` is `0` right after the push.
 - **Promoter notes**: apply before the API that reads it; the API before it never reads it. It writes no rows. On staging, the allowlisted accounts are added by hand afterwards with the insert in `spec/ui/cutover.md`. Production gets no rows.
 
+*Changed 2026-12-10 (Paul): the table is no longer an allowlist. Every signed-in account may preview, and the API adds an account's row on its first press of the switch ([`spec/ui/cutover.md` § The preview switch](../../../../spec/ui/cutover.md#the-preview-switch)). The table itself is unchanged.*
+
 ## Rollback
 
 Revert the API first (it reads the table on every `GET /v1/users/me/new-frapp`, which answers 500 without it), then drop the trigger, the function and the table, in that order, with a forward migration ([playbook](../../db-rollback-playbook.md#3-undo-one-migration)). The order matters: the trigger sits on `public.users` and its function deletes from the table, so dropping only the table succeeds and then every account deletion fails (`anonymize_user` sets `deleted_at`, the trigger fires, and the table is gone). The cutover's sweep uses the same three statements ([`spec/ui/cutover.md` § Dropping the table](../../../../spec/ui/cutover.md#dropping-the-table)). The table holds only who may preview and whether their switch is on, which the allowlist insert recreates.

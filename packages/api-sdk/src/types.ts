@@ -7643,12 +7643,12 @@ export interface paths {
         };
         /**
          * Get the caller’s new Frapp preview switch
-         * @description Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.
+         * @description Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), and whether their switch is on. An account that never pressed it reads `{ allowed: true, on: false }`.
          */
         get: operations["NewFrappPreviewController_get_v1"];
         /**
          * Turn the caller’s new Frapp preview on or off
-         * @description Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.
+         * @description Any signed-in account can turn it on or off; the first press adds its row. Idempotent: setting it to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.
          */
         put: operations["NewFrappPreviewController_set_v1"];
         post?: never;
@@ -17228,13 +17228,13 @@ export interface components {
             status: "posted" | "duplicate";
         };
         NewFrappPreviewDto: {
-            /** @description Whether the caller is on the preview allowlist and so sees the "New Frapp" switch. False for every account not added by hand on staging. */
+            /** @description Whether the caller sees the "New Frapp" switch. True for every signed-in account since 2026-12-10. */
             allowed: boolean;
-            /** @description Whether the switch is on, so the caller sees the new app. Always false when `allowed` is false. */
+            /** @description Whether the switch is on, so the caller sees the new app. */
             on: boolean;
         };
         SetNewFrappPreviewDto: {
-            /** @description Turn the new app on (true) or off (false). Only an account on the preview allowlist can turn it on. */
+            /** @description Turn the new app on (true) or off (false). */
             on: boolean;
         };
         AskDiagnosticsDto: {
@@ -35536,13 +35536,6 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["NewFrappPreviewDto"];
                 };
-            };
-            /** @description The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written. */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
             /** @description Error */
             default: {

@@ -108,19 +108,21 @@ wizard) is onboarding's too: an account in no chapter is sent to join, where tod
 
 ## The preview switch
 
-Only an account on the allowlist can see the switch or turn it on. Everyone else sees today's app,
-with no switch anywhere, and the API refuses to turn it on for them (`403 new_frapp.not_allowed`).
-Turning it off for an account with no row changes nothing and answers `{ allowed: false, on: false }`,
-the same as a read.
+Every signed-in account sees the switch and can go back and forth between today's app and the new
+Frapp until the flip (Paul, 2026-12-10: "I want everybody to be able to go back and forth so that I
+can gather feedback on the new content before I do a full cut"). Screens the new Frapp hasn't built
+yet keep their "coming soon" placeholders. Until then only accounts added by hand to an allowlist
+could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API still answers
+`allowed`, now always true, because shipped phone builds draw the switch only when it is.
 
-- **The allowlist** is the table `public.new_frapp_preview`: a row puts an account on it, and its
-  `switched_on` is that account's switch. RLS is on with no policy, so no client reads or writes it; the
-  API does, through the service role, at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`).
-  Nothing in the app adds a row. Production gets none. A deleted account's row goes with it.
-- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**
-  to an allowlisted account. Pressing it turns the switch on and opens `/messages` in the new app. The
+- **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
+  RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
+  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`). An account with no row reads as off;
+  its first press adds the row, and turning off an account that never turned it on writes nothing.
+  A deleted account's row goes with it.
+- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
-- **Turning it on, phone:** You shows **New Frapp** under Settings to an allowlisted account. Pressing
+- **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
   it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
   the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
@@ -142,38 +144,13 @@ the same as a read.
   the connection; an account the API refuses is told it can't preview the new Frapp. Signing out clears
   the cookie too. The phone reads the API at launch.
 
-### Adding an account on staging
+### Seeing who has it on
 
-Paul names the accounts. Run in the staging project's SQL editor (Supabase, staging only), with the
-account's sign-in email:
-
-```sql
-insert into public.new_frapp_preview (user_id)
-select id from public.users where email = '<their sign-in email>'
-on conflict (user_id) do nothing;
-```
-
-To check it took: `select u.email, p.switched_on from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every allowlisted account. The account then sees
-**New Frapp** after a reload on web, or after reopening the app on the phone. To take an account off:
-`delete from public.new_frapp_preview where user_id = (select id from public.users where email = '...');`.
-
-### Adding an account on the local stack
-
-"Staging only" above is about hosted projects: production gets no rows. A laptop's or a cloud
-sandbox's own Supabase stack has none either (the migration writes no rows and the demo seed adds
-none), so a seeded demo account sees no switch until it has a row. Run the same insert against the
-local database, with the demo account's sign-in email
-([`docs/guides/demo-data.md`](../../docs/guides/demo-data.md)):
-
-```bash
-psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c "insert into public.new_frapp_preview (user_id) select id from public.users where email = '<the demo account's sign-in email>' on conflict (user_id) do nothing;"
-```
-
-That address is the local stack's database, the one `scripts/db-restore-rehearsal.sh` uses. A row
-alone leaves the switch off, so `/x/messages` still sends the account back to today's app: reload,
-then press **New Frapp** (the account menu on web, You on the phone build) to turn it on. A stack
-that is reset or reseeded from scratch loses the row.
+On staging, in the Supabase SQL editor:
+`select u.email, p.switched_on, p.switched_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every account that has pressed the switch, and where it is now. Nothing needs adding: an account
+presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
+local stack works the same way, so a seeded demo account turns it on with the same press.
 
 ## The fence
 
@@ -660,7 +637,7 @@ the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`
    CORS list names `http://localhost:3002` and nothing else for Expo
    (`apps/api/src/interface/http/cors.options.ts`), so open it as `http://localhost:3002`, not by IP,
    in Chromium at phone size. Give the first bundle a minute.
-4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), give it a row ([§ Adding an account on the local stack](#adding-an-account-on-the-local-stack)),
+4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), press **New Frapp** ([§ The preview switch](#the-preview-switch)),
    reload, and press **New Frapp** on You.
 
 `npx expo export --platform web` from `apps/mobile` also builds the new tree (about two minutes),
