@@ -6,14 +6,17 @@ import {
   CATEGORY_NAME_MAX,
   CHAPTER_CHANNELS_WORDS as WORDS,
   CHAPTER_CHAT_WORDS,
-  categoryNameProblem,
-  categoryRenameUnmet,
   useCategoryActions,
   useChannelTree,
   useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import {
+  categoryRows,
+  useCategoryEditing,
+  useCategoryRename,
+} from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS, canCreateChannel } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -157,8 +160,8 @@ function Categories({
 }) {
   const { isOffline } = useNetwork();
   const actions = useCategoryActions(categories, tell);
-  const [renaming, setRenaming] = useState<ChapterCategoryRow | null>(null);
-  const [deleting, setDeleting] = useState<ChapterCategoryRow | null>(null);
+  const { renaming, setRenaming, deleting, setDeleting, confirmDelete } =
+    useCategoryEditing(actions.remove);
   return (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={WORDS.categories} count={categories.length} />
@@ -166,26 +169,15 @@ function Categories({
         label={WORDS.categories}
         movable={!isOffline}
         waiting={actions.waiting}
-        rows={categories.map((category) => ({
-          key: category.id,
-          label: category.name,
-          title: category.name,
-          menu: [
-            {
-              label: WORDS.rename,
-              icon: <Pencil aria-hidden="true" />,
-              onSelect: () => setRenaming(category),
-              disabled: isOffline,
-            },
-            {
-              label: WORDS.delete,
-              icon: <Trash2 aria-hidden="true" />,
-              onSelect: () => setDeleting(category),
-              danger: true,
-              disabled: isOffline,
-            },
-          ],
-        }))}
+        rows={categoryRows(categories, {
+          offline: isOffline,
+          icons: {
+            rename: <Pencil aria-hidden="true" />,
+            delete: <Trash2 aria-hidden="true" />,
+          },
+          onRename: setRenaming,
+          onDelete: setDeleting,
+        })}
         onMove={actions.move}
       >
         <AddLine
@@ -223,14 +215,7 @@ function Categories({
             <Button variant="quiet" onClick={() => setDeleting(null)}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button
-              variant="danger"
-              onClick={() => {
-                const category = deleting;
-                setDeleting(null);
-                if (category) void actions.remove(category);
-              }}
-            >
+            <Button variant="danger" onClick={confirmDelete}>
               {WORDS.deleteConfirm}
             </Button>
           </>
@@ -249,21 +234,17 @@ function RenameForm({
   onRename: (id: string, name: string) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState(category.name);
-  const [sending, setSending] = useState(false);
-  const problem = categoryNameProblem(draft);
-  const unmet = categoryRenameUnmet(draft, category.name);
+  const { draft, setDraft, sending, unmet, problem, save } = useCategoryRename(
+    category,
+    onRename,
+    onClose,
+  );
   return (
     <form
       className="fr:flex fr:flex-col fr:gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (unmet || sending) return;
-        setSending(true);
-        void onRename(category.id, draft).then((done) => {
-          setSending(false);
-          if (done) onClose();
-        });
+        save();
       }}
     >
       <Field label={WORDS.nameField} error={problem}>

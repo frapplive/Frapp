@@ -2,32 +2,32 @@
 
 import { ChevronRight, Paperclip } from "lucide-react";
 import { useState } from "react";
+import { BIRTHDAY_POSTS_COPY } from "@repo/hooks/chapter-tab";
 import {
-  BIRTHDAY_POSTS_COPY,
-  birthdayPostChoices,
-  type BirthdayChannelRow,
-} from "@repo/hooks/chapter-tab";
-import {
-  CHAT_REPORT_REASON_LABEL,
-  CHAT_REPORT_TABS,
   chatReportActionLabel,
   chatReportCopy,
   namesAuditLogEntry,
   reportAge,
-  reportedMessageSubject,
 } from "@repo/hooks/chat-report-copy";
 import {
-  useReportQueueActions,
-  type ReportQueueAction,
-} from "@repo/hooks/report-queue-actions";
+  BIRTHDAY_POSTS_OFF,
+  announcementsChannelOf,
+  birthdayPostsPatch,
+  birthdayPostsView,
+  chatToolAccess,
+  reportItemActions,
+  reportItemFacts,
+  reportQueueRows,
+  useReportQueue,
+  type ReportItemProps,
+  type ReportListProps,
+} from "@repo/hooks/chapter-chat-model";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import { formatBytes } from "@repo/formatting";
 import {
   CHAPTER_CHAT_WORDS,
   SETTINGS_INDEX,
-  memberFallbackLabel,
-  resolveAuthorLabel,
   settingWebPath,
   useChannelTree,
   useChannels,
@@ -40,17 +40,14 @@ import {
   usePendingConfigKeys,
   usePermissionList,
   type ChatReport,
-  type ChatReportResolution,
   type ChatReportStatus,
   type FeatureTab,
   type SettingsPageView,
 } from "@repo/hooks";
 import {
   ANNOUNCEMENTS_CHANNEL_COPY,
-  CHAT_REPORT_QUEUE_PERMISSIONS,
   CONTROL_WORDS,
   can,
-  isAnnouncementChannel,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
@@ -123,13 +120,7 @@ function channelsView() {
 
 /** Who sees the Chat tab's tools: Channels, and the report queue. */
 function useChatToolAccess() {
-  const permissions = usePermissionList();
-  return {
-    manages: can("channels:manage", permissions),
-    reviews: CHAT_REPORT_QUEUE_PERMISSIONS.every((key) =>
-      can(key, permissions),
-    ),
-  };
+  return chatToolAccess(usePermissionList());
 }
 
 const CHANNELS_ENTRY = SETTINGS_INDEX.find((entry) => entry.id === "channels");
@@ -233,14 +224,10 @@ function ReportsRow({ onOpen }: { onOpen: () => void }) {
  * first, and is offered only on an open report whose message is still there.
  */
 export function ReportQueue() {
-  const [status, setStatus] = useState<ChatReportStatus>("open");
-  // Above the tabs, so a write in flight keeps its row held across a tab
-  // switch (`useReportQueueActions`).
-  const actions = useReportQueueActions({
+  const { status, setStatus, tab, statusOptions, actions } = useReportQueue({
     timeline: reportedMessageTimeline,
     tell: (line) => toast({ line }),
   });
-  const tab = CHAT_REPORT_TABS.find((each) => each.status === status)!;
   return (
     <div className="fr:flex fr:flex-col fr:gap-3">
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
@@ -250,25 +237,14 @@ export function ReportQueue() {
         label={CHAPTER_CHAT_WORDS.reportStatus}
         value={status}
         onChange={setStatus}
-        options={CHAT_REPORT_TABS.map((each) => ({
-          value: each.status,
-          label: each.label,
-        }))}
+        options={statusOptions}
       />
       <ReportList key={status} tab={tab} actions={actions} />
     </div>
   );
 }
 
-type Busy = ReportQueueAction;
-
-function ReportList({
-  tab,
-  actions,
-}: {
-  tab: (typeof CHAT_REPORT_TABS)[number];
-  actions: ReturnType<typeof useReportQueueActions>;
-}) {
+function ReportList({ tab, actions }: ReportListProps) {
   const { reviews } = useChatToolAccess();
   const query = useChatReports(tab.status, undefined, reviews);
   const { isOffline } = useNetwork();
@@ -329,28 +305,15 @@ function ReportList({
           aria-label={`${tab.label} reports`}
           className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-2 fr:p-0"
         >
-          {reports.map((report) => {
-            const author = resolveAuthorLabel(
-              {
-                sender_id: report.reported_sender_id,
-                author_name: report.reported_author_name,
-              },
-              nameFor,
-              null,
-            );
-            return (
+          {reportQueueRows(reports, nameFor).map(
+            ({ report, author, resolvedBy }) => (
               <ReportItem
                 key={report.id}
                 report={report}
                 author={author}
                 resolvedVerb={tab.resolvedVerb}
                 now={now}
-                resolvedBy={
-                  report.resolved_by
-                    ? (nameFor(report.resolved_by) ??
-                      memberFallbackLabel(report.resolved_by))
-                    : null
-                }
+                resolvedBy={resolvedBy}
                 busy={busy[report.id] ?? null}
                 offline={isOffline}
                 auditLogEntry={namesAuditLogEntry(report, auditLogId)}
@@ -360,8 +323,8 @@ function ReportList({
                   setConfirming(true);
                 }}
               />
-            );
-          })}
+            ),
+          )}
         </ul>
       )}
       <Dialog
@@ -397,25 +360,12 @@ function ReportItem({
   auditLogEntry,
   onResolve,
   onRemove,
-}: {
-  report: ChatReport;
-  author: string;
-  resolvedVerb: string;
-  resolvedBy: string | null;
-  now: number;
-  busy: Busy | null;
-  offline: boolean;
-  auditLogEntry: boolean;
-  onResolve: (next: ChatReportResolution) => void;
-  onRemove: () => void;
-}) {
-  const open = report.status === "open";
-  const gone = report.message_id === null;
+}: ReportItemProps) {
+  const { open, gone, content, note, subject, reason } = reportItemFacts(
+    report,
+    author,
+  );
   const held = busy !== null || offline;
-  const content = report.reported_content?.trim();
-  const note = report.details?.trim();
-  const subject = reportedMessageSubject(author, report.reported_content);
-  const reason = CHAT_REPORT_REASON_LABEL[report.reason];
   return (
     <li
       aria-busy={busy !== null || undefined}
@@ -469,45 +419,22 @@ function ReportItem({
             </p>
           ) : null}
           <div className="fr:flex fr:flex-wrap fr:justify-end fr:gap-2">
-            <Button
-              size="small"
-              pending={busy === "reviewed"}
-              disabled={held}
-              aria-label={chatReportActionLabel.reviewed(subject, reason)}
-              onClick={() => onResolve("reviewed")}
-            >
-              {CHAPTER_CHAT_WORDS.markReviewed}
-            </Button>
-            <Button
-              size="small"
-              pending={busy === "dismissed"}
-              disabled={held}
-              aria-label={chatReportActionLabel.dismissed(subject, reason)}
-              onClick={() => onResolve("dismissed")}
-            >
-              {CHAPTER_CHAT_WORDS.dismiss}
-            </Button>
-            {gone ? (
-              <Button
-                size="small"
-                pending={busy === "actioned"}
-                disabled={held}
-                aria-label={chatReportActionLabel.actioned(subject, reason)}
-                onClick={() => onResolve("actioned")}
-              >
-                {CHAPTER_CHAT_WORDS.markActioned}
-              </Button>
-            ) : auditLogEntry ? null : (
-              <Button
-                size="small"
-                variant="danger"
-                pending={busy === "remove"}
-                disabled={held}
-                aria-label={chatReportActionLabel.remove(subject, reason)}
-                onClick={onRemove}
-              >
-                {CHAPTER_CHAT_WORDS.remove}
-              </Button>
+            {reportItemActions({ gone, auditLogEntry, subject, reason }).map(
+              ({ action, label, accessibilityLabel }) => (
+                <Button
+                  key={action}
+                  size="small"
+                  variant={action === "remove" ? "danger" : undefined}
+                  pending={busy === action}
+                  disabled={held}
+                  aria-label={accessibilityLabel}
+                  onClick={() =>
+                    action === "remove" ? onRemove() : onResolve(action)
+                  }
+                >
+                  {label}
+                </Button>
+              ),
             )}
           </div>
         </>
@@ -646,8 +573,6 @@ function ReportAttachments({
   );
 }
 
-const OFF = "off";
-
 /**
  * Birthday posts (#5960): which channel Frapp wishes members a happy
  * birthday in, or Off. It reads the chapter's config, which only a viewer
@@ -662,15 +587,10 @@ function BirthdayPosts() {
   const pending = usePendingConfigKeys().has("birthday_channel_id");
   const { isOffline } = useNetwork();
   if (!manages) return null;
-  const stored = (config.data as { birthday_channel_id?: unknown } | undefined)
-    ?.birthday_channel_id;
-  const channelId = typeof stored === "string" ? stored : null;
-  const { loaded, channels, paused, value } = birthdayPostChoices(
-    channelsQuery.data as BirthdayChannelRow[] | undefined,
-    channelId,
-  );
+  const { channelId, loaded, channels, paused, value, line } =
+    birthdayPostsView(config.data, channelsQuery);
   const options = [
-    { value: OFF, label: BIRTHDAY_POSTS_COPY.off },
+    { value: BIRTHDAY_POSTS_OFF, label: BIRTHDAY_POSTS_COPY.off },
     ...channels.map((channel) => ({
       value: channel.id,
       label: `#${channel.name}`,
@@ -684,12 +604,6 @@ function BirthdayPosts() {
         ]
       : []),
   ];
-  const line =
-    channelsQuery.isError && !loaded
-      ? CHAPTER_CHAT_WORDS.birthdayFailed
-      : paused
-        ? BIRTHDAY_POSTS_COPY.paused
-        : BIRTHDAY_POSTS_COPY.when;
   return (
     <section
       id="settings-birthday-posts"
@@ -716,14 +630,12 @@ function BirthdayPosts() {
                 size="chip"
                 align="end"
                 label={BIRTHDAY_POSTS_COPY.title}
-                value={channelId ?? OFF}
+                value={channelId ?? BIRTHDAY_POSTS_OFF}
                 options={options}
                 disabled={!loaded || pending || isOffline}
                 onChange={(next) =>
                   patch
-                    .mutateAsync({
-                      birthday_channel_id: next === OFF ? null : next,
-                    })
+                    .mutateAsync(birthdayPostsPatch(next))
                     .catch(() =>
                       toast({ line: BIRTHDAY_POSTS_COPY.saveFailed }),
                     )
@@ -748,13 +660,7 @@ function AnnouncementsChannel() {
   const permissions = usePermissionList();
   const { channels } = useChannelTree();
   if (!can("channels:manage", permissions)) return null;
-  const channel = channels.find((candidate) =>
-    isAnnouncementChannel({
-      name: candidate.name,
-      type: candidate.type,
-      is_read_only: candidate.is_read_only ?? null,
-    }),
-  );
+  const channel = announcementsChannelOf(channels);
   if (!channel) return null;
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">

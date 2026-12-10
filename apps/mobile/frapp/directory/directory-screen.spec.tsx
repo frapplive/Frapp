@@ -1,6 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DirectoryRow } from "@repo/hooks";
+import {
+  directoryFixture,
+  directoryRowFixture,
+  directoryRowsFixture,
+} from "@repo/hooks/directory-fixtures";
 
 /**
  * The Directory on the phone (#6454, 3D2 to 3D4; R8Phones, R15Directory),
@@ -46,11 +50,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     list: input.list,
     ...state.dir,
   }),
-  useGiveRole: () => ({ mutate: state.give, isPending: false }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useGiveRole: () => ({ mutate: state.give, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-invites", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-invites")>()),
   useEmailInvites: () => ({ mutate: vi.fn(), isPending: false }),
   useRevokeInvite: () => ({ mutate: vi.fn(), isPending: false }),
 }));
@@ -61,85 +71,35 @@ import { DirectoryScreen } from "@/frapp/directory/directory-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-function row(
-  userId: string,
-  name: string,
-  extra: Partial<DirectoryRow> = {},
-): DirectoryRow {
-  return {
-    member: { id: `m-${userId}`, user_id: userId } as DirectoryRow["member"],
-    name,
-    line: null,
-    lineReady: true,
-    pending: false,
-    rank: null,
-    tied: 0,
-    figure: null,
-    own: false,
-    ...extra,
-  };
-}
+const row = directoryRowFixture;
 
 function directory(overrides: Record<string, unknown> = {}) {
-  const rows = [
-    row("u1", "Aaron Blake", { line: "Spring 2025" }),
-    row("u2", "Andre Whitfield", { pending: true, line: "New Member" }),
-    row("u3", "Ben Castillo", { lineReady: false, line: "President" }),
-  ];
-  return {
-    status: "ready",
-    error: null,
-    retry: vi.fn(),
-    read: { data: [] },
-    chapterName: "Northfield",
-    classWord: "Pledge class",
-    viewerId: "me",
-    counts: { actives: 47, alumni: 212, invited: 3 },
-    can: { invite: false, giveRole: false, seesPhoneReach: false },
-    modules: { points: true, service: true },
-    roles: [{ id: "r1", name: "Secretary" }],
-    givableRoles: [{ id: "r1", name: "Secretary" }],
-    sort: "name:asc",
-    sortOptions: [
-      { value: "name:asc", label: "Name", says: "Sorted by name" },
-      { value: "office", label: "Office", says: "Sorted by office" },
-    ],
-    standing: null,
-    filters: [
-      {
-        key: "status",
-        label: "Status",
-        options: [
-          { value: "any", label: "Any status" },
-          { value: "pending", label: "Pending" },
-        ],
-        value: "any",
-        anyValue: "any",
-        onChange: vi.fn(),
-      },
-    ],
-    filterCount: 0,
-    clearFilters: vi.fn(),
-    showRole: state.showRole,
-    shown: rows.length,
-    total: rows.length,
-    rows,
-    offices: [],
-    classSections: [],
-    search: {
-      query: "",
-      setQuery: vi.fn(),
-      on: false,
-      words: [],
-      loading: false,
-      isError: false,
-      retry: vi.fn(),
-      actives: [],
-      alumni: [],
+  return directoryFixture(
+    {
+      fn: vi.fn,
+      rows: directoryRowsFixture([{}, {}, { line: "President" }]),
+      showRole: state.showRole,
     },
-    invited: { status: "ready", waiting: [], recent: [] },
-    ...overrides,
-  };
+    {
+      viewerId: "me",
+      roles: [{ id: "r1", name: "Secretary" }],
+      givableRoles: [{ id: "r1", name: "Secretary" }],
+      filters: [
+        {
+          key: "status",
+          label: "Status",
+          options: [
+            { value: "any", label: "Any status" },
+            { value: "pending", label: "Pending" },
+          ],
+          value: "any",
+          anyValue: "any",
+          onChange: vi.fn(),
+        },
+      ],
+      ...overrides,
+    },
+  );
 }
 
 let tree: ReactTestRenderer | undefined;

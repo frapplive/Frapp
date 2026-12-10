@@ -13,11 +13,11 @@ import {
   type SettingsPageView,
 } from "@repo/hooks";
 import {
-  chapterIdentityValue,
+  chapterAboutRows,
+  chapterProfileFieldSave,
+} from "@repo/hooks/chapter-profile-model";
+import {
   chapterMarkValue,
-  chapterProfileFieldBody,
-  CHAPTER_VOCABULARY_KEYS,
-  chapterVocabularyValue,
   type ChapterProfileFields,
 } from "@repo/hooks/chapter-tab";
 import {
@@ -175,11 +175,7 @@ function ProfileFields({
   const update = useUpdateChapter();
   const { isOffline } = useConnection();
   const disabled = !settings.canEditProfile || isOffline;
-  const save = (field: keyof ChapterProfileFields) => (next: string) =>
-    savedOrSaid(async () => {
-      const body = chapterProfileFieldBody(profile, field, next);
-      if (Object.keys(body).length > 0) await update.mutateAsync(body);
-    });
+  const save = chapterProfileFieldSave(profile, update, savedOrSaid);
   return (
     <View style={styles.fields}>
       <SavedField
@@ -275,21 +271,7 @@ function LookRows({ settings }: { settings: ChapterProfileSettings }) {
 
 function AboutRows({ settings }: { settings: ChapterProfileSettings }) {
   const openView = useOpenView();
-  const rows: { view: ChapterProfileView; value: string }[] = [
-    {
-      view: "identity",
-      value: chapterIdentityValue(settings.branding, settings.name),
-    },
-    { view: "type", value: settings.archetype.council },
-    {
-      view: "vocabulary",
-      value: chapterVocabularyValue(
-        settings.vocabulary,
-        settings.archetype.key,
-        CHAPTER_VOCABULARY_KEYS,
-      ),
-    },
-  ];
+  const rows = chapterAboutRows(settings);
   return (
     <Group>
       {rows.map((row) => (

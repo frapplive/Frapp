@@ -13,9 +13,9 @@ import { useCandidateForm } from "@repo/hooks/use-interest-form";
 import { RUSH_PROSPECT_WORDS as WORDS } from "@repo/hooks/rush-prospect";
 import {
   RUSH_RATING_STEPS,
-  rushFormReferrer,
   rushProspectPickStage,
-  rushProspectSideView,
+  rushSignUpRows,
+  rushProspectSideRows,
   useRushFollowUpNote,
   useRushProspectFollowUp,
   useRushProspectOwner,
@@ -61,9 +61,8 @@ export type ProspectSideProps = RushProspectSideProps;
  * the header and its main button (`bid-strip.tsx`, step 3G5).
  */
 export function ProspectSide(props: ProspectSideProps) {
-  const { candidate, stages, tags, access, today, viewerId, members } = props;
-  const { writable, onMove } = props;
-  const view = rushProspectSideView(props);
+  const { candidate, stages, access, writable, onMove } = props;
+  const view = rushProspectSideRows(props);
   const name = candidate.display_name;
 
   return (
@@ -84,25 +83,13 @@ export function ProspectSide(props: ProspectSideProps) {
           )}
         </PropertyRow>
         <PropertyRow label={WORDS.owner}>
-          <OwnerValue
-            candidate={candidate}
-            access={access}
-            viewerId={viewerId}
-            members={members}
-            writable={writable}
-          />
+          <OwnerValue {...view.owner} />
         </PropertyRow>
-        {view.closed ? null : (
+        {view.followUp ? (
           <PropertyRow label={WORDS.followUp}>
-            <FollowUpValue
-              candidate={candidate}
-              canEdit={view.canEditFollowUp}
-              stale={view.stale}
-              today={today}
-              viewerId={viewerId}
-            />
+            <FollowUpValue {...view.followUp} />
           </PropertyRow>
-        )}
+        ) : null}
       </dl>
 
       {view.thinks ? (
@@ -132,12 +119,7 @@ export function ProspectSide(props: ProspectSideProps) {
         </section>
       ) : null}
 
-      <Tags
-        candidate={candidate}
-        tags={tags}
-        canTag={view.canTag}
-        canCreate={view.canCreateTag}
-      />
+      <Tags {...view.tags} />
 
       {candidate.origin === "pnm" ? (
         <SignUpForm candidateId={candidate.id} />
@@ -213,13 +195,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
 
   let control: ReactNode;
   if (owner.picker) {
-    const options: PickerOption<string>[] = owner.choices.map((choice) => ({
-      value: choice.ownerId ?? "",
-      label: choice.label,
-      lead: choice.ownerId
-        ? faceOf(choice.ownerId, choice.ownerName ?? "")
-        : undefined,
-    }));
+    const options: PickerOption<string>[] = owner.options(faceOf);
     control = (
       <Picker
         label={WORDS.ownerOf(candidate.display_name)}
@@ -236,7 +212,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
         {candidate.owner_id ? (
           <span className="fr:flex fr:min-w-0 fr:items-center fr:gap-2">
             {faceOf(candidate.owner_id, candidate.owner_name ?? "")}
-            <Value>{owner.mine ? WORDS.you : candidate.owner_name}</Value>
+            <Value>{owner.ownerWord}</Value>
           </span>
         ) : (
           <Value muted>{WORDS.noOwner}</Value>
@@ -247,7 +223,7 @@ function OwnerValue(props: RushProspectOwnerProps) {
             pending={owner.pending}
             onClick={() => owner.save(only)}
           >
-            {only.ownerId ? WORDS.claim : WORDS.letGo}
+            {owner.onlyWord}
           </Button>
         ) : null}
       </span>
@@ -265,19 +241,9 @@ function OwnerValue(props: RushProspectOwnerProps) {
  * The follow-up (`useRushProspectFollowUp`): what to do is saved on Enter
  * or on leaving the field, and Escape puts it back.
  */
-function FollowUpValue({
-  candidate,
-  canEdit,
-  stale,
-  today,
-  viewerId,
-}: RushProspectFollowUpProps) {
-  const followUp = useRushProspectFollowUp({
-    candidate,
-    today,
-    viewerId,
-    failed,
-  });
+function FollowUpValue(props: RushProspectFollowUpProps) {
+  const { candidate, canEdit, stale, today } = props;
+  const followUp = useRushProspectFollowUp({ ...props, failed });
   const { on, forWhom } = followUp;
 
   if (!canEdit) {
@@ -475,12 +441,13 @@ function Tags({
   canTag: boolean;
   canCreate: boolean;
 }) {
-  const { applied, addable, add, remove } = useRushProspectTags(
+  const { applied, addable, add, remove, ...shows } = useRushProspectTags(
     candidate,
     tags,
     failed,
+    { canTag, canCreate },
   );
-  if (applied.length === 0 && !canTag) return null;
+  if (shows.hidden) return null;
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={WORDS.tags} />
@@ -494,7 +461,7 @@ function Tags({
             {tag.label}
           </Chip>
         ))}
-        {canTag && (addable.length > 0 || canCreate) ? (
+        {shows.canAdd ? (
           <TagAdder
             name={candidate.display_name}
             addable={addable}
@@ -503,7 +470,7 @@ function Tags({
             onAdd={add}
           />
         ) : null}
-        {canTag && tags.length === 0 && !canCreate ? (
+        {shows.noTags ? (
           <span className="fr:text-meta fr:text-text-muted">
             {WORDS.noTags}
           </span>
@@ -624,37 +591,19 @@ function SignUpForm({ candidateId }: { candidateId: string }) {
   } else if (!form.data) {
     return null;
   } else {
-    const submission = form.data;
-    const referrer = rushFormReferrer(submission);
     body = (
       <dl className="fr:m-0 fr:flex fr:flex-col fr:gap-1">
-        {submission.class_year ? (
-          <PropertyRow label={WORDS.classYear}>
-            <Value>{String(submission.class_year)}</Value>
-          </PropertyRow>
-        ) : null}
-        {submission.answers.map((line, index) => (
-          <PropertyRow key={index} label={line.question}>
-            <Value>{line.answer}</Value>
+        {rushSignUpRows(form.data).map((row) => (
+          <PropertyRow key={row.key} label={row.label}>
+            {row.href ? (
+              <a href={row.href} className={LINK_CLASS}>
+                {row.value}
+              </a>
+            ) : (
+              <Value>{row.value}</Value>
+            )}
           </PropertyRow>
         ))}
-        {referrer ? (
-          <PropertyRow label={WORDS.referredBy}>
-            <Value>{referrer}</Value>
-          </PropertyRow>
-        ) : null}
-        {submission.phone ? (
-          <PropertyRow label={WORDS.phone}>
-            <a href={`tel:${submission.phone}`} className={LINK_CLASS}>
-              {submission.phone}
-            </a>
-          </PropertyRow>
-        ) : null}
-        <PropertyRow label={WORDS.email}>
-          <a href={`mailto:${submission.email}`} className={LINK_CLASS}>
-            {submission.email}
-          </a>
-        </PropertyRow>
       </dl>
     );
   }

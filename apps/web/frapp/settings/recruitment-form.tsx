@@ -11,22 +11,24 @@ import {
 import QRCode from "qrcode";
 import { useState } from "react";
 import {
-  INTEREST_QUESTION_TYPES,
   withQuestionType,
   isChoiceQuestion,
-  newInterestFormId,
 } from "@repo/hooks/interest-form-questions";
 import {
   NEW_QUESTION,
   RECRUITMENT_WORDS as WORDS,
   interestFormUrl,
-  newInterestQuestion,
-  questionProblem,
   questionSummary,
   shownFormUrl,
   useInterestFormEditor,
 } from "@repo/hooks/recruitment-settings";
 import type { InterestFormQuestion } from "@repo/hooks/use-interest-form";
+import {
+  INTEREST_QUESTION_KINDS,
+  addQuestionUnmet,
+  useInterestQuestionDraft,
+} from "@repo/hooks/recruitment-form-model";
+import { typedAdder } from "@repo/hooks/recruitment-lists-model";
 import {
   CONTROL_WORDS,
   FORM_OPTION_LABEL_MAX_LENGTH,
@@ -222,13 +224,7 @@ export function InterestFormView({ item }: { item?: string }) {
           <div className="fr:mt-2">
             <Button
               onClick={() => setStep(NEW_QUESTION)}
-              unmet={
-                editor.questionsFull
-                  ? WORDS.questionsFull
-                  : isOffline
-                    ? WORDS.offline
-                    : null
-              }
+              unmet={addQuestionUnmet(editor, isOffline)}
             >
               <Plus aria-hidden="true" className="fr:size-icon-small" />
               {WORDS.form.addQuestion}
@@ -275,12 +271,7 @@ export function InterestFormView({ item }: { item?: string }) {
               placeholder={WORDS.form.labelPlaceholder}
               maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
               disabled={isOffline || editor.adding}
-              onAdd={(typed) => {
-                // Cleared once added; a refusal is said and the line kept.
-                if (!typed.trim()) return false;
-                void editor.addCode(typed);
-                return true;
-              }}
+              onAdd={typedAdder(editor.addCode)}
             />
           ) : null}
         </Group>
@@ -329,11 +320,6 @@ export function InterestFormView({ item }: { item?: string }) {
 
 type Editor = ReturnType<typeof useInterestFormEditor>;
 
-const KINDS = INTEREST_QUESTION_TYPES.map((entry) => ({
-  value: entry.type,
-  label: entry.label,
-}));
-
 /**
  * One question, a step inside the form's view: its words, its kind, its
  * options, whether it's required. Each change saves the whole list once
@@ -349,11 +335,9 @@ function QuestionStep({
   onBack: () => void;
 }) {
   const { isOffline } = useNetwork();
-  const saved = editor.questions.find((question) => question.id === item);
-  const [draft, setDraft] = useState<InterestFormQuestion | null>(() =>
-    saved ? saved : item === NEW_QUESTION ? newInterestQuestion() : null,
-  );
-  const [touched, setTouched] = useState(false);
+  const locked = !editor.access.manage || isOffline;
+  const question = useInterestQuestionDraft(item, editor, locked);
+  const { draft } = question;
   const [deleting, setDeleting] = useState(false);
   const back = (
     <div className="fr:mb-2">
@@ -371,41 +355,21 @@ function QuestionStep({
       </div>
     );
   }
-  const locked = !editor.access.manage || isOffline;
-  const problem = touched ? questionProblem(draft) : null;
-  const onForm = editor.questions.some((question) => question.id === draft.id);
-  const options = draft.options ?? [];
-
-  /** The question as changed: shown at once, saved once it's ready. */
-  const commit = (next: InterestFormQuestion) => {
-    setDraft(next);
-    setTouched(true);
-    if (locked || questionProblem(next)) return;
-    void editor.saveQuestion(next);
-  };
-  const setOption = (id: string, label: string) =>
-    setDraft({
-      ...draft,
-      options: options.map((option) =>
-        option.id === id ? { ...option, label } : option,
-      ),
-    });
-
   return (
     <div className="fr:flex fr:flex-col fr:gap-4">
       {back}
-      <SectionHeader title={onForm ? WORDS.question : WORDS.newQuestion} />
-      <Field label={WORDS.questionTitle} error={problem}>
+      <SectionHeader
+        title={question.onForm ? WORDS.question : WORDS.newQuestion}
+      />
+      <Field label={WORDS.questionTitle} error={question.problem}>
         <TextField
           value={draft.title}
           maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
           placeholder={WORDS.questionPlaceholder}
           disabled={locked}
-          autoFocus={!onForm}
-          onChange={(event) =>
-            setDraft({ ...draft, title: event.target.value })
-          }
-          onBlur={() => commit(draft)}
+          autoFocus={!question.onForm}
+          onChange={(event) => question.setTitle(event.target.value)}
+          onBlur={() => question.commit(draft)}
         />
       </Field>
       <Group>
@@ -415,10 +379,12 @@ function QuestionStep({
             <Picker<InterestFormQuestion["type"]>
               label={WORDS.kind}
               value={draft.type}
-              options={KINDS}
+              options={INTEREST_QUESTION_KINDS}
               disabled={locked}
               align="end"
-              onChange={(type) => commit(withQuestionType(draft, type))}
+              onChange={(type) =>
+                question.commit(withQuestionType(draft, type))
+              }
             />
           }
         />
@@ -429,7 +395,9 @@ function QuestionStep({
               label={WORDS.required}
               checked={draft.required}
               disabled={locked}
-              onCheckedChange={(required) => commit({ ...draft, required })}
+              onCheckedChange={(required) =>
+                question.commit({ ...draft, required })
+              }
             />
           }
         />
@@ -437,7 +405,7 @@ function QuestionStep({
       {isChoiceQuestion(draft.type) ? (
         <section className="fr:flex fr:flex-col fr:gap-2">
           <SectionHeader title={WORDS.options} />
-          {options.map((option, at) => (
+          {question.options.map((option, at) => (
             <div key={option.id} className="fr:flex fr:items-center fr:gap-2">
               <TextField
                 aria-label={WORDS.option(at + 1)}
@@ -445,19 +413,16 @@ function QuestionStep({
                 value={option.label}
                 maxLength={FORM_OPTION_LABEL_MAX_LENGTH}
                 disabled={locked}
-                onChange={(event) => setOption(option.id, event.target.value)}
-                onBlur={() => commit(draft)}
+                onChange={(event) =>
+                  question.setOption(option.id, event.target.value)
+                }
+                onBlur={() => question.commit(draft)}
               />
               <IconButton
                 size="small"
                 label={WORDS.removeOption(at + 1)}
-                disabled={locked || options.length <= 1}
-                onClick={() =>
-                  commit({
-                    ...draft,
-                    options: options.filter((each) => each.id !== option.id),
-                  })
-                }
+                disabled={locked || question.options.length <= 1}
+                onClick={() => question.removeOption(option.id)}
               >
                 <X aria-hidden="true" />
               </IconButton>
@@ -468,15 +433,7 @@ function QuestionStep({
               <Button
                 variant="quiet"
                 size="small"
-                onClick={() =>
-                  setDraft({
-                    ...draft,
-                    options: [
-                      ...options,
-                      { id: newInterestFormId(), label: "" },
-                    ],
-                  })
-                }
+                onClick={() => question.addOption()}
               >
                 <Plus aria-hidden="true" className="fr:size-icon-small" />
                 {WORDS.addOption}
@@ -486,7 +443,7 @@ function QuestionStep({
         </section>
       ) : null}
       {editor.access.manage ? null : <Footnote>{WORDS.form.readOnly}</Footnote>}
-      {editor.access.manage && onForm ? (
+      {editor.access.manage && question.onForm ? (
         <div>
           <Button
             variant="quiet"

@@ -1,6 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TakeAttendancePage } from "@repo/hooks/take-attendance-page";
+import {
+  attendancePersonFixture as person,
+  takeAttendanceReadyFixture,
+} from "@repo/hooks/take-attendance-fixtures";
 
 /**
  * Take / Edit attendance on the phone (#7006), web's `TakeAttendance`
@@ -50,22 +54,6 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-type Person = Ready["groups"]["marked"][number];
-
-const person = (
-  userId: string,
-  mark: Person["mark"] = null,
-  over: Partial<Person> = {},
-): Person => ({
-  userId,
-  name: userId,
-  fullName: userId,
-  avatarUrl: null,
-  mark,
-  line: null,
-  invited: true,
-  ...over,
-});
 
 function ready(over: Partial<Ready> = {}): Ready {
   const notMarked = [
@@ -78,24 +66,16 @@ function ready(over: Partial<Ready> = {}): Ready {
     person("Owen Park"),
   ];
   const marked = [person("Marcus Hale", "PRESENT"), person("Jordan Ellis", "LATE")];
-  return {
-    status: "ready",
-    event: { id: "e1", name: "Chapter" } as Ready["event"],
-    title: TAKE_ATTENDANCE_WORDS.take,
-    when: "Today, Sunday, December 6",
-    groups: {
-      notMarked,
-      marked,
-      markAllIds: notMarked.map((entry) => entry.userId),
-      tally: "1 here · 1 late · 5 not marked",
-      total: 7,
-      order: [...notMarked, ...marked].map((entry) => entry.userId),
+  return takeAttendanceReadyFixture(
+    { notMarked, marked },
+    {
+      title: TAKE_ATTENDANCE_WORDS.take,
+      when: "Today, Sunday, December 6",
+      tap: state.tap,
+      markAllHere: state.markAll,
+      ...over,
     },
-    tap: state.tap,
-    markAllHere: state.markAll,
-    markingAll: false,
-    ...over,
-  };
+  );
 }
 
 describe("Take attendance on the phone", () => {

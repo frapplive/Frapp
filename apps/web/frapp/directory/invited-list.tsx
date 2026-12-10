@@ -1,20 +1,17 @@
 "use client";
 
-import { useState } from "react";
 import { Link2, Mail, Trash2 } from "lucide-react";
 import {
   DIRECTORY_WORDS as WORDS,
-  inviteMenuActions,
   invitedRowLine,
   invitedRowStatus,
   invitedRowTitle,
   invitedRowWord,
-  useEmailInvites,
-  useRevokeInvite,
   type Directory,
   type InvitedRow,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useInvitedList } from "@repo/hooks/invited-list";
 import { mintJoinUrl } from "@repo/validation";
 import { Button } from "../ui/button";
 import { copyText } from "../ui/copy";
@@ -30,16 +27,25 @@ import { toast } from "../ui/toast";
  * Who has not joined yet (R15Directory; Paul, 2026-11-30, 2:38 PM: "In
  * Directory, as an Invited list"), for people who can invite: Waiting, then
  * who joined or ran out in the last 14 days (`GET /v1/invites/invited`).
- * Waiting, joined and ran out are symbols, the word on hover. A row's menu
- * copies the link, sends an emailed invite again (the server retires the
- * older one once the new one is delivered) and takes it back, last and red,
- * after asking.
+ * Waiting, joined and ran out are symbols, the word on hover. What a row's
+ * menu does is the phone's too (`@repo/hooks/invited-list`).
  */
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
-  const [takingBack, setTakingBack] = useState<InvitedRow | null>(null);
-  const revoke = useRevokeInvite();
-  const resend = useEmailInvites();
+  const list = useInvitedList({
+    toast: (line) => toast({ line }),
+    failedLine: (title, error) => `${title}. ${errorCopy(error)}`,
+    copyLink: (row) => {
+      let link: string;
+      try {
+        link = mintJoinUrl(window.location.origin, row.token);
+      } catch {
+        toast({ line: WORDS.copyLinkFailed });
+        return;
+      }
+      copyText(link, WORDS.linkCopied, WORDS.copyLinkFailed);
+    },
+  });
 
   if (invited.status === "error") {
     return (
@@ -63,57 +69,10 @@ export function InvitedList({ dir }: { dir: Directory }) {
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>
-    inviteMenuActions(row).map((action): MenuEntry => {
-      switch (action) {
-        case "link":
-          return {
-            label: WORDS.copyLink,
-            icon: <Link2 />,
-            onSelect: () => {
-              let link: string;
-              try {
-                link = mintJoinUrl(window.location.origin, row.token);
-              } catch {
-                toast({ line: WORDS.copyLinkFailed });
-                return;
-              }
-              copyText(link, WORDS.linkCopied, WORDS.copyLinkFailed);
-            },
-          };
-        case "again":
-          return {
-            label: WORDS.sendAgain,
-            icon: <Mail />,
-            disabled: resend.isPending,
-            onSelect: () =>
-              resend.mutate(
-                { role: row.role, emails: [row.email ?? ""] },
-                {
-                  // The invite is made even when its email didn't go, which
-                  // the answer lists in `failed` rather than as an error.
-                  onSuccess: (answer) =>
-                    toast({
-                      line:
-                        answer.failed.length > 0
-                          ? WORDS.sendAgainFailed
-                          : WORDS.sentAgain(row.email ?? ""),
-                    }),
-                  onError: (error) =>
-                    toast({
-                      line: `${WORDS.sendAgainFailed}. ${errorCopy(error)}`,
-                    }),
-                },
-              ),
-          };
-        default:
-          return {
-            label: WORDS.takeBack,
-            icon: <Trash2 />,
-            danger: true,
-            onSelect: () => setTakingBack(row),
-          };
-      }
-    });
+    list.actionsOf(row).map(({ action, ...entry }) => ({
+      ...entry,
+      icon: ICONS[action],
+    }));
 
   const section = (title: string, rows: readonly InvitedRow[]) =>
     rows.length > 0 ? (
@@ -157,44 +116,27 @@ export function InvitedList({ dir }: { dir: Directory }) {
       </section>
     ) : null;
 
-  const what = takingBack
-    ? takingBack.reusable
-      ? null
-      : (takingBack.email ?? WORDS.anInvite)
-    : null;
   return (
     <>
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog
-        open={takingBack !== null}
+        open={list.asking}
         onOpenChange={(open) => {
-          if (!open) setTakingBack(null);
+          if (!open) list.cancel();
         }}
-        title={what ? WORDS.takeBackTitle(what) : WORDS.takeBackLinkTitle}
+        title={list.askTitle}
         line={WORDS.takeBackLine}
         actions={
           <>
-            <Button size="small" onClick={() => setTakingBack(null)}>
+            <Button size="small" onClick={list.cancel}>
               {WORDS.cancel}
             </Button>
             <Button
               size="small"
               variant="danger"
-              pending={revoke.isPending}
-              onClick={() => {
-                if (!takingBack) return;
-                revoke.mutate(takingBack.id, {
-                  onSuccess: () => {
-                    setTakingBack(null);
-                    toast({ line: WORDS.takenBack });
-                  },
-                  onError: (error) =>
-                    toast({
-                      line: `${WORDS.takeBackFailed}. ${errorCopy(error)}`,
-                    }),
-                });
-              }}
+              pending={list.revoking}
+              onClick={list.takeBack}
             >
               {WORDS.takeBack}
             </Button>
@@ -204,3 +146,9 @@ export function InvitedList({ dir }: { dir: Directory }) {
     </>
   );
 }
+
+const ICONS = {
+  link: <Link2 />,
+  again: <Mail />,
+  revoke: <Trash2 />,
+};

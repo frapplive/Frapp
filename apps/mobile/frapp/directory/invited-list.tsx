@@ -1,19 +1,16 @@
-import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import * as Clipboard from "expo-clipboard";
 import {
   DIRECTORY_WORDS as WORDS,
-  inviteMenuActions,
   invitedRowLine,
   invitedRowStatus,
   invitedRowTitle,
   invitedRowWord,
-  useEmailInvites,
-  useRevokeInvite,
   type Directory,
   type InvitedRow,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { useInvitedList } from "@repo/hooks/invited-list";
 import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { size } from "../theme";
 import { Button } from "../ui/button";
@@ -30,16 +27,20 @@ import { toast, toastLine } from "../ui/toast";
  * yet", the plus invites), web's `frapp/directory/invited-list.tsx`: for
  * people who can invite, Waiting, then who joined or ran out in the last 14
  * days (`GET /v1/invites/invited`). Waiting, joined and ran out are
- * symbols, the word on a press. A row's menu (a long press, or its "...")
- * copies the link, sends an emailed invite again (the server retires the
- * older one once the new one is delivered) and takes it back, last and
- * red, after asking.
+ * symbols, the word on a press. What a row's menu (a long press, or its
+ * "...") does is web's too (`@repo/hooks/invited-list`).
  */
 export function InvitedList({ dir }: { dir: Directory }) {
   const { invited } = dir;
-  const [takingBack, setTakingBack] = useState<InvitedRow | null>(null);
-  const revoke = useRevokeInvite();
-  const resend = useEmailInvites();
+  const list = useInvitedList({
+    toast: (line) => toast({ line }),
+    failedLine: (title, error) => toastLine(title, errorCopy(error)),
+    copyLink: (row) =>
+      void Clipboard.setStringAsync(webJoinUrl(row.token)).then(
+        () => toast({ line: WORDS.linkCopied }),
+        () => toast({ line: WORDS.copyLinkFailed }),
+      ),
+  });
 
   if (invited.status === "error") {
     return (
@@ -65,52 +66,10 @@ export function InvitedList({ dir }: { dir: Directory }) {
   }
 
   const entriesOf = (row: InvitedRow): MenuEntry[] =>
-    inviteMenuActions(row).map((action): MenuEntry => {
-      switch (action) {
-        case "link":
-          return {
-            label: WORDS.copyLink,
-            icon: "copy",
-            onSelect: () =>
-              void Clipboard.setStringAsync(webJoinUrl(row.token)).then(
-                () => toast({ line: WORDS.linkCopied }),
-                () => toast({ line: WORDS.copyLinkFailed }),
-              ),
-          };
-        case "again":
-          return {
-            label: WORDS.sendAgain,
-            icon: "message",
-            disabled: resend.isPending,
-            onSelect: () =>
-              resend.mutate(
-                { role: row.role, emails: [row.email ?? ""] },
-                {
-                  // The invite is made even when its email didn't go, which
-                  // the answer lists in `failed` rather than as an error.
-                  onSuccess: (answer) =>
-                    toast({
-                      line:
-                        answer.failed.length > 0
-                          ? WORDS.sendAgainFailed
-                          : WORDS.sentAgain(row.email ?? ""),
-                    }),
-                  onError: (error) =>
-                    toast({
-                      line: toastLine(WORDS.sendAgainFailed, errorCopy(error)),
-                    }),
-                },
-              ),
-          };
-        default:
-          return {
-            label: WORDS.takeBack,
-            icon: "delete",
-            danger: true,
-            onSelect: () => setTakingBack(row),
-          };
-      }
-    });
+    list.actionsOf(row).map(({ action, ...entry }) => ({
+      ...entry,
+      icon: ICONS[action],
+    }));
 
   const section = (title: string, rows: readonly InvitedRow[]) =>
     rows.length > 0 ? (
@@ -149,19 +108,14 @@ export function InvitedList({ dir }: { dir: Directory }) {
       </View>
     ) : null;
 
-  const what = takingBack
-    ? takingBack.reusable
-      ? null
-      : (takingBack.email ?? WORDS.anInvite)
-    : null;
   return (
     <>
       {section(WORDS.waitingSection, invited.waiting)}
       {section(WORDS.recentSection, invited.recent)}
       <Dialog
-        open={takingBack !== null}
-        onClose={() => setTakingBack(null)}
-        title={what ? WORDS.takeBackTitle(what) : WORDS.takeBackLinkTitle}
+        open={list.asking}
+        onClose={list.cancel}
+        title={list.askTitle}
         line={WORDS.takeBackLine}
         actions={
           <>
@@ -169,26 +123,14 @@ export function InvitedList({ dir }: { dir: Directory }) {
               size="base"
               variant="quiet"
               label={WORDS.cancel}
-              onPress={() => setTakingBack(null)}
+              onPress={list.cancel}
             />
             <Button
               size="base"
               variant="danger"
               label={WORDS.takeBack}
-              pending={revoke.isPending}
-              onPress={() => {
-                if (!takingBack) return;
-                revoke.mutate(takingBack.id, {
-                  onSuccess: () => {
-                    setTakingBack(null);
-                    toast({ line: WORDS.takenBack });
-                  },
-                  onError: (error) =>
-                    toast({
-                      line: toastLine(WORDS.takeBackFailed, errorCopy(error)),
-                    }),
-                });
-              }}
+              pending={list.revoking}
+              onPress={list.takeBack}
             />
           </>
         }
@@ -196,6 +138,12 @@ export function InvitedList({ dir }: { dir: Directory }) {
     </>
   );
 }
+
+const ICONS = {
+  link: "copy",
+  again: "message",
+  revoke: "delete",
+} as const;
 
 const styles = StyleSheet.create({
   inset: { paddingHorizontal: size.screenInset },

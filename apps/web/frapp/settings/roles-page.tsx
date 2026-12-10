@@ -3,40 +3,30 @@
 import { ChevronRight } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import {
-  useCreateRole,
-  useCreateRoleTier,
   useGroups,
   useIsPermissionHidden,
-  useSetGroupMentionable,
-  useTransferPresidency,
   useViewerDisplayName,
-  type MemberProfile,
   type SettingsPagesContext,
   type SettingsPageView,
 } from "@repo/hooks";
 import {
   ROLES_PAGE_WORDS,
-  TIER_ROLES_SHOWN,
-  foldTierRoles,
-  groupsByKind,
   groupsCount,
-  presidencyCandidates,
-  roleHoldersValue,
-  rolesOverview,
   useRolesPageData,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import { type TieredRole } from "@repo/hooks/role-tiers";
+import { roleRowValue } from "@repo/hooks/roles-view-model";
 import {
-  addsTiers,
-  reachesOutside,
-  reachesTier,
-  shownPermissionCount,
-  type TieredRole,
-} from "@repo/hooks/role-tiers";
+  useGroupMentions,
+  usePresidencyTransfer,
+  useRolesOverview,
+  type PresidencyCandidate,
+  type RolesAdding,
+} from "@repo/hooks/use-roles-overview";
 import {
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
-  NEW_PICKABLE_ROLE_COPY,
   ROLE_NAME_MAX_LENGTH,
   ROLE_TIER_NAME_MAX_LENGTH,
   SELF_ASSIGNABLE_SECTION_CAPTION,
@@ -44,7 +34,6 @@ import {
   memberCountLabel,
   outsideTiersFootnote,
   outsideTiersHeading,
-  permissionsOnLabel,
   transferPresidencyConfirm,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
@@ -78,9 +67,6 @@ function placeOf(view?: SettingsPageView, item?: string): Place {
   if (view === "groups" || view === "transfer") return { view };
   return { view: "page" };
 }
-
-/** Where an Add role makes its role. */
-type Adding = { tierId: string | null; pickable: boolean } | null;
 
 const opens = (
   <ChevronRight
@@ -187,16 +173,14 @@ function Overview({
   data: RolesPageData;
   open: (place: Place) => void;
 }) {
-  const { rolesQuery, tiersQuery, roles, tiers, reach, canManage, words } =
-    data;
+  const { rolesQuery, tiersQuery, reach, words } = data;
   const { isOffline } = useNetwork();
-  const isHidden = useIsPermissionHidden();
-  const createRole = useCreateRole();
-  const createTier = useCreateRoleTier();
   const groups = useGroups();
-  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
-  const [adding, setAdding] = useState<Adding>(null);
-  const [addingTier, setAddingTier] = useState(false);
+  const list = useRolesOverview(data, {
+    isHidden: useIsPermissionHidden(),
+    failed,
+    onCreated: (id) => open({ view: "role", item: id }),
+  });
 
   if (
     (rolesQuery.isPending || tiersQuery.isPending) &&
@@ -208,15 +192,8 @@ function Overview({
     return <RolesLoadFailed data={data} />;
   }
 
-  const overview = rolesOverview(roles, tiers);
-  const toggleFold = (id: string) => {
-    const next = new Set(unfolded);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    setUnfolded(next);
-  };
-  const addRoleLink = (place: Adding) => (
-    <LinkButton disabled={isOffline} onClick={() => setAdding(place)}>
+  const addRoleLink = (place: RolesAdding) => (
+    <LinkButton disabled={isOffline} onClick={() => list.setAdding(place)}>
       {ROLES_PAGE_WORDS.addRole}
     </LinkButton>
   );
@@ -229,97 +206,73 @@ function Overview({
     />
   );
 
-  const addRole = async (name: string): Promise<boolean> => {
-    if (!adding) return false;
-    try {
-      // `permissions: []` takes the tier's (`createAsMember`); outside the
-      // tiers that is nothing, which a Non-chapter business role must hold.
-      const created = await createRole.mutateAsync({
-        name,
-        permissions: [],
-        tier_id: adding.tierId,
-        ...(adding.pickable ? { self_assignable: true } : {}),
-      });
-      if (created.id) open({ view: "role", item: created.id });
-      return true;
-    } catch (error) {
-      failed(ROLES_PAGE_WORDS.addRoleFailed, error);
-      return false;
-    }
-  };
-
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
-      {overview.tiers.map(({ tier, roles: tierRoles }) => {
-        const fold = foldTierRoles(tierRoles, unfolded.has(tier.id));
-        return (
-          <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
-            <SectionHeader
-              title={tier.name}
-              action={
-                canManage && reachesTier(reach, tier)
-                  ? addRoleLink({ tierId: tier.id, pickable: false })
-                  : undefined
+      {list.tiers.map(({ tier, fold, fewer, adds, permissionsValue }) => (
+        <section key={tier.id} className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={tier.name}
+            action={
+              adds
+                ? addRoleLink({ tierId: tier.id, pickable: false })
+                : undefined
+            }
+          />
+          <Group>
+            <Row
+              size="compact"
+              title={ROLES_PAGE_WORDS.permissions}
+              onOpen={() => open({ view: "tier", item: tier.id })}
+              trailing={
+                <>
+                  <RowValue>{permissionsValue}</RowValue>
+                  {opens}
+                </>
               }
             />
-            <Group>
+            {fold.shown.map(roleRow)}
+            {fold.hidden > 0 ? (
               <Row
                 size="compact"
-                title={ROLES_PAGE_WORDS.permissions}
-                onOpen={() => open({ view: "tier", item: tier.id })}
-                trailing={
-                  <>
-                    <RowValue>
-                      {permissionsOnLabel(
-                        shownPermissionCount(tier.permissions, isHidden),
-                      )}
-                    </RowValue>
-                    {opens}
-                  </>
-                }
+                title={ROLES_PAGE_WORDS.more(fold.hidden)}
+                onOpen={() => list.toggleFold(tier.id)}
+                trailing={opens}
               />
-              {fold.shown.map(roleRow)}
-              {fold.hidden > 0 ? (
-                <Row
-                  size="compact"
-                  title={ROLES_PAGE_WORDS.more(fold.hidden)}
-                  onOpen={() => toggleFold(tier.id)}
-                  trailing={opens}
-                />
-              ) : unfolded.has(tier.id) &&
-                tierRoles.length > TIER_ROLES_SHOWN ? (
-                <Row
-                  size="compact"
-                  title={ROLES_PAGE_WORDS.fewer}
-                  onOpen={() => toggleFold(tier.id)}
-                />
-              ) : null}
-            </Group>
-          </section>
-        );
-      })}
+            ) : fewer ? (
+              <Row
+                size="compact"
+                title={ROLES_PAGE_WORDS.fewer}
+                onOpen={() => list.toggleFold(tier.id)}
+              />
+            ) : null}
+          </Group>
+        </section>
+      ))}
 
-      {canManage && addsTiers(reach) ? (
+      {list.addsTier ? (
         <div className="fr:px-1">
-          <LinkButton disabled={isOffline} onClick={() => setAddingTier(true)}>
+          <LinkButton
+            disabled={isOffline}
+            onClick={() => list.setAddingTier(true)}
+          >
             {ROLES_PAGE_WORDS.addTier(words.singular)}
           </LinkButton>
         </div>
       ) : null}
 
-      {overview.outside.length > 0 || canManage ? (
+      {list.showsOutside ? (
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader
             title={outsideTiersHeading(words.plural)}
             action={
-              canManage && reachesOutside(reach)
+              list.addsOutside
                 ? addRoleLink({ tierId: null, pickable: false })
                 : undefined
             }
           />
           <Group>
-            {overview.outside.length > 0 ? (
-              overview.outside.map(roleRow)
+            {list.outside.length > 0 ? (
+              list.outside.map(roleRow)
             ) : (
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
             )}
@@ -328,19 +281,19 @@ function Overview({
         </section>
       ) : null}
 
-      {overview.pickable.length > 0 || canManage ? (
+      {list.showsPickable ? (
         <section className="fr:flex fr:flex-col fr:gap-1">
           <SectionHeader
             title={ROLES_PAGE_WORDS.nonChapterBusiness}
             action={
-              canManage && reachesOutside(reach)
+              list.addsOutside
                 ? addRoleLink({ tierId: null, pickable: true })
                 : undefined
             }
           />
           <Group>
-            {overview.pickable.length > 0 ? (
-              overview.pickable.map(roleRow)
+            {list.pickable.length > 0 ? (
+              list.pickable.map(roleRow)
             ) : (
               <EmptyLine>{ROLES_PAGE_WORDS.noneYet}</EmptyLine>
             )}
@@ -374,38 +327,22 @@ function Overview({
       </Group>
 
       <NameDialog
-        open={adding !== null}
+        open={list.adding !== null}
         onOpenChange={(next) => {
-          if (!next) setAdding(null);
+          if (!next) list.setAdding(null);
         }}
-        title={
-          adding?.pickable
-            ? NEW_PICKABLE_ROLE_COPY.title
-            : ROLES_PAGE_WORDS.newRole
-        }
-        placeholder={
-          adding?.pickable
-            ? NEW_PICKABLE_ROLE_COPY.placeholder
-            : ROLES_PAGE_WORDS.newRolePlaceholder
-        }
+        title={list.addRoleWords.title}
+        placeholder={list.addRoleWords.placeholder}
         maxLength={ROLE_NAME_MAX_LENGTH}
-        onAdd={addRole}
+        onAdd={list.addRole}
       />
       <NameDialog
-        open={addingTier}
-        onOpenChange={setAddingTier}
+        open={list.addingTier}
+        onOpenChange={list.setAddingTier}
         title={ROLES_PAGE_WORDS.newTier(words.singular)}
         placeholder={ROLES_PAGE_WORDS.newTierPlaceholder}
         maxLength={ROLE_TIER_NAME_MAX_LENGTH}
-        onAdd={(name) =>
-          createTier.mutateAsync({ name, permissions: [] }).then(
-            () => true,
-            (error: unknown) => {
-              failed(ROLES_PAGE_WORDS.addTierFailed(words.singular), error);
-              return false;
-            },
-          )
-        }
+        onAdd={list.addTier}
       />
     </div>
   );
@@ -428,10 +365,7 @@ function RoleRow({
   role: TieredRole;
   onOpen: () => void;
 }) {
-  const count = data.memberCounts
-    ? (data.memberCounts.get(role.id) ?? 0)
-    : null;
-  const value = roleHoldersValue(count, data.holders.get(role.id) ?? []);
+  const value = roleRowValue(data, role.id);
   return (
     <Row
       size="compact"
@@ -463,9 +397,11 @@ function GroupsView({
   onBack: () => void;
 }) {
   const { isOffline } = useNetwork();
-  const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
-  const lists = groupsByKind(groups.data);
+  const { groups, lists, disabled, setMentionable } = useGroupMentions({
+    canManage,
+    isOffline,
+    failed,
+  });
   return (
     <div className="fr:flex fr:flex-col fr:gap-5">
       <ViewHead
@@ -503,16 +439,8 @@ function GroupsView({
                       <Switch
                         label={CLASS_MENTION_COPY.switchLabel(group.name)}
                         checked={group.mentionable}
-                        disabled={
-                          !canManage || isOffline || setMentionable.isPending
-                        }
-                        onCheckedChange={(on) =>
-                          void setMentionable
-                            .mutateAsync({ id: group.id, mentionable: on })
-                            .catch((error: unknown) =>
-                              failed(CLASS_MENTION_COPY.saveFailed, error),
-                            )
-                        }
+                        disabled={disabled}
+                        onCheckedChange={(on) => setMentionable(group.id, on)}
                       />
                     }
                   />
@@ -568,28 +496,22 @@ function TransferBody({
 }) {
   const { isOffline } = useNetwork();
   const viewerName = useViewerDisplayName();
-  const transfer = useTransferPresidency();
-  const [asking, setAsking] = useState<{
-    member: MemberProfile;
-    name: string;
-  } | null>(null);
+  const flow = usePresidencyTransfer(data, {
+    failed,
+    onTransferred: (line) => {
+      toast({ line });
+      onDone();
+    },
+  });
+  const [asking, setAsking] = useState<PresidencyCandidate | null>(null);
   const [confirming, setConfirming] = useState(false);
   const { membersQuery } = data;
-  const candidates = presidencyCandidates(membersQuery.data, data.reach.userId);
   const confirmWords = transferPresidencyConfirm(asking?.name ?? "");
 
   const confirm = () => {
     if (!asking) return;
     setConfirming(false);
-    transfer
-      .mutateAsync({ target_member_id: String(asking.member.id) })
-      .then(() => {
-        toast({ line: ROLES_PAGE_WORDS.transferred(asking.name) });
-        onDone();
-      })
-      .catch((error: unknown) =>
-        failed(ROLES_PAGE_WORDS.transferFailed, error),
-      );
+    flow.transferTo(asking);
   };
 
   if (membersQuery.isPending) {
@@ -623,7 +545,7 @@ function TransferBody({
           size="compact"
           title={ROLES_PAGE_WORDS.newPresident}
           trailing={
-            candidates.length === 0 ? (
+            flow.candidates.length === 0 ? (
               <RowValue>{ROLES_PAGE_WORDS.nobodyElse}</RowValue>
             ) : (
               <Picker<string>
@@ -632,15 +554,10 @@ function TransferBody({
                 label={ROLES_PAGE_WORDS.pickPresident}
                 placeholder={ROLES_PAGE_WORDS.pickPresident}
                 value={null}
-                disabled={isOffline || transfer.isPending}
-                options={candidates.map((candidate) => ({
-                  value: String(candidate.member.id),
-                  label: candidate.name,
-                }))}
+                disabled={isOffline || flow.pending}
+                options={flow.options}
                 onChange={(id) => {
-                  const picked = candidates.find(
-                    (candidate) => String(candidate.member.id) === id,
-                  );
+                  const picked = flow.find(id);
                   if (!picked) return;
                   setAsking(picked);
                   setConfirming(true);

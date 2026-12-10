@@ -1,4 +1,4 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   JUMP_HELD_COPY,
@@ -7,15 +7,15 @@ import {
   UNREACHABLE_COPY,
 } from "@repo/chat-core/jump";
 import { normalizeRow, type ChatMessage } from "@repo/chat-core/types";
-import { JUMP_LIT_FOR, useMessageJump } from "@/frapp/chat/message-jump";
+import { JUMP_LIT_FOR, useMessageJump } from "./message-jump";
 
 /**
- * Going to one message on the phone (#6993), the cases of web's
- * `apps/web/frapp/chat/message-jump.spec.tsx`. The rules are `nextJumpMove`
+ * Going to one message in the new chat, on web (#6450) and the phone (#6993),
+ * which share this hook (#7585). The rules are `nextJumpMove`
  * (`@repo/chat-core/jump`, specified there); these pin what the
  * conversation does with them: the reads, the words, the landing the
- * timeline scrolls to and lights, and the route's one-shot mark, which the
- * phone takes off through `consumeNamed`.
+ * timeline scrolls to and lights, and the address's one-shot mark, which
+ * each platform takes off through `consumeNamed`.
  */
 const address = { consumed: [] as string[] };
 
@@ -33,8 +33,6 @@ function message(id: string, overrides: Partial<ChatMessage> = {}) {
 }
 
 type Input = Parameters<typeof useMessageJump>[0];
-type Result = ReturnType<typeof useMessageJump>;
-
 const consumeNamed = (value: string) => void address.consumed.push(value);
 
 function input(overrides: Partial<Input> = {}): Input {
@@ -56,35 +54,13 @@ function input(overrides: Partial<Input> = {}): Input {
   };
 }
 
-/** The phone's stand-in for testing-library's `renderHook`. */
-let renderer: ReactTestRenderer | undefined;
-function renderHook(
-  hook: (props: Input) => Result,
-  { initialProps }: { initialProps: Input },
-) {
-  const result = { current: undefined as unknown as Result };
-  function Probe({ props }: { props: Input }) {
-    result.current = hook(props);
-    return null;
-  }
-  act(() => {
-    renderer = create(<Probe props={initialProps} />);
-  });
-  return {
-    result,
-    rerender: (props: Input) =>
-      act(() => renderer!.update(<Probe props={props} />)),
-  };
-}
-
 beforeEach(() => {
   address.consumed = [];
   vi.useFakeTimers();
 });
 afterEach(() => {
-  act(() => renderer?.unmount());
-  renderer = undefined;
   vi.useRealTimers();
+  cleanup();
 });
 
 /** Lets a read's promise settle and its state land. */
@@ -240,7 +216,7 @@ describe("useMessageJump", () => {
     // A new key each time, which is what scrolls the timeline again.
     expect(first).toEqual({ id: "m1", key: 1 });
     expect(result.current.landing).toEqual({ id: "m1", key: 2 });
-    // Not the route's message: nothing to take off it.
+    // Not the address's message: nothing to take off it.
     expect(address.consumed).toEqual([]);
   });
 });

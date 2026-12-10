@@ -1,13 +1,19 @@
 "use client";
 
-import { ChevronLeft } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, ChevronLeft, Trash2 } from "lucide-react";
+import { type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   ROLES_PAGE_WORDS,
   permissionGroups,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
+import {
+  permissionSwitchRow,
+  useNameEntry,
+  type PermissionSwitchesProps,
+  type RolesMenuItem,
+} from "@repo/hooks/roles-view-model";
 import { useIsPermissionHidden } from "@repo/hooks";
 import { CONTROL_WORDS, roleColorOrNull } from "@repo/validation";
 import { Button } from "../ui/button";
@@ -31,6 +37,21 @@ import { toast } from "../ui/toast";
 /** "What failed. Why.", one toast line. */
 export function failed(title: string, error: unknown): void {
   toast({ line: `${title}. ${errorCopy(error)}` });
+}
+
+const MENU_ICONS = {
+  moveUp: <ArrowUp />,
+  moveDown: <ArrowDown />,
+  delete: <Trash2 />,
+} as const;
+
+/** A tier's or a role's ⋯ entries, each with its icon. */
+export function menuEntries(items: readonly RolesMenuItem[]): MenuEntry[] {
+  return items.map((item) => {
+    if (item === "separator") return item;
+    const { kind, ...entry } = item;
+    return { ...entry, icon: MENU_ICONS[kind] };
+  });
 }
 
 /** A role's colour, as the dot before its name: its own, else a derived one. */
@@ -94,7 +115,7 @@ export function ViewHead({
 }
 
 /** A loading view, in the loaded shape: a field, then a group of rows. */
-export function ViewSkeleton({ rows = 5 }: { rows?: number }) {
+function ViewSkeleton({ rows = 5 }: { rows?: number }) {
   return (
     <Skeleton label={ROLES_PAGE_WORDS.title}>
       <Group>
@@ -121,7 +142,7 @@ export function RolesLoadFailed({ data }: { data: RolesPageData }) {
 }
 
 /** A tier or a role an address named that isn't there: one line and a way back. */
-export function GoneLine({
+function GoneLine({
   what,
   backTo,
   onBack,
@@ -134,6 +155,69 @@ export function GoneLine({
     <EmptyLine action={<LinkButton onClick={onBack}>{backTo}</LinkButton>}>
       {`${ROLES_PAGE_WORDS.gone(what)}. ${ROLES_PAGE_WORDS.goneLine}`}
     </EmptyLine>
+  );
+}
+
+/**
+ * A tier's or a role's view that can't draw its thing yet (`rolesViewState`):
+ * its head, then the skeleton, what failed, or that it's gone.
+ */
+export function ViewFallback({
+  state,
+  data,
+  head,
+  what,
+  onBack,
+}: {
+  state: "loading" | "failed" | "gone" | "ready";
+  data: RolesPageData;
+  head: ReactNode;
+  what: string;
+  onBack: () => void;
+}) {
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-4">
+      {head}
+      {state === "loading" ? (
+        <ViewSkeleton />
+      ) : state === "failed" ? (
+        <RolesLoadFailed data={data} />
+      ) : (
+        <GoneLine what={what} backTo={ROLES_PAGE_WORDS.title} onBack={onBack} />
+      )}
+    </div>
+  );
+}
+
+/** Delete's question, naming what goes: Cancel, or the red answer. */
+export function ConfirmDelete({
+  open,
+  onOpenChange,
+  words,
+  onConfirm,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  words: { title: string; body: string; action: string };
+  onConfirm: () => void;
+}) {
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={words.title}
+      line={words.body}
+      actions={
+        <>
+          <Button variant="quiet" onClick={() => onOpenChange(false)}>
+            {CONTROL_WORDS.cancel}
+          </Button>
+          <Button variant="danger" onClick={onConfirm}>
+            {words.action}
+          </Button>
+        </>
+      }
+    />
   );
 }
 
@@ -167,20 +251,10 @@ export function NameDialog({
   /** Resolves true once made, which closes the dialog. */
   onAdd: (name: string) => Promise<boolean>;
 }) {
-  const [name, setName] = useState("");
-  const [pending, setPending] = useState(false);
+  const entry = useNameEntry(onAdd, () => onOpenChange(false));
   const close = (next: boolean) => {
-    if (!next) setName("");
-    onOpenChange(next);
-  };
-  const submit = () => {
-    const trimmed = name.trim();
-    if (!trimmed || pending) return;
-    setPending(true);
-    void onAdd(trimmed).then((ok) => {
-      setPending(false);
-      if (ok) close(false);
-    });
+    if (next) onOpenChange(true);
+    else entry.close();
   };
   return (
     <Dialog
@@ -194,9 +268,9 @@ export function NameDialog({
           </Button>
           <Button
             variant="main"
-            pending={pending}
-            unmet={name.trim() ? null : ROLES_PAGE_WORDS.needsName}
-            onClick={submit}
+            pending={entry.pending}
+            unmet={entry.unmet}
+            onClick={entry.submit}
           >
             {ROLES_PAGE_WORDS.add}
           </Button>
@@ -207,12 +281,12 @@ export function NameDialog({
         <TextField
           size="base"
           autoFocus
-          value={name}
+          value={entry.name}
           maxLength={maxLength}
           placeholder={placeholder}
-          onChange={(event) => setName(event.target.value)}
+          onChange={(event) => entry.setName(event.target.value)}
           onKeyDown={(event) => {
-            if (event.key === "Enter") submit();
+            if (event.key === "Enter") entry.submit();
           }}
         />
       </Field>
@@ -227,28 +301,8 @@ export function NameDialog({
  * have this"), on the row itself as well as to a screen reader, since touch
  * has no hover.
  */
-export function PermissionSwitches({
-  holderName,
-  extra,
-  isOn,
-  onToggle,
-  lockedReason,
-  rowLockedReason,
-  pendingPermission,
-  disabled,
-}: {
-  holderName: string;
-  /** Strings the holder carries that the registry doesn't list. */
-  extra: readonly string[];
-  isOn: (permission: string) => boolean;
-  onToggle: (permission: string, on: boolean) => void;
-  /** Nothing here can change: said once above, and every switch is held. */
-  lockedReason: string | null;
-  rowLockedReason: (permission: string, on: boolean) => string | null;
-  pendingPermission: string | null;
-  /** Offline: held, without a reason on every row. */
-  disabled: boolean;
-}) {
+export function PermissionSwitches(props: PermissionSwitchesProps) {
+  const { holderName, extra, onToggle } = props;
   const isHidden = useIsPermissionHidden();
   const groups = permissionGroups(extra, isHidden);
   return (
@@ -258,13 +312,10 @@ export function PermissionSwitches({
           <SectionHeader title={group.label} />
           <Group>
             {group.entries.map((row) => {
-              const on = isOn(row.permission);
-              const reason = lockedReason
-                ? null
-                : rowLockedReason(row.permission, on);
-              const meta = reason
-                ? `${ROLES_PAGE_WORDS.locked} · ${reason}`
-                : undefined;
+              const { on, reason, meta, disabled } = permissionSwitchRow(
+                props,
+                row.permission,
+              );
               return (
                 <Row
                   key={row.permission}
@@ -280,12 +331,7 @@ export function PermissionSwitches({
                       label={`${row.label} for ${holderName}`}
                       aria-description={meta}
                       checked={on}
-                      disabled={
-                        disabled ||
-                        Boolean(lockedReason) ||
-                        reason !== null ||
-                        pendingPermission === row.permission
-                      }
+                      disabled={disabled}
                       onCheckedChange={() => onToggle(row.permission, on)}
                     />
                   }

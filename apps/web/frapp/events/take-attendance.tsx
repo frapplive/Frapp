@@ -1,19 +1,22 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
-  findTakeAttendanceNames,
-  TAKE_ATTENDANCE_MARKS,
-  TAKE_ATTENDANCE_SHOWN,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
   type TakeAttendanceMark,
   type TakeAttendancePage,
   type TakeAttendancePerson,
 } from "@repo/hooks/take-attendance-page";
+import {
+  takeAttendanceMarkAllLabel,
+  takeAttendanceMarkOptions,
+  useTakeAttendanceFind,
+  useTakeAttendanceGroupRows,
+} from "@repo/hooks/take-attendance-view";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { closeAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -25,7 +28,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, type SegmentOption } from "../ui/segments";
+import { Choice } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -39,13 +42,6 @@ import { EventPage } from "./event-page";
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-
-/** Here holds green, Late amber, Excused the plain grey (R3Attend). */
-const MARK_TONES = {
-  PRESENT: "ok",
-  LATE: "warn",
-  EXCUSED: "plain",
-} as const satisfies Record<TakeAttendanceMark, SegmentOption<string>["tone"]>;
 
 /**
  * Take / Edit attendance in the new look (3A7, #7006; R3Attend,
@@ -137,9 +133,9 @@ function TakeAttendanceBody({
 
 /** The head, Find a name, and the two groups (or what was found). */
 function RollCall({ page }: { page: Ready }) {
-  const [query, setQuery] = useState("");
-  const found = findTakeAttendanceNames(page.groups, query);
   const { groups } = page;
+  const { query, setQuery, found } = useTakeAttendanceFind(groups);
+  const markAll = takeAttendanceMarkAllLabel(groups);
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
@@ -191,12 +187,12 @@ function RollCall({ page }: { page: Ready }) {
                 page={page}
                 empty={TAKE_ATTENDANCE_WORDS.allMarked}
                 action={
-                  groups.markAllIds.length > 0 ? (
+                  markAll ? (
                     <LinkButton
                       onClick={page.markAllHere}
                       disabled={page.markingAll}
                     >
-                      {TAKE_ATTENDANCE_WORDS.markAll(groups.markAllIds.length)}
+                      {markAll}
                     </LinkButton>
                   ) : undefined
                 }
@@ -229,8 +225,7 @@ function MarkGroup({
   empty: string;
   action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? people : people.slice(0, TAKE_ATTENDANCE_SHOWN);
+  const { shown, moreLabel, toggle } = useTakeAttendanceGroupRows(people);
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={title} count={people.length} action={action} />
@@ -241,13 +236,9 @@ function MarkGroup({
           {shown.map((person) => (
             <MarkRow key={person.userId} person={person} page={page} />
           ))}
-          {people.length > TAKE_ATTENDANCE_SHOWN ? (
+          {moreLabel ? (
             <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-              <LinkButton onClick={() => setOpen(!open)}>
-                {open
-                  ? TAKE_ATTENDANCE_WORDS.showFewer
-                  : TAKE_ATTENDANCE_WORDS.showAll(people.length)}
-              </LinkButton>
+              <LinkButton onClick={toggle}>{moreLabel}</LinkButton>
             </div>
           ) : null}
         </Group>
@@ -265,13 +256,7 @@ function MarkRow({
   page: Ready;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
-    value: mark,
-    label: TAKE_ATTENDANCE_WORDS.marks[mark],
-    tone: MARK_TONES[mark],
-    // Someone the event no longer invites keeps only the clear.
-    disabled: !person.invited && person.mark !== mark,
-  }));
+  const options = takeAttendanceMarkOptions(person);
   return (
     <Row
       // A narrow pane puts the three choices under the name, rather than

@@ -123,6 +123,43 @@ export function rushProspectSideView({
   };
 }
 
+/**
+ * `rushProspectSideView`, with what each row is drawn from: the owner row's
+ * props, the follow-up row's (`null` for a closed prospect, which has none),
+ * and the tags'.
+ */
+export function rushProspectSideRows(props: RushProspectSideProps) {
+  const view = rushProspectSideView(props);
+  const { candidate, access, viewerId, members, writable, today } = props;
+  const owner: RushProspectOwnerProps = {
+    candidate,
+    access,
+    viewerId,
+    members,
+    writable,
+  };
+  const followUp: RushProspectFollowUpProps | null = view.closed
+    ? null
+    : {
+        candidate,
+        canEdit: view.canEditFollowUp,
+        stale: view.stale,
+        today,
+        viewerId,
+      };
+  return {
+    ...view,
+    owner,
+    followUp,
+    tags: {
+      candidate,
+      tags: props.tags,
+      canTag: view.canTag,
+      canCreate: view.canCreateTag,
+    },
+  };
+}
+
 /** Moves the prospect to the stage picked by its key, when there is one. */
 export function rushProspectPickStage(
   candidate: RushPipelineCandidate,
@@ -190,6 +227,25 @@ export function useRushProspectOwner({
     // (Let go).
     only: access.manage ? undefined : choices[0],
     save,
+    /**
+     * The picker's options, each member led by what `lead` draws for them
+     * (a face); the empty value is nobody, with no lead.
+     */
+    options: <L>(lead: (id: string, name: string) => L) =>
+      choices.map((choice) => ({
+        value: choice.ownerId ?? "",
+        label: choice.label,
+        lead: choice.ownerId
+          ? lead(choice.ownerId, choice.ownerName ?? "")
+          : undefined,
+      })),
+    /** The owner as the row reads them: "You" for the viewer. */
+    ownerWord:
+      viewerId !== null && candidate.owner_id === viewerId
+        ? WORDS.you
+        : candidate.owner_name,
+    /** `only`'s button: Claim, or Let go of their own. */
+    onlyWord: choices[0]?.ownerId ? WORDS.claim : WORDS.letGo,
     /** The picker's empty value is nobody. */
     pick: (id: string) => {
       const choice = choices.find((c) => (c.ownerId ?? "") === id);
@@ -348,6 +404,10 @@ export function useRushProspectTags(
   candidate: RushPipelineCandidate,
   tags: readonly RushTag[],
   failed: RushWriteFailed,
+  {
+    canTag = false,
+    canCreate = false,
+  }: { canTag?: boolean; canCreate?: boolean } = {},
 ) {
   const setTags = useSetRushCandidateTags();
   const change = (input: { add?: string; remove?: string }) =>
@@ -355,9 +415,17 @@ export function useRushProspectTags(
       { candidateId: candidate.id, ...input },
       { onError: failed(WORDS.failed.tags) },
     );
+  const applied = rushAppliedTags(candidate.tag_ids, tags);
+  const addable = tags.filter((tag) => !candidate.tag_ids.includes(tag.id));
   return {
-    applied: rushAppliedTags(candidate.tag_ids, tags),
-    addable: tags.filter((tag) => !candidate.tag_ids.includes(tag.id)),
+    applied,
+    addable,
+    /** No tags and no way to add one: the section doesn't show. */
+    hidden: applied.length === 0 && !canTag,
+    /** Add, when there's a tag to give or one may be created. */
+    canAdd: canTag && (addable.length > 0 || canCreate),
+    /** The chapter has no tags, and this role can't create one. */
+    noTags: canTag && tags.length === 0 && !canCreate,
     add: (id: string) => change({ add: id }),
     remove: (id: string) => change({ remove: id }),
   };
@@ -429,4 +497,64 @@ export function rushFormReferrer(submission: {
     submission.referrer_text ??
     null
   );
+}
+
+/** One row of what a prospect gave on the sign-up form. */
+export type RushSignUpRow = {
+  key: string;
+  label: string;
+  value: string;
+  /** The `tel:` or `mailto:` address that reaches them, for a phone or email. */
+  href?: string;
+};
+
+/**
+ * What a prospect gave on the sign-up form, in the board's order: class,
+ * their answers, who referred them, then how to reach them (phone, when
+ * given, and email).
+ */
+export function rushSignUpRows(submission: {
+  class_year?: number | null;
+  answers: readonly { question: string; answer: string }[];
+  referrer_suggestion?: { display_name: string } | null;
+  referrer_text?: string | null;
+  phone?: string | null;
+  email: string;
+}): RushSignUpRow[] {
+  const referrer = rushFormReferrer(submission);
+  return [
+    ...(submission.class_year
+      ? [
+          {
+            key: "class",
+            label: WORDS.classYear,
+            value: String(submission.class_year),
+          },
+        ]
+      : []),
+    ...submission.answers.map((line, index) => ({
+      key: `answer-${index}`,
+      label: line.question,
+      value: line.answer,
+    })),
+    ...(referrer
+      ? [{ key: "referrer", label: WORDS.referredBy, value: referrer }]
+      : []),
+    ...(submission.phone
+      ? [
+          {
+            key: "phone",
+            label: WORDS.phone,
+            value: submission.phone,
+            href: `tel:${submission.phone}`,
+          },
+        ]
+      : []),
+    {
+      key: "email",
+      label: WORDS.email,
+      value: submission.email,
+      href: `mailto:${submission.email}`,
+    },
+  ];
 }

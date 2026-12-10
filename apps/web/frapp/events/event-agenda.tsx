@@ -10,10 +10,18 @@ import {
 import type { ReactNode } from "react";
 import {
   AGENDA_WORDS,
-  useEventAgenda,
   type AgendaRowView,
   type EventAgenda,
 } from "@repo/hooks/event-agenda";
+import {
+  agendaHeadingCount,
+  agendaMenu,
+  agendaNewBusinessCount,
+  agendaPartMoves,
+  agendaSuggestionRow,
+  agendaSuggestionsShown,
+  useEventAgendaOnPage,
+} from "@repo/hooks/event-agenda-view";
 import type { EventPage } from "@repo/hooks/event-page";
 import { EVENT_AGENDA_ITEM_MAX } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -33,7 +41,8 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  * to the agenda"): "Agenda N", the items in order with where each came from,
  * "Add an item" as the list's last row, New business once the chapter keeps
  * minutes, and Suggested under it. What it says, and for whom, is
- * `useEventAgenda` (`@repo/hooks/event-agenda`), which the phone's
+ * `useEventAgenda` (`@repo/hooks/event-agenda`, held and counted by
+ * `@repo/hooks/event-agenda-view`), which the phone's
  * `event-agenda.tsx` reads too.
  *
  * Members read it. Whoever may edit the event drags a row by its grip (the
@@ -44,19 +53,18 @@ type Ready = Extract<EventPage, { status: "ready" }>;
  */
 export function EventAgenda({ page }: { page: Ready }) {
   const hold = usePaidWriteHold();
-  const agenda = useEventAgenda(page, {
-    // A lapsed chapter reads the agenda but gets no controls whose writes
-    // would only be refused, as the page's Edit is held.
-    canEdit: page.canEdit && !hold.hold,
-    onProblem: (title, detail) =>
-      toast({ line: detail ? `${title}. ${detail}` : title }),
-  });
+  const agenda = useEventAgendaOnPage(page, hold.hold, (title, detail) =>
+    toast({ line: detail ? `${title}. ${detail}` : title }),
+  );
   if (!agenda.visible) return null;
   return (
-    <section aria-label={AGENDA_WORDS.heading} className="fr:flex fr:flex-col fr:gap-2">
+    <section
+      aria-label={AGENDA_WORDS.heading}
+      className="fr:flex fr:flex-col fr:gap-2"
+    >
       <SectionHeader
         title={AGENDA_WORDS.heading}
-        count={agenda.progress ?? (agenda.count > 0 ? agenda.count : undefined)}
+        count={agendaHeadingCount(agenda)}
       />
       <AgendaPart
         agenda={agenda}
@@ -79,11 +87,7 @@ export function EventAgenda({ page }: { page: Ready }) {
         <>
           <SectionHeader
             title={AGENDA_WORDS.newBusiness}
-            count={
-              agenda.newBusiness.length > 0
-                ? agenda.newBusiness.length
-                : undefined
-            }
+            count={agendaNewBusinessCount(agenda.newBusiness)}
           />
           {agenda.newBusiness.length === 0 && !agenda.canEdit ? null : (
             <AgendaPart
@@ -111,7 +115,9 @@ export function EventAgenda({ page }: { page: Ready }) {
         </>
       ) : null}
       {agenda.canEdit && agenda.full ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{AGENDA_WORDS.full}</p>
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {AGENDA_WORDS.full}
+        </p>
       ) : null}
       <AgendaSuggestions agenda={agenda} />
     </section>
@@ -143,15 +149,7 @@ function AgendaPart({
       movable={open && rows.length > 1}
       gripSpace={open && rows.length > 1}
       waiting={agenda.waiting}
-      onMove={(from, to) => {
-        const moved = rows[from]?.item.id;
-        const onto = rows[to]?.item.id;
-        if (moved && onto) agenda.move(moved, onto);
-      }}
-      onStep={(index, direction) => {
-        const id = rows[index]?.item.id;
-        return id ? agenda.step(id, direction) : null;
-      }}
+      {...agendaPartMoves(agenda, rows)}
     >
       {children}
     </Sortable>
@@ -169,17 +167,7 @@ const MENU_ICONS = {
 /** One item as the kit's sortable row: its lead, its words, its menu. */
 function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
   const { item, depth, marker, source, canIndent, canOutdent } = row;
-  const menu: MenuEntry[] = agenda.menuFor(row).map((entry) =>
-    entry === "separator"
-      ? "separator"
-      : {
-          label: entry.label,
-          icon: MENU_ICONS[entry.key],
-          danger: entry.danger,
-          disabled: entry.disabled,
-          onSelect: entry.onSelect,
-        },
-  );
+  const menu: MenuEntry[] = agendaMenu(agenda, row, MENU_ICONS);
 
   // Once the meeting has started an editor checks items off, and a tabled
   // item wears its mark where its box would be; before it, and for a
@@ -236,10 +224,8 @@ function agendaRow(agenda: EventAgenda, row: AgendaRowView): SortableRow {
  * suggest.
  */
 function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
-  const list = agenda.suggestions;
-  if (!list || (list.rows.length === 0 && !list.writing && !list.failed)) {
-    return null;
-  }
+  const list = agendaSuggestionsShown(agenda);
+  if (!list) return null;
   return (
     <section
       aria-label={AGENDA_WORDS.suggested}
@@ -250,7 +236,9 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
         count={list.rows.length > 0 ? list.rows.length : undefined}
         action={
           list.canRefresh ? (
-            <LinkButton onClick={list.refresh}>{AGENDA_WORDS.suggestAgain}</LinkButton>
+            <LinkButton onClick={list.refresh}>
+              {AGENDA_WORDS.suggestAgain}
+            </LinkButton>
           ) : undefined
         }
       />
@@ -260,34 +248,34 @@ function AgendaSuggestions({ agenda }: { agenda: EventAgenda }) {
           movable={false}
           gripSpace={false}
           onMove={() => {}}
-          rows={list.rows.map(({ suggestion, source }) => ({
-            key: suggestion.id,
-            label: suggestion.text,
-            title: suggestion.text,
-            meta: source ?? undefined,
-            trailing: (
-              <>
-                <Button
-                  size="small"
-                  aria-label={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
-                  unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
-                  pending={list.busy === suggestion.id}
-                  disabled={list.busy !== null && list.busy !== suggestion.id}
-                  onClick={() => list.add(suggestion.id)}
-                >
-                  {AGENDA_WORDS.suggestAdd}
-                </Button>
-                <IconButton
-                  size="small"
-                  label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
-                  disabled={list.busy !== null}
-                  onClick={() => list.dismiss(suggestion.id)}
-                >
-                  <X aria-hidden="true" />
-                </IconButton>
-              </>
-            ),
-          }))}
+          rows={list.rows.map((view) => {
+            const { suggestion } = view;
+            return {
+              ...agendaSuggestionRow(view),
+              trailing: (
+                <>
+                  <Button
+                    size="small"
+                    aria-label={AGENDA_WORDS.suggestAddLabel(suggestion.text)}
+                    unmet={agenda.full ? AGENDA_WORDS.suggestFull : null}
+                    pending={list.busy === suggestion.id}
+                    disabled={list.busy !== null && list.busy !== suggestion.id}
+                    onClick={() => list.add(suggestion.id)}
+                  >
+                    {AGENDA_WORDS.suggestAdd}
+                  </Button>
+                  <IconButton
+                    size="small"
+                    label={AGENDA_WORDS.suggestDismissLabel(suggestion.text)}
+                    disabled={list.busy !== null}
+                    onClick={() => list.dismiss(suggestion.id)}
+                  >
+                    <X aria-hidden="true" />
+                  </IconButton>
+                </>
+              ),
+            };
+          })}
         />
       ) : null}
       {list.writing ? (

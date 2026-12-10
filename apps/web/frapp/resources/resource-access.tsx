@@ -1,12 +1,10 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import {
   ACCESS_WORDS,
   RESOURCES_WORDS,
   documentAccessChoices,
-  fileAccessBody,
-  folderAccessState,
   foldersInsideCount,
   rowLevels,
   shownLevel,
@@ -15,7 +13,6 @@ import {
   useFolderAccessForm,
   useSetDocumentAccess,
   useSetFolderLevels,
-  type AccessLevel,
   type AccessRow,
   type AccessState,
   type EveryoneElse,
@@ -23,8 +20,13 @@ import {
   type ResourceFolderRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { selectChannelAccessOptions } from "@repo/hooks/channel-access";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  accessLevelOptions,
+  accessRowsOf,
+  fileAccessOptions,
+  folderAccessStart,
+  useFileAccessForm,
+} from "@repo/hooks/resource-access-forms";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Pane, PaneBody } from "../ui/pane";
@@ -34,13 +36,6 @@ import { Group, RadioGroup, RadioRow, Row } from "../ui/row";
 import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
-
-const LEVEL_OPTIONS = (levels: readonly AccessLevel[]) =>
-  levels.map((level) => ({
-    value: level,
-    label: ACCESS_WORDS.levels[level],
-    detail: ACCESS_WORDS.levelLines[level],
-  }));
 
 function AccessFrame({
   title,
@@ -111,20 +106,12 @@ export function FolderAccessPane({
     );
   }
   if (!options.data) return <AccessLoading title={title} onBack={onBack} />;
-  const state = folderAccessState(
-    folder,
-    selectChannelAccessOptions(options.data.options),
-    {
-      keptTiers: options.data.kept_tiers,
-      outranking: options.data.outranking,
-    },
-  );
   return (
     <FolderAccessForm
       key={folder.id}
       title={title}
       folder={folder}
-      start={state}
+      start={folderAccessStart(folder, options.data)}
       inside={foldersInsideCount(folder.name, data.folderRows ?? [])}
       onBack={onBack}
     />
@@ -160,7 +147,7 @@ function FolderAccessForm({
   const { state, covers, failure } = form;
 
   const group = (kind: AccessRow["kind"], heading: string) => {
-    const rows = state.rows.filter((row) => row.kind === kind);
+    const rows = accessRowsOf(state, kind);
     if (rows.length === 0) return null;
     return (
       <section className="fr:flex fr:flex-col fr:gap-2">
@@ -183,7 +170,7 @@ function FolderAccessForm({
                       label={row.name}
                       align="end"
                       value={shownLevel(row, state.everyoneElse)}
-                      options={LEVEL_OPTIONS(rowLevels(row, state.everyoneElse))}
+                      options={accessLevelOptions(rowLevels(row, state.everyoneElse))}
                       onChange={(level) => form.setRow(row.entry, level)}
                     />
                   )
@@ -219,7 +206,7 @@ function FolderAccessForm({
               label={ACCESS_WORDS.everyoneElse}
               align="end"
               value={state.everyoneElse}
-              options={LEVEL_OPTIONS(["view", "none"]) as { value: EveryoneElse; label: string; detail: string }[]}
+              options={accessLevelOptions<EveryoneElse>(["view", "none"])}
               onChange={form.setEveryoneElse}
             />
           }
@@ -281,9 +268,7 @@ export function FileAccessPane({
       key={doc.id}
       title={title}
       doc={doc}
-      options={choices.options.filter(
-        (option) => (option.kind === "tier" || option.kind === "role") && !option.hidden,
-      )}
+      options={fileAccessOptions(choices)}
       locked={choices.locked}
       canLimit={choices.canLimit}
       onBack={onBack}
@@ -306,30 +291,16 @@ function FileAccessForm({
   canLimit: boolean;
   onBack: () => void;
 }) {
-  const [mode, setMode] = useState<"folder" | "only">(
-    doc.who_can_see === null ? "folder" : "only",
-  );
-  const [picked, setPicked] = useState<string[]>(doc.who_can_see ?? [...locked]);
-  const [failure, setFailure] = useState<string | null>(null);
-  const save = useSetDocumentAccess();
-  const fixed = new Set(locked.map((entry) => entry.toLowerCase()));
-
-  const submit = () => {
-    setFailure(null);
-    save.mutate(
-      {
-        id: doc.id,
-        who_can_see: fileAccessBody(mode === "folder" ? null : picked, locked),
-      },
-      {
-        onSuccess: () => {
-          toast({ line: ACCESS_WORDS.saved });
-          onBack();
-        },
-        onError: (error) => setFailure(errorCopy(error, undefined, { serverWritesForMembers: true })),
-      },
-    );
-  };
+  const form = useFileAccessForm({
+    doc,
+    locked,
+    save: useSetDocumentAccess(),
+    onSaved: (line) => {
+      toast({ line });
+      onBack();
+    },
+  });
+  const { mode, failure } = form;
 
   return (
     <AccessFrame
@@ -339,9 +310,9 @@ function FileAccessForm({
         <Button
           variant="main"
           size="small"
-          pending={save.isPending}
-          unmet={mode === "only" && picked.length === 0 ? ACCESS_WORDS.onlyThese : null}
-          onClick={submit}
+          pending={form.pending}
+          unmet={form.unmet}
+          onClick={form.submit}
         >
           {RESOURCES_WORDS.save}
         </Button>
@@ -352,7 +323,7 @@ function FileAccessForm({
           {failure}
         </p>
       ) : null}
-      <RadioGroup value={mode} onChange={(next) => setMode(next)} label={ACCESS_WORDS.fileTitle}>
+      <RadioGroup value={mode} onChange={form.setMode} label={ACCESS_WORDS.fileTitle}>
         <RadioRow value="folder" title={ACCESS_WORDS.sameAsFolder} meta={ACCESS_WORDS.sameAsFolderLine} />
         {canLimit ? (
           <RadioRow value="only" title={ACCESS_WORDS.onlyThese} meta={ACCESS_WORDS.onlyTheseLine} />
@@ -363,25 +334,16 @@ function FileAccessForm({
       ) : mode === "only" ? (
         <Group className="fr:px-4 fr:py-3">
           <div className="fr:flex fr:flex-col fr:gap-3">
-            {options.map((option) => {
-              const always = fixed.has(option.entry.toLowerCase());
-              return (
-                <Checkbox
-                  key={option.entry}
-                  checked={always || picked.includes(option.entry)}
-                  disabled={always}
-                  onCheckedChange={(on) =>
-                    setPicked((current) =>
-                      on
-                        ? [...current, option.entry]
-                        : current.filter((entry) => entry !== option.entry),
-                    )
-                  }
-                >
-                  {option.name}
-                </Checkbox>
-              );
-            })}
+            {options.map((option) => (
+              <Checkbox
+                key={option.entry}
+                checked={form.isPicked(option.entry)}
+                disabled={form.isFixed(option.entry)}
+                onCheckedChange={(on) => form.setPicked(option.entry, on)}
+              >
+                {option.name}
+              </Checkbox>
+            ))}
           </div>
         </Group>
       ) : null}

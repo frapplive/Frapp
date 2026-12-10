@@ -25,8 +25,8 @@ const state = vi.hoisted(() => ({
   }[],
 }));
 
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useGiveRole: () => ({ mutate: state.mutate, isPending: false }),
 }));
 
