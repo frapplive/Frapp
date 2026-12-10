@@ -9,6 +9,8 @@ import {
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
+  aiReportFailureLine,
+  aiReportKeepsText,
   can,
   type AiReportReason,
   type AiReportSubject,
@@ -159,19 +161,7 @@ export function ReportAiDialog({
   // keeps its place and Send waits, so the member never confirms unseen.
   // If the server's answer can't be read, the sheet says the most a report
   // could keep, so a member never sends more than they were told.
-  const serverKeeps = policy.data
-    ? policy.data.keeps_text
-    : policy.isError || policy.data === null
-      ? true
-      : null;
-  // The subjects whose text exists only in the receipt the response carried.
-  const sealed =
-    target.subject === "ask_answer" || target.subject === "chat_summary";
-  const summary = target.subject === "chat_summary";
-  const keepsText =
-    serverKeeps === null
-      ? null
-      : serverKeeps && (!sealed || !!target.receipt);
+  const keepsText = aiReportKeepsText(policy, target.subject, target.receipt);
 
   async function submit() {
     if (!reason || report.isPending || keepsText === null) return;
@@ -187,20 +177,7 @@ export function ReportAiDialog({
       setOutcome(filed.already_reported ? "already" : "sent");
       onReported();
     } catch (error) {
-      const code = codeOf(error);
-      setFailure(
-        code === "ai.report.too_old"
-          ? summary
-            ? AI_REPORT_COPY.summary_too_old
-            : AI_REPORT_COPY.too_old
-          : code === "ai.report.receipt_invalid"
-            ? summary
-              ? AI_REPORT_COPY.summary_receipt_invalid
-              : AI_REPORT_COPY.receipt_invalid
-            : code === "ai.report.not_found"
-              ? AI_REPORT_COPY.gone
-              : AI_REPORT_COPY.failed,
-      );
+      setFailure(aiReportFailureLine(codeOf(error), target.subject));
     }
   }
 

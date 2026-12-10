@@ -1,0 +1,165 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { AskMarker } from "@repo/chat-core/ask-markdown";
+import type { AskSource, AskWorkStep } from "@repo/validation";
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+
+import { Text } from "react-native";
+import { screenText } from "@/test/screen-text";
+import { FrappUi } from "../ui/provider";
+import { CALENDAR_TASKS_PATH, PLACE_PATHS, channelPath } from "../shell/places";
+import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
+import { AskSteps } from "./ask-steps";
+import { askSourcePath } from "./source-path";
+
+let tree: ReactTestRenderer | undefined;
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+function draw(node: React.ReactNode) {
+  act(() => {
+    tree = create(<FrappUi>{node}</FrappUi>);
+  });
+  return tree!;
+}
+
+const labelled = (label: string | RegExp) =>
+  tree!.root.findAll(
+    (node) =>
+      typeof node.type === "string" &&
+      typeof node.props.accessibilityLabel === "string" &&
+      (typeof label === "string"
+        ? node.props.accessibilityLabel === label
+        : label.test(node.props.accessibilityLabel)),
+  );
+
+const marker = (placed: AskMarker) => (
+  <Text testID="marker">{placed.source + 1}</Text>
+);
+
+/** An answer's words on the phone, with its markers and names (3E5). */
+describe("AskMarkdown on the phone", () => {
+  it("draws bold and a marker where the server placed it, as one line of words", () => {
+    draw(
+      <AskMarkdown
+        text="Formal is **April 11**."
+        citations={[{ source: 0, at: 23, quote: "" }]}
+        entities={[]}
+        marker={marker}
+      />,
+    );
+    expect(screenText(tree!)).toContain("April 11");
+    expect(tree!.root.findAllByProps({ testID: "marker" })).toHaveLength(1);
+  });
+
+  it("links a channel it names only when the reader can open it", () => {
+    const open = vi.fn();
+    draw(
+      <AskMarkdown
+        text="Ask in #cabinet or #exec."
+        citations={[]}
+        entities={[
+          { type: "channel", id: "c1", name: "cabinet" },
+          { type: "channel", id: "c2", name: "exec" },
+        ]}
+        marker={marker}
+        canOpenChannel={(id) => id === "c1"}
+        onOpenChannel={open}
+      />,
+    );
+    const links = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityRole === "link",
+    );
+    expect(links).toHaveLength(1);
+    act(() => links[0]!.props.onPress());
+    expect(open).toHaveBeenCalledWith("c1");
+  });
+
+  it("holds an unclosed bold back while it streams", () => {
+    draw(<AskPreviewMarkdown text="Formal **moved" />);
+    expect(screenText(tree!)).not.toContain("**");
+  });
+});
+
+const read = (fields: Partial<AskWorkStep>): AskWorkStep => ({
+  key: "call:1",
+  kind: "minutes",
+  label: "Reading minutes",
+  state: "done",
+  found: 2,
+  names: ["Chapter", "Cabinet"],
+  ...fields,
+});
+
+/** The line above an answer (R6AskSteps3), as web's. */
+describe("AskSteps on the phone", () => {
+  it("says Thinking while Frapp works, and nothing for a turn not sent yet", () => {
+    draw(<AskSteps turn={{ phase: "working", step: "search", answer: null }} />);
+    expect(screenText(tree!)).toContain("Thinking");
+    act(() =>
+      tree!.update(
+        <FrappUi>
+          <AskSteps turn={{ phase: "working", step: null, answer: null }} />
+        </FrappUi>,
+      ),
+    );
+    expect(screenText(tree!)).toBe("");
+  });
+
+  it("says how long it thought, and its caret opens and closes what it read", () => {
+    draw(
+      <AskSteps
+        turn={{
+          phase: "done",
+          thoughtMs: 12_000,
+          answer: { status: "answered" },
+          steps: [read({})],
+        }}
+      />,
+    );
+    const caret = labelled("Thought for 12 seconds. Show what it read")[0]!;
+    expect(labelled(/^Minutes/)).toHaveLength(0);
+    act(() => caret.props.onPress());
+    expect(labelled(/^Minutes/)).toHaveLength(1);
+  });
+});
+
+const source = (target: AskSource["target"]): AskSource =>
+  ({
+    id: "s1",
+    kind: "x",
+    title: "t",
+    detail: null,
+    date: null,
+    target,
+  }) as AskSource;
+
+/** Where a source opens in the new tree, else today's screen (null). */
+describe("askSourcePath", () => {
+  it("opens a message in its conversation, at the message", () => {
+    expect(
+      askSourcePath(
+        source({ type: "message", channel_id: "c1", message_id: "m1" }),
+      ),
+    ).toBe(channelPath("c1", "m1"));
+  });
+
+  it("opens the new tree's places for members and tasks, and leaves the rest to today's screens", () => {
+    expect(askSourcePath(source({ type: "page", page: "members" }))).toBe(
+      PLACE_PATHS.directory,
+    );
+    expect(askSourcePath(source({ type: "page", page: "tasks" }))).toBe(
+      CALENDAR_TASKS_PATH,
+    );
+    expect(askSourcePath(source({ type: "page", page: "points" }))).toBeNull();
+    expect(
+      askSourcePath(source({ type: "meeting", meeting_id: "m1" })),
+    ).toBeNull();
+  });
+});

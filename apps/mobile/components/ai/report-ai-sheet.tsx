@@ -16,6 +16,8 @@ import {
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
+  aiReportFailureLine,
+  aiReportKeepsText,
   can,
   type AiReportReason,
   type AiReportSubject,
@@ -76,26 +78,6 @@ const RADIO_SIZE = 20;
 const keyOf = (target: AiReportTarget) =>
   `${target.subject}:${target.subjectId}:${target.version ?? ""}`;
 
-/** The subjects whose text exists only in the receipt the response carried. */
-function isSealed(subject: AiReportSubject): boolean {
-  return subject === "ask_answer" || subject === "chat_summary";
-}
-
-function failureLine(error: unknown, subject: AiReportSubject): string {
-  const code = codeOf(error);
-  const summary = subject === "chat_summary";
-  if (code === "ai.report.too_old") {
-    return summary ? AI_REPORT_COPY.summary_too_old : AI_REPORT_COPY.too_old;
-  }
-  if (code === "ai.report.receipt_invalid") {
-    return summary
-      ? AI_REPORT_COPY.summary_receipt_invalid
-      : AI_REPORT_COPY.receipt_invalid;
-  }
-  if (code === "ai.report.not_found") return AI_REPORT_COPY.gone;
-  return AI_REPORT_COPY.failed;
-}
-
 interface ReportAiSheetProps {
   /** What the sheet reports; null before anything has been picked. */
   target: AiReportTarget | null;
@@ -139,15 +121,9 @@ const ReportAiSheet = forwardRef<BottomSheetModal, ReportAiSheetProps>(
     // keeps its place and Send waits, so a member never confirms unseen. If
     // the server's answer can't be read, the sheet says the most a report
     // could keep, so a member never sends more than they were told.
-    const serverKeeps = policy.data
-      ? policy.data.keeps_text
-      : policy.isError || policy.data === null
-        ? true
-        : null;
-    const keepsText =
-      !target || serverKeeps === null
-        ? null
-        : serverKeeps && (!isSealed(target.subject) || !!target.receipt);
+    const keepsText = target
+      ? aiReportKeepsText(policy, target.subject, target.receipt)
+      : null;
 
     const submit = useCallback(async () => {
       if (!target || !reason || report.isPending || keepsText === null) return;
@@ -168,7 +144,7 @@ const ReportAiSheet = forwardRef<BottomSheetModal, ReportAiSheetProps>(
         }
       } catch (error) {
         if (isSameVisit(sentFrom)) {
-          setFailure(failureLine(error, target.subject));
+          setFailure(aiReportFailureLine(codeOf(error), target.subject));
         }
       }
     }, [

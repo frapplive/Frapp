@@ -8,6 +8,8 @@ import {
   AI_REPORT_NOTE_MAX_LENGTH,
   AI_REPORT_REASONS,
   aiReportAttachedLine,
+  aiReportFailureLine,
+  aiReportKeepsText,
   type AiReportReason,
   type AiReportSubject,
 } from "@repo/validation";
@@ -22,20 +24,6 @@ const REASONS = AI_REPORT_REASONS.map((reason) => ({
   value: reason,
   label: AI_REPORT_COPY.reasons[reason],
 }));
-
-/** What a failed report says, by the server's code. */
-function failureLine(error: unknown): string {
-  switch (codeOf(error)) {
-    case "ai.report.too_old":
-      return AI_REPORT_COPY.too_old;
-    case "ai.report.receipt_invalid":
-      return AI_REPORT_COPY.receipt_invalid;
-    case "ai.report.not_found":
-      return AI_REPORT_COPY.gone;
-    default:
-      return AI_REPORT_COPY.failed;
-  }
-}
 
 /**
  * Report this, for an Ask answer (#4315; `spec/behavior/ai.md` § Stored AI
@@ -80,17 +68,7 @@ export function ReportAnswerDialog({
   // Until the server has said whether it keeps text, Send waits, so nobody
   // confirms unseen; if that read fails, the line says the most a report
   // could keep. An answer with no receipt keeps none of its text.
-  const serverKeeps = policy.data
-    ? policy.data.keeps_text
-    : policy.isError || policy.data === null
-      ? true
-      : null;
-  // An answer's text exists only in its receipt; a suggestion's is the
-  // server's own.
-  const keepsText =
-    serverKeeps === null
-      ? null
-      : serverKeeps && (subject !== "ask_answer" || !!receipt);
+  const keepsText = aiReportKeepsText(policy, subject, receipt);
 
   const close = () => {
     if (!report.isPending) onClose();
@@ -115,7 +93,7 @@ export function ReportAnswerDialog({
       onReported();
       onClose();
     } catch (error) {
-      setFailure(failureLine(error));
+      setFailure(aiReportFailureLine(codeOf(error), "ask_answer"));
     }
   }
 

@@ -1,5 +1,4 @@
 import { useRef, useState, type ReactNode } from "react";
-import * as Clipboard from "expo-clipboard";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
@@ -36,6 +35,7 @@ import {
   uploadDocumentVersion,
 } from "@/lib/more/document-upload";
 import { asRoute } from "@/lib/href";
+import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
@@ -103,9 +103,10 @@ function openMinutes(meetingId: string) {
 }
 
 function copyLink(path: string) {
-  void Clipboard.setStringAsync(`${webAppOrigin()}${path}`).then(
-    () => toast({ line: RESOURCES_WORDS.linkCopied }),
-    () => toast({ line: RESOURCES_WORDS.copyFailed }),
+  copyText(
+    `${webAppOrigin()}${path}`,
+    RESOURCES_WORDS.linkCopied,
+    RESOURCES_WORDS.copyFailed,
   );
 }
 

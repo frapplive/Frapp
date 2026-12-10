@@ -1,5 +1,4 @@
 import { type ReactNode, useCallback, useMemo, useState } from "react";
-import * as Clipboard from "expo-clipboard";
 import { withForwardedMasked, type BlockState } from "@repo/chat-core/blocks";
 import { forwardTargetOf, type ForwardTarget } from "@repo/chat-core/forward";
 import {
@@ -34,6 +33,7 @@ import {
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { Button } from "../ui/button";
+import { copyText as copyToClipboard } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
 import { toast, toastLine } from "../ui/toast";
 import { ForwardPicker } from "./forward-picker";
@@ -218,10 +218,7 @@ export function useMessageActions(input: MessageActionsInput): {
     const failed = (title: string) => (error: unknown) =>
       toast({ line: toastLine(title, errorCopy(error)) });
     const copy = (text: string, done: string) =>
-      void Clipboard.setStringAsync(text).then(
-        () => toast({ line: done }),
-        () => toast({ line: MESSAGE_MENU_WORDS.copyFailed }),
-      );
+      copyToClipboard(text, done);
     const on: MessageSheetHandlers = {
       reply: startReply ? () => startReply(acting) : undefined,
       edit: startEdit ? () => startEdit(acting) : undefined,
