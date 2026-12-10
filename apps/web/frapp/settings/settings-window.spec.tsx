@@ -41,6 +41,11 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
+vi.mock("./chapter-chat-page", () => ({
+  ChapterChatPage: ({ view }: { view?: string }) => (
+    <p>{view ? `chapter chat page: ${view}` : "chapter chat page"}</p>
+  ),
+}));
 vi.mock("./chat-page", () => ({
   ChatPage: ({ view }: { view?: string }) => (
     <p>{view ? `chat page: ${view}` : "chat page"}</p>
@@ -162,8 +167,8 @@ describe("the Settings window", () => {
       screen.getByRole("heading", { level: 1, name: "Chat" }),
     ).toBeInTheDocument();
     expect(list().getByText("Northfield")).toBeInTheDocument();
-    // Chat's page holds the chair's channel tools under its Chat tab.
-    expect(screen.getByRole("link", { name: "Channels" })).toBeInTheDocument();
+    // Chat is built in the new look (3F7, #7449): its own spec draws it.
+    expect(screen.getByText("chapter chat page")).toBeInTheDocument();
   });
 
   it("gives an exec all nineteen, with breaks between the Chapter clusters (R12You)", () => {

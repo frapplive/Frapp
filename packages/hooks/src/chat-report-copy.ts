@@ -1,5 +1,12 @@
-import type { ChatReportReason, ChatReportStatus } from "@repo/hooks";
+import { serverMessageOf, statusOf } from "@repo/api-sdk";
 import { formatDay, formatTimestampFull, parseInstant } from "@repo/formatting";
+import { auditLogAllowsChange } from "@repo/validation";
+import {
+  removalOutcomeUnknown,
+  type ChatReportResolution,
+  type ChatReportStatus,
+} from "./use-chat-reports";
+import type { ChatReport, ChatReportReason } from "./use-chat-safety";
 
 /**
  * Words for the officer report queue (`chat-reports-card.tsx`), in one module
@@ -334,4 +341,75 @@ export function reportAge(value: string, now: number): string {
     return format.format(-Math.floor(elapsed / MINUTE), "minute");
   if (elapsed < DAY) return format.format(-Math.floor(elapsed / HOUR), "hour");
   return format.format(-Math.floor(elapsed / DAY), "day");
+}
+
+const FAILED_LINE: Record<ChatReportResolution, string> = {
+  reviewed: chatReportCopy.toast.reviewedFailed,
+  dismissed: chatReportCopy.toast.dismissedFailed,
+  actioned: chatReportCopy.toast.actionedFailed,
+};
+
+const UNCONFIRMED_LINE: Record<ChatReportResolution, string> = {
+  reviewed: chatReportCopy.toast.reviewedUnconfirmed,
+  dismissed: chatReportCopy.toast.dismissedUnconfirmed,
+  actioned: chatReportCopy.toast.actionedUnconfirmed,
+};
+
+/**
+ * The server's own message, but only for the refusals the report routes
+ * author: 404 (the report is not one this officer can see) and 409 (it is no
+ * longer open, or its message no longer exists). Anything else (a 5xx body, a
+ * guard's 403, a transport `TypeError`) is not copy, and the caller's own
+ * words stand in for it.
+ */
+function refusalMessage(error: unknown): string | null {
+  const status = statusOf(error);
+  if (status !== 404 && status !== 409) return null;
+  return serverMessageOf(error);
+}
+
+/**
+ * What a failed removal tells the officer: a refusal in the server's words;
+ * an unknown outcome (5xx, or no response at all) as exactly that, since the
+ * removal may have landed; anything else as a plain failure. Shared by
+ * today's queue and the new Settings' (3F7, #7449) on both apps.
+ */
+export function removalFailureMessage(error: unknown): string {
+  const refusal = refusalMessage(error);
+  if (refusal) return refusal;
+  return removalOutcomeUnknown(error)
+    ? chatReportCopy.toast.removeUnconfirmed
+    : chatReportCopy.toast.removeFailed;
+}
+
+/**
+ * The same three outcomes for Mark reviewed, Dismiss and Mark actioned. The
+ * PATCH is a conditional update, so a 5xx or a lost response may follow a
+ * commit exactly as a removal's may.
+ */
+export function resolutionFailureMessage(
+  error: unknown,
+  next: ChatReportResolution,
+): string {
+  const refusal = refusalMessage(error);
+  if (refusal) return refusal;
+  return removalOutcomeUnknown(error)
+    ? UNCONFIRMED_LINE[next]
+    : FAILED_LINE[next];
+}
+
+/**
+ * Whether the report names one of Frapp's entries in the audit log, which no
+ * removal can take out (`auditLogAllowsChange`, which the API enforces). The
+ * report keeps who sent the line, not its kind.
+ */
+export function namesAuditLogEntry(
+  report: Pick<ChatReport, "channel_id" | "reported_sender_id">,
+  auditLogChannelId: string | null,
+): boolean {
+  return (
+    auditLogChannelId !== null &&
+    report.channel_id === auditLogChannelId &&
+    !auditLogAllowsChange("delete", { sender_id: report.reported_sender_id })
+  );
 }

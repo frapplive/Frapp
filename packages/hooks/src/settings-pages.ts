@@ -226,7 +226,9 @@ export function settingsPageBySlug(
 export function settingsPageView(
   value: string | string[] | null | undefined,
 ): SettingsPageView | undefined {
-  return value === "conversations" || value === "blocked" ? value : undefined;
+  return value === "conversations" || value === "blocked" || value === "reports"
+    ? value
+    : undefined;
 }
 
 /** The web address of a page, under the `/settings` the shell serves. */
@@ -265,6 +267,8 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
   "notifications",
   "chat",
+  // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
+  "chapter-chat",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {

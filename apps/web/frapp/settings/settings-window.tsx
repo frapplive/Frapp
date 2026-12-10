@@ -35,6 +35,7 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { ChapterChatPage } from "./chapter-chat-page";
 import { ChatPage } from "./chat-page";
 import { NotificationsPage } from "./notifications-page";
 
@@ -69,6 +70,8 @@ export const BUILT_PAGE_VIEWS: Partial<
   // 3F2 (#7444).
   notifications: NotificationsPage,
   chat: ChatPage,
+  // 3F7 (#7449).
+  "chapter-chat": ChapterChatPage,
 };
 
 /**

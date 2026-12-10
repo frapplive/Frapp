@@ -127,3 +127,33 @@ export function featureSwitchLine(
 export function featureTabOpen(tab: FeatureTab, on: boolean): boolean {
   return !tab.module || tab.module.alwaysOn || on;
 }
+
+/**
+ * Settings › Chapter › Chat's own words (3F7, #7449), on web and the phone:
+ * chat admin moved here (channels, the report queue), with Birthday posts and
+ * Discord import beside them.
+ */
+export const CHAPTER_CHAT_WORDS = {
+  channels: "Channels",
+  channelCount: (count: number) =>
+    count === 1 ? "1 channel" : `${count.toLocaleString("en-US")} channels`,
+  /** Over the list: a channel's own settings stay on the channel (R12 rule 3). */
+  channelsLine:
+    "A channel's own settings open where they are today, until they're rebuilt.",
+  channelsFailed: "Couldn't load the channels.",
+  noChannels: "No channels yet.",
+  newChannel: "New channel",
+  reports: "Reports",
+  openReports: (count: number) =>
+    count === 0 ? "None open" : `${count.toLocaleString("en-US")} open`,
+  reportStatus: "Report status",
+  reported: (age: string) => `Reported ${age}`,
+  markReviewed: "Mark reviewed",
+  dismiss: "Dismiss",
+  markActioned: "Mark actioned",
+  remove: "Remove",
+  discordImport: "Discord import",
+  /** The phone's Discord import row: the import runs on the web. */
+  onWeb: "On the web",
+  birthdayFailed: "Couldn't load the channels.",
+} as const;
