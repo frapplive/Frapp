@@ -41,7 +41,11 @@ describe("Chapter › Logs' filters (3F10, #7452)", () => {
   it("counts the filters that are on", () => {
     expect(chapterLogsFiltersOn(CHAPTER_LOG_NO_FILTERS)).toBe(0);
     expect(
-      chapterLogsFiltersOn({ kind: "roles", person: "u1", when: CHAPTER_LOG_ANY }),
+      chapterLogsFiltersOn({
+        kind: "roles",
+        person: "u1",
+        when: CHAPTER_LOG_ANY,
+      }),
     ).toBe(2);
   });
 

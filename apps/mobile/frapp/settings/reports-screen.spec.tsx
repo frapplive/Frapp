@@ -28,7 +28,9 @@ vi.mock("@/frapp/ui/toast", () => ({ toast }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
-vi.mock("@/frapp/shell/use-shell-nav", () => ({ useShellNav: () => state.open }));
+vi.mock("@/frapp/shell/use-shell-nav", () => ({
+  useShellNav: () => state.open,
+}));
 vi.mock("@/frapp/chat/chapter-modules", () => ({
   useChapterModules: () => ({
     status: "ready",
@@ -71,15 +73,31 @@ vi.mock("@repo/hooks/use-reports", async (importOriginal) => ({
 }));
 vi.mock("@repo/hooks/use-events", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useEvents: () => ({ data: [], isPending: false, isError: false, fetchStatus: "idle", refetch: vi.fn() }),
+  useEvents: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useMembers: () => ({ data: [], isPending: false, isError: false, fetchStatus: "idle", refetch: vi.fn() }),
+  useMembers: () => ({
+    data: [],
+    isPending: false,
+    isError: false,
+    fetchStatus: "idle",
+    refetch: vi.fn(),
+  }),
 }));
 vi.mock("@repo/hooks/standings", async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  useServiceSemesterStart: () => ({ start: null, isError: false, refetch: vi.fn() }),
+  useServiceSemesterStart: () => ({
+    start: null,
+    isError: false,
+    refetch: vi.fn(),
+  }),
 }));
 
 import { ReportsScreen } from "@/frapp/settings/reports-screen";
@@ -93,7 +111,11 @@ describe("the phone's Chapter › Reports and data", () => {
   let tree: ReactTestRenderer | undefined;
   beforeEach(() => {
     vi.clearAllMocks();
-    state.permissions = ["reports:export", "chapter-config:view", "chapter-config:manage"];
+    state.permissions = [
+      "reports:export",
+      "chapter-config:view",
+      "chapter-config:manage",
+    ];
     state.reportsOn = true;
     state.config = { analytics_opt_out: false };
     state.configFailed = false;
@@ -131,7 +153,13 @@ describe("the phone's Chapter › Reports and data", () => {
   it("lists the four reports and Chapter analytics, as web", async () => {
     await draw();
     const said = screenText(tree!);
-    for (const name of ["Attendance", "Points", "Member roster", "Service hours", "Chapter analytics"]) {
+    for (const name of [
+      "Attendance",
+      "Points",
+      "Member roster",
+      "Service hours",
+      "Chapter analytics",
+    ]) {
       expect(said).toContain(name);
     }
   });
@@ -172,7 +200,9 @@ describe("the phone's Chapter › Reports and data", () => {
       truncation,
     });
     await draw("roster");
-    expect(screenText(tree!)).toContain("Generate a report to preview it here.");
+    expect(screenText(tree!)).toContain(
+      "Generate a report to preview it here.",
+    );
     await act(async () => pressable("Generate report")!.props.onPress());
     expect(state.roster).toHaveBeenCalledWith({ format: "json" });
     expect(screenText(tree!)).toContain("Alex Kim");
@@ -189,7 +219,9 @@ describe("the phone's Chapter › Reports and data", () => {
     state.roster.mockRejectedValue(new TypeError("Failed to fetch"));
     await draw("roster");
     await act(async () => pressable("Generate report")!.props.onPress());
-    expect(screenText(tree!)).toContain("Couldn't generate member roster report");
+    expect(screenText(tree!)).toContain(
+      "Couldn't generate member roster report",
+    );
     expect(toast).toHaveBeenCalled();
   });
 

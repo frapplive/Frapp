@@ -17,6 +17,15 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// The tools' rows and views have their own spec (`points-tools.spec.tsx`).
+vi.mock("./points-tools", () => ({
+  PointsLedgerRow: () => <p>ledger row</p>,
+  PointsLedgerView: () => <p>ledger view</p>,
+  ServiceHistoryRow: () => <p>service history row</p>,
+  ServiceHistoryView: () => <p>service history view</p>,
+  StudyZonesRow: () => <p>study zones row</p>,
+  StudyZonesView: () => <p>study zones view</p>,
+}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),

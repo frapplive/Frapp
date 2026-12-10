@@ -1,7 +1,11 @@
 "use client";
 
 import { ChevronRight } from "lucide-react";
-import type { FeatureTab, SettingsPageView } from "@repo/hooks";
+import {
+  FEATURE_PAGE_WORDS,
+  type FeatureTab,
+  type SettingsPageView,
+} from "@repo/hooks";
 import {
   POINTS_HOURS_WORDS as WORDS,
   RULE_BOUNDS,
@@ -15,18 +19,36 @@ import {
   usePointsHoursRules,
   usePointsTerm,
 } from "@repo/hooks/points-hours-settings";
+import {
+  SERVICE_HISTORY_WORDS,
+  STUDY_ZONES_WORDS,
+  ledgerTitle,
+  usePointWords,
+  usePointsToolShown,
+  type PointsToolView,
+} from "@repo/hooks/points-tools";
 import type { GoalMetric } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { toast } from "../ui/toast";
 import {
   FeaturePage,
   type FeatureTabParts,
+  type FeatureView,
   type OpenFeatureView,
 } from "./feature-page";
 import { GoalView, Line } from "./goal-view";
+import {
+  PointsLedgerRow,
+  PointsLedgerView,
+  ServiceHistoryRow,
+  ServiceHistoryView,
+  StudyZonesRow,
+  StudyZonesView,
+} from "./points-tools";
 import { RowValue } from "./notifications-page";
 import { SavedField } from "./saved-field";
 
@@ -46,13 +68,15 @@ import { SavedField } from "./saved-field";
 export function PointsPage({ view }: { view?: SettingsPageView }) {
   const term = usePointsTerm();
   const metric = goalOfView(view);
+  const words = usePointWords();
+  const tool = view ? pointsTool(view, words) : undefined;
   const opened = metric
     ? {
         key: goalView(metric),
         title: WORDS.goalLabel(metric, term),
         body: <GoalView metric={metric} />,
       }
-    : undefined;
+    : tool;
   return (
     <FeaturePage id="points-and-hours" parts={pointsParts} opened={opened} />
   );
@@ -61,11 +85,80 @@ export function PointsPage({ view }: { view?: SettingsPageView }) {
 function pointsParts(tab: FeatureTab, open: OpenFeatureView): FeatureTabParts {
   const metric = tab.id ? TAB_GOAL[tab.id] : undefined;
   const goal = metric ? <GoalRow metric={metric} open={open} /> : undefined;
-  // Tools (the points ledger, service history, study zones) join each tab
-  // here as `tools`.
-  if (tab.id === "points") return { rules: <PointsRulesGroup />, goal };
-  if (tab.id === "service") return { rules: <ServiceRulesGroup />, goal };
-  return { goal };
+  if (tab.id === "points") {
+    return {
+      rules: <PointsRulesGroup />,
+      goal,
+      more: <ToolsSection view="ledger" open={open} />,
+    };
+  }
+  if (tab.id === "service") {
+    return {
+      rules: <ServiceRulesGroup />,
+      goal,
+      more: <ToolsSection view="service-history" open={open} />,
+    };
+  }
+  return { goal, more: <ToolsSection view="study-zones" open={open} /> };
+}
+
+/** A tool's view inside the window: the ledger, service history or zones. */
+function pointsTool(
+  view: SettingsPageView,
+  words: ReturnType<typeof usePointWords>,
+): FeatureView | undefined {
+  if (view === "ledger") {
+    return { key: view, title: ledgerTitle(words), body: <PointsLedgerView /> };
+  }
+  if (view === "service-history") {
+    return {
+      key: view,
+      title: SERVICE_HISTORY_WORDS.title,
+      body: <ServiceHistoryView />,
+    };
+  }
+  if (view === "study-zones") {
+    return {
+      key: view,
+      title: STUDY_ZONES_WORDS.title,
+      body: <StudyZonesView />,
+    };
+  }
+  return undefined;
+}
+
+/**
+ * A tab's Tools: the tool's row, under its heading, drawn only for a viewer
+ * who has the tool (the page's other sections are drawn only when given).
+ */
+function ToolsSection({
+  view,
+  open,
+}: {
+  view: PointsToolView;
+  open: OpenFeatureView;
+}) {
+  const words = usePointWords();
+  const shown = usePointsToolShown(view);
+  if (!shown) return null;
+  const onOpen = () => {
+    const tool = pointsTool(view, words);
+    if (tool) open(tool);
+  };
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
+      <Group>
+        {view === "ledger" ? (
+          <PointsLedgerRow onOpen={onOpen} />
+        ) : view === "service-history" ? (
+          <ServiceHistoryRow onOpen={onOpen} />
+        ) : (
+          <StudyZonesRow onOpen={onOpen} />
+        )}
+      </Group>
+    </section>
+  );
 }
 
 /** The rules' states: nothing without the read, a skeleton, a retry. */

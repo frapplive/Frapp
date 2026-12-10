@@ -14,7 +14,11 @@ describe("Chapter › Frapp Intelligence's switches (3F9, #7451)", () => {
       "Nudges on Activity",
     ]);
     expect(rows.map((row) => row.nested)).toEqual([false, false, true, false]);
-    expect(rows[2]).toMatchObject({ checked: true, muted: false, waits: false });
+    expect(rows[2]).toMatchObject({
+      checked: true,
+      muted: false,
+      waits: false,
+    });
   });
 
   it("holds channel messages off while Questions and requests is, and says why", () => {

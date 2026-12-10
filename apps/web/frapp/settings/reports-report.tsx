@@ -1,6 +1,12 @@
 "use client";
 
-import { ChevronLeft, ClipboardCopy, FileSpreadsheet, FileText, FileDown } from "lucide-react";
+import {
+  ChevronLeft,
+  ClipboardCopy,
+  FileSpreadsheet,
+  FileText,
+  FileDown,
+} from "lucide-react";
 import {
   REPORT_PREVIEW_ROWS,
   REPORTS_PAGE_WORDS as WORDS,
@@ -301,7 +307,9 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
   let body;
   if (report.generating || report.pdfPending) {
     body = (
-      <Skeleton label={report.pdfPending ? WORDS.preparingPdf : WORDS.generating}>
+      <Skeleton
+        label={report.pdfPending ? WORDS.preparingPdf : WORDS.generating}
+      >
         <Group>
           <SkeletonRow lead="none" size="compact" />
           <SkeletonRow lead="none" size="compact" />
@@ -332,7 +340,9 @@ function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
     >
       <SectionHeader
         title={reportPreviewHeading(report.total)}
-        count={truncation?.truncated ? <Chip>{WORDS.incomplete}</Chip> : undefined}
+        count={
+          truncation?.truncated ? <Chip>{WORDS.incomplete}</Chip> : undefined
+        }
         action={
           <Menu
             label={WORDS.export}
@@ -380,7 +390,10 @@ function PreviewTable({
             return (
               <tr key={index} className="fr:border-t fr:border-line">
                 {columns.map((key) => (
-                  <td key={key} className="fr:px-3 fr:py-2 fr:whitespace-nowrap">
+                  <td
+                    key={key}
+                    className="fr:px-3 fr:py-2 fr:whitespace-nowrap"
+                  >
                     {flat[key] ?? ""}
                   </td>
                 ))}

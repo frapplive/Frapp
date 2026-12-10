@@ -104,7 +104,9 @@ describe("Chapter › Logs", () => {
   it("says when nothing is logged", () => {
     state.pages = [[]];
     render(<LogsPage />);
-    expect(screen.getByText("Nothing has been logged yet.")).toBeInTheDocument();
+    expect(
+      screen.getByText("Nothing has been logged yet."),
+    ).toBeInTheDocument();
   });
 
   it("draws its shape while it loads, and a retry when it fails", async () => {

@@ -84,7 +84,9 @@ function ReportRows() {
             key={kind}
             title={WORDS.kinds[kind]}
             meta={WORDS.holds[kind]}
-            trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+            trailing={
+              <Symbol name="open" size="small" tint={color.textFaint} />
+            }
             onOpen={() =>
               open(settingsPageRoute({ id: "reports" }, { item: kind }))
             }

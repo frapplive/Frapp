@@ -111,7 +111,8 @@ describe("the phone's Chapter › Logs", () => {
     await act(async () => pressable("Filter")!.props.onPress());
     const pickers = tree!.root.findAll(
       (node) =>
-        node.props.label === "Person" && typeof node.props.onChange === "function",
+        node.props.label === "Person" &&
+        typeof node.props.onChange === "function",
     );
     await act(async () => pickers[0]!.props.onChange("u2"));
     expect(state.filters.at(-1)).toMatchObject({ person: "u2" });

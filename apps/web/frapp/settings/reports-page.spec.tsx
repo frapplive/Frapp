@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-  permissions: ["reports:export", "chapter-config:view", "chapter-config:manage"] as string[],
+  permissions: [
+    "reports:export",
+    "chapter-config:view",
+    "chapter-config:manage",
+  ] as string[],
   config: { analytics_opt_out: false } as Record<string, unknown> | undefined,
   configFailed: false,
   patch: vi.fn(),
@@ -123,19 +127,27 @@ describe("Chapter › Reports and data", () => {
 
   it("lists the four reports and Chapter analytics", () => {
     draw();
-    for (const name of ["Attendance", "Points", "Member roster", "Service hours"]) {
-      expect(screen.getByRole("button", { name: new RegExp(`^${name}`) })).toBeInTheDocument();
+    for (const name of [
+      "Attendance",
+      "Points",
+      "Member roster",
+      "Service hours",
+    ]) {
+      expect(
+        screen.getByRole("button", { name: new RegExp(`^${name}`) }),
+      ).toBeInTheDocument();
     }
-    expect(screen.getByRole("switch", { name: "Chapter analytics" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("switch", { name: "Chapter analytics" }),
+    ).toHaveAttribute("aria-checked", "true");
   });
 
   it("saves analytics as it flips, and says a failure", async () => {
     state.patch.mockRejectedValue(new TypeError("Failed to fetch"));
     draw();
-    await userEvent.click(screen.getByRole("switch", { name: "Chapter analytics" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Chapter analytics" }),
+    );
     expect(state.patch).toHaveBeenCalledWith({ analytics_opt_out: true });
     expect(toast).toHaveBeenCalledWith({
       line: expect.stringMatching(/^Couldn't change analytics\. /),
@@ -145,20 +157,29 @@ describe("Chapter › Reports and data", () => {
   it("locks analytics for a role that can only read it, and offline", () => {
     state.permissions = ["chapter-config:view"];
     const { unmount } = draw();
-    expect(screen.getByRole("switch", { name: "Chapter analytics" })).toBeDisabled();
-    expect(screen.getByText(/Your role can't change this\./)).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Chapter analytics" }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Your role can't change this\./),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Attendance/ })).toBeNull();
     unmount();
     state.permissions = ["chapter-config:manage", "chapter-config:view"];
     state.offline = true;
     draw();
-    expect(screen.getByRole("switch", { name: "Chapter analytics" })).toBeDisabled();
+    expect(
+      screen.getByRole("switch", { name: "Chapter analytics" }),
+    ).toBeDisabled();
   });
 
   it("hides the reports while the chapter has Reports off", () => {
     render(
       <ReportsPage
-        context={{ permissions: state.permissions, isModuleEnabled: () => false }}
+        context={{
+          permissions: state.permissions,
+          isModuleEnabled: () => false,
+        }}
       />,
     );
     expect(screen.queryByRole("button", { name: /^Attendance/ })).toBeNull();
@@ -175,10 +196,18 @@ describe("Chapter › Reports and data", () => {
 
   it("opens a report inside the window and comes back", async () => {
     draw();
-    await userEvent.click(screen.getByRole("button", { name: /^Member roster/ }));
-    expect(screen.getByText("Generate a report to preview it here.")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: /Reports and data/ }));
-    expect(screen.getByRole("switch", { name: "Chapter analytics" })).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /^Member roster/ }),
+    );
+    expect(
+      screen.getByText("Generate a report to preview it here."),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("button", { name: /Reports and data/ }),
+    );
+    expect(
+      screen.getByRole("switch", { name: "Chapter analytics" }),
+    ).toBeInTheDocument();
   });
 
   it("generates a preview and exports it as a CSV", async () => {
@@ -187,7 +216,9 @@ describe("Chapter › Reports and data", () => {
       truncation,
     });
     draw("roster");
-    await userEvent.click(screen.getByRole("button", { name: "Generate report" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate report" }),
+    );
     expect(state.roster).toHaveBeenCalledWith({ format: "json" });
     expect(screen.getByRole("cell", { name: "Alex Kim" })).toBeInTheDocument();
     expect(screen.getByText("Preview · 1 row")).toBeInTheDocument();
@@ -203,7 +234,9 @@ describe("Chapter › Reports and data", () => {
   it("sends this semester's start with an attendance report", async () => {
     state.attendance.mockResolvedValue({ payload: [], truncation });
     draw("attendance");
-    await userEvent.click(screen.getByRole("button", { name: "Generate report" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate report" }),
+    );
     expect(state.attendance).toHaveBeenCalledWith({
       format: "json",
       body: { event_id: undefined, start_date: "2026-01-12" },
@@ -216,8 +249,12 @@ describe("Chapter › Reports and data", () => {
   it("says a failed run in the preview and a toast", async () => {
     state.roster.mockRejectedValue(new TypeError("Failed to fetch"));
     draw("roster");
-    await userEvent.click(screen.getByRole("button", { name: "Generate report" }));
-    expect(screen.getAllByText("Couldn't generate member roster report").length).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate report" }),
+    );
+    expect(
+      screen.getAllByText("Couldn't generate member roster report").length,
+    ).toBeGreaterThan(0);
     expect(toast).toHaveBeenCalled();
   });
 
@@ -227,21 +264,29 @@ describe("Chapter › Reports and data", () => {
       truncation: { truncated: true, rowLimit: 5000, note: null },
     });
     draw("roster");
-    await userEvent.click(screen.getByRole("button", { name: "Generate report" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate report" }),
+    );
     expect(screen.getByText("Incomplete report")).toBeInTheDocument();
-    expect(screen.getByText(/Capped at 5,000 rows\. This preview/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Capped at 5,000 rows\. This preview/),
+    ).toBeInTheDocument();
   });
 
   it("holds Generate while the subscription doesn't allow it", async () => {
     state.hold = "Your chapter's plan has lapsed.";
     draw("roster");
-    await userEvent.click(screen.getByRole("button", { name: "Generate report" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Generate report" }),
+    );
     expect(state.roster).not.toHaveBeenCalled();
   });
 
   it("is closed to a role with neither reports nor the config", () => {
     state.permissions = ["members:view"];
     draw();
-    expect(screen.getByText(/Your role can't export chapter data/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Your role can't export chapter data/),
+    ).toBeInTheDocument();
   });
 });

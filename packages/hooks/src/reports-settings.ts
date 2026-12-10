@@ -236,7 +236,9 @@ export function reportEventOptions(data: unknown): ReportPickerOption[] {
     const id = typeof event.id === "string" ? event.id : "";
     if (!id) return [];
     const name =
-      typeof event.name === "string" && event.name ? event.name : "Untitled event";
+      typeof event.name === "string" && event.name
+        ? event.name
+        : "Untitled event";
     const when = formatEventWhenOr(
       event,
       (start) => formatDayTime(start),
@@ -254,7 +256,9 @@ export function reportMemberOptions(
     const id = member.user_id;
     if (!id) return [];
     const name = memberLabel(member.display_name, id);
-    return [{ value: id, label: member.email ? `${name} (${member.email})` : name }];
+    return [
+      { value: id, label: member.email ? `${name} (${member.email})` : name },
+    ];
   });
 }
 
@@ -473,7 +477,9 @@ export function useReportRun({
       setResult(null);
     };
 
-  async function invoke(format: ReportFormat): Promise<ReportResponse<unknown>> {
+  async function invoke(
+    format: ReportFormat,
+  ): Promise<ReportResponse<unknown>> {
     if (kind === "attendance") {
       return attendance.mutateAsync({
         format,
@@ -629,8 +635,7 @@ export function useChapterAnalyticsSetting({
   tell: (line: string) => void;
 }) {
   const granted = useMyPermissions().data?.permissions as
-    | readonly string[]
-    | undefined;
+    readonly string[] | undefined;
   const reads = can("chapter-config:view", granted ?? []);
   const manages = can("chapter-config:manage", granted ?? []);
   const config = useOrgConfig({ enabled: enabled && reads });

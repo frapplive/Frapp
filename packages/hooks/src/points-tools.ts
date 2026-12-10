@@ -1007,3 +1007,17 @@ export function ledgerTitle(words: PointWords): string {
     ? POINTS_LEDGER_WORDS.title
     : `${raised(words.points)} ledger`;
 }
+
+/** The three tools of Points and hours, by the view each opens. */
+export type PointsToolView = "ledger" | "service-history" | "study-zones";
+
+/**
+ * Whether the viewer has a tab's tool, so the page draws its Tools section
+ * only when there is a row to put in it.
+ */
+export function usePointsToolShown(view: PointsToolView): boolean {
+  const permissions = useMyPermissions().data?.permissions;
+  if (view === "ledger") return ledgerAccess(permissions).canView;
+  if (view === "service-history") return canViewServiceHistory(permissions);
+  return canManageStudyZones(permissions);
+}

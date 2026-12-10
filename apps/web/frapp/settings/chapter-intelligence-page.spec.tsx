@@ -87,9 +87,9 @@ describe("Chapter › Frapp Intelligence", () => {
 
   it("draws today's four switches, in order, with their values", () => {
     render(<ChapterIntelligencePage />);
-    const names = screen.getAllByRole("switch").map((node) =>
-      node.getAttribute("aria-label"),
-    );
+    const names = screen
+      .getAllByRole("switch")
+      .map((node) => node.getAttribute("aria-label"));
     expect(names).toEqual([
       "Minutes from notes",
       "Questions and requests",
@@ -151,7 +151,9 @@ describe("Chapter › Frapp Intelligence", () => {
     state.settings = undefined;
     const { unmount } = render(<ChapterIntelligencePage />);
     expect(
-      screen.getByLabelText("Loading the chapter's Frapp Intelligence settings"),
+      screen.getByLabelText(
+        "Loading the chapter's Frapp Intelligence settings",
+      ),
     ).toBeInTheDocument();
     unmount();
     state.failed = true;
@@ -163,7 +165,9 @@ describe("Chapter › Frapp Intelligence", () => {
   it("says so where the server has no AI, or the role can't open it", () => {
     state.consent = null;
     const { unmount } = render(<ChapterIntelligencePage />);
-    expect(screen.getByText("AI features aren't available here.")).toBeInTheDocument();
+    expect(
+      screen.getByText("AI features aren't available here."),
+    ).toBeInTheDocument();
     unmount();
     state.permissions = ["members:view"];
     render(<ChapterIntelligencePage />);
@@ -180,9 +184,7 @@ describe("Chapter › Frapp Intelligence", () => {
     render(<ChapterIntelligencePage />);
     expect(screen.getByText("Features")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Start saving" }));
-    expect(
-      screen.getByText("Save questions for 14 days?"),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Save questions for 14 days?")).toBeInTheDocument();
     const confirm = screen.getAllByRole("button", { name: "Start saving" });
     await userEvent.click(confirm[confirm.length - 1]!);
     expect(state.setDiagnostics).toHaveBeenCalledWith(true);

@@ -1,6 +1,6 @@
 "use client";
 
-import { exportFileName, rowsToCsv } from "@repo/formatting";
+import { exportFileName, exportHeaders, rowsToCsv } from "@repo/formatting";
 import {
   reportRowsToTsv,
   reportRowsToXlsx,
@@ -74,12 +74,15 @@ export async function exportReportRows(
         )
       : row,
   );
-  const headers = data[0] ?? [];
-  const columns = headers.map((_, column) => ({
+  // The writer does no auto-fit, and a date wider than its column shows as
+  // ######## in Excel, so each column is sized to its longest value.
+  const headers = exportHeaders(rows);
+  const columns = headers.map((header) => ({
     width: Math.min(
       60,
       Math.max(
-        ...data.map((row) => String(row[column]?.value ?? "").length),
+        header.length,
+        ...rows.map((row) => (row[header] ?? "").length),
       ) + 2,
     ),
   }));

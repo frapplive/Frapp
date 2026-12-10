@@ -67,11 +67,7 @@ export function LogsPage() {
         ))}
         {logs.hasMore ? (
           <div>
-            <Button
-              size="small"
-              pending={logs.loadingMore}
-              onClick={logs.more}
-            >
+            <Button size="small" pending={logs.loadingMore} onClick={logs.more}>
               {WORDS.more}
             </Button>
           </div>

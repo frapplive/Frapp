@@ -99,10 +99,7 @@ export function chapterIntelligenceAccess(
 
 /** Where the page's read stands. */
 export type ChapterIntelligenceStatus =
-  | "loading"
-  | "error"
-  | "unavailable"
-  | "ready";
+  "loading" | "error" | "unavailable" | "ready";
 
 export function useChapterIntelligenceSettings({
   tell,

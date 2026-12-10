@@ -1,11 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import {
-  errorCopy,
-  useAskStatus,
-  useSetAskDiagnostics,
-} from "@repo/hooks";
+import { errorCopy, useAskStatus, useSetAskDiagnostics } from "@repo/hooks";
 import {
   CHAPTER_INTELLIGENCE_WORDS as WORDS,
   useChapterIntelligenceSettings,
@@ -121,9 +117,7 @@ function tell(line: string) {
 
 function Footnote({ children }: { children: string }) {
   return (
-    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
-      {children}
-    </p>
+    <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">{children}</p>
   );
 }
 
@@ -186,7 +180,9 @@ function Diagnostics({ offline }: { offline: boolean }) {
                 pending={change.isPending}
                 onClick={() => ask(endsAt ? "stop" : "start")}
               >
-                {endsAt ? ASK_DIAGNOSTICS_COPY.stop : ASK_DIAGNOSTICS_COPY.start}
+                {endsAt
+                  ? ASK_DIAGNOSTICS_COPY.stop
+                  : ASK_DIAGNOSTICS_COPY.start}
               </Button>
             ) : null
           }

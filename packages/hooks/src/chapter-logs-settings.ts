@@ -114,7 +114,8 @@ export function useChapterLogsSettings() {
     filterRows,
     filtersOn: on,
     clearFilters: () => setFilters(CHAPTER_LOG_NO_FILTERS),
-    emptyLine: on > 0 ? CHAPTER_LOGS_WORDS.filteredEmpty : CHAPTER_LOGS_WORDS.empty,
+    emptyLine:
+      on > 0 ? CHAPTER_LOGS_WORDS.filteredEmpty : CHAPTER_LOGS_WORDS.empty,
     error: logs.error,
     retrying: logs.isRefetching,
     retry: () => void logs.refetch(),

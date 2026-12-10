@@ -16,6 +16,12 @@ const state = vi.hoisted(() => ({
 }));
 const toast = vi.hoisted(() => vi.fn());
 
+// The tools' rows and screens have their own spec (`points-tools.spec.tsx`).
+vi.mock("./points-tools", () => ({
+  PointsLedgerRow: () => null,
+  ServiceHistoryRow: () => null,
+  StudyZonesRow: () => null,
+}));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,

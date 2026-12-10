@@ -99,9 +99,9 @@ describe("the phone's Chapter › Frapp Intelligence", () => {
 
   it("draws the same four switches in web's order", async () => {
     await draw();
-    expect(
-      [...new Set(switches().map((node) => node.props.accessibilityLabel))],
-    ).toEqual([
+    expect([
+      ...new Set(switches().map((node) => node.props.accessibilityLabel)),
+    ]).toEqual([
       "Minutes from notes",
       "Questions and requests",
       "Include channel messages",

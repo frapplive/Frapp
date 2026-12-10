@@ -17,12 +17,23 @@ import { settingsPageRoute } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, space } from "../theme";
 import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
 import { ErrorCard, SkeletonRow } from "../ui/states";
 import { Switch } from "../ui/switch";
 import { Symbol } from "../ui/symbol";
 import { toast } from "../ui/toast";
 import { FeaturePageScreen, Footnote } from "./feature-page-screen";
 import { SavedField } from "./saved-field";
+import {
+  PointsLedgerRow,
+  ServiceHistoryRow,
+  StudyZonesRow,
+} from "./points-tools";
+import { FEATURE_PAGE_WORDS } from "@repo/hooks/settings-feature-page";
+import {
+  usePointsToolShown,
+  type PointsToolView,
+} from "@repo/hooks/points-tools";
 
 /**
  * Settings › Chapter › Points and hours on the phone (3F9, #7451;
@@ -55,11 +66,24 @@ export function PointsScreen({
 function pointsParts(tab: FeatureTab) {
   const metric = tab.id ? TAB_GOAL[tab.id] : undefined;
   const goal = metric ? <GoalRow metric={metric} /> : undefined;
-  // Tools (the points ledger, service history, study zones) join each tab
-  // here as `tools`.
-  if (tab.id === "points") return { rules: <PointsRulesGroup />, goal };
-  if (tab.id === "service") return { rules: <ServiceRulesGroup />, goal };
-  return { goal };
+  if (tab.id === "points") {
+    return {
+      rules: <PointsRulesGroup />,
+      goal,
+      more: <ToolsSection view="ledger" />,
+    };
+  }
+  if (tab.id === "service") {
+    return {
+      rules: <ServiceRulesGroup />,
+      goal,
+      more: <ToolsSection view="service-history" />,
+    };
+  }
+  return {
+    goal,
+    more: <ToolsSection view="study-zones" />,
+  };
 }
 
 function RulesState({
@@ -225,3 +249,26 @@ function GoalRow({ metric }: { metric: GoalMetric }) {
 const styles = StyleSheet.create({
   stack: { gap: space[3] },
 });
+
+/**
+ * A tab's Tools: the tool's row, under its heading, drawn only for a viewer
+ * who has the tool, as web's page draws it.
+ */
+function ToolsSection({ view }: { view: PointsToolView }) {
+  const shown = usePointsToolShown(view);
+  if (!shown) return null;
+  return (
+    <View>
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
+      <Group>
+        {view === "ledger" ? (
+          <PointsLedgerRow />
+        ) : view === "service-history" ? (
+          <ServiceHistoryRow />
+        ) : (
+          <StudyZonesRow />
+        )}
+      </Group>
+    </View>
+  );
+}

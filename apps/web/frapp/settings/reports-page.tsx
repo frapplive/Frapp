@@ -44,10 +44,7 @@ export function ReportsPage({
   view?: SettingsPageView;
   item?: string;
 }) {
-  const access = reportsAccess(
-    context?.permissions,
-    context?.isModuleEnabled,
-  );
+  const access = reportsAccess(context?.permissions, context?.isModuleEnabled);
   const [open, setOpen] = useState<ReportKindKey | undefined>(() =>
     reportKindFrom(item),
   );
