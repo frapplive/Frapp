@@ -29,6 +29,8 @@ vi.mock("@/frapp/ui/toast", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   toast,
 }));
+const shareNamedFile = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("@/lib/more/document-file", () => ({ shareNamedFile }));
 vi.mock("@/lib/connection/use-connection", () => ({
   useConnection: () => ({ isOffline: state.offline }),
 }));
@@ -47,6 +49,27 @@ vi.mock("@repo/hooks", async () => {
   ];
   return {
     ...actual,
+    useChatReportAttachments: (_id: string, enabled: boolean) =>
+      enabled
+        ? {
+            isPending: false,
+            isError: false,
+            data: [
+              {
+                filename: "flyer.pdf",
+                content_type: "application/pdf",
+                byte_size: 2048,
+                download_url: "https://files.example/flyer.pdf",
+              },
+            ],
+            refetch: vi.fn(),
+          }
+        : {
+            isPending: true,
+            isError: false,
+            data: undefined,
+            refetch: vi.fn(),
+          },
     useChannelTree: () => ({
       loaded: state.channels !== undefined,
       failed: false,
@@ -329,6 +352,35 @@ describe("the phone's Chapter › Chat", () => {
       expect(said).toContain("Devin Okafor");
       expect(said).toContain("Spam");
       expect(said).toContain("buy my crypto");
+    });
+
+    it("lists a report's files and hands one to the share sheet once loaded", async () => {
+      state.reports = {
+        open: [
+          report({
+            reported_attachments: [
+              {
+                filename: "flyer.pdf",
+                byte_size: 2048,
+                content_type: "application/pdf",
+              },
+            ],
+          }),
+        ],
+      };
+      await draw(<ReportQueueScreen />);
+      expect(screenText(tree!)).toContain("1 attachment");
+      await press(
+        "Show attachments: message from Devin Okafor, “buy my crypto” (Spam)",
+      );
+      await press("flyer.pdf");
+      expect(shareNamedFile).toHaveBeenCalledWith(
+        expect.objectContaining({
+          url: "https://files.example/flyer.pdf",
+          fileName: "flyer.pdf",
+        }),
+        expect.any(Function),
+      );
     });
 
     it("marks a report reviewed", async () => {

@@ -1,4 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { formatBytes } from "@repo/formatting";
+import { shareNamedFile } from "@/lib/more/document-file";
 import { Alert, StyleSheet, Text, View } from "react-native";
 import {
   BIRTHDAY_POSTS_COPY,
@@ -23,6 +25,7 @@ import {
   memberFallbackLabel,
   resolveAuthorLabel,
   useChannels,
+  useChatReportAttachments,
   useChatReports,
   useMemberDisplayNames,
   useMyPermissions,
@@ -398,9 +401,12 @@ function ReportItem({
         {content || chatReportCopy.noContent}
       </Text>
       {report.reported_attachments.length > 0 ? (
-        <Text style={styles.meta}>
-          {chatReportCopy.attachments.label(report.reported_attachments.length)}
-        </Text>
+        <ReportAttachments
+          report={report}
+          open={open}
+          subject={subject}
+          reason={reason}
+        />
       ) : null}
       {note ? (
         <Text style={styles.meta}>
@@ -584,7 +590,128 @@ function AnnouncementsChannel() {
   );
 }
 
+/**
+ * A report's attachments (#2481), as web's queue shows them: the names
+ * while the report is open, loaded only when the officer asks, and released
+ * once it is resolved. A loaded file goes to the share sheet, saved or
+ * opened in an app the officer picks, never shown as a page
+ * (`chapter-docs.md` § Two links), one sheet at a time (lesson 120).
+ */
+function ReportAttachments({
+  report,
+  open,
+  subject,
+  reason,
+}: {
+  report: ChatReport;
+  open: boolean;
+  subject: string;
+  reason: string;
+}) {
+  const [shown, setShown] = useState(false);
+  const query = useChatReportAttachments(report.id, open && shown);
+  const sharing = useRef<string | null>(null);
+  const words = chatReportCopy.attachments;
+  const files = report.reported_attachments;
+  const share = (
+    key: string,
+    file: {
+      download_url: string;
+      filename: string;
+      content_type: string | null;
+    },
+  ) => {
+    sharing.current = key;
+    void shareNamedFile(
+      {
+        key,
+        url: file.download_url,
+        fileName: file.filename,
+        contentType: file.content_type ?? "application/octet-stream",
+      },
+      () => sharing.current === key,
+    )
+      .then((shared) => {
+        if (!shared && sharing.current === key) toast({ line: words.error });
+      })
+      .catch(() => toast({ line: words.error }))
+      .finally(() => {
+        if (sharing.current === key) sharing.current = null;
+      });
+  };
+
+  let body;
+  if (!open || !shown) {
+    body = files.map((file, index) => (
+      // The snapshot has no ids, and two files can share a name.
+      <Row
+        key={index}
+        size="compact"
+        lead={<Symbol name="document" size="small" tint={color.textFaint} />}
+        title={file.filename || words.unnamed}
+        meta={file.byte_size != null ? formatBytes(file.byte_size) : undefined}
+      />
+    ));
+  } else if (query.isPending) {
+    body = <Row size="compact" title={words.loading} />;
+  } else if (query.isError || !query.data) {
+    body = (
+      <Row
+        size="compact"
+        title={words.error}
+        trailing={
+          <Button
+            size="base"
+            label={words.retry}
+            onPress={() => void query.refetch()}
+          />
+        }
+      />
+    );
+  } else {
+    body = query.data.map((file, index) => (
+      <Row
+        key={index}
+        size="compact"
+        lead={<Symbol name="document" size="small" tint={color.textFaint} />}
+        title={file.filename || words.unnamed}
+        meta={file.byte_size != null ? formatBytes(file.byte_size) : undefined}
+        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+        onOpen={() => share(`${report.id}:${index}`, file)}
+      />
+    ));
+  }
+  const missing =
+    open && shown && query.data ? files.length - query.data.length : 0;
+  return (
+    <View style={styles.list}>
+      <Text style={styles.meta}>
+        <Text style={styles.strong}>{words.label(files.length)}</Text>{" "}
+        {open ? words.kept : words.released}
+      </Text>
+      <Group>{body}</Group>
+      {missing > 0 ? (
+        <Text style={styles.warn}>{words.partial(missing)}</Text>
+      ) : null}
+      {open && !shown ? (
+        <View style={styles.actions}>
+          <Button
+            size="base"
+            label={words.show}
+            accessibilityLabel={chatReportActionLabel.showAttachments(
+              subject,
+              reason,
+            )}
+            onPress={() => setShown(true)}
+          />
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  strong: { ...text("meta", "semibold"), color: color.text },
   groups: { gap: space[4] },
   list: { gap: space[2] },
   line: { ...text("label"), color: color.textMuted },

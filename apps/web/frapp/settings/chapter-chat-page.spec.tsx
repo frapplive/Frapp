@@ -102,6 +102,27 @@ vi.mock("@repo/hooks", async () => {
       error: new TypeError("Failed to fetch"),
       refetch: vi.fn(),
     }),
+    useChatReportAttachments: (_id: string, enabled: boolean) =>
+      enabled
+        ? {
+            isPending: false,
+            isError: false,
+            data: [
+              {
+                filename: "flyer.pdf",
+                content_type: "application/pdf",
+                byte_size: 2048,
+                download_url: "https://files.example/flyer.pdf",
+              },
+            ],
+            refetch: vi.fn(),
+          }
+        : {
+            isPending: true,
+            isError: false,
+            data: undefined,
+            refetch: vi.fn(),
+          },
     useResolveChatReport: () => ({ mutateAsync: state.resolve }),
     useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
     useMemberDisplayNames: () => ({
@@ -293,6 +314,31 @@ describe("Chapter › Chat", () => {
       expect(screen.getByText("buy my crypto")).toBeInTheDocument();
       expect(screen.getByText("Devin Okafor")).toBeInTheDocument();
       expect(screen.getByText("Spam")).toBeInTheDocument();
+    });
+
+    it("lists a report's attachments and loads them only when asked", async () => {
+      state.reports = {
+        open: [
+          report({
+            reported_attachments: [
+              {
+                filename: "flyer.pdf",
+                byte_size: 2048,
+                content_type: "application/pdf",
+              },
+            ],
+          }),
+        ],
+      };
+      render(<ChapterChatPage view="reports" />);
+      expect(screen.getByText("1 attachment")).toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: /flyer\.pdf/ })).toBeNull();
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Show attachments/ }),
+      );
+      expect(
+        screen.getByRole("link", { name: /flyer\.pdf/ }).getAttribute("href"),
+      ).toBe("https://files.example/flyer.pdf");
     });
 
     it("marks a report reviewed and says so", async () => {

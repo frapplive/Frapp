@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Paperclip } from "lucide-react";
 import { useState } from "react";
 import {
   BIRTHDAY_POSTS_COPY,
@@ -18,7 +18,9 @@ import {
   reportedMessageSubject,
   resolutionFailureMessage,
 } from "@repo/hooks/chat-report-copy";
+import { isViewableImage } from "@repo/chat-core/attachments";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
+import { formatBytes } from "@repo/formatting";
 import {
   CHAPTER_CHAT_WORDS,
   SETTINGS_INDEX,
@@ -26,6 +28,7 @@ import {
   resolveAuthorLabel,
   settingWebPath,
   useChannels,
+  useChatReportAttachments,
   useChatReports,
   useMemberDisplayNames,
   useMyPermissions,
@@ -461,9 +464,12 @@ function ReportItem({
         )}
       </blockquote>
       {report.reported_attachments.length > 0 ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
-          {chatReportCopy.attachments.label(report.reported_attachments.length)}
-        </p>
+        <ReportAttachments
+          report={report}
+          open={open}
+          subject={subject}
+          reason={reason}
+        />
       ) : null}
       {note ? (
         <p className="fr:m-0 fr:break-words fr:text-meta fr:text-text-muted">
@@ -532,6 +538,136 @@ function ReportItem({
         </>
       ) : null}
     </li>
+  );
+}
+
+const MUTED_LINE_CLASS = "fr:m-0 fr:text-meta fr:text-text-muted";
+
+/**
+ * A report's attachments (#2481), as today's queue shows them: the report
+ * keeps the files while it is open, even after the sender deletes the
+ * message, and they load only when the officer asks, never with the queue.
+ * A resolved report's files are released, so it lists the names and says
+ * so. An image previews and links to its file; any other file is a row that
+ * downloads. Both addresses force a download server-side (the chat trust
+ * boundary), which an `<img>` ignores.
+ */
+function ReportAttachments({
+  report,
+  open,
+  subject,
+  reason,
+}: {
+  report: ChatReport;
+  open: boolean;
+  subject: string;
+  reason: string;
+}) {
+  const [shown, setShown] = useState(false);
+  const query = useChatReportAttachments(report.id, open && shown);
+  const files = report.reported_attachments;
+  const words = chatReportCopy.attachments;
+  const fileRow = (name: string | null | undefined, bytes?: number | null) => (
+    <>
+      <Paperclip
+        aria-hidden="true"
+        className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+      />
+      <span className="fr:truncate">{name || words.unnamed}</span>
+      {bytes != null ? (
+        <span className="fr:shrink-0 fr:text-text-faint">
+          {formatBytes(bytes)}
+        </span>
+      ) : null}
+    </>
+  );
+
+  let body;
+  if (!open || !shown) {
+    body = (
+      <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:gap-1 fr:p-0">
+        {files.map((file, index) => (
+          // The snapshot has no ids, and two files can share a name.
+          <li
+            key={index}
+            className="fr:flex fr:min-w-0 fr:items-center fr:gap-2 fr:text-meta fr:text-text-muted"
+          >
+            {fileRow(file.filename, file.byte_size)}
+          </li>
+        ))}
+      </ul>
+    );
+  } else if (query.isPending) {
+    body = <p className={MUTED_LINE_CLASS}>{words.loading}</p>;
+  } else if (query.isError || !query.data) {
+    body = (
+      <div className="fr:flex fr:flex-wrap fr:items-center fr:gap-2">
+        <p className="fr:m-0 fr:text-meta fr:text-bad">{words.error}</p>
+        <Button size="small" onClick={() => void query.refetch()}>
+          {words.retry}
+        </Button>
+      </div>
+    );
+  } else {
+    const missing = files.length - query.data.length;
+    body = (
+      <>
+        <ul className="fr:m-0 fr:flex fr:list-none fr:flex-col fr:items-start fr:gap-1.5 fr:p-0">
+          {query.data.map((file, index) => (
+            <li key={index} className="fr:max-w-full">
+              <a
+                href={file.download_url}
+                target="_blank"
+                rel="noreferrer"
+                download={file.filename}
+                className="fr:flex fr:max-w-full fr:items-center fr:gap-2 fr:rounded-control fr:border fr:border-line fr:px-2 fr:py-1.5 fr:text-meta fr:text-text"
+              >
+                {isViewableImage(file.content_type) ? (
+                  /* A plain <img>, as in the chat timeline: the src is a
+                     per-request signed Storage URL that /_next/image would
+                     strip the signature from. */
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={file.download_url}
+                    alt={file.filename}
+                    className="fr:max-h-photo fr:max-w-full fr:rounded-control"
+                  />
+                ) : (
+                  fileRow(file.filename, file.byte_size)
+                )}
+              </a>
+            </li>
+          ))}
+        </ul>
+        {missing > 0 ? (
+          <p className="fr:m-0 fr:text-meta fr:text-bad">
+            {words.partial(missing)}
+          </p>
+        ) : null}
+      </>
+    );
+  }
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-2">
+      <p className={MUTED_LINE_CLASS}>
+        <span className="fr:font-semibold fr:text-text">
+          {words.label(files.length)}
+        </span>{" "}
+        {open ? words.kept : words.released}
+      </p>
+      {body}
+      {open && !shown ? (
+        <div>
+          <Button
+            size="small"
+            aria-label={chatReportActionLabel.showAttachments(subject, reason)}
+            onClick={() => setShown(true)}
+          >
+            {words.show}
+          </Button>
+        </div>
+      ) : null}
+    </div>
   );
 }
 
