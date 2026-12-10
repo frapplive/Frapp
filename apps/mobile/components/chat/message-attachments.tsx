@@ -14,7 +14,8 @@ import { formatBytes } from "@repo/formatting";
 import { isDecodableThumbhash } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { useOpenImageViewer, viewerImages } from "./image-viewer";
+import { viewerImages } from "@repo/chat-core/attachments";
+import { useOpenImageViewer } from "./image-viewer";
 import {
   attachmentMatchKey,
   localPhotosFor,

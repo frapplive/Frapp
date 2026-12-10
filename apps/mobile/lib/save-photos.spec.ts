@@ -1,6 +1,7 @@
 import * as FileSystem from "expo-file-system/legacy";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { MediaLibraryModule } from "./media-library";
+import { jpegExif, jpegWithExif } from "@repo/validation";
 import { savePhotos } from "./save-photos";
 import { offerPhotosSettings, saveMessage } from "./use-save-photos";
 
@@ -166,5 +167,52 @@ describe("offerPhotosSettings", () => {
       "Cancel",
       "Open Settings",
     ]);
+  });
+});
+
+describe("savePhotos: the photo's date (#7567)", () => {
+  const BARE = Uint8Array.from([
+    0xff, 0xd8, 0xff, 0xdb, 0x00, 0x03, 0x00, 0xff, 0xda, 0x00, 0x02, 0x12,
+    0xff, 0xd9,
+  ]);
+  const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+  const bytesOf = (text: string) =>
+    Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+
+  it("writes the sent time into a JPEG that records no capture time", async () => {
+    fs.readAsStringAsync.mockResolvedValueOnce(b64(BARE));
+    const lib = library();
+    const sentAt = new Date(2025, 5, 1, 14, 30, 5).toISOString();
+
+    await savePhotos([{ ...CHAT, sentAt }], lib);
+
+    const [uri, written] = fs.writeAsStringAsync.mock.calls.at(-1)!;
+    expect(uri).toBe("file:///cache/photo-save/att-1/Formal_2026.jpg");
+    expect(jpegExif(bytesOf(written))?.taken?.dateTime).toBe(
+      "2025:06:01 14:30:05",
+    );
+    // Written before the library copies it.
+    expect(fs.writeAsStringAsync.mock.invocationCallOrder.at(-1)!).toBeLessThan(
+      lib.saveToLibraryAsync.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("keeps a JPEG's own capture time", async () => {
+    const dated = jpegWithExif(BARE, 1, { dateTime: "2020:01:01 00:00:00" })!;
+    fs.readAsStringAsync.mockResolvedValueOnce(b64(dated));
+    await savePhotos(
+      [{ ...CHAT, sentAt: "2025-06-01T12:00:00.000Z" }],
+      library(),
+    );
+    expect(fs.writeAsStringAsync).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing without a sent time, or for a PNG", async () => {
+    await savePhotos([CHAT], library());
+    await savePhotos(
+      [{ ...CHAT, contentType: "image/png", sentAt: "2025-06-01T12:00:00Z" }],
+      library(),
+    );
+    expect(fs.readAsStringAsync).not.toHaveBeenCalled();
   });
 });

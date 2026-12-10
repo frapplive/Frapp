@@ -11,12 +11,14 @@ import {
   messageActionsFor,
   opensThread,
 } from "@repo/chat-core/message-actions";
-import { messageMenuRows } from "@repo/chat-core/message-menu";
+import { viewerImages, type ViewerImage } from "@repo/chat-core/attachments";
+import { messageMenuRows, savePhotosLabel } from "@repo/chat-core/message-menu";
 import { reactionPick } from "@repo/chat-core/reaction-spelling";
 import type { ChatMessage } from "@repo/chat-core/types";
 import {
   useBookmarkMessage,
   useBookmarkedMessageIds,
+  useMessageAttachments,
   useUnbookmarkMessage,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
@@ -32,6 +34,8 @@ import {
 } from "@repo/validation";
 import { DELETE_MESSAGE_FAILED_TITLE } from "@/lib/chat/confirm-delete-message";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { CAMERA_ROLL_NAME, canSavePhotos, savePhotos } from "@/lib/save-photos";
+import { offerPhotosSettings, saveMessage } from "@/lib/use-save-photos";
 import { Button } from "../ui/button";
 import { copyText as copyToClipboard } from "../ui/copy";
 import { Dialog } from "../ui/dialog";
@@ -106,7 +110,9 @@ export type MessageActionsInput = {
  * sheet of their own, where web opens a submenu, and "Pick a day and time"
  * opens web's dialog as a sheet; only the viewer ever sees their reminders.
  * Forward asks only where (`forward-picker.tsx`, #7028) and hands the
- * message and the conversation picked to the screen. Close poll waits for
+ * message and the conversation picked to the screen. Save to Photos (#7567)
+ * saves a photo message's photos to the camera roll after Copy text, as
+ * today's long-press does, and says how it went in a toast. Close poll waits for
  * the poll card and its plus (4f, 4g). The thread screen has no sheet yet
  * (#7033), so a reply gets Remind me and Forward when it does, through this
  * hook.
@@ -171,6 +177,19 @@ export function useMessageActions(input: MessageActionsInput): {
     [messages],
   );
   const acting = find(actingId);
+  // Save to Photos (#7567): the open message's photos, read only once its
+  // sheet is open, and only for a message that carries files. The new
+  // timeline doesn't draw a message's photos yet, so this read is its own.
+  const actingFiles = useMessageAttachments(
+    channelId,
+    acting?.id ?? "",
+    !!acting && acting._status === "confirmed" && acting.attachment_count > 0,
+    { refetchOnMount: false },
+  );
+  const actingPhotos = useMemo(
+    () => (actingFiles.data ? viewerImages(actingFiles.data) : []),
+    [actingFiles.data],
+  );
 
   // The pick rule and the tall picker, shared with the chips' + (#6967).
   const picker = useReactionPicker({ messages, viewerId, toggleReaction });
@@ -196,6 +215,9 @@ export function useMessageActions(input: MessageActionsInput): {
       own: isOwnMessage(acting, viewerId),
       actions,
       canCopyText: !!copyText,
+      // A build without the media library draws no Save (`canSavePhotos`).
+      canSavePhotos:
+        !acting.is_deleted && actingPhotos.length > 0 && canSavePhotos(),
       saved: saved.has(acting.id),
       canPin: canChangeMessagePin(acting, canManage, isAuditLog),
       pinned: !!acting.is_pinned,
@@ -226,6 +248,7 @@ export function useMessageActions(input: MessageActionsInput): {
       copyText: copyText
         ? () => copy(copyText, MESSAGE_MENU_WORDS.copied)
         : undefined,
+      savePhotos: () => void savePhotosOf(acting, actingPhotos),
       save: () =>
         void bookmark(id).catch(failed(MESSAGE_ACTION_FAILED.save)),
       unsave: () =>
@@ -249,9 +272,15 @@ export function useMessageActions(input: MessageActionsInput): {
       report: () => setReportingId(id),
       delete: () => setDeleting(id),
     };
-    return messageSheetEntries(rows, on);
+    return messageSheetEntries(rows, on, {
+      savePhotos: savePhotosLabel(
+        { app: "phone", place: CAMERA_ROLL_NAME },
+        actingPhotos.length,
+      ),
+    });
   }, [
     acting,
+    actingPhotos,
     viewerId,
     canReply,
     canPost,
@@ -367,6 +396,51 @@ export function useMessageActions(input: MessageActionsInput): {
     pickReaction: picker.open,
     node,
   };
+}
+
+/**
+ * Saves a message's photos to the camera roll from its sheet (#7567), as
+ * Save to Photos does on today's long-press (`SavePhotosRow`): the sheet
+ * closes on the press, so a toast says how it went ("Saved to Photos"). A
+ * photo without a capture time of its own is dated from when the message
+ * was sent (`savePhotos`' `sentAt`). Photos access refused for good offers
+ * Settings; a no just now says nothing. A toast, not the hook's line under
+ * the photo, because the sheet is gone by the time the save ends.
+ */
+async function savePhotosOf(
+  message: ChatMessage,
+  photos: readonly ViewerImage[],
+): Promise<void> {
+  // A second press while this message's save runs does nothing, as
+  // `useSavePhotos` holds it: two runs would share one cache file.
+  if (savingMessages.has(message.id)) return;
+  savingMessages.add(message.id);
+  try {
+    await savePhotosNow(message, photos);
+  } finally {
+    savingMessages.delete(message.id);
+  }
+}
+
+/** The messages whose photos are saving from a sheet now. */
+const savingMessages = new Set<string>();
+
+async function savePhotosNow(
+  message: ChatMessage,
+  photos: readonly ViewerImage[],
+): Promise<void> {
+  const outcome = await savePhotos(
+    photos.map((photo) => ({
+      id: photo.id,
+      url: photo.url,
+      filename: photo.filename,
+      contentType: photo.contentType,
+      sentAt: message.created_at,
+    })),
+  );
+  if (outcome.kind === "blocked") offerPhotosSettings();
+  const line = saveMessage(outcome);
+  if (line) toast({ line });
 }
 
 /** What a toast says when a row's write is refused, then the reason. */
