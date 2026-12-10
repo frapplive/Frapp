@@ -1,0 +1,366 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+type Invoice = {
+  id: string;
+  user_id: string;
+  title: string;
+  amount: number;
+  status: "DRAFT" | "OPEN" | "PAID" | "VOID";
+  due_date: string;
+  created_at: string;
+};
+
+const state = vi.hoisted(() => ({
+  chapter: {
+    data: { subscription_status: "active", past_due_since: null } as
+      | { subscription_status?: string; past_due_since?: string | null }
+      | undefined,
+    isPending: false,
+    isError: false,
+    fetchStatus: "idle",
+    isFetching: false,
+    refetch: vi.fn(),
+  },
+  billing: {
+    data: { stripe_customer_id: "cus_1" } as
+      | { stripe_customer_id?: string | null; subscription_status?: string }
+      | undefined,
+    isPending: false,
+    isSuccess: true,
+    isError: false,
+    fetchStatus: "idle",
+    isFetching: false,
+    refetch: vi.fn(),
+  },
+  permissions: ["billing:view", "billing:manage"] as string[] | undefined,
+  email: "treasurer@example.test" as string | undefined,
+  invoices: undefined as Invoice[] | undefined,
+  invoicesError: false,
+  overdue: [] as { id: string }[],
+  checkout: vi.fn(),
+  portal: vi.fn(),
+  transition: vi.fn(),
+  offline: false,
+  hold: null as string | null,
+  betaOff: ["dues"] as string[],
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+vi.mock("@repo/validation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/validation")>()),
+  isBetaOffModule: (key: string) => state.betaOff.includes(key),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => state.chapter,
+}));
+vi.mock("@repo/hooks/use-billing", () => ({
+  useBillingStatus: () => state.billing,
+  useCreateCheckout: () => ({ mutateAsync: state.checkout, isPending: false }),
+  useCreatePortal: () => ({ mutateAsync: state.portal, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () =>
+    state.permissions
+      ? { data: { permissions: state.permissions }, isSuccess: true }
+      : { data: undefined, isSuccess: false },
+  useCurrentUser: () => ({ data: { id: "u1", email: state.email } }),
+}));
+vi.mock("@repo/hooks/use-invoices", () => ({
+  useInvoices: () => ({
+    data: state.invoices,
+    isSuccess: state.invoices !== undefined,
+    isError: state.invoicesError,
+    error: state.invoicesError ? new Error("boom") : null,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+  useOverdueInvoices: () => ({
+    data: state.overdue,
+    isSuccess: true,
+    isError: false,
+    isPending: false,
+    fetchStatus: "idle",
+  }),
+  useTransitionInvoiceStatus: () => ({
+    mutateAsync: state.transition,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", () => ({
+  useMembers: () => ({
+    data: [{ user_id: "u2", display_name: "Sam Rivera" }],
+  }),
+}));
+
+import { BillingPage } from "./billing-page";
+
+const FALL: Invoice = {
+  id: "i1",
+  user_id: "u2",
+  title: "Fall dues",
+  amount: 15000,
+  status: "OPEN",
+  due_date: "2026-12-01",
+  created_at: "2026-11-01T00:00:00Z",
+};
+const DRAFT: Invoice = {
+  ...FALL,
+  id: "i2",
+  title: "Formal",
+  status: "DRAFT",
+  created_at: "2026-10-01T00:00:00Z",
+};
+
+const setStatus = (status: string | undefined) => {
+  state.chapter.data = { subscription_status: status, past_due_since: null };
+};
+
+/** Settings › Chapter › Plan and billing in the new look (3F10, #7452). */
+describe("Plan and billing", () => {
+  beforeEach(() => {
+    setStatus("active");
+    state.chapter.isPending = false;
+    state.chapter.isError = false;
+    state.billing.data = { stripe_customer_id: "cus_1" };
+    state.billing.isPending = false;
+    state.billing.isSuccess = true;
+    state.billing.isError = false;
+    state.billing.fetchStatus = "idle";
+    state.permissions = ["billing:view", "billing:manage"];
+    state.email = "treasurer@example.test";
+    state.invoices = undefined;
+    state.invoicesError = false;
+    state.overdue = [];
+    state.offline = false;
+    state.hold = null;
+    state.betaOff = ["dues"];
+    for (const fn of [
+      state.checkout,
+      state.portal,
+      state.transition,
+      toast,
+      state.chapter.refetch,
+      state.billing.refetch,
+    ])
+      fn.mockReset();
+  });
+
+  it("names the plan with its status, under the heading Search lands on", () => {
+    const { container } = render(<BillingPage />);
+    expect(container.querySelector("#plan-panel-heading")).toHaveTextContent(
+      "Pro",
+    );
+    expect(container.querySelector("#plan-cancel-or-close")).not.toBeNull();
+    expect(screen.getAllByText(/^Active$/).length).toBeGreaterThan(0);
+    expect(
+      screen.getByRole("button", { name: "Manage in Stripe" }),
+    ).toBeInTheDocument();
+  });
+
+  it("holds the plan's shape while neither read has answered", () => {
+    state.chapter.data = undefined;
+    state.chapter.isPending = true;
+    state.chapter.fetchStatus = "fetching";
+    state.billing.data = undefined;
+    state.billing.isPending = true;
+    state.billing.isSuccess = false;
+    state.billing.fetchStatus = "fetching";
+    render(<BillingPage />);
+    expect(screen.getByLabelText("Loading the plan")).toBeInTheDocument();
+    state.chapter.fetchStatus = "idle";
+  });
+
+  it("offers a retry when both reads failed", async () => {
+    state.chapter.data = undefined;
+    state.chapter.isError = true;
+    state.billing.data = undefined;
+    state.billing.isSuccess = false;
+    state.billing.isError = true;
+    render(<BillingPage />);
+    expect(screen.getByText("The plan didn't load")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.chapter.refetch).toHaveBeenCalled();
+    expect(state.billing.refetch).toHaveBeenCalled();
+  });
+
+  it("never offers checkout to a past-due chapter, and banners the lapse", () => {
+    setStatus("past_due");
+    render(<BillingPage />);
+    expect(
+      screen.getByText(/subscription is past due\. Write actions stay blocked/),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Update payment method" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /checkout/i })).toBeNull();
+  });
+
+  it("sends today's checkout request to a canceled chapter", async () => {
+    setStatus("canceled");
+    state.checkout.mockResolvedValue({ url: "https://stripe.test/c" });
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign, origin: "https://app.test" });
+    render(<BillingPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Restart subscription" }),
+    );
+    expect(state.checkout).toHaveBeenCalledWith({
+      customer_email: "treasurer@example.test",
+      success_url: "https://app.test/settings?tab=billing&checkout=success",
+      cancel_url: "https://app.test/settings?tab=billing&checkout=cancelled",
+    });
+    expect(assign).toHaveBeenCalledWith("https://stripe.test/c");
+    vi.unstubAllGlobals();
+  });
+
+  it("says why checkout failed, and moves nothing", async () => {
+    setStatus("incomplete");
+    state.checkout.mockRejectedValue(new Error("nope"));
+    render(<BillingPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Complete checkout" }),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.stringMatching(/^Couldn't start checkout\./),
+    });
+    expect(screen.getAllByText(/^Incomplete$/).length).toBeGreaterThan(0);
+  });
+
+  it("holds the Stripe action offline", () => {
+    state.offline = true;
+    render(<BillingPage />);
+    expect(screen.getByRole("button", { name: "Manage in Stripe" })).toHaveAttribute(
+      "aria-describedby",
+    );
+    expect(state.portal).not.toHaveBeenCalled();
+  });
+
+  it("tells a viewer without billing:manage to ask an officer, and invents no errand", () => {
+    state.permissions = ["billing:view"];
+    setStatus("past_due");
+    const { unmount } = render(<BillingPage />);
+    expect(
+      screen.getByText("Ask an officer to update the payment method."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /payment/ })).toBeNull();
+    unmount();
+    setStatus("active");
+    render(<BillingPage />);
+    expect(screen.queryByText(/Ask an officer/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
+  });
+
+  it("drops Manage in Stripe for a chapter Frapp turned on, and says so", () => {
+    state.billing.data = { stripe_customer_id: null };
+    render(<BillingPage />);
+    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
+    expect(screen.getByText(/Turned on by Frapp/)).toBeInTheDocument();
+    expect(screen.getByText(/nothing to cancel in Stripe/)).toBeInTheDocument();
+  });
+
+  it("offers a retry on a failed Stripe read only to a billing:view holder", () => {
+    state.billing.data = undefined;
+    state.billing.isSuccess = false;
+    state.billing.isError = true;
+    const { unmount } = render(<BillingPage />);
+    expect(
+      screen.getByText("Couldn't load this chapter's Stripe details."),
+    ).toBeInTheDocument();
+    unmount();
+    state.permissions = [];
+    render(<BillingPage />);
+    expect(screen.queryByText(/Stripe details/)).toBeNull();
+  });
+
+  it("opens the plan table and comes back", async () => {
+    render(<BillingPage />);
+    await userEvent.click(
+      screen.getByRole("button", { name: "What your plan includes" }),
+    );
+    const table = screen.getByRole("region", { name: "What your plan includes" });
+    expect(within(table).getByText("Events")).toBeInTheDocument();
+    expect(within(table).queryByText("Dues")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Plan and billing" }));
+    expect(screen.getByText("Cancel or close")).toBeInTheDocument();
+  });
+
+  it("has no invoices row or list while dues is beta-off", () => {
+    render(<BillingPage view="invoices" />);
+    expect(screen.queryByText("Member invoices")).toBeNull();
+    expect(screen.getByText("Cancel or close")).toBeInTheDocument();
+  });
+
+  describe("while dues is on", () => {
+    beforeEach(() => {
+      state.betaOff = [];
+    });
+
+    it("counts open invoices only once the read answers", () => {
+      const { unmount } = render(<BillingPage />);
+      expect(screen.getByText("Member invoices")).toBeInTheDocument();
+      expect(screen.queryByText(/open$/)).toBeNull();
+      unmount();
+      state.invoices = [FALL, DRAFT];
+      render(<BillingPage />);
+      expect(screen.getByText("1 open")).toBeInTheDocument();
+    });
+
+    it("lists invoices with member names, and an officer's moves send today's request", async () => {
+      state.invoices = [FALL, DRAFT];
+      state.overdue = [{ id: "i1" }];
+      state.transition.mockResolvedValue({});
+      render(<BillingPage view="invoices" />);
+      expect(screen.getByText("1 open · 1 overdue · 0 paid")).toBeInTheDocument();
+      expect(screen.getByText(/^1 invoice past due/)).toBeInTheDocument();
+      expect(screen.getAllByText(/Sam Rivera/).length).toBe(2);
+      expect(screen.getAllByText("$150.00")).toHaveLength(2);
+      await userEvent.click(screen.getByRole("button", { name: "Mark paid" }));
+      expect(state.transition).toHaveBeenCalledWith({
+        id: "i1",
+        body: { status: "PAID" },
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: "Invoice updated. Fall dues → PAID.",
+      });
+      expect(
+        screen.getByRole("link", { name: /Create, pay or export invoices/ }),
+      ).toHaveAttribute("href", "/settings?tab=billing&page=invoices");
+    });
+
+    it("holds the moves while the subscription can't take a paid write", () => {
+      state.invoices = [DRAFT];
+      state.hold = "Offline";
+      render(<BillingPage view="invoices" />);
+      expect(screen.getByRole("button", { name: "Send" })).toHaveAttribute(
+        "aria-describedby",
+      );
+    });
+
+    it("says when the list failed, is empty, or matches nothing", async () => {
+      state.invoicesError = true;
+      const { unmount } = render(<BillingPage view="invoices" />);
+      expect(screen.getByText("Couldn't load invoices")).toBeInTheDocument();
+      unmount();
+      state.invoicesError = false;
+      state.invoices = [];
+      const second = render(<BillingPage view="invoices" />);
+      expect(screen.getByText("No invoices yet.")).toBeInTheDocument();
+      second.unmount();
+      state.invoices = [FALL];
+      render(<BillingPage view="invoices" />);
+      await userEvent.click(screen.getByRole("button", { name: "Paid" }));
+      expect(screen.getByText("No invoices match these filters.")).toBeInTheDocument();
+    });
+  });
+});
