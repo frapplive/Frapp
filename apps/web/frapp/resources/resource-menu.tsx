@@ -28,6 +28,7 @@ import {
   folderMenu,
   menuFolderOf,
   minutesOpening,
+  minutesOpeningWebHref,
   resourcePlaceOf,
   selectDownloadUrl,
   selectForcedDownloadUrl,
@@ -64,7 +65,6 @@ import { MoveResourceDialog } from "./resource-move";
 import {
   accessPath,
   folderPath,
-  minutesOpeningPath,
   uploadPath,
 } from "./resource-paths";
 
@@ -215,7 +215,7 @@ export function useResourceMenu(
   // a page (`chapter-docs.md` § Two links), which a bare new tab would.
   const fileHref = (doc: ResourceDocumentRow) =>
     doc.meeting_id
-      ? minutesOpeningPath(
+      ? minutesOpeningWebHref(
           minutesOpening(doc.meeting_id, minutesById.get(doc.meeting_id)),
         )
       : documentWebHref(doc.id);

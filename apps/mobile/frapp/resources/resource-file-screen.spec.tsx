@@ -43,6 +43,7 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useResourcesData: () => state.data,
+  useMinutesMeetings: () => ({ meetings: [], byId: new Map() }),
   useDocument: (_id: string, options?: unknown) => {
     state.documentOptions.push(options);
     return {

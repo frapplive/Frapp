@@ -6,6 +6,7 @@ import {
   FILE_KIND_WORD,
   MINUTES_LIST_WORDS,
   documentChangedAt,
+  minutesOpeningWebHref,
   minutesRowOpening,
   useNowDate,
   type MinutesList,
@@ -24,7 +25,6 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
 import { toast } from "../ui/toast";
 import type { useResourceMenu } from "./resource-menu";
-import { minutesOpeningPath } from "./resource-paths";
 import { DriveMark, FileLead, ResourceRow } from "./resource-rows";
 import { ResourceFolderRow } from "./resources-place";
 
@@ -109,7 +109,7 @@ export function ResourcesMinutes({
         lead={<FileLead doc={{ title: row.title }} kind="minutes" />}
         title={row.title}
         meta={row.meta}
-        href={minutesOpeningPath(minutesRowOpening(row))}
+        href={minutesOpeningWebHref(minutesRowOpening(row))}
       />
     );
   };

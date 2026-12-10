@@ -1,10 +1,6 @@
-import type { MinutesOpening } from "@repo/hooks";
 import {
   WEB_ADDRESS_PARAMS,
   documentsFolderWebHref,
-  eventWebHref,
-  minutesEditorWebHref,
-  minutesWebHref,
 } from "@repo/validation";
 import { currentAppAddress } from "../preview.js";
 import { PLACE_PATHS } from "../shell/pages";
@@ -17,23 +13,6 @@ import { PLACE_PATHS } from "../shell/pages";
  * opens (`placeFromParam`).
  */
 export const folderPath = documentsFolderWebHref;
-
-/**
- * Where a press on minutes goes in the new look (3C10, #7302;
- * `minutesOpening`): posted minutes on their meeting's page, whose Summary
- * tab they open on (3B2), a draft in the one-page editor (3B6), and minutes
- * whose meeting is gone on today's page.
- */
-export function minutesOpeningPath(opening: MinutesOpening): string {
-  switch (opening.kind) {
-    case "event":
-      return eventWebHref(opening.eventId);
-    case "editor":
-      return minutesEditorWebHref(opening.meetingId);
-    case "today":
-      return minutesWebHref(opening.meetingId);
-  }
-}
 
 /** Resources standing in `folder` (a full name, a key, or null), plus `extra`. */
 function folderWith(

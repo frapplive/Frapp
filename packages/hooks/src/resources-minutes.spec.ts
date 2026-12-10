@@ -13,6 +13,7 @@ import {
   minutesList,
   minutesListTitle,
   minutesOpening,
+  minutesOpeningWebHref,
   minutesRowOpening,
   type MinutesListFilter,
 } from "./resources-minutes";
@@ -359,5 +360,19 @@ describe("minutesFilterRow", () => {
     row.onChange("exec");
     row.onChange("nonsense");
     expect(picked).toEqual(["exec", "all"]);
+  });
+});
+
+describe("minutesOpeningWebHref", () => {
+  it("gives the meeting's page, the editor, or today's page", () => {
+    expect(minutesOpeningWebHref({ kind: "event", eventId: "e 1" })).toBe(
+      "/events?event=e%201",
+    );
+    expect(minutesOpeningWebHref({ kind: "editor", meetingId: "m-1" })).toBe(
+      "/events?minutes=m-1",
+    );
+    expect(minutesOpeningWebHref({ kind: "today", meetingId: "m-1" })).toBe(
+      "/meetings/m-1",
+    );
   });
 });

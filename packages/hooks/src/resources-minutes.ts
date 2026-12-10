@@ -6,9 +6,12 @@ import {
   MEETING_LIST_COPY,
   MEETING_TYPE_LABELS,
   can,
+  eventWebHref,
   guessMeetingType,
+  minutesEditorWebHref,
   minutesRowTags,
   minutesStateWho,
+  minutesWebHref,
   type MeetingType,
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
@@ -393,6 +396,24 @@ export function minutesOpening(
   if (meeting?.status === "draft") return { kind: "editor", meetingId };
   if (meeting?.event_id) return { kind: "event", eventId: meeting.event_id };
   return { kind: "today", meetingId };
+}
+
+/**
+ * Minutes' address on the web, for web's rows and both apps' Copy link:
+ * posted minutes on their meeting's page, whose Summary tab they open on
+ * (3B2), a draft in the one-page editor (3B6), and minutes whose meeting is
+ * gone on today's `/meetings/<id>`. An event's `/events?event=<id>` opens
+ * on either app.
+ */
+export function minutesOpeningWebHref(opening: MinutesOpening): string {
+  switch (opening.kind) {
+    case "event":
+      return eventWebHref(opening.eventId);
+    case "editor":
+      return minutesEditorWebHref(opening.meetingId);
+    case "today":
+      return minutesWebHref(opening.meetingId);
+  }
 }
 
 /** Where a list row goes when pressed; Write minutes starts them instead. */
