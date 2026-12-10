@@ -18,7 +18,7 @@
  * and passes `pointsOn` and `serviceOn`), and where the list and sort live
  * (web keeps them in the address; the phone in state).
  */
-import { useDeferredValue, useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useRef, useState } from "react";
 import {
   can,
   compareRolesByRank,
@@ -37,6 +37,7 @@ import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { parseChapterRoles, type ChapterRole } from "./chapter-roles";
 import { directoryFilterRows } from "./directory-filter-rows";
 import {
+  DIRECTORY_ORDER_SORT,
   directoryRowLine,
   filterDirectoryMembers,
   type DirectoryStatus,
@@ -77,7 +78,11 @@ import { useStandings, DEFAULT_STANDINGS_WINDOW } from "./standings";
 import { useCurrentChapter } from "./use-chapters";
 import { useInvitedList } from "./use-invites";
 import { useMemberSearch, useMembers, type MemberProfile } from "./use-members";
-import { usePledgeClasses, useSetFraternalOrder } from "./use-pledge-classes";
+import {
+  useAssignPledgeClasses,
+  usePledgeClasses,
+  useSetFraternalOrder,
+} from "./use-pledge-classes";
 import { useRoleTiers } from "./use-role-tiers";
 import { useRoles } from "./use-roles";
 import { useMyPermissions, useViewerUserId } from "./use-user";
@@ -195,8 +200,9 @@ export function useDirectory(input: {
   // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
   // the number a row and a profile show. Alumni and members with no class
   // hold none.
-  // A plain computation: the React compiler memoises it (a manual memo here
-  // couldn't be kept once `classes` is handed to the order view's drop).
+  // Not memoised: a handful of options, and a manual memo here is one the
+  // react-hooks lint can't keep (`preserve-manual-memoization`). `places`,
+  // the costly one, is.
   const sortOptions: DirectorySortOption[] = directorySorts({
     list,
     classWord: keepsClasses ? orderWord : null,
@@ -204,10 +210,19 @@ export function useDirectory(input: {
     service: input.serviceOn,
   });
   const sort: DirectorySort = offeredSort(input.sort, sortOptions);
-  const places = keepsClasses
-    ? fraternalRank(all, classes)
-    : new Map<string, number>();
+  // Each active's place in the whole chapter, 1 to N (#6529, decision 7):
+  // the number a row and a profile show. Alumni and members with no class
+  // hold none.
+  const places = useMemo(
+    () =>
+      keepsClasses ? fraternalRank(all, classes) : new Map<string, number>(),
+    [keepsClasses, all, classes],
+  );
   const setOrder = useSetFraternalOrder();
+  const assignClasses = useAssignPledgeClasses();
+  // Only the newest drop can be undone: an older toast's Undo would put back
+  // a whole class as it was before every later drop too.
+  const lastDrop = useRef(0);
   const metric = list === "actives" ? sortStanding(sort) : null;
   const standings = useStandings(metric, window);
 
@@ -417,7 +432,7 @@ export function useDirectory(input: {
           .filter((section) => section.rows.length > 0)
       : grouped;
   const classSections: ClassSection<MemberProfile>[] =
-    list === "actives" && sort === "order:asc"
+    list === "actives" && sort === DIRECTORY_ORDER_SORT
       ? groupByPledgeClass({
           members: filtered,
           classes,
@@ -544,7 +559,6 @@ export function useDirectory(input: {
     /** A council: one list of members, no Alumni (#5933). */
     council,
     modules: { points: input.pointsOn, service: input.serviceOn },
-    /** A member's phone reach, for an officer who sees the chapter's. */
     /** A member's place in the chapter's fraternal order (1 = oldest active), or `null`. */
     placeOf: (userId: string): number | null => places.get(userId) ?? null,
     /**
@@ -560,7 +574,7 @@ export function useDirectory(input: {
         canOrder &&
         keepsClasses &&
         list === "actives" &&
-        sort === "order:asc" &&
+        sort === DIRECTORY_ORDER_SORT &&
         filterCount === 0 &&
         typed.length === 0,
       saving: setOrder.isPending,
@@ -582,7 +596,19 @@ export function useDirectory(input: {
           classes: planned.next,
           places: planned.places,
         });
+        const drop = ++lastDrop.current;
         return async () => {
+          if (drop !== lastDrop.current) {
+            throw new Error("A later move can't be undone from here");
+          }
+          lastDrop.current++;
+          if (planned.unclass) {
+            // The member had no class: take them back out of it.
+            await assignClasses.mutateAsync([
+              { ...planned.unclass, pledge_class_id: null },
+            ]);
+            return;
+          }
           const places = new Map(
             planned.before.flatMap((entry) =>
               entry.member_ids.map(
@@ -598,6 +624,7 @@ export function useDirectory(input: {
         };
       },
     },
+    /** A member's phone reach, for an officer who sees the chapter's. */
     reachOf: (userId: string) =>
       seesPhoneReach ? reach?.byUserId.get(userId) : undefined,
     /** A member's title, their highest-ranked office, once the roles and tiers are read. */

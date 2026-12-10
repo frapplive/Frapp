@@ -81,7 +81,7 @@ import { useNetwork } from "@/lib/providers/network-provider";
 import { getErrorMessage } from "@/lib/utils";
 
 type Props = {
-  /** Whether the viewer holds `roles:manage`, the gate on every write here. */
+  /** Whether the viewer holds `members:order`, the gate on every write here (#6529). */
   canManage: boolean;
   /** The chapter's word for a class: "Pledge class", "Line", "Cohort". */
   classTerm: string;
@@ -122,7 +122,7 @@ type ClassDraft = {
  * in the same words (`PLEDGE_CLASS_SETTINGS_COPY`), ordering by Move up and
  * Move down in the long-press menu until it has a drag list.
  *
- * Reads need `members:view`; every write needs `roles:manage`, which is also
+ * Reads need `members:view`; every write needs `members:order` (#6529), which is also
  * what shows the tab (`settings-access.ts`).
  *
  * Who can @mention a class, class year or major lives here too (#6317): a

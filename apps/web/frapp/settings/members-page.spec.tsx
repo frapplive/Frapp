@@ -136,6 +136,8 @@ const OFFICER = [
   "chapter-config:manage",
   "members:invite",
   "members:view",
+  // Seeded wherever roles:manage is (#6529); the class page opens on it.
+  "members:order",
   "roles:manage",
 ];
 const context = (permissions: string[] = OFFICER): SettingsPagesContext => ({

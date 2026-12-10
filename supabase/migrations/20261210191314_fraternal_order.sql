@@ -41,18 +41,31 @@ comment on column public.members.fraternal_position is
   'The member''s place inside their pledge class, lowest first; null sorts after the placed members, by last name. Set by the Directory''s drag (set_fraternal_order) and by the landing trigger. See 20261210191314_fraternal_order.sql.';
 
 -- The key every order here ties on: last name (or the one name a single-word
--- member has), then the full name. The clients' comparator reads the same
--- (`fraternalOrderComparator`).
+-- member has), then the name the row shows, as `compareByLastName` in
+-- `packages/hooks/src/fraternal-order.ts` reads them. Two elements rather than
+-- one joined string, so the database's collation compares each part on its
+-- own (a separator character is ignored by some collations, which would let
+-- "Leeb" sort before "Lee"). A member with no name sorts by the label their
+-- row shows ("Member 1a2b3c", `memberFallbackLabel`), not as blank ahead of
+-- everyone.
 create or replace function public.fraternal_name_key(p_user_id uuid)
-returns text
+returns text[]
 language sql
 stable
 set search_path = public, pg_temp
 as $$
-  select lower(coalesce(nullif(btrim(u.last_name), ''), nullif(btrim(u.first_name), ''), u.display_name, ''))
-         || chr(1) || lower(coalesce(u.display_name, ''))
-    from public.users u
-   where u.id = p_user_id;
+  with named as (
+    select u.last_name, u.first_name,
+           coalesce(nullif(btrim(u.display_name), ''),
+                    'Member ' || left(u.id::text, 6)) as label
+      from public.users u
+     where u.id = p_user_id
+  )
+  select array[
+           lower(coalesce(nullif(btrim(last_name), ''), nullif(btrim(first_name), ''), label)),
+           lower(label)
+         ]
+    from named;
 $$;
 
 revoke execute on function public.fraternal_name_key(uuid) from public;
@@ -65,7 +78,7 @@ language plpgsql
 set search_path = public, pg_temp
 as $$
 declare
-  v_key text;
+  v_key text[];
   v_next numeric;
   v_prev numeric;
   v_max numeric;
@@ -189,6 +202,17 @@ begin
     from jsonb_array_elements(p_classes) as c,
          jsonb_array_elements_text(c -> 'member_ids') as m(id);
 
+  -- Lock every row the write could touch before reading them, so two drops
+  -- on the same classes run one after the other: the second then reads what
+  -- the first wrote and is refused as stale, instead of both passing the
+  -- check and the later one putting back a member the earlier one moved.
+  perform 1
+     from public.members m
+    where m.chapter_id = p_chapter_id
+      and (m.pledge_class_id = any (v_class_ids) or m.id = any (v_listed))
+    order by m.id
+      for update;
+
   -- The listed classes' members, and the chapter's members in no class: a
   -- member with no class may be dropped into one.
   select coalesce(array_agg(m.id), '{}') into v_current
@@ -234,13 +258,23 @@ comment on function public.set_fraternal_order(uuid, jsonb) is
 
 -- ── 3. Ordering a class by its typed numbers ───────────────────────────────
 --
--- Each listed class of the chapter is renumbered 1..n by order number (blanks
--- last), then last name. Seeding uses it, and so does a legacy editor's
--- number change (`PledgeClassService.assign`).
+-- Two uses, one function:
+--
+--   p_member_ids null (the seeding below): each listed class is renumbered
+--   1..n by order number (blanks last), then last name.
+--
+--   p_member_ids given (a legacy editor's number change, through
+--   `PledgeClassService.assign`): only those members move. Everyone else
+--   keeps their place in the class's stored order, and each listed member is
+--   put at the place their new number names (number 3 is third), so one
+--   typed number never undoes an order set by drag. A legacy drag sends
+--   every member of the class with numbers 1..n, so the class takes exactly
+--   that order.
 
 create or replace function public.rank_pledge_classes_by_order_number(
   p_chapter_id uuid,
-  p_class_ids uuid[]
+  p_class_ids uuid[],
+  p_member_ids uuid[] default null
 )
 returns setof public.members
 language plpgsql
@@ -249,48 +283,89 @@ security invoker
 set search_path = public, pg_temp
 as $$
 begin
+  if p_member_ids is null then
+    return query
+      update public.members m
+         set fraternal_position = r.ord
+        from (
+          select x.id,
+                 row_number() over (
+                   partition by x.pledge_class_id
+                   order by x.order_number asc nulls last,
+                            public.fraternal_name_key(x.user_id) asc
+                 )::numeric as ord
+            from public.members x
+           where x.chapter_id = p_chapter_id
+             and x.pledge_class_id = any (p_class_ids)
+        ) r
+       where m.id = r.id
+      returning m.*;
+    return;
+  end if;
+
   return query
+    with base as (
+      select x.id, x.pledge_class_id, x.order_number, x.fraternal_position,
+             public.fraternal_name_key(x.user_id) as key,
+             (x.id = any (p_member_ids)) as moved
+        from public.members x
+       where x.chapter_id = p_chapter_id
+         and x.pledge_class_id = any (p_class_ids)
+    ),
+    stayed as (
+      select b.id,
+             row_number() over (
+               partition by b.pledge_class_id
+               order by b.fraternal_position asc nulls last, b.key asc
+             )::numeric as place
+        from base b
+       where not b.moved
+    ),
+    placed as (
+      select b.id,
+             row_number() over (
+               partition by b.pledge_class_id
+               -- A moved member goes just ahead of whoever holds their number's
+               -- place now; one with no number goes last.
+               order by coalesce(s.place,
+                                 coalesce(b.order_number::numeric, 1000000) - 0.5) asc,
+                        b.moved desc,
+                        b.key asc
+             )::numeric as ord
+        from base b
+        left join stayed s on s.id = b.id
+    )
     update public.members m
-       set fraternal_position = r.ord
-      from (
-        select x.id,
-               row_number() over (
-                 partition by x.pledge_class_id
-                 order by x.order_number asc nulls last,
-                          public.fraternal_name_key(x.user_id) asc
-               )::numeric as ord
-          from public.members x
-         where x.chapter_id = p_chapter_id
-           and x.pledge_class_id = any (p_class_ids)
-      ) r
-     where m.id = r.id
+       set fraternal_position = p.ord
+      from placed p
+     where m.id = p.id
     returning m.*;
 end;
 $$;
 
-comment on function public.rank_pledge_classes_by_order_number(uuid, uuid[]) is
-  'Orders each listed pledge class by its members'' typed order numbers, then last name (seeding, and legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210191314_fraternal_order.sql.';
+comment on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) is
+  'Orders listed pledge classes by typed order numbers: the whole class when p_member_ids is null (seeding), else only those members, placed at their number among the stored order (legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210191314_fraternal_order.sql.';
 
 revoke execute on function public.set_fraternal_order(uuid, jsonb) from public;
-revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[]) from public;
+revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) from public;
 
 do $$
 begin
   if exists (select 1 from pg_roles where rolname = 'anon') then
     revoke execute on function public.set_fraternal_order(uuid, jsonb) from anon;
-    revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[]) from anon;
+    revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) from anon;
     revoke execute on function public.fraternal_name_key(uuid) from anon;
     revoke execute on function public.members_land_in_fraternal_order() from anon;
   end if;
   if exists (select 1 from pg_roles where rolname = 'authenticated') then
     revoke execute on function public.set_fraternal_order(uuid, jsonb) from authenticated;
-    revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[]) from authenticated;
+    revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) from authenticated;
     revoke execute on function public.fraternal_name_key(uuid) from authenticated;
     revoke execute on function public.members_land_in_fraternal_order() from authenticated;
   end if;
   if exists (select 1 from pg_roles where rolname = 'service_role') then
     grant execute on function public.set_fraternal_order(uuid, jsonb) to service_role;
-    grant execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[]) to service_role;
+    grant execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) to service_role;
     grant execute on function public.fraternal_name_key(uuid) to service_role;
   end if;
 end

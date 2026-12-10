@@ -60,15 +60,22 @@ export const ORDER_VIEW_PATH = `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.me
  * § Pledge class and order number.
  *
  * The chapter's own words name it ("Pledge class", "Line"), drawn as typed.
- * Reads take `members:view`; the switches `roles:manage`.
+ * Reads take `members:view`; the page opens on `members:order` (#6529), and
+ * the @mention switches still take `roles:manage`.
  */
 export function PledgeClassesView({
   allowed,
+  mayMention,
   item,
   onBack,
 }: {
-  /** Whether the viewer can change the classes' switches (`roles:manage`). */
+  /** Whether the viewer may open the page: `members:order` (#6529). */
   allowed: boolean;
+  /**
+   * Whether the @mention switches can be flipped: a group setting that keeps
+   * `roles:manage` (`PATCH /v1/groups/:id`).
+   */
+  mayMention: boolean;
   /** A class's id to mark on arrival. */
   item?: string;
   onBack: () => void;
@@ -114,7 +121,12 @@ export function PledgeClassesView({
         <FirstClassLine classTerm={classTerm} />
       ) : (
         <>
-          <ClassSwitches classes={classes} members={members} item={item} />
+          <ClassSwitches
+            classes={classes}
+            members={members}
+            item={item}
+            mayMention={mayMention}
+          />
           <Footnote>{CLASS_MENTION_COPY.footnote}</Footnote>
           <Group className="fr:mt-3">
             <Row
@@ -139,10 +151,12 @@ function ClassSwitches({
   classes,
   members,
   item,
+  mayMention,
 }: {
   classes: readonly PledgeClass[];
   members: readonly ClassMember[] | undefined;
   item?: string;
+  mayMention: boolean;
 }) {
   const groups = useGroups();
   const setMentionable = useSetGroupMentionable();
@@ -166,7 +180,7 @@ function ClassSwitches({
                 <Switch
                   label={CLASS_MENTION_COPY.switchLabel(entry.name)}
                   checked={mention.mentionable}
-                  disabled={setMentionable.isPending || isOffline}
+                  disabled={!mayMention || setMentionable.isPending || isOffline}
                   onCheckedChange={(on) =>
                     setMentionable
                       .mutateAsync({ id: mention.id, mentionable: on })

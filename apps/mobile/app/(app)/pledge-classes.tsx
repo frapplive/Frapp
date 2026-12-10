@@ -58,7 +58,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * last row adds one at the end, as the newest, through the name sheet Roles'
  * Add tier uses.
  *
- * Reads need `members:view`; every write needs `roles:manage`, as on web. A
+ * Reads need `members:view`; every write needs `members:order` (#6529), as on web. A
  * viewer without it reads the list, with no add, no menu and no way into a
  * class's editor, and the footnote says who can change it.
  *
@@ -71,7 +71,7 @@ export default function PledgeClassesScreen() {
   const styles = createStyles(tokens);
   const { classTerm } = usePledgeClassTerms();
   const permissions = usePermissionList();
-  const canManage = can("roles:manage", permissions);
+  const canManage = can("members:order", permissions);
   const classesQuery = usePledgeClasses();
   const membersQuery = useMembers();
   const reorder = useReorderPledgeClasses();

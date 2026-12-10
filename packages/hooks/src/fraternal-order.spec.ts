@@ -3,7 +3,9 @@ import {
   fraternalDrop,
   fraternalOrderComparator,
   fraternalRank,
+  orderViewDrop,
   usesFraternalOrder,
+  type OrderViewLine,
 } from "./fraternal-order";
 
 const CLASSES = [{ id: "alpha" }, { id: "beta" }];
@@ -313,5 +315,49 @@ describe("fraternalDrop (#6529)", () => {
     expect(
       fraternalDrop({ ...base, userId: "Ann", toClassId: "gone", toIndex: 0 }),
     ).toBeNull();
+  });
+});
+
+describe("orderViewDrop (#6529)", () => {
+  // Alpha: a, b · Beta: c · No class: d
+  const lines: OrderViewLine[] = [
+    { heading: true, classId: "alpha" },
+    { heading: false },
+    { heading: false },
+    { heading: true, classId: "beta" },
+    { heading: false },
+    { heading: true, classId: null },
+    { heading: false },
+  ];
+
+  test("a row lands under the heading above it, counted from that heading", () => {
+    expect(orderViewDrop(lines, 2, 1)).toEqual({
+      kind: "member",
+      classId: "alpha",
+      index: 0,
+    });
+    expect(orderViewDrop(lines, 1, 4)).toEqual({
+      kind: "member",
+      classId: "beta",
+      index: 1,
+    });
+  });
+
+  test("above every heading is first in the first class", () => {
+    expect(orderViewDrop(lines, 4, 0)).toEqual({
+      kind: "member",
+      classId: "alpha",
+      index: 0,
+    });
+  });
+
+  test("No pledge class takes no drop and doesn't move", () => {
+    expect(orderViewDrop(lines, 1, 6)).toBeNull();
+    expect(orderViewDrop(lines, 5, 0)).toBeNull();
+  });
+
+  test("a heading takes the place the class headings above it count", () => {
+    expect(orderViewDrop(lines, 3, 0)).toEqual({ kind: "class", place: 0 });
+    expect(orderViewDrop(lines, 0, 4)).toEqual({ kind: "class", place: 1 });
   });
 });

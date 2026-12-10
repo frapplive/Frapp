@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
-import { statusOf } from "@repo/api-sdk";
+import { fraternalOrderErrorCopy } from "@repo/hooks/error-copy";
 import {
   MEMBERS_PAGE_WORDS,
   classMemberCounts,
@@ -13,6 +13,8 @@ import {
   type Directory,
   type DirectoryRow,
   type PledgeClass,
+  orderViewDrop,
+  type OrderViewLine,
 } from "@repo/hooks";
 import {
   CONTROL_WORDS,
@@ -62,9 +64,7 @@ export const ORDER_WORDS = {
 } as const;
 
 /** What a refused write says: a 409 is someone else's change. */
-function failLine(error: unknown, fallback: string): string {
-  return statusOf(error) === 409 ? ORDER_WORDS.conflict : fallback;
-}
+const failLine = fraternalOrderErrorCopy;
 
 type Line =
   | {
@@ -77,26 +77,11 @@ type Line =
     }
   | { kind: "member"; key: string; row: DirectoryRow };
 
-/**
- * Where a member dropped at `to` in `lines` (already moved) lands: the class
- * heading above them and their index among its members, or `null` when it
- * is the heading of members with no class, which takes no drop. Above every
- * heading is the first class's first place.
- */
-function dropTarget(
-  lines: readonly Line[],
-  to: number,
-): { classId: string; index: number } | null {
-  for (let at = to - 1; at >= 0; at -= 1) {
-    const line = lines[at]!;
-    if (line.kind !== "class") continue;
-    return line.entry ? { classId: line.entry.id, index: to - at - 1 } : null;
-  }
-  const first = lines.find((line) => line.kind === "class");
-  return first?.kind === "class" && first.entry
-    ? { classId: first.entry.id, index: 0 }
-    : null;
-}
+/** The line as the shared drag rule reads it (`orderViewDrop`). */
+const asDropLine = (line: Line): OrderViewLine =>
+  line.kind === "class"
+    ? { heading: true, classId: line.entry?.id ?? null }
+    : { heading: false };
 
 export function OrderEditor({ dir }: { dir: Directory }) {
   const classOrder = usePledgeClassOrder({ enabled: true }, () =>
@@ -166,9 +151,12 @@ export function OrderEditor({ dir }: { dir: Directory }) {
     classOrder.move(from, to);
   };
 
-  const dropMember = (row: DirectoryRow, next: Line[], to: number) => {
-    const target = dropTarget(next, to);
-    if (!target || refuseOffline()) return;
+  const dropMember = (
+    row: DirectoryRow,
+    next: Line[],
+    target: { classId: string; index: number },
+  ) => {
+    if (refuseOffline()) return;
     setPending(next);
     dir.order
       .drop(row.member.user_id, target.classId, target.index)
@@ -194,18 +182,15 @@ export function OrderEditor({ dir }: { dir: Directory }) {
   const onMove = (from: number, to: number) => {
     const line = lines[from];
     if (!line) return;
-    const next = movedList(lines, from, to);
-    if (line.kind === "member") {
-      dropMember(line.row, next, to);
+    const drop = orderViewDrop(lines.map(asDropLine), from, to);
+    if (!drop) return;
+    if (drop.kind === "member" && line.kind === "member") {
+      dropMember(line.row, movedList(lines, from, to), drop);
       return;
     }
-    // A class heading dragged: its place among the classes is how many
-    // class headings now stand above it.
-    if (!line.entry) return;
-    const place = next
-      .slice(0, to)
-      .filter((each) => each.kind === "class" && each.entry).length;
-    moveClass(line.entry, place);
+    if (drop.kind === "class" && line.kind === "class" && line.entry) {
+      moveClass(line.entry, drop.place);
+    }
   };
 
   // A screen reader's Move up and Move down: a member one row, a class one
@@ -217,7 +202,10 @@ export function OrderEditor({ dir }: { dir: Directory }) {
     if (line.kind === "member") {
       const to = index + by;
       if (to < 0 || to >= lines.length) return null;
-      dropMember(line.row, movedList(lines, index, to), to);
+      const drop = orderViewDrop(lines.map(asDropLine), index, to);
+      if (drop?.kind === "member") {
+        dropMember(line.row, movedList(lines, index, to), drop);
+      }
       return null;
     }
     if (!line.entry) return null;

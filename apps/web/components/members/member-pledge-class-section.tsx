@@ -40,7 +40,7 @@ type Props = {
   displayName: string;
   pledgeClassId: string | null;
   orderNumber: number | null;
-  /** The viewer holds `roles:manage`, the gate on the write. */
+  /** The viewer holds `members:order` (#6529), the gate on the write. */
   canEdit: boolean;
 };
 
@@ -51,7 +51,7 @@ type Props = {
  * Anyone sees the ones that are set. A member with neither shows nothing, so a
  * chapter that uses neither never sees the section
  * (`spec/behavior/members.md` § Pledge class and order number). An officer
- * holding `roles:manage` always sees it, with Edit, because this is one of the
+ * holding `members:order` always sees it, with Edit, because this is one of the
  * two places they are set; the other is Settings, for a whole class at once.
  * It is the only place a chapter that keeps a number and no classes can set
  * one, which is why it does not wait for the chapter to have used either.

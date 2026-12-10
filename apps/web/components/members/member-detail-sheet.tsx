@@ -791,7 +791,8 @@ export function MemberDetailSheet({
                   !!memberId &&
                   fetched !== null &&
                   !memberQuery.isError &&
-                  can("roles:manage", myPermissions) &&
+                  // `members:order` (#6529): the key the class write takes.
+                  can("members:order", myPermissions) &&
                   // Pledge classes are a chapter's (#5933): their routes
                   // refuse a council.
                   !isCouncil

@@ -22,7 +22,7 @@ import {
  * - `newChannel`: New channel (#5296), for whoever can make one
  *   (`canCreateChannel`, which Chat home's "+" asks too).
  *
- * - `pledgeClasses`: Pledge class (#6029), web's tab gate `roles:manage`
+ * - `pledgeClasses`: Pledge class (#6029), web's tab gate `members:order` (#6529)
  *   (`settings-access.ts`), with the `members:view` its list and roster
  *   reads take.
  * - `memberFields`: Member fields (#6029), `chapter-config:view`, what
@@ -47,7 +47,7 @@ export function chapterSettingsAccess(permissions: readonly string[]) {
     roles,
     logs,
     newChannel,
-    pledgeClasses: canAll(["roles:manage", "members:view"], permissions),
+    pledgeClasses: canAll(["members:order", "members:view"], permissions),
     memberFields: chapter,
     any: chapter || roles || newChannel,
   };

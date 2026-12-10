@@ -45,8 +45,12 @@ export const ORDER_MOVED_LINE = "Order and classes are in the Directory";
  */
 export function PledgeClassesScreen({
   allowed,
+  mayMention,
 }: {
+  /** Whether the viewer may open the screen: `members:order` (#6529). */
   allowed: boolean;
+  /** Whether the @mention switches can be flipped: they keep `roles:manage`. */
+  mayMention: boolean;
   item?: string;
 }) {
   const { classTerm } = useClassWords();
@@ -55,7 +59,7 @@ export function PledgeClassesScreen({
       header={<Header lead="back" backTo={WORDS.title} title={classTerm} />}
     >
       {allowed ? (
-        <ClassList classTerm={classTerm} />
+        <ClassList classTerm={classTerm} mayMention={mayMention} />
       ) : (
         <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
       )}
@@ -63,7 +67,13 @@ export function PledgeClassesScreen({
   );
 }
 
-function ClassList({ classTerm }: { classTerm: string }) {
+function ClassList({
+  classTerm,
+  mayMention,
+}: {
+  classTerm: string;
+  mayMention: boolean;
+}) {
   const open = useShellNav();
   const read = usePledgeClasses({ enabled: true });
   const membersRead = useMembers();
@@ -105,6 +115,7 @@ function ClassList({ classTerm }: { classTerm: string }) {
                 entry={entry}
                 count={members ? (counts.get(entry.id) ?? 0) : null}
                 mention={pledgeClassGroup(groups.data, entry.id)}
+                mayMention={mayMention}
               />
             ))}
           </Group>
@@ -120,10 +131,12 @@ function MentionRow({
   entry,
   count,
   mention,
+  mayMention,
 }: {
   entry: PledgeClass;
   count: number | null;
   mention: { id: string; mentionable: boolean } | undefined;
+  mayMention: boolean;
 }) {
   const setMentionable = useSetGroupMentionable();
   const { isOffline } = useConnection();
@@ -137,7 +150,7 @@ function MentionRow({
           <Switch
             label={CLASS_MENTION_COPY.switchLabel(entry.name)}
             checked={mention.mentionable}
-            disabled={setMentionable.isPending || isOffline}
+            disabled={!mayMention || setMentionable.isPending || isOffline}
             onCheckedChange={(on) =>
               setMentionable
                 .mutateAsync({ id: mention.id, mentionable: on })

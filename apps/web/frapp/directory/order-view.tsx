@@ -9,7 +9,6 @@ import {
   type FormEvent,
   type KeyboardEvent,
 } from "react";
-import { statusOf } from "@repo/api-sdk";
 import {
   DIRECTORY_WORDS,
   MEMBERS_PAGE_WORDS,
@@ -21,8 +20,12 @@ import {
   type Directory,
   type DirectoryRow,
   type PledgeClass,
+  orderViewDrop,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  errorCopy,
+  fraternalOrderErrorCopy,
+} from "@repo/hooks/error-copy";
 import {
   CONTROL_WORDS,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
@@ -49,11 +52,7 @@ import { useSortableList } from "../ui/sortable-list";
 import { toast } from "../ui/toast";
 import { MemberRow } from "./member-rows";
 
-/**
- * The order view's own words. Kept here until the phone's Edit order mode
- * says the same moments, when they move to `@repo/validation` beside
- * `PLEDGE_CLASS_SETTINGS_COPY`.
- */
+/** The order view's words, shared with the phone's (`@repo/validation`). */
 export const ORDER_VIEW_WORDS = FRATERNAL_ORDER_WORDS;
 
 type Section = {
@@ -199,28 +198,24 @@ export function OrderView({
     onMove: (from, to) => {
       const item = items[from];
       if (!item) return;
-      const before = items.filter((_, index) => index !== from).slice(0, to);
-      if (item.kind === "head") {
-        shiftClassTo(
-          item.section,
-          before.filter((each) => each.kind === "head" && each.section.entry)
-            .length,
-        );
+      const drop = orderViewDrop(
+        items.map((each) =>
+          each.kind === "head"
+            ? { heading: true, classId: each.section.entry?.id ?? null }
+            : { heading: false },
+        ),
+        from,
+        to,
+      );
+      if (!drop) return;
+      if (drop.kind === "class") {
+        if (item.kind === "head") shiftClassTo(item.section, drop.place);
         return;
       }
-      let head = -1;
-      for (let index = before.length - 1; index >= 0; index -= 1) {
-        if (before[index]!.kind === "head") {
-          head = index;
-          break;
-        }
+      const target = sections.find((each) => each.entry?.id === drop.classId);
+      if (item.kind === "row" && target) {
+        void dropRow(item.row, target, drop.index);
       }
-      // Above the first heading: first in the first class.
-      const target =
-        head >= 0 ? before[head]!.section : (sections[0] ?? item.section);
-      // No class is not a place to order into.
-      if (!target.entry) return;
-      void dropRow(item.row, target, head >= 0 ? before.length - head - 1 : 0);
     },
   });
 
@@ -383,11 +378,7 @@ const GRIP_CLASS = cn(
 );
 
 /** What a failed drop or Undo says: a 409 is someone else's change. */
-export function orderError(error: unknown, fallback: string): string {
-  return statusOf(error) === 409
-    ? ORDER_VIEW_WORDS.conflict
-    : errorCopy(error, fallback);
-}
+export const orderError = fraternalOrderErrorCopy;
 
 function classMenu(
   entry: PledgeClass,

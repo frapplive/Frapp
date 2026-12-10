@@ -54,12 +54,14 @@ export interface IPledgeClassRepository {
     classes: ClassMemberOrder[],
   ): Promise<Member[] | 'stale' | 'class_not_found'>;
   /**
-   * Orders each listed class by its members' typed order numbers, then last
-   * name (`rank_pledge_classes_by_order_number`): what a legacy editor's
-   * number change means since #6529.
+   * Puts `memberIds` at the places their typed order numbers name inside
+   * their classes, everyone else keeping the stored order
+   * (`rank_pledge_classes_by_order_number`): what a legacy editor's number
+   * change means since #6529.
    */
   rankClassesByOrderNumber(
     chapterId: string,
     classIds: string[],
+    memberIds: string[],
   ): Promise<void>;
 }

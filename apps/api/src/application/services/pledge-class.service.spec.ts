@@ -628,9 +628,11 @@ describe('PledgeClassService', () => {
         { member_id: 'm2', pledge_class_id: 'a', order_number: 1 },
       ]);
 
-      expect(repo.rankClassesByOrderNumber).toHaveBeenCalledWith(CHAPTER, [
-        'a',
-      ]);
+      expect(repo.rankClassesByOrderNumber).toHaveBeenCalledWith(
+        CHAPTER,
+        ['a'],
+        ['m1', 'm2'],
+      );
     });
 
     it('leaves a class change alone: the trigger lands the member by last name', async () => {
@@ -679,8 +681,20 @@ describe('PledgeClassService', () => {
         { member_id: 'm2', pledge_class_id: 'a', fraternal_position: 1 },
         { member_id: 'm1', pledge_class_id: 'a', fraternal_position: 2 },
       ]);
-      // Reordering inside a class changes nobody's access.
-      expect(rbac.getRankContext).not.toHaveBeenCalled();
+      // Reordering inside a class changes nobody's access: no channel rule.
+      expect(rbac.memberHasAnyPermission).not.toHaveBeenCalled();
+    });
+
+    it('refuses an officer outside the tiers who reorders anyone but themselves', async () => {
+      memberRepo.findByChapter.mockResolvedValue(tieredChapterMembers());
+      rbac.getRankContext.mockResolvedValue(outsideTiers());
+
+      await expect(
+        service.setOrder(CHAPTER, USER.riskChair, [
+          { class_id: 'a', member_ids: [MEMBER.brother, MEMBER.riskChair] },
+        ]),
+      ).rejects.toThrow(OUTSIDE_TIERS_REFUSAL);
+      expect(repo.setFraternalOrder).not.toHaveBeenCalled();
     });
 
     it('answers 409 when the lists were read before someone changed the class', async () => {

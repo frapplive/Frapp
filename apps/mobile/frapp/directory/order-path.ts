@@ -1,3 +1,4 @@
+import { DIRECTORY_ORDER_SORT } from "@repo/hooks/directory-list";
 import { directoryPath } from "../shell/places";
 
 /**
@@ -10,7 +11,7 @@ import { directoryPath } from "../shell/places";
 export const DIRECTORY_SORT_PARAM = "sort";
 
 /** The sort that draws the order view. */
-export const ORDER_SORT = "order:asc";
+export const ORDER_SORT = DIRECTORY_ORDER_SORT;
 
 /** `/x/directory?sort=order%3Aasc`. */
 export function directoryOrderPath(): string {

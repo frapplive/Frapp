@@ -92,14 +92,14 @@ function firstParam(value: string | string[] | undefined): string {
  * draft (`useKeptSheetDraft`, the same name web's editor keeps it under);
  * the bar's X gives it up.
  *
- * Every write needs `roles:manage`; the list opens this page only for it.
+ * Every write needs `members:order` (#6529); the list opens this page only for it.
  */
 export default function PledgeClassScreen() {
   const params = useLocalSearchParams<{ id?: string | string[] }>();
   const classId = firstParam(params.id);
   const { classTerm } = usePledgeClassTerms();
   const permissions = usePermissionList();
-  const canManage = can("roles:manage", permissions);
+  const canManage = can("members:order", permissions);
   const classesQuery = usePledgeClasses();
   const membersQuery = useMembers();
   const back = { label: classTerm, href: "/pledge-classes" as const };

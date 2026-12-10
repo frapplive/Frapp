@@ -136,11 +136,16 @@ export class SupabasePledgeClassRepository implements IPledgeClassRepository {
   async rankClassesByOrderNumber(
     chapterId: string,
     classIds: string[],
+    memberIds: string[],
   ): Promise<void> {
     if (classIds.length === 0) return;
     const { error } = await this.supabase.rpc(
       'rank_pledge_classes_by_order_number',
-      { p_chapter_id: chapterId, p_class_ids: classIds },
+      {
+        p_chapter_id: chapterId,
+        p_class_ids: classIds,
+        p_member_ids: memberIds,
+      },
     );
     if (error) throw new SupabaseQueryError(error);
   }

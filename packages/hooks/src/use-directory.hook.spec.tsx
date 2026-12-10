@@ -25,9 +25,11 @@ vi.mock("./use-members", () => ({
   useMemberSearch: vi.fn(),
 }));
 const setOrder = { mutateAsync: vi.fn(), isPending: false, error: null };
+const assignClasses = { mutateAsync: vi.fn() };
 vi.mock("./use-pledge-classes", () => ({
   usePledgeClasses: vi.fn(),
   useSetFraternalOrder: () => setOrder,
+  useAssignPledgeClasses: () => assignClasses,
 }));
 vi.mock("./use-role-tiers", () => ({ useRoleTiers: vi.fn() }));
 vi.mock("./use-roles", () => ({ useRoles: vi.fn() }));
@@ -418,3 +420,81 @@ describe("useDirectory", () => {
     });
   });
 });
+
+// #6529: the order view's drag, its guard and its Undo.
+describe("useDirectory's order", () => {
+  const ordered = { ...base, sort: "order:asc" };
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setUp({ permissions: ["members:view", "members:order"] });
+    vi.mocked(useMembers).mockReturnValue(
+      read([
+        member("u1", "Ann Zed", { pledge_class_id: "c1", fraternal_position: 1 }),
+        member("u2", "Bob Young", { pledge_class_id: "c1", fraternal_position: 2 }),
+        member("u3", "Cal Adams", { pledge_class_id: null }),
+      ]),
+    );
+    setOrder.mutateAsync.mockResolvedValue([]);
+    assignClasses.mutateAsync.mockResolvedValue([]);
+  });
+
+  test("drags only for members:order, in the order view, with no filter or search", () => {
+    const { result } = renderHook(() => useDirectory(ordered));
+    expect(result.current.order.draggable).toBe(true);
+    expect(result.current.placeOf("u2")).toBe(2);
+
+    act(() => result.current.search.setQuery("Ann"));
+    expect(result.current.order.draggable).toBe(false);
+
+    const byName = renderHook(() => useDirectory(base));
+    expect(byName.result.current.order.draggable).toBe(false);
+
+    setUp({ permissions: ["members:view", "roles:manage"] });
+    const officer = renderHook(() => useDirectory(ordered));
+    expect(officer.result.current.order.draggable).toBe(false);
+  });
+
+  test("a drop writes the class, and its Undo writes it back", async () => {
+    const { result } = renderHook(() => useDirectory(ordered));
+    let undo: (() => Promise<void>) | null = null;
+    await act(async () => {
+      undo = await result.current.order.drop("u2", "c1", 0);
+    });
+    expect(setOrder.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        classes: [{ id: "c1", member_ids: ["m-u2", "m-u1"] }],
+      }),
+    );
+    await act(async () => undo!());
+    expect(setOrder.mutateAsync).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        classes: [{ id: "c1", member_ids: ["m-u1", "m-u2"] }],
+      }),
+    );
+  });
+
+  test("Undo of a member who had no class takes them back out of it", async () => {
+    const { result } = renderHook(() => useDirectory(ordered));
+    let undo: (() => Promise<void>) | null = null;
+    await act(async () => {
+      undo = await result.current.order.drop("u3", "c1", 1);
+    });
+    await act(async () => undo!());
+    expect(assignClasses.mutateAsync).toHaveBeenCalledWith([
+      { member_id: "m-u3", order_number: null, pledge_class_id: null },
+    ]);
+  });
+
+  test("only the newest drop can be undone", async () => {
+    const { result } = renderHook(() => useDirectory(ordered));
+    let first: (() => Promise<void>) | null = null;
+    await act(async () => {
+      first = await result.current.order.drop("u2", "c1", 0);
+      await result.current.order.drop("u3", "c1", 0);
+    });
+    const calls = setOrder.mutateAsync.mock.calls.length;
+    await expect(first!()).rejects.toThrow();
+    expect(setOrder.mutateAsync.mock.calls.length).toBe(calls);
+  });
+});
+

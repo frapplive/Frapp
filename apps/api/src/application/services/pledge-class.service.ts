@@ -229,8 +229,10 @@ export class PledgeClassService {
    * Since #6529 a number no longer decides the order, so a class in which a
    * member who stayed got a new number is re-ordered by its numbers, then
    * last name. A legacy drag still moves people inside the class, and a typed
-   * number orders by number there, never as a chapter-wide place. A member
-   * who only changed class is landed at their last-name spot by the trigger.
+   * number puts that member at that place in the class, everyone else keeping
+   * the stored order (so one typed number never undoes a drag), never as a
+   * chapter-wide place. A member who only changed class is landed at their
+   * last-name spot by the trigger.
    */
   private async rankRenumberedClasses(
     chapterId: string,
@@ -238,6 +240,7 @@ export class PledgeClassService {
     updated: readonly Member[],
   ): Promise<void> {
     const classIds = new Set<string>();
+    const memberIds: string[] = [];
     for (const member of updated) {
       const was = before.get(member.id.toLowerCase());
       if (!was || !member.pledge_class_id) continue;
@@ -246,12 +249,15 @@ export class PledgeClassService {
         member.pledge_class_id.toLowerCase();
       if (sameClass && was.order_number !== member.order_number) {
         classIds.add(member.pledge_class_id.toLowerCase());
+        memberIds.push(member.id.toLowerCase());
       }
     }
     if (classIds.size > 0) {
-      await this.pledgeClassRepo.rankClassesByOrderNumber(chapterId, [
-        ...classIds,
-      ]);
+      await this.pledgeClassRepo.rankClassesByOrderNumber(
+        chapterId,
+        [...classIds],
+        memberIds,
+      );
     }
   }
 
@@ -263,8 +269,10 @@ export class PledgeClassService {
    * added or removed a member since it was read) is refused with 409, so
    * nobody lands at a place the editor never saw.
    *
-   * Reordering inside a class changes no one's access, so only a move between
-   * classes is judged by the rank and channel rules of {@link assign}.
+   * The rank rule of {@link assign} judges every member listed, since a drop
+   * moves the places of everyone between where the member was and where they
+   * landed (an officer outside the tiers can't reorder others, as they can't
+   * renumber them). The channel rule judges a move between classes.
    */
   async setOrder(
     chapterId: string,
@@ -300,12 +308,15 @@ export class PledgeClassService {
           : [];
       }),
     );
+    await this.assertWithinReach(
+      chapterId,
+      actorUserId,
+      all.flatMap((id) => {
+        const member = byId.get(id);
+        return member ? [member] : [];
+      }),
+    );
     if (moves.length > 0) {
-      await this.assertWithinReach(
-        chapterId,
-        actorUserId,
-        moves.map(({ member }) => member),
-      );
       const touched = new Set(
         moves
           .flatMap(({ from, to }) => [from, to])

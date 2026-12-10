@@ -38,7 +38,8 @@ export const SystemPermissions = {
   MEMBERS_MUTE: 'members:mute',
   // Fraternal order (#6529): drag members into their place in the order and
   // edit the pledge classes (`PledgeClassController`). Migration
-  // `<fraternal order>` gave it to every tier and role holding `roles:manage`.
+  // `20261210191314_fraternal_order.sql` gave it to every tier and role
+  // holding `roles:manage`.
   MEMBERS_ORDER: 'members:order',
 
   POINTS_ADJUST: 'points:adjust',

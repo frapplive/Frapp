@@ -1,7 +1,7 @@
 /**
  * Fraternal order: the order a chapter's pledge classes and the order inside
- * each class make (`spec/behavior/members.md` § Pledge classes and fraternal
- * order; #6529, Paul's decisions of 2026-12-07).
+ * each class make (`spec/behavior/members.md` § Pledge class and order
+ * number; #6529, Paul's decisions of 2026-12-07).
  *
  * Oldest class first. Inside a class, the stored place (`fraternal_position`,
  * set by an officer's drag in the Directory) lowest first; members nobody
@@ -199,6 +199,8 @@ export function fraternalRank(
 export type FraternalDropMember = FraternalRankMember & {
   /** The membership id (`members.id`), what the write lists. */
   id: string;
+  /** The legacy typed number, kept as it is when Undo takes a member back out of a class. */
+  order_number?: number | null;
 };
 
 /** One class's members, first place first, as `PUT /v1/pledge-classes/members-order` takes them. */
@@ -208,7 +210,10 @@ export type ClassOrder = { id: string; member_ids: string[] };
  * What one drop in the order view writes (#6529, decision 4): the classes it
  * touched with their members after the drop, the same classes as they were
  * (what Undo sends back), and each moved member's new class and place, for
- * the optimistic redraw.
+ * the optimistic redraw. A member who had no class can't be listed back into
+ * "none" by an order write, so for them `unclass` names who Undo takes back
+ * out of the class (through `PUT /v1/pledge-classes/assignments`) instead of
+ * `before`.
  *
  * `toIndex` is the place among the target class's **actives** as the view
  * draws them, counted after the dragged member left it. Alumni aren't drawn,
@@ -228,6 +233,7 @@ export function fraternalDrop(input: {
   next: ClassOrder[];
   before: ClassOrder[];
   places: Map<string, { pledge_class_id: string; fraternal_position: number }>;
+  unclass: { member_id: string; order_number: number | null } | null;
 } | null {
   const { members, classes, userId, toClassId } = input;
   const known = new Set(classes.map((entry) => entry.id));
@@ -288,5 +294,57 @@ export function fraternalDrop(input: {
       }),
     );
   }
-  return { next, before, places };
+  const unclass =
+    fromClassId === null
+      ? { member_id: moved.id, order_number: moved.order_number ?? null }
+      : null;
+  return { next, before, places, unclass };
+}
+
+/** One line of the order view as a drag reads it: a class heading, or a member row under the heading above it. */
+export type OrderViewLine =
+  | { heading: true; /** `null` for "No pledge class". */ classId: string | null }
+  | { heading: false };
+
+/**
+ * What a drag in the order view means (#6529), on web and the phone, from
+ * the flat list of headings and rows both draw: the line at `from` dropped
+ * at `to` (its index once moved).
+ *
+ * A heading moved is a class taking the place among the classes that the
+ * class headings above it now count. A member row lands in the class whose
+ * heading is nearest above it, at the place counted from that heading, or
+ * first in the first class when no heading is above it. "No pledge class"
+ * takes no drop and doesn't move, so either gives `null`.
+ */
+export function orderViewDrop(
+  lines: readonly OrderViewLine[],
+  from: number,
+  to: number,
+):
+  | { kind: "class"; place: number }
+  | { kind: "member"; classId: string; index: number }
+  | null {
+  const moved = lines[from];
+  if (!moved) return null;
+  const above = lines.filter((_, index) => index !== from).slice(0, to);
+  if (moved.heading) {
+    if (!moved.classId) return null;
+    return {
+      kind: "class",
+      place: above.filter((line) => line.heading && line.classId).length,
+    };
+  }
+  for (let at = above.length - 1; at >= 0; at -= 1) {
+    const line = above[at]!;
+    if (!line.heading) continue;
+    return line.classId
+      ? { kind: "member", classId: line.classId, index: above.length - at - 1 }
+      : null;
+  }
+  const first = lines.find(
+    (line): line is { heading: true; classId: string } =>
+      line.heading && !!line.classId,
+  );
+  return first ? { kind: "member", classId: first.classId, index: 0 } : null;
 }

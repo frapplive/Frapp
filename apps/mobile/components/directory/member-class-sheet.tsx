@@ -33,7 +33,7 @@ import { BottomSheetScrollView } from "@/lib/sheet-scrollables";
  * Set one member's pledge class and order number from their profile (#3991):
  * the mobile half of web's `MemberPledgeClassSection`
  * (`spec/behavior/members.md` § Pledge class and order number). Offered to a
- * viewer holding `roles:manage`, the permission `PUT
+ * viewer holding `members:order` (#6529), the permission `PUT
  * /v1/pledge-classes/assignments` requires; the API refuses anyone else.
  *
  * Stacked over the profile, as {@link MemberRolesSheet} is. Unlike the roles
