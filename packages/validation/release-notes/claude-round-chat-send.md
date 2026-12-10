@@ -1,1 +1,1 @@
-Chat's Send button now follows the message box's corners: round by default, on the web as on the phone.
+Send in chat and Frapp Intelligence now follows the message box's corners: round by default, on web and phone.

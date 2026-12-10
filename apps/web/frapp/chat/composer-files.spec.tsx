@@ -298,6 +298,10 @@ describe("the composer's plus", () => {
     const onSendGif = vi.fn();
     const user = userEvent.setup();
     render(<Harness uploadTo={null} onSendGif={onSendGif} />);
+    // #7599: this plus sits flush in the box's end too.
+    expect(
+      screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }).className,
+    ).toContain("fr:rounded-send");
     await user.click(
       screen.getByRole("button", { name: COMPOSER_WORDS.sendGif }),
     );

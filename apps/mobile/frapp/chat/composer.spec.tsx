@@ -112,7 +112,7 @@ import {
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
-import { opacity, radius, size } from "@/frapp/theme";
+import { opacity, radius, sendCorner, size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
@@ -259,6 +259,25 @@ describe("the composer's plus on the phone", () => {
     expect(flat(bars[0]!.props.style).borderRadius).toBe(radius.composer);
     // Its own corner, not a search field's (squared to the control corner in #7573).
     expect(radius.composer).not.toBe(radius.field);
+  });
+
+  // #7599: Send and the plus sit flush in the bar's ends, concentric with
+  // its corner: a circle on Soft, the set's `send` corner on the others.
+  it("draws Send and the plus with the corner concentric with the bar", async () => {
+    await draw({ draft: "hi", attach: attachOf() });
+    const flat = (style: unknown): Record<string, unknown> =>
+      Array.isArray(style)
+        ? Object.assign({}, ...style.map(flat))
+        : style && typeof style === "object"
+          ? (style as Record<string, unknown>)
+          : {};
+    for (const node of [sendButton(), byLabel(COMPOSER_WORDS.add)[0]!]) {
+      const style: unknown = node.props.style;
+      expect(
+        flat(typeof style === "function" ? style({ pressed: false }) : style)
+          .borderRadius,
+      ).toBe(sendCorner(size.controlSmall));
+    }
   });
 
   it("draws no plus without anything to add", async () => {

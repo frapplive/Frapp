@@ -12,10 +12,8 @@ import {
   type RefObject,
 } from "react";
 import {
-  ArrowUp,
   Calendar,
   ChartNoAxesColumn,
-  Check,
   CircleCheck,
   Image,
   Paperclip,
@@ -59,8 +57,8 @@ import { cn } from "../ui/cn";
 import { EmojiText } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
 import { growField } from "../ui/grow-field";
-import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
+import { SendButton } from "../ui/send-button";
 import { Menu, type MenuEntry } from "../ui/menu";
 import type { CreateKind } from "@repo/hooks/create-drafts";
 import { EmojiPicker } from "./emoji-picker";
@@ -744,28 +742,14 @@ export function Composer({
           </IconButton>
         }
       />
-      <HoverWord word={reason} steady>
-        <button
-          type="button"
-          aria-label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
-          aria-disabled={blocked}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={submit}
-          className={cn(
-            "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-send fr:border-0 fr:p-0",
-            blocked
-              ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
-              : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
-            FOCUS_CLASS,
-          )}
-        >
-          {editing ? (
-            <Check aria-hidden="true" className="fr:size-icon-small" />
-          ) : (
-            <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
-          )}
-        </button>
-      </HoverWord>
+      <SendButton
+        label={editing ? COMPOSER_WORDS.saveEdit : COMPOSER_WORDS.send}
+        blocked={blocked}
+        reason={reason}
+        reasonId={reasonId}
+        editing={Boolean(editing)}
+        onClick={submit}
+      />
       {/* Send's reason, read with it whether or not the word is showing. */}
       <span id={reasonId} hidden>
         {reason}

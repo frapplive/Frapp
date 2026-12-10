@@ -1,11 +1,10 @@
 "use client";
 
-import { ArrowUp, Sparkle } from "lucide-react";
+import { Sparkle } from "lucide-react";
 import { useId, type RefObject } from "react";
 import { ASK_COPY, ASK_QUESTION_MAX_LENGTH } from "@repo/validation";
 import { cn } from "../ui/cn";
-import { FOCUS_CLASS } from "../ui/focus";
-import { HoverWord } from "../ui/hover-word";
+import { SendButton } from "../ui/send-button";
 
 /**
  * Frapp Intelligence's one field (R11Start, R11Answer): a question or a
@@ -40,26 +39,15 @@ export function AskField({
   const blocked = unmet !== null || value.trim().length === 0;
 
   const send = (
-    <HoverWord word={unmet} steady>
-      <button
-        type="button"
-        aria-label={ASK_COPY.send}
-        aria-disabled={blocked}
-        aria-describedby={unmet ? reasonId : undefined}
-        onClick={() => {
-          if (!blocked) onSend();
-        }}
-        className={cn(
-          "fr:grid fr:size-control fr:shrink-0 fr:place-items-center fr:rounded-send fr:border-0 fr:p-0",
-          blocked
-            ? "fr:cursor-default fr:bg-fill-active fr:text-text-off"
-            : "fr:cursor-pointer fr:bg-main-button fr:text-on-main-button fr:hover:bg-main-button-hover",
-          FOCUS_CLASS,
-        )}
-      >
-        <ArrowUp aria-hidden="true" className="fr:size-icon-small" />
-      </button>
-    </HoverWord>
+    <SendButton
+      label={ASK_COPY.send}
+      blocked={blocked}
+      reason={unmet}
+      reasonId={reasonId}
+      onClick={() => {
+        if (!blocked) onSend();
+      }}
+    />
   );
   const spark = (
     <Sparkle
