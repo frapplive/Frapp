@@ -118,6 +118,33 @@ describe("threadTitle", () => {
     ).toBe("Ices for Saturday");
   });
 
+  it("reads past a code fence or bold that runs over a line break", () => {
+    expect(
+      threadTitle(
+        message({ content: "```\nnpm run dev\n```" }),
+        ready(),
+        VIEWER,
+      ),
+    ).toBe("npm run dev");
+    expect(
+      threadTitle(
+        message({ content: "**Rides\nlist** for Friday" }),
+        ready(),
+        VIEWER,
+      ),
+    ).not.toContain("*");
+  });
+
+  it("cuts a long first line, which also names the header's buttons", () => {
+    const title = threadTitle(
+      message({ content: "word ".repeat(60) }),
+      ready(),
+      VIEWER,
+    );
+    expect(title).toHaveLength(80);
+    expect(title?.endsWith("…")).toBe(true);
+  });
+
   it("names what a message without words holds", () => {
     expect(
       threadTitle(

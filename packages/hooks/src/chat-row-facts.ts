@@ -4,7 +4,10 @@ import {
   withForwardedMasked,
   type BlockState,
 } from "@repo/chat-core/blocks";
-import { replyPreviewText } from "@repo/chat-core/reply-preview";
+import {
+  flattenMessageMarkdown,
+  replyPreviewText,
+} from "@repo/chat-core/reply-preview";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { isDirectChannel } from "@repo/validation";
 import { resolveAuthorLabel } from "./display-names";
@@ -95,12 +98,23 @@ function sourceChannelName(channels: unknown, id: string | null) {
   return isDirectChannel({ type }) ? null : found.name;
 }
 
+/** A title's longest run: a header shows one line, and it names buttons. */
+const THREAD_TITLE_MAX = 80;
+
 /**
  * A thread's title: the first line of the message that started it (Paul,
- * 2026-12-10: "the thread should have a title"; he picked the automatic one,
- * with no name to type, as Slack titles a thread by its first message where
- * Discord asks for a name). Flattened as a quote is (`replyPreviewText`), so
- * a photo alone reads "Attachment" and a forward its copy's words.
+ * 2026-12-10: "the thread should have a title"; he picked the automatic one
+ * over a name someone types). Today's phone thread already names itself by
+ * its parent's words (#4297, `threadHeaderLines`, which the cutover deletes);
+ * this is that rule for the new look on both apps, cut to the first line.
+ *
+ * The words are a quote's (`replyPreviewText`), so a photo alone reads
+ * "Attachment" and a forward its copy's words. The body is flattened whole
+ * before its first line is taken: a code block or bold that runs over a
+ * line break would otherwise leave its marks in the title. Where the first
+ * line isn't how the quote starts (a record mention reads "a task" there),
+ * the quote stands. Cut at 80 characters: the header draws one line, and its
+ * Close and More buttons are named by it.
  *
  * `null` when there is nothing to title it by, and the header keeps the
  * word "Thread": the message hasn't loaded, was deleted, or the viewer's
@@ -114,8 +128,15 @@ export function threadTitle(
   if (!root || root.is_deleted) return null;
   if (hiddenQuoteText(root, blockState, viewerId) !== null) return null;
   const shown = withForwardedMasked(root, blockState, viewerId);
+  const quote = replyPreviewText(shown);
   const firstLine =
-    (shown.content ?? "").split(/\r?\n/).find((line) => line.trim() !== "") ??
-    "";
-  return replyPreviewText({ ...shown, content: firstLine });
+    flattenMessageMarkdown(shown.content ?? "")
+      .split(/\r?\n/)
+      .map((line) => line.replace(/\s+/g, " ").trim())
+      .find((line) => line !== "") ?? "";
+  const title =
+    firstLine !== "" && quote.startsWith(firstLine) ? firstLine : quote;
+  return title.length > THREAD_TITLE_MAX
+    ? `${title.slice(0, THREAD_TITLE_MAX - 1).trimEnd()}…`
+    : title;
 }
