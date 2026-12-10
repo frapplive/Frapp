@@ -38,7 +38,9 @@ function failureLine(error: unknown): string {
  * are a message's, so it isn't bent to this): why, a few words more if the
  * member wants, and before Send exactly what goes with it, who reads it and
  * for how long, because this is the one place Frapp keeps AI text. It can't
- * be closed while the report is out: closing would throw it away.
+ * be closed while the report is out: closing would throw it away. Like
+ * every sheet, it closes by Done or a drag rather than a Cancel button
+ * (web's dialog has one).
  */
 export function ReportAnswerSheet({
   askId,
@@ -151,11 +153,6 @@ export function ReportAnswerSheet({
         <View style={styles.actions}>
           <Button
             size="base"
-            label={AI_REPORT_COPY.cancel}
-            onPress={close}
-          />
-          <Button
-            size="base"
             variant="main"
             label={AI_REPORT_COPY.send}
             unmet={reason ? null : AI_REPORT_COPY.prompt}
@@ -186,5 +183,5 @@ const styles = StyleSheet.create({
   reasonLabel: { flex: 1, ...text("body"), color: color.text },
   attached: { ...text("meta"), color: color.textMuted, minHeight: space[10] },
   failure: { ...text("meta"), color: color.bad },
-  actions: { flexDirection: "row", justifyContent: "flex-end", gap: space[2] },
+  actions: { alignItems: "flex-end" },
 });
