@@ -1,0 +1,285 @@
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  permissions: ["*"] as string[],
+  on: true,
+  tab: "points",
+  config: null as Record<string, unknown> | null,
+  configFailed: false,
+  goals: null as Record<string, unknown> | null,
+  goalsFailed: false,
+  patch: vi.fn(),
+  setGoal: vi.fn(),
+  offline: false,
+  vocabulary: {} as Record<string, string>,
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  usePathname: () => "/settings/chapter/points",
+  useSearchParams: () => new URLSearchParams(`tab=${state.tab}`),
+}));
+vi.mock("./who-can", () => ({
+  WhoCanGroup: () => <p>Who can</p>,
+  PermissionView: () => null,
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    useFeatureModule: () => ({
+      ready: true,
+      on: state.on,
+      canManage: state.permissions.includes("*"),
+      pending: false,
+      set: vi.fn(),
+    }),
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  };
+});
+// The page's model reads these from their own modules, not the barrel.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useCurrentChapter: () => ({
+    data: { org_archetype: "ifc", vocabulary: state.vocabulary },
+  }),
+}));
+vi.mock("@repo/hooks/use-org-config", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useOrgConfig: () => ({
+    data: state.config ?? undefined,
+    isPending: !state.config && !state.configFailed,
+    isError: state.configFailed,
+    isFetching: false,
+    error: new TypeError("Failed to fetch"),
+    refetch: vi.fn(),
+  }),
+  usePatchOrgConfig: () => ({ mutateAsync: state.patch, isPending: false }),
+}));
+vi.mock("@repo/hooks/chapter-goals", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChapterGoals: () => ({
+    data: state.goals ?? undefined,
+    isPending: !state.goals && !state.goalsFailed,
+    isError: state.goalsFailed,
+    isFetching: false,
+    error: new TypeError("Failed to fetch"),
+    refetch: vi.fn(),
+  }),
+  useSetChapterGoals: () => ({ mutateAsync: state.setGoal, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRoles: () => ({
+    data: [
+      { id: "r1", name: "New member" },
+      { id: "r2", name: "Alumni" },
+    ],
+    isError: false,
+    isFetching: false,
+    refetch: vi.fn(),
+  }),
+}));
+
+import { PointsPage } from "./points-page";
+
+const CONFIG = {
+  points: { adjustment_rate_limit_per_hour: 10, anomaly_threshold: 500 },
+  service: { minutes_per_point: 30 },
+  workflows: [{ key: "wf_hours_receipt", label: "", enabled: false }],
+};
+const GOALS = {
+  points: { everyone: 120, roles: [] },
+  service: { everyone: 1200, roles: [{ role_id: "r2", target: null }] },
+  study: { everyone: null, roles: [] },
+};
+
+describe("Settings › Chapter › Points and hours", () => {
+  beforeEach(() => {
+    state.permissions = ["*"];
+    state.on = true;
+    state.tab = "points";
+    state.config = CONFIG;
+    state.configFailed = false;
+    state.goals = GOALS;
+    state.goalsFailed = false;
+    state.offline = false;
+    state.vocabulary = {};
+    state.patch.mockReset();
+    state.patch.mockResolvedValue({});
+    state.setGoal.mockReset();
+    state.setGoal.mockResolvedValue({});
+    toast.mockReset();
+  });
+
+  it("shows Points' limits and goal, in the chapter's word", () => {
+    state.vocabulary = { point: "merit", points: "merits" };
+    render(<PointsPage />);
+    expect(screen.getByRole("heading", { name: "Rules" })).toBeInTheDocument();
+    expect(
+      screen.getByLabelText("Adjustments per officer each hour"),
+    ).toHaveValue("10");
+    expect(
+      screen.getByLabelText("Flag adjustments of this many merits or more"),
+    ).toHaveValue("500");
+    expect(screen.getByText("Merits goal")).toBeInTheDocument();
+    expect(screen.getByText("120 merits")).toBeInTheDocument();
+  });
+
+  it("saves a limit on leaving its field, with the other as stored", async () => {
+    render(<PointsPage />);
+    const field = screen.getByLabelText("Adjustments per officer each hour");
+    await userEvent.clear(field);
+    await userEvent.type(field, "4");
+    await userEvent.tab();
+    expect(state.patch).toHaveBeenCalledWith({
+      points: { adjustment_rate_limit_per_hour: 4, anomaly_threshold: 500 },
+    });
+  });
+
+  it("says a number out of range and sends nothing", async () => {
+    render(<PointsPage />);
+    const field = screen.getByLabelText("Adjustments per officer each hour");
+    await userEvent.clear(field);
+    await userEvent.type(field, "0");
+    await userEvent.tab();
+    expect(screen.getByText("Use a whole number from 1.")).toBeInTheDocument();
+    expect(state.patch).not.toHaveBeenCalled();
+  });
+
+  it("shows Service hours' rate, its example and the proof switch", async () => {
+    state.tab = "service";
+    render(<PointsPage />);
+    expect(screen.getByLabelText("Minutes of service per point")).toHaveValue(
+      "30",
+    );
+    expect(
+      screen.getByText(/A 3-hour shift earns 6 points/),
+    ).toBeInTheDocument();
+    expect(screen.getByText("20 hours, 1 role differs")).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Ask for proof" }),
+    );
+    expect(state.patch).toHaveBeenCalledWith({
+      workflows: [{ key: "wf_hours_receipt", enabled: true }],
+    });
+  });
+
+  it("says a failed proof switch", async () => {
+    state.tab = "service";
+    state.patch.mockRejectedValue(new Error("boom"));
+    render(<PointsPage />);
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Ask for proof" }),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.stringContaining("Couldn't make proof required"),
+    });
+  });
+
+  it("shows only Study hours' goal", () => {
+    state.tab = "study";
+    render(<PointsPage />);
+    expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
+    expect(screen.getByText("Study hours goal")).toBeInTheDocument();
+    expect(screen.getByText("No goal")).toBeInTheDocument();
+  });
+
+  it("shows only the switch while the module is off", () => {
+    state.on = false;
+    render(<PointsPage />);
+    expect(screen.queryByRole("heading", { name: "Rules" })).toBeNull();
+  });
+
+  it("locks the rules for a role that can't change them", () => {
+    state.permissions = ["chapter-config:view"];
+    render(<PointsPage />);
+    expect(
+      screen.getByLabelText("Adjustments per officer each hour"),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(/Your role can't change these\./),
+    ).toBeInTheDocument();
+  });
+
+  it("locks the rules while offline", () => {
+    state.offline = true;
+    render(<PointsPage />);
+    expect(
+      screen.getByLabelText("Adjustments per officer each hour"),
+    ).toBeDisabled();
+  });
+
+  it("says a failed read with a retry", () => {
+    state.config = null;
+    state.configFailed = true;
+    render(<PointsPage />);
+    expect(screen.getByText("Couldn't load the rules.")).toBeInTheDocument();
+  });
+
+  describe("a goal's view", () => {
+    it("saves everyone's goal in minutes", async () => {
+      render(<PointsPage view="goal-service" />);
+      const field = screen.getByLabelText("Everyone (hours)");
+      expect(field).toHaveValue("20");
+      await userEvent.clear(field);
+      await userEvent.type(field, "25");
+      await userEvent.tab();
+      expect(state.setGoal).toHaveBeenCalledWith({
+        everyone: 1500,
+        roles: [{ role_id: "r2", target: null }],
+      });
+    });
+
+    it("lists a role set apart and takes it off", async () => {
+      render(<PointsPage view="goal-service" />);
+      expect(screen.getByLabelText("Alumni (hours)")).toHaveValue("");
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: "Remove Alumni's own service hours goal",
+        }),
+      );
+      expect(state.setGoal).toHaveBeenCalledWith({ everyone: 1200, roles: [] });
+    });
+
+    it("says a failed save under the field", async () => {
+      state.setGoal.mockRejectedValue(new Error("boom"));
+      render(<PointsPage view="goal-points" />);
+      const field = screen.getByLabelText("Everyone (points)");
+      await userEvent.clear(field);
+      await userEvent.type(field, "90");
+      await userEvent.tab();
+      expect(
+        await screen.findByText(/Couldn't save the points goal/),
+      ).toBeInTheDocument();
+    });
+
+    it("says a failed read with a retry", () => {
+      state.goals = null;
+      state.goalsFailed = true;
+      render(<PointsPage view="goal-study" />);
+      expect(screen.getByText("Couldn't load the goals.")).toBeInTheDocument();
+    });
+
+    it("holds the goal for a role that can't change it", () => {
+      state.permissions = ["chapter-config:view", "members:view"];
+      render(<PointsPage view="goal-points" />);
+      expect(screen.getByLabelText("Everyone (points)")).toBeDisabled();
+      expect(
+        screen.queryByRole("button", { name: /Different goal for a role/ }),
+      ).toBeNull();
+    });
+  });
+});
