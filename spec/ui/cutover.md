@@ -9,12 +9,12 @@ and how the flip and the sweep after it move it into place. Why and in what orde
 
 ## Where the new tree lives
 
-| | Web (`apps/web`) | Phone (`apps/mobile`) |
-| --- | --- | --- |
-| Screens, shell, components | `frapp/` | `frapp/` |
-| Routes | `app/(frapp)/x/<route>/page.tsx` | `app/(app)/(frapp)/x/<route>.tsx` |
-| Tokens | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `@repo/theme/tokens`, through `frapp/theme.ts` |
-| What a member's address bar or link shows | `/<route>`, the same as today | `/x/<route>` inside the app |
+|                                           | Web (`apps/web`)                                                                              | Phone (`apps/mobile`)                          |
+| ----------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------- |
+| Screens, shell, components                | `frapp/`                                                                                      | `frapp/`                                       |
+| Routes                                    | `app/(frapp)/x/<route>/page.tsx`                                                              | `app/(app)/(frapp)/x/<route>.tsx`              |
+| Tokens                                    | `@repo/theme/frapp.css`, loaded by `frapp/frapp.css` (Tailwind 4, every class `fr:`-prefixed) | `@repo/theme/tokens`, through `frapp/theme.ts` |
+| What a member's address bar or link shows | `/<route>`, the same as today                                                                 | `/x/<route>` inside the app                    |
 
 The tokens have one source for both apps and the desktop frame, `packages/theme/src/tokens.ts`
 ([`design-system/tokens.md`](design-system/tokens.md)); neither app writes a value of its own. The
@@ -85,16 +85,16 @@ current Terms, to hold a role that grants something, and to have finished joinin
 every read it depends on has answered: today's shell draws the page and redirects once a read
 answers, which is a page of member data on screen first. What the gate does with each answer:
 
-| Answer | Web's new tree | The phone's new tree |
-| --- | --- | --- |
-| A read has not answered | Draws nothing | Draws nothing |
-| A read failed with nothing to go on | An error card with Try again, in place of the app | The same |
-| In no chapter | Hands the account to today's `/join` | Hands the account to today's `/join` |
-| The current Terms are not agreed to | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms` |
-| In several chapters with none chosen | A list of them to open one; a member of one has it opened for them | Hands the account to today's `/chapter-picker` |
-| Roles grant nothing in an only chapter | Hands the account to today's `/no-access` | Its own page, in place of the app: "No access yet", Check again, Sign out |
-| Joined, but the welcome was never finished | Hands the account to today's `/welcome`, except on Settings | Hands the account to today's `/welcome` |
-| A council's space, on a page it does not serve | The app's first page, inside the new tree | The first tab, Chat |
+| Answer                                         | Web's new tree                                                                    | The phone's new tree                                                      |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| A read has not answered                        | Draws nothing                                                                     | Draws nothing                                                             |
+| A read failed with nothing to go on            | An error card with Try again, in place of the app                                 | The same                                                                  |
+| In no chapter                                  | Hands the account to today's `/join`                                              | Hands the account to today's `/join`                                      |
+| The current Terms are not agreed to            | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms`                                     |
+| In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them                | Hands the account to today's `/chapter-picker`                            |
+| Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
+| Joined, but the welcome was never finished     | Hands the account to today's `/welcome`, except on Settings                       | Hands the account to today's `/welcome`                                   |
+| A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
 
 Joining, the welcome and the no-access page are onboarding's screens (Stage 4), so the gate hands
 the account to the ones that exist and draws none of its own. The one it has to draw is the
@@ -287,24 +287,24 @@ the gate's baseline can't record one.
   whose paints the phone's new chat draws as they are (#6851). Whether the new tree draws with them is each family
   brief's to settle; the token lint holds the new tree's own files, not a value a package hands it.
 
-*Changed 2026-12-02 ([#6447](https://github.com/frapplive/Frapp/issues/6447)): until then web's
+_Changed 2026-12-02 ([#6447](https://github.com/frapplive/Frapp/issues/6447)): until then web's
 `lib/` was fenced whole, and the new tree got its API client, its session and its query client from
 today's root, in context, where no rule could see them. Giving the new tree its own root needed them
 by import. The session provider (`lib/providers/frapp-client-provider.tsx`) led to today's UI
 through the bulk-upload clean-up it ran when the account changed; that clean-up moved to today's
-root, which hands it in, so the provider is the same for both apps and leads to nothing fenced.*
+root, which hands it in, so the provider is the same for both apps and leads to nothing fenced._
 
-*Changed 2026-12-01 ([#6515](https://github.com/frapplive/Frapp/issues/6515)): until then this list
+_Changed 2026-12-01 ([#6515](https://github.com/frapplive/Frapp/issues/6515)): until then this list
 opened with what a shared package reaches inside `packages/`. `@repo/hooks` read the legacy theme
 (its avatar tint and default chapter colour, and two glyph-name types), so the chain rule had to stop
 at the app's own legacy. It also listed a phone `lib/` module that imports only `@repo/theme`, which
-the chain rule now catches without being named a look module.*
+the chain rule now catches without being named a look module._
 
-*Changed 2026-12-02 ([#6516](https://github.com/frapplive/Frapp/issues/6516)): until then the chain
+_Changed 2026-12-02 ([#6516](https://github.com/frapplive/Frapp/issues/6516)): until then the chain
 was dependency-cruiser's own `reachable` rule. It gave the same verdict, but its cost grew steeply
 with the new tree, on a gate every PR waits for, and it
 printed one line for every legacy module a bad import led to, for every new-tree file that reached
-it. The numbers are in [`quality-gates.md`](../../docs/ci-cd/quality-gates.md#dependency-cruiser--architectural-boundaries).*
+it. The numbers are in [`quality-gates.md`](../../docs/ci-cd/quality-gates.md#dependency-cruiser--architectural-boundaries)._
 
 ### Tokens
 
@@ -407,10 +407,10 @@ wrapped read of a token (`space[2] as number`, `text("body" as const)`) is still
   sign, or spelt out in a template (`` `${4}` ``). Legal: `0`, a percentage (a string), and every read of a token, whose index or argument may be
   a literal: `space[2]`, `space[2.5]`, `size.row`, `radius.pane`, `...text("body", "bold")`,
   `...elevation("float")`.
-- A key however it is written: `gap`, `"gap"`, `["gap"]`, `` [`gap`] ``.
+- A key however it is written: `gap`, `"gap"`, `["gap"]`, ``[`gap`]``.
 - A spacing step read as a box's size (#6685), web's `size-` and `h-8` on the phone: a style that
   gives both its `width` and its `height` a step up to `space[6]` (`width: space[5], height:
-  space[5]`), and a `height`, `minHeight` or `maxHeight` of `space[8]`. A larger tile, and a step for
+space[5]`), and a `height`, `minHeight` or `maxHeight` of `space[8]`. A larger tile, and a step for
   one side only (a skeleton bar's height), are review's, as on web.
 - `fontWeight` at all, and a string under `fontFamily`. Android ignores a weight on a static face, so
   the family carries it, and the theme's `text()` picks the family.
@@ -585,9 +585,13 @@ message's words there opens `/x/channel` on it, at the message it names (`frapp/
 Open event, a record pill, `/events?event=…`) opens `/x/event` on it, except one for its editor, a
 day or the hours, which the new screen doesn't have yet (#7005). A task's link or mention (a chat
 card's Open task, a record pill, Activity's `?task=`, `?review=` or `?extension=`, `/events?task=…`)
-opens `/x/task` on it (#7007). Every other link leaves the app as it does today, a web page
-to the in-app browser and a `mailto:` to the mail app, a dashboard page included, until what it
-names has a screen in the new look (`frapp/chat/open-link.ts`, #6851 steps 4a2 and 4e).
+opens `/x/task` on it (#7007). A document's link or mention opens `/x/resource-file`, a folder's
+`/x/resources`, minutes' `/x/minutes`, a member's `/x/member` and a prospect's `/x/prospect`, each
+pushed over the chat; an album's opens today's `/photo-album`, since Photos has no new-look screen
+yet (#7609). One table decides all of these: the `frapp` rows of `@repo/validation`'s
+`web-addresses.ts`, read by `frapp/chat/open-link.ts`. Every other link leaves the app as it does
+today, a web page to the in-app browser and a `mailto:` to the mail app, until what it names has a
+screen in the new look.
 
 The phone's shell carries the app-wide pieces as pills at the top of the window, in the new tokens
 (`frapp/shell/status-pills.tsx`): the connection, on today's rule (`connectionIndicator`), whose
@@ -596,8 +600,8 @@ as the phone records a meeting. Restart to update joins them once an over-the-ai
 downloaded, on the rule today's pill reads (`lib/updates/update-ready.ts`, #7103), its symbol in
 the chapter's colour like the desktop sidebar's. All stay over an open sheet, menu or dialog, and the connection
 pill can be dismissed: [`connection-state.md` § One indicator](resilience/connection-state.md#one-indicator). Today's pills step aside under `/x`. A press on the recording
-opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3: the one
-screen of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
+opens that meeting's minutes, which is today's screen until meetings are rebuilt in Stage 3. It and
+an album link (`/photo-album`, #7609) are the screens of today's app the new tree opens. Counts and the bell's dot read on load and on refetch, as
 web's do, until Stage 2. What's new opens by itself, once, as the system's sheet with web's words
 (`frapp/shell/whats-new-host.tsx`, #6697), inside the gate, so it decides nothing while the gate is
 deciding. It shares today's decision and markers (`lib/whats-new-decision.ts`), so an entry shows
@@ -712,8 +716,8 @@ everyone over, and the sweep PR right after it deletes everything legacy (the ep
 moves everyone over; the next PR deletes everything legacy"). Two PRs keep the flip small enough to
 review and to revert. This section owns the sequence; the `ui-cutover` skill links here.
 
-*Corrected 2026-12-01 (audit of Stage 0, #6440): this section first described one PR that also
-deleted every legacy component and the Signet theme, and a migration that dropped only the table.*
+_Corrected 2026-12-01 (audit of Stage 0, #6440): this section first described one PR that also
+deleted every legacy component and the Signet theme, and a migration that dropped only the table._
 
 ### The flip PR
 

@@ -18,6 +18,7 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import { mayReadTask, taskDisplayStatus } from '#domain/utils/task-read';
 import { reportCaughtFailure } from '../../infrastructure/observability/report-caught-failure';
+import { ownMentionOrigins } from './chat-push-preview';
 import { ChannelAccessService } from './channel-access.service';
 import { ChatBlockService } from './chat-block.service';
 import { NotificationService } from './notification.service';
@@ -225,7 +226,7 @@ export class TaskMentionService {
     // A chapter with Tasks off reminds nobody: its chips can't be read
     // either (`GET /v1/tasks/mentions` is `@RequireModule('tasks')`).
     if (!isModuleEnabled(message.enabled_modules, 'tasks')) return [];
-    const ids = extractTaskMentionIds(message.content);
+    const ids = extractTaskMentionIds(message.content, ownMentionOrigins());
     if (ids.length === 0) return [];
     try {
       return await this.remind(message, ids);

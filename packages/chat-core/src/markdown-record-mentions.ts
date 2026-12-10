@@ -82,6 +82,7 @@ function recordMention({ kind, id }: RecordMentionTarget): RecordMentionNode {
 }
 
 type Kinds = readonly RecordMentionKind[];
+type Origins = readonly string[];
 
 /**
  * A text node split around its tokens. One with none is handed back as it
@@ -92,9 +93,10 @@ type Kinds = readonly RecordMentionKind[];
 function splitText(
   node: MdastNode & { value: string },
   kinds: Kinds,
+  origins: Origins,
 ): MdastNode[] {
   const value = node.value;
-  const spans = findRecordMentionSpans(value).filter((span) =>
+  const spans = findRecordMentionSpans(value, origins).filter((span) =>
     kinds.includes(span.kind),
   );
   if (spans.length === 0) return [node];
@@ -131,9 +133,10 @@ function splitText(
 function linkedRecord(
   node: MdastNode,
   kinds: Kinds,
+  origins: Origins,
 ): RecordMentionTarget | null {
   if (node.type !== "link" || typeof node.url !== "string") return null;
-  const target = recordOfMentionHref(node.url);
+  const target = recordOfMentionHref(node.url, origins);
   if (!target || !kinds.includes(target.kind)) return null;
   const [label, ...rest] = node.children ?? [];
   if (rest.length > 0 || label?.type !== "text") return null;
@@ -147,7 +150,7 @@ const OPAQUE = new Set(["link", "linkReference", "definition"]);
  * The walk. Iterative, with an explicit stack, for the reason
  * `markdown-mentions.ts` gives: mdast nesting is the author's to choose.
  */
-function liftMentions(tree: MdastNode, kinds: Kinds): void {
+function liftMentions(tree: MdastNode, kinds: Kinds, origins: Origins): void {
   const stack: MdastNode[] = [tree];
   while (stack.length > 0) {
     const node = stack.pop()!;
@@ -155,10 +158,12 @@ function liftMentions(tree: MdastNode, kinds: Kinds): void {
     const next: MdastNode[] = [];
     for (const child of node.children) {
       if (child.type === "text" && typeof child.value === "string") {
-        next.push(...splitText(child as MdastNode & { value: string }, kinds));
+        next.push(
+          ...splitText(child as MdastNode & { value: string }, kinds, origins),
+        );
         continue;
       }
-      const linked = linkedRecord(child, kinds);
+      const linked = linkedRecord(child, kinds, origins);
       if (linked) {
         next.push(recordMention(linked));
         continue;
@@ -170,14 +175,26 @@ function liftMentions(tree: MdastNode, kinds: Kinds): void {
   }
 }
 
+/**
+ * Where the reader's own dashboard is (#7609): a token on that origin counts
+ * as well as production's (`recordMentionOrigins`), so an address copied on a
+ * staging dashboard draws as its record on a staging build.
+ */
+export interface RecordMentionsOptions {
+  origins?: Origins;
+}
+
 /** Every kind's mentions, for the new chat's renderers. */
-export function remarkRecordMentions() {
-  return (tree: MdastNode): void => liftMentions(tree, RECORD_MENTION_KINDS);
+export function remarkRecordMentions(options: RecordMentionsOptions = {}) {
+  const origins = options.origins ?? [];
+  return (tree: MdastNode): void =>
+    liftMentions(tree, RECORD_MENTION_KINDS, origins);
 }
 
 const TASKS_ONLY: Kinds = ["task"];
 
 /** Task mentions alone, for the legacy renderers, which chip nothing else. */
-export function remarkTaskMentions() {
-  return (tree: MdastNode): void => liftMentions(tree, TASKS_ONLY);
+export function remarkTaskMentions(options: RecordMentionsOptions = {}) {
+  const origins = options.origins ?? [];
+  return (tree: MdastNode): void => liftMentions(tree, TASKS_ONLY, origins);
 }

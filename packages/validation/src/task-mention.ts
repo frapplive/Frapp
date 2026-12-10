@@ -57,8 +57,11 @@ export function taskMentionToken(taskId: string): string {
 }
 
 /** The task an address names, when the address is exactly a task mention. */
-export function taskIdOfMentionHref(href: string): string | null {
-  const target = recordOfMentionHref(href);
+export function taskIdOfMentionHref(
+  href: string,
+  origins: readonly string[] = [],
+): string | null {
+  const target = recordOfMentionHref(href, origins);
   return target?.kind === "task" ? target.id : null;
 }
 
@@ -71,8 +74,11 @@ export interface TaskMentionSpan {
 }
 
 /** Every task token in `text`, in order. */
-export function findTaskMentionSpans(text: string): TaskMentionSpan[] {
-  return findRecordMentionSpans(text)
+export function findTaskMentionSpans(
+  text: string,
+  origins: readonly string[] = [],
+): TaskMentionSpan[] {
+  return findRecordMentionSpans(text, origins)
     .filter((span) => span.kind === "task")
     .map((span) => ({ start: span.start, end: span.end, taskId: span.id }));
 }
@@ -81,10 +87,13 @@ export function findTaskMentionSpans(text: string): TaskMentionSpan[] {
  * The tasks a message body mentions, once each, in order, at most
  * {@link TASK_MENTIONS_MAX}: the tokens in its {@link mentionableProse}.
  */
-export function extractTaskMentionIds(content: string): string[] {
+export function extractTaskMentionIds(
+  content: string,
+  origins: readonly string[] = [],
+): string[] {
   const prose = mentionableProse(content);
   const ids: string[] = [];
-  for (const span of findTaskMentionSpans(prose)) {
+  for (const span of findTaskMentionSpans(prose, origins)) {
     if (!ids.includes(span.taskId)) ids.push(span.taskId);
     if (ids.length === TASK_MENTIONS_MAX) break;
   }
@@ -95,8 +104,11 @@ export function extractTaskMentionIds(content: string): string[] {
  * Whether a body may hold a task mention in any shape a renderer chips (a bare
  * token, `<token>`, a token in emphasis): a cheap check before the walk.
  */
-export function hasTaskMention(content: string): boolean {
-  return hasRecordMention(content, ["task"]);
+export function hasTaskMention(
+  content: string,
+  origins: readonly string[] = [],
+): boolean {
+  return hasRecordMention(content, ["task"], origins);
 }
 
 // ---------------------------------------------------------------------------

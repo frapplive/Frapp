@@ -108,6 +108,7 @@ import {
   type SlashCommand,
 } from "@repo/chat-core/integrations";
 import { MODULE_CATALOG } from "@repo/org-archetypes";
+import { ownOrigins } from "@/frapp/chat/own-link";
 
 /** The composer holds only the `/` that opens the slash palette (#3781). */
 function isBareSlash(trimmedText: string): boolean {
@@ -1133,7 +1134,7 @@ export function Composer({
     },
     [renderPlusForm],
   );
-  const refreshTaskMentions = useRefreshTaskMentionsAfterSend();
+  const refreshTaskMentions = useRefreshTaskMentionsAfterSend(ownOrigins());
   const submit = useCallback(() => {
     if (!editor) return;
     const typed = chatText(editor).trim();

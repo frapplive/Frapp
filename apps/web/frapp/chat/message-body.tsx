@@ -1,6 +1,7 @@
 "use client";
 
 import { isValidElement, memo, type ReactNode } from "react";
+import Link from "next/link";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isSafeHref } from "@repo/chat-core/links";
@@ -18,6 +19,7 @@ import {
   skipsMarkdownParse,
   type HastNode,
 } from "@repo/chat-core/markdown";
+import { ownOrigins, ownPath } from "./own-link";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
 import { FOCUS_CLASS } from "../ui/focus";
@@ -102,6 +104,9 @@ export const WORD_ELEMENTS: Components = {
   pre: ({ children }) => <>{children}</>,
 };
 
+const LINK_CLASS =
+  "fr:break-words fr:text-accent-text fr:underline fr:underline-offset-2";
+
 /** The words a chip draws, for `onChip`: its text, through any emoji. */
 function textOf(node: ReactNode): string {
   if (typeof node === "string" || typeof node === "number") return String(node);
@@ -134,7 +139,9 @@ export const MessageBody = memo(function MessageBody({
       remarkPlugins={[
         [remarkDepthCap, { content, flatten }],
         [remarkMessageTitles, { content }],
-        remarkRecordMentions,
+        // This dashboard's own address counts as well as production's, so a
+        // staging link draws as its record on staging (#7609).
+        [remarkRecordMentions, { origins: ownOrigins() }],
         [remarkBareUrls, { content }],
         remarkBreaks,
         [
@@ -170,19 +177,24 @@ export const MessageBody = memo(function MessageBody({
         h3: ({ children }) => (
           <h3 className={cn(TITLE_CLASS, "fr:font-semibold")}>{children}</h3>
         ),
-        a: ({ href, children }) =>
-          href && isSafeHref(href) ? (
+        a: ({ href, children }) => {
+          if (!href || !isSafeHref(href)) return <>{children}</>;
+          const inPlace = ownPath(href);
+          return inPlace ? (
+            <Link href={inPlace} prefetch={false} className={LINK_CLASS}>
+              {children}
+            </Link>
+          ) : (
             <a
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="fr:break-words fr:text-accent-text fr:underline fr:underline-offset-2"
+              className={LINK_CLASS}
             >
               {children}
             </a>
-          ) : (
-            <>{children}</>
-          ),
+          );
+        },
         mark: ({ className, children }) => {
           const open =
             onChip && className === MENTION_CLASS

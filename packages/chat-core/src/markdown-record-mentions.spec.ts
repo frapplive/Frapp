@@ -143,3 +143,27 @@ describe("remarkTaskMentions, for the legacy renderers", () => {
     ]);
   });
 });
+
+describe("the reader's own origin (#7609)", () => {
+  const STAGING = "https://app.staging.frapp.live";
+  const own = `${STAGING}/documents?document=${ID}`;
+  const paragraph = (): Node => ({
+    type: "root",
+    children: [{ type: "paragraph", children: [text(`see ${own}`)] }],
+  });
+
+  it("lifts a token on the given origin, as well as production's", () => {
+    const tree = paragraph();
+    remarkRecordMentions({ origins: [STAGING] })(tree as never);
+    expect(tree.children?.[0]?.children).toEqual([
+      text("see "),
+      pill("document", "a document"),
+    ]);
+  });
+
+  it("leaves it a link's text without that origin", () => {
+    const tree = paragraph();
+    remarkRecordMentions()(tree as never);
+    expect(tree.children?.[0]?.children).toEqual([text(`see ${own}`)]);
+  });
+});
