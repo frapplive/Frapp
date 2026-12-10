@@ -23,12 +23,21 @@ export function dayStartsFor(now: Date, count: number): Date[] {
   return starts;
 }
 
+/**
+ * The moment the owner's clock reads `wall` (a wall time written as UTC, as `wallIn` gives). The zone's offset is read at
+ * the answer itself, twice, for a day the clocks change. A time the clocks skip (02:30 on the spring change) is the
+ * moment an hour later (03:30); one they repeat (01:30 on the autumn change) is its first pass.
+ */
+export function momentAt(wall: number): Date {
+  const ahead = (at: number) => wallIn(new Date(at)) - at;
+  const at = wall - ahead(wall - ahead(wall));
+  // In the skipped hour the clock never reads `wall`: the sum lands an hour early, before the change.
+  return new Date(wallIn(new Date(at)) === wall ? at : at + 3_600_000);
+}
+
 /** The moment the day `date` falls on began, in the owner's time zone: what "today" counts from. */
 export function dayStart(date: Date): Date {
-  const midnight = Date.parse(`${dayIn(date)}T00:00:00Z`);
-  // How far the zone's clock is from UTC, read at the answer itself: the second pass is for a day the clocks change.
-  const ahead = (at: number) => wallIn(new Date(at)) - at;
-  return new Date(midnight - ahead(midnight - ahead(midnight)));
+  return momentAt(Date.parse(`${dayIn(date)}T00:00:00Z`));
 }
 
 /** A time in the owner's zone, as "Dec 5, 18:00": when a usage limit lifts, wherever that is said. */

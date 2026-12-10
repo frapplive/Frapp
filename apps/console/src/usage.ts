@@ -27,7 +27,7 @@ import { NEVER_PICKED_UP, type AnyKind } from "./starts.js";
 export const USAGE_DAYS = 7;
 
 export interface UsageWindow {
-  starts: { plan: number; build: number; test: number; answer: number; chore: number; investigate: number; resume: number; failed: number };
+  starts: { plan: number; build: number; test: number; answer: number; chore: number; investigate: number; resume: number; job: number; failed: number };
   sessions: number;
   /** Tool calls: what an agent asked the console to do, not the handshakes around them. */
   calls: number;
@@ -58,7 +58,7 @@ export interface AccountUsage {
 
 const keyOf = (githubId: number | string, label: string) => `${Number(githubId)}\n${label}`;
 
-const emptyWindow = (): UsageWindow => ({ starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, failed: 0 }, sessions: 0, calls: 0, hours: 0 });
+const emptyWindow = (): UsageWindow => ({ starts: { plan: 0, build: 0, test: 0, answer: 0, chore: 0, investigate: 0, resume: 0, job: 0, failed: 0 }, sessions: 0, calls: 0, hours: 0 });
 
 /** Hours to one decimal place, as a page and a tool both show them. */
 const tenths = (hours: number) => Math.round(hours * 10) / 10;

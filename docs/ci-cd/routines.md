@@ -48,6 +48,31 @@ repository itself, which is unproven: fresh-session mode failed on 2026-11-08 (�
 first run can't reach the repository or the GitHub MCP, bind it to a session made for it, as the
 routines are.
 
+## Console jobs (moving the routines over)
+
+*2026-12-10 (Paul, [#7584](https://github.com/frapplive/Frapp/issues/7584)):* the routines move into the
+Frapp console as **scheduled jobs**, so their runs stop spending one account's usage and stop failing on
+the scheduled session's quirks. The console starts a job's agent on its schedule in whichever connected
+account has room, through its start queue and pacing, the same way it starts a plan or a build
+([`apps/console/src/jobs.ts`](../../apps/console/src/jobs.ts)). The owner turns each job on and sets its days
+and time in the console's **Settings › Jobs**; each job starts off, and **Run now** there makes a run by
+hand. A run shows on the console's Work page and in its call log, writes its summary on the jobs ledger
+[#7587](https://github.com/frapplive/Frapp/issues/7587), and when it ends the console itself comments its
+[run record](#run-record-all-routines) on #2966, as `frapp-console[bot]`, which the heartbeat trusts.
+
+| Job | Skill | Default (ET) | Takes over |
+| --- | --- | --- | --- |
+| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 21:07 | Board Sweep's Backlog grooming ([`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) Pass B) only |
+
+The heartbeat's row for a job (`CONSOLE_JOBS` in `routine-heartbeat.mjs`) judges nothing until it carries the
+day the job was switched on, and holds the job's days and time in code: a schedule the owner moves in
+Settings › Jobs needs that row moved too, or the heartbeat judges the old slot. A job that takes over only
+part of a routine moves that part alone: the phase leaves the routine's skill once the job has run once with
+a `done` record and a ledger comment, and the routine itself keeps running. Only a routine that has moved
+over whole loses its heartbeat row and has its Claude scheduled task switched off, after its job's first
+`done` run. Switching the task off is the owner's step (or an agent's he is attending, with
+`update_trigger`). Until then both run.
+
 The scheduled GitHub Actions watchdogs (uptime, backups, Supabase quota, npm audit, conformance,
 the stuck-run sweep) are not routines and are listed in
 [`agent-infra.md`](agent-infra.md); a routine doesn't repeat what one of them already checks.
@@ -239,7 +264,8 @@ whatever its outcome, ends with one record the repository can see:
    ```
 
    `<slug>` is the routine's skill directory name: `beta-watch`, `board-sweep` or
-   `weekly-upkeep`. A phase skill run inside a routine posts no record of its own; the routine's
+   `weekly-upkeep`, or a [console job](#console-jobs-moving-the-routines-over)'s, such as `backlog-grooming`,
+   whose record the console writes. A phase skill run inside a routine posts no record of its own; the routine's
    one record covers it.
 2. **`done`** means the run did its job, and a run with nothing to do did its job: a clean slice,
    an empty inbox, no PR because nothing was worth fixing. A single check you couldn't run is
@@ -267,7 +293,9 @@ of its last two scheduled runs both say the sandbox wasn't up; the rules, includ
 count as down, are in
 [`scripts/ci/routine-heartbeat.mjs`](../../scripts/ci/routine-heartbeat.mjs), and the alert's row is
 in [`alert-routing.md`](../ops/alert-routing.md#automated-github-issue-alerts). Only
-comments from the owner's account count, because the repository is public.
+comments from the owner's account count, because the repository is public, and the console's own
+records for its [jobs](#console-jobs-moving-the-routines-over), which it posts as `frapp-console[bot]`:
+a console job's agent posts no record.
 
 ## Settings (per routine)
 

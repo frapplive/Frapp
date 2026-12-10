@@ -11,7 +11,13 @@
 .stf .fld{max-width:160px}
 .stf .fld input:disabled{color:var(--mut)}
 .stf .note{padding:0}
-.stb{display:flex;align-items:center}
+.stb{display:flex;align-items:center;gap:8px}
+/* Settings › Jobs (#7584): a job's days as seven checkboxes, and its last run under the fields. */
+.stj{border:0;margin:0;padding:0}
+.sjd{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13.5px}
+.sjc{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.sjk{padding:0;grid-template-columns:80px minmax(0,1fr)}
+#jobs .stf+.stf{margin-top:10px}
 .sti{width:18px;height:18px;flex:none;color:var(--mut)}
 .sto{width:100%;border:0;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
 .sto:hover{background:var(--held)}

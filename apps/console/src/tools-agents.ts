@@ -291,6 +291,8 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           start: one.start,
           kind: kindWord(one.kind),
           ...(one.issue !== null ? { issue: one.issue } : {}),
+          // A scheduled job (#7584) has no issue: it is named by its job.
+          ...(one.job ? { job: one.job, title: one.title } : {}),
           account: one.account,
           started: one.startedAt.toISOString(),
           why: one.why,
@@ -301,6 +303,7 @@ export const agentTools = ({ target, writer }: Kit): Tool[] => [
           row: row.id,
           kind: kindWord(row.kind),
           ...(row.issue !== null ? { issue: row.issue, title: row.title } : {}),
+          ...(row.job ? { job: row.job, title: row.title } : {}),
           ...(row.message !== null ? { message: row.message } : {}),
           ...(row.plan !== null ? { plan: row.plan } : {}),
           state: row.state,
