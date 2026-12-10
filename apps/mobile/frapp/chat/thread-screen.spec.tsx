@@ -82,6 +82,8 @@ vi.mock("@repo/hooks", async () => {
       isStarred: () => false,
     }),
     useToggleGifFavorite: () => ({ mutate: vi.fn() }),
+    // Imported authors' own pictures (#1231): none here.
+    useAuthorAvatars: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,

@@ -1,7 +1,10 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { DirectoryRow } from "@repo/hooks";
+import {
+  directoryFixture,
+  directoryRowFixture,
+} from "@repo/hooks/directory-fixtures";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -69,82 +72,26 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     list: input.list,
     ...state.dir,
   }),
-  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
 }));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+}));
 vi.mock("@repo/hooks/gone-after-recheck", () => ({
   useGoneAfterRecheck: () => false,
 }));
 
-function row(
-  userId: string,
-  name: string,
-  extra: Partial<DirectoryRow> = {},
-): DirectoryRow {
-  return {
-    member: { id: `m-${userId}`, user_id: userId } as DirectoryRow["member"],
-    name,
-    line: null,
-    lineReady: true,
-    pending: false,
-    rank: null,
-    tied: 0,
-    figure: null,
-    own: false,
-    ...extra,
-  };
-}
+const row = directoryRowFixture;
 
 function directory(overrides: Record<string, unknown> = {}) {
-  const rows = [
-    row("u1", "Aaron Blake", { line: "Spring 2025" }),
-    row("u2", "Andre Whitfield", { pending: true, line: "New Member" }),
-    row("u3", "Ben Castillo", { lineReady: false }),
-  ];
-  return {
-    status: "ready",
-    error: null,
-    retry: vi.fn(),
-    read: { data: [] },
-    chapterName: "Northfield",
-    classWord: "Pledge class",
-    counts: { actives: 47, alumni: 212, invited: 3 },
-    can: { invite: false, giveRole: false, seesPhoneReach: false },
-    modules: { points: true, service: true },
-    roles: [],
-    givableRoles: [],
-    sort: "name:asc",
-    sortOptions: [
-      { value: "name:asc", label: "Name", says: "Sorted by name" },
-      { value: "office", label: "Office", says: "Sorted by office" },
-    ],
-    standing: null,
-    filters: [],
-    filterCount: 0,
-    clearFilters: vi.fn(),
-    showRole: state.showRole,
-    shown: rows.length,
-    total: rows.length,
-    rows,
-    offices: [],
-    classSections: [],
-    search: {
-      query: "",
-      setQuery: state.setQuery,
-      on: false,
-      words: [],
-      loading: false,
-      isError: false,
-      retry: vi.fn(),
-      actives: [],
-      alumni: [],
-    },
-    invited: { status: "ready", waiting: [], recent: [] },
-    ...overrides,
-  };
+  return directoryFixture(
+    { fn: vi.fn, showRole: state.showRole, setQuery: state.setQuery },
+    overrides,
+  );
 }
 
 beforeEach(() => {

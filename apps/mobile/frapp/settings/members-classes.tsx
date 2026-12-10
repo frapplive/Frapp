@@ -1,10 +1,7 @@
-import { useMemo } from "react";
 import { View } from "react-native";
 import {
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  classMemberCounts,
-  pledgeClassGroup,
   useClassWords,
   useGroups,
   useMembers,
@@ -13,10 +10,10 @@ import {
   type ClassMember,
   type PledgeClass,
 } from "@repo/hooks";
+import { usePledgeClassMentions } from "@repo/hooks/members-classes-model";
 import {
   CLASS_MENTION_COPY,
   PLEDGE_CLASS_SETTINGS_COPY,
-  memberCountLabel,
 } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { directoryOrderPath } from "../directory/order-path";
@@ -78,8 +75,13 @@ function ClassList({
   const read = usePledgeClasses({ enabled: true });
   const membersRead = useMembers();
   const members = membersRead.data as ClassMember[] | undefined;
-  const counts = useMemo(() => classMemberCounts(members ?? []), [members]);
   const groups = useGroups();
+  const mentions = usePledgeClassMentions({
+    members,
+    groups: groups.data,
+    setMentionable: useSetGroupMentionable(),
+    say: (line) => toast({ line }),
+  });
   const classes = read.data ?? [];
   return (
     <View style={styles.groups}>
@@ -113,8 +115,7 @@ function ClassList({
               <MentionRow
                 key={entry.id}
                 entry={entry}
-                count={members ? (counts.get(entry.id) ?? 0) : null}
-                mention={pledgeClassGroup(groups.data, entry.id)}
+                mentions={mentions}
                 mayMention={mayMention}
               />
             ))}
@@ -129,33 +130,27 @@ function ClassList({
 /** One class: its name, its member count, and who may @mention it. */
 function MentionRow({
   entry,
-  count,
-  mention,
+  mentions,
   mayMention,
 }: {
   entry: PledgeClass;
-  count: number | null;
-  mention: { id: string; mentionable: boolean } | undefined;
+  mentions: ReturnType<typeof usePledgeClassMentions>;
   mayMention: boolean;
 }) {
-  const setMentionable = useSetGroupMentionable();
   const { isOffline } = useConnection();
+  const mention = mentions.mentionOf(entry.id);
   return (
     <Row
       size="compact"
       title={entry.name}
-      meta={count === null ? undefined : memberCountLabel(count)}
+      meta={mentions.countLabel(entry.id)}
       trailing={
         mention ? (
           <Switch
             label={CLASS_MENTION_COPY.switchLabel(entry.name)}
             checked={mention.mentionable}
-            disabled={!mayMention || setMentionable.isPending || isOffline}
-            onCheckedChange={(on) =>
-              setMentionable
-                .mutateAsync({ id: mention.id, mentionable: on })
-                .catch(() => toast({ line: CLASS_MENTION_COPY.saveFailed }))
-            }
+            disabled={!mayMention || mentions.mentionPending || isOffline}
+            onCheckedChange={(on) => mentions.setMention(mention.id, on)}
           />
         ) : undefined
       }

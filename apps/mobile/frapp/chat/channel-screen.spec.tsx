@@ -107,6 +107,8 @@ vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
   useForwardMessage: () => ({ mutateAsync: state.forwardSend }),
   useSendMinutes: () => ({ mutateAsync: state.minutesSend }),
 }));
+// The crest is a bundled image, which only Metro reads.
+vi.mock("./system-avatar", () => ({ systemAvatar: () => 1 }));
 vi.mock("@repo/hooks", async () => {
   const names = await vi.importActual<
     typeof import("@repo/hooks/display-names")
@@ -178,6 +180,8 @@ vi.mock("@repo/hooks", async () => {
       data: channelId ? state.background[channelId] : undefined,
     }),
     useCurrentChapter: () => ({ data: undefined }),
+    // Imported authors' own pictures (#1231): none here.
+    useAuthorAvatars: () => ({ data: undefined }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -1203,8 +1207,12 @@ describe("a channel on the phone", () => {
           message.id === "m3" ? { ...message, is_deleted: true } : message,
         );
         await draw();
+        // A face opens its sender's page, and holds as its row does; only
+        // the rows are counted.
         const holdable = pressables().filter(
-          (node) => typeof node.props.onLongPress === "function",
+          (node) =>
+            typeof node.props.onLongPress === "function" &&
+            node.props.testID !== "row-face",
         );
         expect(holdable).toHaveLength(messages.length - 1);
         await expect(holdOn("Count me in")).rejects.toThrow();

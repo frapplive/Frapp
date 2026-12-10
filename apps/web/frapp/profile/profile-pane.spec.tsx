@@ -53,6 +53,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useConfirmAvatar: () => ({ mutateAsync: state.confirmPhoto }),
   useRemoveAvatar: () => ({ mutate: state.removePhoto }),
   putSignedUpload: state.put,
+}));
+// Give a role's dialog is the Directory's (`@repo/hooks/member-page`), which
+// reads the write where it lives.
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 

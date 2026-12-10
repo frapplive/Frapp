@@ -109,6 +109,7 @@ import {
   REFUSAL_CONFIRM_MS,
 } from "./join-denied";
 import { realtimeAuthPending } from "./realtime-auth";
+import { compareInstants } from "./instant-order";
 
 export type ConnectionStatus = "live" | "polling" | "reconnecting" | "offline";
 
@@ -1742,7 +1743,9 @@ class ChatRealtimeManager {
             each.action_type === action.action_type,
         );
         if (!held) return applyReactionInsert(cache, action);
-        if (held.created_at > action.created_at) return cache;
+        if (compareInstants(held.created_at, action.created_at) > 0) {
+          return cache;
+        }
         return applyActionUpdate(cache, action);
       });
     }

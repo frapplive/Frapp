@@ -42,11 +42,14 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useDirectory: () => state.dir,
-  useMemberByUserId: () => ({ data: state.profile, isError: false }),
   useMemberDisplayNames: () => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
+}));
+// The page's Message reads these at their own paths (`useMemberMessage`).
+vi.mock("@repo/hooks/use-chat-safety", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat-safety")>()),
   useBlockedUserIds: () => ({
     status: "ready",
     ids: new Set(),
@@ -54,10 +57,20 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     isRetrying: false,
     retry: vi.fn(),
   }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chat")>()),
   useGetOrCreateDm: () => ({ mutate: state.dm, isPending: false }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useMemberByUserId: () => ({ data: state.profile, isError: false }),
   useCorrectMemberProfile: () => ({ mutate: vi.fn(), isPending: false }),
   useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
   useRemoveMember: () => ({ mutate: state.remove, isPending: false }),
+}));
+vi.mock("@repo/hooks/standings", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/standings")>()),
   useStandings: (metric: string | null) => ({
     windowOptions: [],
     window: "semester",

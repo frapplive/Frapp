@@ -3,12 +3,10 @@
 import type { ReactNode } from "react";
 import {
   DIRECTORY_WORDS as WORDS,
-  drawsRank,
-  rankSpoken,
-  tieWords,
   useMemberDisplayNames,
   type DirectoryRow,
 } from "@repo/hooks";
+import { directoryRowMarks } from "@repo/hooks/directory-views";
 import { lit } from "../chat/search-pane";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
@@ -90,11 +88,12 @@ export function MemberRow({
   grip?: ReactNode;
 }) {
   const faces = useMemberDisplayNames();
-  const userId = row.member.user_id;
-  const draws = ranked && drawsRank(row.rank, previousRank);
-  const spoken = ranked ? rankSpoken(row.rank, row.tied) : null;
-  const tie = ranked && draws ? tieWords(row.tied) : null;
-  const result = mode?.resultOf(row.member.id) ?? null;
+  const { userId, draws, spoken, tie, result } = directoryRowMarks(
+    row,
+    previousRank,
+    ranked,
+    mode,
+  );
   const face = (
     <Face
       name={row.name}

@@ -22,9 +22,10 @@ export type {
  * a caller without it opens the link in the in-app browser instead.
  *
  * Only two things load in it: the three video players (see
- * `LinkPreviewVideo` and `stayOnPlayer` in
- * `components/chat/link-preview-card.tsx`, which keep the WebView's top
- * frame on the video's own player page), and the phone's PDF viewer, our
+ * `stayOnPlayer` and `PLAYER_WEBVIEW_SETTINGS` in
+ * `lib/chat/video-player.ts`, which keep the WebView's top frame on the
+ * video's own player page; used by today's `components/chat/
+ * link-preview-card.tsx` and the new look's `frapp/chat/link-preview.tsx`), and the phone's PDF viewer, our
  * own static page (`frapp/resources/pdf-file.tsx`, 3C8, #7300). Don't
  * render arbitrary web content in it: Android's WebView shares a
  * FileProvider authority with Stripe (#6430), reached only from a page's
@@ -33,7 +34,8 @@ export type {
  */
 const webView = createIsolatedModule<WebViewModule>({
   packageName: "react-native-webview",
-  whenUnavailable: "video links open in the browser, and PDFs in the share sheet.",
+  whenUnavailable:
+    "video links open in the browser, and PDFs in the share sheet.",
   load: requireWebView,
 });
 

@@ -40,7 +40,8 @@ class FrappChatPushModule : Module() {
     // (#7079), for the sweep that takes deleted messages' pushes out of the
     // tray. Read by `apps/mobile/lib/notifications/chat-push-style.ts`.
     Function("chatPushStacks") {
-      appContext.reactContext?.let { ChatPushPresentationDelegate(it).stackedMessageIds() } ?: emptyMap()
+      appContext.reactContext?.let { ChatPushPresentationDelegate(it).stackedMessageIds() }
+        ?: emptyMap<String, List<String>>()
     }
 
     // At sign-out: the conversation shortcuts chat pushes published, and the

@@ -207,3 +207,13 @@ export function videoEmbedOrigin(provider: VideoEmbedProvider): string {
   // Any id of the right shape gives the same origin.
   return new URL(PROVIDERS[provider].player("x")).origin;
 }
+
+/**
+ * A video player iframe's permissions on the web (#6410): play, full screen,
+ * and the player's own links. One home for today's card and the new look's.
+ */
+export const VIDEO_PLAYER_ALLOW =
+  "autoplay; encrypted-media; picture-in-picture; fullscreen";
+/** The player iframe's sandbox: scripts and its own origin, nothing more. */
+export const VIDEO_PLAYER_SANDBOX =
+  "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox";

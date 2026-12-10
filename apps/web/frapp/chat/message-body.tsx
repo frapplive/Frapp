@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, type ReactNode } from "react";
+import { isValidElement, memo, type ReactNode } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
 import remarkBreaks from "remark-breaks";
 import { isSafeHref } from "@repo/chat-core/links";
@@ -20,6 +20,7 @@ import {
 } from "@repo/chat-core/markdown";
 import { cn } from "../ui/cn";
 import { Emoji } from "../ui/emoji";
+import { FOCUS_CLASS } from "../ui/focus";
 import { RecordPill } from "./record-pill";
 import { TaskPill } from "./task-pill";
 
@@ -101,13 +102,31 @@ export const WORD_ELEMENTS: Components = {
   pre: ({ children }) => <>{children}</>,
 };
 
+/** The words a chip draws, for `onChip`: its text, through any emoji. */
+function textOf(node: ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join("");
+  if (isValidElement<{ children?: ReactNode; alt?: string }>(node)) {
+    return node.props.alt ?? textOf(node.props.children);
+  }
+  return "";
+}
+
 export const MessageBody = memo(function MessageBody({
   content,
   chips,
+  onChip,
 }: {
   content: string;
   /** Which `@` words pinged someone (`useMentionChips`). */
   chips: (token: string) => boolean;
+  /**
+   * What a press on an `@` chip does, from its words (`@Alex Brandt`): open
+   * who it names (#3726, `mentionedUserId`). `null` for a chip that names
+   * no one (a role, someone who left), which stays a plain mark, as does
+   * every chip without it.
+   */
+  onChip?: (handle: string) => (() => void) | null;
 }) {
   const flatten = skipsMarkdownParse(content);
   return (
@@ -164,9 +183,26 @@ export const MessageBody = memo(function MessageBody({
           ) : (
             <>{children}</>
           ),
-        mark: ({ className, children }) => (
-          <mark className={className}>{children}</mark>
-        ),
+        mark: ({ className, children }) => {
+          const open =
+            onChip && className === MENTION_CLASS
+              ? onChip(textOf(children))
+              : null;
+          return open ? (
+            <button
+              type="button"
+              onClick={open}
+              className={cn(
+                "fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
+                FOCUS_CLASS,
+              )}
+            >
+              <mark className={className}>{children}</mark>
+            </button>
+          ) : (
+            <mark className={className}>{children}</mark>
+          );
+        },
         [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
       }}
     >

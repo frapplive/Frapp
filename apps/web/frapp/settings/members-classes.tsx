@@ -1,12 +1,9 @@
 "use client";
 
-import { useMemo } from "react";
 import {
   DIRECTORY_ORDER_SORT,
   MEMBERS_PAGE_WORDS as WORDS,
   SETTINGS_WINDOW_WORDS,
-  classMemberCounts,
-  pledgeClassGroup,
   useClassWords,
   useCreatePledgeClass,
   useGroups,
@@ -16,6 +13,7 @@ import {
   type ClassMember,
   type PledgeClass,
 } from "@repo/hooks";
+import { usePledgeClassMentions } from "@repo/hooks/members-classes-model";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   CLASS_MENTION_COPY,
@@ -23,7 +21,6 @@ import {
   PLEDGE_CLASS_SETTINGS_COPY,
   WEB_ADDRESS_PARAMS,
   addPledgeClassLabel,
-  memberCountLabel,
 } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { PLACE_PATHS } from "../shell/pages";
@@ -159,35 +156,31 @@ function ClassSwitches({
   mayMention: boolean;
 }) {
   const groups = useGroups();
-  const setMentionable = useSetGroupMentionable();
   const { isOffline } = useNetwork();
-  const counts = useMemo(() => classMemberCounts(members ?? []), [members]);
+  const rows = usePledgeClassMentions({
+    members,
+    groups: groups.data,
+    setMentionable: useSetGroupMentionable(),
+    say: (line) => toast({ line }),
+  });
   return (
     <Group>
       {classes.map((entry) => {
-        const mention = pledgeClassGroup(groups.data, entry.id);
+        const mention = rows.mentionOf(entry.id);
         return (
           <Row
             key={entry.id}
             size="compact"
             current={entry.id === item}
             title={entry.name}
-            meta={
-              members ? memberCountLabel(counts.get(entry.id) ?? 0) : undefined
-            }
+            meta={rows.countLabel(entry.id)}
             trailing={
               mention ? (
                 <Switch
                   label={CLASS_MENTION_COPY.switchLabel(entry.name)}
                   checked={mention.mentionable}
-                  disabled={!mayMention || setMentionable.isPending || isOffline}
-                  onCheckedChange={(on) =>
-                    setMentionable
-                      .mutateAsync({ id: mention.id, mentionable: on })
-                      .catch(() =>
-                        toast({ line: CLASS_MENTION_COPY.saveFailed }),
-                      )
-                  }
+                  disabled={!mayMention || rows.mentionPending || isOffline}
+                  onCheckedChange={(on) => rows.setMention(mention.id, on)}
                 />
               ) : undefined
             }

@@ -4,9 +4,7 @@ import { Check } from "lucide-react";
 import { useRef, useState } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
-  accentSwatchGroups,
   chatBackgroundErrorCopy,
-  customAccentHex,
   usePatchOrgConfig,
   usePendingConfigKeys,
   useChapterChatBackground,
@@ -19,17 +17,16 @@ import {
 } from "@repo/hooks";
 import type { AccentSwatch } from "@repo/hooks/chapter-identity";
 import {
-  chapterMarkDraftOf,
-  chapterMarkLettersDiff,
-  chapterMarkShortNameDiff,
-} from "@repo/hooks/chapter-tab";
+  CHAPTER_BACKGROUND_OPTIONS,
+  chapterMarkControls,
+  chapterProfileOfflineRefusal,
+  holidaySeasonSwitch,
+  useAccentPicker,
+} from "@repo/hooks/chapter-profile-model";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
-  CHAT_BACKGROUND_BUILT_INS,
-  CHAT_BACKGROUND_LABELS,
   CHAT_BACKGROUND_PHOTO_NOTE,
   CHAPTER_SHORT_NAME_MAX_LENGTH,
-  HOLIDAY_SEASON_COPY,
   acceptAttribute,
   inspectUploadFile,
   type ChatBackgroundKey,
@@ -53,13 +50,13 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * and words.
  */
 
+function say(line: string) {
+  toast({ line });
+}
+
 /** Says a change can't be made offline, and is true when it can't. */
 function useRefuseOffline(): () => boolean {
-  const { isOffline } = useNetwork();
-  return () => {
-    if (isOffline) toast({ line: WORDS.offline });
-    return isOffline;
-  };
+  return chapterProfileOfflineRefusal(useNetwork().isOffline, say);
 }
 
 /**
@@ -69,10 +66,14 @@ function useRefuseOffline(): () => boolean {
  * name and the switch through the audited config PATCH, each its own key.
  */
 export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
-  const { isOffline } = useNetwork();
-  const patch = usePatchOrgConfig();
-  const lettersPending = usePendingConfigKeys().has("branding");
-  const canManage = settings.canManage && !isOffline;
+  const mark = chapterMarkControls({
+    settings,
+    patch: usePatchOrgConfig(),
+    isOffline: useNetwork().isOffline,
+    lettersPending: usePendingConfigKeys().has("branding"),
+    savedOrSaid,
+    say,
+  });
   // The mark draws through `chapterMarkFor`, which keeps an organization's
   // hidden letters out (FIJI).
   const branding = settings.branding;
@@ -86,18 +87,8 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
             label={WORDS.shortName}
             value={settings.branding.short_name ?? ""}
             maxLength={CHAPTER_SHORT_NAME_MAX_LENGTH}
-            disabled={!canManage}
-            onSave={(next) =>
-              savedOrSaid(() =>
-                patch.mutateAsync({
-                  branding: chapterMarkShortNameDiff(
-                    next,
-                    settings.branding,
-                    settings.lettersHidden,
-                  ),
-                }),
-              )
-            }
+            disabled={!mark.canManage}
+            onSave={mark.saveShortName}
           />
           {settings.lettersHidden ? null : (
             <Group>
@@ -106,15 +97,9 @@ export function MarkView({ settings }: { settings: ChapterProfileSettings }) {
                 trailing={
                   <Switch
                     label={WORDS.showLetters}
-                    checked={chapterMarkDraftOf(branding).showLetters}
-                    disabled={!canManage || lettersPending}
-                    onCheckedChange={(next) =>
-                      patch
-                        .mutateAsync({
-                          branding: chapterMarkLettersDiff(next, false),
-                        })
-                        .catch(() => toast({ line: WORDS.lettersFailed }))
-                    }
+                    checked={mark.showLetters}
+                    disabled={mark.lettersDisabled}
+                    onCheckedChange={mark.setLetters}
                   />
                 }
               />
@@ -230,22 +215,13 @@ function LogoRow({
  * at once; a failure says so and puts the stored one back.
  */
 export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
-  const update = useUpdateChapter();
-  const refuseOffline = useRefuseOffline();
-  const { isOffline } = useNetwork();
-  const [picking, setPicking] = useState<string | null>(null);
-  const shown = picking ?? settings.accent;
-  const editable = settings.canEditProfile && !isOffline;
-  const { organization, more } = accentSwatchGroups(settings.orgName);
-
-  const pick = (hex: string) => {
-    if (refuseOffline() || hex.toUpperCase() === shown.toUpperCase()) return;
-    setPicking(hex);
-    update
-      .mutateAsync({ accent_color: hex })
-      .catch(() => toast({ line: WORDS.accentFailed }))
-      .finally(() => setPicking(null));
-  };
+  const accent = useAccentPicker({
+    settings,
+    update: useUpdateChapter(),
+    isOffline: useNetwork().isOffline,
+    savedOrSaid,
+    say,
+  });
 
   const group = (title: string, swatches: readonly AccentSwatch[]) => (
     <section className="fr:flex fr:flex-col fr:gap-1">
@@ -259,9 +235,9 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
           <Swatch
             key={`${swatch.name}-${swatch.hex}`}
             swatch={swatch}
-            picked={swatch.hex.toUpperCase() === shown.toUpperCase()}
-            disabled={!editable}
-            onPick={() => pick(swatch.hex)}
+            picked={accent.picked(swatch)}
+            disabled={!accent.editable}
+            onPick={() => accent.pick(swatch.hex)}
           />
         ))}
       </div>
@@ -271,22 +247,14 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
   return (
     <>
       {settings.canEditProfile ? null : <ReadOnlyLine />}
-      {organization.length > 0 ? group(WORDS.organization, organization) : null}
-      {group(organization.length > 0 ? WORDS.moreColors : WORDS.colors, more)}
+      {accent.groups.map((entry) => group(entry.title, entry.swatches))}
       <SavedField
         label={WORDS.customColor}
-        value={shown}
+        value={accent.shown}
         maxLength={7}
-        disabled={!editable}
-        check={(next) =>
-          customAccentHex(next) ? null : WORDS.customColorProblem
-        }
-        onSave={(next) =>
-          savedOrSaid(
-            () => update.mutateAsync({ accent_color: customAccentHex(next)! }),
-            WORDS.accentFailed,
-          )
-        }
+        disabled={!accent.editable}
+        check={accent.checkCustom}
+        onSave={accent.saveCustom}
       />
     </>
   );
@@ -329,14 +297,6 @@ function Swatch({
   );
 }
 
-const BACKGROUND_OPTIONS = [
-  ...CHAT_BACKGROUND_BUILT_INS.map((key) => ({
-    value: key as ChatBackgroundKey,
-    title: CHAT_BACKGROUND_LABELS[key],
-  })),
-  { value: "photo" as ChatBackgroundKey, title: CHAT_BACKGROUND_LABELS.photo },
-];
-
 /**
  * Chat background: the chapter's default, which every channel without its
  * own shows, then the Holiday season's switch (#6149). A pick saves at
@@ -376,6 +336,13 @@ export function BackgroundView({
   }
 
   const stored = current.data.background as ChatBackgroundKey;
+  const season = holidaySeasonSwitch({
+    stored: current.data.holiday_season,
+    holiday,
+    editable,
+    isOffline,
+    say,
+  });
   const save = (
     background: ChatBackgroundKey,
     photo?: { body: Blob; filename: string; contentType: string },
@@ -405,7 +372,7 @@ export function BackgroundView({
         <Choices
           label={WORDS.background}
           value={picking ?? stored}
-          options={BACKGROUND_OPTIONS}
+          options={CHAPTER_BACKGROUND_OPTIONS}
           editable={editable && !isOffline && !setDefault.isPending}
           onChange={pick}
         />
@@ -454,19 +421,14 @@ export function BackgroundView({
       </section>
       <Group>
         <Row
-          title={HOLIDAY_SEASON_COPY.label}
-          meta={HOLIDAY_SEASON_COPY.description}
+          title={season.label}
+          meta={season.meta}
           trailing={
             <Switch
-              label={HOLIDAY_SEASON_COPY.label}
-              checked={current.data.holiday_season ?? true}
-              disabled={!editable || isOffline}
-              onCheckedChange={(next) =>
-                holiday.mutate(next, {
-                  onError: () =>
-                    toast({ line: HOLIDAY_SEASON_COPY.saveFailed }),
-                })
-              }
+              label={season.label}
+              checked={season.checked}
+              disabled={season.disabled}
+              onCheckedChange={season.onChange}
             />
           }
         />

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import {
   useDecideEventExcuse,
   useMemberDisplayNames,
@@ -8,7 +7,12 @@ import {
   useSendEventExcuse,
   useWithdrawEventExcuse,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  eventExcusesCount,
+  useAskExcuse,
+  useEventExcuseDecisions,
+  withdrawMyExcuse,
+} from "@repo/hooks/event-excuses-view";
 import {
   EVENT_PAGE_WORDS,
   type EventPageExcuse,
@@ -36,33 +40,18 @@ export function EventExcuses({
   eventId: string;
   excuses: { rows: EventPageExcuse[]; toDecide: number };
 }) {
-  const decide = useDecideEventExcuse();
+  const { busy, pending, decide } = useEventExcuseDecisions(
+    useDecideEventExcuse(),
+    eventId,
+    (line) => toast({ line }),
+  );
   const { avatarFor, avatarTintFor } = useMemberDisplayNames();
-  const [deciding, setDeciding] = useState<string | null>(null);
-
-  function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
-    setDeciding(`${row.userId}:${decision}`);
-    decide.mutate(
-      { eventId, userId: row.userId, decision },
-      {
-        onError: (error) =>
-          toast({
-            line: `${EVENT_PAGE_WORDS.decideFailed} ${errorCopy(error)}`,
-          }),
-        onSettled: () => setDeciding(null),
-      },
-    );
-  }
 
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
         title={EVENT_PAGE_WORDS.excuses}
-        count={
-          excuses.toDecide > 0
-            ? EVENT_PAGE_WORDS.toDecide(excuses.toDecide)
-            : undefined
-        }
+        count={eventExcusesCount(excuses.toDecide)}
       />
       <Group>
         {excuses.rows.map((row) => (
@@ -83,18 +72,18 @@ export function EventExcuses({
                   <Button
                     size="small"
                     variant="quiet"
-                    pending={deciding === `${row.userId}:DECLINED`}
-                    disabled={deciding !== null}
-                    onClick={() => onDecide(row, "DECLINED")}
+                    pending={pending(row, "DECLINED")}
+                    disabled={busy}
+                    onClick={() => decide(row, "DECLINED")}
                   >
                     {EVENT_PAGE_WORDS.decline}
                   </Button>
                   <Button
                     size="small"
                     variant="quiet"
-                    pending={deciding === `${row.userId}:APPROVED`}
-                    disabled={deciding !== null}
-                    onClick={() => onDecide(row, "APPROVED")}
+                    pending={pending(row, "APPROVED")}
+                    disabled={busy}
+                    onClick={() => decide(row, "APPROVED")}
                   >
                     {EVENT_PAGE_WORDS.approve}
                   </Button>
@@ -123,7 +112,9 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = useWithdrawEventExcuse();
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
+    toast({ line }),
+  );
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -160,18 +151,8 @@ export function MyExcuse({
             <Button
               size="small"
               variant="quiet"
-              pending={withdraw.isPending}
-              onClick={() =>
-                withdraw.mutate(
-                  { eventId },
-                  {
-                    onError: (error) =>
-                      toast({
-                        line: `${EVENT_PAGE_WORDS.withdrawFailed} ${errorCopy(error)}`,
-                      }),
-                  },
-                )
-              }
+              pending={withdraw.pending}
+              onClick={withdraw.withdraw}
             >
               {EVENT_PAGE_WORDS.withdraw}
             </Button>
@@ -202,23 +183,18 @@ export function AskExcuseDialog({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const send = useSendEventExcuse();
-  const edit = useEditEventExcuse();
-  const write = editing === null ? send : edit;
-  const [typed, setTyped] = useState<string | null>(null);
-  const reason = typed ?? editing ?? "";
-  const trimmed = reason.trim();
-  const [problem, setProblem] = useState<string | null>(null);
+  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const { write, trimmed } = ask;
 
   async function submit() {
     if (!trimmed || write.isPending) return;
-    setProblem(null);
+    ask.clearProblem();
     try {
       await write.mutateAsync({ eventId, reason: trimmed });
-      setTyped(null);
+      ask.sent();
       onOpenChange(false);
     } catch (error) {
-      setProblem(`${EVENT_PAGE_WORDS.sendFailed} ${errorCopy(error)}`);
+      ask.failed(error);
     }
   }
 
@@ -227,10 +203,10 @@ export function AskExcuseDialog({
       open={open}
       onOpenChange={(next) => {
         if (!next && write.isPending) return;
-        setProblem(null);
+        ask.clearProblem();
         onOpenChange(next);
       }}
-      title={editing === null ? EVENT_PAGE_WORDS.ask : EVENT_PAGE_WORDS.askEdit}
+      title={ask.title}
       line={subtitle}
       actions={
         <>
@@ -238,7 +214,7 @@ export function AskExcuseDialog({
             variant="quiet"
             disabled={write.isPending}
             onClick={() => {
-              setProblem(null);
+              ask.clearProblem();
               onOpenChange(false);
             }}
           >
@@ -251,7 +227,7 @@ export function AskExcuseDialog({
             pending={write.isPending}
             unmet={trimmed ? null : EVENT_PAGE_WORDS.askUnmet}
           >
-            {editing === null ? EVENT_PAGE_WORDS.send : EVENT_PAGE_WORDS.save}
+            {ask.submitLabel}
           </Button>
         </>
       }
@@ -263,15 +239,12 @@ export function AskExcuseDialog({
           void submit();
         }}
       >
-        <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={problem}>
+        <Field label={EVENT_PAGE_WORDS.askPlaceholder} error={ask.problem}>
           <TextArea
-            value={reason}
+            value={ask.reason}
             autoFocus
             maxLength={EVENT_EXCUSE_REASON_MAX}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              if (problem) setProblem(null);
-            }}
+            onChange={(event) => ask.type(event.target.value)}
           />
         </Field>
       </form>

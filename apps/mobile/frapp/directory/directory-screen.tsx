@@ -3,9 +3,6 @@ import { StyleSheet, Text, View } from "react-native";
 import { useLocalSearchParams } from "expo-router";
 import {
   DIRECTORY_WORDS as WORDS,
-  drawsRank,
-  rankSpoken,
-  tieWords,
   useDirectory,
   useMemberDisplayNames,
   usePledgeClasses,
@@ -13,6 +10,12 @@ import {
   type DirectoryList,
   type DirectoryRow,
 } from "@repo/hooks";
+import {
+  directoryLookedThrough,
+  directoryModulesOn,
+  directoryRowMarks,
+  directoryViews,
+} from "@repo/hooks/directory-views";
 import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
 import {
   CONTROL_WORDS,
@@ -85,7 +88,6 @@ export function DirectoryScreen({
 } = {}) {
   const nav = useShellNav();
   const modules = useChapterModules();
-  const ready = modules.status === "ready";
   const [asked, setAsked] = useState<DirectoryList>(opensOn);
   const params = useLocalSearchParams<{ [DIRECTORY_SORT_PARAM]?: string }>();
   const [sort, setSort] = useState<string | null>(
@@ -94,8 +96,7 @@ export function DirectoryScreen({
   const dir = useDirectory({
     list: asked,
     sort,
-    pointsOn: ready && modules.isEnabled("points"),
-    serviceOn: ready && modules.isEnabled("hours"),
+    ...directoryModulesOn(modules),
   });
   // Invited only for someone who can invite: the hook answers Actives
   // otherwise, with Actives' sorts and filters.
@@ -118,31 +119,7 @@ export function DirectoryScreen({
     setSort(null);
   };
 
-  const views: { value: DirectoryList; label: string; count: number }[] = [
-    {
-      value: "actives",
-      label: dir.council ? WORDS.members : WORDS.actives,
-      count: dir.counts.actives,
-    },
-    ...(dir.council
-      ? []
-      : [
-          {
-            value: "alumni" as const,
-            label: WORDS.alumni,
-            count: dir.counts.alumni,
-          },
-        ]),
-    ...(dir.can.invite
-      ? [
-          {
-            value: "invited" as const,
-            label: WORDS.invited,
-            count: dir.counts.invited,
-          },
-        ]
-      : []),
-  ];
+  const views = directoryViews(dir);
 
   const more = [
     ...(dir.can.invite && list !== "invited"
@@ -616,12 +593,7 @@ function SearchResults({
         <Text style={styles.nobodyTitle}>
           {WORDS.nobodyNamed(search.query.trim())}
         </Text>
-        <Text style={styles.count}>
-          {WORDS.lookedThrough(
-            dir.counts.actives,
-            dir.council ? null : dir.counts.alumni,
-          )}
-        </Text>
+        <Text style={styles.count}>{directoryLookedThrough(dir)}</Text>
         {onInvite ? (
           <Button
             size="base"
@@ -691,12 +663,12 @@ export function MemberRows({
   return (
     <Group>
       {rows.map((row, index) => {
-        const userId = row.member.user_id;
-        const draws =
-          ranked && drawsRank(row.rank, rows[index - 1]?.rank ?? null);
-        const spoken = ranked ? rankSpoken(row.rank, row.tied) : null;
-        const tie = ranked && draws ? tieWords(row.tied) : null;
-        const result = mode?.resultOf(row.member.id) ?? null;
+        const { userId, draws, spoken, tie, result } = directoryRowMarks(
+          row,
+          rows[index - 1]?.rank ?? null,
+          ranked,
+          mode,
+        );
         const face = (
           <Face
             name={row.name}

@@ -4,14 +4,17 @@ import {
   CATEGORY_NAME_MAX,
   CHAPTER_CHANNELS_WORDS as WORDS,
   CHAPTER_CHAT_WORDS,
-  categoryNameProblem,
-  categoryRenameUnmet,
   useCategoryActions,
   useChannelTree,
   useNewChannelForm,
   usePermissionList,
   type ChapterCategoryRow,
 } from "@repo/hooks";
+import {
+  categoryRows,
+  useCategoryEditing,
+  useCategoryRename,
+} from "@repo/hooks/chapter-channels-model";
 import { CONTROL_WORDS, canCreateChannel } from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { color, space } from "../theme";
@@ -150,8 +153,8 @@ function Categories({
 }) {
   const { isOffline } = useConnection();
   const actions = useCategoryActions(categories, tell);
-  const [renaming, setRenaming] = useState<ChapterCategoryRow | null>(null);
-  const [deleting, setDeleting] = useState<ChapterCategoryRow | null>(null);
+  const { renaming, setRenaming, deleting, setDeleting, confirmDelete } =
+    useCategoryEditing(actions.remove);
   return (
     <View>
       <SectionHeader title={WORDS.categories} count={categories.length} />
@@ -159,26 +162,12 @@ function Categories({
         label={WORDS.categories}
         movable={!isOffline && categories.length > 1}
         waiting={actions.waiting}
-        rows={categories.map((category) => ({
-          key: category.id,
-          label: category.name,
-          title: category.name,
-          menu: [
-            {
-              label: WORDS.rename,
-              icon: "edit",
-              onSelect: () => setRenaming(category),
-              disabled: isOffline,
-            },
-            {
-              label: WORDS.delete,
-              icon: "delete",
-              onSelect: () => setDeleting(category),
-              danger: true,
-              disabled: isOffline,
-            },
-          ],
-        }))}
+        rows={categoryRows(categories, {
+          offline: isOffline,
+          icons: { rename: "edit", delete: "delete" },
+          onRename: setRenaming,
+          onDelete: setDeleting,
+        })}
         onMove={actions.move}
       >
         <AddLine
@@ -215,11 +204,7 @@ function Categories({
               variant="danger"
               size="base"
               label={WORDS.deleteConfirm}
-              onPress={() => {
-                const category = deleting;
-                setDeleting(null);
-                if (category) void actions.remove(category);
-              }}
+              onPress={confirmDelete}
             />
           </>
         }
@@ -237,17 +222,11 @@ function RenameDialog({
   onRename: (id: string, name: string) => Promise<boolean>;
   onClose: () => void;
 }) {
-  const [draft, setDraft] = useState(category.name);
-  const [sending, setSending] = useState(false);
-  const unmet = categoryRenameUnmet(draft, category.name);
-  const save = () => {
-    if (unmet || sending) return;
-    setSending(true);
-    void onRename(category.id, draft).then((done) => {
-      setSending(false);
-      if (done) onClose();
-    });
-  };
+  const { draft, setDraft, sending, unmet, problem, save } = useCategoryRename(
+    category,
+    onRename,
+    onClose,
+  );
   return (
     <Dialog
       open
@@ -272,7 +251,7 @@ function RenameDialog({
         </>
       }
     >
-      <Field label={WORDS.nameField} error={categoryNameProblem(draft)}>
+      <Field label={WORDS.nameField} error={problem}>
         <TextField
           size="base"
           autoFocus

@@ -8,6 +8,8 @@ import {
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,
+  VIDEO_PLAYER_ALLOW,
+  VIDEO_PLAYER_SANDBOX,
   type VideoEmbed,
 } from "@repo/validation";
 import { PlayGlyph } from "@/components/chat/chat-glyphs";
@@ -118,12 +120,6 @@ export function LinkPreviewCard({
   );
 }
 
-/** The iframe's permissions: play, full screen, and the player's own links. */
-const PLAYER_ALLOW =
-  "autoplay; encrypted-media; picture-in-picture; fullscreen";
-const PLAYER_SANDBOX =
-  "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox";
-
 /**
  * A video link's thumbnail and play button, then its player (#6410), the way
  * Discord and Slack play a YouTube link in place.
@@ -160,9 +156,9 @@ function LinkPreviewVideo({
         <iframe
           src={videoEmbedPlayerUrl(embed)}
           title={title ? `${provider} video: ${title}` : `${provider} video`}
-          allow={PLAYER_ALLOW}
+          allow={VIDEO_PLAYER_ALLOW}
           allowFullScreen
-          sandbox={PLAYER_SANDBOX}
+          sandbox={VIDEO_PLAYER_SANDBOX}
           referrerPolicy="strict-origin-when-cross-origin"
           className="absolute inset-0 h-full w-full border-0"
         />

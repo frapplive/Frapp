@@ -42,36 +42,11 @@ vi.mock("@repo/chat-core/reported-message-reads", () => ({
 vi.mock("@repo/hooks", async () => {
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  const { modulePermissions } = await vi.importActual<
-    typeof import("@repo/hooks/module-settings")
-  >("@repo/hooks/module-settings");
-  const tiers = [
-    { id: "t1", name: "Exec board", permissions: ["polls:create"] },
-    { id: "t2", name: "Members", permissions: [] },
-  ];
+  const { chapterChatHookMocks } =
+    await import("@repo/hooks/chapter-chat-fixtures");
   return {
     ...actual,
-    useChatReportAttachments: (_id: string, enabled: boolean) =>
-      enabled
-        ? {
-            isPending: false,
-            isError: false,
-            data: [
-              {
-                filename: "flyer.pdf",
-                content_type: "application/pdf",
-                byte_size: 2048,
-                download_url: "https://files.example/flyer.pdf",
-              },
-            ],
-            refetch: vi.fn(),
-          }
-        : {
-            isPending: true,
-            isError: false,
-            data: undefined,
-            refetch: vi.fn(),
-          },
+    ...chapterChatHookMocks(state, vi.fn),
     useChannelTree: () => ({
       loaded: state.channels !== undefined,
       failed: false,
@@ -104,75 +79,6 @@ vi.mock("@repo/hooks", async () => {
       save: state.saveChannel,
     }),
     useChapterAccent: () => null,
-    useFeatureModule: (module?: { key: string }) => ({
-      ready: true,
-      on: module ? state.modules[module.key] !== false : true,
-      canManage: state.permissions.includes("*"),
-      pending: false,
-      set: state.setModule,
-    }),
-    useWhoCan: () => ({
-      loading: false,
-      failed: false,
-      retry: vi.fn(),
-      hues: new Map(),
-      rowsFor: (key: string) =>
-        modulePermissions(key).map((entry) => ({
-          permission: entry.permission,
-          label: entry.label,
-          description: entry.description,
-          value: "Exec board",
-        })),
-      viewOf: () => ({
-        canEdit: true,
-        tiers: tiers.map((tier) => ({
-          tier,
-          held: tier.permissions.length > 0,
-          reason: null,
-          pending: false,
-        })),
-        rolesApart: [],
-        addable: [],
-        tierHeading: "Tiers",
-        keptNote: "",
-        setTier: state.setTier,
-        takeAway: vi.fn(),
-        add: vi.fn(),
-      }),
-    }),
-    useMyPermissions: () => ({
-      data: state.permissionsLoaded
-        ? { permissions: state.permissions }
-        : undefined,
-    }),
-    usePermissionList: () => (state.permissionsLoaded ? state.permissions : []),
-    useChannels: () => ({
-      data: state.channels,
-      isError: false,
-      refetch: vi.fn(),
-    }),
-    useChatReports: (status: string, _channel?: string, enabled = true) => {
-      state.reportsAsked.push({ status, enabled });
-      return {
-        data: enabled ? state.reports[status] : undefined,
-        isError: false,
-        isPaused: false,
-        error: null,
-        refetch: vi.fn(),
-      };
-    },
-    useResolveChatReport: () => ({ mutateAsync: state.resolve }),
-    useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
-    useMemberDisplayNames: () => ({
-      nameFor: (id: string) => ({ u1: "Devin Okafor" })[id] ?? null,
-    }),
-    useNow: () => Date.parse("2026-12-09T12:00:00Z"),
-    useOrgConfig: () => ({
-      data: { birthday_channel_id: null },
-      isError: false,
-    }),
-    usePatchOrgConfig: () => ({ mutateAsync: state.patch }),
-    usePendingConfigKeys: () => new Set(),
   };
 });
 
@@ -193,36 +99,13 @@ import {
   ChapterChatScreen,
   ReportQueueScreen,
 } from "@/frapp/settings/chapter-chat-screen";
+import {
+  ANNOUNCEMENTS_CHANNEL as ANNOUNCE,
+  GENERAL_CHANNEL as GENERAL,
+  chatReportFixture as report,
+} from "@repo/hooks/chapter-chat-fixtures";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-
-const GENERAL = { id: "c1", name: "general", type: "PUBLIC" };
-const ANNOUNCE = {
-  id: "c2",
-  name: "announcements",
-  type: "PUBLIC",
-  is_read_only: true,
-};
-
-function report(overrides: Record<string, unknown> = {}) {
-  return {
-    id: "r1",
-    chapter_id: "ch",
-    message_id: "m1",
-    channel_id: "c1",
-    reported_content: "buy my crypto",
-    reported_sender_id: "u1",
-    reported_author_name: null,
-    reason: "spam",
-    details: null,
-    status: "open",
-    created_at: "2026-12-09T11:00:00Z",
-    resolved_at: null,
-    resolved_by: null,
-    reported_attachments: [],
-    ...overrides,
-  };
-}
 
 /** Settings › Chapter › Chat on the phone (3F7, #7449; R12Phones). */
 describe("the phone's Chapter › Chat", () => {

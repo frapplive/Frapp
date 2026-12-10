@@ -1,11 +1,8 @@
-import { useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
-  findTakeAttendanceNames,
-  TAKE_ATTENDANCE_MARKS,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
   type TakeAttendanceFilter,
@@ -13,6 +10,12 @@ import {
   type TakeAttendancePage,
   type TakeAttendancePerson,
 } from "@repo/hooks/take-attendance-page";
+import {
+  takeAttendanceFilters,
+  takeAttendanceMarkAllLabel,
+  takeAttendanceMarkOptions,
+  useTakeAttendanceFind,
+} from "@repo/hooks/take-attendance-view";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
@@ -32,13 +35,6 @@ import {
 import { toast } from "../ui/toast";
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-
-/** Here holds green, Late amber, Excused the plain grey (R3Phones). */
-const MARK_TONES = {
-  PRESENT: "ok",
-  LATE: "warn",
-  EXCUSED: "plain",
-} as const;
 
 /**
  * Take / Edit attendance on the phone (3A7, #7006; R3Phones' fourth phone,
@@ -121,21 +117,10 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
  * N here, and the one list (or what was found). Rows never move on a mark.
  */
 function RollCall({ page }: { page: Ready }) {
-  const [query, setQuery] = useState("");
   const { list } = page;
-  const found = findTakeAttendanceNames(list, query);
-  const filters = [
-    {
-      value: "everyone",
-      label: TAKE_ATTENDANCE_WORDS.everyone,
-      count: list.total,
-    },
-    {
-      value: "not_marked",
-      label: TAKE_ATTENDANCE_WORDS.notMarked,
-      count: list.notMarked,
-    },
-  ] as const;
+  const { query, setQuery, found } = useTakeAttendanceFind(list);
+  const filters = takeAttendanceFilters(list);
+  const markAll = takeAttendanceMarkAllLabel(list);
   return (
     <>
       <View style={[styles.inset, styles.head]}>
@@ -183,11 +168,9 @@ function RollCall({ page }: { page: Ready }) {
                   // rows marked under Not marked leave it.
                   clearable
                 />
-                {list.markAllIds.length > 0 ? (
+                {markAll ? (
                   <LinkButton
-                    label={TAKE_ATTENDANCE_WORDS.markAll(
-                      list.markAllIds.length,
-                    )}
+                    label={markAll}
                     disabled={page.markingAll}
                     onPress={page.markAllHere}
                   />
@@ -239,13 +222,7 @@ function MarkRow({
   numbered: boolean;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
-    value: mark,
-    label: TAKE_ATTENDANCE_WORDS.marks[mark],
-    tone: MARK_TONES[mark],
-    // Someone the event no longer invites keeps only the clear.
-    disabled: !person.invited && person.mark !== mark,
-  }));
+  const options = takeAttendanceMarkOptions(person);
   const face = (
     <Face
       name={person.fullName}

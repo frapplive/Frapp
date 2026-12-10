@@ -1,0 +1,138 @@
+import { describe, expect, it } from "vitest";
+import {
+  MINUTES_PAGE_COPY,
+  MINUTES_TABS,
+  type MeetingActionItem,
+} from "@repo/validation";
+import type {
+  MinutesTaskRow,
+  PostedMinutes,
+  TabbedMinutes,
+} from "./event-minutes";
+import {
+  minutesComingUpMeta,
+  minutesTabEntries,
+  minutesTabsShown,
+  minutesTasksView,
+  withDraftActionItem,
+} from "./minutes-tabs-view";
+
+/**
+ * The meeting tabs' rules both platforms draw (`frapp/events/minutes-tabs`, `minutes-tabs-view.ts`);
+ * what each tab looks like is pinned in web's and the phone's own specs.
+ */
+
+const row = (
+  index: number,
+  over: Partial<MinutesTaskRow> = {},
+): MinutesTaskRow => ({
+  index,
+  title: `Item ${index}`,
+  meta: "",
+  status: "todo",
+  faces: [],
+  mine: false,
+  taskId: null,
+  ...over,
+});
+
+type ReadyTasks = Extract<PostedMinutes["tasks"], { status: "ready" }>;
+
+const tasks = (over: Partial<ReadyTasks> = {}): ReadyTasks => ({
+  status: "ready",
+  open: [row(0, { mine: true }), row(1, { status: "overdue" })],
+  overdue: 1,
+  done: [row(2, { status: "done" })],
+  notTasks: [],
+  mine: 1,
+  total: 3,
+  ...over,
+});
+
+describe("minutesTabsShown", () => {
+  it("drops People only where the chapter shows readers no attendance", () => {
+    expect(minutesTabsShown(MINUTES_TABS, null)).not.toContain("people");
+    expect(minutesTabsShown(MINUTES_TABS, { status: "waiting" })).toEqual(
+      MINUTES_TABS,
+    );
+  });
+});
+
+describe("minutesTabEntries", () => {
+  it("counts a draft's action items on its Tasks tab, and nothing once posted", () => {
+    const draft = {
+      tabs: MINUTES_TABS,
+      editor: {},
+      tasks: { total: 18 },
+    } as unknown as TabbedMinutes;
+    const posted = {
+      tabs: MINUTES_TABS,
+      tasks: tasks(),
+    } as unknown as TabbedMinutes;
+    const count = (minutes: TabbedMinutes) =>
+      minutesTabEntries(minutes, null).find((entry) => entry.value === "tasks")
+        ?.draftCount;
+    expect(count(draft)).toBe(18);
+    expect(count(posted)).toBeNull();
+  });
+});
+
+describe("minutesComingUpMeta", () => {
+  it("says a date with an event is on the calendar", () => {
+    const date = { date: "2026-12-04", day: "Friday", text: "Formal" };
+    expect(minutesComingUpMeta({ ...date, eventId: null })).toBe("Formal");
+    expect(minutesComingUpMeta({ ...date, eventId: "e1" })).toBe(
+      `Formal · ${MINUTES_PAGE_COPY.onTheCalendar}`,
+    );
+  });
+});
+
+describe("minutesTasksView", () => {
+  it("counts the overdue on Open, and puts the Filter there while the reader has tasks", () => {
+    const { sections, options } = minutesTasksView(tasks(), "all");
+    expect(sections.map((section) => section.key)).toEqual([
+      "open",
+      "done",
+      "not-tasks",
+    ]);
+    expect(sections[0]).toMatchObject({
+      count: `2 · ${MINUTES_PAGE_COPY.tasks.overdue(1)}`,
+      filterable: true,
+    });
+    expect(sections.slice(1).every((section) => !section.filterable)).toBe(
+      true,
+    );
+    expect(options.map((option) => option.count)).toEqual([3, 1]);
+  });
+
+  it("keeps only the reader's own under Mine, and offers no Filter without any", () => {
+    const mine = minutesTasksView(tasks(), "mine").sections[0];
+    expect(mine?.rows.map((entry) => entry.index)).toEqual([0]);
+    expect(mine?.count).toBe(1);
+    expect(
+      minutesTasksView(tasks({ mine: 0 }), "all").sections[0]?.filterable,
+    ).toBe(false);
+  });
+});
+
+describe("withDraftActionItem", () => {
+  const items = [
+    { text: "a" },
+    { text: "b" },
+    { text: "c" },
+  ] as MeetingActionItem[];
+
+  it("changes only the item at its index", () => {
+    expect(
+      withDraftActionItem(items, 1, (item) => ({ ...item, text: "B" })).map(
+        (item) => item.text,
+      ),
+    ).toEqual(["a", "B", "c"]);
+  });
+
+  it("removes the item where the change gives null", () => {
+    expect(
+      withDraftActionItem(items, 0, () => null).map((item) => item.text),
+    ).toEqual(["b", "c"]);
+  });
+});

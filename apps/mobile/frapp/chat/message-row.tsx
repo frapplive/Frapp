@@ -1,4 +1,11 @@
-import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import {
   Keyboard,
   Pressable,
@@ -9,6 +16,10 @@ import {
 } from "react-native";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
+import {
+  FORWARDED_LABEL,
+  FORWARDED_ORIGINAL_DELETED,
+} from "@repo/chat-core/forwarded";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import { visibleReactions } from "@repo/chat-core/blocks";
 import type { ChatDensity } from "@repo/chat-core/density";
@@ -17,6 +28,7 @@ import {
   isOwnMessage,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
+import { mentionsViewer } from "@repo/chat-core/mentions-viewer";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
@@ -36,6 +48,8 @@ import { Symbol } from "../ui/symbol";
 import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
 import { FaceHat, NameFlair } from "./flair";
+import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
+import { LinkPreviewCard } from "./link-preview";
 import { MessageCard } from "./message-card";
 import {
   MessageFiles,
@@ -46,14 +60,28 @@ import {
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
+import type { ReplyQuotes } from "./row-kit";
 import {
   MessageBody,
   linkActions,
+  type ChipPress,
   parseMessageBody,
   runLinkAction,
 } from "./message-body";
 
 export type { RowKit } from "./row-kit";
+
+const NO_QUOTES = () => () => undefined;
+
+/** The quote of the message a reply answers, read for this row alone. */
+function useReplyQuote(
+  quotes: ReplyQuotes | undefined,
+  parentId: string | null,
+) {
+  return useSyncExternalStore(quotes?.subscribe ?? NO_QUOTES, () =>
+    quotes && parentId ? quotes.get(parentId) : null,
+  );
+}
 
 /**
  * One message in a conversation on the phone (#6851, the phone's half of
@@ -198,12 +226,46 @@ export const MessageRow = memo(function MessageRow({
   const gif = quiet ? null : (message.gif ?? null);
   const [gifControl, setGifControl] = useState<GifControl | null>(null);
   const shownFiles = hasFiles ? read : null;
+  // A row that pings the viewer wears the chapter's tint and a bar, ahead of
+  // the lit and held fills, as web's does (R6Chat, #7581).
+  const pinged = !tombstone && mentionsViewer(message, kit.viewerId);
+  // What today's chat draws around the words (#7590): the reply's quote, a
+  // forwarded copy's card, the link's card, and Pinned after the words.
+  const quoting = tombstone ? null : message.reply_to_id;
+  const quote = useReplyQuote(kit.quotes, quoting);
+  const forward =
+    quiet || !message.forwarded_from
+      ? null
+      : (kit.forwardOf?.(message, kit.blockState) ?? null);
+  const preview = quiet ? null : (message.link_preview ?? null);
+  const pinnedHere = !quiet && message.is_pinned;
+  // Whose page a tap on the name or face opens, and who a chip names.
+  const { openProfile, mentionedIn } = kit;
+  const profileId = tombstone ? null : (author.profileId ?? null);
+  const openAuthor = useMemo(
+    () => (openProfile && profileId ? () => openProfile(profileId) : undefined),
+    [openProfile, profileId],
+  );
+  const onChip = useMemo<ChipPress | null>(
+    () =>
+      openProfile && mentionedIn
+        ? {
+            open: (handle) => {
+              const id = mentionedIn(message, handle);
+              return id ? () => openProfile(id) : null;
+            },
+            hold,
+          }
+        : null,
+    [openProfile, mentionedIn, message, hold],
+  );
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
   const replies = tombstone ? null : threadReplies(message, kit);
   const rowActions = useMemo(() => {
     const all = [
       ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
+      ...(openAuthor ? [OPEN_PROFILE_ACTION] : []),
       ...(actions ?? []),
       ...(shownFiles ? fileActions(shownFiles) : []),
       ...(gif && gifControl ? [gifAction(gifControl)] : []),
@@ -215,6 +277,7 @@ export const MessageRow = memo(function MessageRow({
     return all.length ? all : undefined;
   }, [
     opens,
+    openAuthor,
     actions,
     shownFiles,
     gif,
@@ -252,13 +315,27 @@ export const MessageRow = memo(function MessageRow({
       ) : null}
     </View>
   ) : null;
-  const editedMark = edited ? (
-    <Text style={[styles.edited, ink]}>{` ${MESSAGE_WORDS.edited}`}</Text>
-  ) : null;
+  // Pinned rides the words' last line; a message with no words (a photo, a
+  // GIF) says it on its own line under them instead, never in a bubble of
+  // its own.
+  const wordless = !parsed || parsed.empty;
+  const pinnedInline = pinnedHere && !wordless;
+  const editedMark =
+    edited || pinnedInline ? (
+      <Text style={[styles.edited, ink]}>
+        {[
+          edited ? ` ${MESSAGE_WORDS.edited}` : "",
+          pinnedInline ? ` ${MESSAGE_WORDS.pinned}` : "",
+        ].join("")}
+      </Text>
+    ) : null;
 
   const name = (inline: boolean) => (
     <Text
       numberOfLines={inline ? undefined : 1}
+      onPress={openAuthor}
+      // Holding the name still opens the row's sheet (#6978).
+      onLongPress={openAuthor ? hold : undefined}
       style={[
         inline ? styles.leadName : styles.name,
         author.roleColor ? { color: author.roleColor } : null,
@@ -299,6 +376,7 @@ export const MessageRow = memo(function MessageRow({
         leading={lead}
         trailing={editedMark}
         onAccent={own}
+        onChip={onChip}
       />
     )
   ) : (
@@ -364,17 +442,68 @@ export const MessageRow = memo(function MessageRow({
       onControl={setGifControl}
     />
   ) : null;
+  const pinnedLine =
+    pinnedHere && wordless ? (
+      <Text style={[styles.edited, own && styles.pinnedOwn]}>
+        {MESSAGE_WORDS.pinned}
+      </Text>
+    ) : null;
   const summary = replies ? (
     <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
   ) : null;
   // The face's own box, so the hat sits on the face wherever the face
   // sits in its gutter (Bubbles puts it at the foot).
-  const face = (
+  const face = openAuthor ? (
+    <Pressable
+      testID="row-face"
+      // The row reads the name; its actions open the page (`OPEN_PROFILE`).
+      accessible={false}
+      onPress={openAuthor}
+      onLongPress={hold}
+    >
+      <Face name={author.name} src={author.src} tint={author.tint} />
+      {flair ? <FaceHat /> : null}
+    </Pressable>
+  ) : (
     <View testID="row-face">
       <Face name={author.name} src={author.src} tint={author.tint} />
       {flair ? <FaceHat /> : null}
     </View>
   );
+  const quoteNode = quote ? (
+    <View testID="reply-quote" style={[styles.quote, own && styles.quoteOwn]}>
+      <Text numberOfLines={1} style={styles.quoteWords}>
+        <Text style={styles.quoteName}>{quote.name} </Text>
+        {quote.text}
+      </Text>
+    </View>
+  ) : quoting && kit.quotes ? (
+    <Text style={[styles.quote, styles.quoteWords]}>
+      {MESSAGE_WORDS.originalNotLoaded}
+    </Text>
+  ) : null;
+  const extras =
+    forward || preview ? (
+      <>
+        {forward && message.forwarded_from ? (
+          <ForwardedCard
+            forwarded={message.forwarded_from}
+            facts={forward}
+            gif={(copyGif) => (
+              <MessageGifTile gif={copyGif} own={own} onLongPress={hold} />
+            )}
+          />
+        ) : null}
+        {preview ? (
+          <LinkPreviewCard
+            preview={preview}
+            channelId={message.channel_id}
+            messageId={message.id}
+            onLongPress={hold}
+          />
+        ) : null}
+      </>
+    ) : null;
 
   let content: ReactNode;
   if (bubbles) {
@@ -391,6 +520,7 @@ export const MessageRow = memo(function MessageRow({
           style={[styles.stack, own ? styles.stackOwn : styles.stackTheirs]}
         >
           {byline}
+          {quoteNode}
           {cardNode && !note ? null : drawn ? (
             <View
               testID={own ? "bubble-own" : "bubble-theirs"}
@@ -406,8 +536,10 @@ export const MessageRow = memo(function MessageRow({
             </View>
           ) : null}
           {cardNode}
+          {extras}
           {filesNode}
           {gifNode}
+          {pinnedLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -422,13 +554,16 @@ export const MessageRow = memo(function MessageRow({
         )}
         <View style={styles.words}>
           {byline}
+          {quoteNode}
           {/* Compact's lead rides the words' first line; a card has none,
               unless minutes carry a note, whose first line it rides. */}
           {cardNode && !note ? lead : null}
           {cardNode && !note ? null : drawn}
           {cardNode}
+          {extras}
           {filesNode}
           {gifNode}
+          {pinnedLine}
           {reactionRow}
           {summary}
           {failedLine}
@@ -454,11 +589,18 @@ export const MessageRow = memo(function MessageRow({
           : [
               author.name,
               time,
+              quote ? MESSAGE_WORDS.replyingTo(quote.name, quote.text) : null,
               // What is drawn, not what was typed: no marks, no task's address.
               parsed ? parsed.spoken : words,
               hasFiles ? spokenFiles(message, shownFiles) : null,
               gif ? MESSAGE_WORDS.gif(gif.title) : null,
+              forward && message.forwarded_from
+                ? spokenForward(message.forwarded_from, forward)
+                : null,
+              preview?.title ?? null,
               edited ? MESSAGE_WORDS.edited : null,
+              pinnedHere ? MESSAGE_WORDS.pinned : null,
+              pinged ? MESSAGE_WORDS.mentionsYou : null,
               ...reactions.map(({ emoji, users }) =>
                 MESSAGE_WORDS.reactedWith(users.length, emoji),
               ),
@@ -476,6 +618,10 @@ export const MessageRow = memo(function MessageRow({
               const name = event.nativeEvent.actionName;
               if (name === MESSAGE_ACTIONS_ACTION.name) {
                 openActions?.(message);
+                return;
+              }
+              if (name === OPEN_PROFILE_ACTION.name) {
+                openAuthor?.();
                 return;
               }
               if (links?.length && runLinkAction(links, name)) return;
@@ -518,10 +664,24 @@ export const MessageRow = memo(function MessageRow({
         startsRun && RUN_START[density],
         bubbles && !startsRun && styles.stacked,
         sending && !bubbles && styles.sending,
-        lit && styles.lit,
-        held && styles.held,
+        !pinged && lit && styles.lit,
+        !pinged && held && styles.held,
       ]}
     >
+      {pinged ? (
+        // An overlay, so the bar takes no layout room and nothing moves.
+        <View
+          testID="message-mentions-viewer"
+          pointerEvents="none"
+          style={[
+            styles.pinged,
+            {
+              backgroundColor: accent.subtleBg,
+              borderLeftColor: accent.primary,
+            },
+          ]}
+        />
+      ) : null}
       {content}
       {shownFiles ? (
         <PhotoViewer
@@ -538,6 +698,22 @@ export const MessageRow = memo(function MessageRow({
     </Pressable>
   );
 });
+
+/** The sender's page, as an action on the row (the name's tap, #3726). */
+const OPEN_PROFILE_ACTION = {
+  name: "open-profile",
+  label: MESSAGE_WORDS.openProfileAction,
+} as const;
+
+/** A forwarded copy, read in the row's label as its card shows it. */
+function spokenForward(
+  copy: NonNullable<ChatMessage["forwarded_from"]>,
+  facts: ForwardedFacts,
+): string {
+  if (copy.deleted) return `${FORWARDED_LABEL}: ${FORWARDED_ORIGINAL_DELETED}`;
+  if (facts.hidden) return `${FORWARDED_LABEL}: ${facts.hidden}`;
+  return `${FORWARDED_LABEL} from ${facts.author}: ${copy.content}`;
+}
 
 const FILE_ACTION = "open-file:";
 const GIF_ACTION = "toggle-gif";
@@ -867,6 +1043,15 @@ const styles = StyleSheet.create({
   held: { backgroundColor: color.held },
   // Web's lit row (`fr:bg-fill-active`).
   lit: { backgroundColor: color.fillActive },
+  // Web's mention row (`fr:border-l-2 fr:bg-accent-subtle-bg`); colours are the accent's.
+  pinged: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderLeftWidth: 2,
+  },
   lead: { width: size.face },
   leadBubbles: { justifyContent: "flex-end" },
   words: { flex: 1, minWidth: 0 },
@@ -878,6 +1063,18 @@ const styles = StyleSheet.create({
   body: text("body"),
   quiet: { color: color.textFaint },
   edited: { ...text("small"), color: color.textFaint },
+  // Web's quote over a reply: a rule down its side, one line.
+  quote: {
+    borderLeftWidth: 2,
+    borderLeftColor: color.lineStrong,
+    paddingLeft: space[2],
+    marginBottom: space[0.5],
+    maxWidth: "100%",
+  },
+  quoteOwn: { alignSelf: "flex-end" },
+  pinnedOwn: { alignSelf: "flex-end" },
+  quoteWords: { ...text("meta"), color: color.textMuted },
+  quoteName: { ...text("meta", "semibold"), color: color.text },
   stack: { flex: 1, minWidth: 0, gap: space[0.5] },
   stackTheirs: { alignItems: "flex-start" },
   stackOwn: { alignItems: "flex-end" },

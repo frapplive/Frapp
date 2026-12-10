@@ -2,219 +2,73 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const state = vi.hoisted(() => ({
-  offline: false,
-  permissions: ["*"] as string[],
-  viewer: "u-alex",
-  rolesFailed: false,
-  rolesPending: false,
-  roles: [] as Record<string, unknown>[],
-  tiers: [] as Record<string, unknown>[],
-  members: [] as Record<string, unknown>[],
-  groups: [] as Record<string, unknown>[],
-  updateRole: vi.fn(),
-  updateTier: vi.fn(),
-  deleteRole: vi.fn(),
-  deleteTier: vi.fn(),
-  createRole: vi.fn(),
-  createTier: vi.fn(),
-  setGroup: vi.fn(),
-  transfer: vi.fn(),
-  refetch: vi.fn(),
-}));
-const toast = vi.hoisted(() => vi.fn());
+const { state, toast, hooks, fixtures } = await vi.hoisted(async () => {
+  const fixtures = await import("@repo/hooks/roles-page-fixtures");
+  const state = fixtures.rolesSpecState(() => vi.fn());
+  const hooks = fixtures.rolesHookMocks(state, () => vi.fn());
+  return { state, toast: vi.fn(), hooks, fixtures };
+});
 
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useIsPermissionHidden: () => () => false,
+  useChapterRoleColors: () => [],
+  useViewerDisplayName: () => "Alex Rivera",
+}));
 
-const mutation = (fn: ReturnType<typeof vi.fn>) => ({
-  mutateAsync: fn,
-  isPending: false,
-});
-
-vi.mock("@repo/hooks", async () => {
-  const actual =
-    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  return {
-    ...actual,
-    useIsPermissionHidden: () => () => false,
-    useUpdateRole: () => mutation(state.updateRole),
-    useUpdateRoleTier: () => mutation(state.updateTier),
-    useReorderRoleTiers: () => mutation(vi.fn()),
-    useDeleteRole: () => mutation(state.deleteRole),
-    useDeleteRoleTier: () => mutation(state.deleteTier),
-    useCreateRole: () => mutation(state.createRole),
-    useCreateRoleTier: () => mutation(state.createTier),
-    useSetGroupMentionable: () => mutation(state.setGroup),
-    useTransferPresidency: () => mutation(state.transfer),
-    useChapterRoleColors: () => [],
-    useViewerDisplayName: () => "Alex Rivera",
-    useGroups: () => ({
-      data: state.groups,
-      isPending: false,
-      refetch: vi.fn(),
-    }),
-  };
-});
-
-// The tier and role pages' toggles (`@repo/hooks/use-who-can`) import these
-// modules directly, so mocking the barrel doesn't reach them.
+// The shared roles hooks (`@repo/hooks/use-role-view` and the rest) import
+// these modules directly, so mocking the barrel doesn't reach them.
 vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
-  useUpdateRole: () => mutation(state.updateRole),
+  ...(await importOriginal<object>()),
+  ...hooks["use-roles"],
 }));
 vi.mock("@repo/hooks/use-role-tiers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks/use-role-tiers")>()),
-  useUpdateRoleTier: () => mutation(state.updateTier),
+  ...(await importOriginal<object>()),
+  ...hooks["use-role-tiers"],
 }));
-
-vi.mock("@repo/hooks/roles-page", async () => {
-  const actual = await vi.importActual<typeof import("@repo/hooks/roles-page")>(
-    "@repo/hooks/roles-page",
-  );
-  const { useRolesDataFrom } = await vi.importActual<
-    typeof import("@repo/hooks/use-roles-data")
-  >("@repo/hooks/use-roles-data");
-  const query = (data: unknown, failed = false) => ({
-    data: failed || state.rolesPending ? undefined : data,
-    isPending: state.rolesPending,
-    isError: failed,
-    isSuccess: !failed && !state.rolesPending,
-    error: failed ? { status: 503 } : null,
-    refetch: state.refetch,
-  });
-  return {
-    ...actual,
-    useStepRole: () => ({
-      canStep: () => false,
-      step: vi.fn(),
-      pending: false,
-    }),
-    useRolesPageData: () => {
-      const membersQuery = query(state.members);
-      const data = useRolesDataFrom({
-        rolesQuery: query(state.roles, state.rolesFailed) as never,
-        tiersQuery: query(state.tiers) as never,
-        membersQuery: membersQuery as never,
-        permissionsQuery: query({ permissions: state.permissions }) as never,
-        viewerUserId: state.viewer,
-        vocabulary: undefined,
-      });
-      return {
-        ...data,
-        membersQuery,
-        holders: actual.roleHolderNames(state.members as never),
-      };
-    },
-  };
-});
+vi.mock("@repo/hooks/use-groups", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  ...hooks["use-groups"],
+}));
+vi.mock("@repo/hooks/roles-page", async (importOriginal) =>
+  fixtures.rolesPageMock(
+    state,
+    () => vi.fn(),
+    await importOriginal(),
+    (
+      await vi.importActual<typeof import("@repo/hooks/use-roles-data")>(
+        "@repo/hooks/use-roles-data",
+      )
+    ).useRolesDataFrom,
+  ),
+);
 
 import { RolesPage } from "./roles-page";
-
-const role = (
-  id: string,
-  name: string,
-  tier: string | null,
-  order: number,
-  extra: Record<string, unknown> = {},
-) => ({
-  id,
-  name,
-  tier_id: tier,
-  display_order: order,
-  permissions: [],
-  permission_overrides: {},
-  color: null,
-  is_system: false,
-  system_key: null,
-  mentionable: true,
-  self_assignable: false,
-  ...extra,
-});
-
-const member = (id: string, name: string, roles: string[]) => ({
-  id: `m-${id}`,
-  user_id: id,
-  display_name: name,
-  role_ids: roles,
-});
 
 const context = () => ({ permissions: state.permissions });
 
 /** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
 describe("Roles and permissions", () => {
   beforeEach(() => {
-    state.offline = false;
-    state.permissions = ["*"];
-    state.viewer = "u-alex";
-    state.rolesFailed = false;
-    state.rolesPending = false;
-    state.tiers = [
-      {
-        id: "t-exec",
-        name: "Exec board",
-        position: 1,
-        permissions: ["events:create", "roles:manage"],
-        mentionable: true,
-      },
-      {
-        id: "t-chairs",
-        name: "Chairs",
-        position: 2,
-        permissions: ["events:create"],
-        mentionable: true,
-      },
-    ];
-    state.roles = [
-      role("r-pres", "President", "t-exec", 0, {
-        permissions: ["*"],
-        is_system: true,
-        system_key: "PRESIDENT",
-      }),
-      role("r-vp", "Vice President", "t-exec", 1, {
-        permissions: ["events:create", "roles:manage"],
-      }),
-      role("r-rec", "Recruitment Chair", "t-chairs", 0, {
-        permissions: ["events:create", "members:view"],
-        permission_overrides: { "members:view": true },
-      }),
-      role("r-stew", "Stewardship Chair", "t-chairs", 1),
-      role("r-soc", "Social Chair", "t-chairs", 2),
-      role("r-phil", "Philanthropy Chair", "t-chairs", 3),
-      role("r-alum", "Alumni", null, 0),
-    ];
-    state.members = [
-      member("u-alex", "Alex Rivera", ["r-pres"]),
-      member("u-jordan", "Jordan Lee", ["r-vp", "r-rec"]),
-      member("u-casey", "Casey Park", ["r-rec"]),
-    ];
-    state.groups = [
-      {
-        id: "g-1",
-        kind: "class_year",
-        name: "Class of 2027",
-        mentionable: true,
-        member_ids: ["u-alex", "u-casey"],
-      },
-      {
-        id: "g-2",
-        kind: "major",
-        name: "Biology",
-        mentionable: false,
-        member_ids: ["u-jordan"],
-      },
-    ];
+    fixtures.seedRolesSpec(state, {
+      over: { "r-vp": { permissions: ["events:create", "roles:manage"] } },
+      extraRoles: [fixtures.roleFixture("r-alum", "Alumni", null, 0)],
+      groups: [
+        fixtures.roleGroupFixture("g-1", "class_year", "Class of 2027", true, [
+          "u-alex",
+          "u-casey",
+        ]),
+        fixtures.roleGroupFixture("g-2", "major", "Biology", false, [
+          "u-jordan",
+        ]),
+      ],
+    });
     for (const fn of [
-      state.updateRole,
-      state.updateTier,
-      state.deleteRole,
-      state.deleteTier,
-      state.createRole,
-      state.createTier,
-      state.setGroup,
-      state.transfer,
+      ...fixtures.rolesSpecMutations(state),
       state.refetch,
       toast,
     ]) {

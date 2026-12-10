@@ -17,16 +17,19 @@ import {
   type RushPipelineAccess,
   type RushStageView,
 } from "./rush-pipeline";
+import type { RushProspectBid, RushProspectBidInput } from "./rush-bid-strip";
 import { rushMoveTargets } from "./rush-move";
 import {
   RUSH_PROSPECT_WORDS as WORDS,
   rushFollowUpStrip,
   rushNextStage,
+  rushProspectMeta,
   rushProspectOriginLine,
   rushProspectThread,
   type RushThreadDay,
   type RushThreadItem,
 } from "./rush-prospect";
+import type { RushProspectSideProps } from "./rush-prospect-side";
 import { rushMemberOptions, type RushWriteFailed } from "./rush-work";
 import { useCandidateForm } from "./use-interest-form";
 import { useChapterRoster, useMemberDisplayNames } from "./use-members";
@@ -152,6 +155,84 @@ export function rushProspectMoves<S extends RushStageView>({
         )
       : [];
   return { main, moves };
+}
+
+/**
+ * A prospect's page above its drawing, on both apps: who the viewer is, the
+ * header's line (`meta`), the bid (each app's `useProspectBid`, passed in as
+ * `useBid`, since it draws), the next stage when it takes the main button,
+ * and "..." in its order: the bid's rows, the other moves (each with the
+ * app's `moveIcon`), then a separator and Rescind, red and last. `sideProps`
+ * and `threadProps` are what the details and the thread are drawn from.
+ */
+export function useRushProspectPage<Node, Entry, Icon>({
+  candidate,
+  stages,
+  tags,
+  access,
+  staleDays,
+  today,
+  hold,
+  onMove,
+  useBid,
+  moveIcon,
+}: Pick<
+  RushProspectSideProps,
+  "candidate" | "stages" | "tags" | "access" | "staleDays" | "today" | "onMove"
+> & {
+  /** Why a paid write is held, or `null` when writes are open. */
+  hold: string | null;
+  useBid: (input: RushProspectBidInput) => RushProspectBid<Node, Entry>;
+  moveIcon: Icon;
+}) {
+  const writable = hold === null;
+  const { viewerId, members, viewerName } = useRushProspectViewer();
+  const bid = useBid({ candidate, stages, access, viewerId, hold, onMove });
+  const { main: next, moves } = rushProspectMoves({
+    candidate,
+    stages,
+    access,
+    writable,
+    bidHasAction: bid.action !== null,
+  });
+  const sideProps: RushProspectSideProps = {
+    candidate,
+    stages,
+    tags,
+    access,
+    staleDays,
+    today,
+    viewerId,
+    members,
+    writable,
+    onMove,
+  };
+  const threadProps: RushProspectThreadProps = {
+    candidate,
+    stages,
+    access,
+    today,
+    viewerId,
+    viewerName,
+    hold,
+  };
+  return {
+    name: candidate.display_name,
+    meta: rushProspectMeta(candidate, stages, today),
+    bid,
+    next,
+    more: [
+      ...bid.entries,
+      ...moves.map((stage) => ({
+        label: WORDS.moveTo(stage.label),
+        icon: moveIcon,
+        onSelect: () => onMove(candidate, [stage]),
+      })),
+      ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
+    ],
+    sideProps,
+    threadProps,
+  };
 }
 
 /**

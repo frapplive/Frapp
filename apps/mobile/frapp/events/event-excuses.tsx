@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useDecideEventExcuse,
@@ -6,7 +5,12 @@ import {
   useSendEventExcuse,
   useWithdrawEventExcuse,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  eventExcusesCount,
+  useAskExcuse,
+  useEventExcuseDecisions,
+  withdrawMyExcuse,
+} from "@repo/hooks/event-excuses-view";
 import {
   EVENT_PAGE_WORDS,
   type EventPageExcuse,
@@ -34,33 +38,24 @@ export function EventExcuses({
   eventId: string;
   excuses: { rows: EventPageExcuse[]; toDecide: number };
 }) {
-  const decide = useDecideEventExcuse();
-  const [deciding, setDeciding] = useState<string | null>(null);
+  const { busy, pending, decide } = useEventExcuseDecisions(
+    useDecideEventExcuse(),
+    eventId,
+    (line) => toast({ line }),
+  );
 
   function onDecide(row: EventPageExcuse, decision: "APPROVED" | "DECLINED") {
-    if (deciding !== null) return;
-    setDeciding(`${row.userId}:${decision}`);
-    decide.mutate(
-      { eventId, userId: row.userId, decision },
-      {
-        onError: (error) =>
-          toast({
-            line: `${EVENT_PAGE_WORDS.decideFailed} ${errorCopy(error)}`,
-          }),
-        onSettled: () => setDeciding(null),
-      },
-    );
+    // The buttons stay pressable while one is on its way; a second press
+    // is ignored.
+    if (busy) return;
+    decide(row, decision);
   }
 
   return (
     <View>
       <SectionHeader
         title={EVENT_PAGE_WORDS.excuses}
-        count={
-          excuses.toDecide > 0
-            ? EVENT_PAGE_WORDS.toDecide(excuses.toDecide)
-            : undefined
-        }
+        count={eventExcusesCount(excuses.toDecide)}
       />
       <Group>
         {excuses.rows.map((row) => (
@@ -76,13 +71,13 @@ export function EventExcuses({
                 <Button
                   variant="quiet"
                   label={EVENT_PAGE_WORDS.decline}
-                  pending={deciding === `${row.userId}:DECLINED`}
+                  pending={pending(row, "DECLINED")}
                   onPress={() => onDecide(row, "DECLINED")}
                 />
                 <Button
                   variant="quiet"
                   label={EVENT_PAGE_WORDS.approve}
-                  pending={deciding === `${row.userId}:APPROVED`}
+                  pending={pending(row, "APPROVED")}
                   onPress={() => onDecide(row, "APPROVED")}
                 />
               </View>
@@ -108,7 +103,9 @@ export function MyExcuse({
   mine: EventPageMyExcuse;
   onAsk: () => void;
 }) {
-  const withdraw = useWithdrawEventExcuse();
+  const withdraw = withdrawMyExcuse(useWithdrawEventExcuse(), eventId, (line) =>
+    toast({ line }),
+  );
   if (mine.kind === "none") return null;
   if (mine.kind === "offer") {
     return (
@@ -136,18 +133,8 @@ export function MyExcuse({
             <Button
               variant="quiet"
               label={EVENT_PAGE_WORDS.withdraw}
-              pending={withdraw.isPending}
-              onPress={() =>
-                withdraw.mutate(
-                  { eventId },
-                  {
-                    onError: (error) =>
-                      toast({
-                        line: `${EVENT_PAGE_WORDS.withdrawFailed} ${errorCopy(error)}`,
-                      }),
-                  },
-                )
-              }
+              pending={withdraw.pending}
+              onPress={withdraw.withdraw}
             />
           ) : null}
         </View>
@@ -177,33 +164,25 @@ export function AskExcuseSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const send = useSendEventExcuse();
-  const edit = useEditEventExcuse();
-  const write = editing === null ? send : edit;
-  const [typed, setTyped] = useState<string | null>(null);
-  const reason = typed ?? editing ?? "";
-  const trimmed = reason.trim();
-  const [problem, setProblem] = useState<string | null>(null);
-  const title =
-    editing === null ? EVENT_PAGE_WORDS.ask : EVENT_PAGE_WORDS.askEdit;
+  const ask = useAskExcuse(useSendEventExcuse(), useEditEventExcuse(), editing);
+  const { write, trimmed, title } = ask;
 
   const close = () => {
     if (write.isPending) return;
-    setProblem(null);
+    ask.clearProblem();
     onClose();
   };
   const submit = () => {
     if (!trimmed || write.isPending) return;
-    setProblem(null);
+    ask.clearProblem();
     write.mutate(
       { eventId, reason: trimmed },
       {
         onSuccess: () => {
-          setTyped(null);
+          ask.sent();
           onClose();
         },
-        onError: (error) =>
-          setProblem(`${EVENT_PAGE_WORDS.sendFailed} ${errorCopy(error)}`),
+        onError: ask.failed,
       },
     );
   };
@@ -218,19 +197,16 @@ export function AskExcuseSheet({
           <Text style={styles.meta}>{subtitle}</Text>
         </View>
         <TextArea
-          value={reason}
+          value={ask.reason}
           autoFocus
           placeholder={EVENT_PAGE_WORDS.askPlaceholder}
           accessibilityLabel={EVENT_PAGE_WORDS.askPlaceholder}
           maxLength={EVENT_EXCUSE_REASON_MAX}
-          onChangeText={(next) => {
-            setTyped(next);
-            if (problem) setProblem(null);
-          }}
+          onChangeText={ask.type}
         />
-        {problem ? (
+        {ask.problem ? (
           <Text accessibilityLiveRegion="polite" style={styles.problem}>
-            {problem}
+            {ask.problem}
           </Text>
         ) : null}
         <View style={styles.sheetActions}>
@@ -241,9 +217,7 @@ export function AskExcuseSheet({
           />
           <Button
             variant="main"
-            label={
-              editing === null ? EVENT_PAGE_WORDS.send : EVENT_PAGE_WORDS.save
-            }
+            label={ask.submitLabel}
             unmet={trimmed ? null : EVENT_PAGE_WORDS.askUnmet}
             pending={write.isPending}
             onPress={submit}

@@ -1,6 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  MEMBERS_OFFICER_PERMISSIONS,
+  classMemberFixture,
+  membersSeedFixture,
+} from "@repo/hooks/members-settings-fixtures";
 
 const state = vi.hoisted(() => ({
   offline: false,
@@ -33,6 +38,15 @@ const state = vi.hoisted(() => ({
   members: [] as Record<string, unknown>[] | undefined,
   createClass: vi.fn(),
   setMentionable: vi.fn(),
+  groups: [
+    {
+      id: "g2",
+      kind: "pledge_class",
+      pledge_class_id: "c2",
+      member_ids: ["u-m1", "u-m2"],
+      mentionable: true,
+    },
+  ] as Record<string, unknown>[],
   roles: [
     { id: "r-new", name: "New Member" },
     { id: "r-alum", name: "Alumni" },
@@ -45,22 +59,13 @@ vi.mock("@/lib/providers/network-provider", () => ({
   useNetwork: () => ({ isOffline: state.offline }),
 }));
 vi.mock("@repo/hooks", async () => {
+  const { membersHookMocks } =
+    await import("@repo/hooks/members-settings-fixtures");
   const actual =
     await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
-  const mutation = (fn: ReturnType<typeof vi.fn>) => ({
-    mutateAsync: fn,
-    isPending: false,
-  });
   return {
     ...actual,
-    useOrgConfig: () => ({
-      data: state.configFailed ? undefined : state.config,
-      isError: state.configFailed,
-      error: { status: 500 },
-      refetch: state.refetchConfig,
-    }),
-    usePatchOrgConfig: () => mutation(state.patch),
-    usePendingConfigKeys: () => state.pendingKeys,
+    ...membersHookMocks(state, vi.fn),
     useInvitedList: () => ({
       data: state.invitedLoaded
         ? {
@@ -71,15 +76,6 @@ vi.mock("@repo/hooks", async () => {
           }
         : undefined,
     }),
-    useJoinLink: () => ({
-      read: { isError: false, refetch: vi.fn() },
-      links: state.joinLinks,
-      on: state.joinOn,
-      canMake: true,
-      pending: false,
-      turn: state.turn,
-    }),
-    useInviteRoleChoices: () => ({ choices: [], defaultRole: undefined }),
     useDefaultInviteRole: (configuredId: string | null) => ({
       options: state.roles,
       selectedId: configuredId,
@@ -87,7 +83,6 @@ vi.mock("@repo/hooks", async () => {
       loading: false,
       failed: false,
     }),
-    useCustomFields: () => ({ data: state.fields }),
     useMemberFieldOrder: () => ({
       read: {
         data: state.fields,
@@ -99,76 +94,19 @@ vi.mock("@repo/hooks", async () => {
       saving: false,
       move: state.moveField,
     }),
-    useUpdateCustomField: () => mutation(state.updateField),
-    useCreateCustomField: () => mutation(state.createField),
-    useDeleteCustomField: () => mutation(state.deleteField),
-    useClassWords: () => ({
-      classTerm: "Pledge class",
-      orderTerm: "Fraternal order",
-    }),
-    usePledgeClasses: () => ({ data: state.classes, isError: false }),
-    useMembers: () => ({
-      data: state.members,
-      isError: false,
-      refetch: vi.fn(),
-    }),
-    useCreatePledgeClass: () => mutation(state.createClass),
-    useGroups: () => ({
-      data: [
-        {
-          id: "g2",
-          kind: "pledge_class",
-          pledge_class_id: "c2",
-          member_ids: ["u-m1", "u-m2"],
-          mentionable: true,
-        },
-      ],
-    }),
-    useSetGroupMentionable: () => mutation(state.setMentionable),
   };
 });
 
 import type { SettingsPagesContext } from "@repo/hooks";
 import { MembersPage } from "./members-page";
 
-const OFFICER = [
-  "chapter-config:view",
-  "chapter-config:manage",
-  "members:invite",
-  "members:view",
-  // Seeded wherever roles:manage is (#6529); the class page opens on it.
-  "members:order",
-  "roles:manage",
-];
+const OFFICER = MEMBERS_OFFICER_PERMISSIONS;
 const context = (permissions: string[] = OFFICER): SettingsPagesContext => ({
   permissions,
   platform: "web",
 });
 
-const field = (id: string, label: string, sort: number) => ({
-  id,
-  key: label.toLowerCase(),
-  label,
-  type: "text",
-  required: false,
-  sensitive: false,
-  visibility: "chapter",
-  sort,
-  options: null,
-});
-
-const member = (
-  id: string,
-  name: string,
-  pledge_class_id: string | null,
-  order_number: number | null,
-) => ({
-  id,
-  user_id: `u-${id}`,
-  display_name: name,
-  pledge_class_id,
-  order_number,
-});
+const member = classMemberFixture;
 
 /** The Invited row: its link and the count beside it. */
 const invitedRow = () => {
@@ -195,12 +133,8 @@ describe("Members and invites", () => {
     state.invitedLoaded = true;
     state.joinOn = true;
     state.joinLinks = [];
-    state.fields = [field("f1", "Hometown", 0), field("f2", "Shirt size", 1)];
+    ({ fields: state.fields, classes: state.classes } = membersSeedFixture());
     state.fieldsFailed = false;
-    state.classes = [
-      { id: "c1", name: "Spring 2026" },
-      { id: "c2", name: "Fall 2026" },
-    ];
     state.members = [
       member("m1", "Alex Rivera", "c2", 41),
       member("m2", "Jordan Lee", "c2", 42),

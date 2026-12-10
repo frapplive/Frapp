@@ -12,6 +12,11 @@ import {
   type DirectoryList,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
+import {
+  directoryLookedThrough,
+  directoryModulesOn,
+  directoryViews,
+} from "@repo/hooks/directory-views";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import {
   closeAddress,
@@ -70,7 +75,6 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
   const single = useWindowForm() !== "wide";
   const page = shellPage(PLACE_PATHS.directory);
   const modules = useChapterModules();
-  const ready = modules.status === "ready";
   const tab = params.get(P.tab);
   const asked: DirectoryList =
     tab === "alumni" ? "alumni" : tab === "invited" ? "invited" : "actives";
@@ -79,8 +83,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     // link to it on Actives, with Actives' sorts and filters.
     list: asked,
     sort: params.get(P.sort),
-    pointsOn: ready && modules.isEnabled("points"),
-    serviceOn: ready && modules.isEnabled("hours"),
+    ...directoryModulesOn(modules),
   });
   const { list } = dir;
   const [inviting, setInviting] = useState(false);
@@ -123,31 +126,7 @@ export function DirectoryPage({ own = false }: { own?: boolean } = {}) {
     rows.some((member) => member.user_id === id),
   );
 
-  const views: { value: DirectoryList; label: string; count: number }[] = [
-    {
-      value: "actives",
-      label: dir.council ? WORDS.members : WORDS.actives,
-      count: dir.counts.actives,
-    },
-    ...(dir.council
-      ? []
-      : [
-          {
-            value: "alumni" as const,
-            label: WORDS.alumni,
-            count: dir.counts.alumni,
-          },
-        ]),
-    ...(dir.can.invite
-      ? [
-          {
-            value: "invited" as const,
-            label: WORDS.invited,
-            count: dir.counts.invited,
-          },
-        ]
-      : []),
-  ];
+  const views = directoryViews(dir);
 
   const member =
     openId && dir.status === "ready" ? (
@@ -444,12 +423,7 @@ function SearchResults({
         <span className="fr:block fr:font-semibold fr:text-text">
           {WORDS.nobodyNamed(search.query.trim())}
         </span>
-        <span className="fr:block">
-          {WORDS.lookedThrough(
-            dir.counts.actives,
-            dir.council ? null : dir.counts.alumni,
-          )}
-        </span>
+        <span className="fr:block">{directoryLookedThrough(dir)}</span>
       </EmptyLine>
     );
   }

@@ -1,28 +1,25 @@
 "use client";
 
-import { useState } from "react";
 import {
   CHAPTER_PROFILE_WORDS as WORDS,
   usePatchOrgConfig,
   type ChapterProfileSettings,
 } from "@repo/hooks";
 import {
-  CHAPTER_TAB_COPY,
-  CHAPTER_VOCABULARY_TERMS,
-  chapterArchetypeSwitchPatch,
-  chapterIdentityDraftOf,
-  chapterIdentityFieldDiff,
-  chapterVocabularyDraftOf,
-  chapterVocabularyFieldPatch,
-  foundedYearProblem,
-  type ChapterIdentityDraft,
-} from "@repo/hooks/chapter-tab";
+  CHAPTER_TYPE_OPTIONS,
+  chapterConfigSave,
+  chapterIdentityFieldSave,
+  chapterVocabularyFieldSave,
+  chapterVocabularyTerms,
+  useChapterTypeSwitch,
+} from "@repo/hooks/chapter-profile-model";
 import {
-  ARCHETYPES,
-  getArchetype,
-  type ArchetypeKey,
-} from "@repo/org-archetypes";
-import { CONTROL_WORDS, type PatchChapterConfig } from "@repo/validation";
+  CHAPTER_TAB_COPY,
+  chapterIdentityDraftOf,
+  foundedYearProblem,
+} from "@repo/hooks/chapter-tab";
+import type { ArchetypeKey } from "@repo/org-archetypes";
+import { CONTROL_WORDS } from "@repo/validation";
 import { useNetwork } from "@/lib/providers/network-provider";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
@@ -39,22 +36,9 @@ import { SavedField, savedOrSaid } from "./saved-field";
  * in `apps/mobile/frapp/settings/chapter-profile-about.tsx`.
  */
 
-/** A config save on its own: sends nothing for a diff with nothing in it. */
+/** A config save on its own (`chapterConfigSave`). */
 function useConfigSave() {
-  const patch = usePatchOrgConfig();
-  return (diff: PatchChapterConfig) =>
-    savedOrSaid(async () => {
-      const keys = Object.values(diff).filter(
-        (value) =>
-          value !== undefined &&
-          !(
-            typeof value === "object" &&
-            value !== null &&
-            Object.keys(value).length === 0
-          ),
-      );
-      if (keys.length > 0) await patch.mutateAsync(diff);
-    });
+  return chapterConfigSave(usePatchOrgConfig(), savedOrSaid);
 }
 
 /**
@@ -72,12 +56,7 @@ export function IdentityView({
   const { isOffline } = useNetwork();
   const disabled = !settings.canManage || isOffline;
   const stored = chapterIdentityDraftOf(settings.branding);
-  const field =
-    (key: keyof ChapterIdentityDraft) =>
-    (next: string): Promise<true | string> =>
-      save({
-        branding: chapterIdentityFieldDiff(settings.branding, key, next),
-      });
+  const field = chapterIdentityFieldSave(settings, save);
   return (
     <ConfigGate settings={settings} rows={4}>
       {settings.canManage ? null : <ReadOnlyLine />}
@@ -123,12 +102,6 @@ export function IdentityView({
   );
 }
 
-const TYPE_OPTIONS = Object.values(ARCHETYPES).map((archetype) => ({
-  value: archetype.key,
-  title: archetype.label,
-  meta: archetype.council,
-}));
-
 /**
  * School and council: the organization's type. Switching resets modules
  * and vocabulary to the new type's defaults, so it asks first
@@ -137,41 +110,37 @@ const TYPE_OPTIONS = Object.values(ARCHETYPES).map((archetype) => ({
 export function TypeView({ settings }: { settings: ChapterProfileSettings }) {
   const patch = usePatchOrgConfig();
   const { isOffline } = useNetwork();
-  // Who is being asked about stays while the dialog fades out.
-  const [asking, setAsking] = useState<ArchetypeKey | null>(null);
-  const [open, setOpen] = useState(false);
-  const confirm = () => {
-    if (!asking) return;
-    setOpen(false);
-    patch
-      .mutateAsync(chapterArchetypeSwitchPatch(asking))
-      .catch(() => toast({ line: WORDS.typeFailed }));
-  };
-  const next = getArchetype(asking ?? settings.archetype.key);
+  const typeSwitch = useChapterTypeSwitch({
+    settings,
+    patch,
+    say: (line) => toast({ line }),
+    // Who is being asked about stays while the dialog fades out.
+    keepWhileClosing: true,
+  });
+  const { next } = typeSwitch;
   return (
     <ConfigGate settings={settings} rows={5}>
       {settings.canManage ? null : <ReadOnlyLine />}
       <Choices<ArchetypeKey>
         label={WORDS.type}
         value={settings.archetype.key}
-        options={TYPE_OPTIONS}
+        options={CHAPTER_TYPE_OPTIONS}
         editable={settings.canManage && !isOffline && !patch.isPending}
-        onChange={(key) => {
-          setAsking(key);
-          setOpen(true);
-        }}
+        onChange={typeSwitch.ask}
       />
       <Dialog
-        open={open}
-        onOpenChange={setOpen}
+        open={typeSwitch.open}
+        onOpenChange={(open) => {
+          if (!open) typeSwitch.close();
+        }}
         title={CHAPTER_TAB_COPY.typeConfirmTitle(next)}
         line={CHAPTER_TAB_COPY.typeConfirmBody(next)}
         actions={
           <>
-            <Button variant="quiet" onClick={() => setOpen(false)}>
+            <Button variant="quiet" onClick={typeSwitch.close}>
               {CONTROL_WORDS.cancel}
             </Button>
-            <Button variant="main" onClick={confirm}>
+            <Button variant="main" onClick={typeSwitch.confirm}>
               {CHAPTER_TAB_COPY.typeConfirmAction}
             </Button>
           </>
@@ -194,25 +163,23 @@ export function VocabularyView({
   const save = useConfigSave();
   const { isOffline } = useNetwork();
   const disabled = !settings.canManage || isOffline;
-  const words = chapterVocabularyDraftOf(settings.vocabulary);
+  const saveWord = chapterVocabularyFieldSave(save);
   return (
     <ConfigGate settings={settings} rows={6}>
       {settings.canManage ? null : <ReadOnlyLine />}
       <div className="fr:flex fr:flex-col fr:gap-3">
-        {CHAPTER_VOCABULARY_TERMS.map((term) => {
+        {chapterVocabularyTerms(settings).map((term) => {
           const fields = term.fields.map((field) => (
             <SavedField
               key={field.key}
-              label={term.fields.length > 1 ? field.label : term.title}
-              value={words[field.key]}
-              placeholder={field.placeholder(settings.archetype)}
+              label={field.label}
+              value={field.value}
+              placeholder={field.placeholder}
               disabled={disabled}
-              onSave={(next) =>
-                save(chapterVocabularyFieldPatch(field.key, next))
-              }
+              onSave={saveWord(field.key)}
             />
           ));
-          return term.fields.length > 1 ? (
+          return term.grouped ? (
             <section
               key={term.id}
               className="fr:mt-2 fr:flex fr:flex-col fr:gap-3"

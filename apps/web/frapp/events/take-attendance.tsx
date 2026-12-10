@@ -1,12 +1,10 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
-  findTakeAttendanceNames,
-  TAKE_ATTENDANCE_MARKS,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
   type TakeAttendanceFilter,
@@ -14,6 +12,12 @@ import {
   type TakeAttendancePage,
   type TakeAttendancePerson,
 } from "@repo/hooks/take-attendance-page";
+import {
+  takeAttendanceFilters,
+  takeAttendanceMarkAllLabel,
+  takeAttendanceMarkOptions,
+  useTakeAttendanceFind,
+} from "@repo/hooks/take-attendance-view";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { closeAddress, replaceAddress } from "@/lib/address/address";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
@@ -25,7 +29,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
-import { Choice, type SegmentOption } from "../ui/segments";
+import { Choice } from "../ui/segments";
 import {
   EmptyLine,
   ErrorCard,
@@ -39,13 +43,6 @@ import { EventPage } from "./event-page";
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-
-/** Here holds green, Late amber, Excused the plain grey (R3Attend). */
-const MARK_TONES = {
-  PRESENT: "ok",
-  LATE: "warn",
-  EXCUSED: "plain",
-} as const satisfies Record<TakeAttendanceMark, SegmentOption<string>["tone"]>;
 
 /**
  * Take / Edit attendance in the new look (3A7, #7006; R3Attend,
@@ -141,21 +138,10 @@ function TakeAttendanceBody({
  * N here, and the one list (or what was found). Rows never move on a mark.
  */
 function RollCall({ page }: { page: Ready }) {
-  const [query, setQuery] = useState("");
   const { list } = page;
-  const found = findTakeAttendanceNames(list, query);
-  const filters = [
-    {
-      value: "everyone",
-      label: TAKE_ATTENDANCE_WORDS.everyone,
-      count: list.total,
-    },
-    {
-      value: "not_marked",
-      label: TAKE_ATTENDANCE_WORDS.notMarked,
-      count: list.notMarked,
-    },
-  ] as const;
+  const { query, setQuery, found } = useTakeAttendanceFind(list);
+  const filters = takeAttendanceFilters(list);
+  const markAll = takeAttendanceMarkAllLabel(list);
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
@@ -204,12 +190,12 @@ function RollCall({ page }: { page: Ready }) {
                   value={page.filter}
                   onChange={page.setFilter}
                 />
-                {list.markAllIds.length > 0 ? (
+                {markAll ? (
                   <LinkButton
                     onClick={page.markAllHere}
                     disabled={page.markingAll}
                   >
-                    {TAKE_ATTENDANCE_WORDS.markAll(list.markAllIds.length)}
+                    {markAll}
                   </LinkButton>
                 ) : null}
               </div>
@@ -259,13 +245,7 @@ function MarkRow({
   numbered: boolean;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
-    value: mark,
-    label: TAKE_ATTENDANCE_WORDS.marks[mark],
-    tone: MARK_TONES[mark],
-    // Someone the event no longer invites keeps only the clear.
-    disabled: !person.invited && person.mark !== mark,
-  }));
+  const options = takeAttendanceMarkOptions(person);
   const face = (
     <Face
       name={person.fullName}

@@ -166,6 +166,9 @@ function tools(overrides: Partial<ThreadTools> = {}): ThreadTools {
   return {
     viewerId: "u1",
     authorOf: (m) => ({ name: `Person ${m.sender_id}`, src: null, tint: null }),
+    openProfile: null,
+    mentionedIn: () => null,
+    forwardOf: () => null,
     nameOf: (id) => `Person ${id}`,
     isMember: () => true,
     canManage: false,

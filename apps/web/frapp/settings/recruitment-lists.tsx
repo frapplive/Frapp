@@ -2,13 +2,20 @@
 
 import { Pencil, Trash2 } from "lucide-react";
 import { useState, type ReactNode } from "react";
-import type { StageDraft } from "@repo/hooks/rush-stage-drafts";
+import {
+  stageListEdits,
+  stageRow,
+  tagMenuEntries,
+  typedAdder,
+  useStageRename,
+  useTagEditing,
+  type NameEditorProps,
+} from "@repo/hooks/recruitment-lists-model";
 import {
   RECRUITMENT_WORDS as WORDS,
   useRecruitmentStages,
   useRecruitmentTags,
 } from "@repo/hooks/recruitment-settings";
-import type { RushTag } from "@repo/hooks/use-rush-pipeline";
 import {
   CONTROL_WORDS,
   RUSH_STAGE_CATEGORIES,
@@ -59,12 +66,11 @@ function Loading() {
   );
 }
 
-let added = 0;
-
 export function StagesView() {
   const { isOffline } = useNetwork();
   const stages = useRecruitmentStages({ tell });
-  const [renaming, setRenaming] = useState<StageDraft | null>(null);
+  const edits = stageListEdits(stages.drafts, stages.change);
+  const { setRenaming, nameEditor } = useStageRename(edits.replace);
   if (stages.pipeline.isPending) return <Loading />;
   if (stages.pipeline.isError) {
     return (
@@ -77,14 +83,8 @@ export function StagesView() {
     );
   }
   const manage = stages.access.manage && !isOffline;
-  const replace = (rowKey: string, patch: Partial<StageDraft>) =>
-    stages.change(
-      stages.drafts.map((draft) =>
-        draft.rowKey === rowKey ? { ...draft, ...patch } : draft,
-      ),
-    );
   const category = (key: RushStageCategory) => {
-    const own = stages.drafts.filter((draft) => draft.category === key);
+    const own = edits.inCategory(key);
     const label = RUSH_STAGE_CATEGORY_LABELS[key];
     return (
       <section key={key} className="fr:flex fr:flex-col fr:gap-1">
@@ -92,37 +92,19 @@ export function StagesView() {
         <Sortable
           label={WORDS.stagesLabel(label)}
           movable={manage && own.length > 1}
-          onMove={(from, to) => {
-            const moved = [...own];
-            const [row] = moved.splice(from, 1);
-            if (!row) return;
-            moved.splice(to, 0, row);
-            stages.change([
-              ...stages.drafts.filter((draft) => draft.category !== key),
-              ...moved,
-            ]);
-          }}
+          onMove={(from, to) => edits.move(key, from, to)}
           rows={own.map((draft) => ({
-            key: draft.rowKey,
-            label: draft.label,
-            title: draft.label,
-            meta: draft.hidden ? WORDS.stages.hidden : undefined,
-            quiet: draft.hidden,
-            menu: manage
-              ? [
-                  {
-                    label: WORDS.rename,
-                    icon: <Pencil />,
-                    onSelect: () => setRenaming(draft),
-                  },
-                ]
-              : undefined,
+            ...stageRow(draft, {
+              manage,
+              renameIcon: <Pencil />,
+              onRename: () => setRenaming(draft),
+            }),
             trailing: manage ? (
               <Switch
                 label={WORDS.stages.show(draft.label)}
                 checked={!draft.hidden}
                 onCheckedChange={(shown) =>
-                  replace(draft.rowKey, { hidden: !shown })
+                  edits.replace(draft.rowKey, { hidden: !shown })
                 }
               />
             ) : undefined,
@@ -134,20 +116,7 @@ export function StagesView() {
               placeholder={WORDS.stages.newStage(label)}
               maxLength={RUSH_STAGE_LABEL_MAX}
               gripSpace={own.length > 1}
-              onAdd={(typed) => {
-                const name = typed.trim();
-                if (!name) return false;
-                stages.change([
-                  ...stages.drafts,
-                  {
-                    rowKey: `new-${(added += 1)}`,
-                    label: name,
-                    category: key,
-                    hidden: false,
-                  },
-                ]);
-                return true;
-              }}
+              onAdd={(typed) => edits.add(key, typed)}
             />
           ) : null}
         </Sortable>
@@ -166,17 +135,7 @@ export function StagesView() {
         </p>
       ) : null}
       {stages.access.manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
-      <NameDialog
-        open={renaming !== null}
-        title={WORDS.renameStage}
-        value={renaming?.label ?? ""}
-        maxLength={RUSH_STAGE_LABEL_MAX}
-        onClose={() => setRenaming(null)}
-        onSave={(name) => {
-          if (renaming) replace(renaming.rowKey, { label: name });
-          setRenaming(null);
-        }}
-      />
+      <NameDialog {...nameEditor} />
     </div>
   );
 }
@@ -184,8 +143,8 @@ export function StagesView() {
 export function TagsView() {
   const { isOffline } = useNetwork();
   const tags = useRecruitmentTags({ tell });
-  const [renaming, setRenaming] = useState<RushTag | null>(null);
-  const [deleting, setDeleting] = useState<RushTag | null>(null);
+  const { setRenaming, nameEditor, deleting, setDeleting, confirmDelete } =
+    useTagEditing(tags);
   if (tags.pipeline.isPending) return <Loading />;
   if (tags.pipeline.isError) {
     return (
@@ -214,21 +173,12 @@ export function TagsView() {
                 <MoreMenu
                   size="small"
                   label={WORDS.moreFor(tag.label)}
-                  entries={[
-                    {
-                      label: WORDS.rename,
-                      icon: <Pencil />,
-                      disabled: isOffline,
-                      onSelect: () => setRenaming(tag),
-                    },
-                    {
-                      label: WORDS.tags.deleteAction,
-                      icon: <Trash2 />,
-                      danger: true,
-                      disabled: isOffline,
-                      onSelect: () => setDeleting(tag),
-                    },
-                  ]}
+                  entries={tagMenuEntries(tag, {
+                    offline: isOffline,
+                    icons: { rename: <Pencil />, delete: <Trash2 /> },
+                    onRename: setRenaming,
+                    onDelete: setDeleting,
+                  })}
                 />
               ) : undefined
             }
@@ -240,27 +190,13 @@ export function TagsView() {
             placeholder={WORDS.tags.add}
             maxLength={RUSH_TAG_LABEL_MAX}
             disabled={isOffline}
-            onAdd={(typed) => {
-              if (!typed.trim()) return false;
-              void tags.add(typed);
-              return true;
-            }}
+            onAdd={typedAdder(tags.add)}
           />
         ) : null}
       </Group>
       {manage && tags.full ? <Footnote>{WORDS.tagsFull}</Footnote> : null}
       {manage ? null : <Footnote>{WORDS.cantChange}</Footnote>}
-      <NameDialog
-        open={renaming !== null}
-        title={WORDS.renameTag}
-        value={renaming?.label ?? ""}
-        maxLength={RUSH_TAG_LABEL_MAX}
-        onClose={() => setRenaming(null)}
-        onSave={(name) => {
-          if (renaming) void tags.rename(renaming, name);
-          setRenaming(null);
-        }}
-      />
+      <NameDialog {...nameEditor} />
       <Dialog
         open={deleting !== null}
         onOpenChange={(open) => (open ? undefined : setDeleting(null))}
@@ -275,10 +211,7 @@ export function TagsView() {
               variant="danger"
               pending={tags.pending}
               unmet={isOffline ? WORDS.offline : null}
-              onClick={() => {
-                if (!deleting) return;
-                void tags.remove(deleting).then(() => setDeleting(null));
-              }}
+              onClick={confirmDelete}
             >
               {WORDS.tags.deleteAction}
             </Button>
@@ -297,14 +230,7 @@ function NameDialog({
   maxLength,
   onClose,
   onSave,
-}: {
-  open: boolean;
-  title: string;
-  value: string;
-  maxLength: number;
-  onClose: () => void;
-  onSave: (name: string) => void;
-}) {
+}: NameEditorProps) {
   return (
     <Dialog
       open={open}

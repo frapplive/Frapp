@@ -1,14 +1,7 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "expo-router";
-
-type Archive = {
-  id: string;
-  label: string;
-  start_date: string;
-  end_date: string;
-  created_at: string;
-};
+import type { SemesterArchive as Archive } from "@repo/hooks/use-semesters";
 
 const state = vi.hoisted(() => ({
   data: undefined as Archive[] | undefined,
@@ -30,18 +23,9 @@ vi.mock("@/frapp/chat/chapter-modules", () => ({
   usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
 }));
 // The draft rule reads these at their own paths, past the barrel.
-vi.mock("@repo/hooks/use-semesters", () => ({
-  useSemesters: () => ({
-    data: state.data,
-    isError: state.isError,
-    fetchStatus: state.fetchStatus,
-    refetch: state.refetch,
-  }),
-  useSemesterRollover: () => ({
-    mutateAsync: state.rollover,
-    isPending: false,
-  }),
-}));
+vi.mock("@repo/hooks/use-semesters", async () =>
+  (await import("@repo/hooks/semester-fixtures")).semestersModuleMock(state),
+);
 vi.mock("@repo/hooks/use-chapters", () => ({
   useCurrentChapter: () => ({
     data: { org_archetype: "ifc", vocabulary: {} },
@@ -65,25 +49,14 @@ vi.mock("@repo/hooks", async () => {
 });
 
 import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import {
+  FALL_2025 as FALL,
+  SEMESTER_OFFICER as OFFICER,
+  SPRING_2026 as SPRING,
+} from "@repo/hooks/semester-fixtures";
 import { SemesterPageScreen } from "@/frapp/settings/semester-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
-
-const OFFICER = ["members:view", "semester:rollover", "roles:manage"];
-const SPRING: Archive = {
-  id: "a1",
-  label: "Spring 2026",
-  start_date: "2026-01-12",
-  end_date: "2026-05-09",
-  created_at: "2026-05-10T12:00:00.000Z",
-};
-const FALL: Archive = {
-  id: "a0",
-  label: "Fall 2025",
-  start_date: "2025-08-25",
-  end_date: "2025-12-13",
-  created_at: "2025-12-14T12:00:00.000Z",
-};
 
 /** Settings › Semester on the phone (3F4, #7446; R15Settings). */
 describe("the phone's Semester settings", () => {

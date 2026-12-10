@@ -35,17 +35,15 @@ import {
   RUSH_PROSPECT_WORDS as WORDS,
   RUSH_QUICK_CONTACT_KINDS,
   rushContactThreadWords,
-  rushProspectMeta,
 } from "@repo/hooks/rush-prospect";
 import {
   RUSH_CONTACT_KIND_OPTIONS,
-  rushProspectMoves,
   useRushContactDraft,
   useRushNoteComposer,
   useRushNoteLine,
   useRushProspectThread,
   useRushProspectThreadItems,
-  useRushProspectViewer,
+  useRushProspectPage,
   useRushQuickContact,
   type RushNoteAction,
   type RushNoteLineProps,
@@ -141,53 +139,22 @@ export function ProspectPane({
   back?: { to: string; onBack: () => void };
 }): JSX.Element {
   const hold = usePaidWriteHold();
-  const writable = hold.hold === null;
-  const { viewerId, members, viewerName } = useRushProspectViewer();
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const stacked = width !== null && width < STACK_WIDTH;
-  const name = candidate.display_name;
-  const meta = rushProspectMeta(candidate, stages, today);
-
-  const bid = useProspectBid({
+  const page = useRushProspectPage({
     candidate,
     stages,
+    tags,
     access,
-    viewerId,
+    staleDays,
+    today,
     hold: hold.hold,
     onMove,
+    useBid: useProspectBid,
+    moveIcon: <ArrowRight />,
   });
-  const { main: next, moves: targets } = rushProspectMoves({
-    candidate,
-    stages,
-    access,
-    writable,
-    bidHasAction: bid.action !== null,
-  });
-  const moves: MenuEntry[] = targets.map((stage) => ({
-    label: WORDS.moveTo(stage.label),
-    icon: <ArrowRight />,
-    onSelect: () => onMove(candidate, [stage]),
-  }));
-  const more: MenuEntry[] = [
-    ...bid.entries,
-    ...moves,
-    ...(bid.danger.length > 0 ? ["separator" as const, ...bid.danger] : []),
-  ];
-
-  const side = (
-    <ProspectSide
-      candidate={candidate}
-      stages={stages}
-      tags={tags}
-      access={access}
-      staleDays={staleDays}
-      today={today}
-      viewerId={viewerId}
-      members={members}
-      writable={writable}
-      onMove={onMove}
-    />
-  );
+  const { name, meta, bid, next } = page;
+  const more: MenuEntry[] = page.more;
 
   return (
     <Pane width="fill" aria-label={name}>
@@ -220,13 +187,7 @@ export function ProspectPane({
         )}
       >
         <Thread
-          candidate={candidate}
-          stages={stages}
-          access={access}
-          today={today}
-          viewerId={viewerId}
-          viewerName={viewerName}
-          hold={hold.hold}
+          {...page.threadProps}
           stacked={stacked}
           heading={back ? { name, meta } : null}
         />
@@ -239,7 +200,7 @@ export function ProspectPane({
               : "fr:w-side-pane fr:overflow-y-auto fr:border-l",
           )}
         >
-          {side}
+          <ProspectSide {...page.sideProps} />
         </aside>
       </div>
       {bid.dialogs}

@@ -1,6 +1,10 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TakeAttendancePage } from "@repo/hooks/take-attendance-page";
+import {
+  attendancePersonFixture as person,
+  takeAttendanceReadyFixture,
+} from "@repo/hooks/take-attendance-fixtures";
 
 /**
  * Take / Edit attendance on the phone (#7006), web's `TakeAttendance`
@@ -53,22 +57,6 @@ import { screenText } from "@/test/screen-text";
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
 type Person = Ready["list"]["people"][number];
 
-const person = (
-  userId: string,
-  mark: Person["mark"] = null,
-  over: Partial<Person> = {},
-): Person => ({
-  userId,
-  name: userId,
-  fullName: userId,
-  place: null,
-  avatarUrl: null,
-  mark,
-  line: null,
-  invited: true,
-  ...over,
-});
-
 /** Seven people in fraternal order, the last with no class. */
 function everyone(): Person[] {
   return [
@@ -86,29 +74,14 @@ function everyone(): Person[] {
 }
 
 function ready(over: Partial<Ready> = {}): Ready {
-  const people = everyone();
-  const unmarked = people.filter((entry) => entry.mark === null);
-  return {
-    status: "ready",
-    event: { id: "e1", name: "Chapter" } as Ready["event"],
+  return takeAttendanceReadyFixture(everyone(), {
     title: TAKE_ATTENDANCE_WORDS.take,
     when: "Today, Sunday, December 6",
-    list: {
-      people,
-      numbered: true,
-      notMarked: unmarked.length,
-      markAllIds: unmarked.map((entry) => entry.userId),
-      tally: "1 here · 1 late · 5 not marked",
-      total: 7,
-    },
-    filter: "everyone",
     setFilter: state.setFilter,
-    shown: people,
     tap: state.tap,
     markAllHere: state.markAll,
-    markingAll: false,
     ...over,
-  };
+  });
 }
 
 describe("Take attendance on the phone", () => {

@@ -372,7 +372,17 @@ as a CI artifact.
 no way to grandfather individual clones. The only lever is a repo-wide duplication **percentage**
 that fails when exceeded. So the ratchet is:
 
-- **Current measurement: 3.19%** duplicated lines (3,047 clones, 35,468 duplicated lines across
+- **Current measurement: 3.43%** duplicated lines (5,505 clones, 65,692 duplicated lines across
+  7,152 files analysed), measured 2026-12-10 on `claude/awesome-cori-bqmqhu` (based on `75e9baf`)
+  with `npm run check:duplication` on jscpd **5.4.3**, after #7585 moved the logic the new look had
+  copied between web (`apps/web/frapp`) and the phone (`apps/mobile/frapp`) into `@repo/hooks`.
+  `main` had measured 3.61% at `75e9baf`, over the threshold. The analysed code had grown by about
+  800,000 lines since 2026-11-17, almost all of it the new tree built once per platform.
+  Duplication between legacy and new-tree files was about 1,550 lines (roughly 2%), which leaves
+  with the legacy delete at the cutover's flip, so it was neither scoped out nor baselined. Pairs
+  left for later sit in files open PRs were editing (the chat message card, Ask, the event and task
+  forms, members fields, points, recruitment settings).
+- **Previous measurement: 3.19%** duplicated lines (3,047 clones, 35,468 duplicated lines across
   4,152 files analysed; 35,468 / 1,112,467 = 3.188%), measured 2026-11-17 at `62c3bcf` with
   `npm run check:duplication` on jscpd **5.4.3**, after the hygiene sweep's consolidations (#5204).
   The sweep's baseline was 3.39% (36,487 duplicated lines, 3,086 clones, 4,020 files) at
@@ -387,6 +397,8 @@ that fails when exceeded. So the ratchet is:
   (#5204), leaving 0.31 points of headroom. That is more than the 2026-09-17 ratchet kept (0.22
   points, 4.1% over 3.88%) because the measurement once swung 0.35 points in a week (below), and
   the sweep's figure has not yet been watched across ordinary feature work.
+  On 2026-12-10 (#7585) it stayed at 3.5% against the 3.43% measurement: only 0.07 points of
+  headroom, so nothing to ratchet, and the fix was the duplication, not the threshold.
 - **Previously 4.4%.** Re-based from 4.1% on 2026-09-27 for that unit change (#2726), which is
   not a loosening: 4.1% in the old unit is 14,921 lines on the 2026-09-27 tree, which 5.3.2 counts as
   16,165, or 4.44%, and 4.4% is that figure rounded down. Before that it was ratcheted from 4.3%
