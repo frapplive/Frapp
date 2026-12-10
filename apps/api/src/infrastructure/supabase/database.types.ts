@@ -914,6 +914,8 @@ export interface Database {
           p_invites: {
             token: string;
             role: string;
+            /** Since `20261210215141` (#7613). */
+            role_id: string | null;
             expires_at: string;
             email: string;
           }[];

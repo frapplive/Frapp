@@ -20,6 +20,7 @@ const invite = (overrides: Partial<Invite> = {}): Invite => ({
   token: 'token-1',
   chapter_id: 'ch-1',
   role: 'New Member',
+  role_id: null,
   expires_at: at(6),
   created_by: ME,
   used_at: null,

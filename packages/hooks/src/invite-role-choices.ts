@@ -91,7 +91,8 @@ export function useInviteRoleChoices(): {
 /**
  * The label for an invite's or a link's stored role name: the picker's
  * label when the role is still offered, `No role` for Everyone by name, else
- * the name as stored (a role since renamed or deleted).
+ * the name as stored (a role since deleted; the API sends a renamed role's
+ * current name, #7613).
  */
 export function inviteRoleLabel(
   roleName: string,
@@ -113,9 +114,10 @@ export function inviteRoleLabel(
  *   default is an officer-only read the client may not have; until the view
  *   loads, or if its role isn't offered, on `roles.defaultRole`. A pick that
  *   has since left the list (a role deleted or ranked up) falls back the same.
- * - `canRemake` is false for a link whose role is no longer offered (renamed,
- *   deleted, or now above the caller): making a link for it would be refused,
- *   so its row offers only Turn off.
+ * - `canRemake` is false for a link whose role is no longer offered (deleted,
+ *   or now above the caller): making a link for it would be refused, so its
+ *   row offers only Turn off. A renamed role's link arrives under its current
+ *   name (#7613), so it stays remakable.
  */
 export function useChapterLinkPicker(
   view: ChapterLinkView | undefined,

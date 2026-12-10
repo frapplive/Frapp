@@ -5,7 +5,13 @@ export const INVITE_REPOSITORY = 'INVITE_REPOSITORY';
 export interface EmailedInviteBatch {
   chapterId: string;
   createdBy: string;
-  invites: { token: string; role: string; expires_at: string; email: string }[];
+  invites: {
+    token: string;
+    role: string;
+    role_id: string | null;
+    expires_at: string;
+    email: string;
+  }[];
   since: Date;
   chapterLimit: number;
   inviterLimit: number;
@@ -23,7 +29,8 @@ export interface IInviteRepository {
   /**
    * The chapter's links (#3353) that no officer has turned off, expired or
    * not, newest first. At most one per role since #5633:
-   * `invites_one_chapter_link_per_role`.
+   * `invites_one_chapter_link_per_role_id` by role id since #7613, beside
+   * `invites_one_chapter_link_per_role` by stored name.
    */
   findChapterLinks(chapterId: string): Promise<Invite[]>;
   /**

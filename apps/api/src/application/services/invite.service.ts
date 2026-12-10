@@ -324,7 +324,7 @@ export class InviteService {
   private prepareInviteData(
     chapterId: string,
     createdBy: string,
-    role: string,
+    role: Role,
     email: string | null = null,
     reusable = false,
   ): Partial<Invite> {
@@ -336,7 +336,10 @@ export class InviteService {
     return {
       token: randomUUID(),
       chapter_id: chapterId,
-      role,
+      // Both (#7613): the redeem goes by the id, so a rename can't lose it,
+      // and installed phone builds read the name.
+      role: role.name,
+      role_id: role.id,
       expires_at: expiresAt.toISOString(),
       created_by: createdBy,
       email,
@@ -345,7 +348,7 @@ export class InviteService {
   }
 
   /**
-   * #422: resolve the role name an invite is issued with.
+   * #422: resolve the role an invite is issued with.
    *
    * Order: the caller's explicit role → the chapter's configured
    * `default_invite_role_id` → the seeded Member system role. Naming a role
@@ -357,9 +360,10 @@ export class InviteService {
    * invite to the Member fallback — the exact failure this default exists to
    * remove, arrived at by a different route.
    *
-   * The stored value stays the role NAME, not the id: `invites.role` is
-   * matched by name at redeem (`unique (chapter_id, name)` on `roles`), and
-   * this issue is about choosing the default, not re-keying that contract.
+   * The invite stores the role's id and its name (#7613): the redeem goes
+   * by the id ({@link inviteRoleIn}), so renaming the role later doesn't
+   * change what the invite grants; the name is what installed phone builds
+   * read.
    *
    * A chapter default the sender couldn't invite into themselves gives way to
    * the Everyone role (#4546), as web's picker falls back to it: a chair on
@@ -370,7 +374,7 @@ export class InviteService {
     chapterId: string,
     requested: string | undefined,
     inviterUserId: string,
-  ): Promise<{ role: string; context: RankContext }> {
+  ): Promise<{ role: Role; context: RankContext }> {
     const [resolved, context] = await Promise.all([
       this.resolveInviteRoleName(chapterId, requested),
       this.rbac.getRankContext(chapterId, inviterUserId),
@@ -385,9 +389,9 @@ export class InviteService {
     ) {
       role = member.name;
     }
-    assertInviteRoleExists(context, role);
-    assertInviteRoleWithinReach(context, role);
-    return { role, context };
+    const picked = existingInviteRole(context, role);
+    assertInviteRoleWithinReach(context, picked);
+    return { role: picked, context };
   }
 
   /**
@@ -402,8 +406,16 @@ export class InviteService {
   private async inviteVisibility(
     chapterId: string,
     userId: string,
-  ): Promise<(invite: Invite) => boolean> {
-    return visibilityIn(await this.rbac.getRankContext(chapterId, userId));
+  ): Promise<{
+    visible: (invite: Invite) => boolean;
+    /** The invite with `role` reading its role's current name (#7613). */
+    current: (invite: Invite) => Invite;
+  }> {
+    const context = await this.rbac.getRankContext(chapterId, userId);
+    return {
+      visible: visibilityIn(context),
+      current: (invite) => withCurrentRoleName(context, invite),
+    };
   }
 
   /**
@@ -520,12 +532,12 @@ export class InviteService {
     chapterId: string,
     userId: string,
   ): Promise<InviteListItem[]> {
-    const [links, visible] = await Promise.all([
+    const [links, { visible, current }] = await Promise.all([
       this.inviteRepo.findChapterLinks(chapterId),
       this.inviteVisibility(chapterId, userId),
     ]);
     const now = new Date();
-    return links.filter(visible).map((link) => toListItem(link, now));
+    return links.filter(visible).map((link) => toListItem(current(link), now));
   }
 
   /**
@@ -547,7 +559,7 @@ export class InviteService {
     const [links, defaultRole] = await Promise.all([
       this.findChapterLinks(chapterId, userId),
       this.resolveInviteRole(chapterId, undefined, userId).then(
-        ({ role }) => role,
+        ({ role }) => role.name,
         () => null,
       ),
     ]);
@@ -573,11 +585,30 @@ export class InviteService {
   ): Promise<InviteListItem> {
     // `resolveInviteRole` refuses a role above the caller, and the link it
     // replaces grants that same role, so it is always one they may stop.
-    const [{ role }, links] = await Promise.all([
+    const [{ role, context }, links] = await Promise.all([
       this.resolveInviteRole(chapterId, requestedRole, createdBy),
       this.inviteRepo.findChapterLinks(chapterId),
     ]);
-    const current = links.find((link) => link.role === role);
+    // By the role it grants, not the name it was made under (#7613): a link
+    // made before the role was renamed is still that role's link.
+    const current = links.find(
+      (link) => inviteRoleIn(context, link)?.id === role.id,
+    );
+    // The database still allows one live link per stored NAME
+    // (`invites_one_chapter_link_per_role`, kept so the #7613 migration only
+    // adds). Another role's link made under this name, before that role was
+    // renamed, would refuse the insert below; refuse first, before this
+    // role's own link is turned off, rather than leave it with none.
+    const holder = links.find(
+      (link) =>
+        link.role === role.name && inviteRoleIn(context, link)?.id !== role.id,
+    );
+    if (holder) {
+      throw new ConflictException({
+        code: 'invite.chapter_link_conflict',
+        message: `A chapter link made before a role was renamed still uses the name "${role.name}". Turn off the ${withCurrentRoleName(context, holder).role} link first, then make this one.`,
+      });
+    }
     if (current) await this.inviteRepo.markRevoked(current.id);
     let invite: Invite;
     try {
@@ -586,7 +617,7 @@ export class InviteService {
       );
     } catch (error) {
       // Another officer made one for this role at the same moment
-      // (`invites_one_chapter_link_per_role`).
+      // (`invites_one_chapter_link_per_role_id`, or the name index above).
       if (isUniqueViolation(error)) {
         throw new ConflictException({
           code: 'invite.chapter_link_conflict',
@@ -673,7 +704,7 @@ export class InviteService {
     ]);
 
     // The email names the role as the invite card does (#5628).
-    const emailedRole = shownInviteRole(namedRole(context, role));
+    const emailedRole = shownInviteRole(role);
 
     // Correlate by token rather than by array position: each token was
     // generated here, before the insert, so it is a stable key regardless of
@@ -778,7 +809,7 @@ export class InviteService {
       const data = this.prepareInviteData(
         input.chapterId,
         createdBy,
-        role.name,
+        role,
         input.email.trim().toLowerCase(),
       );
       const [invites, chapter, inviter] = await Promise.all([
@@ -861,6 +892,7 @@ export class InviteService {
       invites: inviteData.map((data) => ({
         token: data.token as string,
         role: data.role as string,
+        role_id: data.role_id ?? null,
         expires_at: data.expires_at as string,
         email: data.email as string,
       })),
@@ -956,9 +988,9 @@ export class InviteService {
   }
 
   /**
-   * The invite's own role, as the redeem resolves it. `invite.role` is the display name chosen when
-   * the invite was issued, so it is matched by name by design. The fallback is
-   * the seeded Member role, which resolves by `system_key`: a chapter that
+   * The invite's own role, as the redeem resolves it ({@link inviteRoleIn}:
+   * by id, or by name for an invite without one). The fallback is the
+   * seeded Everyone role, which resolves by `system_key`: a chapter that
    * relabelled it would otherwise leave redeemers with no role at all.
    */
   private async resolveRedeemRole(invite: Invite) {
@@ -984,8 +1016,9 @@ export class InviteService {
       invite.created_by,
     );
     const everyone = everyoneRoleOf(context);
-    // A role deleted since the invite was sent grants the Everyone role.
-    const role = context.roles.find((r) => r.name === invite.role) ?? everyone;
+    // A role deleted since the invite was sent grants the Everyone role. One
+    // renamed since still grants itself (#7613).
+    const role = inviteRoleIn(context, invite) ?? everyone;
     // Fails closed: an invite for a role carrying `*`, or one its sender can
     // no longer grant, joins nobody, rather than quietly joining as Everyone.
     // A sender who has since left the chapter or lost `members:invite` can no
@@ -1560,7 +1593,7 @@ export class InviteService {
     viewerUserId: string,
   ): Promise<InviteListItem[]> {
     const now = new Date();
-    const [invites, visible] = await Promise.all([
+    const [invites, { visible, current }] = await Promise.all([
       this.inviteRepo.findByChapter(chapterId),
       this.inviteVisibility(chapterId, viewerUserId),
     ]);
@@ -1568,7 +1601,7 @@ export class InviteService {
     // (`GET /v1/invites/chapter-link`): this list is who was asked.
     return invites
       .filter((invite) => !invite.reusable && visible(invite))
-      .map((invite) => toListItem(invite, now));
+      .map((invite) => toListItem(current(invite), now));
   }
 
   /**
@@ -1582,13 +1615,13 @@ export class InviteService {
     viewerUserId: string,
     now: Date = new Date(),
   ): Promise<InvitedList> {
-    const [invites, visible, members] = await Promise.all([
+    const [invites, { visible, current }, members] = await Promise.all([
       this.inviteRepo.findByChapter(chapterId),
       this.inviteVisibility(chapterId, viewerUserId),
       this.memberRepo.findByChapter(chapterId),
     ]);
     const list = buildInvitedList({
-      invites: invites.filter(visible),
+      invites: invites.filter(visible).map(current),
       members,
       now,
     });
@@ -1600,7 +1633,7 @@ export class InviteService {
   }
 
   async revoke(id: string, chapterId: string, userId: string): Promise<void> {
-    const [invite, visible] = await Promise.all([
+    const [invite, { visible }] = await Promise.all([
       this.inviteRepo.findById(id),
       this.inviteVisibility(chapterId, userId),
     ]);
@@ -1642,33 +1675,24 @@ function inviteRoleOutOfReach(): ForbiddenException {
  * permissions they hold. A chapter default the inviter can't reach gives way
  * to the Everyone role before this check (`InviteService.resolveInviteRole`).
  */
-function assertInviteRoleWithinReach(
-  context: RankContext,
-  roleName: string,
-): void {
-  const refusal = inviteRefusal(context, namedRole(context, roleName));
+function assertInviteRoleWithinReach(context: RankContext, role: Role): void {
+  const refusal = inviteRefusal(context, role);
   if (refusal) throw new ForbiddenException(refusal);
 }
 
 /**
- * Refuses (400) a role name the chapter has no role for (#1830). Stored as
- * typed, it would be matched by name at redeem, so a role created later under
- * that name would capture the invite.
+ * The chapter's role named `roleName`, which a new invite stores by id and
+ * name; refuses (400) a name the chapter has no role for (#1830).
  */
-function assertInviteRoleExists(context: RankContext, roleName: string): void {
-  if (context.roles.some((candidate) => candidate.name === roleName)) return;
+function existingInviteRole(context: RankContext, roleName: string): Role {
+  const role = context.roles.find((candidate) => candidate.name === roleName);
+  if (role) return role;
   throw new BadRequestException({
     code: 'invite.role_unknown',
     message: `This chapter has no role named "${roleName}".`,
   });
 }
 
-/**
- * The role an invite naming `roleName` is checked as when it is minted: the
- * role of that name, or the Everyone role when none carries it. Only a chapter
- * default can reach the fallback (`resolveInviteRole`), since a named role
- * must exist (`assertInviteRoleExists`).
- */
 /**
  * The role an invite card or email names for an invite granting `role`.
  * Joining with only the Everyone role (#4191) joins as nobody in particular,
@@ -1678,6 +1702,12 @@ function shownInviteRole(role: Role | null | undefined): string | null {
   return role && role.system_key !== SystemRoleKeys.EVERYONE ? role.name : null;
 }
 
+/**
+ * The role an invite naming `roleName` is checked as when it is minted: the
+ * role of that name, or the Everyone role when none carries it. Only a chapter
+ * default can reach the fallback (`resolveInviteRole`), since a named role
+ * must exist (`existingInviteRole`).
+ */
 function namedRole(context: RankContext, roleName: string): Role | undefined {
   return (
     context.roles.find((candidate) => candidate.name === roleName) ??
@@ -1686,17 +1716,49 @@ function namedRole(context: RankContext, roleName: string): Role | undefined {
 }
 
 /**
- * The role an invite naming `roleName` is judged as for who may see and
- * revoke it: the role of that name, or the Everyone role when none carries
- * it or the one that does carries `*` (an invite minted before #4071). The
- * redeem refuses that last kind (`InviteService.resolveRedeemRoles`), so any
- * inviter may see and revoke it as a dead link.
+ * The role `invite` stands for (#7613): the role with its `role_id`, so a
+ * rename since it was made changes nothing. An invite without an id is
+ * matched by the name it was made under, as every invite was before: one made
+ * before `role_id` existed whose name matched no role then, one an older API
+ * made while the migration was ahead of it, and one whose role was deleted
+ * (`on delete set null` clears the id). That last kind is still captured by a
+ * role created later under its old name, as before #7613 (#7621). An id
+ * that doesn't resolve in this read (a role deleted while it ran) is not
+ * matched by name. Undefined when neither finds a role.
+ */
+function inviteRoleIn(
+  context: RankContext,
+  invite: Pick<Invite, 'role' | 'role_id'>,
+): Role | undefined {
+  if (invite.role_id) {
+    return context.roles.find((candidate) => candidate.id === invite.role_id);
+  }
+  return context.roles.find((candidate) => candidate.name === invite.role);
+}
+
+/**
+ * `invite` with `role` reading its role's current name, so a list shows the
+ * name an officer renamed it to (#7613). Unchanged when its role is gone.
+ */
+function withCurrentRoleName(context: RankContext, invite: Invite): Invite {
+  const role = inviteRoleIn(context, invite);
+  return role && role.name !== invite.role
+    ? { ...invite, role: role.name }
+    : invite;
+}
+
+/**
+ * The role an invite is judged as for who may see and revoke it: its own
+ * role ({@link inviteRoleIn}), or the Everyone role when it has none or its
+ * own carries `*` (an invite minted before #4071). The redeem refuses that
+ * last kind (`InviteService.resolveRedeemRoles`), so any inviter may see and
+ * revoke it as a dead link.
  */
 function redeemedRole(
   context: RankContext,
-  roleName: string,
+  invite: Pick<Invite, 'role' | 'role_id'>,
 ): Role | undefined {
-  const named = context.roles.find((candidate) => candidate.name === roleName);
+  const named = inviteRoleIn(context, invite);
   return named && !named.permissions.includes(WILDCARD)
     ? named
     : everyoneRoleOf(context);
@@ -1711,11 +1773,12 @@ function visibilityIn(context: RankContext): (invite: Invite) => boolean {
   if (context.reach.wildcard) return () => true;
   const visibleByRole = new Map<string, boolean>();
   return (invite) => {
-    let visible = visibleByRole.get(invite.role);
+    // Keyed as `inviteRoleIn` resolves: by id when the invite has one.
+    const key = invite.role_id ? `id:${invite.role_id}` : `name:${invite.role}`;
+    let visible = visibleByRole.get(key);
     if (visible === undefined) {
-      visible =
-        inviteRefusal(context, redeemedRole(context, invite.role)) === null;
-      visibleByRole.set(invite.role, visible);
+      visible = inviteRefusal(context, redeemedRole(context, invite)) === null;
+      visibleByRole.set(key, visible);
     }
     return visible;
   };
