@@ -251,9 +251,8 @@ Both surfaces, since #564 gave web the category grid. Renamed from "Mobile prefe
 What a push says is grouped on the phone, never collapsed on the server:
 
 - Chat: **every message pushes with its own text**, a quick burst included, as iMessage and
-  GroupMe do. An iPhone stacks a conversation's pushes together (below); Android shows each
-  as its own notification under the system's per-app bundling (per-conversation stacking on
-  Android is [#7079](https://github.com/frapplive/Frapp/issues/7079)). A member who
+  GroupMe do. A conversation's pushes stack into one entry on an iPhone, and on Android
+  from the 0.18.0 build (below). A member who
   finds a channel noisy turns it down to mentions or mutes it (§ Chat notification
   preferences); nothing caps a burst (Paul, 2026-12-06).
 - Events: "2 upcoming events today." This one is aspirational: nothing bundles events yet.
@@ -270,8 +269,26 @@ the in-app list still reads (§ The in-app list).
 - Every chat push (announcements included) carries `threadId`
   `chat:<channelId>`, which `ExpoPushProvider` sends as iOS `aps.thread-id`, so
   Notification Center stacks one channel's pushes together. A DM or group DM is
-  its own channel, so a DM stacks per person. Android has no equivalent through
-  Expo's push service and keeps the system's own per-app bundling.
+  its own channel, so a DM stacks per person. Expo's push service has no Android
+  equivalent, so on Android the app's own receiver (`apps/mobile/modules/chat-push`)
+  does it (Paul, 2026-12-10, [#7079](https://github.com/frapplive/Frapp/issues/7079);
+  members asked for one notification per channel, as Discord and Messages draw theirs):
+  a conversation is one tray entry, posted under its stack key as the tag
+  (`chat:<channelId>`, or `chat:<channelId>:thread:<threadRootId>` for a thread reply,
+  kept apart because the channel-read clear below leaves thread pushes alone), and
+  each new message is added to the entry's conversation view, which keeps the latest
+  25. Every message still alerts (Paul's pick: no alert-once, no throttle), though
+  updates to one entry are spaced at least 250 ms apart, because Android silently
+  drops an app's notification updates past about five a second. Tapping the entry
+  opens the newest message. A push delivered twice is drawn once. A reminder, a push
+  with no readable sender, and a push whose entry can't be read back or redrawn stand
+  alone, as before. The entry records the messages it shows, which the module reads
+  out as `chatPushStacks`, so every delete path (the live inbox, a loaded conversation
+  and the launch sweep below) asks about and matches each of them, and deleting any
+  one takes the whole entry out of the tray (#4470). Sign-out cancels these entries,
+  so the next member's pushes don't join an entry drawn for the last one. Stacking
+  ships in a store build (0.18.0); builds before it show each push as its own
+  notification.
 - Every "submitted a task" push to the officer who assigned it carries
   `threadId` `tasks:review` (2026-11-13), so a night of submissions is one
   stack on the lock screen rather than a banner each. Nothing takes them out
@@ -286,7 +303,8 @@ the in-app list still reads (§ The in-app list).
   closed would need a silent (`content-available`) push and a background task,
   which the app does not have.
 
-No collapse identifier is sent, so no push replaces another. The Android
+No collapse identifier is sent, so the server never replaces one push with another
+(Android's stacking above is the phone's own redrawing). The Android
 **notification channel** is a separate thing and is not a grouping key; which
 channels the app defines is owned by
 [`../ui/mobile/patterns.md` § Push notifications](../ui/mobile/patterns.md#push-notifications). Nothing is bundled on the server today.
@@ -297,7 +315,7 @@ The app icon badge counts what addresses the member: unread in-app notifications
 
 **Mobile syncs the OS badge from the same queries the app already fetches, not from a dedicated count endpoint.** `apps/mobile/lib/notifications/use-badge-sync.ts`'s `useBadgeSyncRuntime` (mounted app-wide from `components/app-runtime.tsx`) sums `GET /v1/notifications`' unread rows (`read_at === null`, the same definition the in-app history and its "Mark all read" use) with `GET /v1/channels/unread`'s per-channel `mention_count`, or `unread_count` for a direct message (`addressedUnreadTotal` in `@repo/hooks`, which reads `GET /v1/channels` to tell which channels are direct), and calls `Notifications.setBadgeCountAsync`. It resyncs whenever either query's data changes — including on app foreground, since `refetchOnWindowFocus` is already wired to `AppState` (`lib/connection/query-connectivity.ts`) — so no separate resume listener is needed. Badge setting needs no EAS `projectId`; it is a local OS call, not a remote push.
 
-**On Android a badge of 0 is not sent to the OS** (#4011). `expo-notifications`' Android badge call answers 0 with `NotificationManager.cancelAll()`, which would dismiss every notification in the tray, read or not, each time the count reached 0, including at every cold start before the chapter loads. So `setBadgeCount` (`apps/mobile/lib/notifications/push.ts`) skips the native call for 0 on Android. Android's launcher dot comes from the tray, so it clears as the tray clears. On both platforms, chat pushes leave per channel once read (§ Notification Grouping), and every other push leaves once its in-app row is read: each push carries its row's `notificationId`, and `useBadgeSyncRuntime` passes the read rows to `clearReadNonChatNotifications`. A thread reply's push, a push for a channel the member left, and a push from a chapter they are no longer in stay until opened or swiped, so on Android those can keep the dot lit at a count of 0. Clearing the tray at sign-out is an open question (#4365). A non-zero count is still sent, for the launchers that show a number through ShortcutBadger; such a launcher keeps its last non-zero number until the next one, which `cancelAll` never reset either. iOS sets the number, 0 included.
+**On Android a badge of 0 is not sent to the OS** (#4011). `expo-notifications`' Android badge call answers 0 with `NotificationManager.cancelAll()`, which would dismiss every notification in the tray, read or not, each time the count reached 0, including at every cold start before the chapter loads. So `setBadgeCount` (`apps/mobile/lib/notifications/push.ts`) skips the native call for 0 on Android. Android's launcher dot comes from the tray, so it clears as the tray clears. On both platforms, chat pushes leave per channel once read (§ Notification Grouping), and every other push leaves once its in-app row is read: each push carries its row's `notificationId`, and `useBadgeSyncRuntime` passes the read rows to `clearReadNonChatNotifications`. A thread reply's push, a push for a channel the member left, and a push from a chapter they are no longer in stay until opened or swiped, so on Android those can keep the dot lit at a count of 0. Clearing the tray at sign-out is an open question (#4365); only Android's stacked chat entries are cancelled then (§ Notification Grouping, #7079). A non-zero count is still sent, for the launchers that show a number through ShortcutBadger; such a launcher keeps its last non-zero number until the next one, which `cancelAll` never reset either. iOS sets the number, 0 included.
 
 Two adjustments keep the two sources additive rather than double-counted or unbounded: the chat push worker writes a `notifications` row for every chat push it sends, DMs, group DMs and announcements included (to each recipient who has not blocked its sender and is not in the channel right now) on top of the read-receipt count `GET /v1/channels/unread` already reflects for that channel, so the notification half excludes chat-targeted rows (`selectUnreadNonChatCount`) rather than summing both unfiltered. And like the in-app history it mirrors, the notification half only sees the inbox's first page (`INBOX_FIRST_PAGE_SIZE`, 50 rows, which every client asks `GET /v1/notifications` for), so a member with more unread in-app notifications than that sees an undercounted badge until they clear some — the same accepted cap the history screen and its own unread pill already carry.
 

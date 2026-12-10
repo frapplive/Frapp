@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -49,10 +50,38 @@ internal object ChatNotifications {
   private val SHORTCUT_PREFIXES = listOf("chat:", "sender:")
 
   /**
+   * The extra on a stacked notification that lists the messages it shows,
+   * oldest first and one per message (blank for a push that carried no
+   * `messageId`), so a deleted message's entry can be found and taken out of
+   * the tray (#4470, #7079). Read through [ChatPushPresentationDelegate].
+   */
+  const val MESSAGE_IDS = "live.frapp.chatpush.MESSAGE_IDS"
+
+  /**
+   * How many messages a stack keeps: what `MessagingStyle` itself keeps
+   * (`MAXIMUM_RETAINED_MESSAGES`). [MESSAGE_IDS] holds one entry per message,
+   * so trimming both to this keeps them in step.
+   */
+  private const val MAX_STACKED = 25
+
+  /**
    * The push as a message from its sender. A push with no readable sender
    * ([ChatPush.senderName] null) is drawn by [plain] instead.
+   *
+   * [earlier] is the conversation's entry already in the tray, read back by
+   * [stacked] (#7079): this message is added after its messages, so a
+   * conversation is one entry listing its latest messages, the way the iPhone
+   * stacks a `thread-id`. [earlierIds] are that entry's [MESSAGE_IDS]. Every
+   * message still alerts (Paul's pick, 2026-12-10): no `setOnlyAlertOnce`.
    */
-  fun style(context: Context, stock: Notification, chat: ChatPush, date: Date?): Notification {
+  fun style(
+    context: Context,
+    stock: Notification,
+    chat: ChatPush,
+    date: Date?,
+    earlier: NotificationCompat.MessagingStyle? = null,
+    earlierIds: List<String> = emptyList(),
+  ): Notification {
     val senderName = chat.senderName ?: return plain(context, stock, chat)
     val avatar: Bitmap? = Avatars.photo(chat.senderImageUrl) ?: Avatars.initials(senderName)
     val icon = avatar?.let { IconCompat.createWithBitmap(it) }
@@ -66,16 +95,19 @@ internal object ChatNotifications {
     val reader = Person.Builder().setName("You").build()
 
     val text = chat.text ?: FALLBACK_TEXT
-    val style = NotificationCompat.MessagingStyle(reader)
+    val style = (earlier?.let { withoutRepeatedPhotos(it, chat.senderId) } ?: NotificationCompat.MessagingStyle(reader))
       .setConversationTitle(chat.groupName)
       .setGroupConversation(chat.groupName != null)
       .addMessage(text, date?.time ?: System.currentTimeMillis(), sender)
+    val messageIds = ((if (earlier != null) earlierIds else emptyList()) + (chat.messageId ?: ""))
+      .takeLast(MAX_STACKED)
 
     val builder = NotificationCompat.Builder(context, stock)
       .setStyle(style)
       .setContentTitle(chat.title ?: senderName)
       .setContentText(text)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+      .addExtras(Bundle().apply { putStringArray(MESSAGE_IDS, messageIds.toTypedArray()) })
     if (chat.silent) builder.setSilent(true)
     // A group has no picture of its own, so the sender's stands in, as it does
     // on the iPhone. Layouts that don't draw the conversation avatar draw this.
@@ -83,6 +115,49 @@ internal object ChatNotifications {
     channel(context)?.let { builder.setChannelId(it) }
     shortcut(context, chat, senderName, sender, icon)?.let { builder.setShortcutInfo(it) }
     return builder.build()
+  }
+
+  /**
+   * The messages [previous] shows, or null when it has none to read back (it
+   * was drawn plain) or reading fails. The caller then posts the push on its
+   * own, beside the entry, so neither is lost.
+   */
+  fun stacked(previous: Notification): NotificationCompat.MessagingStyle? =
+    try {
+      NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(previous)
+        ?.takeIf { it.messages.isNotEmpty() }
+    } catch (e: Exception) {
+      Log.w(TAG, "Reading the conversation's earlier messages failed; showing this one alone", e)
+      null
+    }
+
+  /** The [MESSAGE_IDS] [previous] carries, blanks included, one per message. */
+  fun messageIds(previous: Notification): List<String> =
+    previous.extras?.getStringArray(MESSAGE_IDS)?.map { it ?: "" } ?: emptyList()
+
+  /**
+   * [style] with each sender's photo kept only on their latest message, and
+   * not at all for [newSenderId], whose newest message brings it again. A
+   * photo is up to 192 px square, carried in the notification itself, so 25
+   * messages each holding one would make a notification too large to post.
+   * Android draws a sender's photo once per run of their messages anyway.
+   */
+  private fun withoutRepeatedPhotos(
+    style: NotificationCompat.MessagingStyle,
+    newSenderId: String?,
+  ): NotificationCompat.MessagingStyle {
+    val messages = style.messages.toList()
+    val lastByKey = HashMap<String, Int>()
+    messages.forEachIndexed { i, m -> m.person?.key?.let { lastByKey[it] = i } }
+    val copy = NotificationCompat.MessagingStyle(style.user)
+    messages.forEachIndexed { i, m ->
+      val person = m.person
+      val key = person?.key
+      val keepPhoto = key != null && key != newSenderId && lastByKey[key] == i
+      val drawn = if (person == null || keepPhoto || person.icon == null) person else person.toBuilder().setIcon(null).build()
+      copy.addMessage(NotificationCompat.MessagingStyle.Message(m.text, m.timestamp, drawn))
+    }
+    return copy
   }
 
   /**

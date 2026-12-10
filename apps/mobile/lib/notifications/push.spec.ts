@@ -32,6 +32,11 @@ vi.mock("expo-constants", () => ({
   },
 }));
 
+const chatPushStacks = vi.hoisted(() =>
+  vi.fn<() => ReadonlyMap<string, readonly string[]>>(() => new Map()),
+);
+vi.mock("./chat-push-style", () => ({ chatPushStacks }));
+
 function fakeModule() {
   return {
     setNotificationChannelAsync: vi.fn().mockResolvedValue(null),
@@ -696,5 +701,47 @@ describe("clearReadNonChatNotifications", () => {
       push.clearReadNonChatNotifications(new Set(["n"])),
     ).resolves.toBeUndefined();
     expect(mod.dismissNotificationAsync).not.toHaveBeenCalled();
+  });
+});
+
+describe("Android stacked chat entries (#7079)", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    constantsState.executionEnvironment = "bare";
+    constantsState.projectId = "00000000-0000-4000-8000-000000000000";
+    chatPushStacks.mockReset();
+    chatPushStacks.mockReturnValue(new Map());
+  });
+
+  const stack = presented("entry", {
+    target: { screen: "chat", channelId: "general" },
+    messageId: "m3",
+    chapterId: "ch1",
+  });
+
+  it("dismisses a stack when an earlier message in it is deleted", async () => {
+    const push = await importPush();
+    const mod = fakeModule();
+    push.setPushLoaderForTests(() => mod);
+    mod.getPresentedNotificationsAsync.mockResolvedValue([stack]);
+    chatPushStacks.mockReturnValue(new Map([["entry", ["m1", "m2", "m3"]]]));
+
+    await push.dismissDeletedMessagePushes(new Set(["m1"]));
+
+    expect(mod.dismissNotificationAsync.mock.calls).toEqual([["entry"]]);
+  });
+
+  it("names a stack's earlier messages to the closed-app sweep", async () => {
+    const push = await importPush();
+    const mod = fakeModule();
+    push.setPushLoaderForTests(() => mod);
+    mod.getPresentedNotificationsAsync.mockResolvedValue([stack]);
+    chatPushStacks.mockReturnValue(new Map([["entry", ["m1", "m2", "m3"]]]));
+
+    expect((await push.presentedChatPushes()).map((p) => p.messageId)).toEqual([
+      "m1",
+      "m2",
+      "m3",
+    ]);
   });
 });
