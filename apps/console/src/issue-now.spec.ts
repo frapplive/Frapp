@@ -90,6 +90,17 @@ const start = (over: Partial<StartRow> = {}): StartRow => ({
 const base = (over: Partial<NowFacts> = {}): NowFacts => ({ number: 6720, state: "in_progress", pulls: [], live: [], plan: null, stall: null, claimedBy: null, canStart: true, ...over });
 const said = (over: Partial<NowFacts>) => nowLine(base(over), NOON);
 
+describe("the line on a held issue (#7035)", () => {
+  it("says who holds it, ahead of a live agent, an open pull request or a plan, and says held on GitHub with no holder", () => {
+    const hold = { by: "Paul", at: NOON, reason: "spacing only" };
+    expect(said({ hold, plan: { id: 58, card: 3 } })).toMatchObject({ symbol: "off", words: "On hold: held by Paul", action: null });
+    expect(said({ state: "parked", hold: { by: null, at: null, reason: null } })).toMatchObject({ symbol: "off", words: "On hold: held on GitHub" });
+    expect(said({ state: "parked" })).toMatchObject({ words: "On hold: held on GitHub" });
+    // A closed issue says how it closed, held or not.
+    expect(said({ state: "done", hold }).words).toBe("Closed as done");
+  });
+});
+
 describe("the Now line", () => {
   it("takes the first that holds, in order", () => {
     const live = liveWork(6720, [agent()], [], NOON);

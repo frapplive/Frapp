@@ -255,6 +255,8 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
 
   const merged = pulls.find((pull) => pull.state === "merged");
   if (merged && !open) return line("mg", `#${merged.number} merged`, null);
+  // The owner's hold (#7035) comes before anything an agent, a pull request or a plan says: it is what stops them all.
+  if (open && facts.hold) return line("off", holdLine(facts.hold), null);
   const queued = pulls.find((pull) => (pull.state === "open" || pull.state === "draft") && pull.facts?.inQueue);
   const openPull = queued ?? pulls.find((pull) => pull.state === "open" || pull.state === "draft");
   if (openPull) {
@@ -295,7 +297,7 @@ export function nowLine(facts: NowFacts, now: Date): NowLine {
     return line("wt", `${START_WORD.stuck}${holder ? `: ${holder},` : ":"} no activity for ${quietFor(stall.lastActivityAt, now)}. ${releaseWords(stall, now)}`, "person", { kind: "stall" });
   }
 
-  if (facts.state === "parked") return line("off", holdLine(facts.hold), null);
+  if (facts.state === "parked") return line("off", holdLine(null), null);
 
   const [last] = pulls;
   if (last?.state === "closed")

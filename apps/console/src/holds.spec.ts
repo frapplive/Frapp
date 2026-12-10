@@ -126,6 +126,25 @@ describe("set_hold", () => {
     expect(fired).toEqual([]);
   });
 
+  it("keeps an already-told hold told when its reason changes, records Park's missing reason, and takes the record back when GitHub refuses the label", async () => {
+    const { github, acts, person, run, sweep, delivered, holdRow } = await desk([issue(5), issue(6), issue(7)]);
+    await run("set_hold", "hub", { issue: 5, on: true, reason: "spacing only" });
+    await delivered(5);
+    expect((await sweep()).told).toEqual([5]);
+    await run("set_hold", "hub", { issue: 5, on: true, reason: "now the colours too" });
+    expect(await holdRow(5)).toMatchObject({ reason: "now the colours too", told_at: NOON });
+    await delivered(5);
+    expect((await sweep()).told).toEqual([]);
+
+    // The Roadmap's Park asks for no reason.
+    await acts.park(person, 6, true, null);
+    expect(await holdRow(6)).toMatchObject({ reason: "(no reason given)", held_by_name: "Paul" });
+
+    github.state.refuse = 502;
+    await expect(acts.park(person, 7, true, "wait")).rejects.toThrow();
+    expect(await holdRow(7)).toBeUndefined();
+  });
+
   it("is refused to anyone who does not act for the owner, and asks for a reason", async () => {
     const { github, run } = await desk([issue(5)]);
     await expect(run("set_hold", "theirs", { issue: 5, on: true, reason: "mine" }, "teammate")).rejects.toThrow(/only the owner holds or releases/);
@@ -260,8 +279,13 @@ describe("work on a held issue", () => {
     await run("set_hold", "hub", { issue: 5, on: true, reason: "spacing only" });
     await delivered(5);
     const [card] = await cards.open();
-    const answered = await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true });
-    expect(answered).toMatchObject({ done: true, started: null, queued: null, notStarted: '#5 is on hold: held by Paul at 2026-12-04 17:00 UTC, "spacing only".' });
+    // Through the tool, as an agent passing on the owner's pick does.
+    const told = await run("answer_card", "hub", { card: card?.id, option: 1 });
+    expect(told).toMatchObject({ changed: true, not_started: '#5 is on hold: held by Paul at 2026-12-04 17:00 UTC, "spacing only".' });
+    expect(told.next).toMatch(/^The answer is kept, and nothing was started/);
+    const answered = { ...(await cards.answer(card?.id ?? 0, { option: 0 }, { ...owner, owner: true })), first: told };
+    // A second press finds it answered, and still starts nothing.
+    expect(answered).toMatchObject({ done: false, started: null, queued: null });
     expect(answered.card).toMatchObject({ state: "answered", answerOption: 0 });
     expect(fired).toEqual([]);
     const { rows } = await db.query<{ state: string }>("select state from console.agent_plans where id = $1", [posted.plan]);
