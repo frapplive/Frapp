@@ -4,6 +4,7 @@ import android.app.Notification
 import android.content.Context
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -49,10 +50,37 @@ internal object ChatNotifications {
   private val SHORTCUT_PREFIXES = listOf("chat:", "sender:")
 
   /**
+   * The extra on a stacked notification that lists the messages it quotes,
+   * oldest first, so a deleted message's stack can be found and taken out of
+   * the tray (#4470, #7079). Read by [FrappChatPushModule]'s `chatPushStacks`.
+   */
+  const val MESSAGE_IDS = "live.frapp.chatpush.MESSAGE_IDS"
+
+  /**
+   * How many messages a stack keeps: what `MessagingStyle` itself keeps
+   * (`MAXIMUM_RETAINED_MESSAGES`), so the ids never name a message the tray
+   * no longer shows.
+   */
+  private const val MAX_STACKED = 25
+
+  /**
    * The push as a message from its sender. A push with no readable sender
    * ([ChatPush.senderName] null) is drawn by [plain] instead.
+   *
+   * [previous] is the conversation's notification already in the tray, if
+   * any (#7079): its messages are kept and this one added after them, so a
+   * conversation is one entry listing its latest messages, the way the
+   * iPhone stacks a `thread-id`. Every message still alerts (Paul's pick,
+   * 2026-12-10): no `setOnlyAlertOnce`. When the earlier messages can't be
+   * read back, the push is drawn on its own rather than lost.
    */
-  fun style(context: Context, stock: Notification, chat: ChatPush, date: Date?): Notification {
+  fun style(
+    context: Context,
+    stock: Notification,
+    chat: ChatPush,
+    date: Date?,
+    previous: Notification? = null,
+  ): Notification {
     val senderName = chat.senderName ?: return plain(context, stock, chat)
     val avatar: Bitmap? = Avatars.photo(chat.senderImageUrl) ?: Avatars.initials(senderName)
     val icon = avatar?.let { IconCompat.createWithBitmap(it) }
@@ -66,16 +94,22 @@ internal object ChatNotifications {
     val reader = Person.Builder().setName("You").build()
 
     val text = chat.text ?: FALLBACK_TEXT
-    val style = NotificationCompat.MessagingStyle(reader)
+    val earlier = previous?.let { stacked(it) }
+    val style = (earlier ?: NotificationCompat.MessagingStyle(reader))
       .setConversationTitle(chat.groupName)
       .setGroupConversation(chat.groupName != null)
       .addMessage(text, date?.time ?: System.currentTimeMillis(), sender)
+    val messageIds = (if (earlier != null) previousIds(previous) else emptyList()) +
+      listOfNotNull(chat.messageId)
 
     val builder = NotificationCompat.Builder(context, stock)
       .setStyle(style)
       .setContentTitle(chat.title ?: senderName)
       .setContentText(text)
       .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+    if (messageIds.isNotEmpty()) {
+      builder.addExtras(Bundle().apply { putStringArray(MESSAGE_IDS, messageIds.takeLast(MAX_STACKED).toTypedArray()) })
+    }
     if (chat.silent) builder.setSilent(true)
     // A group has no picture of its own, so the sender's stands in, as it does
     // on the iPhone. Layouts that don't draw the conversation avatar draw this.
@@ -84,6 +118,19 @@ internal object ChatNotifications {
     shortcut(context, chat, senderName, sender, icon)?.let { builder.setShortcutInfo(it) }
     return builder.build()
   }
+
+  /** The messages [previous] shows, or null when they can't be read back. */
+  private fun stacked(previous: Notification): NotificationCompat.MessagingStyle? =
+    try {
+      NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(previous)
+    } catch (e: Exception) {
+      Log.w(TAG, "Reading the conversation's earlier messages failed; showing this one alone", e)
+      null
+    }
+
+  /** The message ids [previous] carries in [MESSAGE_IDS]. */
+  private fun previousIds(previous: Notification?): List<String> =
+    previous?.extras?.getStringArray(MESSAGE_IDS)?.filterNotNull() ?: emptyList()
 
   /**
    * The push as plain text: what a chat push falls back to when the styling

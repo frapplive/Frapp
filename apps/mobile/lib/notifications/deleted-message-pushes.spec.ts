@@ -77,4 +77,25 @@ describe("pushesQuotingMessages (#4470)", () => {
     const presented = [single("a", "m1", "n1"), single("b", "m2", "n2")];
     expect(pushesQuotingMessages(presented, new Set(["m1"]))).toEqual(["a"]);
   });
+
+  test("an Android stack goes when any message it quotes is deleted (#7079)", () => {
+    // Entry "a" stacks m1..m3; its data is its newest push's (m3).
+    const presented = [single("a", "m3", "n3"), single("b", "m9", "n9", "c2")];
+    const stacks = new Map([["a", ["m1", "m2", "m3"]]]);
+    expect(pushesQuotingMessages(presented, new Set(["m1"]), stacks)).toEqual([
+      "a",
+    ]);
+    expect(pushesQuotingMessages(presented, new Set(["m9"]), stacks)).toEqual([
+      "b",
+    ]);
+    expect(pushesQuotingMessages(presented, new Set(["m7"]), stacks)).toEqual(
+      [],
+    );
+  });
+
+  test("without stacks, only the push's own messageId matches", () => {
+    const presented = [single("a", "m3", "n3")];
+    expect(pushesQuotingMessages(presented, new Set(["m1"]))).toEqual([]);
+    expect(pushesQuotingMessages(presented, new Set(["m3"]))).toEqual(["a"]);
+  });
 });

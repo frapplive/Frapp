@@ -9,6 +9,10 @@ import type { PresentedNotification } from "./push-types";
  * phone take the matching push out of the tray too, matched by the push's
  * `messageId` only, never by its channel.
  *
+ * On Android a conversation's pushes stack into one tray entry (#7079) that
+ * carries its newest push's `data`; `stacks` names every message each entry
+ * quotes, so deleting any of them takes the whole entry out.
+ *
  * Pure, so the tray call in `push.ts` stays thin.
  */
 
@@ -25,16 +29,23 @@ export function chatPushMessageId(data: unknown): string | null {
   return str(data, "messageId");
 }
 
-/** The tray entries whose push quotes one of `messageIds`. */
+/**
+ * The tray entries whose push quotes one of `messageIds`: by the push's own
+ * `messageId`, or, for an entry Android stacked (#7079), by any message
+ * `stacks` lists under its identifier.
+ */
 export function pushesQuotingMessages(
   presented: readonly PresentedNotification[],
   messageIds: ReadonlySet<string>,
+  stacks: ReadonlyMap<string, readonly string[]> = new Map(),
 ): string[] {
   if (messageIds.size === 0) return [];
   return presented
     .filter((n) => {
       const id = chatPushMessageId(n.request.content.data);
-      return id !== null && messageIds.has(id);
+      if (id !== null && messageIds.has(id)) return true;
+      const stacked = stacks.get(n.request.identifier);
+      return stacked?.some((m) => messageIds.has(m)) === true;
     })
     .map((n) => n.request.identifier);
 }

@@ -251,9 +251,7 @@ Both surfaces, since #564 gave web the category grid. Renamed from "Mobile prefe
 What a push says is grouped on the phone, never collapsed on the server:
 
 - Chat: **every message pushes with its own text**, a quick burst included, as iMessage and
-  GroupMe do. An iPhone stacks a conversation's pushes together (below); Android shows each
-  as its own notification under the system's per-app bundling (per-conversation stacking on
-  Android is [#7079](https://github.com/frapplive/Frapp/issues/7079)). A member who
+  GroupMe do. A conversation's pushes stack into one entry on both phones (below). A member who
   finds a channel noisy turns it down to mentions or mutes it (§ Chat notification
   preferences); nothing caps a burst (Paul, 2026-12-06).
 - Events: "2 upcoming events today." This one is aspirational: nothing bundles events yet.
@@ -270,8 +268,20 @@ the in-app list still reads (§ The in-app list).
 - Every chat push (announcements included) carries `threadId`
   `chat:<channelId>`, which `ExpoPushProvider` sends as iOS `aps.thread-id`, so
   Notification Center stacks one channel's pushes together. A DM or group DM is
-  its own channel, so a DM stacks per person. Android has no equivalent through
-  Expo's push service and keeps the system's own per-app bundling.
+  its own channel, so a DM stacks per person. Expo's push service has no Android
+  equivalent, so on Android the app's own receiver (`apps/mobile/modules/chat-push`)
+  does it (Paul, 2026-12-10, [#7079](https://github.com/frapplive/Frapp/issues/7079);
+  members asked for one notification per channel, as Discord and Messages draw theirs):
+  a conversation is one tray entry, posted under its stack key as the tag
+  (`chat:<channelId>`, or `chat:<channelId>:thread:<threadRootId>` for a thread reply,
+  which clears on its own read), and each new message is added to the entry's
+  conversation view, which keeps the latest 25. Every message still alerts (Paul's
+  pick: no alert-once, no throttle). Tapping the entry opens the newest message. A
+  reminder and a push with no readable sender stand alone, as before. Deleting any
+  message in an entry takes the whole entry out of the tray (#4470): the entry
+  records the messages it shows, and the delete sweep reads them through the
+  module's `chatPushStacks`. A build before the receiver (0.17.0 (21)) still shows
+  each push as its own notification, and stacking needs a store build, not an update.
 - Every "submitted a task" push to the officer who assigned it carries
   `threadId` `tasks:review` (2026-11-13), so a night of submissions is one
   stack on the lock screen rather than a banner each. Nothing takes them out
@@ -286,7 +296,8 @@ the in-app list still reads (§ The in-app list).
   closed would need a silent (`content-available`) push and a background task,
   which the app does not have.
 
-No collapse identifier is sent, so no push replaces another. The Android
+No collapse identifier is sent, so the server never replaces one push with another
+(Android's stacking above is the phone's own redrawing). The Android
 **notification channel** is a separate thing and is not a grouping key; which
 channels the app defines is owned by
 [`../ui/mobile/patterns.md` § Push notifications](../ui/mobile/patterns.md#push-notifications). Nothing is bundled on the server today.

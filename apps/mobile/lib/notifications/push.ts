@@ -13,6 +13,7 @@ import {
   chatPushMessageId,
   pushesQuotingMessages,
 } from "./deleted-message-pushes";
+import { chatPushStacks } from "./chat-push-style";
 import { PUSH_ACTION_CATEGORIES } from "./push-actions";
 import type {
   NotificationsModule,
@@ -397,14 +398,14 @@ async function dismissPresented(
  * Takes the pushes quoting these messages out of the tray: the app learned
  * they were deleted, live from the inbox's `changed` activity or from a
  * conversation it loaded (#4470). Matched by the push's `messageId` only,
- * never by channel.
+ * never by channel; an Android stack (#7079) by any message it quotes.
  */
 export async function dismissDeletedMessagePushes(
   messageIds: ReadonlySet<string>,
 ): Promise<void> {
   if (messageIds.size === 0) return;
   await dismissPresented((presented) =>
-    pushesQuotingMessages(presented, messageIds),
+    pushesQuotingMessages(presented, messageIds, chatPushStacks()),
   );
 }
 
