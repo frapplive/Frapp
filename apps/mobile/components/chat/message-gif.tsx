@@ -1,9 +1,7 @@
-import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
-import { useAutoplayGifs } from "@repo/hooks";
 import { gifBoxSize, type MessageGif } from "@repo/chat-core/types";
-import { reportGifAnimationError } from "@/lib/chat/gif-animation";
+import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /** A GIF's box in the thread: at most 240pt wide or 180pt tall. */
@@ -30,30 +28,7 @@ export function MessageGifImage({
 }) {
   const { tokens } = useFrappTheme();
   const size = gifBoxSize(gif, GIF_MAX);
-  const still = !useAutoplayGifs();
-  const [played, setPlayed] = useState(false);
-  // A tap's play lasts while the switch stays off: turned on and off again,
-  // the GIF starts still. Reset during render, not in an effect.
-  const [playedUnder, setPlayedUnder] = useState(still);
-  if (playedUnder !== still) {
-    setPlayedUnder(still);
-    if (played) setPlayed(false);
-  }
-  const playing = !still || played;
-  const image = useRef<Image>(null);
-  // The first render's state needs no call: expo-image applies `autoplay`
-  // when the image loads. Only a later change (a tap, or the switch
-  // flipping) goes through the handle (FRAPP-MOBILE-14).
-  const applied = useRef(playing);
-  useEffect(() => {
-    if (applied.current === playing) return;
-    applied.current = playing;
-    const handle = image.current;
-    if (!handle) return;
-    (playing ? handle.startAnimating() : handle.stopAnimating()).catch(
-      reportGifAnimationError,
-    );
-  }, [playing]);
+  const { still, played, playing, toggle, image } = useGifPlayback();
 
   const label = gif.title ? `GIF: ${gif.title}` : "GIF";
   return (
@@ -63,7 +38,7 @@ export function MessageGifImage({
       accessibilityHint={
         still ? (played ? "Pauses the GIF" : "Plays the GIF") : undefined
       }
-      onPress={still ? () => setPlayed((now) => !now) : undefined}
+      onPress={still ? toggle : undefined}
       onLongPress={onLongPress}
       style={[
         styles.frame,

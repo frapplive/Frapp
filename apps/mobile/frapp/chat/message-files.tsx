@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
 import * as WebBrowser from "expo-web-browser";
@@ -11,18 +11,14 @@ import {
   type MessageGif,
 } from "@repo/chat-core/types";
 import { formatBytes } from "@repo/formatting";
-import {
-  useAutoplayGifs,
-  useMessageAttachments,
-  type MessageAttachment,
-} from "@repo/hooks";
+import { useMessageAttachments, type MessageAttachment } from "@repo/hooks";
 import { MESSAGE_WORDS, isDecodableThumbhash } from "@repo/validation";
 import {
   attachmentMatchKey,
   localPhotosFor,
   type LocalPhoto,
 } from "@/lib/chat/local-photos";
-import { reportGifAnimationError } from "@/lib/chat/gif-animation";
+import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
 import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 import { color, radius, size, space, text } from "../theme";
@@ -394,39 +390,12 @@ export function MessageGifTile({
   /** Hands the row the GIF's play and pause while it is held still. */
   onControl?: (control: GifControl | null) => void;
 }) {
-  const still = !useAutoplayGifs();
-  const [played, setPlayed] = useState(false);
-  // A tap's play lasts while the switch stays off: turned on and off again,
-  // the GIF starts still. Reset during render, not in an effect.
-  const [playedUnder, setPlayedUnder] = useState(still);
-  if (playedUnder !== still) {
-    setPlayedUnder(still);
-    if (played) setPlayed(false);
-  }
-  const playing = !still || played;
-  const image = useRef<Image>(null);
-  // The first render needs no call: expo-image applies `autoplay` as the
-  // image loads. Only a later change goes through the handle; a row the
-  // list unmounted since rejects, and there is nothing left to play.
-  const applied = useRef(playing);
-  useEffect(() => {
-    if (applied.current === playing) return;
-    applied.current = playing;
-    const handle = image.current;
-    if (!handle) return;
-    (playing ? handle.startAnimating() : handle.stopAnimating()).catch(
-      reportGifAnimationError,
-    );
-  }, [playing]);
+  const { still, played, playing, toggle, image } = useGifPlayback();
   // The row is one element to a screen reader, so the tap that plays a
   // still GIF is handed up to be one of its actions.
   useEffect(() => {
-    onControl?.(
-      still
-        ? { playing: played, toggle: () => setPlayed((now) => !now) }
-        : null,
-    );
-  }, [still, played, onControl]);
+    onControl?.(still ? { playing: played, toggle } : null);
+  }, [still, played, toggle, onControl]);
   useEffect(() => () => onControl?.(null), [onControl]);
   return (
     <Pressable
@@ -440,7 +409,7 @@ export function MessageGifTile({
             : MESSAGE_WORDS.playGif
           : undefined
       }
-      onPress={still ? () => setPlayed((now) => !now) : undefined}
+      onPress={still ? toggle : undefined}
       onLongPress={onLongPress}
       style={[
         styles.photo,
