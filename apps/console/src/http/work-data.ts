@@ -21,9 +21,9 @@ import {
   type WorkButton,
   type WorkChip,
   type WorkData,
-  type WorkGraph,
   type WorkMenu,
   type WorkRow,
+  type WorkRun,
   type WorkSection,
   type WorkSymbol,
   type PressChip,
@@ -95,7 +95,7 @@ export const WORK_SYMBOL_WORD: Record<WorkSymbol, string> = {
 const STOP_WORD: Record<StopState, string> = { done: "done", now: "now", yours: "waits on you", broken: "broken", ahead: "ahead" };
 
 /** One piece of work, as its sources are gathered before it becomes a row. */
-interface Piece {
+export interface Piece {
   key: string;
   number: number | null;
   isPull: boolean;
@@ -261,6 +261,47 @@ const agentOf = (one: Piece): string | null => {
   return session ? `/agents/${session.id}` : null;
 };
 
+/** How long a start has run: "8 min", "1 h 10 min". */
+export function ranWords(from: Date, now: Date): string {
+  const minutes = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 60_000));
+  if (minutes < 1) return "just now";
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${minutes % 60 ? ` ${minutes % 60} min` : ""}`;
+}
+
+/** What a start that is not a build is doing, in a word. */
+const DOING: Partial<Record<RunningStart["kind"], string>> = { plan: "Planning", investigate: "Investigating", answer: "Answering", chore: "Fixing", resume: "Picking up" };
+
+/**
+ * What a row of Running draws (#7467; the top bar and running rows page, picked as drawn 2026-12-10): its moving mark, its
+ * state in a word, its plan step, where it runs and for how long, its checks, and when a start its account's limit paused
+ * carries on. A pull request no agent is on still shows its checks. Null for a row with neither.
+ */
+export function runOf(one: Piece, now: Date): WorkRun | null {
+  const start = one.starts[0]?.start;
+  const read = one.pull?.facts?.checks ?? null;
+  const checks = read && read.total > 0 ? { passed: read.passed, total: read.total, running: read.running, failed: read.failed } : null;
+  const checking = checks !== null && checks.running > 0;
+  if (!start) {
+    if (!one.pull || one.merged) return null;
+    return { mark: checking ? "checks" : "still", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Open", step: null, where: null, continuesAt: null, checks };
+  }
+  const where = `${start.account} · ${ranWords(start.startedAt, now)}`;
+  const step = start.session?.step ?? null;
+  // A stuck start (no activity, not picked up, did not check in) says so in its own words, the ones Release is offered for.
+  const said = one.starts[0]?.said;
+  if (said?.actions.includes("release")) return { mark: "stuck", word: said.words, step, where: said.reason ? `${said.reason} · ${where}` : where, continuesAt: null, checks };
+  const builds = start.kind === "build" || start.kind === "resume" || start.kind === "chore";
+  // A build whose pull request is up waits for review while it watches the checks: that is what it is doing now, even
+  // once its account reaches its limit (queueTileOf reads them in this order too).
+  if (start.session && builds && start.session.state === "waiting_for_review")
+    return { mark: "checks", word: checking ? "Checks running" : checks && checks.failed > 0 ? "Checks failed" : "Watching its pull request", step, where, continuesAt: null, checks };
+  const paused = start.limitUntil !== null && start.limitUntil.getTime() > now.getTime();
+  if (paused && start.limitUntil) return { mark: "paused", word: `Paused at ${start.account}'s limit`, step, where, continuesAt: start.limitUntil.toISOString(), checks };
+  if (!start.session) return { mark: "starting", word: "Starting", step: null, where, continuesAt: null, checks };
+  if (!builds) return { mark: "plan", word: DOING[start.kind] ?? "Planning", step, where, continuesAt: null, checks };
+  return { mark: "build", word: start.kind === "build" ? "Building" : (DOING[start.kind] ?? "Building"), step, where, continuesAt: null, checks };
+}
+
 /** Rows in their order, each child under the row it hangs from, depth first. */
 function hung(rows: readonly WorkRow[]): WorkRow[] {
   const keys = new Set(rows.map((row) => row.key));
@@ -416,10 +457,9 @@ export function workData(input: WorkInput): WorkData {
       menu: menuOf(one, input),
       parent: null,
       chips: [],
+      run: section === "running" ? runOf(one, input.now) : null,
     };
-    // A wait already met is no tie on the list; the graph still draws it, solid, when what it waited on merged today.
-    const met = one.merged ? [] : one.rows.flatMap((each) => (each.after !== null && each.afterMet ? [{ key: keyOfIssue(each.after), number: each.after }] : []));
-    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue), met };
+    return { one, row, section, waits: one.merged ? [] : waitsOf(one, stackedOn, keyOfIssue) };
   });
 
   const sectionOf = new Map(built.map((each) => [each.row.key, each.section]));
@@ -452,32 +492,12 @@ export function workData(input: WorkInput): WorkData {
     return hung(rows.map((each) => each.row));
   };
 
-  // The graph: the open work, and every row or issue it waits on, merged ones drawn too so a solid edge has a source.
-  const open = built.filter((each) => each.section !== "done");
-  const nodes = new Map<string, WorkGraph["nodes"][number]>();
-  for (const each of open) nodes.set(each.row.key, { key: each.row.key, number: each.row.number, title: each.row.title, symbol: each.row.symbol, word: each.row.word });
-  const edges: WorkGraph["edges"][number][] = [];
-  for (const each of open)
-    for (const wait of each.waits) {
-      const source = built.find((other) => other.row.key === wait.key);
-      if (!nodes.has(wait.key))
-        nodes.set(wait.key, source ? { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word } : { key: wait.key, number: wait.number, title: titleOf(wait.key, wait.number), symbol: "plan", word: "Open" });
-      edges.push({ from: wait.key, to: each.row.key, solid: source?.section === "done" });
-    }
-  for (const each of open)
-    for (const wait of each.met) {
-      const source = built.find((other) => other.row.key === wait.key && other.section === "done");
-      if (!source || edges.some((edge) => edge.from === wait.key && edge.to === each.row.key)) continue;
-      if (!nodes.has(wait.key)) nodes.set(wait.key, { key: wait.key, number: source.row.number, title: source.row.title, symbol: source.row.symbol, word: source.row.word });
-      edges.push({ from: wait.key, to: each.row.key, solid: true });
-    }
-
   return {
     atATime: input.atATime,
     running: input.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
     owner: input.owner,
-    sections: WORK_SECTIONS.map((key) => ({ key, ...WORK_SECTION_WORD[key], folded: key === "done", rows: order(key) })),
-    graph: { nodes: [...nodes.values()], edges },
+    // Needs you only when something does (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing").
+    sections: WORK_SECTIONS.map((key) => ({ key, ...WORK_SECTION_WORD[key], folded: key === "done", rows: order(key) })).filter((section) => section.key !== "needs_you" || section.rows.length > 0),
     synced: input.readAt ? `Copied from GitHub ${agoInline(input.readAt, input.now)}` : "Not copied from GitHub yet",
   };
 }

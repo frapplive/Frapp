@@ -57,7 +57,7 @@ const start = (id: number, issue: number | null, over: Partial<RunningStart> = {
     byGithubId: OWNER,
     startedAt: ago(30),
     row: null,
-    session: { id: `s${id}`, lastSeenAt: ago(1), state: "working", tiedBy: "get_start" },
+    session: { id: `s${id}`, lastSeenAt: ago(1), state: "working", tiedBy: "get_start", step: null },
     limitUntil: null,
     until: ago(-60),
     why: "",
@@ -260,23 +260,8 @@ describe("the Work read (#7420)", () => {
     expect(keys(data, "running").indexOf("pull-41")).toBe(keys(data, "running").indexOf("pull-40") + 1);
   });
 
-  it("draws the graph of the open work: a node per row and per wait, an edge solid once its source merged, dashed while open", () => {
-    const data = workData(
-      input({
-        // #3 waited on #50, which is met: #60 closing it merged today. The graph keeps the edge, solid; the list draws no tie.
-        line: [row(2, { after: 1, afterMet: false }), row(3, { after: 50, afterMet: true })],
-        running: [start(1, 1)],
-        // #50 closed today when #60, which closes it, merged.
-        merged: [{ number: 60, title: "Merged base", closes: [50], mergedAt: ago(30), askedBy: "Paul" }],
-      }),
-    );
-    expect(data.graph.nodes.map((one) => one.key).sort()).toEqual(["issue-1", "issue-2", "issue-3", "pull-60"]);
-    expect(data.graph.edges).toEqual(
-      expect.arrayContaining([
-        { from: "issue-1", to: "issue-2", solid: false },
-        { from: "pull-60", to: "issue-3", solid: true },
-      ]),
-    );
+  it("hangs no tie for a wait already met", () => {
+    const data = workData(input({ line: [row(3, { after: 50, afterMet: true })], merged: [{ number: 60, title: "Merged base", closes: [50], mergedAt: ago(30), askedBy: "Paul" }] }));
     expect(find(data, "issue-3")).toMatchObject({ parent: null, chips: [] });
   });
 
@@ -307,6 +292,12 @@ describe("what a press on a row sends", () => {
     expect(sectionOf(data, "up_next")).toEqual([expect.objectContaining({ key: "row-30", number: 40, title: "Pull 40", href: "/pulls/40", place: 1, row: 30, menu: expect.objectContaining({ move: true }) })]);
   });
 
+  it("draws no Needs you when nothing needs the reader", () => {
+    const data = workData(input({ running: [start(1, 4)] }));
+    expect(data.sections.map((one) => one.key)).toEqual(["running", "up_next", "done"]);
+    expect(needsYouCount(data)).toBe(0);
+  });
+
   it("leaves an incident's finding to the Inbox: no row and no Review", () => {
     const data = workData(input({ cards: [card(7, 1, { finding: true })] }));
     expect(data.sections.flatMap((one) => one.rows)).toEqual([]);
@@ -328,5 +319,61 @@ describe("where a start went, said in place", () => {
     expect(placedWords(7, { state: "waiting", place: 3, reason: null })).toBe("#7 added · 3rd up next");
     expect(placedWords(7, { state: "waiting", place: null, reason: "Waits for #5 to close" })).toBe("#7 added · Waits for #5 to close");
     expect(placedWords(7, { state: "waiting", place: 1, reason: null, already: true })).toBe("#7 was already in line, so nothing was added.");
+  });
+});
+
+describe("a running row (#7467; the top bar and running rows page, picked as drawn 2026-12-10)", () => {
+  const runOn = (data: WorkData, key: string) => find(data, key)?.run;
+
+  it("says Building with its plan step, where it runs and for how long", () => {
+    const data = workData(input({ running: [start(1, 4, { session: { id: "s1", lastSeenAt: ago(1), state: "working", tiedBy: "get_start", step: { at: 3, of: 6, name: "Write the tests" } } })] }));
+    expect(runOn(data, "issue-4")).toEqual({ mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 30 min", continuesAt: null, checks: null });
+  });
+
+  it("watches its pull request's checks once it waits for review, with their count", () => {
+    const data = workData(
+      input({
+        running: [start(1, 4, { startedAt: ago(70), session: { id: "s1", lastSeenAt: ago(1), state: "waiting_for_review", tiedBy: "get_start", step: null } })],
+        pulls: [pull(40, [4], { checks: { total: 27, passed: 26, failed: 0, running: 1, failedNames: [] } })],
+      }),
+    );
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "checks", word: "Checks running", where: "Account A · 1 h 10 min", checks: { passed: 26, total: 27, running: 1, failed: 0 } });
+    expect(find(data, "issue-4")?.pull?.githubHref).toBe("https://github.com/frapplive/Frapp/pull/40");
+  });
+
+  it("says when a start its account's limit paused carries on, as a time the reader's page says in its own zone", () => {
+    const data = workData(input({ running: [start(1, 4, { limitUntil: new Date("2026-12-09T21:20:00Z") })] }));
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "paused", word: "Paused at Account A's limit", continuesAt: "2026-12-09T21:20:00.000Z" });
+  });
+
+  it("keeps watching its pull request when its account reaches its limit after the pull request is up", () => {
+    const watching = { id: "s1", lastSeenAt: ago(1), state: "waiting_for_review" as const, tiedBy: "get_start" as const, step: null };
+    const data = workData(input({ running: [start(1, 4, { limitUntil: new Date(NOW.getTime() + 3_600_000), session: watching })] }));
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "checks", word: "Watching its pull request", continuesAt: null });
+  });
+
+  it("says a stuck start's own words and why, never Building or Starting", () => {
+    const data = workData(
+      input({
+        running: [
+          start(1, 4, {}, { words: "No activity for 3 h", symbol: "bad", reason: "Its session went quiet", actions: ["release"] }),
+          start(2, 5, { session: null }, { words: "Not picked up", symbol: "bad", reason: "Account A is out of usage", actions: ["release"] }),
+        ],
+      }),
+    );
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "stuck", word: "No activity for 3 h", where: "Its session went quiet · Account A · 30 min" });
+    expect(runOn(data, "issue-5")).toMatchObject({ mark: "stuck", word: "Not picked up" });
+  });
+
+  it("says Starting before its session calls, Planning for a plan, and draws a pull request no agent is on", () => {
+    const data = workData(input({ running: [start(1, 4, { session: null }), start(2, 5, { kind: "plan" })], pulls: [pull(41, [], { checks: { total: 9, passed: 5, failed: 0, running: 4, failedNames: [] } })] }));
+    expect(runOn(data, "issue-4")).toMatchObject({ mark: "starting", word: "Starting", step: null });
+    expect(runOn(data, "issue-5")).toMatchObject({ mark: "plan", word: "Planning" });
+    expect(runOn(data, "pull-41")).toEqual({ mark: "checks", word: "Checks running", step: null, where: null, continuesAt: null, checks: { passed: 5, total: 9, running: 4, failed: 0 } });
+  });
+
+  it("is drawn on Running only", () => {
+    const data = workData(input({ line: [row(2)] }));
+    expect(find(data, "issue-2")?.run).toBeNull();
   });
 });
