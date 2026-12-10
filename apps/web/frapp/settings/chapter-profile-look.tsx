@@ -193,13 +193,11 @@ function LogoRow({
                   pending={busy}
                   onClick={() => {
                     if (refuseOffline()) return;
-                    remove
-                      .mutateAsync()
-                      .catch((error: unknown) =>
-                        toast({
-                          line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}`,
-                        }),
-                      );
+                    remove.mutateAsync().catch((error: unknown) =>
+                      toast({
+                        line: `${WORDS.logoRemoveFailed}. ${errorCopy(error)}`,
+                      }),
+                    );
                   }}
                 >
                   {WORDS.removeLogo}
@@ -258,7 +256,11 @@ export function AccentView({ settings }: { settings: ChapterProfileSettings }) {
   const group = (title: string, swatches: readonly AccentSwatch[]) => (
     <section className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader title={title} />
-      <div role="group" aria-label={title} className="fr:flex fr:flex-wrap fr:gap-2">
+      <div
+        role="group"
+        aria-label={title}
+        className="fr:flex fr:flex-wrap fr:gap-2"
+      >
         {swatches.map((swatch) => (
           <Swatch
             key={`${swatch.name}-${swatch.hex}`}

@@ -531,7 +531,7 @@ function ColorPicker({
               aria-pressed={same(swatch.hex)}
               onClick={() => pick(swatch.hex)}
               className={cn(
-                "fr:size-6 fr:cursor-pointer fr:rounded-full fr:border-2 fr:p-0",
+                "fr:size-icon fr:cursor-pointer fr:rounded-full fr:border-2 fr:p-0",
                 same(swatch.hex) ? "fr:border-text" : "fr:border-transparent",
                 FOCUS_CLASS,
               )}
@@ -679,7 +679,7 @@ function SetApartPicker({
           lead: (
             <span
               aria-hidden="true"
-              className="fr:block fr:size-2 fr:rounded-full fr:bg-accent-text"
+              className="fr:block fr:size-dot fr:rounded-full fr:bg-accent-text"
             />
           ),
         }

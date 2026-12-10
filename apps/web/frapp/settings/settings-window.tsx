@@ -35,8 +35,10 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { ChapterProfilePage } from "./chapter-profile-page";
 import { ChatPage } from "./chat-page";
 import { NotificationsPage } from "./notifications-page";
+import { SemesterPage } from "./semester-page";
 
 /**
  * Settings in the new Frapp (cutover 3F, #6456; R12You, R12Member,
@@ -74,6 +76,9 @@ export const BUILT_PAGE_VIEWS: Partial<
   // 3F2 (#7444).
   notifications: NotificationsPage,
   chat: ChatPage,
+  // 3F4 (#7446).
+  "chapter-profile": ChapterProfilePage,
+  semester: SemesterPage,
 };
 
 /**

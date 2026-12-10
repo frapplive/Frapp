@@ -99,12 +99,7 @@ export const CHAPTER_PROFILE_WORDS = {
 
 /** The pages the rows open, in the page's order. */
 export type ChapterProfileView =
-  | "mark"
-  | "accent"
-  | "background"
-  | "identity"
-  | "type"
-  | "vocabulary";
+  "mark" | "accent" | "background" | "identity" | "type" | "vocabulary";
 
 /** Each page's title, which is its row's name. */
 export const CHAPTER_PROFILE_VIEW_TITLES: Readonly<
@@ -158,9 +153,7 @@ export function accentSwatchGroups(orgName: string | null | undefined): {
  */
 export function storedChapterAccent(
   chapter:
-    | { accent_color?: string | null; branding?: unknown }
-    | null
-    | undefined,
+    { accent_color?: string | null; branding?: unknown } | null | undefined,
 ): string {
   const branding =
     chapter?.branding && typeof chapter.branding === "object"
@@ -200,7 +193,9 @@ export function accentColorName(
 export function customAccentHex(typed: string): string | null {
   const trimmed = typed.trim();
   if (!trimmed) return null;
-  return normalizeHex(trimmed.startsWith("#") ? trimmed : `#${trimmed}`) || null;
+  return (
+    normalizeHex(trimmed.startsWith("#") ? trimmed : `#${trimmed}`) || null
+  );
 }
 
 // ── Chat background ─────────────────────────────────────────────────────

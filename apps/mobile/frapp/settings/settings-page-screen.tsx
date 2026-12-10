@@ -16,11 +16,13 @@ import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine } from "../ui/states";
+import { ChapterProfilePageScreen } from "./chapter-profile-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
   ConversationsYouChangedScreen,
   NotificationsScreen,
 } from "./notifications-screen";
+import { SemesterPageScreen } from "./semester-screen";
 import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
 
 /**
@@ -75,6 +77,9 @@ export const BUILT_PAGE_SCREENS: Partial<
     ),
   chat: ({ view }) =>
     view === "blocked" ? <BlockedMembersScreen /> : <ChatScreen />,
+  // 3F4 (#7446).
+  "chapter-profile": ({ view }) => <ChapterProfilePageScreen view={view} />,
+  semester: SemesterPageScreen,
 };
 
 /**

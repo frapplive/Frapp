@@ -41,7 +41,7 @@ export function ColorDot({ hex }: { hex: string | null | undefined }) {
     <span
       aria-hidden="true"
       className={cn(
-        "fr:block fr:size-2.5 fr:shrink-0 fr:rounded-full",
+        "fr:block fr:size-dot fr:shrink-0 fr:rounded-full",
         paint ? null : "fr:border fr:border-line",
       )}
       style={paint ? { backgroundColor: paint } : undefined}

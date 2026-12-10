@@ -112,7 +112,10 @@ export function MemberFieldsView({
     const field = saved.find((entry) => entry.id === open);
     return (
       <section className="fr:flex fr:flex-col fr:gap-1">
-        <BackLink to={MEMBER_FIELDS_COPY.pageTitle} onBack={() => setOpen(null)} />
+        <BackLink
+          to={MEMBER_FIELDS_COPY.pageTitle}
+          onBack={() => setOpen(null)}
+        />
         {field ? (
           <FieldEditor
             key={field.id}
@@ -312,7 +315,13 @@ function FieldEditor({
     <div className="fr:flex fr:flex-col fr:gap-4">
       <SectionHeader
         title={field.label}
-        action={<MoreMenu size="small" label={moreLabel(field.label)} entries={menu} />}
+        action={
+          <MoreMenu
+            size="small"
+            label={moreLabel(field.label)}
+            entries={menu}
+          />
+        }
       />
       <SavedNameField
         label={MEMBER_FIELDS_COPY.name}
@@ -327,15 +336,6 @@ function FieldEditor({
           title={MEMBER_FIELDS_COPY.type}
           trailing={<RowValue>{MEMBER_FIELD_TYPE_LABEL[field.type]}</RowValue>}
         />
-        {field.type === "text" ? (
-          <LongestAnswerRow
-            value={field.options?.max_length ?? null}
-            disabled={isOffline}
-            onSave={(max) =>
-              save({ options: withMaxLength(field.options, max) }, changeFailed)
-            }
-          />
-        ) : null}
         <Row
           size="compact"
           title={MEMBER_FIELDS_COPY.visibleTo}
@@ -364,6 +364,15 @@ function FieldEditor({
           onChange={(sensitive) => save({ sensitive }, changeFailed)}
         />
       </Group>
+      {field.type === "text" ? (
+        <LongestAnswerField
+          value={field.options?.max_length ?? null}
+          disabled={isOffline}
+          onSave={(max) =>
+            save({ options: withMaxLength(field.options, max) }, changeFailed)
+          }
+        />
+      ) : null}
       {field.type === "select" ? (
         <OptionsList
           choices={field.options?.choices ?? []}
@@ -409,10 +418,11 @@ function SwitchRow({
 }
 
 /**
- * A text field's longest answer: a number typed in place, saved on Enter or
- * on leaving it; blank is "No limit", and Escape puts the saved value back.
+ * A text field's longest answer, under the field's rows: a number saved on
+ * Enter or on leaving it; blank is "No limit", and Escape puts the saved
+ * value back.
  */
-function LongestAnswerRow({
+function LongestAnswerField({
   value,
   disabled,
   onSave,
@@ -437,26 +447,22 @@ function LongestAnswerRow({
     if (next !== value) onSave(next);
   };
   return (
-    <Row
-      size="compact"
-      title={MEMBER_FIELDS_COPY.maxLength}
-      trailing={
-        <LengthField
-          value={text}
-          disabled={disabled}
-          onChange={setText}
-          onFocus={() => {
-            focused.current = true;
-          }}
-          onBlur={() => {
-            focused.current = false;
-            commit();
-          }}
-          onEnter={commit}
-          onEscape={() => setText(saved)}
-        />
-      }
-    />
+    <Field label={MEMBER_FIELDS_COPY.maxLength}>
+      <LengthField
+        value={text}
+        disabled={disabled}
+        onChange={setText}
+        onFocus={() => {
+          focused.current = true;
+        }}
+        onBlur={() => {
+          focused.current = false;
+          commit();
+        }}
+        onEnter={commit}
+        onEscape={() => setText(saved)}
+      />
+    </Field>
   );
 }
 
@@ -480,8 +486,6 @@ function LengthField({
 }) {
   return (
     <TextField
-      size="base"
-      aria-label={MEMBER_FIELDS_COPY.maxLength}
       inputMode="numeric"
       value={value}
       disabled={disabled}
@@ -501,7 +505,7 @@ function LengthField({
           onEscape?.();
         }
       }}
-      className="fr:w-28 fr:text-right"
+      className="fr:w-field-area"
     />
   );
 }
@@ -664,18 +668,6 @@ function NewField({
               />
             }
           />
-          {draft.type === "text" ? (
-            <Row
-              size="compact"
-              title={MEMBER_FIELDS_COPY.maxLength}
-              trailing={
-                <LengthField
-                  value={draft.maxLength}
-                  onChange={(maxLength) => set({ maxLength })}
-                />
-              }
-            />
-          ) : null}
           <Row
             size="compact"
             title={MEMBER_FIELDS_COPY.visibleTo}
@@ -703,6 +695,14 @@ function NewField({
             onChange={(sensitive) => set({ sensitive })}
           />
         </Group>
+        {draft.type === "text" ? (
+          <Field label={MEMBER_FIELDS_COPY.maxLength}>
+            <LengthField
+              value={draft.maxLength}
+              onChange={(maxLength) => set({ maxLength })}
+            />
+          </Field>
+        ) : null}
         {draft.type === "select" ? (
           <OptionsList
             choices={draft.choices}

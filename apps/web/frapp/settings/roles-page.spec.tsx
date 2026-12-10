@@ -1,0 +1,547 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const state = vi.hoisted(() => ({
+  offline: false,
+  permissions: ["*"] as string[],
+  viewer: "u-alex",
+  rolesFailed: false,
+  rolesPending: false,
+  roles: [] as Record<string, unknown>[],
+  tiers: [] as Record<string, unknown>[],
+  members: [] as Record<string, unknown>[],
+  groups: [] as Record<string, unknown>[],
+  updateRole: vi.fn(),
+  updateTier: vi.fn(),
+  deleteRole: vi.fn(),
+  deleteTier: vi.fn(),
+  createRole: vi.fn(),
+  createTier: vi.fn(),
+  setGroup: vi.fn(),
+  transfer: vi.fn(),
+  refetch: vi.fn(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
+}));
+
+const mutation = (fn: ReturnType<typeof vi.fn>) => ({
+  mutateAsync: fn,
+  isPending: false,
+});
+
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    useIsPermissionHidden: () => () => false,
+    useUpdateRole: () => mutation(state.updateRole),
+    useUpdateRoleTier: () => mutation(state.updateTier),
+    useReorderRoleTiers: () => mutation(vi.fn()),
+    useDeleteRole: () => mutation(state.deleteRole),
+    useDeleteRoleTier: () => mutation(state.deleteTier),
+    useCreateRole: () => mutation(state.createRole),
+    useCreateRoleTier: () => mutation(state.createTier),
+    useSetGroupMentionable: () => mutation(state.setGroup),
+    useTransferPresidency: () => mutation(state.transfer),
+    useChapterRoleColors: () => [],
+    useViewerDisplayName: () => "Alex Rivera",
+    useGroups: () => ({
+      data: state.groups,
+      isPending: false,
+      refetch: vi.fn(),
+    }),
+  };
+});
+
+vi.mock("@repo/hooks/roles-page", async () => {
+  const actual = await vi.importActual<
+    typeof import("@repo/hooks/roles-page")
+  >("@repo/hooks/roles-page");
+  const { useRolesDataFrom } = await vi.importActual<
+    typeof import("@repo/hooks/use-roles-data")
+  >("@repo/hooks/use-roles-data");
+  const query = (data: unknown, failed = false) => ({
+    data: failed || state.rolesPending ? undefined : data,
+    isPending: state.rolesPending,
+    isError: failed,
+    isSuccess: !failed && !state.rolesPending,
+    error: failed ? { status: 503 } : null,
+    refetch: state.refetch,
+  });
+  return {
+    ...actual,
+    useStepRole: () => ({
+      canStep: () => false,
+      step: vi.fn(),
+      pending: false,
+    }),
+    useRolesPageData: () => {
+      const membersQuery = query(state.members);
+      const data = useRolesDataFrom({
+        rolesQuery: query(state.roles, state.rolesFailed) as never,
+        tiersQuery: query(state.tiers) as never,
+        membersQuery: membersQuery as never,
+        permissionsQuery: query({ permissions: state.permissions }) as never,
+        viewerUserId: state.viewer,
+        vocabulary: undefined,
+      });
+      return {
+        ...data,
+        membersQuery,
+        holders: actual.roleHolderNames(state.members as never),
+      };
+    },
+  };
+});
+
+import { RolesPage } from "./roles-page";
+
+const role = (
+  id: string,
+  name: string,
+  tier: string | null,
+  order: number,
+  extra: Record<string, unknown> = {},
+) => ({
+  id,
+  name,
+  tier_id: tier,
+  display_order: order,
+  permissions: [],
+  permission_overrides: {},
+  color: null,
+  is_system: false,
+  system_key: null,
+  mentionable: true,
+  self_assignable: false,
+  ...extra,
+});
+
+const member = (id: string, name: string, roles: string[]) => ({
+  id: `m-${id}`,
+  user_id: id,
+  display_name: name,
+  role_ids: roles,
+});
+
+const context = () => ({ permissions: state.permissions });
+
+/** Settings › Chapter › Roles and permissions (3F5, #7447; R15Settings). */
+describe("Roles and permissions", () => {
+  beforeEach(() => {
+    state.offline = false;
+    state.permissions = ["*"];
+    state.viewer = "u-alex";
+    state.rolesFailed = false;
+    state.rolesPending = false;
+    state.tiers = [
+      {
+        id: "t-exec",
+        name: "Exec board",
+        position: 1,
+        permissions: ["events:create", "roles:manage"],
+        mentionable: true,
+      },
+      {
+        id: "t-chairs",
+        name: "Chairs",
+        position: 2,
+        permissions: ["events:create"],
+        mentionable: true,
+      },
+    ];
+    state.roles = [
+      role("r-pres", "President", "t-exec", 0, {
+        permissions: ["*"],
+        is_system: true,
+        system_key: "PRESIDENT",
+      }),
+      role("r-vp", "Vice President", "t-exec", 1, {
+        permissions: ["events:create", "roles:manage"],
+      }),
+      role("r-rec", "Recruitment Chair", "t-chairs", 0, {
+        permissions: ["events:create", "members:view"],
+        permission_overrides: { "members:view": true },
+      }),
+      role("r-stew", "Stewardship Chair", "t-chairs", 1),
+      role("r-soc", "Social Chair", "t-chairs", 2),
+      role("r-phil", "Philanthropy Chair", "t-chairs", 3),
+      role("r-alum", "Alumni", null, 0),
+    ];
+    state.members = [
+      member("u-alex", "Alex Rivera", ["r-pres"]),
+      member("u-jordan", "Jordan Lee", ["r-vp", "r-rec"]),
+      member("u-casey", "Casey Park", ["r-rec"]),
+    ];
+    state.groups = [
+      {
+        id: "g-1",
+        kind: "class_year",
+        name: "Class of 2027",
+        mentionable: true,
+        member_ids: ["u-alex", "u-casey"],
+      },
+      {
+        id: "g-2",
+        kind: "major",
+        name: "Biology",
+        mentionable: false,
+        member_ids: ["u-jordan"],
+      },
+    ];
+    for (const fn of [
+      state.updateRole,
+      state.updateTier,
+      state.deleteRole,
+      state.deleteTier,
+      state.createRole,
+      state.createTier,
+      state.setGroup,
+      state.transfer,
+      state.refetch,
+      toast,
+    ]) {
+      fn.mockReset();
+      fn.mockResolvedValue({});
+    }
+  });
+
+  it("draws a group per tier with its permissions, its roles and who holds them", () => {
+    render(<RolesPage context={context()} />);
+    expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Chairs" })).toBeInTheDocument();
+    expect(screen.getAllByText("2 on")).toHaveLength(1);
+    // One holder reads as their name; two as a count.
+    expect(screen.getByText("Alex Rivera")).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Recruitment Chair" }).closest(
+        "[role=listitem]",
+      ),
+    ).toHaveTextContent(/2$/);
+    expect(screen.getAllByRole("button", { name: "Add role" }).length).toBeGreaterThan(1);
+    expect(screen.getByRole("button", { name: "Add a tier" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Groups" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Transfer presidency" }),
+    ).toBeInTheDocument();
+  });
+
+  it("folds a long tier under N more, and opens it", async () => {
+    render(<RolesPage context={context()} />);
+    expect(screen.queryByText("Social Chair")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "2 more" }));
+    expect(screen.getByText("Social Chair")).toBeInTheDocument();
+    expect(screen.getByText("Philanthropy Chair")).toBeInTheDocument();
+  });
+
+  it("draws loading in the list's shape", () => {
+    state.rolesPending = true;
+    render(<RolesPage context={context()} />);
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("says a failed read and offers Try again", async () => {
+    state.rolesFailed = true;
+    render(<RolesPage context={context()} />);
+    expect(screen.getByText("Couldn't load roles")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /Try again/ }));
+    expect(state.refetch).toHaveBeenCalled();
+  });
+
+  it("reads only, with nothing to add, for a viewer who can't manage roles", () => {
+    state.permissions = ["members:view"];
+    state.viewer = "u-casey";
+    render(<RolesPage context={context()} />);
+    expect(screen.queryByRole("button", { name: "Add role" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add a tier" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Transfer presidency" }),
+    ).toBeNull();
+  });
+
+  it("says so to a viewer who can't see roles", () => {
+    state.permissions = [];
+    render(<RolesPage context={context()} />);
+    expect(screen.getByText("Your role can't see roles.")).toBeInTheDocument();
+  });
+
+  it("adds a role in its tier and opens it", async () => {
+    state.createRole.mockResolvedValue({ id: "r-stew" });
+    render(<RolesPage context={context()} />);
+    const chairs = screen.getByRole("heading", { name: "Chairs" })
+      .parentElement!;
+    await userEvent.click(
+      within(chairs).getByRole("button", { name: "Add role" }),
+    );
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Rush Chair");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    expect(state.createRole).toHaveBeenCalledWith({
+      name: "Rush Chair",
+      permissions: [],
+      tier_id: "t-chairs",
+    });
+    expect(
+      await screen.findByRole("heading", { name: "Stewardship Chair" }),
+    ).toBeInTheDocument();
+  });
+
+  it("adds a tier", async () => {
+    render(<RolesPage context={context()} />);
+    await userEvent.click(screen.getByRole("button", { name: "Add a tier" }));
+    const dialog = await screen.findByRole("dialog");
+    await userEvent.type(within(dialog).getByRole("textbox"), "Committees");
+    await userEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    expect(state.createTier).toHaveBeenCalledWith({
+      name: "Committees",
+      permissions: [],
+    });
+  });
+
+  describe("A tier, opened", () => {
+    it("opens from its Permissions row and from the address", async () => {
+      render(<RolesPage context={context()} />);
+      const chairs = screen.getByRole("heading", { name: "Chairs" })
+        .parentElement!.parentElement!;
+      await userEvent.click(
+        within(chairs).getByRole("button", { name: "Permissions" }),
+      );
+      expect(screen.getByRole("heading", { name: "Chairs" })).toBeInTheDocument();
+      expect(screen.getByText("Roles in this tier")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("button", { name: "Roles and permissions" }),
+      );
+      expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+    });
+
+    it("switches a permission for the whole tier, and snaps back when it fails", async () => {
+      state.updateTier.mockRejectedValue(new Error("nope"));
+      render(<RolesPage context={context()} view="tier" item="t-chairs" />);
+      const toggle = screen.getByRole("switch", {
+        name: "Manage roles for Chairs",
+      });
+      expect(toggle).toHaveAttribute("aria-checked", "false");
+      await userEvent.click(toggle);
+      expect(state.updateTier).toHaveBeenCalledWith({
+        id: "t-chairs",
+        body: { permissions: ["events:create", "roles:manage"] },
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: expect.stringMatching(/^Couldn't update Chairs\./),
+      });
+      expect(
+        screen.getByRole("switch", { name: "Manage roles for Chairs" }),
+      ).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("greys a switch the viewer's own role doesn't have, and says why", () => {
+      state.permissions = ["members:view", "roles:manage", "events:create"];
+      state.viewer = "u-jordan";
+      render(<RolesPage context={context()} view="tier" item="t-chairs" />);
+      const locked = screen.getByRole("switch", {
+        name: "See chapter settings for Chairs",
+      });
+      expect(locked).toBeDisabled();
+      expect(
+        screen.getAllByText("Locked · Your own role does not have this")
+          .length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getByRole("switch", { name: "Create events for Chairs" }),
+      ).toBeEnabled();
+    });
+
+    it("holds every control offline", () => {
+      state.offline = true;
+      render(<RolesPage context={context()} view="tier" item="t-chairs" />);
+      expect(
+        screen.getByRole("switch", { name: "Create events for Chairs" }),
+      ).toBeDisabled();
+      expect(screen.getByRole("textbox")).toBeDisabled();
+    });
+
+    it("renames on leaving the field, and puts the name back when it fails", async () => {
+      state.updateTier.mockRejectedValue(new Error("nope"));
+      render(<RolesPage context={context()} view="tier" item="t-chairs" />);
+      const field = screen.getByRole("textbox");
+      await userEvent.clear(field);
+      await userEvent.type(field, "Committee heads{Enter}");
+      expect(state.updateTier).toHaveBeenCalledWith({
+        id: "t-chairs",
+        body: { name: "Committee heads" },
+      });
+      expect(await screen.findByDisplayValue("Chairs")).toBeInTheDocument();
+    });
+
+    it("says a tier that was deleted, with a way back", async () => {
+      render(<RolesPage context={context()} view="tier" item="t-gone" />);
+      expect(screen.getByText(/This tier was deleted/)).toBeInTheDocument();
+      const backs = screen.getAllByRole("button", {
+        name: "Roles and permissions",
+      });
+      await userEvent.click(backs[backs.length - 1]!);
+      expect(screen.getByRole("heading", { name: "Exec board" })).toBeInTheDocument();
+    });
+  });
+
+  describe("A role, opened", () => {
+    it("opens from its row", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "Recruitment Chair" }),
+      );
+      expect(
+        screen.getByRole("heading", { name: "Recruitment Chair" }),
+      ).toBeInTheDocument();
+      expect(screen.getByText("Set for this role")).toBeInTheDocument();
+    });
+
+    it("shows what each permission ends up with, and sets one apart from its tier", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      const value = screen.getByRole("button", {
+        name: /Manage roles for Recruitment Chair, Off/,
+      });
+      await userEvent.click(value);
+      await userEvent.click(await screen.findByRole("option", { name: "On" }));
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { permission_overrides: { "roles:manage": true } },
+      });
+    });
+
+    it("puts a permission back to the tier's answer", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(
+        screen.getByRole("button", {
+          name: /See the full directory for Recruitment Chair, On/,
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: /Same as the tier/ }),
+      );
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { permission_overrides: { "members:view": null } },
+      });
+    });
+
+    it("saves the @mention switch at once", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Can be @mentioned" }),
+      );
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { mentionable: false },
+      });
+    });
+
+    it("lists who holds it", async () => {
+      render(<RolesPage context={context()} view="role" item="r-rec" />);
+      await userEvent.click(screen.getByRole("button", { name: "Members" }));
+      expect(screen.getByText("Casey Park")).toBeInTheDocument();
+      expect(screen.getByText("Jordan Lee")).toBeInTheDocument();
+    });
+
+    it("deletes after asking, and goes back", async () => {
+      render(<RolesPage context={context()} view="role" item="r-stew" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Stewardship Chair" }),
+      );
+      await userEvent.click(
+        await screen.findByRole("menuitem", { name: /Delete role/ }),
+      );
+      expect(state.deleteRole).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole("dialog");
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Delete role" }),
+      );
+      expect(state.deleteRole).toHaveBeenCalledWith("r-stew");
+      expect(
+        await screen.findByRole("heading", { name: "Exec board" }),
+      ).toBeInTheDocument();
+    });
+
+    it("says a role that was deleted", () => {
+      render(<RolesPage context={context()} view="role" item="r-gone" />);
+      expect(screen.getByText(/This role was deleted/)).toBeInTheDocument();
+    });
+
+    it("locks the President's role, which only moves by transfer", () => {
+      render(<RolesPage context={context()} view="role" item="r-pres" />);
+      expect(
+        screen.getByText(/only moves through Transfer presidency/),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole("switch", { name: "Create events for President" }),
+      ).toBeDisabled();
+    });
+  });
+
+  describe("Groups", () => {
+    it("opens from its row and switches who can @mention one", async () => {
+      render(<RolesPage context={context()} />);
+      await userEvent.click(screen.getByRole("button", { name: "Groups" }));
+      expect(screen.getByText("Class of 2027")).toBeInTheDocument();
+      expect(screen.getByText("Biology")).toBeInTheDocument();
+      await userEvent.click(
+        screen.getByRole("switch", { name: "Anyone can @mention Biology" }),
+      );
+      expect(state.setGroup).toHaveBeenCalledWith({
+        id: "g-2",
+        mentionable: true,
+      });
+    });
+
+    it("says so with no groups", () => {
+      state.groups = [];
+      render(<RolesPage context={context()} view="groups" />);
+      expect(
+        screen.getByText(ROLES_GROUPS_EMPTY),
+      ).toBeInTheDocument();
+    });
+  });
+
+  describe("Transfer presidency", () => {
+    it("asks first, naming who gets it, then hands it on", async () => {
+      render(<RolesPage context={context()} view="transfer" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: /Pick the new President/ }),
+      );
+      await userEvent.click(
+        await screen.findByRole("option", { name: "Casey Park" }),
+      );
+      expect(state.transfer).not.toHaveBeenCalled();
+      const dialog = await screen.findByRole("dialog");
+      expect(
+        within(dialog).getByText("Transfer presidency to Casey Park?"),
+      ).toBeInTheDocument();
+      await userEvent.click(
+        within(dialog).getByRole("button", { name: "Transfer presidency" }),
+      );
+      expect(state.transfer).toHaveBeenCalledWith({
+        target_member_id: "m-u-casey",
+      });
+      expect(toast).toHaveBeenCalledWith({
+        line: "Casey Park is now President",
+      });
+    });
+
+    it("is the President's alone", () => {
+      state.permissions = ["members:view", "roles:manage"];
+      render(<RolesPage context={context()} view="transfer" />);
+      expect(
+        screen.getByText("Only the President can hand on the presidency."),
+      ).toBeInTheDocument();
+    });
+  });
+});
+
+const ROLES_GROUPS_EMPTY =
+  "No pledge class, class year or major has members yet.";

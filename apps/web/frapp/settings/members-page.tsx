@@ -126,7 +126,9 @@ function Invites({ rows }: { rows: MembersPageRows }) {
         {rows.joinLink ? <JoinLinkRow /> : null}
         {rows.defaultRole ? (
           config ? (
-            <DefaultRoleRow configuredId={config.default_invite_role_id ?? null} />
+            <DefaultRoleRow
+              configuredId={config.default_invite_role_id ?? null}
+            />
           ) : read.isError ? null : (
             <SkeletonRow lead="none" size="compact" />
           )
@@ -177,13 +179,11 @@ function JoinLinkRow() {
   const refuseOffline = useRefuseOffline();
   const turn = (next: boolean) => {
     if (refuseOffline()) return;
-    link
-      .turn(next)
-      .catch(() =>
-        toast({
-          line: next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
-        }),
-      );
+    link.turn(next).catch(() =>
+      toast({
+        line: next ? WORDS.joinLinkOnFailed : WORDS.joinLinkOffFailed,
+      }),
+    );
   };
   return (
     <>
@@ -255,7 +255,10 @@ function JoinLinkRow() {
                       onClick={() => {
                         let url: string;
                         try {
-                          url = mintJoinUrl(window.location.origin, entry.token);
+                          url = mintJoinUrl(
+                            window.location.origin,
+                            entry.token,
+                          );
                         } catch {
                           toast({ line: WORDS.copyLinkFailed });
                           return;
@@ -430,4 +433,3 @@ function NamesRow({ enabled }: { enabled: boolean }) {
     />
   );
 }
-

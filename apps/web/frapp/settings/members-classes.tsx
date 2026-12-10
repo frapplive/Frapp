@@ -31,6 +31,7 @@ import {
 import {
   CLASS_MENTION_COPY,
   CONTROL_WORDS,
+  PEOPLE_SETTINGS_COPY,
   PLEDGE_CLASS_ASSIGNMENTS_MAX,
   PLEDGE_CLASS_NAME_MAX_LENGTH,
   PLEDGE_CLASS_SETTINGS_COPY,
@@ -95,7 +96,7 @@ export function PledgeClassesView({
   );
   const membersRead = useMembers({ enabled: allowed });
   const members = membersRead.data as ClassMember[] | undefined;
-  const remove = useDeleteClass(members, () => setOpen(null));
+  const remove = useClassRemoval(members, () => setOpen(null));
 
   if (!allowed) {
     return (
@@ -259,7 +260,7 @@ function ClassList({
 }
 
 /** Delete, confirmed with how many members it leaves without one. */
-function useDeleteClass(
+function useClassRemoval(
   members: readonly ClassMember[] | undefined,
   onDeleted: () => void,
 ) {
@@ -359,7 +360,7 @@ function ClassEditor({
         }
       />
       <SavedNameField
-        label={PLEDGE_CLASS_SETTINGS_COPY.rename}
+        label={PEOPLE_SETTINGS_COPY.name}
         value={pledgeClass.name}
         maxLength={PLEDGE_CLASS_NAME_MAX_LENGTH}
         disabled={isOffline}
@@ -367,9 +368,7 @@ function ClassEditor({
           if (refuseOffline()) return;
           rename
             .mutateAsync({ id: pledgeClass.id, name })
-            .catch(() =>
-              toast({ line: WORDS.renameFailed(pledgeClass.name) }),
-            );
+            .catch(() => toast({ line: WORDS.renameFailed(pledgeClass.name) }));
         }}
       />
       {mention ? (
@@ -459,10 +458,7 @@ function ClassMembers({
   };
 
   return (
-    <section
-      id="pledge-class-members"
-      className="fr:flex fr:flex-col fr:gap-1"
-    >
+    <section id="pledge-class-members" className="fr:flex fr:flex-col fr:gap-1">
       <SectionHeader
         title={PLEDGE_CLASS_SETTINGS_COPY.members}
         count={WORDS.membersCount(rows.length, orderTerm)}
@@ -556,7 +552,6 @@ function MentionLists() {
             {list.groups.map((group) => (
               <Row
                 key={group.id}
-                size="compact"
                 title={group.name}
                 meta={memberCountLabel(group.member_ids.length)}
                 trailing={

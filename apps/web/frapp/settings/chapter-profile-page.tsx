@@ -44,11 +44,7 @@ import {
   SavedField,
   savedOrSaid,
 } from "./chapter-profile-field";
-import {
-  AccentView,
-  BackgroundView,
-  MarkView,
-} from "./chapter-profile-look";
+import { AccentView, BackgroundView, MarkView } from "./chapter-profile-look";
 import { RowValue } from "./notifications-page";
 
 /**
