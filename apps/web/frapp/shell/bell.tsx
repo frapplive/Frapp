@@ -44,6 +44,7 @@ import {
 } from "@repo/hooks/notification-rows";
 import {
   NOTIFICATIONS_WORDS,
+  eventWebHref,
   notificationsLabel,
   type ShellPlace,
 } from "@repo/validation";
@@ -137,7 +138,31 @@ export function entryAddress(
 ): string | null {
   const chat = notificationChatTarget(row);
   if (chat) return chatDeepLink(chat);
-  return kindPage(notificationLook(row).kind, places);
+  const page = kindPage(notificationLook(row).kind, places);
+  // Minutes (posted, asked for, a date to fix) open on their meeting's page
+  // in Calendar, where the new look keeps them (3B12, #7290), never today's
+  // `/meetings/<id>`. One that names no event opens Calendar.
+  const event = minutesEventOf(row.data);
+  return event && page === PLACE_PATHS.calendar ? eventWebHref(event) : page;
+}
+
+/**
+ * The event a minutes notice is about: an `events` target that names the
+ * minutes (`meetingId`) and their meeting (`eventId`), as the API sends
+ * "Minutes posted" and the minutes' reminders.
+ */
+function minutesEventOf(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const target = (data as { target?: unknown }).target;
+  if (!target || typeof target !== "object") return null;
+  const { screen, meetingId, eventId } = target as Record<string, unknown>;
+  return screen === "events" &&
+    typeof meetingId === "string" &&
+    meetingId &&
+    typeof eventId === "string" &&
+    eventId
+    ? eventId
+    : null;
 }
 
 /**

@@ -5,7 +5,12 @@ import {
   calendarDayHandoff,
   taskHandoff,
 } from "./link-arrival";
-import { useLinkHandoff, useTaskLinkHandoff } from "./link-handoff";
+import {
+  minutesHandoff,
+  useLinkHandoff,
+  useMinutesLinkHandoff,
+  useTaskLinkHandoff,
+} from "./link-handoff";
 
 /**
  * A task push or link from outside the app (#7461, 3A10): with the switch
@@ -23,6 +28,8 @@ type Read = {
 const world = vi.hoisted(() => ({
   preview: { isPending: false } as Read,
   task: { isPending: false } as Read,
+  meeting: { isPending: false } as Read,
+  meetingIds: [] as (string | null)[],
   taskIds: [] as string[],
   replaced: [] as string[],
   held: [] as boolean[],
@@ -36,8 +43,14 @@ vi.mock("@/lib/launch/launch-gate", () => ({
 }));
 vi.mock("@repo/hooks", async () => {
   const { newFrappHandoff } = await import("@repo/hooks/new-frapp-preview");
+  const { minutesOpening } = await import("@repo/hooks/resources-minutes");
   return {
     newFrappHandoff,
+    minutesOpening,
+    useMeeting: (id: string | null) => {
+      world.meetingIds.push(id);
+      return id ? world.meeting : { isPending: true, fetchStatus: "idle" };
+    },
     useNewFrappPreview: () => world.preview,
     useEvent: () => ({ isPending: false }),
     useTask: (id: string) => {
@@ -65,6 +78,8 @@ function render(node: React.ReactElement) {
 beforeEach(() => {
   world.preview = { isPending: false };
   world.task = { isPending: false };
+  world.meeting = { isPending: false };
+  world.meetingIds = [];
   world.taskIds = [];
   world.replaced = [];
   world.held = [];
@@ -136,5 +151,78 @@ describe("a day's link from outside the app", () => {
   it("keeps today's day with the switch off", () => {
     world.preview = OFF;
     expect(render(<Day day="2026-12-03" />)).toBe("today");
+  });
+});
+
+function MinutesRoute({
+  byLink,
+  id,
+  screen = "minutes",
+}: {
+  byLink: boolean;
+  id: string | null;
+  screen?: "minutes" | "transcript";
+}) {
+  return useMinutesLinkHandoff(id, screen, byLink) ? null : "today";
+}
+
+describe("minutes pushed or linked from outside the app (3B12, #7290)", () => {
+  it("works out where minutes open from the minutes themselves", () => {
+    const posted = { event_id: "e1", status: "posted" as const };
+    expect(minutesHandoff("m1", "minutes", posted)?.path).toBe(
+      "/x/event?id=e1",
+    );
+    expect(minutesHandoff("m1", "transcript", posted)?.path).toBe(
+      "/x/minutes-part?id=e1&part=transcript",
+    );
+    const draft = { event_id: "e1", status: "draft" as const };
+    expect(minutesHandoff("m1", "minutes", draft)?.path).toBe(
+      "/x/minutes?id=m1",
+    );
+    expect(minutesHandoff("m1", "transcript", draft)?.path).toBe(
+      "/x/minutes?id=m1",
+    );
+    expect(
+      minutesHandoff("m1", "minutes", { event_id: null, status: "posted" }),
+    ).toBeNull();
+  });
+
+  it("holds while the minutes are read, then opens their meeting", () => {
+    world.preview = ON;
+    world.meeting = { isPending: true, fetchStatus: "fetching" };
+    expect(render(<MinutesRoute byLink id="m1" />)).toBeNull();
+    expect(world.held).toContain(true);
+    expect(world.replaced).toEqual([]);
+    world.meeting = {
+      isPending: false,
+      data: { event_id: "e1", status: "posted" },
+    };
+    expect(
+      render(<MinutesRoute byLink id="m1" screen="transcript" />),
+    ).toBeNull();
+    expect(world.meetingIds).toContain("m1");
+    expect(world.replaced).toEqual(["/x/minutes-part?id=e1&part=transcript"]);
+  });
+
+  it("keeps today's screen for minutes with no event, or that don't read here", () => {
+    world.preview = ON;
+    world.meeting = {
+      isPending: false,
+      data: { event_id: null, status: "posted" },
+    };
+    expect(render(<MinutesRoute byLink id="m1" />)).toBe("today");
+    world.meeting = { isPending: false, isError: true };
+    expect(render(<MinutesRoute byLink id="m1" />)).toBe("today");
+    expect(world.replaced).toEqual([]);
+  });
+
+  it("keeps today's screen with the switch off, or from inside the app", () => {
+    world.preview = OFF;
+    expect(render(<MinutesRoute byLink id="m1" />)).toBe("today");
+    world.preview = ON;
+    expect(render(<MinutesRoute byLink={false} id="m1" />)).toBe("today");
+    expect(render(<MinutesRoute byLink id={null} />)).toBe("today");
+    expect(world.meetingIds.filter(Boolean)).toEqual([]);
+    expect(world.replaced).toEqual([]);
   });
 });

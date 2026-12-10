@@ -1,8 +1,10 @@
+import { minutesOpening, type MeetingSummary } from "@repo/hooks";
 import {
   askSourceOpenTarget,
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
+import { minutesOpeningRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
@@ -28,13 +30,18 @@ const PAGES: Record<AskSourcePage, string | null> = {
 
 /**
  * Where a source opens in the new tree (3E5, #7366): a message in its
- * conversation, at the message, and a page its live data came from. A
- * document or a backwork file fetches its link instead, and minutes open
- * today's minutes screen, as the rest of the new tree opens them
- * (`frapp/events/minutes-bar.tsx`), so both answer null here and
- * `useAskSourceOpener` does the rest.
+ * conversation, at the message, and a page its live data came from.
+ * Minutes open where a tap on them opens anywhere in the new tree (3B12,
+ * #7290; `minutesOpening`): posted on their meeting's screen, a draft in
+ * the editor, found in `minutes` (the list `useMinutesMeetings` reads).
+ * Minutes not in it, and a document or a backwork file (which fetch their
+ * link instead), answer null here, and `useAskSourceOpener` does the rest:
+ * today's minutes screen for minutes it can't place.
  */
-export function askSourcePath(source: AskSource): string | null {
+export function askSourcePath(
+  source: AskSource,
+  minutes?: ReadonlyMap<string, Pick<MeetingSummary, "event_id" | "status">>,
+): string | null {
   const target = askSourceOpenTarget(source);
   if (!target) return null;
   switch (target.type) {
@@ -42,6 +49,13 @@ export function askSourcePath(source: AskSource): string | null {
       return channelPath(target.channel_id, target.message_id);
     case "page":
       return PAGES[target.page];
+    case "meeting": {
+      const opening = minutesOpening(
+        target.meeting_id,
+        minutes?.get(target.meeting_id),
+      );
+      return opening.kind === "today" ? null : minutesOpeningRoute(opening);
+    }
     default:
       return null;
   }

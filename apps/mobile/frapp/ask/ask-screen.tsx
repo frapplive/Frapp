@@ -23,6 +23,7 @@ import {
   useAskStarter,
   useAskStatus,
   useAskSuggestions,
+  useMinutesMeetings,
   useViewerDisplayName,
   useViewerUserId,
   type AskExchange,
@@ -33,6 +34,7 @@ import {
   ASK_SOURCE_OPEN_FAILED,
   SHELL_WORDS,
   askSavedLine,
+  askSourceOpenTarget,
   formatAiAnswerDate,
   type AskSource,
   type AskSuggestion,
@@ -170,14 +172,22 @@ function AskConversation() {
   // A source the new tree has a screen for opens it by the shell's own
   // navigation, so a tab (Calendar) is gone down to, never pushed over Ask.
   const navigate = useShellNav();
+  // Minutes open on their meeting's screen (3B12, #7290), found in the
+  // minutes list, read once an answer has cited some.
+  const citesMinutes = exchanges.some((exchange) =>
+    exchange.answer?.sources.some(
+      (source) => askSourceOpenTarget(source)?.type === "meeting",
+    ),
+  );
+  const minutes = useMinutesMeetings({ enabled: citesMinutes }).byId;
   const openHere = useCallback(
     (source: AskSource) => {
-      const path = askSourcePath(source);
+      const path = askSourcePath(source, minutes);
       if (!path) return false;
       navigate(path);
       return true;
     },
-    [navigate],
+    [navigate, minutes],
   );
   const sources = useAskSourceOpener(undefined, openHere);
   const { failedOwner, clearNotice } = sources;

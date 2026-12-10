@@ -26,6 +26,7 @@ import {
   LEARNED_ADDRESS_PARAMS,
   MOVED_TASK_PARAMS,
   LEGACY_ADDRESS_PARAMS,
+  MEETING_ADDRESSES,
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
@@ -782,6 +783,55 @@ describe("Backwork's old links (3C13, #7305)", () => {
     }
     expect(redirectedTo("/documents?view=backwork", ON)).toBeNull();
     expect(redirectedTo("/documents?view=other", "")).toBeNull();
+  });
+});
+
+describe("today's minutes addresses (3B12, #7290)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+
+  it.each([
+    ["/meetings/m1", "/x/meetings/m1"],
+    ["/meetings/m1/notes", "/x/meetings/m1/notes"],
+    ["/meetings/m1/transcript", "/x/meetings/m1/transcript"],
+  ])(
+    "serves %s from the new tree's resolver with the switch on",
+    (address, page) => {
+      expect(servedFrom(newFrappRewrites(), address, ON)).toBe(page);
+      expect(redirectedTo(address, ON)).toBeNull();
+    },
+  );
+
+  it.each<[string, string]>([
+    ["/meetings/m1", ""],
+    ["/meetings/m1/transcript", ""],
+    // The resolver's way back for minutes it can't place.
+    [currentAppAddress("/meetings/m1", ""), ON],
+    [currentAppAddress("/meetings/m1/notes", ""), ON],
+    // Nothing else under a meeting, nor `/meetings` itself, is served.
+    ["/meetings", ON],
+    ["/meetings/m1/other", ON],
+  ])("leaves %s on today's page (cookie %j)", (address, cookie) => {
+    expect(servedFrom(newFrappRewrites(), address, cookie)).toBeNull();
+    expect(redirectedTo(address, cookie)).toBeNull();
+  });
+
+  it("names each of today's minutes pages, and nothing the new app routes already", () => {
+    expect(
+      MEETING_ADDRESSES.map(
+        (source) => webAddressRow(source.replace(":id", "m1"))?.path,
+      ),
+    ).toEqual([
+      "/meetings/[id]",
+      "/meetings/[id]/notes",
+      "/meetings/[id]/transcript",
+    ]);
+    expect(NEW_FRAPP_ROUTES).not.toContain("/meetings");
+  });
+
+  it("sends the resolver's own address back to today's without the cookie", () => {
+    expect(redirectedTo("/x/meetings/m1/transcript", "")).toMatch(
+      /^\/meetings\/m1\/transcript\??$/,
+    );
   });
 });
 

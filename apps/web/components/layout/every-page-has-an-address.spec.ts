@@ -5,6 +5,7 @@ import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   LEGACY_ADDRESS_PARAMS,
+  MEETING_ADDRESSES,
   NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
@@ -254,6 +255,17 @@ describe("every new-tree page has an address", () => {
         address,
       ).toBe(true);
     }
+  });
+
+  it("serves today's minutes addresses from the new tree's resolver pages (3B12, #7290)", () => {
+    // Not `NEW_FRAPP_ROUTES`: each of the three is rewritten on its own, and
+    // each has its page, which hands the address on to Calendar.
+    const resolvers = NEW_TREE_ROUTES.filter((route) =>
+      route.startsWith("/x/meetings/"),
+    );
+    expect(resolvers.map(asRedirectSource).sort()).toEqual(
+      [...MEETING_ADDRESSES].sort(),
+    );
   });
 
   it("names the same preview-only pages the routing does", () => {

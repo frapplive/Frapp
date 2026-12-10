@@ -225,6 +225,7 @@ export * from "./minutes-event-patch";
 export * from "./minutes-flow";
 // A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
 export * from "./minutes-not-yet";
+export * from "./minutes-schedule-line";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).

@@ -4,7 +4,12 @@ import type { AskMarker } from "@repo/chat-core/ask-markdown";
 import type { AskSource, AskWorkStep } from "@repo/validation";
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
-vi.mock("@repo/hooks", () => ({ useChapterAccent: () => null }));
+vi.mock("@repo/hooks", async () => ({
+  useChapterAccent: () => null,
+  // The one rule for where minutes open (3B12), real.
+  minutesOpening: (await import("@repo/hooks/resources-minutes"))
+    .minutesOpening,
+}));
 
 import { Text } from "react-native";
 import { screenText } from "@/test/screen-text";
@@ -161,5 +166,19 @@ describe("askSourcePath", () => {
     expect(
       askSourcePath(source({ type: "meeting", meeting_id: "m1" })),
     ).toBeNull();
+  });
+
+  it("opens minutes on their meeting's screen, or a draft in the editor (3B12)", () => {
+    const meeting = source({ type: "meeting", meeting_id: "m1" });
+    const minutes = (event_id: string | null, status: "draft" | "posted") =>
+      new Map([["m1", { event_id, status }]]);
+    expect(askSourcePath(meeting, minutes("e1", "posted"))).toBe(
+      "/x/event?id=e1",
+    );
+    expect(askSourcePath(meeting, minutes("e1", "draft"))).toBe(
+      "/x/minutes?id=m1",
+    );
+    // No event: today's minutes screen, by `useAskSourceOpener`.
+    expect(askSourcePath(meeting, minutes(null, "posted"))).toBeNull();
   });
 });

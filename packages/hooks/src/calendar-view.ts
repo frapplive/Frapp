@@ -24,6 +24,7 @@ import {
   eventIsDated,
   eventTimingFieldsOf,
   eventTypeColorKeyOrNull,
+  minutesScheduleLine,
   type EventAttendanceFields,
   type EventTimingFields,
   type EventTypeColorKey,
@@ -34,7 +35,12 @@ import {
   useCalendarBirthdays,
   type CalendarBirthday,
 } from "./calendar-birthdays";
-import { useCalendarTasks, type CalendarTask } from "./calendar-tasks";
+import {
+  openTasksByMeeting,
+  useCalendarTasks,
+  type CalendarTask,
+} from "./calendar-tasks";
+import { useMeetingsOn } from "./chapter-gates";
 import {
   useRequiredEvents,
   type RequiredEvent,
@@ -43,6 +49,7 @@ import { useAttendanceOfViewer } from "./use-event-excuses";
 import { useEventTypes } from "./use-event-types";
 import { useEvents } from "./use-events";
 import { useActiveChapterId } from "./use-frapp-client";
+import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { useTasks } from "./use-tasks";
 import { useViewerUserId } from "./use-user";
 
@@ -359,7 +366,34 @@ export interface CalendarScheduleInput {
   requiredEvents?: readonly RequiredEvent[];
   /** The first day listed, when it is before today: a link to a past day. */
   from?: string;
+  /**
+   * A meeting with posted minutes: its row's line, by event id, in place of
+   * its time and place (R7Phones, {@link scheduleMinutesLines}).
+   */
+  minutesLines?: ReadonlyMap<string, string>;
   now: Date;
+}
+
+/**
+ * Each event whose minutes are posted, with the line its Schedule row says
+ * (3B12, #7290; board R7Phones): "Minutes posted · 2 tasks for you", the
+ * count being the viewer's open tasks from those minutes
+ * (`openTasksByMeeting`), left out at none. A draft says nothing yet.
+ */
+export function scheduleMinutesLines(
+  meetings:
+    readonly Pick<MeetingSummary, "id" | "event_id" | "status">[] | undefined,
+  openTasks: ReadonlyMap<string, number>,
+): Map<string, string> {
+  const lines = new Map<string, string>();
+  for (const meeting of meetings ?? []) {
+    if (meeting.status !== "posted" || !meeting.event_id) continue;
+    lines.set(
+      meeting.event_id,
+      minutesScheduleLine(openTasks.get(meeting.id) ?? 0),
+    );
+  }
+  return lines;
 }
 
 /** How far ahead Schedule lists: twelve weeks, about the rest of a term. */
@@ -451,10 +485,11 @@ function stillOpen(task: CalendarTask): boolean {
 function eventRow(
   event: CalendarEvent,
   colors: Map<string, EventTypeColorKey | null>,
-  input: Pick<CalendarScheduleInput, "required" | "now">,
+  input: Pick<CalendarScheduleInput, "required" | "now" | "minutesLines">,
   mark: RequiredMark | null,
   day: string,
 ): ScheduleRow {
+  const minutes = input.minutesLines?.get(event.id);
   return {
     kind: "event",
     key: `event:${event.id}:${day}`,
@@ -462,8 +497,9 @@ function eventRow(
     time: eventTime(event, input.now),
     // Carried onto today from yesterday (`eventsByDay`'s `now`): its row says
     // so, as today's agenda does ("Started yesterday · until 1:00 AM").
-    meta:
-      day === localIsoDate(input.now) && eventRunsIntoToday(event, input.now)
+    meta: minutes
+      ? minutes
+      : day === localIsoDate(input.now) && eventRunsIntoToday(event, input.now)
         ? [formatContinuingRowTime(event, input.now), event.location]
             .filter(Boolean)
             .join(" · ")
@@ -531,7 +567,7 @@ function rowsOfDay(
   day: string,
   parts: DayParts,
   colors: Map<string, EventTypeColorKey | null>,
-  input: Pick<CalendarScheduleInput, "required" | "now">,
+  input: Pick<CalendarScheduleInput, "required" | "now" | "minutesLines">,
 ): ScheduleRow[] {
   const events = parts.events.get(day) ?? [];
   const tasks = [...(parts.tasks.get(day) ?? [])].sort(
@@ -777,6 +813,18 @@ export function useCalendarData(
   const typesQuery = useEventTypes();
   const tasksQuery = useTasks();
   const { items: tasks } = useCalendarTasks();
+  const viewerUserId = useViewerUserId();
+  // Posted minutes say so on their meeting's row (3B12, R7Phones): one read
+  // of the chapter's minutes, while the meetings module is on.
+  const meetingsQuery = useMeetings({ enabled: useMeetingsOn() });
+  const minutesLines = useMemo(
+    () =>
+      scheduleMinutesLines(
+        meetingsQuery.data,
+        openTasksByMeeting(tasksQuery.data, viewerUserId),
+      ),
+    [meetingsQuery.data, tasksQuery.data, viewerUserId],
+  );
   const birthdays = useCalendarBirthdays(anchor);
   const attendance = useAttendanceOfViewer();
   const requiredQuery = useRequiredEvents({ enabled: current.required });
@@ -805,6 +853,7 @@ export function useCalendarData(
     birthdays,
     attendance,
     requiredEvents: requiredQuery.data,
+    minutesLines,
     /** Tasks are their own read, and a member without Tasks still has events. */
     tasksLoading: tasksQuery.data === undefined && !tasksQuery.isError,
     loading,
@@ -837,6 +886,7 @@ export function useCalendarSchedule(
         invited: data.attendance.invited,
         required: data.attendance.required,
         requiredEvents: data.requiredEvents,
+        minutesLines: data.minutesLines,
         from,
         now,
       }),
@@ -850,6 +900,7 @@ export function useCalendarSchedule(
       data.picks,
       data.attendance,
       data.requiredEvents,
+      data.minutesLines,
       from,
       day,
     ],

@@ -14,6 +14,7 @@ import {
   readCalendarEvents,
   readCalendarTypes,
   requiredMark,
+  scheduleMinutesLines,
   shiftMonth,
   type CalendarPicks,
   type CalendarScheduleInput,
@@ -460,5 +461,48 @@ describe("filters", () => {
     });
     expect(CALENDAR_WORDS.typesShown(8, 8)).toBe("8 event types shown");
     expect(CALENDAR_WORDS.typesShown(5, 8)).toBe("5 of 8 event types shown");
+  });
+});
+
+describe("posted minutes on Schedule (3B12, #7290; R7Phones)", () => {
+  const meetings = [
+    { id: "m1", event_id: "mine", status: "posted" as const },
+    { id: "m2", event_id: "other", status: "posted" as const },
+    { id: "m3", event_id: "drafted", status: "draft" as const },
+    { id: "m4", event_id: null, status: "posted" as const },
+  ];
+
+  it("says the minutes are posted and how many tasks are the viewer's", () => {
+    const lines = scheduleMinutesLines(meetings, new Map([["m1", 2]]));
+    expect(Object.fromEntries(lines)).toEqual({
+      mine: "Minutes posted · 2 tasks for you",
+      other: "Minutes posted",
+    });
+    expect(scheduleMinutesLines(undefined, new Map()).size).toBe(0);
+  });
+
+  it("draws the line in place of the meeting row's time and place", () => {
+    const minutesLines = scheduleMinutesLines(meetings, new Map([["m1", 2]]));
+    const schedule = calendarSchedule(
+      input({
+        events: events([eventRow("mine", -4, 18), eventRow("req", -4, 20)]),
+        from: day(-4),
+        minutesLines,
+      }),
+    );
+    const past = schedule.days.find((entry) => entry.day === day(-4))!;
+    expect(
+      past.rows.map((row) => (row.kind === "event" ? row.meta : null)),
+    ).toEqual([
+      "Minutes posted · 2 tasks for you",
+      expect.not.stringContaining("Minutes"),
+    ]);
+    const month = calendarDay(
+      input({ events: events([eventRow("mine", -4, 18)]), minutesLines }),
+      day(-4),
+    );
+    expect(month.rows[0]).toMatchObject({
+      meta: "Minutes posted · 2 tasks for you",
+    });
   });
 });
