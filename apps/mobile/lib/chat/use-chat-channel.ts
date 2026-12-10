@@ -92,6 +92,7 @@ import {
   type CardActionArgs,
   type ChatErrorFn,
 } from "@repo/chat-core/chat-client";
+import * as Sentry from "@sentry/react-native";
 import {
   cacheFromPage,
   emptyCache,
@@ -100,6 +101,8 @@ import {
   reconcileNewestPage,
   removeMessage,
   selectMessages,
+  sentryCacheOrderReporter,
+  setCacheOrderReporter,
   trimOlderThan,
 } from "@repo/chat-core/cache";
 import {
@@ -154,6 +157,11 @@ import { dismissDeletedMessagePushes } from "@/lib/notifications/push";
 import { getSupabaseClient } from "@/lib/supabase";
 import { CHANNEL_MESSAGES_GC_TIME, takeReadAhead } from "./prefetch-channel";
 import { bootChatAdapters, useChatRuntime } from "./use-chat-runtime";
+
+// A message cache some writer left out of order is drawn sorted and reported
+// to Sentry (#7581). Set where chat code loads, not at Sentry's init, so the
+// web's first client script doesn't carry chat-core; a no-op without a DSN.
+setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 
 /** Matches web's debounce so a draft write never rides every keystroke. */
 const DRAFT_SAVE_DEBOUNCE_MS = 400;

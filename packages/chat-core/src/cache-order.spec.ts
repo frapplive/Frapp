@@ -15,6 +15,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import {
   cacheFromPage,
   emptyCache,
+  mergeHeldPage,
   mergeServerRow,
   mergeServerRows,
   mergeSincePage,
@@ -280,4 +281,98 @@ test("the Sentry reporter sends ids and a count, never content", () => {
       extra: { channel_id: "c1", misplaced: 2 },
     }),
   );
+});
+
+describe("review cases (#7581)", () => {
+  test("rows with different offsets are placed by instant through a writer", () => {
+    // As text, the -05:00 row sorts first; it is a minute later.
+    const cache = cacheFromPage(
+      [
+        row("later", "2026-12-10T03:00:00-05:00"),
+        row("earlier", "2026-12-10T07:59:00Z"),
+      ],
+      [],
+    );
+    expect(cache.order).toEqual(["earlier", "later"]);
+  });
+
+  test("a newer edit in Postgres's text form is taken over an older ISO one", () => {
+    const held = cacheFromPage(
+      [
+        {
+          ...row("m", TODAY_TWO_ISO),
+          content: "first",
+          edited_at: "2026-12-10T08:00:00+00:00",
+        },
+      ],
+      [],
+    );
+    const next = mergeHeldPage(held, [
+      {
+        ...row("m", TODAY_TWO_ISO),
+        content: "second",
+        edited_at: "2026-12-10 09:00:00+00",
+      },
+    ]);
+    expect(selectMessages(next)[0]!.content).toBe("second");
+  });
+
+  test("a send confirmed earlier than the device clock said moves up", () => {
+    let cache = cacheFromPage([ROWS[0]!, ROWS[1]!], []);
+    // The phone's clock ran fast: it stamped the send after today-2.
+    cache = upsertOptimistic(cache, {
+      ...optimisticMessage({
+        clientMessageId: "cm-today-2",
+        channelId: "c1",
+        senderId: "u1",
+        content: "x",
+      }),
+      created_at: "2026-12-10T10:30:00.000Z",
+    });
+    cache = mergeServerRow(cache, ROWS[3]!);
+    expect(cache.order).toEqual([
+      "yesterday",
+      "today-1",
+      "cm-today-2",
+      "today-3",
+    ]);
+    cache = mergeServerRow(cache, ROWS[2]!);
+    expect(cache.order).toEqual(ASCENDING);
+  });
+
+  test("a queued send upserted again keeps its place", () => {
+    const send = (created_at: string) => ({
+      ...optimisticMessage({
+        clientMessageId: "queued",
+        channelId: "c1",
+        senderId: "u1",
+        content: "q",
+      }),
+      _status: "failed" as const,
+      created_at,
+    });
+    let cache = upsertOptimistic(
+      cacheFromPage([ROWS[0]!], []),
+      send("2026-12-10T08:00:00.000Z"),
+    );
+    cache = mergeServerRows(cache, [ROWS[1]!, ROWS[2]!]);
+    // The channel reopens: the outbox hydrate stamps the row with now.
+    cache = upsertOptimistic(cache, send("2026-12-10T19:00:00.000Z"));
+    expect(cache.order).toEqual(["yesterday", "queued", "today-1", "today-2"]);
+    expect(cache.byId.queued!.created_at).toBe("2026-12-10T08:00:00.000Z");
+  });
+
+  test("a page holding an unreadable time still keeps the live rows newer than it", () => {
+    const current = cacheFromPage([ROWS[3]!], []);
+    const fresh = cacheFromPage(
+      [ROWS[0]!, ROWS[1]!, row("odd", "not a time")],
+      [],
+    );
+    expect(reconcileNewestPage(current, fresh).order).toEqual([
+      "yesterday",
+      "today-1",
+      "today-3",
+      "odd",
+    ]);
+  });
 });

@@ -2,7 +2,7 @@ import type { ChatMessage } from "./types";
 
 /**
  * Whether a message pings the viewer, so its row wears the mention highlight
- * (`spec/ui/components.md` §11). The list is the server's
+ * (`spec/ui/design-system/components.md` § A row that mentions you). The list is the server's
  * (`chat_messages.mentions`): it already expands roles, `@here` and
  * `@everyone` into user ids, the same set the notifier used, so no client
  * needs role data. A viewer's own message counts too when it reaches them

@@ -3,10 +3,6 @@ import { buildWebSentryOptions, webSentryDsn } from "@/lib/sentry/options";
 import { sentryEnvelopeScrubIntegration } from "@repo/observability/next";
 import { withPostHogSentryCorrelation } from "@repo/observability/identified-posthog";
 import { initWebPostHog } from "@/lib/posthog/client";
-import {
-  sentryCacheOrderReporter,
-  setCacheOrderReporter,
-} from "@repo/chat-core/cache";
 
 /**
  * Browser Sentry + PostHog initialization for apps/web.
@@ -54,8 +50,6 @@ if (dsn) {
       sentryEnvelopeScrubIntegration(),
     ],
   });
-  // A chat cache drawn out of order is sorted and reported here (#7581).
-  setCacheOrderReporter(sentryCacheOrderReporter(Sentry));
 }
 
 /**

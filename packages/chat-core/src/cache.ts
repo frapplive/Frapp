@@ -87,7 +87,16 @@ export function upsertOptimistic(
   message: ChatMessage,
 ): ChannelCache {
   const key = message.client_message_id;
-  const byId = { ...cache.byId, [key]: message };
+  // A row upserted again is the same send: the outbox hydrate rebuilds every
+  // queued row on each channel open, and a retry re-sends one, each stamped
+  // with the clock at that moment. It keeps the time it was first drawn at,
+  // so it doesn't jump below everything said since (#7581 review).
+  const held = cache.byId[key];
+  const placed =
+    held && held._status !== "confirmed"
+      ? { ...message, created_at: held.created_at }
+      : message;
+  const byId = { ...cache.byId, [key]: placed };
   const base: ChannelCache = { ...cache, byId };
   return { ...base, order: withOrderedKey(base, key) };
 }
@@ -663,7 +672,8 @@ export function setCacheOrderReporter(reporter: CacheOrderReporter | null) {
 
 /**
  * Materializes the cache into a created_at-ascending message array for
- * rendering. Every list (web and phone) draws this as it comes, so this is
+ * rendering. Every list (web and phone, channels and thread panels) draws
+ * this as it comes, so this is
  * where the order is made sure of: one pass checks it, and a cache some
  * writer left out of order is drawn sorted (stably, by instant) and reported
  * once per channel per session (#7581).
@@ -782,10 +792,17 @@ export function reconcileNewestPage(
   fresh: ChannelCache,
 ): ChannelCache {
   if (!current || current.order.length === 0) return fresh;
-  const lastKey = fresh.order[fresh.order.length - 1];
-  const pageNewest = lastKey ? fresh.byId[lastKey] : undefined;
-  // An empty page says the channel holds nothing, so no cached row is newer.
-  const newestTime = pageNewest ? timeOf(pageNewest) : Number.POSITIVE_INFINITY;
+  // The page's newest readable time. An unreadable one sorts last but dates
+  // nothing, so it can't stand as the page's edge. An empty page (or one with
+  // no readable time) says no cached row is newer.
+  let newestTime = Number.NEGATIVE_INFINITY;
+  for (const key of fresh.order) {
+    const time = timeOf(fresh.byId[key]!);
+    if (time > newestTime) newestTime = time;
+  }
+  if (newestTime === Number.NEGATIVE_INFINITY) {
+    newestTime = Number.POSITIVE_INFINITY;
+  }
 
   const byId = { ...fresh.byId };
   const newer: string[] = [];
