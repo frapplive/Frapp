@@ -2320,6 +2320,13 @@ The rules (`ChatMentionService`, `apps/api/src/application/services/chat-mention
   Those two are offered only once a letter is typed and only by the start of their name (`@e`, `@he`), as Slack offers them, and take none of the three role rows, so `@er` still lists the chapter's roles.
   Picking one inserts `@` and the role's name as a member's is inserted (`mentionPickLabel`: "Vice President" as written, a one-word or punctuated name reduced), which resolves through the folded whole-name match.
   The endpoint sends a count, never the members: the server expands the role when the message lands.
+- **A role, tier or group a message reaches is saved by id beside the text** (Paul, 2026-12-10, [#7612](https://github.com/frapplive/Frapp/issues/7612): roles referenced by id plus display name, so a long or renamed role still renders right).
+  The body stays `@Name`, as a member's pick leaves it (§ Mentions, #3835): no id is written into the text, so shipped builds, push, search and Ask read it as before.
+  The server writes `metadata.role_picks`, one `{ kind, id, label }` per role, tier or group a token reached (`kind` is `role`, `tier` or `group`, `id` its id, `label` the token as written), from its own resolve (`resolveMentionTargets` in `@repo/validation`), so every new message that names one carries it whether it was picked from the list or typed, and a pick can't disagree with who was pinged.
+  A tier and a role sharing a name are two picks with one label.
+  No pick is saved for `@here` (it has no id of its own), for a name two roles or two tiers share (it reaches nobody), or for a set this sender may not ping (consumed, reaches nobody); a client's `metadata.role_picks` is dropped.
+  Send, edit, forward and the minutes card accept an optional `role_picks` the picker can send; it is checked and adds nothing yet, since the server stores what it reached, so it never changes who is pinged. Scheduled messages accept it too and keep nothing: the message saves its picks when it posts.
+  An edit replaces the picks with the new body's, so an old message gains them only when it is edited to name a set. Older messages are not backfilled and have none; their `@Name`s are matched by name, as are those of any message without picks.
 
 ### Mentioning a task, an event or a document
 

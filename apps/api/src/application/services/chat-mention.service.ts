@@ -10,11 +10,13 @@ import {
   isEveryoneRole,
   reservedMentionName,
   resolveMentions,
+  resolveMentionTargets,
   chapterRoleHues,
   huesAfterRoles,
   sendMentionReading,
   type MentionPick,
   type MentionRole,
+  type MentionRolePick,
 } from '@repo/validation';
 import {
   MEMBER_REPOSITORY,
@@ -228,6 +230,10 @@ export class ChatMentionService {
    * Failure is swallowed: a directory lookup that errors must not take the
    * send down with it. The message lands with no mentions, which costs a
    * highlight and a push tier, not the message.
+   *
+   * `rolePicks` are the roles, tiers and groups the body reached by name
+   * (#7612), stored as `metadata.role_picks`. They are not narrowed to the
+   * channel: the text names the set whoever of it can read.
    */
   async resolveForSend(
     chapterId: string,
@@ -236,15 +242,22 @@ export class ChatMentionService {
     channel: ChannelAccessFields,
     replyTo: ReplyTarget | null = null,
     picks: readonly MentionPick[] = [],
-  ): Promise<string[]> {
-    return this.onlyReaders(
+  ): Promise<ResolvedMentions> {
+    const body = await this.resolveBody(
       chapterId,
-      channel,
-      withMention(
-        await this.resolveBody(chapterId, senderId, content, 'read', picks),
-        replyPingTarget(senderId, replyTo),
-      ),
+      senderId,
+      content,
+      'read',
+      picks,
     );
+    return {
+      mentions: await this.onlyReaders(
+        chapterId,
+        channel,
+        withMention(body.mentions, replyPingTarget(senderId, replyTo)),
+      ),
+      rolePicks: body.rolePicks,
+    };
   }
 
   /**
@@ -279,27 +292,33 @@ export class ChatMentionService {
     quotedAuthorId: string | null | undefined,
     previousContent: string = '',
     picks: EditPicks = { previous: [], next: [] },
-  ): Promise<string[]> {
-    const body = await this.onlyReaders(
+  ): Promise<ResolvedMentions> {
+    const resolved = await this.resolveBody(
       chapterId,
-      channel,
-      await this.resolveBody(
-        chapterId,
-        senderId,
-        content,
-        { previousContent, previousMentions, previousPicks: picks.previous },
-        picks.next,
-      ),
+      senderId,
+      content,
+      { previousContent, previousMentions, previousPicks: picks.previous },
+      picks.next,
     );
+    const body = await this.onlyReaders(chapterId, channel, resolved.mentions);
+    // The new body's role picks (#7612), as a send's: the earlier ones are
+    // replaced, never merged, as member picks are.
+    const rolePicks = resolved.rolePicks;
     if (quotedAuthorId === undefined) {
-      return previousMentions.reduce(withMention, body);
+      return {
+        mentions: previousMentions.reduce(withMention, body),
+        rolePicks,
+      };
     }
-    return withMention(
-      body,
-      quotedAuthorId && previousMentions.includes(quotedAuthorId)
-        ? quotedAuthorId
-        : null,
-    );
+    return {
+      mentions: withMention(
+        body,
+        quotedAuthorId && previousMentions.includes(quotedAuthorId)
+          ? quotedAuthorId
+          : null,
+      ),
+      rolePicks,
+    };
   }
 
   /**
@@ -313,14 +332,14 @@ export class ChatMentionService {
     content: string,
     here: HereSource,
     picks: readonly MentionPick[] = [],
-  ): Promise<string[]> {
+  ): Promise<ResolvedMentions> {
     // Parse before querying. `content.includes('@')` admits every email
     // address, every `@here`, and every `user@host` in a pasted log, all of
     // which used to buy a full roster fetch on the send hot path. The parser
     // is the same one that resolves the tokens a moment later, so "has a
     // token" and "resolves a token" cannot disagree about what an `@` means.
     const tokens = extractMentionTokens(content);
-    if (tokens.length === 0) return [];
+    if (tokens.length === 0) return nothingResolved();
 
     try {
       // `user_id, display_name, role_ids` only: see
@@ -342,7 +361,7 @@ export class ChatMentionService {
           return [];
         }),
       ]);
-      if (candidates.length === 0) return [];
+      if (candidates.length === 0) return nothingResolved();
 
       const views = mentionRoleViews(roles, candidates, sets);
       // The sender's permissions cost two more reads, so they are fetched only
@@ -389,7 +408,7 @@ export class ChatMentionService {
             : reachedByHere(here, candidates, allowed);
       }
 
-      return resolveMentions(content, candidates, allowed, picks);
+      return resolveMentionTargets(content, candidates, allowed, picks);
     } catch (error) {
       // `error`: the message still sends, but everyone it named goes
       // unpinged and is never pinged later, so a fault here (a broken query,
@@ -401,7 +420,7 @@ export class ChatMentionService {
         message: `Failed to resolve mentions in chapter ${chapterId}; sending without them`,
         error,
       });
-      return [];
+      return nothingResolved();
     }
   }
 
@@ -469,6 +488,20 @@ export class ChatMentionService {
  */
 export type ChannelSource =
   ChannelAccessFields | (() => Promise<ChannelAccessFields>);
+
+/**
+ * What a body's `@`s resolved to: the members it pings, and the roles, tiers
+ * and groups it reached by name, by id (#7612, `metadata.role_picks`).
+ */
+export interface ResolvedMentions {
+  mentions: string[];
+  rolePicks: MentionRolePick[];
+}
+
+/** A fresh empty resolve, so no caller shares (and can grow) another's lists. */
+function nothingResolved(): ResolvedMentions {
+  return { mentions: [], rolePicks: [] };
+}
 
 /** `ids` with `senderId` last, once. */
 function withSender(ids: string[], senderId: string): string[] {

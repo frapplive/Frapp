@@ -19,6 +19,8 @@ import {
   mentionPickerRows,
   mentionSuggestions,
   resolveMentions,
+  resolveMentionTargets,
+  readRolePicks,
   askMentionQuestion,
   ASK_MENTION_NAME,
   type MentionCandidate,
@@ -1602,5 +1604,232 @@ describe("draftWithMentionPick", () => {
       text: "@Jane hi",
       caret: 6,
     });
+  });
+});
+
+describe("resolveMentionTargets (#7612)", () => {
+  const OFFICERS: MentionRole = {
+    role_id: "role-officers",
+    name: "Officers",
+    member_ids: [JANE.user_id, BOB.user_id],
+    kind: "role",
+    mentionable: true,
+  };
+  const SOCIAL: MentionRole = {
+    role_id: "role-social",
+    name: "Social Chair",
+    member_ids: [JANET.user_id],
+    kind: "role",
+    mentionable: true,
+  };
+  const CLOSED: MentionRole = {
+    role_id: "role-closed",
+    name: "Treasurer",
+    member_ids: [BOB.user_id],
+    kind: "role",
+    mentionable: false,
+  };
+  const EXEC_TIER: MentionRole = {
+    role_id: "tier-exec",
+    name: "Exec",
+    member_ids: [JANE.user_id],
+    kind: "tier",
+    mentionable: true,
+  };
+  const EXEC_ROLE: MentionRole = {
+    role_id: "role-exec",
+    name: "Exec",
+    member_ids: [BOB.user_id],
+    kind: "role",
+    mentionable: true,
+  };
+  const PLEDGES: MentionRole = {
+    role_id: "group-pledges",
+    name: "Pledges",
+    member_ids: [JANET.user_id],
+    kind: "group",
+    mentionable: true,
+  };
+  const EVERYONE: MentionRole = {
+    role_id: "role-everyone",
+    name: "everyone",
+    member_ids: [JANE.user_id, JANET.user_id, BOB.user_id],
+    kind: "role",
+    mentionable: true,
+  };
+  const HERE: MentionRole = {
+    role_id: "role-everyone",
+    name: "here",
+    member_ids: [JANE.user_id],
+    kind: "role",
+    mentionable: true,
+  };
+  const TWIN_A: MentionRole = {
+    ...OFFICERS,
+    role_id: "role-twin-a",
+    name: "Advisors",
+  };
+  const TWIN_B: MentionRole = {
+    ...OFFICERS,
+    role_id: "role-twin-b",
+    name: "Advisors",
+    member_ids: [JANET.user_id],
+  };
+  const roster = [JANE, JANET, BOB];
+  const roles = [
+    OFFICERS,
+    SOCIAL,
+    CLOSED,
+    EXEC_TIER,
+    EXEC_ROLE,
+    PLEDGES,
+    EVERYONE,
+    HERE,
+    TWIN_A,
+    TWIN_B,
+  ];
+  const janePick: MentionPick = { user_id: JANE.user_id, label: "Jane Doe" };
+
+  const cases: [string, string][] = [
+    ["a typed role", "ping @Officers now"],
+    ["a role picked by its folded label", "ping @SocialChair"],
+    ["a spaced role name", "ping @Social Chair about it"],
+    ["a group", "hi @Pledges"],
+    ["a tier and role sharing a name", "@Exec meeting"],
+    ["two roles with one name", "@Advisors please"],
+    ["a closed role", "@Treasurer receipts"],
+    ["@everyone", "@everyone dinner"],
+    ["@here", "@here anyone?"],
+    ["a member pick beside a role", "@Jane Doe and @Officers"],
+    ["a word that names nothing", "@pizza"],
+    ["no mentions", "nothing here"],
+  ];
+
+  it.each(cases)("pings exactly as resolveMentions for %s", (_, body) => {
+    for (const picks of [[], [janePick]]) {
+      expect(
+        resolveMentionTargets(body, roster, roles, picks).mentions,
+      ).toEqual(resolveMentions(body, roster, roles, picks));
+    }
+  });
+
+  const picksFor = (body: string, picks: MentionPick[] = []) =>
+    resolveMentionTargets(body, roster, roles, picks).rolePicks;
+
+  it("saves a typed role by id, with the token as written", () => {
+    expect(picksFor("ping @Officers now")).toEqual([
+      { kind: "role", id: "role-officers", label: "Officers" },
+    ]);
+  });
+
+  it("saves a spaced role name and its folded label alike", () => {
+    expect(picksFor("ping @Social Chair about it")).toEqual([
+      { kind: "role", id: "role-social", label: "Social Chair" },
+    ]);
+    expect(picksFor("ping @SocialChair")).toEqual([
+      { kind: "role", id: "role-social", label: "SocialChair" },
+    ]);
+  });
+
+  it("saves a group with its kind", () => {
+    expect(picksFor("hi @Pledges")).toEqual([
+      { kind: "group", id: "group-pledges", label: "Pledges" },
+    ]);
+  });
+
+  it("saves one pick each for a tier and role sharing a name", () => {
+    expect(picksFor("@Exec meeting")).toEqual([
+      { kind: "tier", id: "tier-exec", label: "Exec" },
+      { kind: "role", id: "role-exec", label: "Exec" },
+    ]);
+  });
+
+  it("saves only the shared-name sets this sender may ping", () => {
+    const closedTier = { ...EXEC_TIER, mentionable: false };
+    expect(
+      resolveMentionTargets("@Exec", roster, [closedTier, EXEC_ROLE]).rolePicks,
+    ).toEqual([{ kind: "role", id: "role-exec", label: "Exec" }]);
+  });
+
+  it("saves nothing for two roles with one name, which pings nobody", () => {
+    expect(picksFor("@Advisors please")).toEqual([]);
+  });
+
+  it("saves nothing for a role the sender may not ping", () => {
+    expect(picksFor("@Treasurer receipts")).toEqual([]);
+  });
+
+  it("saves the same role once an officer may ping it", () => {
+    const open = roles.map((role) =>
+      role === CLOSED ? { ...role, mentionable: true } : role,
+    );
+    expect(
+      resolveMentionTargets("@Treasurer receipts", roster, open).rolePicks,
+    ).toEqual([{ kind: "role", id: "role-closed", label: "Treasurer" }]);
+  });
+
+  it("saves @everyone under the Everyone role's id, and nothing for @here", () => {
+    expect(picksFor("@everyone dinner")).toEqual([
+      { kind: "role", id: "role-everyone", label: "everyone" },
+    ]);
+    expect(picksFor("@here anyone?")).toEqual([]);
+  });
+
+  it("saves a role once however often it is written", () => {
+    expect(picksFor("@Officers and again @Officers")).toEqual([
+      { kind: "role", id: "role-officers", label: "Officers" },
+    ]);
+  });
+
+  it("saves no member as a role pick", () => {
+    expect(picksFor("@Jane Doe hi", [janePick])).toEqual([]);
+    expect(picksFor("@Bob hi")).toEqual([]);
+  });
+
+  it("defaults a role with no kind to role", () => {
+    const bare: MentionRole = { ...OFFICERS };
+    delete bare.kind;
+    expect(
+      resolveMentionTargets("@Officers", roster, [bare]).rolePicks,
+    ).toEqual([{ kind: "role", id: "role-officers", label: "Officers" }]);
+  });
+
+  it("keeps the stored id after the role is renamed", () => {
+    const stored = picksFor("@Officers");
+    const renamed = { ...OFFICERS, name: "Executive Board" };
+    // A later read with the new roster can still find the role by id.
+    expect([renamed].find((role) => role.role_id === stored[0]!.id)?.name).toBe(
+      "Executive Board",
+    );
+  });
+});
+
+describe("readRolePicks", () => {
+  it("keeps well-formed entries in order and drops the rest", () => {
+    expect(
+      readRolePicks([
+        { kind: "role", id: "r1", label: "Officers" },
+        { kind: "member", id: "u1", label: "Jane" },
+        { kind: "tier", id: "", label: "Exec" },
+        { kind: "group", id: "g1" },
+        null,
+        "role",
+        { kind: "group", id: "g1", label: "Pledges", extra: true },
+      ]),
+    ).toEqual([
+      { kind: "role", id: "r1", label: "Officers" },
+      { kind: "group", id: "g1", label: "Pledges" },
+    ]);
+  });
+
+  it("reads anything but a list as none, and caps the list", () => {
+    expect(readRolePicks(undefined)).toEqual([]);
+    expect(readRolePicks({ kind: "role" })).toEqual([]);
+    const many = Array.from({ length: MAX_MENTION_PICKS + 5 }, (_, i) => ({
+      kind: "role",
+      id: `r${i}`,
+      label: `R${i}`,
+    }));
+    expect(readRolePicks(many)).toHaveLength(MAX_MENTION_PICKS);
   });
 });

@@ -657,6 +657,28 @@ export class MessageGifDto {
  * that name; it never falls back to another member by name. The body itself
  * stays `@Name`, so every reader draws it as before.
  */
+/**
+ * A role, tier or group a picker wrote into `content` (#7612), by id beside
+ * its label, as `MentionPickDto` is for a member. Checked, never trusted: the
+ * server stores the sets its own resolve reached (`metadata.role_picks`), so a
+ * pick never adds a ping or names a set the text doesn't reach.
+ */
+export class RolePickDto {
+  @ApiProperty({ enum: ['role', 'tier', 'group'] })
+  @IsIn(['role', 'tier', 'group'])
+  kind: 'role' | 'tier' | 'group';
+
+  @ApiProperty({ format: 'uuid' })
+  @IsUUID()
+  id: string;
+
+  @ApiProperty({ minLength: 1, maxLength: MAX_MENTION_LABEL_LENGTH })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(MAX_MENTION_LABEL_LENGTH)
+  label: string;
+}
+
 export class MentionPickDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
@@ -792,6 +814,20 @@ export class SendMessageDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Optional and checked only: the server saves what its own resolve reached
+   * as `metadata.role_picks`, picked or typed, so this never changes who is
+   * pinged.
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 /**
@@ -836,6 +872,20 @@ export class ForwardMessageDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Optional and checked only: the server saves what its own resolve reached
+   * as `metadata.role_picks`, picked or typed, so this never changes who is
+   * pinged.
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 /**
@@ -878,6 +928,20 @@ export class SendMinutesDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Optional and checked only: the server saves what its own resolve reached
+   * as `metadata.role_picks`, picked or typed, so this never changes who is
+   * pinged.
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 /**
@@ -960,6 +1024,20 @@ export class EditMessageDto {
   @ValidateNested({ each: true })
   @Type(() => MentionPickDto)
   mention_picks?: MentionPickDto[];
+
+  /**
+   * The roles, tiers and groups the `@` picker wrote into `content` (#7612).
+   * Optional and checked only: the server saves what its own resolve reached
+   * as `metadata.role_picks`, picked or typed, so this never changes who is
+   * pinged.
+   */
+  @ApiPropertyOptional({ type: [RolePickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => RolePickDto)
+  role_picks?: RolePickDto[];
 }
 
 export class SetMessageFlagDto {
@@ -1841,7 +1919,7 @@ export class ChatMessageDto {
   @ApiProperty({
     type: Object,
     description:
-      'Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads.',
+      'Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads.',
   })
   metadata: Record<string, any>;
 

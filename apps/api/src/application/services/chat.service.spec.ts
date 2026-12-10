@@ -7715,6 +7715,131 @@ describe('ChatService', () => {
       });
     });
 
+    describe('role picks (#7612)', () => {
+      beforeEach(() => {
+        seedRoster();
+        mockRbac.findByChapter.mockResolvedValue([
+          role('r-officers', 'Officers'),
+          role('r-member', 'Everyone', {
+            system_key: 'EVERYONE',
+            display_order: 9,
+            mentionable: false,
+          }),
+        ]);
+        mockMessageRepo.create.mockResolvedValue(baseMessage);
+      });
+
+      const officersPick = {
+        kind: 'role',
+        id: 'r-officers',
+        label: 'Officers',
+      };
+
+      it('stores the role a typed name reached, by id, beside the mentions', async () => {
+        await service.sendMessage({
+          channel_id: 'ch-chan-1',
+          chapter_id: 'ch-1',
+          sender_id: 'user-1',
+          content: '@Officers meeting at 8',
+        });
+        expect(mockMessageRepo.create).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            mentions: ['user-2'],
+            metadata: { role_picks: [officersPick] },
+          }),
+        );
+      });
+
+      it("drops a client's metadata copy and stores only what the server reached", async () => {
+        await service.sendMessage({
+          channel_id: 'ch-chan-1',
+          chapter_id: 'ch-1',
+          sender_id: 'user-1',
+          content: 'hi @Jane Doe',
+          metadata: {
+            role_picks: [{ kind: 'role', id: 'r-member', label: 'Jane Doe' }],
+          },
+        });
+        const stored = mockMessageRepo.create.mock.calls.at(-1)?.[0];
+        expect(stored?.metadata).not.toHaveProperty('role_picks');
+        expect(stored?.mentions).toEqual(['user-2']);
+      });
+
+      it('stores no pick for a role the sender may not ping', async () => {
+        await service.sendMessage({
+          channel_id: 'ch-chan-1',
+          chapter_id: 'ch-1',
+          sender_id: 'user-1',
+          content: '@everyone hi',
+        });
+        const stored = mockMessageRepo.create.mock.calls.at(-1)?.[0];
+        expect(stored?.mentions).toEqual([]);
+        expect(stored?.metadata).not.toHaveProperty('role_picks');
+      });
+
+      it('keeps the stored id when the role is renamed later', async () => {
+        await service.sendMessage({
+          channel_id: 'ch-chan-1',
+          chapter_id: 'ch-1',
+          sender_id: 'user-1',
+          content: '@Officers meeting at 8',
+        });
+        const stored = mockMessageRepo.create.mock.calls.at(-1)?.[0];
+        // A later read of the roster finds the renamed role by the stored id.
+        const renamed = [role('r-officers', 'Executive Board')];
+        expect(
+          renamed.find((r) => r.id === stored?.metadata?.role_picks[0].id)
+            ?.name,
+        ).toBe('Executive Board');
+      });
+
+      it('gives an old message picks on an edit only for the roles its new body names', async () => {
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          sender_id: 'user-1',
+          content: 'meeting at 8',
+          mentions: [],
+          metadata: {},
+        });
+        mockMessageRepo.update.mockResolvedValue(baseMessage);
+
+        await service.editMessage('msg-1', 'ch-1', 'user-1', 'meeting at 9');
+        expect(
+          mockMessageRepo.update.mock.calls.at(-1)?.[1],
+        ).not.toHaveProperty('metadata');
+
+        await service.editMessage(
+          'msg-1',
+          'ch-1',
+          'user-1',
+          '@Officers meeting at 9',
+        );
+        expect(mockMessageRepo.update).toHaveBeenLastCalledWith(
+          'msg-1',
+          expect.objectContaining({
+            mentions: ['user-2'],
+            metadata: { role_picks: [officersPick] },
+          }),
+        );
+      });
+
+      it('drops the stored picks when an edit takes the role out, keeping other metadata', async () => {
+        mockMessageRepo.findById.mockResolvedValue({
+          ...baseMessage,
+          sender_id: 'user-1',
+          content: '@Officers meeting',
+          mentions: ['user-2'],
+          metadata: { role_picks: [officersPick], other: 1 },
+        });
+        mockMessageRepo.update.mockResolvedValue(baseMessage);
+        await service.editMessage('msg-1', 'ch-1', 'user-1', 'meeting');
+        expect(mockMessageRepo.update).toHaveBeenLastCalledWith(
+          'msg-1',
+          expect.objectContaining({ mentions: [], metadata: { other: 1 } }),
+        );
+      });
+    });
+
     it('resolves a mention server-side and stores users.id', async () => {
       seedRoster();
       mockMessageRepo.create.mockResolvedValue(baseMessage);

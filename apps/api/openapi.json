@@ -32622,7 +32622,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
+            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
           },
           "is_pinned": {
             "type": "boolean"
@@ -33007,6 +33007,33 @@
           "label"
         ]
       },
+      "RolePickDto": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "role",
+              "tier",
+              "group"
+            ]
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "label"
+        ]
+      },
       "SendMessageDto": {
         "type": "object",
         "properties": {
@@ -33070,6 +33097,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
+            }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
             }
           }
         },
@@ -33140,6 +33173,12 @@
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
             }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
+            }
           }
         },
         "required": [
@@ -33169,6 +33208,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
+            }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
             }
           }
         },
@@ -33257,7 +33302,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
+            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
           },
           "is_pinned": {
             "type": "boolean"
@@ -35020,6 +35065,12 @@
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
             }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
+            }
           }
         },
         "required": [
@@ -35046,6 +35097,12 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
+            }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
             }
           }
         }
@@ -38915,6 +38972,12 @@
             "items": {
               "$ref": "#/components/schemas/MentionPickDto"
             }
+          },
+          "role_picks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RolePickDto"
+            }
           }
         },
         "required": [
@@ -39002,7 +39065,7 @@
           },
           "metadata": {
             "type": "object",
-            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
+            "description": "Free-form annotations; carries `attachment_count`, and `attachment_photos` (one `{width, height, thumbhash}` per photo) so a reader can size each photo before the attachments read returns; a message with a video also has `attachment_videos`, one `{width, height, thumbhash, seconds}` per video, which is never an `attachment_photos` entry. `mention_picks` holds the members a picker wrote into `content`, one `{user_id, label}` each; `role_picks` holds the roles, tiers and groups the text reached, one `{kind, id, label}` each (`kind` is `role`, `tier` or `group`), so a renamed role is still found by id. A message sent before picks, or naming none, has neither, and its `@Name`s are matched by name. Empty on a masked row, which is what stops a masked message pulling the blocked member’s uploads."
           },
           "is_pinned": {
             "type": "boolean"
