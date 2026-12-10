@@ -4,25 +4,25 @@ import { useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
 import {
   memberFallbackLabel,
-  removalOutcomeUnknown,
   resolveAuthorLabel,
-  useChannels,
   useChatReportAttachments,
   useChatReports,
   useMemberDisplayNames,
   useNow,
-  useRemoveReportedMessage,
-  useResolveChatReport,
 } from "@repo/hooks";
-import type { ChatReport, ChatReportStatus } from "@repo/hooks";
-import { serverMessageOf, statusOf } from "@repo/api-sdk";
+import type {
+  ChatReport,
+  ChatReportResolution,
+  ChatReportStatus,
+} from "@repo/hooks";
+import {
+  useReportQueueActions,
+  type ReportQueueAction,
+} from "@repo/hooks/report-queue-actions";
 import { describeLoadFailure } from "@repo/hooks/error-copy";
 import { isViewableImage } from "@repo/chat-core/attachments";
 import { formatBytes, formatTimestampFull } from "@repo/formatting";
-import {
-  auditLogAllowsChange,
-  CHAT_REPORT_QUEUE_PERMISSIONS,
-} from "@repo/validation";
+import { CHAT_REPORT_QUEUE_PERMISSIONS } from "@repo/validation";
 import { Can } from "@/components/shared/can";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,18 +40,19 @@ import { useToast } from "@/lib/hooks/use-toast";
 import { AttachGlyph } from "@/components/chat/chat-glyphs";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
-import { reportedMessageTimeline } from "@/lib/chat/reported-message-reads";
+import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import {
   CHAT_REPORT_REASON_LABEL,
   CHAT_REPORT_TABS,
   chatReportActionLabel,
   chatReportCopy as copy,
+  namesAuditLogEntry,
   reportAge,
   reportDistinction,
   reportDistinctions,
   reportedMessageSubject,
-} from "./chat-report-copy";
-import type { ChatReportTab } from "./chat-report-copy";
+} from "@repo/hooks/chat-report-copy";
+import type { ChatReportTab } from "@repo/hooks/chat-report-copy";
 import { ReportRowsSkeleton } from "@/components/chat-admin/chat-admin-skeleton";
 import { InlineNote } from "@/components/shared/inline-note";
 
@@ -118,88 +119,8 @@ export function ChatReportsCard({
   );
 }
 
-type RowAction = "reviewed" | "dismissed" | "actioned" | "remove";
-type Resolution = Exclude<RowAction, "remove">;
-
-const FAILED_TOAST: Record<Resolution, string> = {
-  reviewed: copy.toast.reviewedFailed,
-  dismissed: copy.toast.dismissedFailed,
-  actioned: copy.toast.actionedFailed,
-};
-
-const UNCONFIRMED_TOAST: Record<Resolution, string> = {
-  reviewed: copy.toast.reviewedUnconfirmed,
-  dismissed: copy.toast.dismissedUnconfirmed,
-  actioned: copy.toast.actionedUnconfirmed,
-};
-
-/**
- * The server's own message, but only for the refusals the report routes
- * author: 404 (the report is not one this officer can see) and 409 (it is no
- * longer open, or its message no longer exists). Those are business answers
- * written to be read. Anything else — a 5xx body ("Internal server error"), a
- * guard's 403, a transport `TypeError` ("Failed to fetch") — is not copy, and
- * the caller's own words stand in for it.
- */
-function refusalMessage(error: unknown): string | null {
-  const status = statusOf(error);
-  if (status !== 404 && status !== 409) return null;
-  return serverMessageOf(error);
-}
-
-/**
- * What a failed removal tells the officer. A refusal in the server's words; an
- * unknown outcome (5xx, or no response at all) as exactly that, since the
- * removal may have landed; anything else as a plain failure.
- */
-function removalFailureMessage(error: unknown): string {
-  const refusal = refusalMessage(error);
-  if (refusal) return refusal;
-  return removalOutcomeUnknown(error)
-    ? copy.toast.removeUnconfirmed
-    : copy.toast.removeFailed;
-}
-
-/**
- * The same three outcomes for Mark reviewed / Dismiss / Mark actioned. The
- * PATCH is a conditional update, so a 5xx or a lost response may follow a
- * commit exactly as a removal's may; the classification is
- * `removalOutcomeUnknown`'s (a 4xx is decided before the write), which says
- * nothing specific to removal.
- */
-function resolutionFailureMessage(error: unknown, next: Resolution): string {
-  const refusal = refusalMessage(error);
-  if (refusal) return refusal;
-  return removalOutcomeUnknown(error)
-    ? UNCONFIRMED_TOAST[next]
-    : FAILED_TOAST[next];
-}
-
-/** The chapter's audit log channel's id, or `null` while unknown or absent. */
-function useAuditLogChannelId(): string | null {
-  const { data } = useChannels();
-  if (!Array.isArray(data)) return null;
-  const auditLog = (data as { id: string; is_audit_log?: boolean }[]).find(
-    (channel) => channel.is_audit_log === true,
-  );
-  return auditLog?.id ?? null;
-}
-
-/**
- * Whether the report names one of Frapp's entries in the audit log, which no
- * removal can take out (`auditLogAllowsChange` in `@repo/validation`, which
- * the API enforces). The report keeps who sent the line, not its kind.
- */
-function namesAuditLogEntry(
-  report: Pick<ChatReport, "channel_id" | "reported_sender_id">,
-  auditLogChannelId: string | null,
-): boolean {
-  return (
-    auditLogChannelId !== null &&
-    report.channel_id === auditLogChannelId &&
-    !auditLogAllowsChange("delete", { sender_id: report.reported_sender_id })
-  );
-}
+type RowAction = ReportQueueAction;
+type Resolution = ChatReportResolution;
 
 /**
  * The queue, on its own page (`?page=reports`, #6031): kept out of the way
@@ -211,45 +132,22 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
   const [status, setStatus] = useState<ChatReportStatus>("open");
   const { confirm, confirmDialog } = useConfirmDialog();
   const { toast } = useToast();
-  const resolve = useResolveChatReport();
-  const remove = useRemoveReportedMessage(reportedMessageTimeline);
-  // The audit log (#3909) keeps Frapp's entries: a report on one offers no
-  // Remove. The channel list is the one chat already reads, so this costs
-  // nothing extra; until it loads, Remove shows and the API refuses it.
-  const auditLogChannelId = useAuditLogChannelId();
-
-  // Per row, so acting on one report leaves the others live; the shared
-  // mutation's own `isPending` / `variables` describe only the latest call.
-  // **Held here, above the tabs, and so are the handlers that set it.** Radix
-  // unmounts an inactive panel, so state kept in the list would be dropped by a
-  // tab switch mid-write and the row would come back with live buttons while
-  // its write was still in flight — a second click on a write the first has
-  // not finished.
-  const [busy, setBusy] = useState<Readonly<Record<string, RowAction>>>({});
-
-  function markBusy(id: string, action: RowAction | null) {
-    setBusy((current) => {
-      const next = { ...current };
-      if (action) next[id] = action;
-      else delete next[id];
-      return next;
-    });
-  }
-
-  async function handleResolve(report: ChatReport, next: Resolution) {
-    markBusy(report.id, next);
-    try {
-      await resolve.mutateAsync({ id: report.id, status: next });
-      toast({ description: copy.toast[next] });
-    } catch (error) {
-      toast({
-        variant: "destructive",
-        description: resolutionFailureMessage(error, next),
-      });
-    } finally {
-      markBusy(report.id, null);
-    }
-  }
+  // Per row, and held here, above the tabs, with the handlers that set it
+  // (`useReportQueueActions`): the list unmounts on a tab switch, and state
+  // kept there would bring a row back with live buttons while its write was
+  // still in flight. A 409 on Remove means the report changed since it
+  // loaded, said in the server's words; no status is translated into a
+  // claim about who did what.
+  const actions = useReportQueueActions({
+    timeline: reportedMessageTimeline,
+    tell: (description, tone) =>
+      toast(
+        tone === "failed"
+          ? { variant: "destructive", description }
+          : { description },
+      ),
+  });
+  const { busy, auditLogId: auditLogChannelId } = actions;
 
   async function handleRemove(report: ChatReport, author: string) {
     const confirmed = await confirm({
@@ -258,26 +156,7 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
       confirmLabel: copy.removeConfirm.confirmLabel,
     });
     if (!confirmed) return;
-    markBusy(report.id, "remove");
-    try {
-      const result = await remove.mutateAsync(report);
-      toast({
-        description: result.message_already_deleted
-          ? copy.toast.alreadyRemoved
-          : copy.toast.removed,
-      });
-    } catch (error) {
-      // A 409 means the report changed since it loaded (another officer
-      // resolved it, or its message was hard-deleted), in the server's words;
-      // the queue refetches either way. No status is translated into a claim
-      // about who did what.
-      toast({
-        variant: "destructive",
-        description: removalFailureMessage(error),
-      });
-    } finally {
-      markBusy(report.id, null);
-    }
+    await actions.remove(report);
   }
 
   return (
@@ -323,7 +202,7 @@ function ChatReportsQueue({ channelId }: { channelId?: string }) {
           channelId={channelId}
           auditLogChannelId={auditLogChannelId}
           busy={busy}
-          onResolve={(report, next) => void handleResolve(report, next)}
+          onResolve={(report, next) => void actions.resolve(report, next)}
           onRemove={(report, author) => void handleRemove(report, author)}
         />
       ))}

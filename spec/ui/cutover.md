@@ -467,7 +467,8 @@ its Minutes folder as one dated list built 2026-12-10, #7302 and #7284),
 Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436)
 with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 and 3D6, #7437 and
 #7438: your page, Edit profile, status, photo, Points and Hours),
-Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
+Appearance (`/settings/appearance`, built 2026-12-06, #6720; a page of the window under User since
+2026-12-10, 3F10, #7452) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
 Semester, Roles and permissions, and Members and invites built 2026-12-10, #7446 to #7448; Linked
@@ -476,7 +477,12 @@ and `?section=account`, the addresses Google Calendar's, Discord's and Link a si
 returns come back to, are served from the new pages with the switch on (`PREFERENCES_RETURNS`) so the
 handshake finishes there; each page's
 own pages opening inside the window, where a link lands with `?view=` and, for a tier or a role,
-`&item=<id>`) is a placeholder that
+`&item=<id>`; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=`
+with `&view=reports` for the report queue; Calendar, Meetings, Resources, Points and hours, Recruitment,
+chapter Frapp Intelligence, Plan and billing, Logs, and Reports and data built 2026-12-10, #7450 to #7452,
+a tool or list each opens landing with `?view=`, a report with `?item=`; and since 3F10 an old settings
+link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here, while one naming a
+channel, a Discord import, a study zone or a member keeps today's page) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -535,8 +541,9 @@ them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
-in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
+in Messages' header and the plus's Message tile, #6720 added Appearance
+(`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
+gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
 attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
 (`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
 Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
@@ -545,11 +552,13 @@ Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page a
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
 changed and Blocked members, 3F2, #7444; Chapter profile's, Semester's, Roles and permissions' and
 Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role, field or class one
-opens at `&item=<id>`), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to
-#7436) with a member's page pushed over it (`/x/member?member=<userId>`, which a channel's members,
-who reacted and Search's people open too), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
-plus's ask line and Search's "Ask about…" push; every other page (the other places behind the
-chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
+opens at `&item=<id>`; Chapter › Chat's report queue and channel list, and a feature page's tab and
+one permission's Who can at `&tab=` and `&can=`, 3F7, #7449), 3D2 to 3D4 the Directory
+(`/x/directory`, #7434 to #7436) with a member's page pushed over it (`/x/member?member=<userId>`,
+which a channel's members, who reacted and Search's people open too), and 3E5 Frapp Intelligence
+(`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…" push; every other page (the
+other places behind the chapter's page, What's new, and whatever else a tile of the plus starts) is a
+placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`

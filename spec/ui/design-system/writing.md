@@ -838,7 +838,7 @@ Those failures are also an unknown outcome — a removal or a resolution may hav
 **"Already removed" names no one.**
 The removal is idempotent on the message — its sender, another officer's delete, a sibling report's removal or an earlier attempt may each be why it is gone — and the queue cannot tell which, so the copy states the outcome and not a culprit.
 
-Implementation: `apps/web/components/chat-admin/chat-report-copy.ts`.
+Implementation: `packages/hooks/src/chat-report-copy.ts` (moved from web's `components/chat-admin/` in 3F7, #7449, so the new Settings' report queue on both apps says the same).
 
 ### Discord Import (dashboard)
 

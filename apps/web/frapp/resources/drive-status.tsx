@@ -12,9 +12,14 @@ import {
   useGoogleDriveStatus,
   useSyncGoogleDrive,
   type DriveSyncState,
+  useMyPermissions,
 } from "@repo/hooks";
+import { can } from "@repo/validation";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { featurePage } from "@repo/hooks/settings-feature-page";
+import { settingsPagePath } from "@repo/hooks/settings-pages";
 import { toastLine } from "../root/toast-bridge";
+import { todaysPage } from "./resource-paths";
 import { Button } from "../ui/button";
 import { cn } from "../ui/cn";
 import { Dialog } from "../ui/dialog";
@@ -22,7 +27,28 @@ import { Field, TextField } from "../ui/field";
 import { IconButton } from "../ui/icon-button";
 import { Popover } from "../ui/popover";
 import { toast } from "../ui/toast";
-import { todaysPage } from "./resource-paths";
+
+/** Drive's settings in the new Settings (3F8, #7450). */
+const DRIVE_SETTINGS_PATH = `${settingsPagePath(featurePage("resources"))}?tab=documents&view=drive`;
+
+/**
+ * Where Drive's settings open for this viewer: the Resources page of
+ * Settings for one who has it (it takes the chapter's config permissions),
+ * else today's Documents panel, which a Documents officer
+ * (`chapter_docs:manage`) without them still reaches Disconnect from.
+ */
+function useDriveSettingsHref(): string {
+  const granted = useMyPermissions().data?.permissions;
+  const permissions = Array.isArray(granted) ? granted : [];
+  return CHAPTER_CONFIG_PERMISSIONS.every((key) => can(key, permissions))
+    ? DRIVE_SETTINGS_PATH
+    : todaysPage("/documents");
+}
+
+const CHAPTER_CONFIG_PERMISSIONS = [
+  "chapter-config:view",
+  "chapter-config:manage",
+] as const;
 
 const STATE_TONE_CLASSES: Record<DriveSyncState, string> = {
   current: "fr:text-ok",
@@ -45,6 +71,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const status = useGoogleDriveStatus({ enabled });
   const sync = useSyncGoogleDrive();
   const [open, setOpen] = useState(false);
+  const settingsHref = useDriveSettingsHref();
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data?.available || !connection) return null;
   const state = driveSyncState(connection, sync.isPending);
@@ -54,7 +81,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     sync.mutate(undefined, {
       onSuccess: () => toast({ line: DRIVE_STATUS_WORDS.asked }),
       onError: (error) =>
-        toast({ line: toastLine(DRIVE_STATUS_WORDS.cantAsk, errorCopy(error, undefined, { serverWritesForMembers: true })) }),
+        toast({
+          line: toastLine(
+            DRIVE_STATUS_WORDS.cantAsk,
+            errorCopy(error, undefined, { serverWritesForMembers: true }),
+          ),
+        }),
     });
 
   return (
@@ -76,7 +108,12 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
     >
       <div className="fr:flex fr:flex-col fr:gap-3">
         <div className="fr:flex fr:flex-col fr:gap-1">
-          <p className={cn("fr:m-0 fr:text-label fr:font-semibold", STATE_TONE_CLASSES[state])}>
+          <p
+            className={cn(
+              "fr:m-0 fr:text-label fr:font-semibold",
+              STATE_TONE_CLASSES[state],
+            )}
+          >
             {DRIVE_STATUS_WORDS.states[state]}
           </p>
           <p className="fr:m-0 fr:text-label">{connection.folder_name}</p>
@@ -86,7 +123,9 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
               : driveFolderLine(connection)}
           </p>
           {shortfall ? (
-            <p className="fr:m-0 fr:text-meta fr:text-text-muted">{shortfall}</p>
+            <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+              {shortfall}
+            </p>
           ) : null}
         </div>
         <div className="fr:flex fr:flex-wrap fr:gap-2">
@@ -101,15 +140,18 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
             </Button>
           ) : null}
           <Button size="small" asChild>
-            <a href={connection.folder_url} target="_blank" rel="noopener noreferrer">
+            <a
+              href={connection.folder_url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               {DRIVE_STATUS_WORDS.openFolder}
               <ArrowUpRight aria-hidden="true" />
             </a>
           </Button>
-          {/* Who sees what it brings in and Disconnect stay on today's
-              Drive panel until the new look draws Drive's settings (#7303). */}
+          {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
           <Button size="small" asChild>
-            <a href={todaysPage("/documents")}>{DRIVE_STATUS_WORDS.settings}</a>
+            <a href={settingsHref}>{DRIVE_STATUS_WORDS.settings}</a>
           </Button>
         </div>
       </div>
@@ -157,7 +199,10 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
           toast({ line: DRIVE_STATUS_WORDS.connected });
           onClose();
         },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
+        onError: (failure) =>
+          setError(
+            errorCopy(failure, undefined, { serverWritesForMembers: true }),
+          ),
       },
     );
   };
@@ -165,7 +210,9 @@ function ConnectForm({ onClose }: { onClose: () => void }) {
   return (
     <form onSubmit={submit} className="fr:flex fr:flex-col fr:gap-4.5">
       <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {DRIVE_STATUS_WORDS.connectLine(status.data?.service_account_email ?? null)}
+        {DRIVE_STATUS_WORDS.connectLine(
+          status.data?.service_account_email ?? null,
+        )}
       </p>
       <Field label={DRIVE_STATUS_WORDS.folderLink} error={error}>
         <TextField

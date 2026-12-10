@@ -1,0 +1,563 @@
+import { useState } from "react";
+import { useRouter } from "expo-router";
+import { Share, StyleSheet, Text, View } from "react-native";
+import QRCode from "react-native-qrcode-svg";
+import {
+  INTEREST_QUESTION_TYPES,
+  isChoiceQuestion,
+  newInterestFormId,
+  withQuestionType,
+} from "@repo/hooks/interest-form-questions";
+import {
+  NEW_QUESTION,
+  RECRUITMENT_WORDS as WORDS,
+  interestFormUrl,
+  newInterestQuestion,
+  questionProblem,
+  questionSummary,
+  shownFormUrl,
+  useInterestFormEditor,
+} from "@repo/hooks/recruitment-settings";
+import type { InterestFormQuestion } from "@repo/hooks/use-interest-form";
+import {
+  CONTROL_WORDS,
+  FORM_OPTION_LABEL_MAX_LENGTH,
+  FORM_QUESTION_TITLE_MAX_LENGTH,
+  INTEREST_FORM_BLURB_MAX_LENGTH,
+  INTEREST_FORM_LABEL_MAX_LENGTH,
+} from "@repo/validation";
+import { useConnection } from "@/lib/connection/use-connection";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
+import { color, radius, space, text } from "../theme";
+import { Button, IconButton } from "../ui/button";
+import { CopyButton } from "../ui/copy-button";
+import { Dialog } from "../ui/dialog";
+import { Field, TextField } from "../ui/field";
+import { Header } from "../ui/header";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { SectionHeader } from "../ui/section-header";
+import { Sheet } from "../ui/sheet";
+import { AddLine } from "../ui/sortable";
+import { EmptyLine, ErrorCard } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { Footnote } from "./feature-page-screen";
+import { RECRUITMENT_TITLE } from "./recruitment-lists";
+import { SavedField } from "./saved-field";
+
+/**
+ * Settings › Chapter › Recruitment › Interest form on the phone (3F9,
+ * #7451): the same settings, words and order as web's
+ * `apps/web/frapp/settings/recruitment-form.tsx`. A link's "..." shares it
+ * or shows its QR code, large and dark on light so a phone held up at a
+ * table scans it. One question is its own screen (`&item=<id>`, or `new`).
+ */
+/** A QR code's side: large enough to scan held up across a table. */
+const QR_SIDE = 240;
+
+function tell(line: string) {
+  toast({ line });
+}
+
+function fullUrl(path: string): string {
+  return interestFormUrl(webAppOrigin(), path);
+}
+
+type QrTarget = { name: string; path: string };
+
+function LinkTools({
+  target,
+  onQr,
+}: {
+  target: QrTarget;
+  onQr: (target: QrTarget) => void;
+}) {
+  const entries: MenuEntry[] = [
+    {
+      label: WORDS.shareLink,
+      icon: "share",
+      onSelect: () => void Share.share({ message: fullUrl(target.path) }),
+    },
+    { label: WORDS.showQr, icon: "sheet", onSelect: () => onQr(target) },
+  ];
+  return (
+    <View style={styles.tools}>
+      <CopyButton
+        value={fullUrl(target.path)}
+        label={`${WORDS.form.copyLink}: ${target.name}`}
+        failed={WORDS.copyFailed}
+      />
+      <MoreMenu
+        size="base"
+        label={WORDS.moreFor(target.name)}
+        entries={entries}
+      />
+    </View>
+  );
+}
+
+export function InterestFormScreen({ item }: { item?: string }) {
+  if (item) return <QuestionScreen key={item} item={item} />;
+  return <FormScreen />;
+}
+
+function FormScreen() {
+  const editor = useInterestFormEditor({ tell });
+  const { isOffline } = useConnection();
+  const open = useShellNav();
+  const [qr, setQr] = useState<QrTarget | null>(null);
+  const [replacing, setReplacing] = useState(false);
+  const header = (
+    <Header lead="back" backTo={RECRUITMENT_TITLE} title={WORDS.form.title} />
+  );
+  const form = editor.form;
+  let body = null;
+  if (editor.query.isError) {
+    body = (
+      <ErrorCard
+        title={WORDS.form.loadFailed}
+        error={editor.query.error}
+        onRetry={() => void editor.query.refetch()}
+      />
+    );
+  } else if (!editor.settings) {
+    body = null;
+  } else if (!form) {
+    body = <EmptyLine line={WORDS.form.nphc} />;
+  } else {
+    const manage = editor.access.manage;
+    const locked = !manage || isOffline;
+    const step = (id: string) =>
+      open(
+        settingsPageRoute(
+          { id: "recruitment" },
+          { view: "interest-form", item: id },
+        ),
+      );
+    body = (
+      <View style={styles.stack}>
+        <Footnote>{manage ? WORDS.form.intro : WORDS.form.readOnly}</Footnote>
+        <Group>
+          <Row
+            size="base"
+            title={WORDS.form.open}
+            trailing={
+              <Switch
+                label={WORDS.form.open}
+                checked={form.is_open}
+                disabled={locked || editor.pending}
+                onCheckedChange={(next) =>
+                  void editor.update({ is_open: next })
+                }
+              />
+            }
+          />
+          <Row
+            size="large"
+            title={WORDS.form.link}
+            meta={shownFormUrl(fullUrl(form.path))}
+            trailing={
+              <LinkTools
+                target={{ name: WORDS.form.defaultQr, path: form.path }}
+                onQr={setQr}
+              />
+            }
+          />
+          <Row
+            size="base"
+            title={WORDS.form.askReferrer}
+            trailing={
+              <Switch
+                label={WORDS.form.askReferrer}
+                checked={form.ask_referrer}
+                disabled={locked || editor.pending}
+                onCheckedChange={(next) =>
+                  void editor.update({ ask_referrer: next })
+                }
+              />
+            }
+          />
+        </Group>
+        <SavedField
+          key={form.id}
+          label={WORDS.form.blurb}
+          value={form.blurb ?? ""}
+          maxLength={INTEREST_FORM_BLURB_MAX_LENGTH}
+          placeholder={WORDS.form.blurbHint}
+          disabled={locked}
+          onSave={editor.saveBlurb}
+        />
+        <View>
+          <SectionHeader title={WORDS.form.questions} />
+          {editor.questions.length === 0 ? (
+            <EmptyLine line={WORDS.noQuestions} />
+          ) : (
+            <Group>
+              {editor.questions.map((question) => (
+                <Row
+                  key={question.id}
+                  size="large"
+                  title={question.title}
+                  meta={questionSummary(question)}
+                  trailing={
+                    <Symbol name="open" size="small" tint={color.textFaint} />
+                  }
+                  onOpen={() => step(question.id)}
+                />
+              ))}
+            </Group>
+          )}
+          <Footnote>{WORDS.form.questionsHint}</Footnote>
+          {manage ? (
+            <View style={styles.action}>
+              <Button
+                variant="quiet"
+                size="base"
+                symbol="plus"
+                label={WORDS.form.addQuestion}
+                unmet={
+                  editor.questionsFull
+                    ? WORDS.questionsFull
+                    : isOffline
+                      ? WORDS.offline
+                      : null
+                }
+                onPress={() => step(NEW_QUESTION)}
+              />
+            </View>
+          ) : null}
+        </View>
+        <View>
+          <SectionHeader title={WORDS.form.labels} />
+          {editor.settings.labels.length === 0 && !manage ? (
+            <EmptyLine line={WORDS.noCodes} />
+          ) : (
+            <Group>
+              {editor.settings.labels.map((code) => (
+                <Row
+                  key={code.id}
+                  size="base"
+                  title={code.label}
+                  menu={
+                    manage
+                      ? [
+                          {
+                            label: WORDS.removeCode,
+                            icon: "delete",
+                            danger: true,
+                            disabled: isOffline,
+                            onSelect: () => void editor.removeCode(code.id),
+                          },
+                        ]
+                      : undefined
+                  }
+                  trailing={
+                    <LinkTools
+                      target={{ name: code.label, path: code.path }}
+                      onQr={setQr}
+                    />
+                  }
+                />
+              ))}
+              {manage && !editor.codesFull ? (
+                <AddLine
+                  label={WORDS.form.addLabel}
+                  placeholder={WORDS.form.labelPlaceholder}
+                  maxLength={INTEREST_FORM_LABEL_MAX_LENGTH}
+                  disabled={isOffline || editor.adding}
+                  ruled={editor.settings.labels.length > 0}
+                  onAdd={(typed) => {
+                    if (!typed.trim()) return false;
+                    void editor.addCode(typed);
+                    return true;
+                  }}
+                />
+              ) : null}
+            </Group>
+          )}
+          <Footnote>
+            {editor.codesFull ? WORDS.codesFull : WORDS.form.labelsHint}
+          </Footnote>
+        </View>
+        {manage ? (
+          <Button
+            variant="quietDanger"
+            size="base"
+            label={WORDS.form.replace}
+            unmet={isOffline ? WORDS.offline : null}
+            onPress={() => setReplacing(true)}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  return (
+    <Screen header={header}>
+      {body}
+      <Sheet
+        open={qr !== null}
+        onClose={() => setQr(null)}
+        title={qr?.name ?? WORDS.form.defaultQr}
+      >
+        {qr ? (
+          <View style={styles.qrSheet}>
+            <View
+              style={styles.qr}
+              accessible
+              accessibilityLabel={`QR code for ${shownFormUrl(fullUrl(qr.path))}`}
+            >
+              <QRCode
+                value={fullUrl(qr.path)}
+                size={QR_SIDE}
+                // A code scans dark on light, whatever the theme.
+                color={color.onMainButton}
+                backgroundColor={color.mainButton}
+              />
+            </View>
+            <Text style={styles.qrUrl}>{shownFormUrl(fullUrl(qr.path))}</Text>
+          </View>
+        ) : null}
+      </Sheet>
+      <Dialog
+        open={replacing}
+        title={WORDS.replaceTitle}
+        line={WORDS.form.replaceConfirm}
+        onClose={() => setReplacing(false)}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setReplacing(false)}
+            />
+            <Button
+              variant="danger"
+              size="base"
+              label={WORDS.form.replace}
+              pending={editor.replacing}
+              unmet={isOffline ? WORDS.offline : null}
+              onPress={() =>
+                void editor.replaceForm().then(() => setReplacing(false))
+              }
+            />
+          </>
+        }
+      />
+    </Screen>
+  );
+}
+
+const KINDS = INTEREST_QUESTION_TYPES.map((entry) => ({
+  value: entry.type,
+  label: entry.label,
+}));
+
+/**
+ * One question as its own screen: its words, kind, options and whether
+ * it's required. Each change saves the whole list once the question is
+ * ready; until then the reason shows under it.
+ */
+function QuestionScreen({ item }: { item: string }) {
+  const editor = useInterestFormEditor({ tell });
+  const header = (
+    <Header lead="back" backTo={WORDS.form.title} title={WORDS.question} />
+  );
+  if (editor.query.isError) {
+    return (
+      <Screen header={header}>
+        <ErrorCard
+          title={WORDS.form.loadFailed}
+          error={editor.query.error}
+          onRetry={() => void editor.query.refetch()}
+        />
+      </Screen>
+    );
+  }
+  if (!editor.settings) return <Screen header={header}>{null}</Screen>;
+  return (
+    <Screen header={header}>
+      <QuestionBody item={item} editor={editor} />
+    </Screen>
+  );
+}
+
+type Editor = ReturnType<typeof useInterestFormEditor>;
+
+function QuestionBody({ item, editor }: { item: string; editor: Editor }) {
+  const { isOffline } = useConnection();
+  const router = useRouter();
+  const saved = editor.questions.find((question) => question.id === item);
+  const [draft, setDraft] = useState<InterestFormQuestion | null>(() =>
+    saved ? saved : item === NEW_QUESTION ? newInterestQuestion() : null,
+  );
+  const [touched, setTouched] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  if (!draft || !editor.form) return <EmptyLine line={WORDS.questionGone} />;
+  const locked = !editor.access.manage || isOffline;
+  const problem = touched ? questionProblem(draft) : null;
+  const onForm = editor.questions.some((question) => question.id === draft.id);
+  const options = draft.options ?? [];
+  const commit = (next: InterestFormQuestion) => {
+    setDraft(next);
+    setTouched(true);
+    if (locked || questionProblem(next)) return;
+    void editor.saveQuestion(next);
+  };
+  const setOption = (id: string, label: string) =>
+    setDraft({
+      ...draft,
+      options: options.map((option) =>
+        option.id === id ? { ...option, label } : option,
+      ),
+    });
+  return (
+    <View style={styles.stack}>
+      <Field label={WORDS.questionTitle} error={problem}>
+        <TextField
+          value={draft.title}
+          maxLength={FORM_QUESTION_TITLE_MAX_LENGTH}
+          placeholder={WORDS.questionPlaceholder}
+          disabled={locked}
+          autoFocus={!onForm}
+          onChangeText={(title) => setDraft({ ...draft, title })}
+          onBlur={() => commit(draft)}
+        />
+      </Field>
+      <Group>
+        <Row
+          size="base"
+          title={WORDS.kind}
+          trailing={
+            <Picker<InterestFormQuestion["type"]>
+              label={WORDS.kind}
+              value={draft.type}
+              options={KINDS}
+              disabled={locked}
+              onChange={(type) => commit(withQuestionType(draft, type))}
+            />
+          }
+        />
+        <Row
+          size="base"
+          title={WORDS.required}
+          trailing={
+            <Switch
+              label={WORDS.required}
+              checked={draft.required}
+              disabled={locked}
+              onCheckedChange={(required) => commit({ ...draft, required })}
+            />
+          }
+        />
+      </Group>
+      {isChoiceQuestion(draft.type) ? (
+        <View style={styles.options}>
+          <SectionHeader title={WORDS.options} />
+          {options.map((option, at) => (
+            <View key={option.id} style={styles.option}>
+              <View style={styles.optionField}>
+                <TextField
+                  accessibilityLabel={WORDS.option(at + 1)}
+                  placeholder={WORDS.option(at + 1)}
+                  value={option.label}
+                  maxLength={FORM_OPTION_LABEL_MAX_LENGTH}
+                  disabled={locked}
+                  onChangeText={(label) => setOption(option.id, label)}
+                  onBlur={() => commit(draft)}
+                />
+              </View>
+              {locked || options.length <= 1 ? null : (
+                <IconButton
+                  size="base"
+                  symbol="close"
+                  label={WORDS.removeOption(at + 1)}
+                  onPress={() =>
+                    commit({
+                      ...draft,
+                      options: options.filter((each) => each.id !== option.id),
+                    })
+                  }
+                />
+              )}
+            </View>
+          ))}
+          {locked ? null : (
+            <Button
+              variant="quiet"
+              size="base"
+              symbol="plus"
+              label={WORDS.addOption}
+              onPress={() =>
+                setDraft({
+                  ...draft,
+                  options: [...options, { id: newInterestFormId(), label: "" }],
+                })
+              }
+            />
+          )}
+        </View>
+      ) : null}
+      {editor.access.manage ? null : <Footnote>{WORDS.form.readOnly}</Footnote>}
+      {editor.access.manage && onForm ? (
+        <Button
+          variant="quietDanger"
+          size="base"
+          label={WORDS.deleteQuestion}
+          unmet={isOffline ? WORDS.offline : null}
+          onPress={() => setDeleting(true)}
+        />
+      ) : null}
+      <Dialog
+        open={deleting}
+        title={WORDS.deleteQuestionTitle}
+        line={WORDS.deleteQuestionLine}
+        onClose={() => setDeleting(false)}
+        actions={
+          <>
+            <Button
+              variant="quiet"
+              size="base"
+              label={CONTROL_WORDS.cancel}
+              onPress={() => setDeleting(false)}
+            />
+            <Button
+              variant="danger"
+              size="base"
+              label={WORDS.deleteQuestion}
+              pending={editor.pending}
+              onPress={() =>
+                void editor.deleteQuestion(draft.id).then((done) => {
+                  setDeleting(false);
+                  if (done) router.back();
+                })
+              }
+            />
+          </>
+        }
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space[4] },
+  tools: { flexDirection: "row", alignItems: "center", gap: space[1] },
+  action: { marginTop: space[2], alignItems: "flex-start" },
+  options: { gap: space[2] },
+  option: { flexDirection: "row", alignItems: "center", gap: space[2] },
+  optionField: { flex: 1 },
+  qrSheet: { alignItems: "center", gap: space[3], paddingBottom: space[4] },
+  qr: {
+    padding: space[4],
+    borderRadius: radius.group,
+    backgroundColor: color.mainButton,
+  },
+  qrUrl: { ...text("meta"), color: color.textMuted },
+});

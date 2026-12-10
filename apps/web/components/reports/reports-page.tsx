@@ -19,6 +19,11 @@ import {
 } from "@repo/hooks";
 import type { MemberProfile } from "@repo/hooks";
 import { memberLabel } from "@repo/hooks/display-names";
+import {
+  flattenReportRow,
+  reportRowsOf,
+  reportTruncationSummary,
+} from "@repo/hooks/report-rows";
 import { formatDayTime, formatEventDayTime } from "@repo/formatting";
 import { formatEventWhenOr } from "@repo/formatting";
 import {
@@ -238,26 +243,6 @@ function PickerRow({
   );
 }
 
-function flattenRecord(value: unknown, prefix = ""): Record<string, string> {
-  const result: Record<string, string> = {};
-  if (value === null || value === undefined) return result;
-  if (typeof value !== "object") {
-    result[prefix || "value"] = String(value);
-    return result;
-  }
-  for (const [key, child] of Object.entries(value as Record<string, unknown>)) {
-    const next = prefix ? `${prefix}.${key}` : key;
-    if (child !== null && typeof child === "object" && !Array.isArray(child)) {
-      Object.assign(result, flattenRecord(child, next));
-    } else if (Array.isArray(child)) {
-      result[next] = JSON.stringify(child);
-    } else {
-      result[next] = child === null || child === undefined ? "" : String(child);
-    }
-  }
-  return result;
-}
-
 /**
  * Flatten any report payload shape into rows ready for `exportRows`.
  *
@@ -266,36 +251,7 @@ function flattenRecord(value: unknown, prefix = ""): Record<string, string> {
  * order, escaping, and each file type's encoding are the shared `exportRows`'s job.
  */
 function buildRows(payload: unknown): Record<string, string>[] {
-  return extractRows(payload).map((row) => flattenRecord(row));
-}
-
-function extractRows(payload: unknown): ReportRow[] {
-  if (Array.isArray(payload)) return payload as ReportRow[];
-  if (payload && typeof payload === "object") {
-    const bag = payload as Record<string, unknown>;
-    for (const key of ["rows", "entries", "members", "items", "data"]) {
-      const candidate = bag[key];
-      if (Array.isArray(candidate)) return candidate as ReportRow[];
-    }
-  }
-  return [];
-}
-
-/**
- * One sentence naming what the API said was cut.
- *
- * Prefers the server's note over the row cap: a roster truncated by its
- * transaction read is the right length with wrong balances, so quoting a row
- * limit it never reached reads as a false alarm and teaches officers to ignore
- * the warning.
- */
-function truncationSummary(truncation: ReportTruncation): string {
-  if (truncation.note) {
-    return `${truncation.note[0]?.toUpperCase()}${truncation.note.slice(1)}.`;
-  }
-  return truncation.rowLimit
-    ? `Capped at ${truncation.rowLimit.toLocaleString()} rows.`
-    : "The API reported this report as incomplete.";
+  return reportRowsOf(payload).map((row) => flattenReportRow(row));
 }
 
 export function ReportsPage() {
@@ -488,7 +444,7 @@ function ReportsForm() {
     const seen = new Set<string>();
     const keys: string[] = [];
     for (const row of preview.slice(0, 25)) {
-      for (const key of Object.keys(flattenRecord(row))) {
+      for (const key of Object.keys(flattenReportRow(row))) {
         if (!seen.has(key)) {
           seen.add(key);
           keys.push(key);
@@ -561,7 +517,7 @@ function ReportsForm() {
       const { payload, truncation } = await invokeReport("json");
       if (token !== runToken.current) return;
 
-      const rows = extractRows(payload);
+      const rows = reportRowsOf(payload);
       setResult({ key, preview: rows, truncation, error: null });
 
       if (rows.length === 0) {
@@ -580,7 +536,7 @@ function ReportsForm() {
         toast({
           title: `${reportLabel[kind]} report is incomplete`,
           variant: "destructive",
-          description: `${truncationSummary(truncation)} Anything you download from this preview is not a complete record of the chapter.`,
+          description: `${reportTruncationSummary(truncation, "API")} Anything you download from this preview is not a complete record of the chapter.`,
         });
         return;
       }
@@ -619,7 +575,7 @@ function ReportsForm() {
         ? "Copied an incomplete report"
         : "Exported an incomplete report",
       variant: "destructive",
-      description: `${truncationSummary(truncation)} ${
+      description: `${reportTruncationSummary(truncation, "API")} ${
         copied ? "Paste into a Google Sheet, but do" : "Do"
       } not treat this export as a complete record of the chapter.`,
     });
@@ -929,7 +885,7 @@ function ReportsForm() {
         </header>
         {truncation?.truncated ? (
           <p className="text-sm text-muted-foreground">
-            {`${truncationSummary(truncation)} This preview and any export built from it are not a complete record of the chapter.`}
+            {`${reportTruncationSummary(truncation, "API")} This preview and any export built from it are not a complete record of the chapter.`}
           </p>
         ) : null}
         <div>
@@ -969,7 +925,7 @@ function ReportsForm() {
               </TableHeader>
               <TableBody>
                 {preview.slice(0, 25).map((row, index) => {
-                  const flat = flattenRecord(row);
+                  const flat = flattenReportRow(row);
                   return (
                     <TableRow key={index}>
                       {previewColumnKeys.map((key) => (

@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import {
   SHAPE_SET_ORDER,
   shapeSets,
@@ -9,9 +8,6 @@ import {
 } from "@repo/theme/tokens";
 import { SHAPE_WORDS } from "@repo/validation";
 import { useShape } from "../shape";
-import { CHAT_PATH, PAGE_PATHS, shellPage } from "../shell/pages";
-import { Pane, PaneBody } from "../ui/pane";
-import { PaneHeader } from "../ui/pane-header";
 import { RadioGroup, RadioRow } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 
@@ -65,9 +61,8 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
  * three sets. A pick is the commit: it redraws the app at once and is saved
  * to the account (`useShape`), so there is no Save.
  *
- * It is the group alone, with no pane or header of its own, so Settings'
- * window can mount it as its Appearance page unchanged when its stage
- * builds it (#6456).
+ * It is the group alone, with no pane or header of its own: Settings'
+ * window draws it as its Appearance page under User (3F10, #7452).
  *
  * The sets are one radio group (`RadioGroup`). Its arrows only move the
  * focus here, and Space, Enter or a press picks: a pick saves to the
@@ -96,27 +91,5 @@ export function AppearanceSettings() {
         ))}
       </RadioGroup>
     </section>
-  );
-}
-
-/**
- * Appearance as a page beside chat, served at `/settings/appearance`: the
- * pane, its name in the header and its close. Your menu at the foot of the
- * sidebar opens it on its own until Settings' window is built (#6456),
- * which then holds `AppearanceSettings` as one of its pages.
- */
-export function AppearancePage() {
-  const page = shellPage(PAGE_PATHS.appearance);
-  const router = useRouter();
-  return (
-    <Pane>
-      <PaneHeader
-        title={page.title}
-        onClose={page.closes ? () => router.push(CHAT_PATH) : undefined}
-      />
-      <PaneBody>
-        <AppearanceSettings />
-      </PaneBody>
-    </Pane>
   );
 }

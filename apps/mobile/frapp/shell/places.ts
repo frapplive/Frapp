@@ -134,8 +134,6 @@ export const SHELL_PATHS = {
   editProfile: "/x/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
   serviceEntry: "/x/service-entry",
-  /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
-  appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
   newThing: "/x/new",
@@ -523,18 +521,30 @@ export function plusSheetActions<T extends string>(
 
 /**
  * One page of the phone's two Settings lists (3F, #6456),
- * `/x/settings-page?page=<id>`: the same nineteen pages as web's window.
+ * `/x/settings-page?page=<id>`: the same twenty pages as web's window.
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean; view?: SettingsPageView; item?: string } = {},
+  options: {
+    straight?: boolean;
+    view?: SettingsPageView;
+    /** The tier, role or group that screen opens (3F5, #7447). */
+    item?: string;
+    /** A feature page's tab (3F7, #7449). */
+    tab?: string;
+    /** One permission's Who can, opened from a feature page's row. */
+    can?: string;
+  } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
   // A list a page opens as its own screen (3F2, #7444): Notifications'
-  // Conversations you changed, Chat's Blocked members.
+  // Conversations you changed, Chat's Blocked members, Chapter › Chat's
+  // reports (3F7).
   if (options.view) route = `${route}&view=${options.view}`;
   // The tier, role or group that screen opens (3F5, #7447).
   if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
+  if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
+  if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

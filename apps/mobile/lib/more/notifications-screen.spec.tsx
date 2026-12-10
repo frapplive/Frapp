@@ -9,6 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // mount. A purple chapter's values, deliberately not house gold, so a control
 // that slips back to a `gold.*` token shows up in an assertion; the hook
 // itself has its own spec.
+// An arrival from outside hands off to the new Frapp (3F10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
 vi.mock("@/lib/chapter-branding", async () => {
   const { chapterBrandingMock, PURPLE_BRANDING } =
     await import("@/test/chapter-branding");

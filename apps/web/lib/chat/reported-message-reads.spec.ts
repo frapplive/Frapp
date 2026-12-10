@@ -13,7 +13,7 @@ import {
   type RawChatMessage,
 } from "@repo/chat-core/types";
 import { readsRemovedMessage } from "@repo/hooks";
-import { reportedMessageTimeline } from "./reported-message-reads";
+import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 
 /*
  * The web timeline's half of an officer's report-scoped removal. What is pinned

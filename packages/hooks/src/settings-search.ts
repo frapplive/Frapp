@@ -17,7 +17,7 @@ import { MODULE_SETTINGS } from "./module-settings";
  * (`find-results.ts`).
  *
  * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
- * its nineteen pages and, on a feature page, its tab. `settings-pages.ts`
+ * its twenty pages and, on a feature page, its tab. `settings-pages.ts`
  * holds the pages and decides who has which from these entries, and
  * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
@@ -54,7 +54,12 @@ export type SettingsArea = "chapter" | "personal";
  * who has which are `settings-pages.ts`.
  */
 export type UserSettingsPageId =
-  "notifications" | "chat" | "linked-apps" | "intelligence" | "account";
+  | "notifications"
+  | "chat"
+  | "appearance"
+  | "linked-apps"
+  | "intelligence"
+  | "account";
 
 export type ChapterSettingsPageId =
   | "chapter-profile"
@@ -113,6 +118,25 @@ export const SETTINGS_PAGE_VIEWS = [
   // 3F6 (#7448): Members and invites' lists.
   "fields",
   "classes",
+  // 3F7 (#7449): Chapter › Chat's channels and report queue.
+  "channels",
+  "reports",
+  // 3F8 (#7450): Calendar's event types, Meetings' sections, Resources' Drive.
+  "event-types",
+  "sections",
+  "drive",
+  // 3F9 (#7451): Points and hours' tools, Recruitment's lists.
+  "ledger",
+  "service-history",
+  "study-zones",
+  "goal-points",
+  "goal-service",
+  "goal-study",
+  "interest-form",
+  "stages",
+  "tags",
+  // 3F10 (#7452): Plan and billing's invoices.
+  "invoices",
 ] as const;
 
 export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
@@ -149,7 +173,7 @@ export type SettingEntry = {
   /** Other words for it: synonyms, what it does, what people call it. */
   keywords: readonly string[];
   /**
-   * Where it lives in the new Settings (3F, #6456): one of the nineteen
+   * Where it lives in the new Settings (3F, #6456): one of the twenty
    * pages, and the tab on a feature page (`settings-pages.ts`). Every entry
    * has one, so no setting is left without a page.
    */
@@ -240,7 +264,7 @@ const MODULE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
  * feature pages named for a place in the sidebar, a tab per module, and
  * Reports and Plan and billing for the two that are no place (R12Map).
  */
-const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
+export const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
   chat: { page: "chapter-chat", tab: "chat" },
   announcements: { page: "chapter-chat", tab: "announcements" },
   polls: { page: "chapter-chat", tab: "polls" },
@@ -750,7 +774,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Chapter invoices",
     area: "chapter",
     section: "Plan and billing",
-    home: { page: "billing" },
+    home: { page: "billing", view: "invoices" },
     keywords: ["receipts", "billing history", "payments", "invoice"],
     // Viewing alone changes nothing there, and search lists what can change.
     requires: ["billing:view", "billing:manage"],
@@ -908,6 +932,45 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
       },
     };
   }),
+  // Recruitment's stages and tags are edited with `rush:manage`
+  // (`rushPipelineAccess`), not `chapter-config:manage`, so a recruitment
+  // chair (R12Chair) has the Recruitment page and opens straight to it
+  // (3F9, #7451). Only who is shown the page changes; the server's rule
+  // doesn't. Only the new Settings lists these (`newSettingsOnly`).
+  {
+    id: "recruitment-stages",
+    label: "Recruitment stages",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment", view: "stages" },
+    newSettingsOnly: true,
+    keywords: ["rush", "pipeline", "stages", "columns", "prospects"],
+    requires: ["members:view", "rush:view", "rush:manage"],
+    module: "rush",
+    web: { page: "rush", params: { page: "stages" } },
+    phone: {
+      screen: "/module-settings",
+      params: { module: "rush", page: "stages" },
+      chapterOnly: true,
+    },
+  },
+  {
+    id: "recruitment-tags",
+    label: "Recruitment tags",
+    area: "chapter",
+    section: "Recruitment",
+    home: { page: "recruitment", view: "tags" },
+    newSettingsOnly: true,
+    keywords: ["rush", "labels", "tags", "prospects"],
+    requires: ["members:view", "rush:view", "rush:manage"],
+    module: "rush",
+    web: { page: "rush", params: { page: "tags" } },
+    phone: {
+      screen: "/module-settings",
+      params: { module: "rush", page: "tags" },
+      chapterOnly: true,
+    },
+  },
   {
     id: "channels",
     label: "Channels",
@@ -978,7 +1041,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Service hours goal",
     area: "chapter",
     section: "Service hours",
-    home: { page: "points-and-hours", tab: "service" },
+    home: { page: "points-and-hours", tab: "service", view: "goal-service" },
     keywords: ["goal", "target", "requirement", "minimum", "quota"],
     requires: CONFIG,
     betaModule: "hours",
@@ -998,7 +1061,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Study hours goal",
     area: "chapter",
     section: "Service hours",
-    home: { page: "points-and-hours", tab: "study" },
+    home: { page: "points-and-hours", tab: "study", view: "goal-study" },
     keywords: ["goal", "target", "requirement", "study hours", "weekly"],
     requires: CONFIG,
     betaModule: "hours",
@@ -1018,7 +1081,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Study zones",
     area: "chapter",
     section: "Study zones",
-    home: { page: "points-and-hours", tab: "study" },
+    home: { page: "points-and-hours", tab: "study", view: "study-zones" },
     keywords: ["geofence", "map", "library", "study area", "location"],
     requires: ["geofences:manage"],
     module: "geofences",
@@ -1049,7 +1112,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Points goal",
     area: "chapter",
     section: "Points",
-    home: { page: "points-and-hours", tab: "points" },
+    home: { page: "points-and-hours", tab: "points", view: "goal-points" },
     keywords: ["goal", "target", "requirement", "minimum", "quota"],
     requires: CONFIG,
     betaModule: "points",
@@ -1069,7 +1132,7 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
     label: "Sections in the minutes",
     area: "chapter",
     section: "Meetings",
-    home: { page: "meetings" },
+    home: { page: "meetings", view: "sections" },
     keywords: ["minutes template", "agenda", "officer reports", "minutes"],
     // `MeetingController` carries `members:view` on its class, and both
     // clients draw the sections only with it (#5634).
@@ -1225,6 +1288,30 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ["seen", "read status", "privacy"],
     web: { page: "chat", anchor: "read-receipts" },
     phone: { screen: "/preferences", page: "chat", anchor: "read-receipts" },
+  },
+  {
+    // Your corners and spacing (#6720), Appearance's one setting since it
+    // moved into the window (3F10, #7452). Today's Settings has no such
+    // choice, so only the new one lists it; `web` names today's nearest
+    // page, Chat, where today's `?section=appearance` opens.
+    id: "corners-and-spacing",
+    label: "Corners and spacing",
+    area: "personal",
+    section: "Appearance",
+    home: { page: "appearance" },
+    newSettingsOnly: true,
+    keywords: [
+      "appearance",
+      "shape",
+      "corners",
+      "rounded",
+      "square",
+      "spacing",
+      "compact",
+      "roomy",
+      "look",
+    ],
+    web: { page: "chat" },
   },
   {
     id: "linked-apps",

@@ -101,7 +101,7 @@ describe("the gallery", () => {
     const at = { nativeEvent: { pageX: 0, pageY: 0 } };
     await act(async () => pressable("More for Gallery").props.onPress(at));
     await act(async () => pressable("Appearance").props.onPress(at));
-    expect(push.mock.calls).toEqual([["/x/appearance"]]);
+    expect(push.mock.calls).toEqual([["/x/settings-page?page=appearance"]]);
   });
 
   it("scrolls under a light indicator, never the iPhone's black one (#6721)", async () => {

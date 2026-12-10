@@ -55,6 +55,7 @@ import { usePushState } from "@/lib/notifications/use-push-state";
 import { useServesChapterFeatures } from "@/lib/tenant-kind";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { useWhatsNewQuiet } from "@/lib/whats-new";
+import { withSettingsHandoff } from "@/lib/links/settings-handoff";
 
 /**
  * s16 — Settings (`canvas-screens.dc.html:527`). The route file keeps the name
@@ -97,7 +98,7 @@ import { useWhatsNewQuiet } from "@/lib/whats-new";
  *   links: web keeps What's new in the account menu and the legal pages on
  *   the website.
  */
-export default function PreferencesScreen() {
+function PreferencesScreen() {
   const { page } = useLocalSearchParams<{ page?: PhoneSettingsPage }>();
   switch (page) {
     case "notifications":
@@ -325,3 +326,6 @@ function createStyles(tokens: SignetTokens) {
     },
   });
 }
+
+// An arrival from outside opens its page in the new Settings (3F10, #7452).
+export default withSettingsHandoff("/preferences", PreferencesScreen);

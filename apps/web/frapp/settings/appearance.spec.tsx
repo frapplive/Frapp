@@ -7,13 +7,9 @@ type Callbacks = { onError?: (error: unknown) => void };
 const state = vi.hoisted(() => ({
   shape: "soft" as "soft" | "balanced" | "crisp" | undefined,
   save: vi.fn<(body: object, callbacks?: Callbacks) => void>(),
-  push: vi.fn<(path: string) => void>(),
 }));
 const toast = vi.hoisted(() => vi.fn());
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: state.push }),
-}));
 vi.mock("../ui/toast", () => ({ toast }));
 vi.mock("@repo/hooks", () => ({
   useUpdateUserSettings: () => ({ mutate: state.save }),
@@ -22,18 +18,17 @@ vi.mock("@repo/hooks", () => ({
   }),
 }));
 
-import { AppearancePage, AppearanceSettings } from "./appearance";
+import { AppearanceSettings } from "./appearance";
 
 const radios = () => screen.getAllByRole("radio");
 const checked = () =>
   radios().map((radio) => radio.getAttribute("aria-checked"));
 
-/** Appearance: a member's own corners and spacing, on its page (#6720). */
+/** Appearance: a member's own corners and spacing, a page of Settings (#6720, 3F10). */
 describe("Appearance", () => {
   beforeEach(() => {
     state.shape = "soft";
     state.save.mockReset();
-    state.push.mockReset();
     toast.mockReset();
     window.localStorage.clear();
   });
@@ -174,15 +169,5 @@ describe("Appearance", () => {
       ...container.querySelectorAll<HTMLElement>("[data-shape-preview]"),
     ].map((preview) => preview.style.width);
     expect(new Set(widths).size).toBe(1);
-  });
-
-  it("is a page beside chat: its name once, and a close back to chat", async () => {
-    const user = userEvent.setup();
-    render(<AppearancePage />);
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Appearance" }),
-    ).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: /Close/ }));
-    expect(state.push).toHaveBeenCalledWith("/chat");
   });
 });
