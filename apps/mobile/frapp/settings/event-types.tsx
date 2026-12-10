@@ -151,6 +151,7 @@ function EventTypeForm({
         <NumberField
           value={form.draft.points}
           onChange={(points) => form.set({ points })}
+          onSubmit={save}
         />
       </Field>
       <Choice<"optional" | "required">

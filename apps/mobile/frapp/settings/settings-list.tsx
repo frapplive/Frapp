@@ -45,7 +45,7 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 /**
  * Opens a setting from the new tree: its page here once that page is built
  * (`isSettingsPageBuilt`, 3F2 #7444 onward), else where it lives today, lit
- * at it (`openSetting`). The lists' search, a pending page's rows and the
+ * at it (`openSetting`). The lists' search and the
  * Search screen's Settings group all open a setting here.
  */
 export function openNewSetting(
@@ -108,8 +108,8 @@ export function SettingRow({
  * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *
- * Search settings sits over the list and lists its matches under User and
- * Chapter in place of the pages, each with where it lives, as web's does.
+ * Search settings sits over the list and lists its matches under Your
+ * settings and Chapter settings in place of the pages, each with where it lives, as web's does.
  */
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
@@ -224,7 +224,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   );
 }
 
-/** Search settings, typed: the matches under User and Chapter (R12Search). */
+/** Search settings, typed: the matches under the two groups' names (R12Search). */
 function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;

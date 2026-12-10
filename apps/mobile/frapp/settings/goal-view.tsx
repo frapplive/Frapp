@@ -97,6 +97,7 @@ export function GoalScreen({ metric }: { metric: GoalMetric }) {
             />
           ))}
         </Group>
+        {goal.rows.length > 0 ? <Footnote>{WORDS.roleEmpty}</Footnote> : null}
         {goal.canAdd ? (
           <View style={styles.start}>
             <Picker<string>

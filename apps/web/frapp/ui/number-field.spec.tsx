@@ -58,6 +58,28 @@ describe("NumberField", () => {
     expect(box).toHaveValue("1");
   });
 
+  it("lands on the least it takes when stepped from empty", async () => {
+    render(<Held start="" />);
+    const box = screen.getByRole("textbox");
+    box.focus();
+    await userEvent.keyboard("{ArrowUp}");
+    expect(box).toHaveValue("1");
+  });
+
+  // In a form with no commit of its own, Enter is the form's, as a text
+  // field's is (the event type and study zone dialogs).
+  it("leaves Enter to its form when it has no commit", async () => {
+    const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
+    render(
+      <form onSubmit={onSubmit}>
+        <NumberField label="Points" value="5" onChange={vi.fn()} />
+        <button type="submit">Save</button>
+      </form>,
+    );
+    await userEvent.type(screen.getByRole("textbox"), "{Enter}");
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
   it("commits on Enter and on leaving, and reverts on Escape", async () => {
     const onCommit = vi.fn();
     const onRevert = vi.fn(() => true);

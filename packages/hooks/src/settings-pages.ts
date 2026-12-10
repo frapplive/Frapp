@@ -295,12 +295,13 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
 }
 
 /**
- * The pages built in the new look, each step of 3F adding its own (#6456):
- * every other page lists its settings, each opening where it lives today
- * (`settingsPageSections`), so no pane is empty. Web's window
- * (`BUILT_PAGE_VIEWS`) and the phone's page screen (`BUILT_PAGE_SCREENS`)
- * each hold a view per id here, their specs hold them to it, and the
- * registry test holds it and its pending list to the twenty.
+ * The pages built in the new look, each step of 3F adding its own (#6456),
+ * all twenty since 3F10 (#7452). Web's window (`BUILT_PAGE_VIEWS`) and the
+ * phone's page screen (`BUILT_PAGE_SCREENS`) each hold a view per id here,
+ * their specs hold them to it, and the registry test holds it to the
+ * twenty. A page missing from here has no view: web's window assumes one,
+ * and the phone shows its no-page screen. Until #7573 an unbuilt page
+ * listed its settings instead; that list is gone with the last of them.
  */
 export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
@@ -342,7 +343,7 @@ export function isSettingsPageBuilt(id: SettingsPageId): boolean {
 /**
  * Where a setting opens from the new tree on web: its page in Settings once
  * that page is built, else today's page lit at it (`settingWebPath`). The
- * window's search, its pending pages and Find all open a setting here.
+ * window's search and Find open a setting here.
  */
 export function settingNewWebPath(entry: SettingEntry): string | null {
   if (isSettingsPageBuilt(entry.home.page)) {

@@ -97,6 +97,7 @@ export function GoalView({ metric }: { metric: GoalMetric }) {
           />
         ))}
       </Group>
+      {goal.rows.length > 0 ? <Line>{WORDS.roleEmpty}</Line> : null}
       {goal.canAdd ? (
         <div>
           <Picker<string>

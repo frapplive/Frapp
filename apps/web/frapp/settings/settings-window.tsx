@@ -422,7 +422,7 @@ function OpenPage({
 }
 
 /**
- * Search settings, typed (R12Search): the matches under User and Chapter,
+ * Search settings, typed (R12Search): the matches under the two groups' names,
  * each with where it lives; the count is the window's title.
  */
 function SearchResults({

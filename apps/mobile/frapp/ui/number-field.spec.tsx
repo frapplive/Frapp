@@ -60,6 +60,37 @@ describe("NumberField", () => {
     expect(onCommit).toHaveBeenCalledTimes(2);
   });
 
+  it("gives Done to a form's own commit, leaving blur alone", () => {
+    const onCommit = vi.fn();
+    const onSubmit = vi.fn();
+    const box = draw(
+      <NumberField
+        value="3"
+        onChange={vi.fn()}
+        onCommit={onCommit}
+        onSubmit={onSubmit}
+      />,
+    );
+    act(() => box.props.onSubmitEditing({}));
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+    expect(onCommit).not.toHaveBeenCalled();
+  });
+
+  it("carries a row's standing error in its name", () => {
+    const box = draw(
+      <NumberField
+        label="Needs follow-up after"
+        unit="days"
+        value="0"
+        error="Pick from 1 to 60 days."
+        onChange={vi.fn()}
+      />,
+    );
+    expect(box.props.accessibilityLabel).toBe(
+      "Needs follow-up after (days), Pick from 1 to 60 days.",
+    );
+  });
+
   it("takes its label and error from a Field", () => {
     const box = draw(
       <Field label="Points" error="Points must be a whole number">

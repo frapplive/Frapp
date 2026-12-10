@@ -57,9 +57,10 @@ export type RowSize = keyof typeof ROW_SIZE_CLASSES;
 export type RowEmphasis = keyof typeof ROW_TITLE_CLASSES;
 
 /** The title's classes, as plain words. */
-const rowTitleClass = (emphasis: RowEmphasis) =>
+const rowTitleClass = (emphasis: RowEmphasis, wrap = false) =>
   cn(
-    "fr:block fr:truncate fr:text-left fr:text-body",
+    "fr:block fr:text-left fr:text-body",
+    wrap ? "fr:line-clamp-2" : "fr:truncate",
     ROW_TITLE_CLASSES[emphasis],
   );
 
@@ -85,6 +86,7 @@ function RowFrame({
   pressable,
   current,
   radio = false,
+  wrap = false,
   className,
 }: {
   lead?: ReactNode;
@@ -100,6 +102,8 @@ function RowFrame({
   current: boolean;
   /** A radio says it is checked itself, so its row isn't also "current". */
   radio?: boolean;
+  /** The meta line may take two lines (`Row`'s `wrap`). */
+  wrap?: boolean;
   className?: string;
 }) {
   return (
@@ -124,7 +128,10 @@ function RowFrame({
         {meta ? (
           <div
             id={metaId}
-            className="fr:truncate fr:text-meta fr:text-text-muted"
+            className={cn(
+              "fr:text-meta fr:text-text-muted",
+              wrap ? "fr:line-clamp-2" : "fr:truncate",
+            )}
           >
             {meta}
           </div>
@@ -149,6 +156,7 @@ export function Row({
   onOpen,
   href,
   current = false,
+  wrap = false,
   className,
 }: {
   lead?: ReactNode;
@@ -164,6 +172,13 @@ export function Row({
   href?: string;
   /** This row's thing is the one open beside the list. */
   current?: boolean;
+  /**
+   * A plain row's title and meta line may each take two lines: a settings
+   * row whose title is a sentence beside a number box at its end, in a
+   * column of a two-up page (#7573), as the phone's `Row` has. Every other
+   * row keeps one line (P5.1).
+   */
+  wrap?: boolean;
   className?: string;
 }) {
   const targetClass = rowTargetClass(emphasis);
@@ -175,6 +190,7 @@ export function Row({
       size={size}
       pressable={Boolean(onOpen ?? href)}
       current={current}
+      wrap={wrap}
       className={className}
       target={
         href ? (
@@ -188,7 +204,7 @@ export function Row({
             {title}
           </button>
         ) : (
-          <div className={rowTitleClass(emphasis)}>{title}</div>
+          <div className={rowTitleClass(emphasis, wrap)}>{title}</div>
         )
       }
     />

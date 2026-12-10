@@ -104,8 +104,13 @@ export const POINTS_HOURS_WORDS = {
     metric === "points" ? term.points : GOAL_METRIC_COPY[metric].suffix,
   goalLine: GOAL_PAGE_COPY.hint,
   everyone: "Everyone",
-  /** A goal field's name: who it holds, and its unit. */
+  /** A goal box left empty. */
   noGoal: "No goal",
+  /**
+   * Under the goals once a role has its own, said once for them all
+   * (#7573): an empty one doesn't fall back to Everyone's.
+   */
+  roleEmpty: "A role left empty holds its members to no goal.",
   addRole: GOAL_PAGE_COPY.addRole,
   findRole: GOAL_PAGE_COPY.findRole,
   removedRole: GOAL_PAGE_COPY.removedRole,
@@ -173,11 +178,6 @@ export function goalValue(
 }
 
 // ── Numbers as typed ──────────────────────────────────────────────────────
-
-/** Only digits stand in a number field. */
-export function acceptsDigits(next: string): boolean {
-  return /^\d*$/.test(next);
-}
 
 /** What is wrong with a typed rule, or `null` when it can be sent. */
 export function ruleProblem(

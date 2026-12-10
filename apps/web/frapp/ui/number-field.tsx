@@ -12,10 +12,11 @@ import { useFieldControl } from "./field";
  * under a label. Before it, every number in Settings was a `TextField`.
  *
  * It takes digits only, up to `max`'s length; ↑ and ↓ step it within `min`
- * and `max`, and there is no native spinner. Enter and leaving it are the
- * caller's commit (`onCommit`), Escape its revert (`onRevert`): Settings
- * saves on its own (`SavedNumberRow`), and a form keeps the value until its
- * own commit.
+ * and `max` (from empty, either lands on `min`), and there is no native
+ * spinner. Enter and leaving it are the caller's commit (`onCommit`),
+ * Escape its revert (`onRevert`): Settings saves on its own
+ * (`SavedNumberRow`). In a form, with no `onCommit`, Enter submits the form
+ * as a text field's would.
  *
  * Inside a `Field` it takes the field's label and error; outside one
  * (in a row) `label` names it.
@@ -67,8 +68,8 @@ export function NumberField({
   const field = useFieldControl();
   const longest = max === undefined ? undefined : String(max).length;
   const step = (by: number) => {
-    const current = value === "" ? min : Number(value);
-    let next = current + by;
+    // From an empty box either key lands on the least it takes.
+    let next = value === "" ? min : Number(value) + by;
     if (next < min) next = min;
     if (max !== undefined && next > max) next = max;
     onChange(String(next));
@@ -79,9 +80,10 @@ export function NumberField({
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
       step(event.key === "ArrowUp" ? 1 : -1);
-    } else if (event.key === "Enter") {
+    } else if (event.key === "Enter" && onCommit) {
+      // Without a commit of its own, Enter is the form's: it submits it.
       event.preventDefault();
-      onCommit?.();
+      onCommit();
     } else if (event.key === "Escape" && onRevert?.()) {
       // Kept from the window or the dialog: Escape here only puts the
       // stored number back.

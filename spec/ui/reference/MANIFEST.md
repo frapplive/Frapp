@@ -66,7 +66,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 - The Invited list lives in Directory (Paul, 2026-11-30, 2:38 PM).
 - Profile has the tabs About, Points and Hours (Paul, 2026-11-30).
-- Settings is one list with groups named User and Chapter, no switch; the chapter's thirteen module pages become seven pages with tabs (Paul, 2026-11-30, 1:02 PM). Settings epic #5964 is folded into the cutover.
+- Settings is one list with groups named User and Chapter, no switch; the chapter's thirteen module pages become seven pages with tabs (Paul, 2026-11-30, 1:02 PM). Settings epic #5964 is folded into the cutover. *Changed 2026-12-10 by Paul ([#7573](https://github.com/frapplive/Frapp/issues/7573), his yes to plan 274): the groups read "Your settings" and "Chapter settings", each a real heading with whose it is beside it; the Chapter group's clusters are named General, People, Features and Records instead of split by bare rules; and the chapter's own Chat and Frapp Intelligence pages read "Chapter chat" and "Chapter Intelligence", so no two rows share a name.*
 - Only the chair sees a closed bid vote's count (Paul, 2026-11-30, 2:56 PM); the room sees only how many have voted.
 - Channels are open to everyone unless protected; alumni are not made read-only by default (Paul, 2026-11-30, 6:53 PM).
 

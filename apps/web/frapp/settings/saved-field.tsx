@@ -274,6 +274,7 @@ export function SavedNumberRow({
     <Row
       title={title}
       size={size}
+      wrap
       meta={
         // Polite, and on the page before an error is (#6682), so a screen
         // reader hears the error once as it appears.

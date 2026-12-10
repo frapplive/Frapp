@@ -312,6 +312,12 @@ describe("the Settings window", () => {
     expect(
       scroller!.contains(list().getByRole("button", { name: "Account" })),
     ).toBe(true);
+    // Only the list scrolls: the nav itself doesn't, or search would go
+    // with it.
+    expect(scroller).toHaveClass("fr:overflow-y-auto");
+    expect(
+      screen.getByRole("navigation", { name: "Settings" }),
+    ).not.toHaveClass("fr:overflow-y-auto");
   });
 
   it("says when nothing matches", async () => {

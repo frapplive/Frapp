@@ -130,7 +130,8 @@ function SavedMark() {
 /**
  * The one field on the phone's Settings pages whose typed text saves on its
  * own (rulebook § 9; #6033): Chapter profile's fields, a role's or a tier's
- * name, a member field's name and longest answer, a pledge class's name.
+ * name, a member field's name, a pledge class's name. A number is a
+ * `SavedNumberRow` (below), which saves the same way (#7573).
  * Web's is `apps/web/frapp/settings/saved-field.tsx`.
  *
  * - Done on the keyboard or leaving the field saves it, once: the press of
@@ -230,9 +231,12 @@ export function SavedNumberRow({
   const announced = useRef<string | null>(null);
   useEffect(() => {
     // iOS has no live region: the error is said once as it appears, as a
-    // `Field`'s is (#6682).
+    // `Field`'s is (#6682), queued so the row a blur just moved to doesn't
+    // cut it off.
     if (saving.problem && saving.problem !== announced.current) {
-      AccessibilityInfo.announceForAccessibility(saving.problem);
+      AccessibilityInfo.announceForAccessibilityWithOptions(saving.problem, {
+        queue: true,
+      });
     }
     announced.current = saving.problem;
   }, [saving.problem]);
@@ -254,6 +258,7 @@ export function SavedNumberRow({
             placeholder={placeholder}
             disabled={disabled}
             invalid={Boolean(saving.problem)}
+            error={saving.problem}
             size={step === "compact" ? "chip" : "small"}
             onChange={saving.change}
             onCommit={saving.commit}

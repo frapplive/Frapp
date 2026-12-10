@@ -469,8 +469,8 @@ with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 an
 #7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720; a page of the window under User since
 2026-12-10, 3F10, #7452) and Settings (the window at `/settings`,
-`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
-settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
+`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: until 3F10 a page not yet built
+listed its settings, each opening today's page, and #7573 took that list out; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
 Semester, Roles and permissions, and Members and invites built 2026-12-10, #7446 to #7448; Linked
 apps, Frapp Intelligence and Account built 2026-12-10, #7445, where today's `/preferences?section=apps`
 and `?section=account`, the addresses Google Calendar's, Discord's and Link a sign-in method's

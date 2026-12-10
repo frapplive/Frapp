@@ -10,7 +10,8 @@ import { touchReach } from "./touch";
  * ("days"), instead of a full-width field stacked under a label.
  *
  * It takes digits only, up to `max`'s length, on the number pad. Leaving it
- * (or the keyboard's Done, where there is one) is the caller's commit.
+ * (or the keyboard's Done, where there is one) is the caller's commit; in a
+ * form, Done is the form's own (`onSubmit`), as a text field's is.
  * Inside a `Field` it takes the field's label and error; in a row, `label`
  * names it, with its unit.
  */
@@ -24,7 +25,9 @@ export function NumberField({
   disabled = false,
   invalid = false,
   size: step = "small",
+  error = null,
   onCommit,
+  onSubmit,
 }: {
   /** Digits, or "" for none. */
   value: string;
@@ -41,10 +44,19 @@ export function NumberField({
   invalid?: boolean;
   /** `small` (32) beside a row's title, `chip` (26) in a dense row. */
   size?: "small" | "chip";
+  /**
+   * What is wrong, outside a `Field` (a row's own error line): the box's
+   * name carries it while it stands, as a field's does, since iOS can't tie
+   * a description to a control.
+   */
+  error?: string | null;
   /** Leaving it, or Done. */
   onCommit?: () => void;
+  /** Done alone: a form's own commit ("Save" on the keyboard). */
+  onSubmit?: () => void;
 }) {
-  const named = label && unit ? `${label} (${unit})` : label;
+  const unitName = label && unit ? `${label} (${unit})` : label;
+  const named = error && unitName ? `${unitName}, ${error}` : unitName;
   const control = useControl({
     accessibilityLabel: named,
     onBlur: () => onCommit?.(),
@@ -71,7 +83,7 @@ export function NumberField({
         }}
         onFocus={control.onFocus}
         onBlur={control.onBlur}
-        onSubmitEditing={() => onCommit?.()}
+        onSubmitEditing={() => (onSubmit ?? onCommit)?.()}
         style={[
           styles.box,
           step === "chip" && styles.boxChip,
