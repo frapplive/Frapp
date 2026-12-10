@@ -103,6 +103,8 @@ export * from "./service-entry-card";
 // What Approve will award at the chapter's rate, for both apps' review (#5950).
 export * from "./service-points-preview";
 export * from "./service-totals";
+// The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
+export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
 // The new Settings' nineteen pages and who has which (3F, #6456).
@@ -185,6 +187,7 @@ export * from "./use-event-invitees";
 export * from "./use-event-types";
 export * from "./use-events";
 export * from "./use-events-now";
+export * from "./use-feature-module";
 export * from "./use-frapp-client";
 export * from "./use-frapp-links";
 export * from "./use-gifs";
@@ -237,4 +240,5 @@ export * from "./use-task-extensions";
 export * from "./use-tasks";
 export * from "./use-type-editor";
 export * from "./use-user";
+export * from "./use-who-can";
 export * from "./whats-new-seen";

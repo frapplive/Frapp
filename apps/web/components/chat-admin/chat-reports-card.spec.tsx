@@ -119,7 +119,7 @@ vi.mock("@/lib/providers/network-provider", () => networkMock(mockOffline));
 
 const { ChatReportsCard } = await import("./chat-reports-card");
 const { reportedMessageTimeline } =
-  await import("@/lib/chat/reported-message-reads");
+  await import("@repo/chat-core/reported-message-reads");
 
 function report(overrides: Partial<ChatReport> = {}): ChatReport {
   return {

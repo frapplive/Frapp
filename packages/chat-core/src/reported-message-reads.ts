@@ -1,14 +1,28 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { markMessageDeleted } from "@repo/chat-core/cache";
+import { markMessageDeleted } from "./cache";
 import {
   chatMessagesChannelId,
   chatMessagesKey,
   type ChannelCache,
-} from "@repo/chat-core/types";
-import type { ReportedMessageTimeline } from "@repo/hooks";
+} from "./types";
 
 /**
- * The web chat timeline's half of an officer's report-scoped removal (#2311):
+ * `ReportedMessageTimeline` in `@repo/hooks` (`use-chat-reports.ts`), by its
+ * shape: this package doesn't depend on the hooks package. Moved here from
+ * web's `lib/chat` (3F7, #7449) so the new Settings' report queue on web
+ * and the phone reaches it without crossing the fence.
+ */
+type ReportedMessageTimeline = {
+  markRemoved(
+    queryClient: QueryClient,
+    channelId: string,
+    messageId: string,
+  ): void;
+  refetchHolding(queryClient: QueryClient, messageId: string): void;
+};
+
+/**
+ * The chat timeline's half of an officer's report-scoped removal (#2311):
  * `useRemoveReportedMessage` (`@repo/hooks`) hands it the outcome, and this
  * applies it to `@repo/chat-core`'s normalized cache, which the hooks package
  * does not depend on.

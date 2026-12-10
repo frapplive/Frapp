@@ -40,7 +40,7 @@ import { useToast } from "@/lib/hooks/use-toast";
 import { AttachGlyph } from "@/components/chat/chat-glyphs";
 import { FOCUS_RING } from "@/components/ui/focus";
 import { cn } from "@/lib/utils";
-import { reportedMessageTimeline } from "@/lib/chat/reported-message-reads";
+import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
 import {
   CHAT_REPORT_REASON_LABEL,
   CHAT_REPORT_TABS,

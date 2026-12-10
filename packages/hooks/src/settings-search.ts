@@ -211,7 +211,7 @@ const MODULE_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
  * feature pages named for a place in the sidebar, a tab per module, and
  * Reports and Plan and billing for the two that are no place (R12Map).
  */
-const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
+export const MODULE_HOMES: Readonly<Record<string, SettingHome>> = {
   chat: { page: "chapter-chat", tab: "chat" },
   announcements: { page: "chapter-chat", tab: "announcements" },
   polls: { page: "chapter-chat", tab: "polls" },

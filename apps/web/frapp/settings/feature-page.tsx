@@ -1,0 +1,230 @@
+"use client";
+
+import { ChevronLeft, Lock } from "lucide-react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useState, type ReactNode } from "react";
+import {
+  FEATURE_PAGE_WORDS,
+  featurePage,
+  featureSwitchLine,
+  featureTabFrom,
+  featureTabOpen,
+  featureTabs,
+  useFeatureModule,
+  type FeatureTab,
+  type SettingsPageId,
+  type SettingsTabId,
+} from "@repo/hooks";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { Tabs } from "../ui/segments";
+import { toast } from "../ui/toast";
+import { RowValue } from "./notifications-page";
+import { PermissionView, WhoCanGroup } from "./who-can";
+
+/**
+ * A feature page of Settings (3F7, #7449; R12Chapter): one of the seven
+ * pages named for a place in the sidebar, a tab per module (`?tab=`), and on
+ * each tab, in this order, the module's switch, Rules, Goal, Tools and Who
+ * can. A module that is off shows only its switch and what turning it on
+ * adds. Every row shows its value and saves at once.
+ *
+ * Each page fills its own sections (`parts`); a tool or a permission opens
+ * as a view inside the window with a way back, as Blocked members does on
+ * Chat. The model is `@repo/hooks`' `settings-feature-page.ts`, which the
+ * phone's `feature-page-screen.tsx` draws in the same order and words.
+ */
+
+/** What a page puts on one tab, each section drawn only when given. */
+export type FeatureTabParts = {
+  rules?: ReactNode;
+  goal?: ReactNode;
+  tools?: ReactNode;
+  /** A section of its own past Tools that no other page has. */
+  more?: ReactNode;
+};
+
+/** A view opened from a row: a tool, or one permission's Who can. */
+export type FeatureView = { key: string; title: string; body: ReactNode };
+
+export type OpenFeatureView = (view: FeatureView) => void;
+
+export function FeaturePage({
+  id,
+  parts,
+  opened,
+}: {
+  id: SettingsPageId;
+  parts: (tab: FeatureTab, open: OpenFeatureView) => FeatureTabParts;
+  /** A view the address opens straight to (`?view=`). */
+  opened?: FeatureView;
+}) {
+  const page = featurePage(id);
+  const router = useRouter();
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const tab = featureTabFrom(page, params.get("tab"));
+  const [view, setView] = useState<FeatureView | null>(opened ?? null);
+
+  if (view) {
+    return (
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <div className="fr:mb-2">
+          <LinkButton
+            onClick={() => setView(null)}
+            className="fr:inline-flex fr:items-center"
+          >
+            <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+            {tab.title}
+          </LinkButton>
+        </div>
+        <SectionHeader title={view.title} />
+        {view.body}
+      </section>
+    );
+  }
+
+  const body = (shown: FeatureTab) => (
+    <FeatureTabBody tab={shown} parts={parts(shown, setView)} open={setView} />
+  );
+  const tabs = featureTabs(page);
+  if (tabs.length === 1) return body(tab);
+  return (
+    <Tabs<SettingsTabId>
+      label={FEATURE_PAGE_WORDS.tabs(page.title)}
+      value={tab.id!}
+      onChange={(next) => {
+        const query = new URLSearchParams(params.toString());
+        query.set("tab", next);
+        router.replace(`${pathname}?${query.toString()}`);
+      }}
+      tabs={tabs.map((each) => ({
+        value: each.id!,
+        label: each.title,
+        content: body(each),
+      }))}
+    />
+  );
+}
+
+/** One tab: its switch, then its sections in R12Chapter's order. */
+function FeatureTabBody({
+  tab,
+  parts,
+  open,
+}: {
+  tab: FeatureTab;
+  parts: FeatureTabParts;
+  open: OpenFeatureView;
+}) {
+  const module = useFeatureModule(tab.module);
+  const shown = featureTabOpen(tab, module.on);
+  const words = FEATURE_PAGE_WORDS.sections;
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      {tab.module ? <SwitchSection tab={tab} module={module} /> : null}
+      {shown ? (
+        <>
+          <Section title={words.rules}>{parts.rules}</Section>
+          <Section title={words.goal}>{parts.goal}</Section>
+          <Section title={words.tools}>{parts.tools}</Section>
+          {parts.more}
+          {tab.module ? (
+            <WhoCanGroup
+              moduleKey={tab.module.key}
+              onOpen={(row) =>
+                open({
+                  key: `can-${row.permission}`,
+                  title: row.label,
+                  body: <PermissionView row={row} />,
+                })
+              }
+            />
+          ) : null}
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  if (!children) return null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={title} />
+      {children}
+    </section>
+  );
+}
+
+/**
+ * The module's switch (R12Chapter): "On" beside it while on. An always-on
+ * module (Chat, Announcements) shows a lock and "Always on" instead. Off, the
+ * line under it says what turning it on brings back.
+ */
+function SwitchSection({
+  tab,
+  module,
+}: {
+  tab: FeatureTab;
+  module: ReturnType<typeof useFeatureModule>;
+}) {
+  const { isOffline } = useNetwork();
+  const settings = tab.module!;
+  if (!module.ready) {
+    return (
+      <Group>
+        <SkeletonRow lead="none" />
+      </Group>
+    );
+  }
+  const line = featureSwitchLine(settings, module.on, module.canManage);
+  return (
+    <section id={`settings-module-${settings.key}-switch`}>
+      <Group>
+        <Row
+          title={settings.label}
+          meta={line}
+          trailing={
+            settings.alwaysOn ? (
+              <span className="fr:inline-flex fr:items-center fr:gap-1.5">
+                <Lock
+                  aria-hidden="true"
+                  className="fr:size-icon-small fr:text-text-faint"
+                />
+                <RowValue>{FEATURE_PAGE_WORDS.alwaysOn}</RowValue>
+              </span>
+            ) : (
+              <span className="fr:inline-flex fr:items-center fr:gap-3">
+                <RowValue>
+                  {module.on ? FEATURE_PAGE_WORDS.on : FEATURE_PAGE_WORDS.off}
+                </RowValue>
+                <Switch
+                  label={settings.label}
+                  checked={module.on}
+                  disabled={!module.canManage || module.pending || isOffline}
+                  onCheckedChange={(next) =>
+                    // The switch is the confirmation; only a failure is said.
+                    void module.set(next).then((landed) => {
+                      if (!landed) {
+                        toast({
+                          line: FEATURE_PAGE_WORDS.switchFailed(
+                            settings.label,
+                            next,
+                          ),
+                        });
+                      }
+                    })
+                  }
+                />
+              </span>
+            )
+          }
+        />
+      </Group>
+    </section>
+  );
+}
