@@ -130,21 +130,19 @@ function environment(): string {
 export const TEST_LAB_SENTRY_ENVIRONMENT = "test-lab";
 
 /**
- * The environment Apple's review devices report under (FRAPP-MOBILE-20,
- * FRAPP-MOBILE-21).
+ * The environment Apple's review iPhones report under (FRAPP-MOBILE-20, #7615).
  *
- * App Review installs each TestFlight and App Store build on Apple's own
- * iPhones, in Cupertino on wired ethernet, and tries every sign-in button.
- * Those phones have no Apple ID or Google account set up for the sheet, so
- * the native Apple and Google sheets give out (`ERR_REQUEST_UNKNOWN`, `-1`)
- * and the app falls back to the browser (#6881), and each visit paged as a
- * members' sign-in failure: 2026-11-19, 11-22, 11-23, 12-04 and 12-10.
+ * App Review presses every sign-in button on its own iPhones, where the
+ * native Apple and Google sheets have no account to use and give out, and
+ * each visit paged as a members' sign-in failure. Those iPhones run Apple's
+ * internal `DEVELOPMENT` kernel, where a shipped iPhone runs `RELEASE`, and
+ * Sentry's native device context carries it as `contexts.os.kernel_version`,
+ * merged before `beforeSend`. Evidence: `spec/behavior/observability.md`
+ * § Test Lab devices.
  *
- * What tells them apart is the kernel. Sentry's native device context reads
- * it into `contexts.os.kernel_version`, merged before `beforeSend`. Every
- * review device ran Apple's internal `DEVELOPMENT` kernel
- * (`.../DEVELOPMENT_ARM64_T8140`); a shipped iPhone runs `RELEASE`
- * (`.../RELEASE_ARM64_T8140`), as the member iPhone event checked did.
+ * Unlike Test Lab, this is known only per event, so only JS error events are
+ * refiled. A native crash or app hang, a transaction and a session on a
+ * review iPhone keep the profile's environment.
  */
 export const APP_REVIEW_SENTRY_ENVIRONMENT = "app-review";
 

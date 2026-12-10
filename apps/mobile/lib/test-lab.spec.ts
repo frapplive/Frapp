@@ -4,15 +4,27 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isFirebaseTestLab, resetTestLabForTests } from "./test-lab";
 
 /**
- * Test Lab attribution (#3749). What these pin: an Android device is the
- * robot when it lists an x86 CPU (Play's pre-launch device) or its own module
- * reads `firebase.test.lab` as true, and every other answer (iOS, an ARM
- * phone, a build from before the module, a read that throws) is a member's
- * phone.
+ * Test Lab attribution (#3749). What these pin: an Android store build is the
+ * robot when a phone maker's name sits on an x86 CPU (Play's pre-launch
+ * device) or its own module reads `firebase.test.lab` as true, and every
+ * other answer (iOS, an ARM phone, a Chromebook or emulator under Google's
+ * brand, a development build, a read that throws) is a member's phone.
  */
 
 const memberPhone = {
   supportedCpuArchitectures: ["arm64-v8a", "armeabi-v7a"] as string[] | null,
+  brand: "samsung" as string | null,
+};
+// What Play's "OnePlus8Pro" reported on 0.18.0 build 25, 2026-12-10.
+const playRobot = {
+  supportedCpuArchitectures: [
+    "x86_64",
+    "arm64-v8a",
+    "x86",
+    "armeabi-v7a",
+    "armeabi",
+  ],
+  brand: "OnePlus",
 };
 const device = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock("expo-device", () => device);
@@ -25,6 +37,7 @@ function withModule(module: unknown) {
 }
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   Platform.OS = originalOS;
   requireModule.mockReset();
   requireModule.mockImplementation(() => ({}) as never);
@@ -36,31 +49,45 @@ describe("isFirebaseTestLab", () => {
     Object.assign(device, memberPhone);
   });
 
-  it("is true on Play's pre-launch device, which lists x86 CPUs, without the setting", () => {
+  it("is true on Play's pre-launch device, a phone maker's name on x86 CPUs, without the setting", () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "staging");
     Platform.OS = "android";
     withModule({ isTestLab: () => false });
-    // What Play's "OnePlus8Pro" reported on 0.18.0 build 25, 2026-12-10.
-    device.supportedCpuArchitectures = [
-      "x86_64",
-      "arm64-v8a",
-      "x86",
-      "armeabi-v7a",
-      "armeabi",
-    ];
+    Object.assign(device, playRobot);
     expect(isFirebaseTestLab()).toBe(true);
   });
 
-  it("is false on a member's ARM phone", () => {
+  it("is false on an Intel Chromebook or Android Studio's emulator, which carry Google's brand", () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "production");
     Platform.OS = "android";
     withModule({ isTestLab: () => false });
-    device.supportedCpuArchitectures = ["arm64-v8a"];
+    Object.assign(device, { ...playRobot, brand: "google" });
     expect(isFirebaseTestLab()).toBe(false);
   });
 
-  it("is false when the phone reports no CPU list", () => {
+  it("never reads the CPU on a development or e2e build, which runs on emulators", () => {
+    for (const profile of ["development", "e2e"]) {
+      resetTestLabForTests();
+      vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", profile);
+      Platform.OS = "android";
+      withModule({ isTestLab: () => false });
+      Object.assign(device, playRobot);
+      expect(isFirebaseTestLab()).toBe(false);
+    }
+  });
+
+  it("is false on a member's ARM phone", () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "staging");
+    Platform.OS = "android";
+    withModule({ isTestLab: () => false });
+    expect(isFirebaseTestLab()).toBe(false);
+  });
+
+  it("is false when the phone reports no CPU list or brand", () => {
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "staging");
     Platform.OS = "android";
     withModule(null);
-    device.supportedCpuArchitectures = null;
+    Object.assign(device, { supportedCpuArchitectures: null, brand: null });
     expect(isFirebaseTestLab()).toBe(false);
   });
 
@@ -101,8 +128,9 @@ describe("isFirebaseTestLab", () => {
 
   it("never asks on iOS", () => {
     Platform.OS = "ios";
+    vi.stubEnv("EXPO_PUBLIC_SENTRY_ENVIRONMENT", "staging");
     withModule({ isTestLab: () => true });
-    device.supportedCpuArchitectures = ["x86_64"];
+    Object.assign(device, playRobot);
     expect(isFirebaseTestLab()).toBe(false);
     expect(requireModule).not.toHaveBeenCalled();
   });
