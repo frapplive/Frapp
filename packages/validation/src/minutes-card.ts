@@ -35,11 +35,16 @@ export const MINUTES_CARD_WORDS = {
   /** The card's type line, and what a reply quote or a pin calls it. */
   type: "Minutes",
   open: "Open",
-  /** "Chapter meeting", "Exec meeting", or an Other meeting's own label. */
-  meetingKind: (type: MeetingType, otherLabel: string | null) =>
-    type === "other" && otherLabel?.trim()
-      ? otherLabel.trim()
-      : `${meetingTypeLabel(type)} meeting`,
+  /**
+   * "Chapter meeting", "Exec meeting", or an Other meeting's own label: the
+   * type's name as the editor heads it (`meetingTypeLabel`), with "meeting"
+   * after a type's name but never after a label the chapter wrote, so an
+   * unlabelled Other reads "Other meeting".
+   */
+  meetingKind: (type: MeetingType, otherLabel: string | null) => {
+    const name = meetingTypeLabel(type, otherLabel);
+    return name === meetingTypeLabel(type) ? `${name} meeting` : name;
+  },
   /** The menu row on the event page's posted minutes. */
   sendToChannel: "Send to a channel",
   /** The picker's title. */

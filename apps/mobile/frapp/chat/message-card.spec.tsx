@@ -48,6 +48,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  // The minutes card's stripe (#7285), read from the same event and types.
+  useEventTypeColorKey: () => {
+    const typeId = (
+      data.event as { data?: { event_type_id?: string | null } } | undefined
+    )?.data?.event_type_id;
+    const type = typeId
+      ? (data.eventTypes as { id: string; color_key?: string | null }[]).find(
+          (entry) => entry.id === typeId,
+        )
+      : undefined;
+    return type?.color_key ?? null;
+  },
   useRequiredOfViewer: () => () => data.required,
   useMemberDisplayNames: () => ({
     avatarFor: (id: string) => (id === "a" ? "https://x.test/a.png" : null),
@@ -873,6 +885,13 @@ const MINUTES_LINE = minutesCardLine(
 
 describe("the minutes card (#7285)", () => {
   it("draws its type, the meeting's name and day, and opens the event", () => {
+    data.event = {
+      data: { ...EVENT_PAYLOAD, id: "e9", event_type_id: "type-chapter" },
+      error: null,
+    };
+    data.eventTypes = [
+      { id: "type-chapter", name: "Chapter meeting", color_key: "amber" },
+    ];
     draw(
       message({
         kind: "minutes",
@@ -885,7 +904,8 @@ describe("the minutes card (#7285)", () => {
     expect(lines).toContain("Chapter");
     expect(MINUTES_LINE).toBe("Sunday, November 29 · Chapter meeting");
     expect(text()).toContain(MINUTES_LINE);
-    // In the Chapter meeting's colour, through the frame's own stripe.
+    // In the event type's colour, as web's: the board's yellow is a
+    // Chapter meeting's type.
     const stripe = tree!.root.findByProps({ testID: "card-stripe-amber" });
     expect(JSON.stringify(stripe.props.style)).toContain(eventTypeColor.amber);
     const [open] = controls("button", MINUTES_CARD_WORDS.open);

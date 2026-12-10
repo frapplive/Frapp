@@ -257,6 +257,16 @@ describe("copyableText", () => {
     );
   });
 
+  it("copies a minutes card's note, and nothing when its words are the server's line (#7285)", () => {
+    const minutes = { ...base, kind: "minutes" as const };
+    expect(
+      copyableText({ ...minutes, payload: { content_is_label: false } }),
+    ).toBe("hey **all**");
+    expect(
+      copyableText({ ...minutes, payload: { content_is_label: true } }),
+    ).toBeNull();
+  });
+
   it("offers nothing for a card, a deleted message or an empty body", () => {
     expect(copyableText({ ...base, kind: "poll" as const })).toBeNull();
     expect(copyableText({ ...base, is_deleted: true })).toBeNull();

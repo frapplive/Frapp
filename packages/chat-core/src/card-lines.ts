@@ -25,7 +25,8 @@ import {
 import type { ChatMessage } from "./types";
 
 /**
- * The lines of the new look's event, poll and task cards (R6Cards), worded
+ * The lines of the new look's event, poll, task and minutes cards (R6Cards,
+ * R15Meetings), worded
  * once for web and the phone: a type line, a title, and one line of facts
  * joined by a middle dot. The words are `CHAT_CARD_WORDS` in
  * `@repo/validation`.
@@ -44,7 +45,7 @@ export type DrawnCard =
 
 /**
  * The card a message draws, or `null` for every other message: one that
- * isn't an event, a poll or a task, a deleted one (its payload is gone), and
+ * isn't an event, a poll, a task or minutes, a deleted one (its payload is gone), and
  * one whose payload doesn't read, which keeps its one line instead.
  */
 export function readDrawnCard(message: ChatMessage): DrawnCard | null {

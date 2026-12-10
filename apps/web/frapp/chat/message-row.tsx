@@ -5,7 +5,7 @@ import { MessageSquare, Reply, SmilePlus } from "lucide-react";
 import { readSystemAuditPayload, auditLineText } from "@repo/chat-core/cards";
 import { minutesCardNote, readDrawnCard } from "@repo/chat-core/card-lines";
 import {
-  isCardMessage,
+  isDrawnCard,
   opensThread,
   showsEditedMarker,
 } from "@repo/chat-core/message-actions";
@@ -387,7 +387,7 @@ export function Words({
   if (message.is_deleted) {
     return <span className="fr:text-text-faint">{MESSAGE_WORDS.deleted}</span>;
   }
-  if (isCardMessage(message)) {
+  if (isDrawnCard(message)) {
     return (
       <span className="fr:text-text-muted">
         <EmojiText text={replyPreviewText(message)} />

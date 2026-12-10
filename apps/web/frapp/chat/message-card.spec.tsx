@@ -38,6 +38,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useNow: () => data.now,
   useEvent: () => data.event,
   useEventTypes: () => ({ data: data.eventTypes }),
+  // The minutes card's stripe (#7285), read from the same event and types.
+  useEventTypeColorKey: () => {
+    const typeId = (
+      data.event as { data?: { event_type_id?: string | null } } | undefined
+    )?.data?.event_type_id;
+    const type = typeId
+      ? (data.eventTypes as { id: string; color_key?: string | null }[]).find(
+          (entry) => entry.id === typeId,
+        )
+      : undefined;
+    return type?.color_key ?? null;
+  },
   useRequiredOfViewer: () => () => data.required,
   useMemberDisplayNames: () => ({
     avatarFor: (id: string) => (id === "a" ? "/a.png" : null),

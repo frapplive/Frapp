@@ -163,9 +163,11 @@ describe("askSourcePath", () => {
       CALENDAR_TASKS_PATH,
     );
     expect(askSourcePath(source({ type: "page", page: "points" }))).toBeNull();
-    expect(
-      askSourcePath(source({ type: "meeting", meeting_id: "m1" })),
-    ).toBeNull();
+    // Minutes not placed yet (their list on its way, or failed): today's
+    // address marked as a link's arrival, whose route hands them on.
+    expect(askSourcePath(source({ type: "meeting", meeting_id: "m1" }))).toBe(
+      "/minutes-details?id=m1&from=link",
+    );
   });
 
   it("opens minutes on their meeting's screen, or a draft in the editor (3B12)", () => {
@@ -178,7 +180,10 @@ describe("askSourcePath", () => {
     expect(askSourcePath(meeting, minutes("e1", "draft"))).toBe(
       "/x/minutes?id=m1",
     );
-    // No event: today's minutes screen, by `useAskSourceOpener`.
-    expect(askSourcePath(meeting, minutes(null, "posted"))).toBeNull();
+    // No event: today's address, whose route keeps today's screen for
+    // minutes with no meeting (`minutesHandoff` answers null).
+    expect(askSourcePath(meeting, minutes(null, "posted"))).toBe(
+      "/minutes-details?id=m1&from=link",
+    );
   });
 });

@@ -456,7 +456,6 @@ export function calendarTaskAccessibleLabel(item: CalendarTask): string {
     : `${title}, assigned by you, ${item.progress.toLowerCase()}`;
 }
 
-/** The calendar's tasks for the signed-in member, from the shared tasks query. */
 /**
  * The viewer's open tasks (to do, in progress or overdue, with a due date or
  * without) counted by the minutes they came from (`meeting_id`, #5562), from
@@ -483,6 +482,7 @@ export function openTasksByMeeting(
   return counts;
 }
 
+/** The calendar's tasks for the signed-in member, from the shared tasks query. */
 export function useCalendarTasks(): { items: CalendarTask[] } {
   const tasksQuery = useTasks();
   const viewerUserId = useViewerUserId();

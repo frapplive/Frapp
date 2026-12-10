@@ -4,6 +4,10 @@ import {
   type AskSource,
   type AskSourcePage,
 } from "@repo/validation";
+import {
+  LINK_ARRIVAL_PARAM,
+  LINK_ARRIVAL_VALUE,
+} from "@/lib/links/link-arrival";
 import { minutesOpeningRoute } from "../resources/open-file";
 import {
   CALENDAR_TASKS_PATH,
@@ -34,9 +38,10 @@ const PAGES: Record<AskSourcePage, string | null> = {
  * Minutes open where a tap on them opens anywhere in the new tree (3B12,
  * #7290; `minutesOpening`): posted on their meeting's screen, a draft in
  * the editor, found in `minutes` (the list `useMinutesMeetings` reads).
- * Minutes not in it, and a document or a backwork file (which fetch their
- * link instead), answer null here, and `useAskSourceOpener` does the rest:
- * today's minutes screen for minutes it can't place.
+ * Minutes not in it yet open today's address marked as a link's arrival,
+ * whose route hands them on once it reads them. A document or a backwork
+ * file (which fetch their link instead) answers null here, and
+ * `useAskSourceOpener` does the rest.
  */
 export function askSourcePath(
   source: AskSource,
@@ -54,7 +59,15 @@ export function askSourcePath(
         target.meeting_id,
         minutes?.get(target.meeting_id),
       );
-      return opening.kind === "today" ? null : minutesOpeningRoute(opening);
+      // Not placed yet (the list still on its way, or failed): today's
+      // address, marked as arriving by link, so its route reads the minutes
+      // and hands them on as a link to them does (`useMinutesLinkHandoff`),
+      // keeping today's screen only for minutes with nowhere else to open.
+      if (opening.kind === "today") {
+        const id = encodeURIComponent(target.meeting_id);
+        return `/minutes-details?id=${id}&${LINK_ARRIVAL_PARAM}=${LINK_ARRIVAL_VALUE}`;
+      }
+      return minutesOpeningRoute(opening);
     }
     default:
       return null;

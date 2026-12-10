@@ -1978,9 +1978,10 @@ export class ChatService {
 
     // A card's body is its payload, and its `content` is the line a push,
     // the channel preview and search read for it (a form's or sign-up's
-    // title, a poll's question): not the member's words to edit. The clients
-    // hide Edit on every card (`CARD_KINDS` in `@repo/chat-core`); this is the
-    // rule, so an edit can't make that line disagree with the card.
+    // title, a poll's question, a minutes card's line): not the member's
+    // words to edit. The clients offer Edit on a text message only
+    // (`canEditMessage` in `@repo/chat-core`); this is the rule, so an edit
+    // can't make that line disagree with the card.
     if ((message.kind ?? 'text') !== 'text') {
       throw new BadRequestException('A card cannot be edited');
     }

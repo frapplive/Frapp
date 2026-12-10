@@ -1,13 +1,12 @@
 "use client";
 
-import { useEvent, useEventTypes } from "@repo/hooks";
+import { useEventTypeColorKey } from "@repo/hooks";
 import {
   eventWebHref,
   MINUTES_CARD_WORDS,
   minutesCardLine,
   type MinutesCardPayload,
 } from "@repo/validation";
-import { eventColorOf } from "../ui/chip";
 import {
   CardLine,
   CardLink,
@@ -32,18 +31,11 @@ import {
  * Open at all.
  */
 export function MinutesCard({ payload }: { payload: MinutesCardPayload }) {
-  const live = useEvent(payload.event_id ?? "");
-  const typeId =
-    (live.data as { event_type_id?: string | null } | undefined)
-      ?.event_type_id ?? null;
-  const types = useEventTypes({ enabled: !!typeId });
-  const type = typeId
-    ? (types.data ?? []).find((entry) => entry.id === typeId)
-    : undefined;
+  const stripe = useEventTypeColorKey(payload.event_id) ?? "plain";
   const title = payload.title.trim();
 
   return (
-    <CardShell stripe={eventColorOf(type?.color_key) ?? "plain"}>
+    <CardShell stripe={stripe}>
       <CardType>{MINUTES_CARD_WORDS.type}</CardType>
       {title ? <CardTitle text={title} /> : null}
       <div className="fr:mt-1 fr:flex fr:items-center fr:gap-3">

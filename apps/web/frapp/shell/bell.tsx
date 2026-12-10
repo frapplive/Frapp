@@ -87,6 +87,8 @@ type NotificationRow = {
  * exception since 2026-12-03 (#6450): the new chat opens a conversation and
  * a message in it, so a notice about one opens there (`entryAddress`), and
  * only a chat notice that names no conversation falls back to its page here.
+ * Minutes notices are the second (3B12, #7290): one that names its event
+ * opens that event's page, where the posted minutes are (`minutesEventOf`).
  */
 /** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
 const REPORT_QUEUE_PATH = oldSettingsWebPath({

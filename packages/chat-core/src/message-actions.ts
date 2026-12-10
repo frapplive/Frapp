@@ -61,6 +61,27 @@ export function isCardMessage(message: { kind?: string | null }): boolean {
 }
 
 /**
+ * Kinds the new look draws as a card that today's renderers still draw as
+ * their words (#7285): posted minutes sent to a channel, whose `content` is
+ * the sender's note or the server's one line for builds that can't draw the
+ * card. Not in {@link CARD_KINDS}, which today's web renderer switch must
+ * agree with (`registry.spec.tsx`), and today's app is frozen.
+ */
+const NEW_LOOK_CARD_KINDS: ReadonlySet<string> = new Set(["minutes"]);
+
+/**
+ * Whether the new look draws this message as a card: every
+ * {@link isCardMessage} kind, and minutes. A card is its own object in the
+ * channel (its own run, under its author line), and the pinned list and
+ * Copy text treat it as a card.
+ */
+export function isDrawnCard(message: { kind?: string | null }): boolean {
+  return (
+    isCardMessage(message) || NEW_LOOK_CARD_KINDS.has(message.kind ?? "text")
+  );
+}
+
+/**
  * Whether the viewer sent this message.
  *
  * `sender_id` is null on an imported archive row, which names its author in
@@ -528,9 +549,17 @@ export function canBlockSender(
  */
 export function copyableText(
   message: Pick<ChatMessage, "content" | "kind" | "is_deleted"> &
-    Partial<Pick<ChatMessage, "forwarded_from">>,
+    Partial<Pick<ChatMessage, "forwarded_from" | "payload">>,
 ): string | null {
   if (message.is_deleted || isCardMessage(message)) return null;
+  // A minutes card (#7285) copies the note its sender typed, and nothing
+  // when its words are the server's one line for older builds.
+  if (message.kind === "minutes") {
+    const label =
+      (message.payload as { content_is_label?: unknown } | null | undefined)
+        ?.content_is_label === true;
+    return !label && message.content.trim() ? message.content : null;
+  }
   if (message.content.trim()) return message.content;
   const copy = message.forwarded_from;
   if (!copy || copy.deleted || copy.sender_blocked) return null;
