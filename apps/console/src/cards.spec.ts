@@ -1039,7 +1039,7 @@ describe("a start on the saved prompt", () => {
     expect((await starts.accounts()).find((one) => one.label === "Account A")?.promptVersion).toBeNull();
     const made = await starts.start({ kind: "plan", issue: 1, account: A, by: owner });
     expect(await run("check_in", "planner", { issue: 1, state: "starting", connectors: ["Sentry"] })).toMatchObject({ checked_in: true });
-    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", steps: START_STEPS.plan, issue: 1, channel: null, message: null, model: MODEL_ASK });
+    expect(await run("get_start", "planner", { start: made.id, prompt_version: PROMPT_VERSION })).toEqual({ start: made.id, kind: "plan", depth: "standard", steps: START_STEPS.plan, issue: 1, channel: null, message: null, model: MODEL_ASK });
     expect(await run("get_issue", "planner", { number: 1 })).toMatchObject({ number: 1 });
     expect(await run("post_plan", "planner", { issue: 1, plan: "Change the one line." })).toMatchObject({ issue: 1, state: "waiting" });
     expect((await starts.accounts()).find((one) => one.label === "Account A")).toMatchObject({ promptVersion: PROMPT_VERSION });

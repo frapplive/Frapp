@@ -309,7 +309,7 @@ describe("the tools, and the exception for an incident", () => {
     // Before its session reads get_start, nobody may post a plan on the incident.
     expect(await refused("post_plan", SESSION_I, FINDING)).toBe("#20 is a live alert, which stays with its owner. Investigate it instead.");
     const steps = await run("get_start", SESSION_I, { start: answer.start, prompt_version: 1 });
-    expect(steps).toEqual({ start: answer.start, kind: "investigate", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
+    expect(steps).toEqual({ start: answer.start, kind: "investigate", depth: "standard", steps: START_STEPS.investigate, issue: 20, channel: null, message: null, model: MODEL_ASK });
     const { rows } = await db.query<{ bound_session: string }>("select bound_session from console.agent_starts where id = $1", [answer.start]);
     expect(rows[0]?.bound_session).toBe(SESSION_I);
     // Another session cannot take the start, or post on the incident.
