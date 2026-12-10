@@ -1,4 +1,4 @@
-import { memo, useMemo, type ReactNode } from "react";
+import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
 import {
   Keyboard,
   Pressable,
@@ -7,6 +7,7 @@ import {
   View,
   type AccessibilityActionEvent,
 } from "react-native";
+import { isViewableImage } from "@repo/chat-core/attachments";
 import { TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import { readDrawnCard } from "@repo/chat-core/card-lines";
 import { visibleReactions } from "@repo/chat-core/blocks";
@@ -18,6 +19,7 @@ import {
 } from "@repo/chat-core/message-actions";
 import { emojiFromActionType, type ChatMessage } from "@repo/chat-core/types";
 import { formatClockShort } from "@repo/formatting";
+import type { MessageAttachment } from "@repo/hooks";
 import { useMentionChips } from "@repo/hooks/mention-chips";
 import { MESSAGE_MENU_WORDS, MESSAGE_WORDS } from "@repo/validation";
 import { pressHaptic } from "@/lib/haptics";
@@ -35,6 +37,13 @@ import { useAccent } from "../ui/provider";
 import { touchReach } from "../ui/touch";
 import { FaceHat, NameFlair } from "./flair";
 import { MessageCard } from "./message-card";
+import {
+  MessageFiles,
+  MessageGifTile,
+  openChatFile,
+  spokenFiles,
+} from "./message-files";
+import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
 import {
   MessageBody,
@@ -90,6 +99,12 @@ export type { RowKit } from "./row-kit";
  * row with a card isn't one element to a screen reader: its name, time,
  * card and reactions are read in turn, and the row still offers its sheet
  * on press and hold and as an action.
+ *
+ * A message's photos and files sit under its words, and a GIF in their
+ * place (#7570, `./message-files`; in Bubbles bare on the speaker's side,
+ * not in a bubble, as web and today's phone chat draw them). A photo opens
+ * the photo viewer, which the row hosts. To a screen reader they are read
+ * in the row's label, and each is one of its actions.
  */
 export const MessageRow = memo(function MessageRow({
   message,
@@ -158,6 +173,24 @@ export const MessageRow = memo(function MessageRow({
   const opens =
     !!openActions && !tombstone && canOpenMessageActions(message, kit.viewerId);
   const held = opens && kit.heldId === message.id;
+  const hold = useMemo(
+    () =>
+      opens
+        ? () => {
+            pressHaptic();
+            openActions?.(message);
+          }
+        : undefined,
+    [opens, openActions, message],
+  );
+  // What the files' read handed up: their names for the label and actions,
+  // and the photos for the viewer, which opens on `viewing`.
+  const [read, setRead] = useState<readonly MessageAttachment[] | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
+  const closeViewer = useCallback(() => setViewing(null), []);
+  const hasFiles = !quiet && message.attachment_count > 0;
+  const gif = quiet ? null : (message.gif ?? null);
+  const shownFiles = hasFiles ? read : null;
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
   const replies = tombstone ? null : threadReplies(message, kit);
@@ -165,13 +198,23 @@ export const MessageRow = memo(function MessageRow({
     const all = [
       ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
       ...(actions ?? []),
+      ...(shownFiles ? fileActions(shownFiles) : []),
       ...(replies ? [threadAction(replies.count)] : []),
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(pickHere ? [PICK_REACTION_ACTION] : []),
       ...(seeReactions && reactions.length > 0 ? [SEE_REACTIONS_ACTION] : []),
     ];
     return all.length ? all : undefined;
-  }, [opens, actions, replies, reactionsOn, reactions, pickHere, seeReactions]);
+  }, [
+    opens,
+    actions,
+    shownFiles,
+    replies,
+    reactionsOn,
+    reactions,
+    pickHere,
+    seeReactions,
+  ]);
   const { density } = kit;
   const bubbles = density === "bubbles";
   const compact = density === "compact";
@@ -294,6 +337,18 @@ export const MessageRow = memo(function MessageRow({
         pickReaction={pickHere}
       />
     ) : null;
+  const filesNode = hasFiles ? (
+    <MessageFiles
+      message={message}
+      own={own}
+      onRead={setRead}
+      onOpenPhoto={setViewing}
+      onLongPress={hold}
+    />
+  ) : null;
+  const gifNode = gif ? (
+    <MessageGifTile gif={gif} own={own} onLongPress={hold} />
+  ) : null;
   const summary = replies ? (
     <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
   ) : null;
@@ -338,6 +393,8 @@ export const MessageRow = memo(function MessageRow({
                 {drawn}
               </View>
             ) : null)}
+          {filesNode}
+          {gifNode}
           {reactionRow}
           {summary}
           {failedLine}
@@ -355,6 +412,8 @@ export const MessageRow = memo(function MessageRow({
           {/* Compact's lead rides the words' first line; a card has none. */}
           {cardNode ? lead : null}
           {cardNode ?? drawn}
+          {filesNode}
+          {gifNode}
           {reactionRow}
           {summary}
           {failedLine}
@@ -373,14 +432,7 @@ export const MessageRow = memo(function MessageRow({
       // The row takes the touch now, so the list under it no longer closes
       // the keyboard on a tap: it does that itself, as it did before.
       onPress={dismissKeyboard}
-      onLongPress={
-        opens
-          ? () => {
-              pressHaptic();
-              openActions?.(message);
-            }
-          : undefined
-      }
+      onLongPress={hold}
       accessibilityLabel={
         card
           ? undefined
@@ -389,6 +441,8 @@ export const MessageRow = memo(function MessageRow({
               time,
               // What is drawn, not what was typed: no marks, no task's address.
               parsed ? parsed.spoken : words,
+              hasFiles ? spokenFiles(message, shownFiles) : null,
+              gif ? MESSAGE_WORDS.gif(gif.title) : null,
               edited ? MESSAGE_WORDS.edited : null,
               ...reactions.map(({ emoji, users }) =>
                 MESSAGE_WORDS.reactedWith(users.length, emoji),
@@ -410,6 +464,14 @@ export const MessageRow = memo(function MessageRow({
                 return;
               }
               if (links?.length && runLinkAction(links, name)) return;
+              if (shownFiles) {
+                const file = fileOfAction(shownFiles, name);
+                if (file) {
+                  if (isViewableImage(file.content_type)) setViewing(file.id);
+                  else openChatFile(file.download_url);
+                  return;
+                }
+              }
               if (name === OPEN_THREAD_ACTION) {
                 kit.openThread?.(message);
                 return;
@@ -442,9 +504,37 @@ export const MessageRow = memo(function MessageRow({
       ]}
     >
       {content}
+      {shownFiles ? (
+        <PhotoViewer
+          photos={shownFiles.filter((file) =>
+            isViewableImage(file.content_type),
+          )}
+          openId={viewing}
+          onShow={setViewing}
+          onClose={closeViewer}
+          sender={author.name}
+          sentAt={message.created_at}
+        />
+      ) : null}
     </Pressable>
   );
 });
+
+const FILE_ACTION = "open-file:";
+
+/** Each photo and file as an action on the row, named as its tile is. */
+function fileActions(files: readonly MessageAttachment[]) {
+  return files.map((file, index) => ({
+    name: `${FILE_ACTION}${index}`,
+    label: MESSAGE_WORDS.openPhoto(file.filename),
+  }));
+}
+
+function fileOfAction(files: readonly MessageAttachment[], name: string) {
+  return name.startsWith(FILE_ACTION)
+    ? files[Number(name.slice(FILE_ACTION.length))]
+    : undefined;
+}
 
 const dismissKeyboard = () => Keyboard.dismiss();
 

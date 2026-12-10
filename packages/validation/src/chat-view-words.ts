@@ -90,6 +90,33 @@ export const MESSAGE_WORDS = {
   /** Files that didn't load beside their message. */
   filesFailed: (count: number) =>
     count === 1 ? "The file didn't load." : `The ${count} files didn't load.`,
+  /**
+   * A message's photos and files, read in its row's label on the phone:
+   * "Photo", "3 photos, minutes.pdf". `files` is their names once read, or
+   * how many there are before.
+   */
+  attached: (photos: number, files: number | readonly string[]) =>
+    [
+      photos === 0 ? null : photos === 1 ? "Photo" : `${photos} photos`,
+      typeof files === "number"
+        ? files === 0
+          ? null
+          : files === 1
+            ? "1 file"
+            : `${files} files`
+        : files.join(", ") || null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  /** A message's files before anything says which are photos. */
+  attachments: (count: number) =>
+    count === 1 ? "1 attachment" : `${count} attachments`,
+  /** A GIF in a message, for a screen reader: "GIF: Happy dance". */
+  gif: (title: string) => (title ? `GIF: ${title}` : "GIF"),
+  /** The mark on a GIF held still (Play GIFs automatically is off). */
+  gifBadge: "GIF",
+  playGif: "Plays the GIF",
+  pauseGif: "Pauses the GIF",
   /** The row that holds back messages from a member you blocked. */
   hiddenCount: (count: number) =>
     count === 1

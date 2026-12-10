@@ -61,6 +61,8 @@ const GLYPH = {
   upload: "upload",
   minutes: "file-text",
   document: "file-text",
+  /** A file sent in a message (web's Lucide `paperclip`). */
+  attachment: "paperclip",
   photo: "image",
   poll: "bar-chart-2",
   invite: "user-plus",
