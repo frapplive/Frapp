@@ -128,9 +128,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "Profile's placeholder, served at /profile. A link that opens a part of " +
     "it stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/settings":
-    "Settings' window at User, served at /settings since 3F1 (#6456). A " +
-    "link to one of today's settings pages or a role (`?tab=`, `?page=`) " +
-    "stays on today's page until 3F10 maps each onto the window's pages.",
+    "Settings' window at User, served at /settings since 3F1 (#6456). " +
+    "Since 3F10 (#7452) an old link (`?tab=`, `?page=`, a role) opens its " +
+    "page in the window; one naming a channel, a Discord import, a study " +
+    "zone or a member (`?channel=`, `?tool=`, `?zone=`, `?member=`) stays " +
+    "on today's page until the window's page reads it.",
 };
 
 /**
@@ -176,9 +178,9 @@ const NEW_TREE_ROUTES = dashboardRoutes(
 const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
   "/x/settings/appearance":
     "Appearance (#6720), served at /settings/appearance: a member's own " +
-    "corners and spacing. Today's app has no page there. The flip PR adds " +
-    "its row to WEB_ADDRESSES and the spec's § Addresses, or Settings' " +
-    "stage (#6456) does if it gives the page another address first.",
+    "corners and spacing, a page of the Settings window under User since " +
+    "3F10 (#7452). Today's app has no page there. The flip PR adds its row " +
+    "to WEB_ADDRESSES and the spec's § Addresses.",
   "/x/settings/[page]":
     "One of User's pages in the Settings window (3F, #6456), served at " +
     "/settings/<page>. Today's app keeps them at /preferences. The flip PR " +
