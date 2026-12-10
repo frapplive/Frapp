@@ -177,6 +177,8 @@ const OFFICER = [
   "chapter-config:view",
   "chapter-config:manage",
   "roles:manage",
+  // Seeded wherever roles:manage is (#6529); every class write takes it.
+  "members:order",
   "members:view",
 ];
 
