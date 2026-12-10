@@ -78,6 +78,8 @@ const mutation = () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useResourcesData: () => state.data,
+  useMinutesMeetings: () => ({ meetings: [], byId: new Map() }),
+  useMinutesList: () => null,
   useDocument: (id: string, options?: { enabled?: boolean }) => {
     state.queried.push({ id, enabled: options?.enabled ?? true });
     const link = state.links[id];

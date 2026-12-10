@@ -13,6 +13,7 @@ import {
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
 import { useMeetingsOn } from "./chapter-gates";
+import type { FilterRow } from "./filter-rows";
 import { matchesWordStarts } from "./fuzzy-match";
 import { useActivity } from "./use-activity";
 import { useMemberDisplayNames } from "./use-members";
@@ -185,7 +186,7 @@ function gather(
   },
 ) {
   for (const doc of place.files) {
-    if (doc.meeting_id && doc.minutes) out.minutes.push(doc);
+    if (doc.meeting_id) out.minutes.push(doc);
     else out.files.push(doc);
   }
   for (const inside of place.folders) {
@@ -233,7 +234,17 @@ export function minutesList({
   const posted: MinutesListRow[] = [];
   const postedIds = new Set<string>();
   for (const doc of found.minutes) {
-    const minutes = doc.minutes!;
+    // A server from before #5949's `minutes` names the row by its title
+    // and the day it was filed.
+    const minutes = doc.minutes ?? {
+      event_name: doc.title,
+      event_start_time: doc.created_at,
+      meeting_type: "other" as const,
+      decision_count: 0,
+      action_item_count: 0,
+      recorded: false,
+      gist: null,
+    };
     const meetingId = doc.meeting_id!;
     // A minutes row is filed once; a copy left behind by a move is one row.
     if (postedIds.has(meetingId)) continue;
@@ -446,4 +457,40 @@ export function useMinutesList({
       query,
     ],
   );
+}
+
+/**
+ * R7Find's All | Chapter | Exec | Committees, as the header's Filter row
+ * (Paul's 2026-12-01 ruling: no switch over a list; plan 161), each option
+ * with how many it keeps. Its chip says the type alone.
+ */
+export function minutesFilterRow({
+  counts,
+  value,
+  onChange,
+}: {
+  counts: Record<MinutesListFilter, number>;
+  value: MinutesListFilter;
+  onChange: (value: MinutesListFilter) => void;
+}): FilterRow {
+  return {
+    key: "meeting-type",
+    label: MINUTES_LIST_WORDS.filter,
+    options: MINUTES_LIST_FILTERS.map((filter) => ({
+      value: filter,
+      label: MINUTES_LIST_WORDS.filterOption(
+        MINUTES_LIST_WORDS.filterLabels[filter],
+        counts[filter],
+      ),
+      short: MINUTES_LIST_WORDS.filterLabels[filter],
+    })),
+    value,
+    anyValue: "all",
+    onChange: (next) =>
+      onChange(
+        (MINUTES_LIST_FILTERS as readonly string[]).includes(next)
+          ? (next as MinutesListFilter)
+          : "all",
+      ),
+  };
 }

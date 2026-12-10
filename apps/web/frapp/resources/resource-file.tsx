@@ -13,7 +13,7 @@ import {
   type ResourcesData,
 } from "@repo/hooks";
 import { classifyFile, driveLink, isDriveCopy } from "@repo/hooks/document-library";
-import { backLabel, closeLabel, moreLabel } from "@repo/validation";
+import { backLabel, closeLabel, minutesWebHref, moreLabel } from "@repo/validation";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { Button } from "../ui/button";
 import { IconButton } from "../ui/icon-button";
@@ -24,7 +24,7 @@ import { EmptyLine, ErrorCard } from "../ui/states";
 import { FileSkeleton, ImageFile, PdfFile } from "./file-view";
 import { previewKind, previewLabel } from "@repo/hooks/preview-kind";
 import type { useResourceMenu } from "./resource-menu";
-import { folderPath, minutesPath } from "./resource-paths";
+import { folderPath } from "./resource-paths";
 import { DriveMark } from "./resource-rows";
 
 type ResourceMenu = ReturnType<typeof useResourceMenu>;
@@ -59,7 +59,7 @@ export function ResourceFile({
   const doc = index?.documents.find((row) => row.id === id) ?? null;
   const minutes = doc?.meeting_id ?? null;
   useEffect(() => {
-    if (minutes) router.replace(minutesPath(minutes));
+    if (minutes) router.replace(minutesWebHref(minutes));
   }, [minutes, router]);
 
   const place = index && doc ? resourcePlaceOf(index, doc) : null;

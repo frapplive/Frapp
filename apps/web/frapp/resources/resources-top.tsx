@@ -27,7 +27,7 @@ import { ResourceFolderRow } from "./resources-place";
  * all, then the first level's folders, each saying how much it holds and
  * who sees it, and any file that sits at the top. A burst of uploads to one
  * folder is one row that opens the folder. Minutes is a folder row like the
- * others: its dated list is 3B10's (R7Find).
+ * others, which opens on its dated list (R7Find, `resources-minutes.tsx`).
  */
 export function ResourcesTopView({
   index,

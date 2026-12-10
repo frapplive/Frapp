@@ -27,10 +27,12 @@ import {
   fileMenu,
   folderMenu,
   menuFolderOf,
+  minutesOpening,
   resourcePlaceOf,
   selectDownloadUrl,
   selectForcedDownloadUrl,
   useDocumentDownloadUrl,
+  useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
@@ -62,7 +64,7 @@ import { MoveResourceDialog } from "./resource-move";
 import {
   accessPath,
   folderPath,
-  minutesPath,
+  minutesOpeningPath,
   uploadPath,
 } from "./resource-paths";
 
@@ -137,7 +139,9 @@ type Dialog =
  * and Who can see over the place (`uploadPath`, `accessPath`), New folder
  * and Move are dialogs, and Upload a new version picks the file and sends
  * it (3C6, #7298; 3C9, #7301). A file opens in the new look's viewer (3C7,
- * #7299), and minutes their meeting's page until 3B builds its own.
+ * #7299), and minutes on their meeting's page (3C10, #7302;
+ * `minutesOpening`), which is the address Copy link gives too: an event's
+ * `/events?event=<id>` opens on either app.
  */
 export function useResourceMenu(
   data: ResourcesData,
@@ -152,6 +156,8 @@ export function useResourceMenu(
   const setPin = useSetDocumentPin();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
+  // Which meeting each minutes row files, for where a press on it goes.
+  const { byId: minutesById } = useMinutesMeetings();
   // Upload a new version: the file input, and the file it replaces.
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<ResourceDocumentRow | null>(null);
@@ -207,10 +213,14 @@ export function useResourceMenu(
   // A file opens in the viewer at its own address (3C7, `resource-file.tsx`):
   // it reads the file through its inline link and never loads that link as
   // a page (`chapter-docs.md` § Two links), which a bare new tab would.
+  const fileHref = (doc: ResourceDocumentRow) =>
+    doc.meeting_id
+      ? minutesOpeningPath(
+          minutesOpening(doc.meeting_id, minutesById.get(doc.meeting_id)),
+        )
+      : documentWebHref(doc.id);
   const openFile = (doc: ResourceDocumentRow) => {
-    router.push(
-      doc.meeting_id ? minutesPath(doc.meeting_id) : documentWebHref(doc.id),
-    );
+    router.push(fileHref(doc));
   };
 
   const download = (doc: ResourceDocumentRow) => {
@@ -271,9 +281,7 @@ export function useResourceMenu(
           download(doc);
           return;
         case "copy-link":
-          copyLink(
-            doc.meeting_id ? minutesPath(doc.meeting_id) : documentWebHref(doc.id),
-          );
+          copyLink(fileHref(doc));
           return;
         case "details":
           setDialog({ kind: "details", doc });

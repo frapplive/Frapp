@@ -9,6 +9,7 @@ import {
 import {
   MINUTES_LIST_WORDS,
   isMinutesPlace,
+  minutesFilterRow,
   minutesList,
   minutesListTitle,
   minutesOpening,
@@ -337,5 +338,26 @@ describe("where minutes open", () => {
       kind: "today",
       meetingId: "m-29",
     });
+  });
+});
+
+describe("minutesFilterRow", () => {
+  it("offers each type with its count, and its chip says the type alone", () => {
+    const picked: string[] = [];
+    const row = minutesFilterRow({
+      counts: { all: 34, chapter: 13, exec: 13, committee: 8 },
+      value: "all",
+      onChange: (value) => picked.push(value),
+    });
+    expect(row.options.map((option) => option.label)).toEqual([
+      "All 34",
+      "Chapter 13",
+      "Exec 13",
+      "Committees 8",
+    ]);
+    expect(row.options[3]!.short).toBe("Committees");
+    row.onChange("exec");
+    row.onChange("nonsense");
+    expect(picked).toEqual(["exec", "all"]);
   });
 });
