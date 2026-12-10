@@ -303,6 +303,18 @@ function Title({
  */
 const RoleContext = createContext<TypeRoleName>("body");
 
+/**
+ * What a tap on an `@` chip does, from its words (`@Sam`): open who it
+ * names (#3726, `mentionedUserId`), or `null` for one that names no one (a
+ * role, someone who left), which stays a plain chip; and the row's press
+ * and hold, which a held chip still opens. `null` where chips are only drawn.
+ */
+export type ChipPress = {
+  open: (handle: string) => (() => void) | null;
+  hold?: () => void;
+};
+const ChipPressContext = createContext<ChipPress | null>(null);
+
 /** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
 function EmojiElement({
   node,
@@ -320,12 +332,17 @@ function EmojiElement({
  * An `@` word that pinged someone: the chapter's colour, semibold as web's
  * chip, and never lighter than a bold run it sits in.
  */
-function Mention({ children }: { children?: ReactNode }) {
+function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
   const accent = useAccent();
   const onAccent = useContext(OnAccentContext);
+  const chip = useContext(ChipPressContext);
   const { bold, italic } = useContext(EmphasisContext);
+  const open = chip ? chip.open(textOf(node as HastNode)) : null;
   return (
     <Text
+      accessibilityRole={open ? "link" : undefined}
+      onPress={open ?? undefined}
+      onLongPress={open ? chip?.hold : undefined}
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: accent.text,
@@ -395,7 +412,7 @@ export const WORD_COMPONENTS: Components = {
   ),
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
-  mark: ({ children }) => <Mention>{children}</Mention>,
+  mark: ({ node, children }) => <Mention node={node}>{children}</Mention>,
 };
 
 const COMPONENTS: Components = {
@@ -429,6 +446,7 @@ export function MessageBody({
   leading,
   trailing,
   onAccent = false,
+  onChip = null,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
@@ -439,24 +457,28 @@ export function MessageBody({
   trailing?: ReactNode;
   /** Drawn on the viewer's own bubble (`OnAccentContext`). */
   onAccent?: boolean;
+  /** What a tap on an `@` chip does (`ChipPressContext`). */
+  onChip?: ChipPress | null;
 }) {
   const accent = useAccent();
   return (
-    <OnAccentContext.Provider value={onAccent}>
-      <Text
-        style={[
-          styles.body,
-          onAccent ? { color: accent.onPrimary } : null,
-          style,
-        ]}
-      >
-        {leading}
-        {leading && parsed.leadingOnOwnLine ? "\n" : null}
-        {parsed.body}
-        {trailing && parsed.trailingOnOwnLine ? "\n" : null}
-        {trailing}
-      </Text>
-    </OnAccentContext.Provider>
+    <ChipPressContext.Provider value={onChip}>
+      <OnAccentContext.Provider value={onAccent}>
+        <Text
+          style={[
+            styles.body,
+            onAccent ? { color: accent.onPrimary } : null,
+            style,
+          ]}
+        >
+          {leading}
+          {leading && parsed.leadingOnOwnLine ? "\n" : null}
+          {parsed.body}
+          {trailing && parsed.trailingOnOwnLine ? "\n" : null}
+          {trailing}
+        </Text>
+      </OnAccentContext.Provider>
+    </ChipPressContext.Provider>
   );
 }
 

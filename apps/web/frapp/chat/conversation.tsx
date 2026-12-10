@@ -45,7 +45,6 @@ import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   otherMemberId,
-  resolveAuthorAvatar,
   resolveAuthorLabel,
   useBookmarkedMessageIds,
   useBookmarkMessage,
@@ -151,6 +150,8 @@ import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
+import { PersonPane } from "./person-pane";
+import { useRowPeople } from "./row-people";
 import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
@@ -261,7 +262,19 @@ export function Conversation({
   const hasMembers = channel.type !== "DM";
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
-  const [asked, setAsked] = useState<AskedPane | null>(null);
+  // The pane asked for, or the member whose profile a name, face or chip
+  // opened (#3726): one state, so anything that asks for a pane, or gives
+  // the middle back, replaces a profile too.
+  const [asking, setAsking] = useState<AskedPane | { person: string } | null>(
+    null,
+  );
+  const asked = typeof asking === "string" ? asking : null;
+  const person = typeof asking === "object" && asking ? asking.person : null;
+  const setAsked = setAsking;
+  const setPerson = useCallback(
+    (userId: string | null) => setAsking(userId ? { person: userId } : null),
+    [setAsking],
+  );
   const remembers = !narrow && !direct;
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
@@ -269,6 +282,7 @@ export function Conversation({
     hasMembers,
     membersShown: remembers ? membersShown : membersHere,
     asked,
+    person,
     channel: !direct,
   });
   const membersOpen = side?.kind === "members";
@@ -276,10 +290,11 @@ export function Conversation({
     remembers ? setMembersShown(shown) : setMembersHere(shown);
   // Opening is a step in history; closing goes Back over it when this tab
   // pushed it, as today's chat does, so Back never lands on the same page.
-  const openThread = useCallback(
-    (message: ChatMessage) => pushAddress({ [CHAT_THREAD_PARAM]: message.id }),
-    [],
-  );
+  // A thread takes the pane from a profile, which doesn't come back after.
+  const openThread = useCallback((message: ChatMessage) => {
+    setAsking((now) => (typeof now === "object" ? null : now));
+    pushAddress({ [CHAT_THREAD_PARAM]: message.id });
+  }, [setAsking]);
   const closeThread = () => closeAddress([CHAT_THREAD_PARAM]);
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
@@ -736,26 +751,30 @@ export function Conversation({
   const readers = direct ? (channel.member_ids?.length ?? null) : memberCount;
   const { act: answer } = chat;
 
+  const people = useRowPeople({
+    channelId,
+    messages: chat.messages,
+    byId,
+    blockState,
+    viewerId,
+  });
+  // A profile takes the pane; one opened from a thread's row takes it from
+  // the thread, as a header pane does.
+  const openProfile = useCallback(
+    (userId: string) => {
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      setPerson(userId);
+    },
+    [params, setPerson],
+  );
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
-      authorOf: (message) => ({
-        name: authorName(message),
-        src: resolveAuthorAvatar(message, avatarFor, undefined),
-        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
-      }),
-      nameOf: (userId) =>
-        resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+      ...people,
+      openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
-      quoteOf: (message) => {
-        const original = message.reply_to_id
-          ? byId.get(message.reply_to_id)
-          : undefined;
-        return original
-          ? { name: authorName(original), text: replyPreviewText(original) }
-          : null;
-      },
       menuOf,
       canReply,
       startReply,
@@ -786,11 +805,6 @@ export function Conversation({
       albumOffer,
       viewerId,
       blockState,
-      authorName,
-      avatarFor,
-      avatarTintFor,
-      nameFor,
-      byId,
       menuOf,
       canReply,
       startReply,
@@ -806,6 +820,8 @@ export function Conversation({
       takesAnswers,
       answer,
       readers,
+      people,
+      openProfile,
     ],
   );
 
@@ -817,6 +833,9 @@ export function Conversation({
       viewerId,
       authorOf: kit.authorOf,
       nameOf: kit.nameOf,
+      openProfile,
+      mentionedIn: kit.mentionedIn,
+      forwardOf: kit.forwardOf,
       isMember,
       canManage,
       canReply: canReplyInThread,
@@ -845,6 +864,9 @@ export function Conversation({
       viewerId,
       kit.authorOf,
       kit.nameOf,
+      openProfile,
+      kit.mentionedIn,
+      kit.forwardOf,
       isMember,
       canManage,
       canReplyInThread,
@@ -879,9 +901,11 @@ export function Conversation({
         onBack: () =>
           side?.kind === "thread"
             ? closeThread()
-            : side?.kind === "members"
-              ? setMembers(false)
-              : setAsked(null),
+            : side?.kind === "person"
+              ? setPerson(null)
+              : side?.kind === "members"
+                ? setMembers(false)
+                : setAsked(null),
       }
     : undefined;
   // The pinned messages the conversation holds: the pinned list is read
@@ -905,6 +929,13 @@ export function Conversation({
         heldRoot={byId.get(side.rootId) ?? null}
         tools={threadTools}
         onClose={closeThread}
+        back={backToConversation}
+      />
+    ) : side?.kind === "person" ? (
+      <PersonPane
+        userId={side.userId}
+        viewerId={viewerId}
+        onClose={() => setPerson(null)}
         back={backToConversation}
       />
     ) : side?.kind === "members" ? (
