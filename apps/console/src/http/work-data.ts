@@ -76,6 +76,10 @@ export interface WorkInput {
   goes?: readonly GoStart[];
 }
 
+/** What Start all says before the press when a yes it gives is an epic's go (#7017): "Also gives #10 a go for its steps' plans". */
+export const goNote = (issues: readonly number[]): string | null =>
+  issues.length ? `Also gives ${issues.map((one) => `#${one}`).join(", ")} ${issues.length === 1 ? "a go" : "goes"} for ${issues.length === 1 ? "its" : "their"} steps' plans` : null;
+
 /** "Start 3 builds": Start all's button (#7017). */
 export const startAllLabel = (count: number) => `Start ${count} ${count === 1 ? "build" : "builds"}`;
 
@@ -313,7 +317,8 @@ function goOf(one: Piece, input: Pick<WorkInput, "goes" | "owner" | "reader">): 
   if (one.number === null || one.isPull || one.merged) return null;
   const found = input.goes?.find((each) => each.issue === one.number);
   if (!found) return null;
-  return { words: `Started on ${found.byLogin}'s go of #${found.epic}`, card: found.card, hold: one.pull === null && (input.owner || input.reader === found.byGithubId) };
+  // No Hold once its pull request is open, by the one rule `holdGo` refuses by (goes.ts `HAS_PULL`).
+  return { words: `Started on ${found.byLogin}'s go of #${found.epic}`, card: found.card, hold: !found.hasPull && one.pull === null && (input.owner || input.reader === found.byGithubId) };
 }
 
 /** Rows in their order, each child under the row it hangs from, depth first. */
@@ -510,11 +515,11 @@ export function workData(input: WorkInput): WorkData {
   // Start all (#7017): every Needs you row whose open plan card recommends a building option, in the order drawn.
   const startable = order("needs_you").flatMap((row) => {
     const card = pieces.get(row.key)?.card;
-    return card && card.state === "open" && recommendedBuild(card) !== null ? [card.id] : [];
+    return card && card.state === "open" && recommendedBuild(card) !== null ? [card] : [];
   });
   return {
     atATime: input.atATime,
-    startAll: startable.length >= 2 ? { count: startable.length, cards: startable, label: startAllLabel(startable.length) } : null,
+    startAll: startable.length >= 2 ? { count: startable.length, cards: startable.map((card) => card.id), label: startAllLabel(startable.length), note: goNote(startable.filter((card) => card.givesGo).map((card) => card.issue)) } : null,
     running: input.running.filter((start) => !start.start.limitUntil || start.start.limitUntil.getTime() <= input.now.getTime()).length,
     owner: input.owner,
     // Needs you only when something does (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing").

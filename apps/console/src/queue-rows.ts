@@ -60,10 +60,19 @@ export async function lineUpGivenBack(tx: Db, start: number, now: Date): Promise
  * option that builds, or none: the yes from the issue's page or a tool), as `giveBack` does (starts.ts).
  */
 export async function reopenCard(tx: Db, plan: number): Promise<void> {
-  await tx.query(
-    "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null " +
+  const { rows } = await tx.query<{ id: string | number }>(
+    "update console.agent_cards set state = 'open', answer_option = null, answer_text = null, answered_by_github_id = null, answered_by_login = null, answered_at = null, go_id = null " +
       "where id = (select id from console.agent_cards where plan_id = $1 order by id desc limit 1) and state = 'answered' " +
-      "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false))",
+      "and ((answer_option is null and answer_text is null) or coalesce((options -> answer_option::int ->> 'builds')::boolean, false)) returning id",
     [plan],
   );
+  for (const row of rows) await dropGoOf(tx, Number(row.id));
+}
+
+/**
+ * A yes taken back takes its epic's go with it (#7017): the go that yes gave is revoked, by the console, so its steps'
+ * plans get cards again until a new yes gives a new one.
+ */
+export async function dropGoOf(tx: Db, card: number): Promise<void> {
+  await tx.query("update console.epic_goes set revoked_at = now(), revoked_by_login = 'console' where card_id = $1 and revoked_at is null", [card]);
 }

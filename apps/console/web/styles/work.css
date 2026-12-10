@@ -141,3 +141,4 @@
 .wsh{display:flex;align-items:center;gap:8px}
 .wsh .sec{flex:1;min-width:0}
 .wgo{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wsn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

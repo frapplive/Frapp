@@ -29,7 +29,7 @@ import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type PlanCard } from "./starts.js";
 import { item as readItem } from "./work.js";
-import { givesGo, recordGo } from "./goes.js";
+import { recordGo } from "./goes.js";
 
 type CardOption = PlanCard["options"][number];
 
@@ -632,19 +632,20 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
           await db.query(
             "update console.agent_cards c set state = case p.state when 'waiting' then 'open' when 'replaced' then 'withdrawn' else 'answered' end, answer_option = null, answer_text = null, " +
               "answered_by_github_id = case when p.state = 'built' then c.answered_by_github_id end, answered_by_login = case when p.state = 'built' then c.answered_by_login end, " +
-              "answered_at = case when p.state = 'built' then c.answered_at end " +
+              "answered_at = case when p.state = 'built' then c.answered_at end, go_id = case when p.state = 'built' then c.go_id end " +
               "from console.agent_plans p where p.id = c.plan_id and c.id = $1 and c.state = 'answered' and c.answered_at = $2",
             [id, at],
           );
           throw error;
         }
-        // A yes to a plan whose work is its steps is a go for their plans too (#7017). Its build is placed, so a failure to
-        // record the go is logged, never the press's: the steps' plans then get cards, as before.
-        if (card.planId !== null) {
+        // A person's yes to a plan whose work is its steps is a go for their plans too (#7017), by the rule the card said
+        // before the press (`givesGo`). A yes given on a go gives none of its own: one go reaches only as far as its giver
+        // chose. Its build is placed, so a failure to record the go is logged, never the press's: its steps then get cards.
+        if (card.planId !== null && card.givesGo && by.go === undefined) {
           const plan = card.planId;
-          await givesGo(db, plan, card.issue)
-            .then((go) => (go ? recordGo(db, { issue: card.issue, card: id, plan, by: { githubId: by.githubId, login: by.login } }, at) : null))
-            .catch((error: unknown) => log(JSON.stringify({ event: "go_not_recorded", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+          await recordGo(db, { issue: card.issue, card: id, plan, by: { githubId: by.githubId, login: by.login } }, at).catch((error: unknown) =>
+            log(JSON.stringify({ event: "go_not_recorded", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })),
+          );
         }
       }
       // An answer that starts no build (#7187) leaves none waiting for a yes: the plan's own row goes from the line. A later
@@ -652,7 +653,8 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       if (!builds && card.planId !== null) {
         await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}) });
+      // An answer given on an epic's go (#7017) says so: no person pressed it, and the go names who gave the yes it stands on.
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(by.go !== undefined ? { go: by.go } : {}) });
       // An `ask` card's answer to a session that has stopped starts one that picks its work up (#6887 step 2b). A failure
       // to start leaves the card answered, and the sweep tries again.
       let resumed: Resumed | null = null;

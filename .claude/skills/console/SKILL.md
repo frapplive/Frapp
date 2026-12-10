@@ -156,13 +156,11 @@ calls, when you need to know what another agent did. What each tool takes:
 [`developer-console.md` § Starting agents](../../../docs/guides/developer-console.md#starting-agents).
 
 An epic's steps can build without a card each (#7017). When your plan's work is the issue's
-sub-issues (it files them, or works through them), set `files_steps: true`: a yes to it is then a
-go for their plans. When you plan a step of an issue that has a go, `post_plan` asks for
-`new_decision`: true when the plan picks between product or design options the parent's plan did not
-settle, adds scope the parent did not name, or touches a raise-first area of AGENTS.md § ADR
-discipline; otherwise false, and the build starts on the go with no card. Either way you still check
-in as waiting for review and stop. How a go is given, held and revoked:
-[`developer-console.md` § Decision cards](../../../docs/guides/developer-console.md#decision-cards).
+sub-issues (it files them, or works through them), set `files_steps: true`: a yes on its card is
+then a go for their plans. When you plan a step of an issue that has a go, `post_plan` asks for
+`new_decision`, and its description says when it is true; with `false` the build starts on the go
+with no card. Either way you still check in as waiting for review and stop. How a go is given, held
+and revoked: [`developer-console.md` § Decision cards](../../../docs/guides/developer-console.md#decision-cards).
 
 ## Other agents
 

@@ -107,7 +107,7 @@ describe("Start all (#7017)", () => {
 
     const before = await owner.work();
     expect(needsYou(before)).toHaveLength(3);
-    expect(before.startAll).toEqual({ count: 2, cards: [two.card, three.card], label: "Start 2 builds" });
+    expect(before.startAll).toEqual({ count: 2, cards: [two.card, three.card], label: "Start 2 builds", note: null });
     // Someone who may answer none of them is offered nothing.
     expect((await (await signedIn(STRANGER)).work()).startAll).toBeNull();
 

@@ -18,7 +18,7 @@ import { personFor } from "../home.js";
 import { quietFor, releaseWords } from "../issue-now.js";
 import { dayLabel } from "../metrics.js";
 import type { Queue } from "../queue.js";
-import { goesOn, mayStopGo, revokeGo, type Go } from "../goes.js";
+import { gaveAGo, goesOn, mayStopGo, revokeGo, type Go } from "../goes.js";
 import { roadmap, type EpicCounts, type EpicSummary, type NextStep, type Roadmap } from "../roadmap.js";
 import type { Session } from "../sessions.js";
 import { outOfUsageNow, releaseOne, stalledNow, stuckNow, underEpic, type OutOfUsage, type StuckItem } from "../stalls.js";
@@ -373,8 +373,10 @@ export function createRoadmapRoutes(host: RoadmapHost) {
         if (ask.all) page.set("all", "1");
         if (ask.stuck) page.set("show", "stuck");
         if (ask.epic !== null) page.set("epic", String(ask.epic));
-        // Park shows for the owner only, and Revoke on a go for its giver too (#7017), so the owner's answer is kept apart, and anyone else's per person.
-        await host.keptJson(request, response, epicsRead(page), owner ? "owner" : String(session.githubId), () => readRoadmap(ask, { githubId: session.githubId, owner }));
+        // Park shows for the owner only, and Revoke on a go for its giver too (#7017): the owner's answer is kept apart, a
+        // giver's per person, and everyone else's is one answer.
+        const key = owner ? "owner" : (await gaveAGo(db, session.githubId)) ? String(session.githubId) : "anyone";
+        await host.keptJson(request, response, epicsRead(page), key, () => readRoadmap(ask, { githubId: session.githubId, owner }));
         return true;
       }
       // All issues (#7181): the board for the address's filter. Read afresh each time, as Issues' page was: whether New

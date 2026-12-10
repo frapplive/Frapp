@@ -199,7 +199,7 @@ export interface WorkData {
    * "Start N builds" over Needs you (#7017): the plans' cards this reader may answer whose recommended option builds, each
    * answered with that option as their own pick. Null when fewer than two: one row has its own button.
    */
-  startAll: { count: number; cards: readonly number[]; label: string } | null;
+  startAll: { count: number; cards: readonly number[]; label: string; /** Said beside the button when a yes it gives is an epic's go. */ note: string | null } | null;
   /** Its sections in order; Needs you only when it holds a row (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing"). */
   sections: readonly WorkSectionData[];
   /** "Copied from GitHub 3m ago", or that it never was. */

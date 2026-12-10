@@ -246,7 +246,7 @@ describe("the Work page (#7420)", () => {
 
 describe("fewer plan approvals on Work (#7017)", () => {
   it("offers Start all over Needs you, sends the cards it counted, and says what came of it once Needs you is gone", async () => {
-    const offered: WorkData = { ...DATA, startAll: { count: 2, cards: [7, 8], label: "Start 2 builds" } };
+    const offered: WorkData = { ...DATA, startAll: { count: 2, cards: [7, 8], label: "Start 2 builds", note: "Also gives #6 a go for its steps' plans" } };
     const after: WorkData = { ...DATA, sections: DATA.sections.filter((section) => section.key !== "needs_you") };
     let reads: Record<string, unknown> = {};
     const drawn = await opened(
@@ -260,7 +260,9 @@ describe("fewer plan approvals on Work (#7017)", () => {
     );
     reads = drawn.reads;
     const needs = document.getElementById("needs_you") as HTMLElement;
-    fireEvent.click(within(needs).getByRole("button", { name: "Start 2 builds: answer each plan with its recommended option" }));
+    // A yes it gives that is an epic's go is said before the press.
+    expect(within(needs).getByText("Also gives #6 a go for its steps' plans")).toBeTruthy();
+    fireEvent.click(within(needs).getByRole("button", { name: "Start 2 builds: answer each plan with its recommended option. Also gives #6 a go for its steps' plans" }));
     expect((await screen.findByRole("status")).textContent).toBe("Started 1, 1 waits in line.");
     expect(posts(drawn.asked)).toEqual(["POST /queue/build-all cards=7%2C8"]);
     await waitFor(() => expect(document.getElementById("needs_you")).toBeNull());

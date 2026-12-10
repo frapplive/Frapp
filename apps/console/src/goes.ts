@@ -56,16 +56,6 @@ const GO_COLUMNS = "g.id, g.issue, g.card_id, g.plan_id, g.by_github_id, g.by_lo
 
 export { NEW_DECISION_RULE } from "./go-rule.js";
 
-/** Whether a yes to this plan is a go: its author said its work is its steps, or its issue already has open sub-issues. */
-export async function givesGo(db: Db, plan: number, issue: number): Promise<boolean> {
-  const { rows } = await db.query<{ go: boolean }>(
-    "select coalesce((select files_steps from console.agent_plans where id = $1), false) " +
-      "or exists (select 1 from console.github_items where parent_number = $2 and not is_pull and state = 'open') as go",
-    [plan, issue],
-  );
-  return rows[0]?.go === true;
-}
-
 /** Records a go on `issue` from the card answered. An issue that already has one keeps the first: one go per issue at a time. */
 export async function recordGo(db: Db, given: { issue: number; card: number; plan: number; by: { githubId: number; login: string } }, at: Date): Promise<number | null> {
   const { rows } = await db.query<{ id: string | number }>(
@@ -77,12 +67,17 @@ export async function recordGo(db: Db, given: { issue: number; card: number; pla
   return id;
 }
 
-/** The go a step of `issue` would build on: the nearest parent (up to GO_DEPTH) with one that is not revoked. Never the issue's own. */
+/**
+ * The go a step of `issue` would build on: the nearest parent (up to GO_DEPTH) with one that is not revoked, on an issue
+ * still open and not parked. Never the issue's own. A closed or parked epic's go starts nothing: the owner's hold on the
+ * epic holds its steps too, and the go is back once the hold comes off.
+ */
 export async function goAbove(db: Db, issue: number): Promise<Go | null> {
   const { rows } = await db.query<GoRecord & { depth: number }>(
     "with recursive up (number, depth) as (select parent_number, 1 from console.github_items where number = $1 and parent_number is not null " +
       "union all select i.parent_number, up.depth + 1 from up join console.github_items i on i.number = up.number where i.parent_number is not null and up.depth < $2) " +
-      `select ${GO_COLUMNS}, up.depth from up join console.epic_goes g on g.issue = up.number and g.revoked_at is null order by up.depth limit 1`,
+      `select ${GO_COLUMNS}, up.depth from up join console.epic_goes g on g.issue = up.number and g.revoked_at is null ` +
+      "join console.github_items e on e.number = g.issue and e.state = 'open' and not e.labels @> '[\"parked\"]'::jsonb order by up.depth limit 1",
     [issue, GO_DEPTH],
   );
   return rows[0] ? toGo(rows[0]) : null;
@@ -93,6 +88,12 @@ export async function goesOn(db: Db, issues: readonly number[]): Promise<Map<num
   if (!issues.length) return new Map();
   const { rows } = await db.query<GoRecord>(`select ${GO_COLUMNS} from console.epic_goes g where g.revoked_at is null and g.issue = any($1::int[])`, [[...new Set(issues)]]);
   return new Map(rows.map((row) => [Number(row.issue), toGo(row)]));
+}
+
+/** Whether this person gave a go still standing: only then does a Roadmap answer offer them Revoke. */
+export async function gaveAGo(db: Db, githubId: number): Promise<boolean> {
+  const { rows } = await db.query("select 1 from console.epic_goes where by_github_id = $1 and revoked_at is null limit 1", [githubId]);
+  return rows.length > 0;
 }
 
 /** Who may take a go back, or hold a step started on it: its giver, or the owner. */
@@ -122,7 +123,17 @@ export interface GoStart {
   row: number | null;
   /** Its start once it started; null while it waits. */
   start: number | null;
+  /** Its pull request is open (`HAS_PULL`): it is reviewed as usual, and Hold is not offered. */
+  hasPull: boolean;
 }
+
+/**
+ * Whether step `c.issue`'s build, start `s`, has opened a pull request: an open one that closes the issue, or one from a
+ * branch a session of that start checked in on. The one rule Work's Hold and `holdGo` both read.
+ */
+const HAS_PULL =
+  "(exists (select 1 from console.github_items op where op.is_pull and op.state = 'open' and op.closes @> to_jsonb(array[c.issue])) " +
+  `or (s.id is not null and exists (select 1 from console.agent_sessions g join console.github_pulls d on d.head_ref = g.branch join console.github_items op on op.number = d.number and op.is_pull and op.state = 'open' where g.branch is not null and ${SESSION_OF})))`;
 
 /** Every step started on a go whose card is still answered by it, with its build in line or holding a slot. */
 export async function goStarts(db: Db): Promise<GoStart[]> {
@@ -135,8 +146,9 @@ export async function goStarts(db: Db): Promise<GoStart[]> {
     by_login: string;
     row: string | number | null;
     start: string | number | null;
+    has_pull: boolean;
   }>(
-    "select c.id as card, c.issue, c.plan_id, g.issue as epic, g.by_github_id, g.by_login, q.id as row, s.id as start " +
+    `select c.id as card, c.issue, c.plan_id, g.issue as epic, g.by_github_id, g.by_login, q.id as row, s.id as start, ${HAS_PULL} as has_pull ` +
       "from console.agent_cards c join console.epic_goes g on g.id = c.go_id join console.agent_plans p on p.id = c.plan_id " +
       "left join lateral (select id from console.agent_queue where plan_id = c.plan_id and kind = 'build' and state in ('waiting', 'held', 'starting') order by id desc limit 1) q on true " +
       "left join console.agent_starts s on s.id = p.build_start_id and p.state = 'built' and s.outcome = 'started' and s.released_at is null " +
@@ -151,6 +163,7 @@ export async function goStarts(db: Db): Promise<GoStart[]> {
     byLogin: row.by_login,
     row: row.row === null ? null : Number(row.row),
     start: row.start === null ? null : Number(row.start),
+    hasPull: row.has_pull === true,
   }));
 }
 
@@ -177,7 +190,7 @@ export async function holdGo(
   card: number,
   who: { githubId: number; login: string; owner: boolean },
   at: Date,
-): Promise<{ held: "line" | "started"; issue: number } | { refused: HoldRefused }> {
+): Promise<{ held: "line"; issue: number } | { held: "started"; issue: number; told: boolean } | { refused: HoldRefused }> {
   const found = (await goStarts(db)).find((one) => one.card === card);
   if (!found) return { refused: "gone" };
   if (!mayStopGo(found, who)) return { refused: "not_allowed" };
@@ -185,36 +198,37 @@ export async function holdGo(
     // The row's asker is the go's giver, and the owner may cancel any row: either may hold it.
     const cancelled = await queue.cancel(found.row, { githubId: who.owner ? who.githubId : found.byGithubId, login: who.login, owner: who.owner });
     if (!cancelled) return { refused: "gone" };
-    await db.query("update console.agent_cards set go_id = null where id = $1", [card]);
-    await audit(db, "go_held", who, { card, issue: found.issue, plan: found.plan, row: found.row });
+    await audit(db, "go_held", who, { card, issue: found.issue, plan: found.plan, row: found.row }).catch(() => {});
     return { held: "line", issue: found.issue };
   }
   const start = found.start;
   if (start === null) return { refused: "gone" };
-  const { rows: pulls } = await db.query(
-    "select 1 from console.github_items p where p.is_pull and p.state = 'open' and p.closes @> to_jsonb(array[$1::int]) " +
-      "union all select 1 from console.agent_starts s join console.agent_sessions g on " +
-      SESSION_OF +
-      " join console.github_pulls d on d.head_ref = g.branch join console.github_items p on p.number = d.number and p.is_pull and p.state = 'open' " +
-      "where s.id = $2 and g.branch is not null limit 1",
-    [found.issue, start],
-  );
-  if (pulls.length) return { refused: "has_pull" };
+  if (found.hasPull) return { refused: "has_pull" };
   const held = await db.transaction(async (tx) => {
     const { rows } = await tx.query("update console.agent_starts set released_at = $2, released_by_login = $3 where id = $1 and released_at is null returning id", [start, at, who.login]);
     if (!rows.length) return false;
-    await tx.query(
+    // Its plan waits for a yes again, unless a newer plan was posted since: then that one is the plan to answer, and this
+    // one's row leaves the line instead of waiting for a yes nobody can give (as `giveBack` does, starts.ts).
+    const { rows: waits } = await tx.query(
       "update console.agent_plans p set state = 'waiting', build_start_id = null, decided_by_login = null, decided_at = null " +
-        "where p.build_start_id = $1 and p.state = 'built' and not exists (select 1 from console.agent_plans n where n.issue = p.issue and n.posted_at > p.posted_at and n.id <> p.id)",
+        "where p.build_start_id = $1 and p.state = 'built' and not exists (select 1 from console.agent_plans n where n.issue = p.issue and n.posted_at > p.posted_at and n.id <> p.id) returning p.id",
       [start],
     );
-    await tx.query("update console.agent_queue set state = 'needs_yes', start_id = null, reason = $2, changed_at = $3 where start_id = $1", [start, `Held by ${who.login}. It needs a yes again.`, at]);
-    await reopenCard(tx, found.plan);
+    if (waits.length) {
+      await tx.query("update console.agent_queue set state = 'needs_yes', start_id = null, reason = $2, changed_at = $3 where start_id = $1", [start, `Held by ${who.login}. It needs a yes again.`, at]);
+      await reopenCard(tx, found.plan);
+    } else {
+      await tx.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where start_id = $1 and state = 'started'", [start, `Held by ${who.login}. A newer plan was posted.`, at]);
+    }
     await tx.query("update console.agent_cards set go_id = null where id = $1", [card]);
     return true;
   });
   if (!held) return { refused: "gone" };
-  await sendMessage(db, { login: who.login, connectionId: null, label: null, sessionId: null }, { issue: found.issue }, { text: heldMessage(who.login), about: found.issue }, at);
-  await audit(db, "go_held", who, { card, issue: found.issue, plan: found.plan, start });
-  return { held: "started", issue: found.issue };
+  // The hold is made: a failure to tell its session, or to audit it, is said, never a refusal of the hold itself.
+  const told = await sendMessage(db, { login: who.login, connectionId: null, label: null, sessionId: null }, { issue: found.issue }, { text: heldMessage(who.login), about: found.issue }, at).then(
+    () => true,
+    () => false,
+  );
+  await audit(db, "go_held", who, { card, issue: found.issue, plan: found.plan, start, told }).catch(() => {});
+  return { held: "started", issue: found.issue, told };
 }

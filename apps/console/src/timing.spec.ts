@@ -166,8 +166,8 @@ const QUERIES_MOST: Record<(typeof PAGES)[number], number> = {
   "/issues/1": 45,
   // Work's read (#7420), with no sidebar: the running starts and the line, the reader's cards, the open pull requests with
   // their fix views and presses, today's merges and the titles of what rows wait on.
-  // Measured 15.
-  "/work.json": 15,
+  // Measured 15. One more for the steps started on an epic's go (#7017, goes.ts `goStarts`): one query, read beside the others.
+  "/work.json": 16,
   // Agents is a React read (#7402), with no sidebar and no accounts' usage rows. Measured 7 on a first load: the session, the
   // sessions seen, and `withWork`'s set-based reads (issues, pull requests, plans, starts, stall settings).
   "/agents.json": 7,

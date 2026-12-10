@@ -69,6 +69,8 @@ const OLD_SETUP_PATH = `${ACCOUNTS_PATH}/setup`;
 
 export interface StartHost {
   db: Db;
+  /** Writes one line of the server's log; left out, nothing is logged. */
+  log?(line: string): void;
   starts: Starts;
   /** The start queue every start but a test goes through (queue.ts, #7018). */
   queue: Queue;
@@ -141,21 +143,24 @@ export function buildPress(row: Pick<QueueRow, "state">, card: Card | null, read
 }
 
 /** The most cards one Start all answers (#7017). */
-const START_ALL_MOST = 50;
+const START_ALL_MOST = 500;
 
 /** What came of one card in a Start all; `why` is a sentence naming its issue, with no full stop. */
 export type StartAllEnd = { issue: number | null; state: "started" | "waiting" } | { issue: number | null; state: "not_started"; why: string };
 
 /** Start all's one notice: "Started 3, 2 wait in line, 1 not started: #7001 is parked by its owner." */
-export function startAllWords(ended: readonly StartAllEnd[]): string {
+export function startAllWords(ended: readonly StartAllEnd[], also: { goes?: readonly number[]; notTried?: number } = {}): string {
   const started = ended.filter((one) => one.state === "started").length;
   const waiting = ended.filter((one) => one.state === "waiting").length;
   const not = ended.flatMap((one) => (one.state === "not_started" ? [one] : []));
   const parts = [...(started ? [`Started ${started}`] : []), ...(waiting ? [`${waiting} ${waiting === 1 ? "waits" : "wait"} in line`] : [])];
   const head = parts.length ? parts.join(", ") : "Nothing started";
-  if (!not.length) return `${head}.`;
+  // A yes that gave an epic's go says so (#7017): its steps' plans now build on it.
+  const gave = also.goes?.length ? ` ${also.goes.map((one) => `#${one}`).join(", ")} ${also.goes.length === 1 ? "now has a go" : "now have goes"} for ${also.goes.length === 1 ? "its" : "their"} steps' plans.` : "";
+  const rest = also.notTried ? ` ${also.notTried} more ${also.notTried === 1 ? "was" : "were"} not tried: press Start all again.` : "";
   // Each reason is a sentence that names its issue (a refusal's own words, starts.ts `notStartable`).
-  return `${head}, ${not.length} not started: ${not.map((one) => one.why).join("; ")}.`;
+  if (!not.length) return `${head}.${gave}${rest}`;
+  return `${head}, ${not.length} not started: ${not.map((one) => one.why).join("; ")}.${gave}${rest}`;
 }
 
 const isKind = (value: string): value is StartKind => (START_KINDS as readonly string[]).includes(value);
@@ -539,12 +544,15 @@ export function createStartRoutes(host: StartHost) {
       if (path === START_ALL_PATH && posting) {
         const form = await host.requireCsrf(request, session);
         const owner = host.isOwner(session.githubId);
-        const asked = [...new Set((form.get("cards") ?? "").split(",").filter((one) => /^\d{1,12}$/.test(one)).map(Number))].slice(0, START_ALL_MOST);
+        const named = [...new Set((form.get("cards") ?? "").split(",").filter((one) => /^\d{1,12}$/.test(one)).map(Number))];
+        // As many as Work reads open cards (`workRead`), so the count on the button is what is answered.
+        const asked = named.slice(0, START_ALL_MOST);
         if (!asked.length) {
           host.json(response, 400, { problem: "No plan was named to start." });
           return true;
         }
         const ended: StartAllEnd[] = [];
+        const goes: number[] = [];
         for (const id of asked) {
           const card = await host.cards.get(id);
           const option = card && card.state === "open" && isWorkPlan(card) && mayAnswer(card, { githubId: session.githubId, owner }) ? recommendedBuild(card) : null;
@@ -554,15 +562,18 @@ export function createStartRoutes(host: StartHost) {
           }
           try {
             const answered = await host.cards.answer(card.id, { option }, { githubId: session.githubId, login: session.login, owner });
+            if (answered.done && card.givesGo) goes.push(card.issue);
             if (answered.started) ended.push({ issue: card.issue, state: "started" });
             else if (answered.queued) ended.push({ issue: card.issue, state: "waiting" });
             else ended.push({ issue: card.issue, state: "not_started", why: answered.card.state === "withdrawn" ? `A newer plan replaced the one on #${card.issue}` : `#${card.issue} was already answered` });
           } catch (error) {
-            if (!(error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid)) throw error;
-            ended.push({ issue: card.issue, state: "not_started", why: error.message.replace(/\.$/, "") });
+            // One card's failure is said with the rest, never thrown: the cards before it were answered, and the ones after it are still tried.
+            const known = error instanceof NotStarted || error instanceof NotAllowed || error instanceof NotValid;
+            if (!known) host.log?.(JSON.stringify({ event: "start_all_failed", card: card.id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+            ended.push({ issue: card.issue, state: "not_started", why: known ? error.message.replace(/\.$/, "") : `#${card.issue} could not be started: the console failed, so press its Review` });
           }
         }
-        const words = startAllWords(ended);
+        const words = startAllWords(ended, { goes, notTried: named.length - asked.length });
         host.json(response, 200, ended.some((one) => one.state !== "not_started") ? { ok: true, notice: words } : { ok: true, notice: words, bad: true });
         return true;
       }
@@ -573,10 +584,13 @@ export function createStartRoutes(host: StartHost) {
         await host.requireCsrf(request, session);
         const held = await holdGo(db, queue, Number(holding[1]), { githubId: session.githubId, login: session.login, owner: host.isOwner(session.githubId) }, now());
         if ("refused" in held) host.json(response, held.refused === "not_allowed" ? 403 : 409, { problem: HOLD_REFUSED[held.refused] });
+        else if (held.held === "line") host.json(response, 200, { ok: true, notice: `Held #${held.issue}: its plan waits for a yes again.` });
         else
           host.json(response, 200, {
             ok: true,
-            notice: held.held === "line" ? `Held #${held.issue}: its plan waits for a yes again.` : `Held #${held.issue}: its slot is free, its plan waits for a yes again, and its agent is told to stop on its next call.`,
+            notice: held.told
+              ? `Held #${held.issue}: its slot is free, its plan waits for a yes again, and its agent is told to stop on its next call.`
+              : `Held #${held.issue}: its slot is free and its plan waits for a yes again, but its agent could not be told to stop. Message it from its page.`,
           });
         return true;
       }

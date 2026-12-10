@@ -1120,7 +1120,12 @@ export const canBeStarted = (account: Pick<AccountFacts, "ready" | "limitUntil" 
 export const INBOX_WORD = { decisions: "Decisions", hands: "Only you can do", answered: "Answered" } as const;
 
 /** Where a press on a card's option leads, said under it by the console, not by whoever wrote the option. */
-export const OPTION_LEADS_WORD = { build: "Lines up its build on Work", none: "Starts nothing" } as const;
+export const OPTION_LEADS_WORD = {
+  build: "Lines up its build on Work",
+  /** A building option on a plan whose yes is also a go for its steps' plans (goes.ts, #7017). */
+  go: "Builds it, and lets its steps' plans build on this go",
+  none: "Starts nothing",
+} as const;
 
 // ── Speed (#7464) ────────────────────────────────────────────────────────────
 

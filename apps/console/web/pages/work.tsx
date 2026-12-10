@@ -328,6 +328,7 @@ export function WorkPage() {
     setConfirming(null);
     setSaid(null);
     setProblem(null);
+    setStarted(null);
     try {
       const response = await postForm(path, fields);
       const body = (await response.json().catch(() => null)) as { notice?: string; problem?: string; confirm?: boolean } | null;
@@ -569,9 +570,12 @@ export function WorkPage() {
                       {section.title} {section.rows.length ? <span className="mu">{section.rows.length}</span> : null}
                     </h2>
                     {section.key === "needs_you" && data.startAll ? (
-                      <Button label={`${data.startAll.label}: answer each plan with its recommended option`} onPress={() => void startAll()} disabled={busy}>
-                        {pressing === START_ALL_KEY ? "Starting…" : data.startAll.label}
-                      </Button>
+                      <>
+                        {data.startAll.note ? <span className="mt wsn">{data.startAll.note}</span> : null}
+                        <Button label={`${data.startAll.label}: answer each plan with its recommended option${data.startAll.note ? `. ${data.startAll.note}` : ""}`} onPress={() => void startAll()} disabled={busy}>
+                          {pressing === START_ALL_KEY ? "Starting…" : data.startAll.label}
+                        </Button>
+                      </>
                     ) : null}
                   </div>
 
