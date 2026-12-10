@@ -135,6 +135,7 @@ import type {
   PhotoAlbum,
   PhotoAlbumPhoto,
   PhotoAlbumSummary,
+  ClassMemberOrder,
   PledgeClass,
   PledgeClassAssignment,
   Pnm,
@@ -1539,6 +1540,14 @@ export interface Database {
        * conversation first; one row with a null `message_id` when it holds
        * none, no row when it is gone or its channel is a DM.
        */
+      /**
+       * `20261210191314` (#6529). Orders each listed pledge class by typed
+       * order number, then last name; service role only.
+       */
+      rank_pledge_classes_by_order_number: {
+        Args: { p_chapter_id: string; p_class_ids: string[] };
+        Returns: Member[];
+      };
       read_chat_corpus_window: {
         Args: { p_chapter_id: string; p_window_id: string };
         Returns: {
@@ -2070,6 +2079,14 @@ export interface Database {
        * still holds `p_expected` and every newly given id names a live role;
        * returns the row, or none when it wrote nothing.
        */
+      /**
+       * `20261210191314` (#6529). Writes one or two classes' fraternal order,
+       * all or none; FR409 for a stale list. Service role only.
+       */
+      set_fraternal_order: {
+        Args: { p_chapter_id: string; p_classes: ClassMemberOrder[] };
+        Returns: Member[];
+      };
       set_member_role_ids: {
         Args: {
           p_chapter_id: string;

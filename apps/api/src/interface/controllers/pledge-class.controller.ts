@@ -30,18 +30,21 @@ import {
 import { SystemPermissions } from '#domain/constants/permissions';
 import {
   AssignPledgeClassesDto,
+  MemberFraternalPlaceDto,
   MemberPledgeClassDto,
   PledgeClassDto,
   PledgeClassNameDto,
   ReorderPledgeClassesDto,
+  SetFraternalOrderDto,
 } from '../dtos/pledge-class.dto';
 
 /**
  * A chapter's pledge classes and its members' class and order number (#3939).
  *
  * Reads need `members:view`, like the Directory that shows them. Every write
- * also needs `roles:manage`: the officers who already set a member's roles
- * are the ones who set their class. `@FreeTier()` because the Directory is a
+ * also needs `members:order`, "Manage fraternal order" (#6529; `roles:manage`
+ * until then, and migration `20261210191314_fraternal_order.sql` gave the new
+ * key to everyone who held that). `@FreeTier()` because the Directory is a
  * free module (`MemberController` carries the same).
  */
 @ApiTags('Pledge classes')
@@ -63,7 +66,7 @@ export class PledgeClassController {
   @Post()
   @ApiOperation({ summary: 'Add a pledge class at the end of the list' })
   @ApiCreatedResponse({ type: PledgeClassDto })
-  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
   async create(
     @CurrentChapterId() chapterId: string,
     @Body() dto: PledgeClassNameDto,
@@ -71,13 +74,13 @@ export class PledgeClassController {
     return this.pledgeClassService.create(chapterId, dto.name);
   }
 
-  // The two fixed paths are declared above `:id`, the order every controller
+  // The fixed paths are declared above `:id`, the order every controller
   // here keeps. Nothing can swallow them today: they are PUT, and the `:id`
   // routes are PATCH and DELETE.
   @Put('order')
   @ApiOperation({ summary: "Set the order of the chapter's pledge classes" })
   @ApiOkResponse({ type: PledgeClassDto, isArray: true })
-  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
   async reorder(
     @CurrentChapterId() chapterId: string,
     @Body() dto: ReorderPledgeClassesDto,
@@ -90,7 +93,7 @@ export class PledgeClassController {
     summary: "Set members' pledge class and order number, all or none",
   })
   @ApiOkResponse({ type: MemberPledgeClassDto, isArray: true })
-  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
   async assign(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,
@@ -99,10 +102,29 @@ export class PledgeClassController {
     return this.pledgeClassService.assign(chapterId, userId, dto.assignments);
   }
 
+  @Put('members-order')
+  @ApiOperation({
+    summary:
+      "Set the fraternal order of one class's members, or two classes' when a member moved between them",
+  })
+  @ApiOkResponse({ type: MemberFraternalPlaceDto, isArray: true })
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
+  async setMembersOrder(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Body() dto: SetFraternalOrderDto,
+  ) {
+    return this.pledgeClassService.setOrder(
+      chapterId,
+      userId,
+      dto.classes.map((c) => ({ class_id: c.id, member_ids: c.member_ids })),
+    );
+  }
+
   @Patch(':id')
   @ApiOperation({ summary: 'Rename a pledge class' })
   @ApiOkResponse({ type: PledgeClassDto })
-  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
   async rename(
     @CurrentChapterId() chapterId: string,
     @Param('id', ParseUUIDPipe) id: string,
@@ -116,7 +138,7 @@ export class PledgeClassController {
     summary:
       'Delete a pledge class; its members keep their order number and lose the class',
   })
-  @RequirePermissions(SystemPermissions.ROLES_MANAGE)
+  @RequirePermissions(SystemPermissions.MEMBERS_ORDER)
   async remove(
     @CurrentChapterId() chapterId: string,
     @CurrentUser('id') userId: string,

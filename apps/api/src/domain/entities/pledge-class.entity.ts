@@ -21,3 +21,9 @@ export type PledgeClassAssignment = {
   pledge_class_id: string | null;
   order_number: number | null;
 };
+
+/** One class's members in their new order, first place first (#6529). */
+export type ClassMemberOrder = {
+  class_id: string;
+  member_ids: string[];
+};

@@ -184,7 +184,7 @@ export function useDirectory(input: {
   const alumni = useMemo(() => all.filter((m) => m.is_alumni === true), [all]);
 
   const keepsClasses =
-    classesRead.data !== undefined && usesFraternalOrder(classes, actives);
+    classesRead.data !== undefined && usesFraternalOrder(classes);
   const sortOptions: DirectorySortOption[] = useMemo(
     () =>
       directorySorts({

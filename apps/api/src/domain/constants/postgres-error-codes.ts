@@ -47,9 +47,12 @@ export const PG_CHAPTER_START_LIMIT = 'FR429';
 export const PG_INSUFFICIENT_PRIVILEGE = '42501';
 
 /**
- * Frapp's own SQLSTATE for a task up for grabs that is no longer open, or a
- * claimed task past giving back (`claim_open_task`, `release_open_task` in
- * `20261118043407_task_audiences_and_open_tasks.sql`). The API answers 409.
+ * Frapp's own SQLSTATE for a write refused because what it was built on
+ * changed: a task up for grabs that is no longer open, or a claimed task past
+ * giving back (`claim_open_task`, `release_open_task` in
+ * `20261118043407_task_audiences_and_open_tasks.sql`), and a fraternal order
+ * list read before someone else changed the class (`set_fraternal_order`,
+ * `20261210191314_fraternal_order.sql`). The API answers 409.
  */
 export const PG_OPEN_TASK_CONFLICT = 'FR409';
 

@@ -120,6 +120,8 @@ export interface MemberProfile {
   pledge_class_id: string | null;
   /** `members.order_number` (#3939): set by officers, or null. */
   order_number: number | null;
+  /** `members.fraternal_position` (#6529): the place inside the class, or null. */
+  fraternal_position?: number | null;
   /**
    * Whether the member holds the chapter's Alumni system role. Resolved through
    * `RbacService.getAlumniRoleId`, the lookup {@link MemberService.findAlumniByChapter}

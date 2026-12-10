@@ -1,25 +1,34 @@
 /**
- * Fraternal order: the sort a chapter's pledge classes and its members' order
- * numbers make (`spec/behavior/members.md` § Pledge class and order number).
+ * Fraternal order: the order a chapter's pledge classes and the order inside
+ * each class make (`spec/behavior/members.md` § Pledge classes and fraternal
+ * order; #6529, Paul's decisions of 2026-12-07).
  *
- * Oldest class first, then order number within the class, lowest first, then
- * name. A member with a class and no number follows the numbered members of
- * that class. Members with no class come after every class, ordered by their
- * number, and members with neither come last, by name.
+ * Oldest class first. Inside a class, the stored place (`fraternal_position`,
+ * set by an officer's drag in the Directory) lowest first; members nobody
+ * placed follow, A to Z by last name, so a class nobody ordered reads A to Z
+ * by last name. Members with no class come after every class, A to Z by last
+ * name. The order number an officer once typed (`order_number`, #3939) no
+ * longer decides anything.
  *
- * One definition, so every surface that sorts this way agrees: the web
- * Directory's sort, the mobile Directory's, the Settings class editor,
- * which lists a class's members in it, and Take attendance's roll call
- * (`take-attendance-page.ts`, #6526).
+ * One definition, so every surface that sorts this way agrees: the
+ * Directory's order view and its sort, Take attendance's roll call
+ * (`take-attendance-page.ts`), the event's People list and Edit attendance
+ * (`rollCallComparator`), and minutes marking. The database lands a member
+ * who joins a class by the same last-name key
+ * (`20261210191314_fraternal_order.sql`).
  */
 
+import { nameParts } from "@repo/validation";
 import { memberLabel } from "./display-names";
 
 /** The fields of a member the sort reads. */
 export type FraternalOrderMember = {
   pledge_class_id?: string | null;
-  order_number?: number | null;
+  /** The place inside the class (#6529), or null: unplaced. */
+  fraternal_position?: number | null;
   display_name?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
   /** For the name a nameless member's row shows (`memberLabel`). */
   user_id?: string | null;
 };
@@ -29,6 +38,28 @@ type OrderedClass = { id: string };
 
 function numberOrNull(value: unknown): number | null {
   return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+const byText = (a: string, b: string) =>
+  a.localeCompare(b, undefined, { sensitivity: "base" });
+
+/**
+ * A to Z by last name (the one name a single-word member has), then by the
+ * name the row shows. The row's name, not the raw column: `display_name` is
+ * `NOT NULL DEFAULT ''`, so a member who never set one would otherwise sort
+ * as "" and lead their group above "Aaron".
+ */
+export function compareByLastName(
+  a: FraternalOrderMember,
+  b: FraternalOrderMember,
+): number {
+  const labelA = memberLabel(a.display_name, a.user_id);
+  const labelB = memberLabel(b.display_name, b.user_id);
+  const keyOf = (member: FraternalOrderMember, label: string) => {
+    const parts = nameParts(member);
+    return parts.last || parts.first || label;
+  };
+  return byText(keyOf(a, labelA), keyOf(b, labelB)) || byText(labelA, labelB);
 }
 
 /**
@@ -53,48 +84,37 @@ export function fraternalOrderComparator(
     const rankB = classRank(b);
     if (rankA !== rankB) return rankA < rankB ? -1 : 1;
 
-    const numberA = numberOrNull(a.order_number);
-    const numberB = numberOrNull(b.order_number);
-    if (numberA !== numberB) {
-      if (numberA === null) return 1;
-      if (numberB === null) return -1;
-      return numberA - numberB;
+    // A place counts only inside a class: members with no class read A to Z.
+    if (rankA !== Number.POSITIVE_INFINITY) {
+      const placeA = numberOrNull(a.fraternal_position);
+      const placeB = numberOrNull(b.fraternal_position);
+      if (placeA !== placeB) {
+        if (placeA === null) return 1;
+        if (placeB === null) return -1;
+        return placeA - placeB;
+      }
     }
-
-    // The name the row shows, not the raw column: `display_name` is
-    // `NOT NULL DEFAULT ''`, so a member who never set one would otherwise
-    // sort as "" and lead their group above "Aaron".
-    return memberLabel(a.display_name, a.user_id).localeCompare(
-      memberLabel(b.display_name, b.user_id),
-      undefined,
-      { sensitivity: "base" },
-    );
+    return compareByLastName(a, b);
   };
 }
 
 /**
- * Whether the chapter uses pledge classes or order numbers at all. A chapter
- * with no classes and no numbers sees no pledge class or order controls
- * outside the places an officer sets them up, so the Directory asks this
- * before it offers the sort.
+ * Whether the chapter keeps a fraternal order: it has pledge classes. A
+ * chapter with none reads A to Z everywhere and sees no order controls
+ * outside the places an officer sets classes up (decision 10).
  */
 export function usesFraternalOrder(
   classes: readonly OrderedClass[] | null | undefined,
-  members: readonly FraternalOrderMember[] | null | undefined,
 ): boolean {
-  if ((classes?.length ?? 0) > 0) return true;
-  return (members ?? []).some(
-    (member) =>
-      numberOrNull(member.order_number) !== null || !!member.pledge_class_id,
-  );
+  return (classes?.length ?? 0) > 0;
 }
 
 /** A person on a list that reads in roll-call order: an attendance roster row. */
 export type RollCallPerson = { user_id: string; display_name?: string | null };
 
 /**
- * The roll call's order (#6526): the chapter's fraternal order when it keeps
- * one, from the member list and the classes; otherwise by name. Take
+ * The roll call's order (#6526, #6529): the chapter's fraternal order when it
+ * keeps classes, from the member list and the classes; otherwise by name. Take
  * attendance's list and the event page's People read it. A person the
  * member list doesn't hold (they left) has no class or number, so they sort
  * with the unnumbered, by name. Either read missing (failed) reads by name.
@@ -111,7 +131,7 @@ export function rollCallComparator(
       undefined,
       { sensitivity: "base" },
     );
-  if (!members || !classes || !usesFraternalOrder(classes, members)) {
+  if (!members || !classes || !usesFraternalOrder(classes)) {
     return byName;
   }
   const byId = new Map(
@@ -124,8 +144,10 @@ export function rollCallComparator(
     const member = byId.get(person.user_id);
     return {
       pledge_class_id: member?.pledge_class_id ?? null,
-      order_number: member?.order_number ?? null,
+      fraternal_position: member?.fraternal_position ?? null,
       display_name: person.display_name,
+      first_name: member?.first_name ?? null,
+      last_name: member?.last_name ?? null,
       user_id: person.user_id,
     };
   };
@@ -144,13 +166,12 @@ export type FraternalRankMember = FraternalOrderMember & {
  * chapter rather than restarting in each class. By `user_id`.
  *
  * Derived, never stored: it walks the classes oldest first and each class's
- * members in `fraternalOrderComparator`'s order, so the order numbers a
- * chapter already typed still set the order inside a class, and the places
- * close up as members graduate. Only actives are numbered. A member with no
+ * members in `fraternalOrderComparator`'s order, so the places close up as
+ * members graduate. Only actives are numbered. A member with no
  * class, or whose class the list no longer holds (deleted, or the list
  * failed), has no place: the rank is a walk through the classes, and they
- * stand outside every one. Two members with the same number in a class are
- * placed by name, one after the other, so no place is shared.
+ * stand outside every one. Two members with the same stored place are placed
+ * by last name, one after the other, so no number is shared.
  */
 export function fraternalRank(
   members: readonly FraternalRankMember[],

@@ -14,6 +14,7 @@ import type { IMemberRepository } from '#domain/repositories/member.repository.i
 import { CHAPTER_GROUP_REPOSITORY } from '#domain/repositories/chapter-group.repository.interface';
 import type { IChapterGroupRepository } from '#domain/repositories/chapter-group.repository.interface';
 import type {
+  ClassMemberOrder,
   PledgeClass,
   PledgeClassAssignment,
 } from '#domain/entities/pledge-class.entity';
@@ -31,7 +32,10 @@ import { RbacService } from './rbac.service';
  * chapter-wide; either can be used without the other, and a chapter that uses
  * neither has no rows.
  *
- * Every route needs `roles:manage` (the controller). Assigning members, and
+ * Every write needs `members:order` (the controller; `roles:manage` until
+ * #6529). Since #6529 the fraternal order is a stored order inside each
+ * class (`members.fraternal_position`), set by {@link setOrder}; the order
+ * number no longer decides it. Assigning members, ordering them, and
  * deleting a class (which takes it off every member in it), also keep two
  * rules: an officer who ranks in the tiers changes the class of any member,
  * the President included (#5903), and one outside the tiers only their own;
@@ -164,7 +168,7 @@ export class PledgeClassService {
     if (new Set(wanted.map((a) => a.member_id)).size !== wanted.length) {
       throw new BadRequestException('A member is listed more than once');
     }
-    await this.assertMayAssign(chapterId, actorUserId, wanted);
+    const before = await this.assertMayAssign(chapterId, actorUserId, wanted);
     const updated = await this.pledgeClassRepo.assignMembers(chapterId, wanted);
     if (updated === 'member_not_found') {
       throw new NotFoundException('Member not found');
@@ -172,6 +176,7 @@ export class PledgeClassService {
     if (updated === 'class_not_found') {
       throw new BadRequestException('Class not found');
     }
+    await this.rankRenumberedClasses(chapterId, before, updated);
     return updated.map((m) => ({
       member_id: m.id,
       pledge_class_id: m.pledge_class_id,
@@ -188,7 +193,7 @@ export class PledgeClassService {
     chapterId: string,
     actorUserId: string,
     wanted: readonly PledgeClassAssignment[],
-  ): Promise<void> {
+  ): Promise<Map<string, Member>> {
     const members = await this.memberRepo.findByChapter(chapterId);
     const byId = new Map(members.map((m) => [m.id.toLowerCase(), m]));
     const lower = (id: string | null) => id?.toLowerCase() ?? null;
@@ -201,7 +206,7 @@ export class PledgeClassService {
         ? [{ member, from, to }]
         : [];
     });
-    if (changes.length === 0) return;
+    if (changes.length === 0) return byId;
 
     await this.assertWithinReach(
       chapterId,
@@ -215,6 +220,117 @@ export class PledgeClassService {
         .filter((id): id is string => id !== null),
     );
     await this.assertMayChangeClassAccess(chapterId, actorUserId, [...moved]);
+    return byId;
+  }
+
+  /**
+   * Today's (legacy) editors still send order numbers: the Settings class
+   * page's drag, a number typed on the web profile, the phone's class sheet.
+   * Since #6529 a number no longer decides the order, so a class in which a
+   * member who stayed got a new number is re-ordered by its numbers, then
+   * last name. A legacy drag still moves people inside the class, and a typed
+   * number orders by number there, never as a chapter-wide place. A member
+   * who only changed class is landed at their last-name spot by the trigger.
+   */
+  private async rankRenumberedClasses(
+    chapterId: string,
+    before: ReadonlyMap<string, Member>,
+    updated: readonly Member[],
+  ): Promise<void> {
+    const classIds = new Set<string>();
+    for (const member of updated) {
+      const was = before.get(member.id.toLowerCase());
+      if (!was || !member.pledge_class_id) continue;
+      const sameClass =
+        was.pledge_class_id?.toLowerCase() ===
+        member.pledge_class_id.toLowerCase();
+      if (sameClass && was.order_number !== member.order_number) {
+        classIds.add(member.pledge_class_id.toLowerCase());
+      }
+    }
+    if (classIds.size > 0) {
+      await this.pledgeClassRepo.rankClassesByOrderNumber(chapterId, [
+        ...classIds,
+      ]);
+    }
+  }
+
+  /**
+   * Writes the fraternal order of the classes a drop touched (#6529): one,
+   * or two when a member moved from one class into another. Each list is the
+   * class's members after the drop, first place first, alumni included. A
+   * list that isn't exactly the classes' members now (someone else moved,
+   * added or removed a member since it was read) is refused with 409, so
+   * nobody lands at a place the editor never saw.
+   *
+   * Reordering inside a class changes no one's access, so only a move between
+   * classes is judged by the rank and channel rules of {@link assign}.
+   */
+  async setOrder(
+    chapterId: string,
+    actorUserId: string,
+    classes: ClassMemberOrder[],
+  ): Promise<{
+    member_id: string;
+    pledge_class_id: string | null;
+    fraternal_position: number | null;
+  }[]> {
+    const wanted = classes.map((c) => ({
+      class_id: c.class_id.toLowerCase(),
+      member_ids: c.member_ids.map((id) => id.toLowerCase()),
+    }));
+    if (new Set(wanted.map((c) => c.class_id)).size !== wanted.length) {
+      throw new BadRequestException('A class is listed more than once');
+    }
+    const all = wanted.flatMap((c) => c.member_ids);
+    if (new Set(all).size !== all.length) {
+      throw new BadRequestException('A member is listed more than once');
+    }
+
+    const members = await this.memberRepo.findByChapter(chapterId);
+    const byId = new Map(members.map((m) => [m.id.toLowerCase(), m]));
+    const moves = wanted.flatMap((c) =>
+      c.member_ids.flatMap((id) => {
+        const member = byId.get(id);
+        const from = member?.pledge_class_id?.toLowerCase() ?? null;
+        return member && from !== c.class_id
+          ? [{ member, from, to: c.class_id }]
+          : [];
+      }),
+    );
+    if (moves.length > 0) {
+      await this.assertWithinReach(
+        chapterId,
+        actorUserId,
+        moves.map(({ member }) => member),
+      );
+      const touched = new Set(
+        moves
+          .flatMap(({ from, to }) => [from, to])
+          .filter((id): id is string => id !== null),
+      );
+      await this.assertMayChangeClassAccess(chapterId, actorUserId, [
+        ...touched,
+      ]);
+    }
+
+    const updated = await this.pledgeClassRepo.setFraternalOrder(
+      chapterId,
+      wanted,
+    );
+    if (updated === 'stale') {
+      throw new ConflictException(
+        'Someone changed this order. Reload it and try again.',
+      );
+    }
+    if (updated === 'class_not_found') {
+      throw new BadRequestException('Class not found');
+    }
+    return updated.map((m) => ({
+      member_id: m.id,
+      pledge_class_id: m.pledge_class_id,
+      fraternal_position: m.fraternal_position ?? null,
+    }));
   }
 
   /**

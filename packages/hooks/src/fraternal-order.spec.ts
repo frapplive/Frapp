@@ -7,12 +7,13 @@ import {
 
 const CLASSES = [{ id: "alpha" }, { id: "beta" }];
 
+/** A member with a stored place (`fraternal_position`) or none. */
 function member(
   display_name: string,
   pledge_class_id: string | null,
-  order_number: number | null,
+  fraternal_position: number | null,
 ) {
-  return { display_name, pledge_class_id, order_number };
+  return { display_name, pledge_class_id, fraternal_position };
 }
 
 function sorted(members: ReturnType<typeof member>[]) {
@@ -22,7 +23,7 @@ function sorted(members: ReturnType<typeof member>[]) {
 }
 
 describe("fraternalOrderComparator", () => {
-  test("oldest class first, then number, then members with neither", () => {
+  test("oldest class first, then the stored place, then members with no class", () => {
     expect(
       sorted([
         member("Neither", null, null),
@@ -33,7 +34,7 @@ describe("fraternalOrderComparator", () => {
     ).toEqual(["Alpha 1", "Alpha 2", "Beta 1", "Neither"]);
   });
 
-  test("a member with a class and no number follows that class's numbered members", () => {
+  test("a member nobody placed follows the placed members of their class", () => {
     expect(
       sorted([
         member("Alpha unnumbered", "alpha", null),
@@ -43,26 +44,62 @@ describe("fraternalOrderComparator", () => {
     ).toEqual(["Alpha 9", "Alpha unnumbered", "Beta 1"]);
   });
 
-  test("members with no class come after every class, by number, then by name", () => {
+  test("members with no class come after every class, A to Z by last name, any place ignored", () => {
     expect(
       sorted([
-        member("Zed", null, null),
-        member("Abe", null, null),
-        member("Roll 40", null, 40),
-        member("Roll 7", null, 7),
-        member("Beta unnumbered", "beta", null),
+        member("Ann Zed", null, null),
+        member("Cy Abe", null, 9),
+        member("Bo Moore", null, 1),
+        member("Beta unplaced", "beta", null),
       ]),
-    ).toEqual(["Beta unnumbered", "Roll 7", "Roll 40", "Abe", "Zed"]);
+    ).toEqual(["Beta unplaced", "Cy Abe", "Bo Moore", "Ann Zed"]);
   });
 
-  test("equal numbers fall back to name, ignoring case", () => {
+  test("a class nobody placed reads A to Z by last name, ignoring case (decision 2)", () => {
     expect(
       sorted([
-        member("bob", "alpha", 3),
-        member("Al", "alpha", 3),
-        member("Cy", "alpha", 3),
+        member("Al zed", "alpha", null),
+        member("Bob young", "alpha", null),
+        member("Cy Adams", "alpha", null),
+        member("Prince", "alpha", null),
       ]),
-    ).toEqual(["Al", "bob", "Cy"]);
+    ).toEqual(["Cy Adams", "Prince", "Bob young", "Al zed"]);
+  });
+
+  test("stored last names win over the split of the display name", () => {
+    const vanBuren = {
+      display_name: "Martin Van Buren",
+      first_name: "Martin",
+      last_name: "Van Buren",
+      pledge_class_id: "alpha",
+      fraternal_position: null,
+    };
+    // Split from display_name, "Buren" would sort before "Smith".
+    expect(
+      [member("Al Smith", "alpha", null), vanBuren]
+        .sort(fraternalOrderComparator(CLASSES))
+        .map((entry) => entry.display_name),
+    ).toEqual(["Al Smith", "Martin Van Buren"]);
+  });
+
+  test("an equal place falls back to last name", () => {
+    expect(
+      sorted([
+        member("Al Zed", "alpha", 3),
+        member("Bo Abe", "alpha", 3),
+      ]),
+    ).toEqual(["Bo Abe", "Al Zed"]);
+  });
+
+  test("a typed order number no longer decides anything", () => {
+    expect(
+      [
+        { ...member("Al Zed", "alpha", null), order_number: 1 },
+        { ...member("Bo Abe", "alpha", null), order_number: 2 },
+      ]
+        .sort(fraternalOrderComparator(CLASSES))
+        .map((entry) => entry.display_name),
+    ).toEqual(["Bo Abe", "Al Zed"]);
   });
 
   test("a member with no name sorts by the label their row shows, not as blank", () => {
@@ -71,7 +108,7 @@ describe("fraternalOrderComparator", () => {
       display_name: "  ",
       user_id: "zzz99999-0000",
       pledge_class_id: null,
-      order_number: null,
+      fraternal_position: null,
     };
     expect(
       [unnamed, member("Aaron", null, null)].sort(comparator)[0],
@@ -98,21 +135,13 @@ describe("fraternalOrderComparator", () => {
 });
 
 describe("usesFraternalOrder", () => {
-  test("false for a chapter with no classes and no numbers", () => {
-    expect(usesFraternalOrder([], [member("A", null, null)])).toBe(false);
-    expect(usesFraternalOrder(undefined, undefined)).toBe(false);
+  test("false for a chapter with no classes: it reads A to Z (decision 10)", () => {
+    expect(usesFraternalOrder([])).toBe(false);
+    expect(usesFraternalOrder(undefined)).toBe(false);
   });
 
   test("true once the chapter has a class, even with nobody in it", () => {
-    expect(usesFraternalOrder(CLASSES, [member("A", null, null)])).toBe(true);
-  });
-
-  test("true when a member holds a class the list doesn't show yet", () => {
-    expect(usesFraternalOrder([], [member("A", "alpha", null)])).toBe(true);
-  });
-
-  test("true for a chapter that keeps only a chapter-wide number", () => {
-    expect(usesFraternalOrder([], [member("A", null, 12)])).toBe(true);
+    expect(usesFraternalOrder(CLASSES)).toBe(true);
   });
 });
 
@@ -120,14 +149,14 @@ describe("fraternalRank (#6529)", () => {
   function ranked(
     user_id: string,
     pledge_class_id: string | null,
-    order_number: number | null,
+    fraternal_position: number | null,
     is_alumni = false,
   ) {
     return {
       user_id,
       display_name: user_id,
       pledge_class_id,
-      order_number,
+      fraternal_position,
       is_alumni,
     };
   }
@@ -176,26 +205,26 @@ describe("fraternalRank (#6529)", () => {
     expect([...ranks]).toEqual([["Alpha 1", 1]]);
   });
 
-  test("a shared number in one class is placed by name; no place is shared", () => {
+  test("a shared place in one class is placed by name; no number is shared", () => {
     const ranks = fraternalRank(
       [
         ranked("Zed", "alpha", 1),
         ranked("Abe", "alpha", 1),
-        ranked("Unnumbered", "alpha", null),
+        ranked("Unplaced", "alpha", null),
       ],
       CLASSES,
     );
     expect([...ranks]).toEqual([
       ["Abe", 1],
       ["Zed", 2],
-      ["Unnumbered", 3],
+      ["Unplaced", 3],
     ]);
   });
 
   test("a member without a user id is skipped", () => {
     expect(
       fraternalRank(
-        [{ display_name: "x", pledge_class_id: "alpha", order_number: 1 }],
+        [{ display_name: "x", pledge_class_id: "alpha", fraternal_position: 1 }],
         CLASSES,
       ).size,
     ).toBe(0);
