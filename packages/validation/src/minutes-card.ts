@@ -46,6 +46,18 @@ export const MINUTES_CARD_WORDS = {
   pickerTitle: "Send minutes to",
   /** A screen reader's announcement once the card is in the conversation. */
   sent: "Minutes sent",
+  /** The composer strip's remove, as Forward's is "Don't forward": nothing is sent. */
+  dontSend: "Don't send",
+  /**
+   * The conversation picked has no composer for this member, or the API
+   * refused the send there (403 / 404): the minutes or the conversation are
+   * out of reach now.
+   */
+  unavailable:
+    "You can't send these minutes there. They may no longer be posted, or you may no longer be able to post in that conversation.",
+  /** Under the field while minutes wait offline: like a forward, no outbox. */
+  offline:
+    "You're offline. You can send these minutes once you're back online.",
 } as const;
 
 /** The card's payload, or `null` when it doesn't read as one. */

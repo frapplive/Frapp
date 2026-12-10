@@ -72,7 +72,7 @@ import {
   useMentionList,
   type ComposerMentions,
 } from "./mention-list";
-import { MINUTES_SEND_WORDS, minutesSendFailureBody } from "./minutes-send";
+import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { useStagedFiles, type StagedFile } from "./staged-files";
 
 /**
@@ -834,7 +834,7 @@ export function Composer({
                 : target.kind === "forward"
                   ? COMPOSER_WORDS.stopForwarding
                   : target.kind === "minutes"
-                    ? MINUTES_SEND_WORDS.stop
+                    ? MINUTES_CARD_WORDS.dontSend
                     : COMPOSER_WORDS.stopEditing
             }
             size="small"

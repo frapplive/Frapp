@@ -104,8 +104,10 @@ export function canEditMessage(
 ): boolean {
   return (
     isOwnMessage(message, viewerId) &&
-    message.kind !== "imported" &&
-    !isCardMessage(message) &&
+    // Only a text message, as the API allows: a card's payload is its own,
+    // and a minutes card's words are the server's line when no note was
+    // typed (#7285), which an edit would set apart from its card.
+    (message.kind ?? "text") === "text" &&
     // A GIF message is the GIF, with no text to edit (#4631); the API
     // refuses the edit too.
     !message.gif

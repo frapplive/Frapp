@@ -1,8 +1,8 @@
 "use client";
 
-import { stageMinutes } from "@repo/chat-core/staged-minutes";
+import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
 import { useViewerUserId, type MeetingMinutes } from "@repo/hooks";
-import { MINUTES_CARD_WORDS, minutesCardLine } from "@repo/validation";
+import { MINUTES_CARD_WORDS } from "@repo/validation";
 import { ForwardPicker } from "../chat/forward-picker";
 import { chatAddress, useGoToConversation } from "../shell/open-channel";
 
@@ -35,15 +35,7 @@ export function SendMinutesPicker({
       viewerId={viewerId}
       onClose={onClose}
       onPick={(destination) => {
-        stageMinutes(destination.id, {
-          meetingId: meeting.id,
-          name: meeting.event_name,
-          text: minutesCardLine({
-            starts_at: meeting.event_start_time,
-            meeting_type: meeting.meeting_type,
-            other_label: meeting.other_label ?? null,
-          }),
-        });
+        stageMinutes(destination.id, stagedMinutesOf(meeting));
         go(
           chatAddress(
             destination.id,

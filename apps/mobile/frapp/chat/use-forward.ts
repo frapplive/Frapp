@@ -32,12 +32,15 @@ import {
   FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
-import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
+import {
+  COMPOSER_WORDS,
+  MINUTES_CARD_WORDS,
+  type MentionPick,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 
 /**
  * Forward in one conversation on the phone (#7028; web's `conversation.tsx`,
@@ -118,7 +121,7 @@ export function useForward({
   };
   const waitToSendMinutes = (minutes: StagedMinutes) => {
     if (!canWait) {
-      toast({ line: MINUTES_SEND_WORDS.unavailable });
+      toast({ line: MINUTES_CARD_WORDS.unavailable });
       return;
     }
     setTarget({ kind: "minutes", ...minutes });
@@ -189,7 +192,7 @@ export function useForward({
     hold:
       isOffline && target
         ? target.kind === "minutes"
-          ? MINUTES_SEND_WORDS.offline
+          ? MINUTES_CARD_WORDS.offline
           : COMPOSER_WORDS.forwardOffline
         : null,
   };

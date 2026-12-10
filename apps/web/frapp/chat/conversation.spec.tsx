@@ -53,7 +53,6 @@ import { CHAT_THREAD_PARAM } from "@/lib/chat/chat-links";
 import type { MenuEntry } from "../ui/menu";
 import type { ComposerCreate } from "./composer";
 import { Conversation } from "./conversation";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 import { stageFirstMessage } from "@repo/chat-core/first-message";
 import type { RowKit } from "./message-row";
 import type { ThreadTools } from "./thread-pane";
@@ -1410,7 +1409,7 @@ describe("minutes sent here from their event page (#7285)", () => {
     stageMinutes("c1", MINUTES);
     render(<Conversation channel={{ ...CHANNEL, is_read_only: true }} />);
     expect(page.toast).toHaveBeenCalledWith({
-      line: MINUTES_SEND_WORDS.unavailable,
+      line: MINUTES_CARD_WORDS.unavailable,
     });
   });
 
@@ -1457,7 +1456,7 @@ describe("minutes sent here from their event page (#7285)", () => {
     page.offline = true;
     stageMinutes("c1", MINUTES);
     render(<Conversation channel={CHANNEL} />);
-    expect(page.composer!.hold).toBe(MINUTES_SEND_WORDS.offline);
+    expect(page.composer!.hold).toBe(MINUTES_CARD_WORDS.offline);
   });
 });
 

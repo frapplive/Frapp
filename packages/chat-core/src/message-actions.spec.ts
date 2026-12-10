@@ -50,6 +50,12 @@ describe("canActOnMessage", () => {
 });
 
 describe("canEditMessage", () => {
+  it("never offers Edit on a minutes card, whose words may be the server's line (#7285)", () => {
+    expect(canEditMessage({ sender_id: VIEWER, kind: "minutes" }, VIEWER)).toBe(
+      false,
+    );
+  });
+
   it("offers Edit on your own text message", () => {
     expect(canEditMessage({ sender_id: VIEWER, kind: "text" }, VIEWER)).toBe(
       true,

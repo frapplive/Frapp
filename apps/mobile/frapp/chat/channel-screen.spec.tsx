@@ -429,7 +429,6 @@ import {
   resetThreadPlacesForTests,
   threadPlaceFor,
 } from "@/lib/chat/swipe-to-last";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 import { Timeline } from "./timeline";
 
 const { __blur: blur, __refocus: refocus } = expoRouter as unknown as {
@@ -1935,7 +1934,7 @@ describe("a channel on the phone", () => {
     };
     const strip = () =>
       pressables().filter(
-        (node) => node.props.accessibilityLabel === MINUTES_SEND_WORDS.remove,
+        (node) => node.props.accessibilityLabel === MINUTES_CARD_WORDS.dontSend,
       );
 
     it("takes the staged minutes as it opens, and sends them with the note", async () => {
@@ -1994,7 +1993,7 @@ describe("a channel on the phone", () => {
       state.offline = true;
       stageMinutes("ch1", MINUTES);
       await draw();
-      expect(screenText(tree!)).toContain(MINUTES_SEND_WORDS.offline);
+      expect(screenText(tree!)).toContain(MINUTES_CARD_WORDS.offline);
     });
 
     it("says so where the conversation can't post", async () => {
@@ -2003,7 +2002,7 @@ describe("a channel on the phone", () => {
       ];
       stageMinutes("ch1", MINUTES);
       await draw();
-      expect(state.toasts).toContain(MINUTES_SEND_WORDS.unavailable);
+      expect(state.toasts).toContain(MINUTES_CARD_WORDS.unavailable);
       expect(strip()).toHaveLength(0);
     });
   });

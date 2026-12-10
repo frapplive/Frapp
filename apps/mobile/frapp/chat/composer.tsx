@@ -38,7 +38,7 @@ import { touchReach } from "../ui/touch";
 import type { ComposerAttach } from "./composer-attach";
 import { GifPicker } from "./gif-picker";
 import { MentionList } from "./mention-list";
-import { MINUTES_SEND_WORDS, minutesSendFailureBody } from "./minutes-send";
+import { minutesSendFailureBody } from "@repo/hooks/minutes-send";
 import { StagedPhotos } from "./staged-photos";
 import { type ComposerMentions, useMentionList } from "./use-mention-list";
 
@@ -553,7 +553,7 @@ export function Composer({
                   : target.kind === "edit"
                     ? COMPOSER_WORDS.stopEditing
                     : target.kind === "minutes"
-                      ? MINUTES_SEND_WORDS.remove
+                      ? MINUTES_CARD_WORDS.dontSend
                       : COMPOSER_WORDS.stopForwarding
               }
               onPress={() => {

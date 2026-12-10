@@ -111,7 +111,10 @@ describe('MeetingController send', () => {
       }),
     };
     const chat = {
-      sendMinutesCard: jest.fn(async () => ({ id: 'msg', deduplicated: false })),
+      sendMinutesCard: jest.fn(async () => ({
+        id: 'msg',
+        deduplicated: false,
+      })),
     };
     return {
       meetings,

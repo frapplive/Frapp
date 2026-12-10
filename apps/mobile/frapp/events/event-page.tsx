@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
-import { stageMinutes } from "@repo/chat-core/staged-minutes";
+import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
 import { useViewerUserId } from "@repo/hooks";
 import { StyleSheet, Text, View } from "react-native";
 import {
@@ -25,7 +25,6 @@ import {
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { ForwardPicker } from "../chat/forward-picker";
-import { stagedMinutesOf } from "../chat/minutes-send";
 import {
   attendancePath,
   channelPath,

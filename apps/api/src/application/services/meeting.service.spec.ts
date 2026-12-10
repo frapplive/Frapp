@@ -915,7 +915,10 @@ describe('MeetingService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
       await expect(
         service.channelCardFor(CHAPTER, 'mtg-exec', PRESIDENT),
-      ).resolves.toMatchObject({ meeting_id: 'mtg-exec', meeting_type: 'exec' });
+      ).resolves.toMatchObject({
+        meeting_id: 'mtg-exec',
+        meeting_type: 'exec',
+      });
     });
   });
 

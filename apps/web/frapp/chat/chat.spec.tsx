@@ -11,6 +11,7 @@ import {
   COMPOSER_WORDS,
   CONTROL_WORDS,
   MESSAGE_MENU_WORDS,
+  MINUTES_CARD_WORDS,
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
@@ -19,7 +20,6 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Composer, heldReason } from "./composer";
 import { messageMenu, type MessageMenuInput } from "./message-menu";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;
 // these specs mount it without the API client.
@@ -359,7 +359,7 @@ describe("minutes waiting to be sent here (#7285)", () => {
       />,
     );
     await user.click(
-      screen.getByRole("button", { name: MINUTES_SEND_WORDS.stop }),
+      screen.getByRole("button", { name: MINUTES_CARD_WORDS.dontSend }),
     );
     expect(onCancelTarget).toHaveBeenCalledOnce();
     expect(onSendMinutes).not.toHaveBeenCalled();
@@ -383,7 +383,7 @@ describe("minutes waiting to be sent here (#7285)", () => {
     const box = screen.getByRole("textbox");
     await user.type(box, "fyi{Enter}");
     expect(await screen.findByRole("status")).toHaveTextContent(
-      MINUTES_SEND_WORDS.unavailable,
+      MINUTES_CARD_WORDS.unavailable,
     );
     expect(box).toHaveValue("fyi");
     expect(onCancelTarget).not.toHaveBeenCalled();

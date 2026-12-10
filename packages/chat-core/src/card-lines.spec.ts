@@ -216,8 +216,17 @@ describe("the minutes card (#7285)", () => {
     other_label: null,
     content_is_label: false,
   };
-  const row = (payload: unknown, content = "minutes are up", is_deleted = false) =>
-    ({ kind: "minutes", payload, is_deleted, content }) as unknown as ChatMessage;
+  const row = (
+    payload: unknown,
+    content = "minutes are up",
+    is_deleted = false,
+  ) =>
+    ({
+      kind: "minutes",
+      payload,
+      is_deleted,
+      content,
+    }) as unknown as ChatMessage;
 
   it("reads the server's card", () => {
     expect(readDrawnCard(row(MINUTES))).toEqual({
@@ -228,7 +237,9 @@ describe("the minutes card (#7285)", () => {
 
   it("keeps one that doesn't read, or was deleted, to its one line", () => {
     expect(readDrawnCard(row({ ...MINUTES, meeting_id: "" }))).toBeNull();
-    expect(readDrawnCard(row({ ...MINUTES, meeting_type: "standards" }))).toBeNull();
+    expect(
+      readDrawnCard(row({ ...MINUTES, meeting_type: "standards" })),
+    ).toBeNull();
     expect(readDrawnCard(row(MINUTES, "x", true))).toBeNull();
   });
 
@@ -238,7 +249,9 @@ describe("the minutes card (#7285)", () => {
     );
     expect(
       minutesCardNote(
-        { content: "Minutes · Chapter · Sunday, November 29 · Chapter meeting" },
+        {
+          content: "Minutes · Chapter · Sunday, November 29 · Chapter meeting",
+        },
         { content_is_label: true },
       ),
     ).toBeNull();

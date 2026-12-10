@@ -281,9 +281,7 @@ export class MeetingController {
   @ApiCreatedResponse({ type: SendMinutesResultDto })
   @FeatureEvent(
     'minutes-sent-to-channel',
-    ({
-      result,
-    }: FeatureEventInput<SendMinutesDto, SendMinutesResultDto>) =>
+    ({ result }: FeatureEventInput<SendMinutesDto, SendMinutesResultDto>) =>
       result.deduplicated
         ? null
         : {

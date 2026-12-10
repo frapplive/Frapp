@@ -148,7 +148,6 @@ import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
@@ -549,7 +548,7 @@ export function Conversation({
   // there is nowhere for them to wait, and it says so.
   const waitToSendMinutes = (waiting: StagedMinutes) => {
     if (!canPost) {
-      toast({ line: MINUTES_SEND_WORDS.unavailable });
+      toast({ line: MINUTES_CARD_WORDS.unavailable });
       return;
     }
     setTarget({ kind: "minutes", ...waiting });
@@ -1306,7 +1305,7 @@ export function Conversation({
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
                 : isOffline && target?.kind === "minutes"
-                  ? MINUTES_SEND_WORDS.offline
+                  ? MINUTES_CARD_WORDS.offline
                   : null
             }
             create={create}

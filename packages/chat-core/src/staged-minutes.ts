@@ -12,6 +12,8 @@
  * sent without Send in the conversation they chose.
  */
 
+import { minutesCardLine, type MeetingType } from "@repo/validation";
+
 /** The minutes waiting, as the composer's strip names them. */
 export interface StagedMinutes {
   meetingId: string;
@@ -36,4 +38,28 @@ export function takeStagedMinutes(channelId: string): StagedMinutes | null {
   const waiting = staged;
   staged = null;
   return waiting?.channelId === channelId ? waiting.minutes : null;
+}
+
+/**
+ * What the composer's strip names for posted minutes: the meeting's name and
+ * the card's line ("Sunday, November 29 · Chapter meeting") in the reader's
+ * own zone, read off the minutes as the event page holds them. The card
+ * itself is the server's.
+ */
+export function stagedMinutesOf(meeting: {
+  id: string;
+  event_name: string;
+  event_start_time: string;
+  meeting_type: MeetingType;
+  other_label?: string | null;
+}): StagedMinutes {
+  return {
+    meetingId: meeting.id,
+    name: meeting.event_name,
+    text: minutesCardLine({
+      starts_at: meeting.event_start_time,
+      meeting_type: meeting.meeting_type,
+      other_label: meeting.other_label ?? null,
+    }),
+  };
 }

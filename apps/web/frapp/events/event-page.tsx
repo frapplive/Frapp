@@ -44,7 +44,10 @@ import {
   useMinutesFailureToast,
   useMinutesLeaveWarning,
 } from "../minutes/minutes-editor";
-import { SuggestionTaskPane, type SuggestionFormSeed } from "../tasks/task-form";
+import {
+  SuggestionTaskPane,
+  type SuggestionFormSeed,
+} from "../tasks/task-form";
 import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";

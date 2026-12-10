@@ -27,7 +27,9 @@ describe("the minutes card (#7285)", () => {
     });
     expect(readMinutesCardPayload(null)).toBeNull();
     expect(readMinutesCardPayload({ ...CARD, starts_at: "soon" })).toBeNull();
-    expect(readMinutesCardPayload({ ...CARD, meeting_type: "standards" })).toBeNull();
+    expect(
+      readMinutesCardPayload({ ...CARD, meeting_type: "standards" }),
+    ).toBeNull();
   });
 
   it("names the day and the kind of meeting, as the board does", () => {

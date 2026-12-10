@@ -122,7 +122,6 @@ import {
   useThreadGifAttach,
 } from "./composer-attach";
 import { stagedPhotoName } from "./staged-photos";
-import { MINUTES_SEND_WORDS } from "./minutes-send";
 
 function photo(
   key: string,
@@ -1001,7 +1000,7 @@ describe("minutes waiting to be sent on the phone", () => {
       new RegExp(`${MINUTES_CARD_WORDS.type} · \\s*Chapter`),
     );
     expect(said()).toContain("Sunday, November 29 · Chapter meeting");
-    expect(byLabel(MINUTES_SEND_WORDS.remove)).toHaveLength(1);
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
   });
 
   it("goes with no note at all, never as a forward or a message", async () => {
@@ -1042,7 +1041,7 @@ describe("minutes waiting to be sent on the phone", () => {
     const onCancelTarget = vi.fn();
     const onSendMinutes = vi.fn(async () => undefined);
     await draw({ onCancelTarget, onSendMinutes });
-    await press(MINUTES_SEND_WORDS.remove);
+    await press(MINUTES_CARD_WORDS.dontSend);
     expect(onCancelTarget).toHaveBeenCalledOnce();
     expect(onSendMinutes).not.toHaveBeenCalled();
   });
@@ -1054,16 +1053,16 @@ describe("minutes waiting to be sent on the phone", () => {
     });
     await draw({ draft: "minutes are up", onSendMinutes, onCancelTarget });
     await press(COMPOSER_WORDS.send);
-    expect(said()).toContain(MINUTES_SEND_WORDS.unavailable);
+    expect(said()).toContain(MINUTES_CARD_WORDS.unavailable);
     expect(onCancelTarget).not.toHaveBeenCalled();
-    expect(byLabel(MINUTES_SEND_WORDS.remove)).toHaveLength(1);
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
   });
 
   it("waits offline with its own line", async () => {
-    await draw({ hold: MINUTES_SEND_WORDS.offline });
-    expect(said()).toContain(MINUTES_SEND_WORDS.offline);
+    await draw({ hold: MINUTES_CARD_WORDS.offline });
+    expect(said()).toContain(MINUTES_CARD_WORDS.offline);
     expect(sendButton().props.disabled).toBe(true);
-    expect(byLabel(MINUTES_SEND_WORDS.remove)).toHaveLength(1);
+    expect(byLabel(MINUTES_CARD_WORDS.dontSend)).toHaveLength(1);
   });
 });
 
