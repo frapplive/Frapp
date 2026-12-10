@@ -7,10 +7,7 @@ import {
   useIsPermissionHidden,
   useUpdateRole,
 } from "@repo/hooks";
-import {
-  useOverrideOverlay,
-  usePermissionOverlay,
-} from "@repo/hooks/permission-overlay";
+import { useOverrideOverlay } from "@repo/hooks/permission-overlay";
 import {
   ROLES_PAGE_WORDS,
   overrideFromChoice,
@@ -73,6 +70,7 @@ import {
   useOffline,
 } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
+import { useRolePermissionToggle } from "@repo/hooks/use-who-can";
 
 const OUTSIDE = "outside";
 
@@ -662,13 +660,9 @@ function OwnSwitches({
   lockedReason: string | null;
   disabled: boolean;
 }) {
-  const updateRole = useUpdateRole();
   const holders = useMemo(() => [role], [role]);
-  const overlay = usePermissionOverlay(
-    holders,
-    (holder, next) =>
-      updateRole.mutateAsync({ id: holder.id, body: { permissions: next } }),
-    (holder, error) => failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
+  const overlay = useRolePermissionToggle(holders, (holder, error) =>
+    failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
   );
   const held = overlay.permissionsOf(role);
   return (

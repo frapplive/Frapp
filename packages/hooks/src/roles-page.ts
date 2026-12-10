@@ -1,7 +1,6 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { memberViewVocabulary } from "@repo/org-archetypes";
 import {
   CHAPTER_GROUP_KINDS,
   CLASS_MENTION_COPY,
@@ -22,12 +21,9 @@ import {
   type TierRow,
 } from "./role-tiers";
 import { planRoleStep, type RoleStep } from "./role-step";
-import { useCurrentChapter } from "./use-chapters";
 import { useMembers, type MemberProfile } from "./use-members";
-import { useRoleTiers } from "./use-role-tiers";
-import { useReorderRoles, useRoles } from "./use-roles";
-import { useRolesDataFrom } from "./use-roles-data";
-import { useMyPermissions, useViewerUserId } from "./use-user";
+import { useReorderRoles } from "./use-roles";
+import { useChapterRolesData } from "./use-who-can";
 
 /*
  * Settings › Chapter › Roles and permissions in the new Frapp (3F5, #7447;
@@ -337,15 +333,10 @@ export function presidencyCandidates<
  * who holds each role by name.
  */
 export function useRolesPageData() {
+  // The same five reads as a feature page's Who can (3F7), plus who holds
+  // each role; the members read is shared, so this adds no request.
+  const data = useChapterRolesData();
   const membersQuery = useMembers();
-  const data = useRolesDataFrom({
-    rolesQuery: useRoles(),
-    tiersQuery: useRoleTiers(),
-    membersQuery,
-    permissionsQuery: useMyPermissions(),
-    viewerUserId: useViewerUserId(),
-    vocabulary: memberViewVocabulary(useCurrentChapter().data),
-  });
   const holders = useMemo(
     () =>
       membersQuery.isSuccess

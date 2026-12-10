@@ -19,7 +19,6 @@ import {
   switchLockedReason,
   type RolesPageData,
 } from "@repo/hooks/roles-page";
-import { usePermissionOverlay } from "@repo/hooks/permission-overlay";
 import {
   byDisplayOrder,
   reachesTier,
@@ -49,6 +48,7 @@ import {
   failed,
 } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
+import { useTierPermissionToggle } from "@repo/hooks/use-who-can";
 
 /**
  * A tier, opened (R15Settings "A tier, opened"; `?view=tier&item=<id>`):
@@ -149,11 +149,8 @@ function TierBody({
   const [rolesOpen, setRolesOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const holdersList = useMemo(() => [tier], [tier]);
-  const overlay = usePermissionOverlay(
-    holdersList,
-    (holder, next) =>
-      updateTier.mutateAsync({ id: holder.id, body: { permissions: next } }),
-    (holder, error) => failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
+  const overlay = useTierPermissionToggle(holdersList, (holder, error) =>
+    failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
   );
   const tierRoles = roles
     .filter((role) => role.tier_id === tier.id)
