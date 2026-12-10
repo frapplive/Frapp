@@ -414,17 +414,23 @@ export function chapterVocabularyFieldPatch(
 }
 
 /**
- * The Vocabulary row's value: "Custom" once any word, Points' two included,
- * differs from the type's. A blank stored word reads as the type's.
+ * The Vocabulary row's value: "Custom" once any word its page draws differs
+ * from the type's. A blank stored word reads as the type's. Today's pages
+ * draw the five (`CHAPTER_VOCABULARY_FIELDS`, the default), so a chapter
+ * that named only its points doesn't read "Custom" there with nothing to
+ * show; the new page passes `CHAPTER_VOCABULARY_KEYS`.
  */
 export function chapterVocabularyValue(
   vocabulary: Readonly<Record<string, string | undefined>>,
   archetypeKey: string,
+  keys: readonly ChapterVocabularyKey[] = CHAPTER_VOCABULARY_FIELDS.map(
+    (field) => field.key,
+  ),
 ): "Custom" | "Defaults" {
   const defaults: Record<string, string | undefined> = {
     ...VOCABULARY_DEFAULTS[getArchetype(archetypeKey).key],
   };
-  const custom = CHAPTER_VOCABULARY_KEYS.some((key) => {
+  const custom = keys.some((key) => {
     const word = vocabulary[key]?.trim();
     return !!word && word !== defaults[key];
   });

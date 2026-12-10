@@ -16,6 +16,7 @@ import {
   chapterIdentityValue,
   chapterMarkValue,
   chapterProfileFieldBody,
+  CHAPTER_VOCABULARY_KEYS,
   chapterVocabularyValue,
   type ChapterProfileFields,
 } from "@repo/hooks/chapter-tab";
@@ -288,6 +289,7 @@ function AboutRows({ settings }: { settings: ChapterProfileSettings }) {
       value: chapterVocabularyValue(
         settings.vocabulary,
         settings.archetype.key,
+        CHAPTER_VOCABULARY_KEYS,
       ),
     },
   ];

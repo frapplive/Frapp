@@ -293,10 +293,24 @@ describe("Vocabulary", () => {
   });
 
   it("reads Custom for a points word, but not for a blank or default one", () => {
-    expect(chapterVocabularyValue({ points: "merits" }, "ifc")).toBe("Custom");
-    expect(chapterVocabularyValue({ point: "point", points: " " }, "ifc")).toBe(
+    expect(
+      chapterVocabularyValue(
+        { points: "merits" },
+        "ifc",
+        CHAPTER_VOCABULARY_KEYS,
+      ),
+    ).toBe("Custom");
+    // Today's page draws five words, so it doesn't read Custom for points.
+    expect(chapterVocabularyValue({ points: "merits" }, "ifc")).toBe(
       "Defaults",
     );
+    expect(
+      chapterVocabularyValue(
+        { point: "point", points: " " },
+        "ifc",
+        CHAPTER_VOCABULARY_KEYS,
+      ),
+    ).toBe("Defaults");
   });
 });
 

@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   liveChapterLinks,
   membersPageRows,
@@ -92,5 +92,55 @@ describe("movedList", () => {
     expect(movedList(["a", "b", "c"], 0, 2)).toEqual(["b", "c", "a"]);
     expect(movedList(["a", "b", "c"], 2, 0)).toEqual(["c", "a", "b"]);
     expect(movedList(["a"], 3, 0)).toEqual(["a"]);
+  });
+});
+
+describe("useJoinLink", () => {
+  it("holds the switch until the links are read again, even after a failure", async () => {
+    const { renderHook, act } = await import("@testing-library/react");
+    vi.resetModules();
+    let release!: () => void;
+    const refetch = vi.fn(
+      () => new Promise<void>((resolve) => (release = resolve)),
+    );
+    const revoke = vi.fn(async () => {
+      throw new Error("refused");
+    });
+    vi.doMock("./use-invites", async (actual) => ({
+      ...(await actual<typeof import("./use-invites")>()),
+      useChapterLinks: () => ({
+        data: {
+          defaultRole: "member",
+          links: [
+            {
+              id: "l1",
+              token: "t",
+              role: "member",
+              status: "pending",
+              expires_at: "2999-01-01T00:00:00Z",
+            },
+          ],
+        },
+        refetch,
+      }),
+      useCreateChapterLink: () => ({ mutateAsync: vi.fn(), isPending: false }),
+      useRevokeInvite: () => ({ mutateAsync: revoke, isPending: false }),
+    }));
+    const { useJoinLink } = await import("./members-settings");
+    const { result } = renderHook(() => useJoinLink({ enabled: true }));
+    let turned!: Promise<void>;
+    await act(async () => {
+      turned = result.current.turn(false).catch((error: Error) => {
+        throw error;
+      });
+      turned.catch(() => undefined);
+    });
+    expect(revoke).toHaveBeenCalledWith("l1");
+    // Still held: the links haven't been read again.
+    expect(result.current.pending).toBe(true);
+    await act(async () => release());
+    await expect(turned).rejects.toThrow("refused");
+    expect(result.current.pending).toBe(false);
+    vi.doUnmock("./use-invites");
   });
 });

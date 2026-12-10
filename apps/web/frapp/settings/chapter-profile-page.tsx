@@ -20,6 +20,7 @@ import {
   chapterIdentityValue,
   chapterMarkValue,
   chapterProfileFieldBody,
+  CHAPTER_VOCABULARY_KEYS,
   chapterVocabularyValue,
   type ChapterProfileFields,
 } from "@repo/hooks/chapter-tab";
@@ -41,9 +42,8 @@ import {
   ConfigGate,
   Opens,
   ReadOnlyLine,
-  SavedField,
-  savedOrSaid,
 } from "./chapter-profile-field";
+import { SavedField, savedOrSaid } from "./saved-field";
 import { AccentView, BackgroundView, MarkView } from "./chapter-profile-look";
 import { RowValue } from "./notifications-page";
 
@@ -330,6 +330,7 @@ function AboutRows({
       value: chapterVocabularyValue(
         settings.vocabulary,
         settings.archetype.key,
+        CHAPTER_VOCABULARY_KEYS,
       ),
     },
   ];

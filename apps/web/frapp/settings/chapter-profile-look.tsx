@@ -46,9 +46,8 @@ import {
   Choices,
   ConfigGate,
   ReadOnlyLine,
-  SavedField,
-  savedOrSaid,
 } from "./chapter-profile-field";
+import { SavedField, savedOrSaid } from "./saved-field";
 
 /**
  * Chapter profile's Look pages on web (3F4, #7446): Chapter mark, Accent

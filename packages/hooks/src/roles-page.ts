@@ -272,10 +272,6 @@ export function overrideFromChoice(choice: OverrideChoice): boolean | null {
 }
 
 /**
- * The chapter's groups with someone in them, by kind, in the board's order:
- * class years and majors; a kind nobody is in is left out.
- */
-/**
  * The kinds Groups lists: class years and majors, which members set on
  * themselves and so have no page of their own (#6317).
  */
@@ -283,6 +279,10 @@ const GROUP_PAGE_KINDS = CHAPTER_GROUP_KINDS.filter(
   (kind) => kind !== "pledge_class",
 );
 
+/**
+ * The chapter's groups with someone in them, by kind, in the board's order:
+ * class years and majors; a kind nobody is in is left out.
+ */
 export function groupsByKind<
   G extends { kind: string; member_ids: readonly string[] },
 >(

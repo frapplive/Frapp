@@ -52,7 +52,7 @@ export const MEMBERS_PAGE_WORDS = {
   off: "Off",
   /** The join link's one line in its control, under the switch. */
   joinLinkLine:
-    "Anyone with the link joins for 7 days. Turning it off stops every link at once.",
+    "Anyone with the link joins for 7 days. Turning it off stops every join link you can see.",
   /** One live link, by its role: "As New Member · Works until Friday, December 18". */
   joinLinkRow: (role: string, until: string) => `As ${role} · ${until}`,
   /** The caller can invite into no role, so no link can be made. */
@@ -180,7 +180,10 @@ export function useClassWords(): { classTerm: string; orderTerm: string } {
  * links still works. On makes one at the role the API starts on (the
  * chapter's default, or the caller's own rank's member role); off turns
  * every live link off, one write each, since the API turns them off one at
- * a time. Needs `members:invite`.
+ * a time. The read lists only the links the caller may see (a higher
+ * officer's link isn't theirs), so off stops those, as its line says.
+ * The switch stays held until the links are read again, so a second tap
+ * never acts on links already gone. Needs `members:invite`.
  */
 export function useJoinLink(options: { enabled: boolean }) {
   const read = useChapterLinks({ enabled: options.enabled });
@@ -188,12 +191,17 @@ export function useJoinLink(options: { enabled: boolean }) {
   const revoke = useRevokeInvite();
   const links = liveChapterLinks(read.data);
   const on = read.data === undefined ? null : links.length > 0;
+  const [settling, setSettling] = useState(false);
   const turn = async (next: boolean): Promise<void> => {
-    if (next) {
-      await create.mutateAsync(undefined);
-      return;
+    setSettling(true);
+    try {
+      if (next) await create.mutateAsync(undefined);
+      else for (const link of links) await revoke.mutateAsync(link.id);
+    } finally {
+      // Whatever happened, read the links again before the switch is free.
+      await read.refetch().catch(() => undefined);
+      setSettling(false);
     }
-    for (const link of links) await revoke.mutateAsync(link.id);
   };
   return {
     read,
@@ -201,7 +209,7 @@ export function useJoinLink(options: { enabled: boolean }) {
     on,
     /** The caller can invite into some role, so a link can be made. */
     canMake: read.data?.defaultRole != null,
-    pending: create.isPending || revoke.isPending,
+    pending: settling || create.isPending || revoke.isPending,
     turn,
   };
 }

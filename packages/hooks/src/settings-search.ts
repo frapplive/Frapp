@@ -94,30 +94,10 @@ export type SettingsTabId =
  * the phone as a screen of its own (`?view=`); a tier, a role or a group
  * names which with `?item=` beside it.
  */
-export type SettingsPageView =
-  | "conversations"
-  | "blocked"
-  // 3F4 (#7446): Chapter profile's pages, and Semester's Start a new semester.
-  | "mark"
-  | "accent"
-  | "background"
-  | "identity"
-  | "type"
-  | "vocabulary"
-  | "new-semester"
-  // 3F5 (#7447): Roles and permissions' pages.
-  | "tier"
-  | "role"
-  | "groups"
-  | "transfer"
-  // 3F6 (#7448): Members and invites' lists.
-  | "fields"
-  | "classes";
-
-/** Every `SettingsPageView`, so an address's `?view=` is read against one list. */
-export const SETTINGS_PAGE_VIEWS: readonly SettingsPageView[] = [
+export const SETTINGS_PAGE_VIEWS = [
   "conversations",
   "blocked",
+  // 3F4 (#7446): Chapter profile's pages, and Semester's Start a new semester.
   "mark",
   "accent",
   "background",
@@ -125,13 +105,17 @@ export const SETTINGS_PAGE_VIEWS: readonly SettingsPageView[] = [
   "type",
   "vocabulary",
   "new-semester",
+  // 3F5 (#7447): Roles and permissions' pages.
   "tier",
   "role",
   "groups",
   "transfer",
+  // 3F6 (#7448): Members and invites' lists.
   "fields",
   "classes",
-];
+] as const;
+
+export type SettingsPageView = (typeof SETTINGS_PAGE_VIEWS)[number];
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {
@@ -176,6 +160,12 @@ export type SettingEntry = {
   module?: string;
   /** Listed only while this module isn't off for every chapter in the beta. */
   betaModule?: string;
+  /**
+   * Listed only in the new Settings (`newSettings` on the context): a
+   * setting today's frozen pages don't have, such as the Points term
+   * (#6531), so today's search never sends anyone to a page without it.
+   */
+  newSettingsOnly?: true;
   /** Listed only where the server has AI. */
   needsAi?: boolean;
   web?: {
@@ -616,15 +606,21 @@ const CHAPTER_ENTRIES: readonly SettingEntry[] = [
   },
   {
     // The sixth term (#6531): one point and many, stored as two words. Only
-    // the new Settings has it; today's Vocabulary pages keep their five.
+    // the new Settings has it (`newSettingsOnly`); today's Vocabulary pages
+    // keep their five, so today's search doesn't list it.
     id: "vocab-points",
     label: "Points term",
     area: "chapter",
     section: "Chapter",
     home: { page: "chapter-profile", view: "vocabulary" },
+    newSettingsOnly: true,
     keywords: ["point", "merits", "stars", "what we call points", "vocabulary"],
     requires: CONFIG,
-    web: { page: "org", anchor: "settings-vocabulary", params: { page: "vocabulary" } },
+    web: {
+      page: "org",
+      anchor: "settings-vocabulary",
+      params: { page: "vocabulary" },
+    },
     phone: {
       screen: "/chapter-settings",
       anchor: "vocabulary",
@@ -1361,6 +1357,11 @@ export type SettingsSearchContext = {
   platform?: "web" | "phone";
   /** Whether the server has AI (`aiAvailableFrom`), `true` only. */
   aiAvailable?: boolean;
+  /**
+   * Whether the new Settings is asking (`useSettingsPages`): only it lists
+   * the settings today's pages don't have (`newSettingsOnly`).
+   */
+  newSettings?: boolean;
   /** A module's switch; undefined while unresolved, which lists nothing gated. */
   isModuleEnabled?: (moduleKey: string) => boolean;
   /** Only this area, for a page that searches its own settings. */
@@ -1391,6 +1392,7 @@ export function isSettingListed(
 ): boolean {
   if (ctx.area && entry.area !== ctx.area) return false;
   if (ctx.platform === "web" && !entry.web) return false;
+  if (entry.newSettingsOnly && !ctx.newSettings) return false;
   if (entry.needsAi && ctx.aiAvailable !== true) return false;
   if (entry.betaModule && isBetaOffModule(entry.betaModule)) return false;
   if (entry.module) {

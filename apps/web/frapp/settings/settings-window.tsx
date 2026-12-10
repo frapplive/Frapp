@@ -133,6 +133,10 @@ export function SettingsWindow({
   const router = useRouter();
   const { pages, context, ready } = useSettingsPages("web");
   const [typed, setTyped] = useState("");
+  // Bumped each time the list opens a page: pressing the page that's open
+  // goes back to its top even while one of its own pages shows, where the
+  // address (and so the page's key) doesn't change.
+  const [opening, setOpening] = useState(0);
   const userName =
     (useCurrentUser().data as { display_name?: string | null } | undefined)
       ?.display_name ?? "";
@@ -187,6 +191,7 @@ export function SettingsWindow({
                 chapterName={chapterName}
                 onOpen={(next) => {
                   setTyped("");
+                  setOpening((count) => count + 1);
                   router.push(settingsPagePath(next));
                 }}
               />
@@ -221,6 +226,7 @@ export function SettingsWindow({
                   </Skeleton>
                 ) : page ? (
                   <OpenPage
+                    key={opening}
                     page={page}
                     context={context}
                     view={view}

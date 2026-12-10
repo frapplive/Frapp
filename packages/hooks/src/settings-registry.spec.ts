@@ -197,6 +197,7 @@ function entryIdFor(key: string): string | undefined {
 
 const KEYS = everySettingKey();
 const EVERYONE = {
+  newSettings: true,
   permissions: ["*"],
   aiAvailable: true,
   isModuleEnabled: () => true,

@@ -469,7 +469,10 @@ with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 an
 #7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
-settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
+settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
+Semester, Roles and permissions, and Members and invites built 2026-12-10, #7446 to #7448, each page's
+own pages opening inside the window, where a link lands with `?view=` and, for a tier or a role,
+`&item=<id>`) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -536,7 +539,9 @@ Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
 (`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
-changed and Blocked members, 3F2, #7444), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to
+changed and Blocked members, 3F2, #7444; Chapter profile's, Semester's, Roles and permissions' and
+Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role, field or class one
+opens at `&item=<id>`), 3D2 to 3D4 the Directory (`/x/directory`, #7434 to
 #7436) with a member's page pushed over it (`/x/member?member=<userId>`, which a channel's members,
 who reacted and Search's people open too), and 3E5 Frapp Intelligence (`/x/ask`, #7366), which the
 plus's ask line and Search's "Ask about…" push; every other page (the other places behind the
