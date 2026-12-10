@@ -23,8 +23,7 @@ export function useFeatureModule(module: ModuleSettings | undefined) {
   const pendingKeys = usePendingConfigKeys();
   const modules = (
     chapter.data as
-      | { enabled_modules?: Record<string, boolean> | null }
-      | undefined
+      { enabled_modules?: Record<string, boolean> | null } | undefined
   )?.enabled_modules;
   const key = module?.key;
   return {

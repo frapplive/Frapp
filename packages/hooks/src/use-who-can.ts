@@ -6,7 +6,11 @@ import {
   everyoneKeepsPermission,
   EVERYONE_KEEPS_PERMISSION,
 } from "@repo/validation";
-import { modulePermissions, whoCanHolders, whoCanSummary } from "./module-settings";
+import {
+  modulePermissions,
+  whoCanHolders,
+  whoCanSummary,
+} from "./module-settings";
 import {
   usePermissionOverlay,
   type PermissionHolder,

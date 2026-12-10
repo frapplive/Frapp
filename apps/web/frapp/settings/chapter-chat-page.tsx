@@ -228,7 +228,8 @@ function ChannelsList() {
       </Skeleton>
     );
   }
-  if (rows.length === 0) return <EmptyLine>{CHAPTER_CHAT_WORDS.noChannels}</EmptyLine>;
+  if (rows.length === 0)
+    return <EmptyLine>{CHAPTER_CHAT_WORDS.noChannels}</EmptyLine>;
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
       <Group>
@@ -493,7 +494,7 @@ function ReportItem({
   return (
     <li
       aria-busy={busy !== null || undefined}
-      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-card fr:border fr:border-line fr:bg-raised fr:p-3"
+      className="fr:flex fr:flex-col fr:gap-2 fr:rounded-group fr:border fr:border-line fr:bg-raised fr:p-3"
     >
       <div className="fr:flex fr:flex-wrap fr:items-baseline fr:gap-x-2">
         <span className="fr:font-semibold fr:text-text">{author}</span>
@@ -632,7 +633,10 @@ function BirthdayPosts() {
         ? BIRTHDAY_POSTS_COPY.paused
         : BIRTHDAY_POSTS_COPY.when;
   return (
-    <section id="settings-birthday-posts" className="fr:flex fr:flex-col fr:gap-1">
+    <section
+      id="settings-birthday-posts"
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
       <SectionHeader title={BIRTHDAY_POSTS_COPY.title} />
       <Group>
         {config.data === undefined ? (

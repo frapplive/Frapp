@@ -120,12 +120,12 @@ function FeatureTabBody({
   parts: FeatureTabParts;
   open: OpenFeatureView;
 }) {
-  const module = useFeatureModule(tab.module);
-  const shown = featureTabOpen(tab, module.on);
+  const switched = useFeatureModule(tab.module);
+  const shown = featureTabOpen(tab, switched.on);
   const words = FEATURE_PAGE_WORDS.sections;
   return (
     <div className="fr:flex fr:flex-col fr:gap-6">
-      {tab.module ? <SwitchSection tab={tab} module={module} /> : null}
+      {tab.module ? <SwitchSection tab={tab} module={switched} /> : null}
       {shown ? (
         <>
           <Section title={words.rules}>{parts.rules}</Section>
