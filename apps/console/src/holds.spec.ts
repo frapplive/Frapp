@@ -94,25 +94,33 @@ async function desk(items: Stored[]) {
   const sweep = () => sweepHolds({ db, now: NOON });
   const holdRow = async (number: number) =>
     (await db.query<Record<string, unknown>>("select reason, held_by_login, held_by_name, told_at, released_by_name, released_at from console.holds where issue = $1", [number])).rows[0];
-  return { db, github, run, sweep, delivered, holdRow, cards, fired, ownerConnection, teammateConnection };
+  /** The owner's own press, as a page makes it: no agent. */
+  const person = { ...owner, name: "Paul" };
+  return { db, github, acts, person, run, sweep, delivered, holdRow, cards, fired, ownerConnection, teammateConnection };
 }
 
 describe("set_hold", () => {
   it("holds an issue for the owner with the label, the record and one comment, and releases it without starting anything", async () => {
-    const { github, run, holdRow, fired } = await desk([issue(5, { labelled: ["P2"] })]);
+    const { github, acts, person, run, holdRow, fired } = await desk([issue(5, { labelled: ["P2"] })]);
     const held = await run("set_hold", "hub", { issue: 5, on: true, reason: "spacing only" });
-    expect(held).toMatchObject({ number: 5, held: true, hold: { held_by: "Paul", reason: "spacing only" } });
+    expect(held).toMatchObject({ number: 5, held: true, changed: true, hold: { held_by: "Paul", reason: "spacing only" } });
+    // The Roadmap's Park on an issue already held asks for no reason, and changes nothing: the reason stands.
+    expect(await acts.park(person, 5, true, null)).toBe(false);
     expect(labelsOf(github.issues.get(5))).toEqual(["P2", "parked"]);
     expect(await holdRow(5)).toMatchObject({ reason: "spacing only", held_by_login: OWNER.login, held_by_name: "Paul", told_at: null, released_at: null });
     expect(github.comments.get(5)?.map((comment) => comment.body.split("\n")[0])).toEqual([
       "Held by Paul: spacing only. No agent is started on it, and no pull request that closes it is queued, until the hold is released.",
     ]);
 
-    const released = await run("set_hold", "hub", { issue: 5, on: false });
-    expect(released).toMatchObject({ number: 5, held: false });
-    expect(released.hold).toBeUndefined();
+    // A hold stops agents, so none lifts it, even one acting for the owner.
+    await expect(run("set_hold", "hub", { issue: 5, on: false })).rejects.toThrow(/no agent releases one/);
+    expect(labelsOf(github.issues.get(5))).toEqual(["P2", "parked"]);
+    // The owner's own press releases it; a second press changes nothing.
+    expect(await acts.unpark(person, 5, true)).toBe(true);
+    expect(await acts.unpark(person, 5, true)).toBe(false);
     expect(labelsOf(github.issues.get(5))).toEqual(["P2"]);
     expect(await holdRow(5)).toMatchObject({ released_by_name: "Paul", released_at: NOON });
+    expect(github.comments.get(5)).toHaveLength(2);
     expect(github.comments.get(5)?.[1]?.body).toMatch(/^Hold released by Paul\. Nothing was started by the release\./);
     // Releasing starts nothing.
     expect(fired).toEqual([]);
@@ -138,7 +146,7 @@ describe("set_hold", () => {
 
 describe("the hold sweep", () => {
   it("tells a live agent on the issue and on its pull request once, on their next call, and the queue rows say it is held", async () => {
-    const { db, run, sweep, delivered, ownerConnection, teammateConnection } = await desk([issue(5, { labelled: ["P2"] }), issue(8, { pull_request: {}, title: "Pull 8", body: "Fixes #5" })]);
+    const { db, acts, person, run, sweep, delivered, ownerConnection, teammateConnection } = await desk([issue(5, { labelled: ["P2"] }), issue(8, { pull_request: {}, title: "Pull 8", body: "Fixes #5" })]);
     await workingOn(db, "builder", teammateConnection, 5);
     await workingOn(db, "babysitter", ownerConnection, 8);
     await workingOn(db, "elsewhere", ownerConnection, 9);
@@ -164,6 +172,14 @@ describe("the hold sweep", () => {
     // A second sweep sends nothing again.
     expect(await sweep()).toEqual({ found: [], released: [], told: [] });
     expect((await db.query("select 1 from console.agent_messages")).rows).toHaveLength(2);
+
+    // Released: the queue's rows lose the hold's words, and the agents told of it are told it is over.
+    await acts.unpark(person, 5, true);
+    expect((await db.query<{ reason: string | null }>("select reason from console.agent_queue where issue = 5")).rows).toEqual([{ reason: null }]);
+    await delivered(5);
+    await sweep();
+    const over = (await inboxFor(db, "builder", "check_in", NOON)) as { console_inbox: { messages: { text: string }[] } };
+    expect(over.console_inbox.messages.map((message) => message.text)).toEqual(["The hold on #5 was released by Paul. An earlier message telling you to stop no longer stands."]);
   });
 
   it("records a label set and taken off by hand on GitHub, and tells the agents both times", async () => {
@@ -189,7 +205,7 @@ describe("the hold sweep", () => {
   });
 
   it("does not take a copy one step behind the console's own hold or release for a change made on GitHub", async () => {
-    const { db, run, sweep, holdRow, delivered } = await desk([issue(7)]);
+    const { db, acts, person, run, sweep, holdRow, delivered } = await desk([issue(7)]);
     // The copy keeps only newer reads, so a read one step behind is written straight in.
     const stale = (labelled: string[]) =>
       db.query("update console.github_items set labels = $2::jsonb, updated_at = $3 where number = $1", [7, JSON.stringify(labelled.map((name) => ({ name }))), "2026-12-04T16:59:00Z"]);
@@ -201,10 +217,18 @@ describe("the hold sweep", () => {
     await delivered(7);
     expect((await sweep()).told).toEqual([7]);
     // Released, and the copy has a read from before the label came off: not a new hold set on GitHub.
-    await run("set_hold", "hub", { issue: 7, on: false });
+    await acts.unpark(person, 7, true);
     await stale(["parked"]);
     expect(await sweep()).toEqual({ found: [], released: [], told: [] });
     expect(await holdRow(7)).toMatchObject({ released_by_name: "Paul" });
+  });
+
+  it("records a label it first sees long after the issue last changed without telling anyone, as a restored console's copy fills", async () => {
+    const { db, sweep, holdRow, teammateConnection } = await desk([issue(6, { labelled: ["parked"], updated_at: "2026-12-01T09:00:00Z" })]);
+    await workingOn(db, "builder", teammateConnection, 6);
+    expect(await sweep()).toEqual({ found: [6], released: [], told: [] });
+    expect(await holdRow(6)).toMatchObject({ held_by_name: null, told_at: NOON });
+    expect(await inboxFor(db, "builder", "check_in", NOON)).toBeNull();
   });
 
   it("sends nothing for an issue that was parked before the console kept holds", async () => {

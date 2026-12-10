@@ -133,14 +133,17 @@ async function main(env: NodeJS.ProcessEnv = process.env) {
     try {
       do {
         holdAgain = false;
-        const swept = await sweepHolds({ db, now: new Date(), log: (line) => console.error(line) });
-        if (swept.found.length || swept.released.length || swept.told.length) {
-          console.log(JSON.stringify({ event: "holds_swept", ...swept }));
-          announce(live, ["issues", "agents"]);
+        // Each pass's failure is its own: a change that came in while it ran is still swept after it.
+        try {
+          const swept = await sweepHolds({ db, now: new Date(), log: (line) => console.error(line) });
+          if (swept.found.length || swept.released.length || swept.told.length) {
+            console.log(JSON.stringify({ event: "holds_swept", ...swept }));
+            announce(live, ["issues", "agents"]);
+          }
+        } catch (error) {
+          console.error(JSON.stringify({ event: "hold_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
         }
       } while (holdAgain);
-    } catch (error) {
-      console.error(JSON.stringify({ event: "hold_sweep_failed", reason: error instanceof Error ? error.message : String(error) }));
     } finally {
       holding = false;
     }

@@ -16,7 +16,7 @@
 
 import { checkIn, CHECK_IN_STATES, MODEL_MOST, MODEL_SHAPE, NOTE_MOST, STEP_NAME_MOST, STEPS_MOST } from "./agent-door.js";
 import { BOARD_STATES, isPriority, KINDS, NotAllowed, NotValid, PRIORITIES, type Acts } from "./github-act.js";
-import { holdBlock, REASON_MOST } from "./hold-words.js";
+import { holdBlock, holdJson, REASON_MOST } from "./hold-words.js";
 import { personFor } from "./home.js";
 import { CONNECTOR_NAME_SENT_MOST, CONNECTORS_MOST, CONNECTORS_SENT_MOST, recordReach, reportedLately } from "./gaps.js";
 import { githubUrl, REPOSITORY } from "./github.js";
@@ -392,7 +392,7 @@ const TRACKER: Tool[] = [
         on_it: found.claimedBy ? [...found.assignees, found.claimedBy] : found.assignees,
         done_by_hand: found.byHand,
         // The owner's hold (#7035): who held it, when and why; null when it is not held.
-        ...(found.isPull ? {} : { hold: found.hold ? { by: found.hold.by ?? "on GitHub", at: found.hold.at?.toISOString() ?? null, reason: found.hold.reason } : null }),
+        ...(found.isPull ? {} : { hold: holdJson(found.hold) }),
         ...(found.isPull ? {} : stuckFields(stall, fixes.get(found.number))),
         opened: found.createdAt.toISOString(),
         changed: found.changedAt.toISOString(),
@@ -512,7 +512,7 @@ const TRACKER: Tool[] = [
     name: "set_hold",
     title: "Hold an issue, or release its hold",
     description:
-      'The owner\'s hold (#7035), the `parked` label: "on": true holds an open issue, with one line of "reason"; false releases it. A held issue starts no agent, its pull requests fail a required check so none is queued, and every agent checked in on it or on a pull request that closes it is told to stop on its next call. Releasing starts nothing. Only the owner holds and releases: call it only when the person you act for is the owner and asked for it.',
+      'The owner\'s hold (#7035), the `parked` label: "on": true holds an open issue, with one line of "reason"; false releases it. A held issue starts no agent, its pull requests fail a required check so none is queued, and every agent checked in on it or on a pull request that closes it is told to stop on its next call. Only the owner holds: call it only when the person you act for is the owner and asked for it. No agent releases a hold, even for the owner: the owner releases it in the console. Releasing starts nothing.',
     writes: true,
     input: {
       issue: NUMBER,
@@ -527,10 +527,18 @@ const TRACKER: Tool[] = [
       if (!args.on && args.reason !== undefined) throw new NotValid('"reason" goes with "on": true.');
       const acts = await writer(context);
       const found = await target(context, args.issue);
-      if (args.on) await acts.park(context.asker, found.number, true, args.reason ?? null);
-      else await acts.unpark(context.asker, found.number, true);
+      const changed = args.on ? await acts.park(context.asker, found.number, true, args.reason ?? null) : await acts.unpark(context.asker, found.number, true);
       const now = await readItem(context.db, found.number);
-      return { ...(await after(context, found.number)), held: args.on, ...(now?.hold ? { hold: holdBlock(now.hold) } : {}) };
+      return {
+        number: found.number,
+        state: now?.state ?? null,
+        held: args.on,
+        // False when it already stood that way, which changed nothing.
+        changed,
+        ...(now?.hold ? { hold: holdBlock(now.hold) } : {}),
+        url: githubUrl(found.number, false),
+        console_url: consoleUrl(context.publicUrl, { number: found.number, isPull: false }),
+      };
     },
   }),
   tool({

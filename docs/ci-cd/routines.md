@@ -184,8 +184,9 @@ and keeps only the tracker rules built on these labels. Labels auto-create on fi
   hygiene with no release gate, or waiting on an owner decision.
   - **Who sets it:** the owner adds and removes it, or a session acting on the owner's decision.
     No routine does either, and no routine reads a missing or present `parked` as drift. In the
-    console the owner holds and releases with `set_hold` (or the Roadmap's Park), which also
-    records who held it and why, and tells every agent on the issue and its pull requests to stop
+    console the owner holds with `set_hold` (or the Roadmap's Park) and releases from the console's
+    own press, never through an agent; a hold records who held it and why, and tells every agent on
+    the issue and its pull requests to stop
     ([`developer-console.md` § The owner's hold](../guides/developer-console.md#the-owners-hold)).
   - **What it holds:** `/next` skips a parked issue in every mode, however high its priority, and
     never reclaims one (§0.2 condition 1, §0.7). Issue-triage Pass B doesn't groom it (owner

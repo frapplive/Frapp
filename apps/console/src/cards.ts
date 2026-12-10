@@ -28,6 +28,7 @@ import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type PlanCard } from "./starts.js";
+import { onHoldWords } from "./hold-words.js";
 import { item as readItem } from "./work.js";
 
 type CardOption = PlanCard["options"][number];
@@ -574,7 +575,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       if (picksBuild && card.state === "open") {
         const found = await readItem(db, card.issue);
         const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
-        if (refusal && found?.hold) notStarted = refusal;
+        if (refusal && found && refusal === onHoldWords(found.number, found.hold)) notStarted = refusal;
         else if (refusal) throw new NotStarted(refusal);
       }
       const builds = picksBuild && notStarted === null;
