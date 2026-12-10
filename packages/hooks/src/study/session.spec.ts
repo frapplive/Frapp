@@ -11,6 +11,7 @@ import {
   selectSessions,
   settleIfEnded,
   TERMINAL_STATUSES,
+  zeroAward,
   zeroAwardNote,
 } from "./session";
 
@@ -259,6 +260,17 @@ describe("isReportingStale", () => {
     const late = new Date("2026-08-18T16:00:00.000Z");
     expect(isReportingStale(paused, late)).toBe(false);
     expect(isReportingStale(done, late)).toBe(false);
+  });
+});
+
+describe("zeroAward", () => {
+  it("gives the word and the reason, in endedNotice's terms", () => {
+    expect(zeroAward("EXPIRED")).toEqual({
+      word: "Ended early",
+      reason: "You left the study zone, or the app stopped reporting",
+    });
+    expect(zeroAward("PAUSED_EXPIRED")).toBeNull();
+    expect(zeroAward("COMPLETED")).toBeNull();
   });
 });
 

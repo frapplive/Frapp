@@ -206,17 +206,31 @@ describe("study rows", () => {
     ...overrides,
   });
 
-  it("carries no symbol unless the session ended early", () => {
+  it("carries no symbol unless the session credited nothing", () => {
     expect(studyLine(session(), "Main library", NOW)).toMatchObject({
       title: "Main library",
       meta: "Tuesday, November 24",
-      duration: "1 hour 30 minutes",
-      endedEarly: null,
+      duration: "1h 30m",
+      noCredit: null,
+      spoken: "Main library, Tuesday, November 24, 1h 30m",
     });
+    // Closed in the background keeps its points: no symbol.
+    expect(
+      studyLine(session({ status: "PAUSED_EXPIRED" }), null, NOW).noCredit,
+    ).toBeNull();
     const early = studyLine(session({ status: "EXPIRED" }), null, NOW);
     expect(early.title).toBe("Study session");
-    expect(early.endedEarly?.word).toBe("Ended early");
-    expect(early.endedEarly?.detail).toMatch(/^You left the place · /);
+    // EXPIRED is leaving the zone OR the app going quiet, as endedNotice says.
+    expect(early.noCredit).toEqual({
+      word: "Ended early",
+      detail:
+        "No points · You left the study zone, or the app stopped reporting",
+    });
+    expect(early.spoken).toMatch(/, Ended early, No points$/);
+    expect(
+      studyLine(session({ status: "LOCATION_INVALID" }), null, NOW).noCredit
+        ?.word,
+    ).toBe("Location unconfirmed");
     expect(studyLine(session({ status: "ACTIVE" }), null, NOW).meta).toBe(
       "Studying now",
     );

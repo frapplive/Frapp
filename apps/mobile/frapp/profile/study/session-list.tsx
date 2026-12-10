@@ -1,24 +1,23 @@
 import { StyleSheet, Text } from "react-native";
-import { formatMinutesRounded, formatWeekdayDay } from "@repo/formatting";
 import {
-  zeroAwardNote,
-  type StudySessionModel,
-} from "@repo/hooks/study/session";
+  PROFILE_RECORDS_WORDS,
+  STUDY_ROWS_SHOWN,
+  studyLine,
+} from "@repo/hooks/profile-records";
+import type { StudySessionModel } from "@repo/hooks/study/session";
 import { color, text } from "../../theme";
 import { Group, Row } from "../../ui/row";
 import { EmptyLine } from "../../ui/states";
 import { StatusSymbol } from "../../ui/status-symbol";
-import { STUDY_WORDS } from "./study-words";
-
-/** How many of the newest sessions the list shows, as today's screen does. */
-const SHOWN = 10;
 
 /**
  * Your recent sessions under the start line (R15Profile, "Hours, with study
- * beside service"): a zone, the day, and how long. Study has no approval, so
- * a row carries no symbol unless it credited nothing, and that one wears the
- * grey dash with its reason on a tap ("Ended early", no points). The
- * duration is the one format both apps give a study duration (#5579).
+ * beside service"): a zone, the day, and how long. Each row is `studyLine`
+ * from `@repo/hooks/profile-records`, the rule web's Study list draws too:
+ * study has no approval, so a row carries no symbol unless the session
+ * credited nothing, and that one wears the grey dash with its word ("Ended
+ * early") and why on a tap. A session closed in the background keeps its
+ * points and carries none. The newest `STUDY_ROWS_SHOWN`, on both apps.
  */
 export function SessionList({
   history,
@@ -30,36 +29,35 @@ export function SessionList({
   if (history.length === 0) {
     return (
       <Group>
-        <EmptyLine line={STUDY_WORDS.noSessions} />
+        <EmptyLine line={PROFILE_RECORDS_WORDS.noStudy} />
       </Group>
     );
   }
   return (
     <Group>
-      {history.slice(0, SHOWN).map((row) => {
-        const zoneName =
-          (row.geofenceId && zoneNames.get(row.geofenceId)) ||
-          STUDY_WORDS.untitled;
-        const day = formatWeekdayDay(row.startTime) ?? undefined;
-        const duration = formatMinutesRounded(row.totalForegroundMinutes);
-        const note = zeroAwardNote(row.status);
-        const [word, detail] = note ? splitNote(note) : [null, null];
+      {history.slice(0, STUDY_ROWS_SHOWN).map((session) => {
+        const line = studyLine(
+          session,
+          (session.geofenceId && zoneNames.get(session.geofenceId)) || null,
+        );
         return (
           <Row
-            key={row.id}
-            title={zoneName}
-            meta={day}
-            label={[zoneName, day, duration, note].filter(Boolean).join(", ")}
+            key={line.id}
+            title={line.title}
+            meta={line.meta || undefined}
+            label={line.spoken}
             trailing={
               <>
-                <Text style={note ? styles.durationOff : styles.duration}>
-                  {duration}
+                <Text
+                  style={line.noCredit ? styles.durationOff : styles.duration}
+                >
+                  {line.duration}
                 </Text>
-                {word ? (
+                {line.noCredit ? (
                   <StatusSymbol
                     status="excused"
-                    word={word}
-                    detail={detail ?? undefined}
+                    word={line.noCredit.word}
+                    detail={line.noCredit.detail}
                   />
                 ) : null}
               </>
@@ -69,15 +67,6 @@ export function SessionList({
       })}
     </Group>
   );
-}
-
-/** "Ended early · no points" → "Ended early" and "No points". */
-function splitNote(note: string): [string, string | null] {
-  const [word, rest] = note.split(" · ");
-  return [
-    word ?? note,
-    rest ? `${rest.charAt(0).toUpperCase()}${rest.slice(1)}` : null,
-  ];
 }
 
 const styles = StyleSheet.create({

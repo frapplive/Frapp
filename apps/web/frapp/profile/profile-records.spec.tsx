@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   permissions: [] as string[],
   workflows: undefined as { key: string; enabled: boolean }[] | undefined,
   entries: [] as Record<string, unknown>[],
+  sessions: [] as Record<string, unknown>[],
   create: vi.fn(),
   requestUpload: vi.fn(),
   put: vi.fn(),
@@ -99,7 +100,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     },
   }),
   useServiceEntries: () => ({ data: state.entries, isError: false }),
-  useStudySessions: () => ({ data: [], isError: false }),
+  useStudySessions: () => ({ data: state.sessions, isError: false }),
   useGeofences: () => ({ data: [] }),
   useCreateServiceEntry: () => ({ mutateAsync: state.create }),
   useRequestServiceProofUploadUrl: () => ({ mutateAsync: state.requestUpload }),
@@ -141,6 +142,7 @@ beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
   state.permissions = ["service:log"];
   state.workflows = undefined;
+  state.sessions = [];
   state.entries = [
     entry({ id: "wait", description: "Campus cleanup", proof_path: "p/1.jpg" }),
     entry({
@@ -162,12 +164,10 @@ beforeEach(() => {
     }),
   ];
   state.create.mockReset().mockResolvedValue({});
-  state.requestUpload
-    .mockReset()
-    .mockResolvedValue({
-      upload_url: "https://upload.test/x",
-      storage_path: "proof/x.jpg",
-    });
+  state.requestUpload.mockReset().mockResolvedValue({
+    upload_url: "https://upload.test/x",
+    storage_path: "proof/x.jpg",
+  });
   state.put.mockReset().mockResolvedValue(undefined);
   state.remove.mockReset();
   state.proofUrl.mockReset();
@@ -288,6 +288,47 @@ describe("Hours", () => {
     expect(state.remove).not.toHaveBeenCalled();
     await user.click(within(ask).getByRole("button", { name: "Withdraw" }));
     expect(state.remove).toHaveBeenCalledWith("wait", expect.anything());
+  });
+});
+
+describe("Study rows", () => {
+  const session = (overrides: Record<string, unknown>) => ({
+    id: "s",
+    geofence_id: null,
+    status: "COMPLETED",
+    start_time: "2026-12-08T12:00:00Z",
+    end_time: "2026-12-08T13:30:00Z",
+    last_heartbeat_at: "2026-12-08T13:30:00Z",
+    paused_at: null,
+    total_foreground_minutes: 90,
+    points_awarded: true,
+    ...overrides,
+  });
+
+  it("read as the phone's: 1h 30m, and a symbol only for no credit", async () => {
+    const user = userEvent.setup();
+    state.sessions = [
+      session({ id: "done" }),
+      session({
+        id: "bg",
+        status: "PAUSED_EXPIRED",
+        total_foreground_minutes: 20,
+      }),
+      session({ id: "early", status: "EXPIRED", total_foreground_minutes: 40 }),
+    ];
+    open();
+    await user.click(screen.getByRole("tab", { name: "Hours" }));
+    await user.click(screen.getByRole("tab", { name: /^Study/ }));
+    const list = screen.getByRole("list", { name: "Study" });
+    expect(within(list).getByText("1h 30m")).toBeTruthy();
+    expect(within(list).getByText("20m")).toBeTruthy();
+    const symbols = within(list).getAllByRole("button", {
+      name: /^Ended early/,
+    });
+    expect(symbols).toHaveLength(1);
+    expect(symbols[0]!.getAttribute("aria-label")).toBe(
+      "Ended early. No points · You left the study zone, or the app stopped reporting",
+    );
   });
 });
 

@@ -10,7 +10,7 @@
  * everything here turns their bodies into what a row says.
  */
 import {
-  formatTimeOfDay,
+  formatMinutesRounded,
   formatWeekdayDay,
   localIsoDate,
 } from "@repo/formatting";
@@ -23,7 +23,7 @@ import {
 } from "@repo/validation";
 import type { ActivityStanding } from "./activity-standing";
 import { isRecord, num, records, str } from "./narrow";
-import type { StudySessionModel } from "./study/session";
+import { zeroAward, type StudySessionModel } from "./study/session";
 
 export const PROFILE_RECORDS_WORDS = {
   // Points (R9bRecord).
@@ -48,7 +48,8 @@ export const PROFILE_RECORDS_WORDS = {
   approved: "Approved",
   waiting: "Waiting for approval",
   notApproved: "Not approved",
-  endedEarly: "Ended early",
+  /** A study session that credited nothing. */
+  noCredit: "No points",
   studyingNow: "Studying now",
   studySession: "Study session",
   // One service entry, opened (R15Profile).
@@ -360,45 +361,54 @@ export interface StudyLine {
   title: string;
   /** "Tuesday, November 24", or "Studying now". */
   meta: string;
-  /** "1 hour 30 minutes". */
+  /**
+   * "1h 30m": `formatMinutesRounded`, the one format both apps give a study
+   * duration (#5579), as today's study rows do.
+   */
   duration: string;
-  /** Only a session that ended early carries a symbol (R15Profile). */
-  endedEarly: { word: string; detail: string } | null;
+  /**
+   * Only a session that credited nothing carries a symbol (R15Profile;
+   * `zeroAward` in `@repo/hooks/study/session`): its word ("Ended early")
+   * and why, with no points. A session that ran its course, or one closed
+   * in the background (`PAUSED_EXPIRED`, which keeps its points), has none.
+   */
+  noCredit: { word: string; detail: string } | null;
+  /** The whole row for a screen reader. */
+  spoken: string;
 }
 
-const EARLY_REASON: Partial<Record<StudySessionModel["status"], string>> = {
-  EXPIRED: "You left the place",
-  PAUSED_EXPIRED: "You left the app",
-  LOCATION_INVALID: "Your location couldn't be confirmed",
-};
+/** How many of the newest sessions the Study list shows, on both apps. */
+export const STUDY_ROWS_SHOWN = 10;
 
 /**
- * A study session as its row reads: where, when, how long, and a symbol
- * only when it ended early, its word "Ended early" and why, with the time
- * ("You left the place · 7:10 PM"). Study has no approval (Paul,
- * 2026-11-28), so a session that ran its course carries none.
+ * A study session as its row reads on both apps: where, when, how long, and
+ * a symbol only when it credited nothing. Study has no approval (Paul,
+ * 2026-11-28), so a session that awarded its points carries none.
  */
 export function studyLine(
   session: StudySessionModel,
   zoneName: string | null,
   now: Date = new Date(),
 ): StudyLine {
-  const reason = EARLY_REASON[session.status];
-  const endedAt = session.endTime ? formatTimeOfDay(session.endTime) : "";
+  const award = zeroAward(session.status);
+  const title = zoneName ?? WORDS.studySession;
+  const meta =
+    session.status === "ACTIVE"
+      ? WORDS.studyingNow
+      : (formatWeekdayDay(session.startTime, now) ?? "");
+  const duration = formatMinutesRounded(session.totalForegroundMinutes);
+  const noCredit = award
+    ? { word: award.word, detail: `${WORDS.noCredit} · ${award.reason}` }
+    : null;
   return {
     id: session.id,
-    title: zoneName ?? WORDS.studySession,
-    meta:
-      session.status === "ACTIVE"
-        ? WORDS.studyingNow
-        : (formatWeekdayDay(session.startTime, now) ?? ""),
-    duration: durationWords(session.totalForegroundMinutes),
-    endedEarly: reason
-      ? {
-          word: WORDS.endedEarly,
-          detail: endedAt ? `${reason} · ${endedAt}` : reason,
-        }
-      : null,
+    title,
+    meta,
+    duration,
+    noCredit,
+    spoken: [title, meta, duration, noCredit?.word, noCredit && WORDS.noCredit]
+      .filter(Boolean)
+      .join(", "),
   };
 }
 

@@ -26,11 +26,7 @@
 import { isRecord, num, records, str } from "../narrow";
 
 export type StudySessionStatus =
-  | "ACTIVE"
-  | "COMPLETED"
-  | "EXPIRED"
-  | "PAUSED_EXPIRED"
-  | "LOCATION_INVALID";
+  "ACTIVE" | "COMPLETED" | "EXPIRED" | "PAUSED_EXPIRED" | "LOCATION_INVALID";
 
 export interface StudySessionModel {
   id: string;
@@ -60,9 +56,13 @@ const STATUSES: ReadonlySet<string> = new Set<StudySessionStatus>([
  * `ACTIVE` is the only non-terminal one — and a *paused* session is still
  * ACTIVE, which is why pausing is read off `pausedAt` and never off `status`.
  */
-export const TERMINAL_STATUSES: ReadonlySet<StudySessionStatus> = new Set<
-  StudySessionStatus
->(["COMPLETED", "EXPIRED", "PAUSED_EXPIRED", "LOCATION_INVALID"]);
+export const TERMINAL_STATUSES: ReadonlySet<StudySessionStatus> =
+  new Set<StudySessionStatus>([
+    "COMPLETED",
+    "EXPIRED",
+    "PAUSED_EXPIRED",
+    "LOCATION_INVALID",
+  ]);
 
 export function isTerminal(status: StudySessionStatus): boolean {
   return TERMINAL_STATUSES.has(status);
@@ -130,10 +130,7 @@ export function selectSessionHistory(data: unknown): StudySessionModel[] {
  * heartbeat will convert into whole minutes — so the number never runs ahead of
  * what the member will actually be paid for.
  */
-export function creditedSeconds(
-  session: StudySessionModel,
-  now: Date,
-): number {
+export function creditedSeconds(session: StudySessionModel, now: Date): number {
   const banked = session.totalForegroundMinutes * 60;
   if (session.pausedAt !== null || isTerminal(session.status)) return banked;
 
@@ -182,7 +179,9 @@ export function isReportingStale(
 export function settleIfEnded(
   response: unknown,
   activeSessionId: string | null,
-): { ended: true; notice: string; session: StudySessionModel } | { ended: false } {
+):
+  | { ended: true; notice: string; session: StudySessionModel }
+  | { ended: false } {
   const session = narrowSession(response);
   if (!session || !isTerminal(session.status)) return { ended: false };
   if (activeSessionId !== null && session.id !== activeSessionId) {
@@ -224,10 +223,33 @@ export function endedNotice(session: StudySessionModel): string {
  * `components/study/session-row.tsx` for the new Profile, #7438).
  */
 export function zeroAwardNote(status: StudySessionStatus): string | null {
-  return ZERO_AWARD_NOTE[status] ?? null;
+  const award = zeroAward(status);
+  return award ? `${award.word} · no points` : null;
 }
 
-const ZERO_AWARD_NOTE: Partial<Record<StudySessionStatus, string>> = {
-  EXPIRED: "Ended early · no points",
-  LOCATION_INVALID: "Location unconfirmed · no points",
+/**
+ * A session that credited nothing, in parts: the word its row's symbol
+ * wears, and why, in `endedNotice`'s terms (an `EXPIRED` session left the
+ * zone OR stopped reporting; it isn't only "you left"). Null for a session
+ * that awards points (`COMPLETED`, `PAUSED_EXPIRED`) or is still running.
+ * The new Frapp's study rows on both apps read it through `studyLine` in
+ * `@repo/hooks/profile-records`.
+ */
+export function zeroAward(
+  status: StudySessionStatus,
+): { word: string; reason: string } | null {
+  return ZERO_AWARD[status] ?? null;
+}
+
+const ZERO_AWARD: Partial<
+  Record<StudySessionStatus, { word: string; reason: string }>
+> = {
+  EXPIRED: {
+    word: "Ended early",
+    reason: "You left the study zone, or the app stopped reporting",
+  },
+  LOCATION_INVALID: {
+    word: "Location unconfirmed",
+    reason: "Your location couldn't be read accurately enough",
+  },
 };

@@ -352,7 +352,7 @@ describe("StudyPanel: a refusal", () => {
 });
 
 describe("StudyPanel: recent sessions", () => {
-  it("lists them with no symbol, but for one that ended early", async () => {
+  it("lists them with no symbol, but for one that credited nothing", async () => {
     state.sessions = [
       row({
         id: "s-done",
@@ -360,6 +360,14 @@ describe("StudyPanel: recent sessions", () => {
         end_time: "2026-12-08T13:30:00Z",
         start_time: "2026-12-08T12:00:00Z",
         total_foreground_minutes: 90,
+      }),
+      // Closed in the background: it keeps its points, so no symbol.
+      row({
+        id: "s-background",
+        status: "PAUSED_EXPIRED",
+        end_time: "2026-12-07T15:20:00Z",
+        start_time: "2026-12-07T15:00:00Z",
+        total_foreground_minutes: 20,
       }),
       row({
         id: "s-early",
@@ -378,9 +386,9 @@ describe("StudyPanel: recent sessions", () => {
         typeof node.props.accessibilityLabel === "string" &&
         node.props.accessibilityLabel.startsWith("Ended early"),
     );
-    expect(symbols.length).toBeGreaterThan(0);
+    expect(symbols).toHaveLength(1);
     expect(symbols[0]!.props.accessibilityLabel).toBe(
-      "Ended early. No points",
+      "Ended early. No points · You left the study zone, or the app stopped reporting",
     );
   });
 });

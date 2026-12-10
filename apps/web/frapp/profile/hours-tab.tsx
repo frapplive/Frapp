@@ -23,6 +23,7 @@ import {
   serviceEntryTitle,
   serviceSymbol,
   serviceSymbolDetail,
+  STUDY_ROWS_SHOWN,
   studyLine,
   type HoursHeadline,
   type ServiceEntryModel,
@@ -54,9 +55,11 @@ type HoursView = "service" | "study";
  *
  * Service entries wear their state as a symbol, the word on hover (a green
  * check, a yellow clock, a red cross), and open to the entry's own page in
- * this pane (`ServiceEntryPane`). Study rows carry no symbol unless the
- * session ended early: study has no approval (Paul, 2026-11-28), and the web
- * lists sessions without starting one, which only the phone can.
+ * this pane (`ServiceEntryPane`). Study rows are `studyLine`, the rule the
+ * phone's list draws too: no symbol unless the session credited nothing,
+ * since study has no approval (Paul, 2026-11-28), and the newest
+ * `STUDY_ROWS_SHOWN`. The web lists sessions without starting one, which
+ * only the phone can.
  *
  * The phone's `frapp/profile/hours-tab.tsx` draws the same, in this order.
  */
@@ -165,7 +168,7 @@ export function HoursTab({
         <EmptyLine>{WORDS.noStudy}</EmptyLine>
       ) : (
         <Group aria-label={WORDS.study}>
-          {sessions.map((session) => {
+          {sessions.slice(0, STUDY_ROWS_SHOWN).map((session) => {
             const line = studyLine(
               session,
               session.geofenceId
@@ -182,11 +185,11 @@ export function HoursTab({
                     <span className="fr:text-meta fr:text-text-muted">
                       {line.duration}
                     </span>
-                    {line.endedEarly ? (
+                    {line.noCredit ? (
                       <StatusSymbol
                         status="excused"
-                        word={line.endedEarly.word}
-                        detail={line.endedEarly.detail}
+                        word={line.noCredit.word}
+                        detail={line.noCredit.detail}
                       />
                     ) : null}
                   </>
