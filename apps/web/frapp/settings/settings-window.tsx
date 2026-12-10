@@ -12,7 +12,6 @@ import {
   settingNewWebPath,
   settingsMatchCount,
   settingsPageBySlug,
-  settingsPageSections,
   settingsPagePath,
   useCurrentChapter,
   useCurrentUser,
@@ -71,15 +70,14 @@ import { SemesterPage } from "./semester-page";
  * groups' names, each with where it lives. The page column takes the
  * window's width up to `settings-page`, so a wide window isn't half empty.
  *
- * A page whose new look isn't built yet lists its settings, each opening
- * today's page lit at it (`settingNewWebPath`), as the shell treats every place
- * it doesn't have yet; each step of 3F swaps its pages in.
+ * Every page is built in the new look (3F2 to 3F10); #7573 took out the
+ * list a page drew of its settings before then.
  */
 
 /**
  * The pages built in the new look, by their id: each step of 3F adds its
  * own, with its id in `BUILT_SETTINGS_PAGES` (`@repo/hooks`), which the
- * window's spec holds this to. Every other page is a `PendingPage`.
+ * window's spec holds this to.
  */
 export const BUILT_PAGE_VIEWS: Partial<
   Record<
@@ -398,7 +396,7 @@ function SettingRow({
   );
 }
 
-/** A page: its new look once its step has built it, else its settings. */
+/** The open page, in its new look (every page is built since 3F10, #7452). */
 function OpenPage({
   page,
   context,
@@ -410,8 +408,8 @@ function OpenPage({
   view?: SettingsPageView;
   item?: string;
 }) {
-  const Built = BUILT_PAGE_VIEWS[page.id];
-  return Built ? (
+  const Built = BUILT_PAGE_VIEWS[page.id]!;
+  return (
     // Keyed by its list, so a search that lands on the list opens it even
     // while the page is already showing.
     <Built
@@ -420,41 +418,6 @@ function OpenPage({
       view={view}
       item={item}
     />
-  ) : (
-    <PendingPage page={page} context={context} />
-  );
-}
-
-/**
- * A page not yet built in the new look: its settings, grouped by tab on a
- * feature page, each opening today's page lit at it.
- */
-function PendingPage({
-  page,
-  context,
-}: {
-  page: SettingsPage;
-  context: SettingsPagesContext;
-}) {
-  return (
-    <div className="fr:flex fr:flex-col fr:gap-3">
-      <p className="fr:m-0 fr:text-label fr:text-text-muted">
-        {SETTINGS_WINDOW_WORDS.pending}
-      </p>
-      {settingsPageSections(page, context).map((section) => (
-        <div
-          key={section.tab ?? "page"}
-          className="fr:flex fr:flex-col fr:gap-1"
-        >
-          {section.title ? <SectionHeader title={section.title} /> : null}
-          <Group>
-            {section.entries.map((entry) => (
-              <SettingRow key={entry.id} entry={entry} />
-            ))}
-          </Group>
-        </div>
-      ))}
-    </div>
   );
 }
 

@@ -14,13 +14,11 @@ import {
   SETTINGS_PAGES,
   searchSettingsPages,
   settingsPageById,
-  settingsPageSections,
 } from "./settings-pages";
 import {
   SETTINGS_INDEX,
   moduleSettingId,
   settingEntryById,
-  type SettingsPageId,
 } from "./settings-search";
 
 /**
@@ -111,13 +109,6 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
   desktop_app_version: "Reported by the desktop app, never chosen.",
   desktop_app_platform: "Reported by the desktop app, never chosen.",
 };
-
-/**
- * The pages whose new look isn't built yet, written out: each still lists
- * its settings, opening today's page. Each step of 3F moves its pages from
- * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
- */
-const PENDING_PAGES: readonly SettingsPageId[] = [];
 
 /** A schema's own keys, through its optional and nullable wrappers. */
 type Schema = { unwrap?: () => unknown; shape?: Record<string, unknown> };
@@ -237,25 +228,13 @@ describe("every setting has a home in the new Settings", () => {
     },
   );
 
-  it("names every page once, as built or not built", () => {
-    expect([...PENDING_PAGES, ...BUILT_SETTINGS_PAGES].sort()).toEqual(
+  // 3F10 (#7452) built the last page, and #7573 took out the list a page
+  // drew before its new look was built.
+  it("builds every page", () => {
+    expect([...BUILT_SETTINGS_PAGES].sort()).toEqual(
       SETTINGS_PAGES.map((page) => page.id).sort(),
     );
   });
-
-  it.each(PENDING_PAGES)(
-    "%s, not built yet, has a row that opens somewhere on each app",
-    (id) => {
-      const page = settingsPageById(id);
-      for (const platform of ["web", "phone"] as const) {
-        const rows = settingsPageSections(page, { ...EVERYONE, platform })
-          .flatMap((section) => section.entries)
-          .filter((entry) => platform === "phone" || entry.web);
-        // Your own Frapp Intelligence needs the server's AI, as its rows do.
-        expect(rows.length, `${id} on ${platform}`).toBeGreaterThan(0);
-      }
-    },
-  );
 
   it("puts a setting on every page", () => {
     const homed = new Set(SETTINGS_INDEX.map((entry) => entry.home.page));

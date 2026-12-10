@@ -1,43 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { AccessibilityInfo, StyleSheet, View } from "react-native";
 import { CHAPTER_PROFILE_WORDS } from "@repo/hooks/settings-chapter-profile";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { color, space } from "../theme";
 import { Field, TextField, type TextFieldProps } from "../ui/field";
+import { NumberField } from "../ui/number-field";
+import { Row, type RowSize } from "../ui/row";
 import { Symbol } from "../ui/symbol";
 
-/**
- * The one field on the phone's Settings pages whose typed text saves on its
- * own (rulebook § 9; #6033): Chapter profile's fields, a role's or a tier's
- * name, a member field's name and longest answer, a pledge class's name.
- * Web's is `apps/web/frapp/settings/saved-field.tsx`.
- *
- * - Done on the keyboard or leaving the field saves it, once: the press of
- *   Done also blurs the field, and the second call finds nothing new.
- * - Once it is stored, a quiet check says Saved beside it.
- * - A save that fails says why under the field and puts the stored text
- *   back. A problem `check` finds is said before anything is sent, and what
- *   was typed stays to be corrected.
- * - What is typed while a save is out is kept, and sent when it lands, so
- *   nothing typed is wiped or lost.
- * - With `required`, a blank puts the stored text back, and what is sent
- *   is trimmed.
- * - A change saved elsewhere shows while nothing is typed.
- */
-export function SavedField({
-  label,
-  value,
-  onSave,
-  check,
-  required = false,
-  disabled = false,
-  placeholder,
-  maxLength,
-  keyboardType,
-  accept,
-}: {
-  label: string;
-  /** What is stored. The field follows it until something is typed. */
+type SavedTextOptions = {
+  /** What is stored. The control follows it until something is typed. */
   value: string;
   /** Resolves `true` once stored, or the words of the failure. */
   onSave: (next: string) => Promise<true | string>;
@@ -45,13 +17,19 @@ export function SavedField({
   check?: (next: string) => string | null;
   /** A name: blank puts the stored one back, and what is sent is trimmed. */
   required?: boolean;
-  disabled?: boolean;
-  placeholder?: string;
-  maxLength?: number;
-  keyboardType?: TextFieldProps["keyboardType"];
-  /** Whether a keystroke's text may stand (digits only, say). */
-  accept?: (next: string) => boolean;
-}) {
+};
+
+/**
+ * The saving every control on a phone Settings page that saves on its own
+ * shares (`SavedField`, `SavedNumberRow`; #7573 moved it out of `SavedField`
+ * so the two can't fork), as web's `useSavedText` does.
+ */
+function useSavedText({
+  value,
+  onSave,
+  check,
+  required = false,
+}: SavedTextOptions) {
   // `null` follows what is stored; a string is what was typed.
   const [draft, setDraftState] = useState<string | null>(null);
   // What this field stored, shown until `value` moves on from `over`.
@@ -128,12 +106,72 @@ export function SavedField({
     }
   };
 
+  return {
+    shown: draft ?? stored,
+    problem,
+    saved,
+    change: (next: string) => {
+      setSaved(false);
+      setDraft(next);
+    },
+    commit: () => void commit(),
+  };
+}
+
+/** The quiet check a control shows once its save landed. */
+function SavedMark() {
   return (
-    <Field label={label} error={problem}>
+    <View accessible accessibilityLabel={SAVED}>
+      <Symbol name="done" tint={color.ok} />
+    </View>
+  );
+}
+
+/**
+ * The one field on the phone's Settings pages whose typed text saves on its
+ * own (rulebook § 9; #6033): Chapter profile's fields, a role's or a tier's
+ * name, a member field's name and longest answer, a pledge class's name.
+ * Web's is `apps/web/frapp/settings/saved-field.tsx`.
+ *
+ * - Done on the keyboard or leaving the field saves it, once: the press of
+ *   Done also blurs the field, and the second call finds nothing new.
+ * - Once it is stored, a quiet check says Saved beside it.
+ * - A save that fails says why under the field and puts the stored text
+ *   back. A problem `check` finds is said before anything is sent, and what
+ *   was typed stays to be corrected.
+ * - What is typed while a save is out is kept, and sent when it lands, so
+ *   nothing typed is wiped or lost.
+ * - With `required`, a blank puts the stored text back, and what is sent
+ *   is trimmed.
+ * - A change saved elsewhere shows while nothing is typed.
+ */
+export function SavedField({
+  label,
+  value,
+  onSave,
+  check,
+  required = false,
+  disabled = false,
+  placeholder,
+  maxLength,
+  keyboardType,
+  accept,
+}: SavedTextOptions & {
+  label: string;
+  disabled?: boolean;
+  placeholder?: string;
+  maxLength?: number;
+  keyboardType?: TextFieldProps["keyboardType"];
+  /** Whether a keystroke's text may stand. */
+  accept?: (next: string) => boolean;
+}) {
+  const saving = useSavedText({ value, onSave, check, required });
+  return (
+    <Field label={label} error={saving.problem}>
       <View style={styles.line}>
         <View style={styles.entry}>
           <TextField
-            value={draft ?? stored}
+            value={saving.shown}
             placeholder={placeholder}
             maxLength={maxLength}
             keyboardType={keyboardType}
@@ -142,20 +180,88 @@ export function SavedField({
             disabled={disabled}
             onChangeText={(next) => {
               if (accept && !accept(next)) return;
-              setSaved(false);
-              setDraft(next);
+              saving.change(next);
             }}
-            onBlur={() => void commit()}
-            onSubmitEditing={() => void commit()}
+            onBlur={saving.commit}
+            onSubmitEditing={saving.commit}
           />
         </View>
-        {saved ? (
-          <View accessible accessibilityLabel={SAVED}>
-            <Symbol name="done" tint={color.ok} />
-          </View>
-        ) : null}
+        {saving.saved ? <SavedMark /> : null}
       </View>
     </Field>
+  );
+}
+
+/**
+ * A number on a phone Settings page, as web's `SavedNumberRow` draws it
+ * (#7573): the row's title says what it is, its one muted line what it
+ * does, and the number sits at the row's end in a `NumberField` with its
+ * unit. It saves on its own as `SavedField` does, and what went wrong takes
+ * the muted line's place in the destructive tone, read out once.
+ */
+export function SavedNumberRow({
+  title,
+  meta,
+  value,
+  unit,
+  max,
+  placeholder,
+  disabled = false,
+  check,
+  required,
+  onSave,
+  trailing,
+  size: step = "base",
+}: Partial<Pick<SavedTextOptions, "check" | "required">> & {
+  title: string;
+  meta?: string;
+  value: string;
+  unit?: string;
+  max?: number;
+  placeholder?: string;
+  disabled?: boolean;
+  onSave: (next: string) => Promise<true | string>;
+  /** One more control after the number (remove this role's goal). */
+  trailing?: ReactNode;
+  /** `compact` in a group of compact rows, with the dense row's box. */
+  size?: Extract<RowSize, "base" | "compact">;
+}) {
+  const saving = useSavedText({ value, onSave, check, required });
+  const announced = useRef<string | null>(null);
+  useEffect(() => {
+    // iOS has no live region: the error is said once as it appears, as a
+    // `Field`'s is (#6682).
+    if (saving.problem && saving.problem !== announced.current) {
+      AccessibilityInfo.announceForAccessibility(saving.problem);
+    }
+    announced.current = saving.problem;
+  }, [saving.problem]);
+  return (
+    <Row
+      size={step}
+      wrap
+      title={title}
+      meta={saving.problem ?? meta}
+      metaTone={saving.problem ? "bad" : "muted"}
+      trailing={
+        <>
+          {saving.saved ? <SavedMark /> : null}
+          <NumberField
+            label={title}
+            value={saving.shown}
+            unit={unit}
+            max={max}
+            placeholder={placeholder}
+            disabled={disabled}
+            invalid={Boolean(saving.problem)}
+            size={step === "compact" ? "chip" : "small"}
+            onChange={saving.change}
+            onCommit={saving.commit}
+          />
+          {trailing}
+        </>
+      }
+    />
   );
 }
 

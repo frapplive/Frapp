@@ -43,6 +43,7 @@ import { color, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { Field, TextArea, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Picker } from "../ui/picker";
 import { Group, Row } from "../ui/row";
@@ -565,25 +566,16 @@ function ZoneForm({
             size="base"
             title={rule.label}
             trailing={
-              <View style={styles.trailing}>
-                <View style={styles.box}>
-                  <Field label={rule.label}>
-                    <TextField
-                      size="base"
-                      keyboardType="number-pad"
-                      value={form.draft.rules[rule.key]}
-                      onChangeText={(value) => form.setRule(rule.key, value)}
-                    />
-                  </Field>
-                </View>
-                <Text style={styles.unit}>
-                  {studyZoneUnit(
-                    rule.unit,
-                    form.draft.rules[rule.key],
-                    form.words,
-                  )}
-                </Text>
-              </View>
+              <NumberField
+                label={rule.label}
+                value={form.draft.rules[rule.key]}
+                onChange={(value) => form.setRule(rule.key, value)}
+                unit={studyZoneUnit(
+                  rule.unit,
+                  form.draft.rules[rule.key],
+                  form.words,
+                )}
+              />
             }
           />
         ))}
@@ -651,7 +643,5 @@ const styles = StyleSheet.create({
   flagged: { ...text("meta", "medium"), color: color.bad },
   amount: { ...text("label", "semibold"), color: color.text },
   count: { ...text("meta"), color: color.textMuted },
-  unit: { ...text("label"), color: color.textMuted, minWidth: space[12] },
-  box: { width: space[16] },
   form: { gap: space[4], paddingHorizontal: space[4], paddingBottom: space[4] },
 });

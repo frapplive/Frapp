@@ -169,6 +169,20 @@ describe("the phone's Settings lists", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
+  // #7573: the clusters are named, as on web, and no two pages share a name.
+  it("names the Chapter clusters, and the chapter's own Chat and Intelligence", async () => {
+    state.permissions = ["*"];
+    await draw(<SettingsListScreen area="chapter" />);
+    const said = screenText(tree!);
+    const order = ["General", "People", "Features", "Records"].map((word) =>
+      said.indexOf(word),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(said).toContain("Chapter chat");
+    expect(said).toContain("Chapter Intelligence");
+  });
+
   it("goes straight to a chair's one area: no list of one (R12Phones)", async () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsListScreen area="chapter" />);
@@ -229,13 +243,13 @@ describe("the phone's Settings lists", () => {
     expect(router.replace).not.toHaveBeenCalled();
   });
 
-  it("searches settings, under User and Chapter", async () => {
+  it("searches settings, under Your settings and Chapter settings", async () => {
     state.permissions = ["*"];
     await draw(<SettingsListScreen area="personal" />);
     await type("points");
     const said = screenText(tree!);
     expect(said).toMatch(/\d+ results/);
-    expect(said).toContain("User");
+    expect(said).toContain("Your settings");
     expect(said).toContain("Points and hours · Points");
     expect(said).not.toContain("Terms and privacy");
   });

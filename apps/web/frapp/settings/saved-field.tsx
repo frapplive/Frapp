@@ -184,13 +184,15 @@ export function SavedField({
   /** The field's width, when it isn't the pane's. */
   className?: string;
 }) {
-  const text = useSavedText({ value, onSave, check, required });
+  const { input, shown, problem, saved, change, commit, revert } = useSavedText(
+    { value, onSave, check, required },
+  );
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Enter") {
       event.preventDefault();
-      text.commit();
-    } else if (event.key === "Escape" && text.revert()) {
+      commit();
+    } else if (event.key === "Escape" && revert()) {
       // Kept from the window: Escape here only puts the stored text back.
       event.preventDefault();
       event.stopPropagation();
@@ -198,11 +200,11 @@ export function SavedField({
   };
 
   return (
-    <Field label={label} error={text.problem}>
+    <Field label={label} error={problem}>
       <div className={cn("fr:relative fr:flex fr:items-center", className)}>
         <TextField
-          ref={text.input}
-          value={text.shown}
+          ref={input}
+          value={shown}
           type={type}
           inputMode={inputMode}
           maxLength={maxLength}
@@ -211,13 +213,13 @@ export function SavedField({
           onChange={(event) => {
             const next = event.target.value;
             if (accept && !accept(next)) return;
-            text.change(next);
+            change(next);
           }}
-          onBlur={text.commit}
+          onBlur={commit}
           onKeyDown={onKeyDown}
           className="fr:pr-10"
         />
-        {text.saved ? <SavedMark className="fr:absolute fr:right-3" /> : null}
+        {saved ? <SavedMark className="fr:absolute fr:right-3" /> : null}
       </div>
     </Field>
   );
@@ -264,7 +266,9 @@ export function SavedNumberRow({
   /** `compact` in a group of compact rows, with the dense row's box. */
   size?: RowSize;
 }) {
-  const text = useSavedText({ value, onSave, check, required });
+  const { input, shown, problem, saved, change, commit, revert } = useSavedText(
+    { value, onSave, check, required },
+  );
   const errorId = useId();
   return (
     <Row
@@ -274,9 +278,9 @@ export function SavedNumberRow({
         // Polite, and on the page before an error is (#6682), so a screen
         // reader hears the error once as it appears.
         <span aria-live="polite">
-          {text.problem ? (
+          {problem ? (
             <span id={errorId} className="fr:text-bad">
-              {text.problem}
+              {problem}
             </span>
           ) : (
             meta
@@ -285,22 +289,22 @@ export function SavedNumberRow({
       }
       trailing={
         <>
-          {text.saved ? <SavedMark /> : null}
+          {saved ? <SavedMark /> : null}
           <NumberField
-            ref={text.input}
+            ref={input}
             label={title}
             size={size === "compact" ? "chip" : "small"}
-            value={text.shown}
+            value={shown}
             unit={unit}
             min={min}
             max={max}
             placeholder={placeholder}
             disabled={disabled}
-            invalid={Boolean(text.problem)}
-            aria-describedby={text.problem ? errorId : undefined}
-            onChange={text.change}
-            onCommit={text.commit}
-            onRevert={text.revert}
+            invalid={Boolean(problem)}
+            aria-describedby={problem ? errorId : undefined}
+            onChange={change}
+            onCommit={commit}
+            onRevert={revert}
           />
           {trailing}
         </>

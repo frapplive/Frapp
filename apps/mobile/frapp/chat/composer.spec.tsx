@@ -256,7 +256,8 @@ describe("the composer's plus on the phone", () => {
     );
     expect(bars).toHaveLength(1);
     expect(flat(bars[0]!.props.style).borderRadius).toBe(radius.composer);
-    expect(radius.composer).toBeLessThan(radius.field);
+    // Its own corner, not a search field's (squared to the control corner in #7573).
+    expect(radius.composer).not.toBe(radius.field);
   });
 
   it("draws no plus without anything to add", async () => {

@@ -1,20 +1,16 @@
 import type { ComponentType } from "react";
-import { StyleSheet, Text, View } from "react-native";
 import {
   SETTINGS_PAGES,
   SETTINGS_WINDOW_WORDS,
   settingsPageItem,
-  settingsPageSections,
   settingsPageView,
   type SettingsPageId,
   type SettingsPageView,
   useSettingsPages,
 } from "@repo/hooks";
-import { color, space, text } from "../theme";
 import { Header } from "../ui/header";
 import { Group } from "../ui/row";
 import { Screen } from "../ui/screen";
-import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";
 import { AppearanceScreen } from "./appearance-screen";
@@ -50,16 +46,11 @@ import {
 import { MembersPageScreen } from "./members-screen";
 import { RolesPageScreen } from "./roles-screen";
 import { SemesterPageScreen } from "./semester-screen";
-import { SETTINGS_LIST_TITLES, SettingRow } from "./settings-list";
+import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
  * One page of the phone's Settings (3F, #6456; R12Phones), the same page as
- * web's window draws beside its list (`PendingPage` in
- * `apps/web/frapp/settings/settings-window.tsx`). Until a page's new look
- * is built, it lists its settings under its tabs, each opening where it
- * lives today, lit at it; each step of 3F swaps its pages in (3F2, #7444:
- * Notifications and Chat; 3F3, #7445: Linked apps, Frapp Intelligence and
- * Account).
+ * web's window draws beside its list (`apps/web/frapp/settings/settings-window.tsx`).
  */
 export function SettingsPageScreen({
   id,
@@ -84,7 +75,7 @@ export function SettingsPageScreen({
   const { ready } = useSettingsPages("phone");
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
   const Built = page ? BUILT_PAGE_SCREENS[page.id] : undefined;
-  if (!Built || !page) return <PendingPageScreen id={id} straight={straight} />;
+  if (!Built || !page) return <NoPageScreen />;
   const opened = settingsPageView(view);
   // A Chapter page decides what the viewer has from their permissions, so
   // until they are read it holds its shape (a cold start on a link).
@@ -141,7 +132,7 @@ export type BuiltPageProps = {
  * The pages built in the new look, by their id, each with the lists it
  * opens as screens of their own: one per id in `BUILT_SETTINGS_PAGES`
  * (`@repo/hooks`), which the spec holds this to, as web's window holds
- * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
+ * `BUILT_PAGE_VIEWS`.
  */
 
 export const BUILT_PAGE_SCREENS: Partial<
@@ -222,53 +213,16 @@ export const BUILT_PAGE_SCREENS: Partial<
 };
 
 /**
- * A page whose new look isn't built yet: its settings under its tabs, each
- * opening where it lives today, lit at it.
+ * An address that names no page (an old link, a typo): the back and the
+ * line every page says to someone with nothing on it. Every real page is
+ * built since 3F10 (#7452); #7573 took out the list a page drew of its
+ * settings before then.
  */
-function PendingPageScreen({
-  id,
-  straight,
-}: {
-  id: string | undefined;
-  straight: boolean;
-}) {
-  const { context, ready } = useSettingsPages("phone");
-  const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
-  const sections = page && ready ? settingsPageSections(page, context) : [];
+function NoPageScreen() {
   return (
-    <Screen
-      header={
-        <Header
-          lead="back"
-          backTo={
-            page && !straight ? SETTINGS_LIST_TITLES[page.area] : undefined
-          }
-          title={page?.title}
-        />
-      }
-    >
-      {!ready ? null : sections.length === 0 ? (
-        <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
-      ) : (
-        <View style={styles.groups}>
-          <Text style={styles.line}>{SETTINGS_WINDOW_WORDS.pending}</Text>
-          {sections.map((section) => (
-            <View key={section.tab ?? "page"}>
-              {section.title ? <SectionHeader title={section.title} /> : null}
-              <Group>
-                {section.entries.map((entry) => (
-                  <SettingRow key={entry.id} entry={entry} />
-                ))}
-              </Group>
-            </View>
-          ))}
-        </View>
-      )}
+    <Screen header={<Header lead="back" />}>
+      <EmptyLine line={SETTINGS_WINDOW_WORDS.notYours} />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  groups: { gap: space[4] },
-  line: { ...text("label"), color: color.textMuted },
-});

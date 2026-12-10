@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_SEARCH_COPY,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
@@ -104,7 +105,7 @@ export function SettingRow({
  * pages in the same order and words as web's window (`settings-window.tsx`
  * in `apps/web/frapp/settings`). Profile › Settings holds User's pages, then
  * What's new and Terms and privacy; the chapter's page › Chapter settings
- * holds Chapter's, in the same clusters web draws with thin breaks. A chair
+ * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *
  * Search settings sits over the list and lists its matches under User and
@@ -165,17 +166,25 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           <SearchResults found={found} />
         ) : (
           clusters.map((cluster) => (
-            <Group key={cluster[0]!.id}>
-              {cluster.map((page) => (
-                <Row
-                  key={page.id}
-                  size="compact"
-                  title={page.title}
-                  trailing={opens}
-                  onOpen={() => open(settingsPageRoute(page))}
+            <View key={cluster[0]!.id}>
+              {/* Named, as web's list names them (#7573). */}
+              {area === "chapter" ? (
+                <SectionHeader
+                  title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
                 />
-              ))}
-            </Group>
+              ) : null}
+              <Group>
+                {cluster.map((page) => (
+                  <Row
+                    key={page.id}
+                    size="compact"
+                    title={page.title}
+                    trailing={opens}
+                    onOpen={() => open(settingsPageRoute(page))}
+                  />
+                ))}
+              </Group>
+            </View>
           ))
         )}
         {!found && area === "personal" ? (

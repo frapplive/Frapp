@@ -13,6 +13,7 @@ import { Button } from "../ui/button";
 import { EventDot } from "../ui/chip";
 import { Dialog } from "../ui/dialog";
 import { Field, TextField } from "../ui/field";
+import { NumberField } from "../ui/number-field";
 import { Header } from "../ui/header";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
@@ -147,13 +148,9 @@ function EventTypeForm({
         />
       </Field>
       <Field label={WORDS.points}>
-        <TextField
-          size="base"
-          keyboardType="number-pad"
+        <NumberField
           value={form.draft.points}
-          onChangeText={(points) => form.set({ points })}
-          onSubmitEditing={save}
-          returnKeyType="done"
+          onChange={(points) => form.set({ points })}
         />
       </Field>
       <Choice<"optional" | "required">

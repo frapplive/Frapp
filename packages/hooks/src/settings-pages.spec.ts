@@ -7,10 +7,8 @@ import {
   settingHomeHint,
   settingsMatchCount,
   settingsOnPage,
-  settingsPageById,
   settingsPageBySlug,
   settingsPageItem,
-  settingsPageSections,
   settingsPageView,
   isSettingsPageBuilt,
   settingNewWebPath,
@@ -182,25 +180,6 @@ describe("the new Settings' pages", () => {
     expect(
       searchSettingsPages("points", council).map((group) => group.area),
     ).toEqual(["personal"]);
-  });
-
-  it("draws a page's settings under its tabs, one row per name", () => {
-    const sections = settingsPageSections(
-      settingsPageById("points-and-hours"),
-      as(["*"]),
-    );
-    expect(sections.map((section) => section.title)).toEqual([
-      "Points",
-      "Service hours",
-      "Study hours",
-    ]);
-    const study = sections[2]!.entries.map((entry) => entry.label);
-    expect(study.filter((label) => label === "Study zones")).toHaveLength(1);
-    expect(
-      settingsPageSections(settingsPageById("roles"), as(["*"])).map(
-        (section) => section.title,
-      ),
-    ).toEqual([""]);
   });
 });
 

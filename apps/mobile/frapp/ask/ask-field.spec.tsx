@@ -49,6 +49,7 @@ describe("Ask's field on the phone", () => {
     );
     expect(boxes).toHaveLength(1);
     expect(flat(boxes[0]!.props.style).borderRadius).toBe(radius.composer);
-    expect(radius.composer).toBeLessThan(radius.field);
+    // Its own corner, not a search field's (squared to the control corner in #7573).
+    expect(radius.composer).not.toBe(radius.field);
   });
 });

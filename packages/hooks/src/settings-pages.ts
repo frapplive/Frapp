@@ -224,11 +224,6 @@ export const SETTINGS_WINDOW_WORDS = {
   search: SETTINGS_SEARCH_COPY.placeholder,
   none: SETTINGS_SEARCH_COPY.none,
   results: (count: number) => `${count} ${count === 1 ? "result" : "results"}`,
-  /**
-   * Over a page whose new look isn't built yet: its settings, each opening
-   * today's page lit at it, so the pane is never empty (#6456, 3F1).
-   */
-  pending: "Each of these opens where it is today, until this page is rebuilt.",
   /** At an address of a page the viewer has nothing on to change. */
   notYours: "Your role can't change anything on this page.",
   loading: "Loading your settings",
@@ -371,32 +366,6 @@ export function settingsOnPage(
   return SETTINGS_INDEX.filter(
     (entry) => entry.home.page === id && listedHere(entry, ctx),
   );
-}
-
-/**
- * A page not yet built, as both apps list it: its settings under its tabs
- * (one untitled section on a page with none), empty tabs left out, and one
- * row per name where two entries share it (a module's switch and its tool,
- * both "Study zones").
- */
-export function settingsPageSections(
-  page: SettingsPage,
-  ctx: SettingsPagesContext,
-): { tab?: SettingsTabId; title: string; entries: SettingEntry[] }[] {
-  const entries = settingsOnPage(page.id, ctx).filter(
-    (entry, index, all) =>
-      all.findIndex((other) => other.label === entry.label) === index,
-  );
-  const tabs: readonly { id?: SettingsTabId; title: string }[] = page.tabs ?? [
-    { title: "" },
-  ];
-  return tabs
-    .map((tab) => ({
-      tab: tab.id,
-      title: tab.title,
-      entries: entries.filter((entry) => entry.home.tab === tab.id),
-    }))
-    .filter((section) => section.entries.length > 0);
 }
 
 /**
