@@ -33,6 +33,10 @@ import {
   stageForward,
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
+import {
+  takeStagedMinutes,
+  type StagedMinutes,
+} from "@repo/chat-core/staged-minutes";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import {
   chatMessagesKey,
@@ -51,6 +55,7 @@ import {
   useBookmarkMessage,
   useChannelMembers,
   useForwardMessage,
+  useSendMinutes,
   reminderSetDescription,
   useLeaveChannel,
   useMemberDisplayNames,
@@ -90,6 +95,7 @@ import {
   CONTROL_WORDS,
   CONVERSATION_MENU_WORDS,
   MESSAGE_MENU_WORDS,
+  MINUTES_CARD_WORDS,
   photosFailure,
   SIDE_PANE_WORDS,
 } from "@repo/validation";
@@ -142,6 +148,7 @@ import { DetailsPane } from "./details-pane";
 import { takeFirstMessage } from "@repo/chat-core/first-message";
 import { ForwardPicker } from "./forward-picker";
 import { MembersPane } from "./members-pane";
+import { MINUTES_SEND_WORDS } from "./minutes-send";
 import { useMessageJump, type JumpNotice } from "./message-jump";
 import { messageMenu } from "./message-menu";
 import type { RowKit } from "./message-row";
@@ -535,6 +542,29 @@ export function Conversation({
   // the forward already made rather than posting a second.
   const forwardSend = useForwardMessage().mutateAsync;
   const forwardKey = useRef<ForwardSendKey | null>(null);
+
+  // Posted minutes sent here from their event page (#7285): picked there,
+  // they wait above this composer as a forward does, taken as the
+  // conversation mounts (`staged-minutes`). Where the member can't post
+  // there is nowhere for them to wait, and it says so.
+  const waitToSendMinutes = (waiting: StagedMinutes) => {
+    if (!canPost) {
+      toast({ line: MINUTES_SEND_WORDS.unavailable });
+      return;
+    }
+    setTarget({ kind: "minutes", ...waiting });
+  };
+  const takeMinutes = useRef(waitToSendMinutes);
+  useEffect(() => {
+    takeMinutes.current = waitToSendMinutes;
+  });
+  useEffect(() => {
+    const waiting = takeStagedMinutes(channelId);
+    if (waiting) takeMinutes.current(waiting);
+  }, [channelId]);
+  // One key per minutes and note, as a forward's (`forwardSendKey`).
+  const minutesSend = useSendMinutes().mutateAsync;
+  const minutesKey = useRef<ForwardSendKey | null>(null);
 
   const startReply = useCallback(
     (message: ChatMessage) =>
@@ -1245,11 +1275,39 @@ export function Conversation({
               // The strip going is all a screen reader would otherwise get.
               toast({ line: FORWARD_DONE_ANNOUNCEMENT });
             }}
-            // A forward has no outbox to wait in.
+            onSendMinutes={async (meetingId, note, mentionPicks) => {
+              minutesKey.current = forwardSendKey(
+                minutesKey.current,
+                meetingId,
+                note,
+              );
+              // A failure rejects: the composer keeps the minutes and the
+              // note waiting, and says why under the field.
+              const row = await minutesSend({
+                meetingId,
+                channelId,
+                content: note,
+                mentionPicks,
+                clientMessageId: minutesKey.current.key,
+              });
+              minutesKey.current = null;
+              // In the timeline at once; the Realtime echo merges by id.
+              queryClient.setQueryData<ChannelCache>(
+                chatMessagesKey(channelId),
+                (cache) =>
+                  cache
+                    ? mergeServerRow(cache, row as unknown as RawChatMessage)
+                    : cache,
+              );
+              toast({ line: MINUTES_CARD_WORDS.sent });
+            }}
+            // A forward, or minutes, have no outbox to wait in.
             hold={
               isOffline && target?.kind === "forward"
                 ? COMPOSER_WORDS.forwardOffline
-                : null
+                : isOffline && target?.kind === "minutes"
+                  ? MINUTES_SEND_WORDS.offline
+                  : null
             }
             create={create}
             mentions={mentions}

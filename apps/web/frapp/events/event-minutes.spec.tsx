@@ -379,7 +379,12 @@ describe("a meeting's minutes on its event page", () => {
   it("offers Edit minutes in the ⋯ only to whoever may edit them", async () => {
     state.minutes = posted();
     const { unmount } = render(<EventPage eventId="e1" />);
-    expect(screen.queryByRole("button", { name: /^More/ })).toBeNull();
+    // Any reader may send them to a channel (#7285); only an editor edits.
+    await userEvent.click(screen.getByRole("button", { name: /^More/ }));
+    expect(
+      screen.getByRole("menuitem", { name: /Send to a channel/ }),
+    ).toBeTruthy();
+    expect(screen.queryByRole("menuitem", { name: /Edit minutes/ })).toBeNull();
     unmount();
     state.minutes = posted({ canEdit: true });
     render(<EventPage eventId="e1" />);

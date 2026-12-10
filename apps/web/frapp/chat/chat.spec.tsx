@@ -19,6 +19,7 @@ import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Composer, heldReason } from "./composer";
 import { messageMenu, type MessageMenuInput } from "./message-menu";
+import { MINUTES_SEND_WORDS } from "./minutes-send";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;
 // these specs mount it without the API client.
@@ -280,12 +281,14 @@ function Harness({
   onSend = vi.fn(),
   onSaveEdit = vi.fn(async () => undefined),
   onForward,
+  onSendMinutes,
   onCancelTarget = vi.fn(),
 }: {
   target?: ComposerTarget | null;
   onSend?: (text: string) => void;
   onSaveEdit?: (messageId: string, text: string) => Promise<void>;
   onForward?: (messageId: string, note: string) => Promise<void>;
+  onSendMinutes?: (meetingId: string, note: string) => Promise<void>;
   onCancelTarget?: () => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -299,10 +302,93 @@ function Harness({
       onSend={onSend}
       onSaveEdit={onSaveEdit}
       onForward={onForward}
+      onSendMinutes={onSendMinutes}
       onTyping={() => undefined}
     />
   );
 }
+
+describe("minutes waiting to be sent here (#7285)", () => {
+  const WAITING: ComposerTarget = {
+    kind: "minutes",
+    meetingId: "meeting-1",
+    name: "Chapter",
+    text: "Sunday, November 29 · Chapter meeting",
+  };
+
+  it("wait above the field named by their meeting and day, and go with the note", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onSend={onSend}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    expect(screen.getByText("Minutes", { exact: false })).toHaveTextContent(
+      "Minutes · Chapter",
+    );
+    expect(
+      screen.getByText("Sunday, November 29 · Chapter meeting"),
+    ).toBeInTheDocument();
+    const box = screen.getByRole("textbox");
+    await user.type(box, "minutes are up{Enter}");
+    expect(onSendMinutes).toHaveBeenCalledWith(
+      "meeting-1",
+      "minutes are up",
+      [],
+    );
+    expect(onSend).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(box).toHaveValue("");
+  });
+
+  it("go with no note at all, and send nothing when removed", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: MINUTES_SEND_WORDS.stop }),
+    );
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(onSendMinutes).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
+  });
+
+  it("stay waiting with the note when they couldn't be sent, and say why", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 403 });
+    });
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    await user.type(box, "fyi{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      MINUTES_SEND_WORDS.unavailable,
+    );
+    expect(box).toHaveValue("fyi");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+});
 
 describe("a message waiting to be forwarded (#6524)", () => {
   const WAITING: ComposerTarget = {
