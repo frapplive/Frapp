@@ -250,7 +250,8 @@ describe("the notifications panel's pages, by kind", () => {
     points: "/profile",
     recap: "/chat",
     billing: null,
-    reports: null,
+    // A new report opens Settings' report queue since 3F10 (#7452).
+    reports: "/settings/chapter/chat?tab=chat&view=reports",
     import: null,
     other: null,
   };

@@ -84,7 +84,7 @@ function withHandoff<P extends object>(
   Screen: ComponentType<P>,
 ): ComponentType<P> {
   function Handed(props: P) {
-    const params = useLocalSearchParams<RouteParams>();
+    const params: RouteParams = useLocalSearchParams();
     const held = useLinkHandoff(handoffFor(params), arrivedByLink(params.from));
     return held ? null : <Screen {...props} />;
   }
