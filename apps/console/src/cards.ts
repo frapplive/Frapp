@@ -2,7 +2,7 @@
  * Decision cards: a question an agent has for a person, with two to four
  * answers to pick from, one of them recommended, and always the person's own
  * words as another answer ("Something else"). Every open card is in one
- * list, "Inbox" (web/pages/inbox.tsx) and `list_cards`, so a person
+ * list, Work (web/pages/work.tsx) and `list_cards`, so a person
  * answers in one press instead of opening each issue's page.
  *
  * A plan is posted with a card (starts.ts writes the two in one step). An
@@ -128,7 +128,7 @@ export function askCard(ask: CardAsk): PlanCard {
 
 // ── What a plan says will change (#7054) ─────────────────────────────────────
 
-/** The states a change's side is drawn with, each one of the console's status symbols (http/inbox-data.ts `CHANGE_SYMBOL`). */
+/** The states a change's side is drawn with, each one of the console's status symbols (http/card-data.ts `CHANGE_SYMBOL`). */
 export const CHANGE_STATES = ["conflict", "failing", "running", "green", "queued", "merged", "none"] as const;
 export type ChangeState = (typeof CHANGE_STATES)[number];
 export const OUTCOME_MOST = 100;
@@ -249,7 +249,7 @@ export interface CardPull {
   files: number | null;
 }
 
-/** A plan's card that is reviewed on its row of the Work page (#7420): any plan but an incident's finding, which stays the Inbox's. */
+/** A plan's card that is reviewed on its row of the Work page (#7420): any plan but an incident's finding, which is a row of its own on Work (#7600). */
 export const isWorkPlan = (card: Pick<Card, "planId" | "finding">): boolean => card.planId !== null && !card.finding;
 
 export interface Card {
@@ -283,7 +283,7 @@ export interface Card {
   returned: { start: number; account: string | null } | null;
   /** An `ask` card's asker carries on with its recommended option until a person picks (#6887). */
   carryOn: boolean;
-  /** An incident's finding, posted by an investigation's own session (investigations.ts): answered in the Inbox, never a row of Work. */
+  /** An incident's finding, posted by an investigation's own session (investigations.ts): answered on a row of its own on Work (#7600), never its issue's row. */
   finding: boolean;
   /** The `session_…` id of the Claude session that asked, from the link it checked in with; null when it gave none. */
   askedFrom: string | null;
@@ -345,7 +345,7 @@ interface Answered {
 export interface Cards {
   /**
    * The cards waiting for an answer, newest first; for `person`, only the ones they may answer. `answers`: also work out
-   * what an answer to each `ask` card does now (`onAnswer`), for the Inbox; it reads each asker's sessions, so only the
+   * what an answer to each `ask` card does now (`onAnswer`), for Work; it reads each asker's sessions, so only the
    * page that draws it asks.
    */
   open(limit?: number, person?: Pick<Answerer, "githubId" | "owner">, options?: { answers?: boolean }): Promise<Card[]>;
@@ -375,7 +375,7 @@ export interface Asker {
   link: string | null;
 }
 
-/** How many `ask` cards one session may have open at once, so an agent in a loop cannot fill the Inbox. */
+/** How many `ask` cards one session may have open at once, so an agent in a loop cannot fill Work's Needs you. */
 export const ASK_OPEN_MOST = 3;
 /** An unanswered `ask` card older than this no longer counts against its session's limit; a session that checks in "done" withdraws its own. */
 export const ASK_OPEN_HOURS = 24;
@@ -453,7 +453,7 @@ const CARD_SELECT =
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
   "c.returned_start, rs.account_label as returned_account, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
   `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting, ` +
-  // An incident's finding: the plan an investigation's own session posted (investigations.ts). It is answered in the Inbox, not on Work.
+  // An incident's finding: the plan an investigation's own session posted (investigations.ts). It is answered on a row of its own on Work, not its issue's row.
   "exists (select 1 from console.agent_starts fs where fs.kind = 'investigate' and fs.issue = c.issue and c.by_session is not null and fs.bound_session = c.by_session) as finding " +
   "from console.agent_cards c left join console.github_items i on i.number = c.issue left join console.agent_plans p on p.id = c.plan_id " +
   "left join console.agent_starts rs on rs.id = c.returned_start left join console.agent_starts ms on ms.id = c.resume_start " +

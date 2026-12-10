@@ -847,3 +847,22 @@ describe("TextRenderer line breaks", () => {
     }
   });
 });
+
+describe("a Frapp link in today's chat (#7609)", () => {
+  it("opens one of the dashboard's own pages in this window", () => {
+    const own = `${window.location.origin}/members?member=m1`;
+    const { container } = render(
+      <TextRenderer message={message(`see [them](${own})`)} />,
+    );
+    const link = container.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/members?member=m1");
+    expect(link?.getAttribute("target")).toBeNull();
+  });
+
+  it("keeps a new tab for another site", () => {
+    const { container } = render(
+      <TextRenderer message={message("[x](https://example.com/a)")} />,
+    );
+    expect(container.querySelector("a")?.getAttribute("target")).toBe("_blank");
+  });
+});

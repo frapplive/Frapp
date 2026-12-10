@@ -71,7 +71,7 @@ export function createAgentViews(host: ViewHost) {
       sameWork(db, agent, now()),
     ]);
     // Its plan's card, while that still waits for a yes (#7187): the plan's words and the choices, answered there. Who
-    // may answer is the Inbox's rule (cards.ts `mayAnswer`): anyone else is told who answers it, so the read is kept per person.
+    // may answer is Work's rule (cards.ts `mayAnswer`): anyone else is told who answers it, so the read is kept per person.
     const card = agent.planWaiting?.card ? await host.cards.get(agent.planWaiting.card) : null;
     return agentData({
       agent,
@@ -92,7 +92,9 @@ export function createAgentViews(host: ViewHost) {
       const posting = request.method === "POST";
       if (path === "/agents.json" && !posting) {
         const view = agentsView(url.searchParams.get("view"));
-        await host.keptJson(request, response, agentsRead(url.searchParams), "anyone", async () => agentsAtWorkData(await agentsAtWork(db, now()), now(), view));
+        // A plan's row leads to its card for a reader who may answer it, to the agent's page for anyone else (#7385): kept per person.
+        const reader = personFor(host.config, session);
+        await host.keptJson(request, response, agentsRead(url.searchParams), `${reader.githubId}:${reader.owner}`, async () => agentsAtWorkData(await agentsAtWork(db, now()), now(), view, reader));
         return true;
       }
       const reading = AGENT_JSON.exec(path);

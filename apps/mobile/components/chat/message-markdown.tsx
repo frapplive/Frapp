@@ -40,6 +40,7 @@ import {
   taskMentionToken,
 } from "@repo/validation";
 import { SignetTokens } from "@repo/theme/signet";
+import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { FIGTREE_LINE_BOX_EM } from "@/components/state-block";
 import {
@@ -239,7 +240,15 @@ export function parseMessageMarkdown(
           // bare-URL linking would draw it as a plain link (#6485). Only on a
           // body holding one: the pass rebuilds text nodes without the source
           // positions the passes after it measure by.
-          ...(hasTaskMention(content) ? [remarkTaskMentions] : []),
+          // This build's own dashboard address counts too (#7609).
+          ...(hasTaskMention(content, [webAppOrigin()])
+            ? [
+                [remarkTaskMentions, { origins: [webAppOrigin()] }] as [
+                  typeof remarkTaskMentions,
+                  { origins: string[] },
+                ],
+              ]
+            : []),
           // Before `remark-breaks`, which leaves the text nodes it splits without
           // the source positions a bare URL is measured by.
           [remarkBareUrls, { content }],

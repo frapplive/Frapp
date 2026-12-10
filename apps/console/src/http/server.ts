@@ -39,20 +39,22 @@ import { createRoadmapRoutes } from "./roadmap-http.js";
 import { fixPullOf, fixTarget, fixViews, type PullKey } from "../fixes.js";
 import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
-import { CARDS_PATH, messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
+import { accessData } from "./access-data.js";
+import { openGaps } from "../gaps.js";
+import { messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
 import { parseClock, parseWeekdays, readJobs, recordRuns, runJobNow, setJob, tickJobs } from "../jobs.js";
 import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { ACCESS_READ, AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
 import { accountFacts, agentsData } from "../health.js";
 import { readPacing } from "../pacing.js";
-import { accountsIn, funnelOf, readFunnel, readUsage, usageFor } from "../metrics.js";
+import { metricsOf, readMetrics } from "../metrics.js";
 
 /**
  * What a speed source whose key is not stored offers the owner (#7401): web's "Connect Vercel". The API reads with
@@ -181,10 +183,16 @@ const ITEM_PATHS = /^\/(?:issues|find\.json)$|^\/issues\/(?:new|related\.json)$|
  * Where an address from before the sidebar was laid out again (#6861) is
  * now: Work's tabs became places of their own. Links to them sit in GitHub
  * comments, notes and old tool answers, so they keep landing. "Needs you"
- * became the Inbox (#7054), so `/needs-you` and anything under it does too.
+ * became the Inbox (#7054), which folded into Work (#7600): `/needs-you`,
+ * `/inbox` and its Answered page land there. A fragment stays with the
+ * browser, so `/inbox#card-12` lands on `/work#card-12`. A write under
+ * `/inbox/` is not a read and is still taken where it was (card-http.ts).
  */
 export function movedFrom(path: string): string | null {
-  if (path === "/needs-you" || path.startsWith("/needs-you/")) return `/inbox${path.slice("/needs-you".length)}`;
+  // The old Stuck page under it keeps landing on the Roadmap's Stuck list, through its address under the Inbox's.
+  if (path === "/needs-you/stalls") return "/inbox/stalls";
+  if (path === "/needs-you" || path.startsWith("/needs-you/") || path === "/inbox") return WORK_PATH;
+  if (path === "/inbox/answered") return `${WORK_PATH}#done`;
   if (path === "/work/roadmap") return "/roadmap";
   if (path === "/work/pulls") return WORK_PATH;
   if (path === "/work/new") return "/issues/new";
@@ -267,8 +275,9 @@ const ROUND_TRIP_EVERY_MS = 30_000;
 const SHOWN_AT: Record<WaitingKind, string> = {
   // Ready pull requests live on Work's Needs you (#7180, #7420), and account warnings on Settings.
   merge: WORK_PATH,
-  agents: "/inbox",
-  gaps: "/inbox",
+  // What was the Inbox's is Work's Needs you (#7600).
+  agents: `${WORK_PATH}#needs_you`,
+  gaps: `${WORK_PATH}#needs_you`,
   // Everything stuck is a row of the Roadmap's Stuck list, with its fix (#7181).
   stuck: roadmapHref({ stuck: true }),
   // Health › Agents is the accounts' one home (#7183).
@@ -654,27 +663,21 @@ export function createApp(options: AppOptions) {
     }
   }
 
-  // Metrics is read again whenever an agent works or a plan moves, and its numbers are counts over days: one read per
-  // period serves every account for a while, and the filter is applied to it. A journey written moves the funnel, so
-  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh.
+  // Metrics is read again whenever an agent works or a plan moves, and most of its numbers are counts over days: one
+  // read per period serves every account for a while, and the filter is applied to it. A journey written moves those, so
+  // "journeys" announced drops it (fact-cache.ts), and the read the page makes on hearing it is fresh. The accounts as they
+  // stand now (Room now, each row's Now) are read on their own and dropped on "agents", as Health › Agents' rows are.
   async function metricsData(url: URL): Promise<MetricsData> {
     const days = periodOf(url.searchParams.get("days"));
-    const kept = await cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
-      const [funnel, usage] = await Promise.all([readFunnel(db, days, now()), readUsage(db, days, now())]);
-      return { funnel, usage };
-    });
-    const accounts = accountsIn(kept.funnel, kept.usage);
+    const [facts, accounts] = await Promise.all([
+      cache.kept(`metrics:${days}`, { areas: ["journeys"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, () => readMetrics(db, days, now())),
+      cache.kept("metrics:accounts", { areas: ["agents"], maxMs: Math.min(METRICS_FRESH_MS, options.keptMs ?? KEPT_MS) }, async () => {
+        const [list, read] = await Promise.all([starts.accounts(), accountFacts(db, now())]);
+        return { accounts: list, meters: read.meters ?? new Map(), ...(read.stops ? { stops: read.stops } : {}) };
+      }),
+    ]);
     // An account the period never saw is "All": the filter cannot pick it, and an empty page would say nothing.
-    const asked = (url.searchParams.get("account") ?? "").trim();
-    const account = accounts.includes(asked) ? asked : null;
-    return {
-      days,
-      periods: METRIC_PERIODS.map((period) => ({ days: period, words: `${period} days` })),
-      account,
-      accounts,
-      steps: funnelOf(kept.funnel, account),
-      usage: usageFor(kept.usage, account),
-    };
+    return metricsOf(facts, accounts, days, now(), (url.searchParams.get("account") ?? "").trim() || null);
   }
 
   async function route(request: IncomingMessage, response: ServerResponse) {
@@ -739,7 +742,8 @@ export function createApp(options: AppOptions) {
     const onWork = reading ? workFrom(path, url.searchParams) : null;
     if (onWork) return send(response, 301, "", { Location: onWork });
     const moved = reading ? movedFrom(path) : null;
-    if (moved) return send(response, 301, "", { Location: moved + url.search });
+    // A query goes before a fragment the new address names (`/work#done`).
+    if (moved) return send(response, 301, "", { Location: moved.includes("#") ? moved.replace("#", `${url.search}#`) : moved + url.search });
     // The React pages (#7174): their bundle, the shell page a moved route answers with, and the sidebar's read.
     // None of them draws the server's sidebar, so none reads it here.
     const webFile = reading ? webFiles.get(path) : undefined;
@@ -803,8 +807,8 @@ export function createApp(options: AppOptions) {
       // The JSON reads may be kept by the browser to revalidate (`keptJson`, `private, no-cache`): signing out clears them.
       return send(response, 303, "", { Location: "/", "Set-Cookie": [clear(SESSION_COOKIE)], "Clear-Site-Data": '"cache"' });
     }
-    // The console opens on the Inbox. The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
-    if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? CARDS_PATH);
+    // The console opens on Work, where what waits on a person is (#7600). The old landing's "Show all" links (`/?show=triage`) go where that kind now lives.
+    if (path === "/") return redirect(response, shownAt(url.searchParams.get("show")) ?? WORK_PATH);
     if (ITEM_PATHS.test(path)) return work(response, session, url);
     if (path === `${METRICS_PATH}.json`) return send(response, 200, JSON.stringify(await metricsData(url)), {}, "application/json");
     if (path === SETTINGS_READ.url) {
@@ -825,6 +829,8 @@ export function createApp(options: AppOptions) {
     const person = personFor(config, session);
     // The owner's lines carry the keys' presses, so the owner's answer is kept apart from everyone else's.
     if (path === HEALTH_READ.url) return keptJson(request, response, HEALTH_READ, String(person.owner), () => overviewData(session), by(HEALTH_READ));
+    // Access (#7600): each reader may grant only some gaps, so the answer is kept per person.
+    if (path === ACCESS_READ.url) return keptJson(request, response, ACCESS_READ, `${person.githubId}:${person.owner}`, async () => accessData(await openGaps(db), person, now()), by(ACCESS_READ));
     if (path === UPTIME_READ.url) return keptJson(request, response, UPTIME_READ, "anyone", async () => uptimeData(await uptimeView(db, now()), now(), GRANT_ISSUE), by(UPTIME_READ));
     if (path === AGENTS_READ.url) {
       // Only an account's own person is offered its fix, so the answer is kept per person.
@@ -911,7 +917,7 @@ export function createApp(options: AppOptions) {
       speedDataLine(speed, now(), speedConnect(owner)),
       healthLine("idle", "Count", "Signed-in sessions", String(sessions)),
     ];
-    return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now: now() });
+    return overviewOf({ uptime, repo, incidentsCopied, investigations, lines, accounts, meters, now: now(), owner });
   }
 
   /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule, the start queue and pacing. */
@@ -1146,7 +1152,6 @@ export function createApp(options: AppOptions) {
     const read = await sidebar(session);
     return {
       login: session.login,
-      inbox: read.inbox,
       work: read.work,
       incident: read.incident ?? false,
       agents: read.agents.map(({ id, label, on, words, symbol, needsPerson }) => ({ id, label, on, words, symbol, needsPerson })),

@@ -44,6 +44,7 @@ import {
 } from '#domain/repositories/chapter.repository.interface';
 import {
   chatPushPreview,
+  ownMentionOrigins,
   chatPushThreadId,
   type ChatPushForwardedCopy,
 } from '../services/chat-push-preview';
@@ -875,7 +876,7 @@ export class ChatPushWorkerService
       row.kind !== 'text' ||
       !row.sender_id ||
       row.sender_id === SYSTEM_SENDER_ID ||
-      !hasTaskMention(content)
+      !hasTaskMention(content, ownMentionOrigins())
     ) {
       return new Set();
     }

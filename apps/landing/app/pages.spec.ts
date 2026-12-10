@@ -135,6 +135,8 @@ describe("every page", () => {
   // about dues answered from the budget is fine).
   it.each(SCENE_PAGES)("%s draws nothing the app does not do", (_route, html) => {
     expect(text(html)).not.toMatch(/\bRSVP/i);
+    // An RSVP state drawn as a chip ("Going"), not only the word.
+    expect(text(html)).not.toMatch(/\bGoing\b/);
     expect(text(html)).not.toMatch(/\bpay (your )?dues\b/i);
   });
 

@@ -5,7 +5,7 @@ import { leave } from "../api.js";
 import type { SettingsData, ShellData } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 
-const SHELL: ShellData = { login: "octo-owner", inbox: 0, work: 0, incident: false, agents: [], moreAgents: 0 };
+const SHELL: ShellData = { login: "octo-owner", work: 0, incident: false, agents: [], moreAgents: 0 };
 
 const settings = (owner: boolean): SettingsData => ({
   session: { login: owner ? "octo-owner" : "octo-second", ends: "December 16, 2026" },

@@ -1,24 +1,42 @@
-/* The Metrics page (web/pages/metrics.tsx) and its funnel (web/kit/funnel.tsx). */
+/* The Metrics page (web/pages/metrics.tsx) and its tiles (web/kit/tile.tsx). */
 .fld.pick{height:32px;padding:0 4px 0 12px;gap:6px;font-size:13.5px}
 .fld.pick select{background:none;border:0;outline:0;color:#f5f5f5;font:inherit;font-weight:600;padding:0 6px;cursor:pointer;max-width:200px}
 .fld.pick select option{background:var(--float);color:#f5f5f5}
 
-.funnel .fbox{position:relative}
-/* Each bar: who reached the step, a muted fill with a full-colour top edge, over a faint ghost of the step before. */
-.funnel .br{fill-opacity:.35}
-.funnel .be{fill:var(--k);stroke:none}
-.funnel .gh{fill:var(--k);fill-opacity:.08;stroke:none}
-.funnel .on .br{fill-opacity:1}
-.funnel .fv{stroke:none;fill:#f5f5f5;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
-.funnel .fs{stroke:none;fill:var(--mut);font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
-.funnel .fw{stroke:none;fill:var(--mut);font-size:12px;font-weight:600}
-.funnel .on .fw{fill:#f5f5f5}
-.funnel .hit:focus{outline:none}
-.funnel .hit:focus-visible{stroke:var(--acc-bd);stroke-width:2}
-.funnel .tip.ftip text{fill:var(--mut)}
-.funnel .tip.ftip .tb{fill:#f5f5f5}
+/* Four tiles in a row, two on a phone. */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;color:inherit}
+.tile.on:hover{border-color:var(--line2);background:#212027}
+.tile .tw{font-size:13px;font-weight:600;color:var(--mut)}
+.tile .tf{font-size:26px;line-height:32px;font-weight:700;color:#f5f5f5;font-variant-numeric:tabular-nums}
+.tile .tc{font-size:12.5px;font-weight:600;color:var(--mut)}
+.tile .tc.good{color:var(--ok)}
+.tile .tc.bad{color:var(--bad)}
+.tile .ts{font-size:12.5px;line-height:17px;color:var(--mut2)}
 
+.mhd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .mseg{align-self:flex-start;margin-left:0}
+
+/* An account out of usage: its span shaded in its colour, its edge dotted across the top. */
+.chart .band rect{fill:var(--k);fill-opacity:.1;stroke:none}
+.chart .band line{stroke:var(--k);stroke-width:2;stroke-dasharray:2 3}
+.bars .hit[role=link]{cursor:pointer}
+
+/* The accounts table: wide on a phone, so it scrolls inside its card and never the page. */
+.mtw{overflow-x:auto}
+.mtb{width:100%;border-collapse:collapse;font-size:13.5px}
+.mtb th,.mtb td{padding:10px 12px;text-align:left;vertical-align:top;border-top:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mtb thead th{border-top:0;font-size:12.5px;font-weight:600;color:var(--mut2)}
+.mtb tbody th{font-weight:600}
+.mtb .man{display:flex;align-items:center;gap:8px}
+.mtb .man a{color:#f5f5f5}
+.mtb .mt{display:block;margin-top:2px;font-weight:400}
+.mtb .amw{min-width:110px;font-size:12px;color:var(--mut2)}
+.mtb svg.spark{width:96px;height:24px;stroke:var(--acc);stroke-width:1.5;fill:none;overflow:visible}
+.mtb .spark-none{font-size:12px}
+
 @media (max-width:640px){
   .fld.pick select{max-width:130px}
+  .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tile .tf{font-size:22px;line-height:28px}
 }

@@ -57,8 +57,8 @@ export interface EpicCounts {
 export type NextStep =
   /** Pull requests ready to merge. */
   | { kind: "queue"; pulls: number[] }
-  /** A plan waits for a person's answer; `card` is its card in Inbox, when it has one. */
-  | { kind: "review"; issue: number; card: number | null }
+  /** A plan waits for a person's answer; `card` is its card, answered on Work, when it has one. */
+  | { kind: "review"; issue: number; card: number | null; /** The account that asked: who may answer it (cards.ts `mayAnswer`). */ by: number | null }
   /** A pull request that needs a fix before it can land (facts.ts `pullNow`): a conflict, a failed check, changes asked for. */
   | { kind: "fix"; pull: number; why: string }
   /**
@@ -227,8 +227,8 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
         "where s.working_on is not null and s.last_seen_at > $1",
       [reach],
     ),
-    db.query<StandingRecord & { issue: number; card: string | number | null }>(
-      `select distinct on (p.issue) p.issue, c.id as card, ${STANDING_COLUMNS} from console.agent_plans p ` +
+    db.query<StandingRecord & { issue: number; card: string | number | null; by_github_id: string | number | null }>(
+      `select distinct on (p.issue) p.issue, c.id as card, c.by_github_id, ${STANDING_COLUMNS} from console.agent_plans p ` +
         `left join console.agent_cards c on c.plan_id = p.id and c.state = 'open' ${STANDING_JOIN}where p.state = 'waiting' order by p.issue, p.posted_at desc, c.id desc`,
     ),
     // A plan or build start made in the last LIVE_MINUTES, not failed, whose session may not have checked in yet: the issue
@@ -277,7 +277,9 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     else sessionsOn.set(session.working_on, [session]);
   }
   // Every plan not yet built keeps its issue from being offered as free; only one that still waits for a yes is a review (plan-standing.ts).
-  const plans = new Map(planRows.map((row) => [Number(row.issue), { card: row.card === null ? null : Number(row.card), waits: waitsForYes(standingOf(row)) }]));
+  const plans = new Map(
+    planRows.map((row) => [Number(row.issue), { card: row.card === null ? null : Number(row.card), by: row.by_github_id === null ? null : Number(row.by_github_id), waits: waitsForYes(standingOf(row)) }]),
+  );
   const stalled = new Set(stalls.flatMap((one) => (one.kind === "claim" ? [one.number] : [])));
   const stuckPulls = stalls.flatMap((one) => (one.kind === "pull" ? [one] : []));
   const starting = new Set(startRows.map((row) => Number(row.issue)));
@@ -342,7 +344,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     const agents: string[] = [];
     let stuck = 0;
     const candidates = new Map<number, { number: number; title: string }>();
-    const reviews: { issue: number; card: number | null; priority: string }[] = [];
+    const reviews: { issue: number; card: number | null; by: number | null; priority: string }[] = [];
 
     for (const row of rowsUnder) {
       const state: WorkState = stateOf(row);
@@ -355,7 +357,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
       for (const session of on) agents.push(session.label);
       if (stalled.has(row.number)) stuck += 1;
       const plan = row.state === "open" ? plans.get(row.number) : undefined;
-      if (plan?.waits) reviews.push({ issue: row.number, card: plan.card, priority: priorityOf(labels) });
+      if (plan?.waits) reviews.push({ issue: row.number, card: plan.card, by: plan.by, priority: priorityOf(labels) });
 
       // Only issues with nothing under them are steps; an epic inside an epic is counted through its own.
       if (childrenOf.has(row.number)) continue;
@@ -396,7 +398,7 @@ export async function roadmap(db: Db, now: Date, { all = false, saved }: { all?:
     const next: NextStep = ready.length
       ? { kind: "queue", pulls: ready }
       : review
-        ? { kind: "review", issue: review.issue, card: review.card }
+        ? { kind: "review", issue: review.issue, card: review.card, by: review.by }
         : fix
           ? { kind: "fix", pull: fix.number, why: fix.broken ?? "" }
           : start
