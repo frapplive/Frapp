@@ -10,6 +10,7 @@ import {
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
+  taskFormDraftOfSeed,
   taskFormDraftOf,
   taskFormSave,
   taskFormUnmet,
@@ -21,6 +22,7 @@ import {
   type TaskFormEdit,
   type TaskFormField,
   type TaskFormStored,
+  type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
   useActiveChapterId,
@@ -60,7 +62,12 @@ import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
 import { Face } from "../ui/face";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
@@ -128,13 +135,17 @@ export function NewTaskPane({
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
-        postFromForm(() => chat.post(input), CREATE_CARD_WORDS.taskUnconfirmed, {
-          report: (error) =>
-            Sentry.captureException(error, {
-              tags: { plus_menu_form: "task" },
-            }),
-          lasting: (line) => toast({ line, lasting: true }),
-        }),
+        postFromForm(
+          () => chat.post(input),
+          CREATE_CARD_WORDS.taskUnconfirmed,
+          {
+            report: (error) =>
+              Sentry.captureException(error, {
+                tags: { plus_menu_form: "task" },
+              }),
+            lasting: (line) => toast({ line, lasting: true }),
+          },
+        ),
       );
       return;
     }
@@ -182,12 +193,8 @@ export function NewTaskPane({
 }
 
 /** A suggested task as Change before creating opens it. */
-export interface SuggestionFormSeed {
+export interface SuggestionFormSeed extends TaskFormSeed {
   suggestionId: string;
-  title: string;
-  description: string | null;
-  assigneeIds: string[];
-  due: string | null;
   /** What the card guessed, for the change log only. */
   guessed?: AiSuggestionGuess;
 }
@@ -212,14 +219,9 @@ export function SuggestionTaskPane({
 }) {
   const accept = useAcceptAiSuggestion();
   const paid = usePaidWriteHold();
-  const [draft, setDraft] = useState<TaskFormDraft>(() => ({
-    ...taskFormDraftFrom({
-      title: seed.title,
-      assigneeIds: seed.assigneeIds,
-      due: seed.due,
-    }),
-    description: seed.description ?? "",
-  }));
+  const [draft, setDraft] = useState<TaskFormDraft>(() =>
+    taskFormDraftOfSeed(seed),
+  );
   const [changed, setChanged] = useState(false);
   const [problem, setProblem] = useState<Problem>(null);
   const [failure, setFailure] = useState<string | null>(null);
@@ -303,9 +305,9 @@ export function EditTaskPane({
       try {
         await update.mutateAsync({
           id: task.id,
-          body: (scope === "series" ? taskSeriesBody(body) : body) as Parameters<
-            typeof update.mutateAsync
-          >[0]["body"],
+          body: (scope === "series"
+            ? taskSeriesBody(body)
+            : body) as Parameters<typeof update.mutateAsync>[0]["body"],
         });
         toast({ line: TASK_FORM_LABELS.saved });
         return null;
@@ -467,7 +469,9 @@ function TaskFormFrame({
             aria-label={TASK_FORM_LABELS.name}
             aria-invalid={problemOf("title") ? true : undefined}
             placeholder={TASK_FORM_LABELS.name}
-            onChange={(event) => update({ ...draft, title: event.target.value })}
+            onChange={(event) =>
+              update({ ...draft, title: event.target.value })
+            }
           />
           {problemOf("title") ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -487,7 +491,10 @@ function TaskFormFrame({
         />
       }
     >
-      <PropertyRow label={TASK_FORM_LABELS.people} problem={problemOf("people")}>
+      <PropertyRow
+        label={TASK_FORM_LABELS.people}
+        problem={problemOf("people")}
+      >
         {draft.assigneeIds.map((id) => {
           const name = people.nameOf("person", id);
           return (
@@ -584,7 +591,10 @@ function TaskFormFrame({
         />
       </PropertyRow>
       {givesPoints ? (
-        <PropertyRow label={TASK_FORM_LABELS.points} problem={problemOf("points")}>
+        <PropertyRow
+          label={TASK_FORM_LABELS.points}
+          problem={problemOf("points")}
+        >
           <TextField
             size="base"
             inputMode="numeric"

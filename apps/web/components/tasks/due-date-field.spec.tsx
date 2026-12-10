@@ -2,7 +2,8 @@
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { DueDateField, dueEntryPassed } from "./due-date-field";
+import { dueEntryPassed } from "@repo/formatting";
+import { DueDateField } from "./due-date-field";
 
 // Monday, 9 November 2026.
 const NOW = new Date(2026, 10, 9, 12);
@@ -195,7 +196,7 @@ describe("DueDateField's time of day (#4512)", () => {
     expect(time()).toHaveValue("5:03 PM");
   });
 
-    it("takes the time off and keeps the day", () => {
+  it("takes the time off and keeps the day", () => {
     const onValue = vi.fn();
     render(<Harness initial="2026-11-14T17:00" onValue={onValue} />);
     fireEvent.click(screen.getByRole("button", { name: "Remove the time" }));

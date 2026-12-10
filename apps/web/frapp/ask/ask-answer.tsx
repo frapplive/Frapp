@@ -29,6 +29,7 @@ import {
   useChannels,
   useFetchBackworkResource,
   useSmoothText,
+  type AskConversation,
   type AskExchange,
 } from "@repo/hooks";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
@@ -39,7 +40,6 @@ import {
   ASK_FEEDBACK_COPY,
   ASK_FEEDBACK_REASONS,
   ASK_SOURCE_OPEN_FAILED,
-  PLACEHOLDER_LINE,
   askAnswerEntities,
   askFeedbackReportReason,
   askLeftOutLine,
@@ -63,6 +63,7 @@ import { HoverWord } from "../ui/hover-word";
 import { IconButton } from "../ui/icon-button";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { AskAnswerCards, AskProposalCard } from "./ask-card";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
@@ -196,8 +197,8 @@ function UnavailableNotice({
  * Above the answer one quiet line says how long Frapp thought; under it the
  * numbered sources, then a quiet row: Copy, the thumbs, and "..." holding
  * Think harder and Report this (Paul, 2026-11-13: "report shouldn't be so
- * obvious"). A request's card is the cards' own step (3E6); until it is
- * built, the turn says so in one line.
+ * obvious"). A request comes back as its card (`./ask-card`, 3E6), in
+ * place of an answer or under one.
  */
 export function AskTurn({
   exchange,
@@ -205,8 +206,11 @@ export function AskTurn({
   onRetry,
   onThinkHarder,
   onAnswerConsent,
+  cards,
 }: {
   exchange: AskExchange;
+  /** What a turn's cards record as they are decided (`useAsk`). */
+  cards: AskTurnCards;
   /** Another turn is being answered, so asking this one again waits. */
   busy: boolean;
   onRetry: () => void;
@@ -236,7 +240,16 @@ export function AskTurn({
             }
           />
         ) : null}
-        {exchange.phase === "done" && exchange.proposal ? <CardsLater /> : null}
+        {exchange.phase === "done" && exchange.proposal ? (
+          <AskProposalCard
+            proposal={exchange.proposal}
+            resolution={exchange.resolution}
+            onProposal={(proposal) => cards.setProposal(exchange.id, proposal)}
+            onResolved={(resolution) =>
+              cards.resolveProposal(exchange.id, resolution)
+            }
+          />
+        ) : null}
         {answer ? (
           <AnswerBody
             answer={answer}
@@ -249,6 +262,18 @@ export function AskTurn({
                 : undefined
             }
             askId={exchange.askId ?? null}
+            cards={
+              answer.proposals?.length ? (
+                <AskAnswerCards
+                  ids={answer.proposals}
+                  notes={answer.proposal_notes}
+                  ended={exchange.cards ?? NO_ENDS}
+                  onEnded={(suggestionId, end) =>
+                    cards.resolveCard(exchange.id, suggestionId, end)
+                  }
+                />
+              ) : null
+            }
           />
         ) : null}
       </div>
@@ -256,12 +281,14 @@ export function AskTurn({
   );
 }
 
-/** Where a request's card goes, until the cards are built (3E6). */
-function CardsLater() {
-  return (
-    <p className="fr:m-0 fr:text-meta fr:text-text-muted">{PLACEHOLDER_LINE}</p>
-  );
-}
+/** What a turn's cards change in the conversation. */
+export type AskTurnCards = Pick<
+  AskConversation,
+  "setProposal" | "resolveProposal" | "resolveCard"
+>;
+
+/** A turn none of whose answer's cards has ended yet. */
+const NO_ENDS: NonNullable<AskExchange["cards"]> = {};
 
 /** The streamed preview, paced so it flows (`useSmoothText`). */
 function StreamingText({ text }: { text: string }) {
@@ -284,8 +311,11 @@ function AnswerBody({
   onRetry,
   onAnswerConsent,
   onThinkHarder,
+  cards,
 }: {
   answer: AskAnswer;
+  /** The answer's cards (`answer.proposals`), drawn under its words. */
+  cards: ReactNode;
   /** The turn's id, which Report this names. */
   askId: string | null;
   busy: boolean;
@@ -364,7 +394,7 @@ function AnswerBody({
         </ol>
       ) : null}
       <AskContacts answer={answer} />
-      {answer.proposals?.length ? <CardsLater /> : null}
+      {cards}
       {actions}
     </>
   );

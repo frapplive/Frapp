@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Plus, SlidersHorizontal, X } from "lucide-react";
-import { dueEntryFields } from "@repo/formatting";
+import { dueEntryFields, dueEntryPassed } from "@repo/formatting";
 import type { CreateOpenTaskBody } from "@repo/hooks";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +10,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { DateField } from "@/components/ui/date-field";
 import { FOCUS_RING_WITHIN } from "@/components/ui/focus";
-import { dueEntryPassed } from "@/components/tasks/due-date-field";
 import { SubtaskListEditor } from "@/components/tasks/subtask-list-editor";
 import type { SubscriptionGate } from "@/components/shared/subscription-gate";
 import {

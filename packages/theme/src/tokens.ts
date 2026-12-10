@@ -379,6 +379,11 @@ export const size = {
    * narrower than it, it is the pane's width.
    */
   askColumn: 620,
+  /**
+   * The name column of a request card's facts (R11Card: Where, Invited),
+   * so each fact's value starts at one line down the card.
+   */
+  askFactLabel: 96,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
   /**

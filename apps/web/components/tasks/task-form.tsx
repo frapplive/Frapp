@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { Loader2 } from "lucide-react";
-import { dueEntryFields } from "@repo/formatting";
+import { dueEntryFields, dueEntryPassed } from "@repo/formatting";
 import type { DispatchResult, TaskInput } from "@repo/chat-core/dispatch";
 import {
   AI_SUGGESTION_COPY,
@@ -35,10 +35,7 @@ import {
   primarySize,
   useReportDraft,
 } from "@/components/shared/short-form";
-import {
-  DueDateField,
-  dueEntryPassed,
-} from "@/components/tasks/due-date-field";
+import { DueDateField } from "@/components/tasks/due-date-field";
 import { SubtaskListEditor } from "@/components/tasks/subtask-list-editor";
 import { pointsLabel } from "@/components/events/event-labels";
 import { useToast } from "@/lib/hooks/use-toast";

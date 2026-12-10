@@ -65,6 +65,23 @@ export function splitDueEntry(entry: string): DueDayAndTime {
 }
 
 /**
+ * True when a due entry's time has already gone by today, so the task would
+ * be overdue the moment it's saved. `kept` is an edit's stored entry: a task
+ * keeps its own time even once that has passed (#4296).
+ */
+export function dueEntryPassed(
+  entry: string,
+  now: Date = new Date(),
+  kept?: string,
+): boolean {
+  return dueTimePassed(
+    splitDueEntry(entry),
+    now,
+    kept === undefined ? undefined : splitDueEntry(kept),
+  );
+}
+
+/**
  * A due day for an action item its minutes gave none: a week after the
  * meeting, which is when a chapter that meets weekly asks how it went (Paul,
  * 2026-11-18). None for minutes old enough that the day has gone by, since a

@@ -6,7 +6,11 @@ import {
   extensionDueWords,
   useRequestTaskExtension,
 } from "@repo/hooks";
-import { dueEntryFields, dueEntryFromTask } from "@repo/formatting";
+import {
+  dueEntryFields,
+  dueEntryFromTask,
+  dueEntryPassed,
+} from "@repo/formatting";
 import {
   TASK_EXTENSION_COPY,
   TASK_EXTENSION_REASON_MAX_LENGTH,
@@ -30,7 +34,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/lib/hooks/use-toast";
 import { getErrorMessage } from "@/lib/utils";
 import type { BoardTask } from "./board-task";
-import { DueDateField, dueEntryPassed } from "./due-date-field";
+import { DueDateField } from "./due-date-field";
 
 /**
  * Asking for more time on a task, on web (#6096, `spec/behavior/tasks.md`
