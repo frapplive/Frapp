@@ -66,7 +66,7 @@ import { STUDY_REFUSALS } from "./refusals";
 import {
   locationSettingsPath,
   turnOnLocationStep,
-} from "./location-settings-path";
+} from "@/lib/study/location-settings-path";
 import {
   useKeepScreenAwake,
   useKeepScreenOnPreference,
