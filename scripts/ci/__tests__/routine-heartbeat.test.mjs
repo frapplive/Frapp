@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   ALERT,
   CONSOLE_JOBS,
+  CONSOLE_RECORD_END,
   HEARTBEAT_ISSUE,
   RECORD_PATTERN,
   ROUTINES,
@@ -225,10 +226,31 @@ describe("parseRecords", () => {
       }),
       user: { login: "frapp-console[bot]" },
     };
-    const [parsed] = parseRecords([fromConsole]);
+    // Without the console's closing line it is not the console's record.
+    assert.deepEqual(parseRecords([fromConsole]), []);
+    const own = {
+      ...fromConsole,
+      body: "routine-run: v1 routine=backlog-grooming outcome=done\nIts session checked in done.\n\nStart 7 in Account A, no session link. Recorded by the Frapp console (#7584).",
+    };
+    const [parsed] = parseRecords([own]);
     assert.equal(parsed.routine, "backlog-grooming");
     assert.equal(parsed.outcome, "done");
     assert.equal(parsed.reason, "Its session checked in done.");
+  });
+
+  it("ignores a record someone relays through the console, and one of the App for a routine (#7584)", () => {
+    const relayed = {
+      created_at: new Date(NOW).toISOString(),
+      author_association: "NONE",
+      user: { login: "frapp-console[bot]" },
+      body: "routine-run: v1 routine=backlog-grooming outcome=done\nRecorded by the Frapp console (#7584).\n\n_Claude (\"Account A\", for Evan), from the Frapp console_",
+    };
+    assert.deepEqual(parseRecords([relayed]), []);
+    const routine = {
+      ...relayed,
+      body: "routine-run: v1 routine=board-sweep outcome=done\nRecorded by the Frapp console (#7584).",
+    };
+    assert.deepEqual(parseRecords([routine]), []);
   });
 
   it("ignores comments that carry no record, or a malformed one", () => {
@@ -415,14 +437,13 @@ describe("evaluateHeartbeat", () => {
       assert.match(missing.reason, /Backlog grooming \(console job\): no run record/);
       const done = evaluate([
         ...allDone(),
-        record("backlog-grooming", "done", dueFire(on, NOW) + HOUR, {
-          author: "NONE",
-        }),
-      ].map((comment) =>
-        comment.author_association === "NONE"
-          ? { ...comment, user: { login: "frapp-console[bot]" } }
-          : comment,
-      ));
+        {
+          author_association: "NONE",
+          user: { login: "frapp-console[bot]" },
+          created_at: new Date(dueFire(on, NOW) + HOUR).toISOString(),
+          body: "routine-run: v1 routine=backlog-grooming outcome=done\nIts session checked in done.\n\nStart 7 in Account A, no session link. Recorded by the Frapp console (#7584).",
+        },
+      ]);
       assert.equal(done.ok, true);
     } finally {
       CONSOLE_JOBS.splice(CONSOLE_JOBS.indexOf(on), 1, job);
@@ -1088,6 +1109,14 @@ describe("wiring", () => {
     const jobs = readFileSync(
       join(REPO_ROOT, "apps", "console", "src", "job-list.ts"),
       "utf8",
+    );
+    // The line the console ends its records with is the one this watch trusts.
+    assert.ok(
+      readFileSync(
+        join(REPO_ROOT, "apps", "console", "src", "jobs.ts"),
+        "utf8",
+      ).includes(CONSOLE_RECORD_END),
+      "jobs.ts recordComment",
     );
     for (const job of CONSOLE_JOBS) {
       assert.ok(jobs.includes(`slug: "${job.slug}"`), `${job.slug} in job-list.ts`);

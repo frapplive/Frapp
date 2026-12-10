@@ -6,6 +6,7 @@ import { HEARTBEAT_ISSUE, parseClock, parseWeekdays, readJobs, recordComment, re
 import { createQueue } from "./queue.js";
 import { createStarts, PROMPT_VERSION, sealKey, type Fire } from "./starts.js";
 import { OWNER, testDatabase } from "./testing/harness.js";
+import { markLimit } from "./usage.js";
 
 /**
  * Scheduled jobs (#7584): the console queues a run of each job that is on when it is due, in the owner's time zone; a
@@ -101,6 +102,12 @@ describe("due times, in the owner's time zone", () => {
     expect(latestDue(daily, new Date("2026-03-08T11:00:00Z"))?.toISOString()).toBe("2026-03-07T13:07:00.000Z");
     expect(latestDue(daily, new Date("2026-03-08T13:00:00Z"))?.toISOString()).toBe("2026-03-08T12:07:00.000Z");
     expect(scheduleWords(daily)).toBe("Every day at 08:07");
+    // 02:30 never comes on the spring change: it runs at 03:30 EDT, an hour later, not at 01:30 EST.
+    const skipped = { weekdays: [], atMinute: 2 * 60 + 30 };
+    expect(latestDue(skipped, new Date("2026-03-08T08:00:00Z"))?.toISOString()).toBe("2026-03-08T07:30:00.000Z");
+    expect(nextDue(skipped, new Date("2026-03-08T06:00:00Z"))?.toISOString()).toBe("2026-03-08T07:30:00.000Z");
+    // 01:30 comes twice on the autumn change: its first pass, in EDT.
+    expect(latestDue({ weekdays: [], atMinute: 90 }, new Date("2026-11-01T07:00:00Z"))?.toISOString()).toBe("2026-11-01T05:30:00.000Z");
     expect(scheduleWords({ weekdays: [3, 0], atMinute: 7 })).toBe("Sundays, Wednesdays at 00:07");
   });
 
@@ -183,6 +190,21 @@ describe("the scheduler", () => {
     expect((await readJobs(one.db, one.now(), one.queue))[0]?.note).toContain("the one before was still in line or running");
   });
 
+  it("skips a due time while the run before still waits in line for room", async () => {
+    const one = await desk();
+    await setJob(one.db, theOwner, SLUG, { enabled: true, weekdays: [], atMinute: 8 * 60 }, one.now());
+    // The only account is at its usage limit for two days: the run waits in the start queue.
+    await markLimit(one.db, { githubId: OWNER.id, label: "Account A" }, { until: new Date("2026-12-15T00:00:00Z"), by: OWNER.login, byAgent: false }, one.now());
+    one.at(new Date("2026-12-13T13:01:00Z"));
+    expect((await one.tick()).queued).toEqual([SLUG]);
+    expect(one.fired).toHaveLength(0);
+    expect((await readJobs(one.db, one.now(), one.queue))[0]?.waiting).not.toBeNull();
+    one.at(new Date("2026-12-14T13:01:00Z"));
+    expect(await one.tick()).toEqual({ queued: [], skipped: [SLUG] });
+    const { rows } = await one.db.query("select id from console.agent_queue where kind = 'job'");
+    expect(rows).toHaveLength(1);
+  });
+
   it("lets only the owner set a job, and audits each write", async () => {
     const one = await desk();
     await expect(setJob(one.db, { ...owner, owner: false }, SLUG, { enabled: true, weekdays: [0], atMinute: 1 }, one.now())).rejects.toThrow("Only the owner");
@@ -199,6 +221,8 @@ describe("the scheduler", () => {
     await expect(runJobNow(one.db, one.queue, { ...owner, owner: false }, SLUG)).rejects.toThrow("Only the owner");
     const first = await runJobNow(one.db, one.queue, theOwner, SLUG);
     expect(first.state).toBe("started");
+    const { rows: pressed } = await one.db.query<{ detail: Record<string, unknown> }>("select detail from console.audit_log where action = 'job_run_now'");
+    expect(pressed).toEqual([{ detail: { job: SLUG } }]);
     const again = await runJobNow(one.db, one.queue, theOwner, SLUG);
     expect(again).toMatchObject({ state: "started", already: true });
     expect(await one.jobStarts()).toHaveLength(1);
@@ -209,6 +233,8 @@ describe("run records on the heartbeat issue", () => {
   it("writes the routines' record line, with the reason on the next line", () => {
     const body = recordComment({ slug: SLUG, outcome: "done", reason: "Its session checked in done.", start: 7, account: "Account A", sessionUrl: "https://claude.ai/code/session_7" });
     expect(body.split("\n").slice(0, 2)).toEqual(["routine-run: v1 routine=backlog-grooming outcome=done", "Its session checked in done."]);
+    // The heartbeat trusts the App's comment only when it ends so (routine-heartbeat.mjs CONSOLE_RECORD_END).
+    expect(body.split("\n").at(-1)).toMatch(/Recorded by the Frapp console \(#7584\)\.$/);
   });
 
   it("records a run done once its session checks in done, and only once", async () => {
@@ -238,6 +264,27 @@ describe("run records on the heartbeat issue", () => {
     one.refuse(false);
     expect(await one.record()).toEqual([start]);
     expect(one.posted[0]?.body).toMatch(/^routine-run: v1 routine=backlog-grooming outcome=stopped\nIts session went silent/);
+  });
+
+  it("records a run that ends waiting for a person's answer on its cards as done: its cards stay open", async () => {
+    const one = await desk();
+    const placed = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    const start = placed.state === "started" ? placed.started.id : 0;
+    await one.session(start, "waiting_for_review");
+    expect(await one.record()).toEqual([start]);
+    expect(one.posted[0]?.body).toMatch(/^routine-run: v1 routine=backlog-grooming outcome=done\n/);
+  });
+
+  it("records nothing for a run turned away whose row waits for another account, and says it was put back", async () => {
+    const one = await desk();
+    const placed = await runJobNow(one.db, one.queue, theOwner, SLUG);
+    const start = placed.state === "started" ? placed.started.id : 0;
+    // As a 429 leaves it: the start failed, and a row of the job waits in line again.
+    await one.db.query("update console.agent_starts set outcome = 'failed', reason = 'http_429' where id = $1", [start]);
+    await one.db.query("update console.agent_queue set state = 'waiting', start_id = null where kind = 'job'");
+    expect(await one.record()).toEqual([]);
+    expect(one.posted).toHaveLength(0);
+    expect((await readJobs(one.db, one.now(), one.queue))[0]?.lastRun?.state).toBe("retried");
   });
 
   it("knows every job's skill", () => {

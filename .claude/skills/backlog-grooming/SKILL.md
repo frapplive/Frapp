@@ -29,7 +29,8 @@ the summary is on the ledger.
   duplicate with `state_reason: duplicate` ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)).
 - **Leave alone:** `in-progress` and `in-review` issues (claims belong to `/next`), `routine-state` issues, `parked`
   issues (the owner's hold), and `incident` issues (the owner's: never move or close one).
-- **Never** merge, open a pull request, push, start an agent, or touch production or secrets.
+- **Never** merge, open a pull request, push, start an agent, or touch production or secrets. This job changes the
+  tracker only.
 - **Baseline first** ([`AGENTS.md` § Work tracking](../../../AGENTS.md#work-tracking)): a bug or polish on what exists
   outranks a new feature of the same epic.
 
@@ -49,9 +50,11 @@ its epic as it is and name it in the summary.
 ## The run
 
 1. **Read the ledger first.** The newest comments on
-   [#7587](https://github.com/frapplive/Frapp/issues/7587) say what earlier runs did and left. Then
-   `list_cards` with `answered: true`: carry out each answered card an earlier grooming run asked (close as done, close
-   as duplicate, or leave open), and comment on the issue what was decided and by whom.
+   [#7587](https://github.com/frapplive/Frapp/issues/7587) say what earlier runs did and left. For each card an earlier
+   run lists under `asked`, read it with `get_card` (by its number, not `list_cards`, which holds only the newest
+   answers): carry out an answered one (close as done, close as duplicate, or leave open) and comment on the issue what
+   was decided and by whom; list one still open under `asked` again, so the next run looks once more. No session is
+   handed these answers: this step is the only one that acts on them.
 2. **Duplicates.** For each pair you find, keep the older or the one with more context, link the other to it in a
    comment, and close it as a duplicate (agent-filed) or ask (person-filed).
 3. **Done but open.** An issue whose work merged (a merged pull request that names it, or the code shows it done)
@@ -64,10 +67,11 @@ its epic as it is and name it in the summary.
 5. **Blocked by.** For each `Blocked by #N` line where `#N` is closed, remove the line (or comment that it is
    unblocked where you can't edit the body), and say so in the summary.
 6. **Summary.** One comment on [#7587](https://github.com/frapplive/Frapp/issues/7587), in the format the ledger's body
-   gives, naming every issue you changed or asked about. When `ask` refused because three of your cards already wait,
+   gives, naming every issue you changed or asked about, with each card's number under `asked`. When `ask` refused because three of your cards already wait,
    list the closes you would have asked about under `next run`.
-7. `check_in` with state `done`. The console records the run on the heartbeat issue (#2966) itself; post no
-   `routine-run` line.
+7. End as the job's steps say: `check_in` with state `waiting_for_review` when a card you asked this run is still
+   open (a `done` check-in withdraws it before anyone answers), else `done`. The console records the run on the
+   heartbeat issue (#2966) itself; post no `routine-run` line.
 
 ## When something is missing
 

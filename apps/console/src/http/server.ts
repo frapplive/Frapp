@@ -939,7 +939,8 @@ export function createApp(options: AppOptions) {
     }
     // Accepted, with where it is: the same form received again is told it was done (once.ts), not run a second time.
     if (wantsJson(request)) return json(response, 202, { notice: said || NOTICES.settings_saved.done } satisfies SettingsAnswer, { Location: back });
-    return redirect(response, done(back, "settings_saved"));
+    // A press that says what came of it (Run now) lands back on Settings, where the job's row shows it; a save says it was saved.
+    return redirect(response, said ? back : done(back, "settings_saved"));
   }
 
   /** The owner sets the stuck rule's two times (settings.ts). */
@@ -1179,14 +1180,16 @@ export function createApp(options: AppOptions) {
     setInterval(() => {
       const at = now();
       const app = options.copy?.()?.app ?? null;
-      void (async () => {
-        if (owner) {
-          const ticked = await tickJobs({ db, queue, owner: { githubId: owner.id, login: owner.login }, now: at, log });
-          if (ticked.queued.length || ticked.skipped.length) announce(live, ["agents"]);
-        }
-        // Without GitHub the records wait: each run is recorded once the console can comment.
-        if (app) await recordRuns({ db, now: at, log, post: async (issue, body) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) });
-      })().catch((error: unknown) => log(JSON.stringify({ event: "jobs_tick_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" })));
+      const failed = (event: string) => (error: unknown) => log(JSON.stringify({ event, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+      // Two passes, each on its own: a failed tick does not keep ended runs from being recorded.
+      if (owner)
+        void tickJobs({ db, queue, owner: { githubId: owner.id, login: owner.login }, now: at, log })
+          .then((ticked) => {
+            if (ticked.queued.length || ticked.skipped.length) announce(live, ["agents"]);
+          })
+          .catch(failed("jobs_tick_failed"));
+      // Without GitHub the records wait: each run is recorded once the console can comment.
+      if (app) void recordRuns({ db, now: at, log, post: async (issue, body) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) }).catch(failed("jobs_record_failed"));
     }, JOBS_TICK_MS).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.

@@ -6,7 +6,7 @@
 
 import type { ConsoleConfig } from "../config.js";
 import { clock } from "../day.js";
-import { clockOf, scheduleWords } from "../job-list.js";
+import { clockOf, EVERY_DAY, scheduleWords } from "../job-list.js";
 import type { JobState } from "../jobs.js";
 import { START_WORD } from "../facts.js";
 import type { Session } from "../sessions.js";
@@ -29,7 +29,7 @@ export interface SettingsInput {
   now: Date;
 }
 
-const RUN_WORDS: Record<NonNullable<JobState["lastRun"]>["state"], string> = { running: "Running", done: "Done", stopped: "Stopped", failed: "Did not start" };
+const RUN_WORDS: Record<NonNullable<JobState["lastRun"]>["state"], string> = { running: "Running", done: "Done", stopped: "Stopped", retried: "Put back in line" };
 
 /** One job as Settings › Jobs draws it (#7584). */
 export function jobRow(job: JobState, now: Date): SettingsJob {
@@ -39,15 +39,15 @@ export function jobRow(job: JobState, now: Date): SettingsJob {
     name: job.name,
     does: job.does,
     enabled: job.enabled,
-    weekdays: job.schedule.weekdays.length ? job.schedule.weekdays : [0, 1, 2, 3, 4, 5, 6],
+    weekdays: job.schedule.weekdays.length ? job.schedule.weekdays : EVERY_DAY,
     at: clockOf(job.schedule.atMinute),
     when: job.enabled ? `${scheduleWords(job.schedule)} New York time${job.next ? ` · next ${clock(job.next)}` : ""}` : "Off",
     lastRun: run
       ? {
           words: `${RUN_WORDS[run.state]} · ${ago(run.at, now)} in ${run.account}`,
           // A run still going is on Work; one that ended is read in its session.
-          href: run.state === "running" ? WORK_PATH : run.sessionUrl,
-          outside: run.state !== "running" && run.sessionUrl !== null,
+          href: run.state === "running" || run.state === "retried" ? WORK_PATH : run.sessionUrl,
+          outside: run.state !== "running" && run.state !== "retried" && run.sessionUrl !== null,
         }
       : null,
     note: job.waiting ? `A run waits in the start queue${job.waiting.reason ? `: ${job.waiting.reason}` : "."}` : job.note,

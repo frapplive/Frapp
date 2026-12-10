@@ -62,13 +62,16 @@ hand. A run shows on the console's Work page and in its call log, writes its sum
 
 | Job | Skill | Default (ET) | Takes over |
 | --- | --- | --- | --- |
-| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 21:07 | Board Sweep's grooming |
+| **Backlog grooming** | [`backlog-grooming`](../../.claude/skills/backlog-grooming/SKILL.md) | Sun 21:07 | Board Sweep's Backlog grooming ([`issue-triage`](../../.claude/skills/issue-triage/SKILL.md) Pass B) only |
 
 The heartbeat's row for a job (`CONSOLE_JOBS` in `routine-heartbeat.mjs`) judges nothing until it carries the
-day the job was switched on. Moving a routine over is one change per routine: its job's row gets that day,
-the routine's own row goes, and its Claude scheduled task is switched off, but only after the console job
-has run once with a `done` record and a ledger comment. Switching the task off is the owner's step (or an
-agent's he is attending, with `update_trigger`). Until then both run.
+day the job was switched on, and holds the job's days and time in code: a schedule the owner moves in
+Settings › Jobs needs that row moved too, or the heartbeat judges the old slot. A job that takes over only
+part of a routine moves that part alone: the phase leaves the routine's skill once the job has run once with
+a `done` record and a ledger comment, and the routine itself keeps running. Only a routine that has moved
+over whole loses its heartbeat row and has its Claude scheduled task switched off, after its job's first
+`done` run. Switching the task off is the owner's step (or an agent's he is attending, with
+`update_trigger`). Until then both run.
 
 The scheduled GitHub Actions watchdogs (uptime, backups, Supabase quota, npm audit, conformance,
 the stuck-run sweep) are not routines and are listed in
@@ -261,7 +264,8 @@ whatever its outcome, ends with one record the repository can see:
    ```
 
    `<slug>` is the routine's skill directory name: `beta-watch`, `board-sweep` or
-   `weekly-upkeep`. A phase skill run inside a routine posts no record of its own; the routine's
+   `weekly-upkeep`, or a [console job](#console-jobs-moving-the-routines-over)'s, such as `backlog-grooming`,
+   whose record the console writes. A phase skill run inside a routine posts no record of its own; the routine's
    one record covers it.
 2. **`done`** means the run did its job, and a run with nothing to do did its job: a clean slice,
    an empty inbox, no PR because nothing was worth fixing. A single check you couldn't run is

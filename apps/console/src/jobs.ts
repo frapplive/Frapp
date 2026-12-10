@@ -39,7 +39,7 @@ export interface JobState extends JobDefinition {
   /** A run waiting in the start queue, or null. */
   waiting: { row: number; reason: string | null } | null;
   /** Its newest start, and what came of it. */
-  lastRun: { start: number; at: Date; account: string; state: "running" | "done" | "stopped" | "failed"; sessionUrl: string | null } | null;
+  lastRun: { start: number; at: Date; account: string; state: RunOutcome["state"]; sessionUrl: string | null } | null;
 }
 
 interface JobRecord {
@@ -64,15 +64,65 @@ async function storedRows(db: Db): Promise<Map<string, JobRecord>> {
 const scheduleOf = (job: JobDefinition, row: JobRecord | undefined) =>
   row ? { weekdays: (row.weekdays ?? []).map(Number), atMinute: Number(row.at_minute) } : { weekdays: [...job.weekdays], atMinute: job.atMinute };
 
+/** One job start, as both Settings and the record sweep read it. */
+interface RunRecord {
+  id: string | number;
+  scheduled_job: string;
+  created_at: Date | string;
+  outcome: string;
+  reason: string | null;
+  account_label: string;
+  session_url: string | null;
+  released_at: Date | string | null;
+  run_recorded_at: Date | string | null;
+  requeued: boolean;
+  waits_again: boolean;
+  state: string | null;
+}
+
+const RUN_SELECT =
+  "select s.id, s.scheduled_job, s.created_at, s.outcome, s.reason, s.account_label, s.session_url, s.released_at, s.run_recorded_at, " +
+  "exists (select 1 from console.agent_queue q where q.requeued_from = s.id) as requeued, " +
+  // A start Anthropic turned away for the account's limit leaves its row waiting in line for another account.
+  "(s.outcome = 'failed' and exists (select 1 from console.agent_queue q where q.scheduled_job = s.scheduled_job and q.state in ('waiting', 'held', 'starting') and q.created_at <= s.created_at)) as waits_again, " +
+  `(select g.state from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc limit 1) as state ` +
+  "from console.agent_starts s where s.kind = 'job' ";
+
+/** A session that checked in this way finished its job: done, or waiting for a person to answer the cards it left. */
+const FINISHED = new Set(["done", "waiting_for_review"]);
+const STOPPED_WORDS: Record<string, string> = {
+  blocked: "Its session checked in blocked.",
+  limit_hit: "Its account hit its usage limit.",
+};
+
+/**
+ * How a job's run stands: the one rule Settings › Jobs and the record sweep share. `retried` is a start the queue put back
+ * in line, or one Anthropic turned away whose row waits for another account: the run that does start is the one that
+ * counts. `running` is a start that still holds a slot, or has not been heard from yet.
+ */
+export type RunOutcome = { state: "running" } | { state: "retried" } | { state: "done"; reason: string } | { state: "stopped"; reason: string };
+function outcomeOf(row: RunRecord, live: ReadonlySet<number>): RunOutcome {
+  if (row.requeued || row.waits_again) return { state: "retried" };
+  if (row.state !== null && FINISHED.has(row.state))
+    return { state: "done", reason: row.state === "done" ? "Its session checked in done." : "Its session finished, leaving questions on cards for a person." };
+  if (row.outcome === "failed") return { state: "stopped", reason: `It did not start (${row.reason ?? "failed"}).` };
+  if (row.outcome === "asked" || live.has(Number(row.id))) return { state: "running" };
+  if (row.released_at !== null) return { state: "stopped", reason: "It was released before it finished." };
+  return { state: "stopped", reason: STOPPED_WORDS[row.state ?? ""] ?? "Its session went silent before it checked in done." };
+}
+
+/** The ids of the starts that hold a slot now (session-ties.ts RUNNING_STARTS). */
+async function liveStarts(db: Db, now: Date): Promise<Set<number>> {
+  const { rows } = await db.query<{ id: string | number }>(RUNNING_STARTS, runningCutoffs(now));
+  return new Set(rows.map((one) => Number(one.id)));
+}
+
 /** Every job the code knows, as Settings shows it. */
 export async function readJobs(db: Db, now: Date, queue: Pick<Queue, "line">): Promise<JobState[]> {
   const stored = await storedRows(db);
   const line = await queue.line();
-  const { rows: starts } = await db.query<{ id: string | number; scheduled_job: string; created_at: Date | string; account_label: string; outcome: string; session_url: string | null; run_recorded_at: Date | string | null; state: string | null }>(
-    "select distinct on (s.scheduled_job) s.id, s.scheduled_job, s.created_at, s.account_label, s.outcome, s.session_url, s.run_recorded_at, " +
-      `(select g.state from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc limit 1) as state ` +
-      "from console.agent_starts s where s.kind = 'job' order by s.scheduled_job, s.id desc",
-  );
+  const { rows: starts } = await db.query<RunRecord>(`select distinct on (r.scheduled_job) r.* from (${RUN_SELECT}) r order by r.scheduled_job, r.id desc`);
+  const live = starts.length ? await liveStarts(db, now) : new Set<number>();
   return JOBS.map((job) => {
     const row = stored.get(job.slug);
     const schedule = scheduleOf(job, row);
@@ -88,15 +138,7 @@ export async function readJobs(db: Db, now: Date, queue: Pick<Queue, "line">): P
       setBy: row?.set_by_login ?? null,
       setAt: stamp(row?.set_at ?? null),
       waiting: queued ? { row: queued.id, reason: queued.reason } : null,
-      lastRun: last
-        ? {
-            start: Number(last.id),
-            at: new Date(last.created_at),
-            account: last.account_label,
-            state: last.outcome === "failed" ? "failed" : last.state === "done" ? "done" : last.run_recorded_at !== null ? "stopped" : "running",
-            sessionUrl: last.session_url,
-          }
-        : null,
+      lastRun: last ? { start: Number(last.id), at: new Date(last.created_at), account: last.account_label, state: outcomeOf(last, live).state, sessionUrl: last.session_url } : null,
     };
   });
 }
@@ -141,13 +183,12 @@ export async function setJob(db: Db, by: Actor & { owner: boolean }, slug: strin
   await audit(db, "job_set", by, { job: slug, enabled: value.enabled, weekdays: value.weekdays.join(",") || "every", at_minute: value.atMinute });
 }
 
-/** The owner's Run now: one run of the job joins the start queue at once, whether or not the job is on. */
+/** The owner's Run now: one run of the job joins the start queue at once, whether or not the job is on. The press is audited before it is tried. */
 export async function runJobNow(db: Db, queue: Pick<Queue, "add">, by: Actor & { owner: boolean }, slug: string): Promise<Placed> {
   if (!by.owner) throw new NotAllowed("Only the owner runs a job by hand.");
   if (!scheduledJobOf(slug)) throw new NotValid("The console has no such job.");
-  const placed = await queue.add({ kind: "job", issue: null, account: null, by: { githubId: by.githubId, login: by.login }, scheduledJob: slug, dueAt: null });
-  await audit(db, "job_run_now", by, { job: slug, queue_row: placed.row, already: placed.already === true });
-  return placed;
+  await audit(db, "job_run_now", by, { job: slug });
+  return queue.add({ kind: "job", issue: null, account: null, by: { githubId: by.githubId, login: by.login }, scheduledJob: slug, dueAt: null });
 }
 
 /** Whether a run of the job is still in line or running: a new due time is then skipped, not stacked. */
@@ -185,21 +226,21 @@ export async function tickJobs({
     // The claim: one console instance moves last_due_at past this due time, and only that one queues it.
     const { rows: claimed } = await db.query("update console.jobs set last_due_at = $2, note = null where slug = $1 and enabled and (last_due_at is null or last_due_at < $2) returning slug", [job.slug, due]);
     if (!claimed.length) continue;
-    if (await inFlight(queue, job.slug)) {
-      const note = `Skipped the run due ${due.toISOString()}: the one before was still in line or running.`;
-      await db.query("update console.jobs set note = $2 where slug = $1", [job.slug, note]);
-      await audit(db, "job_skipped", null, { job: job.slug, due: due.toISOString() });
-      skipped.push(job.slug);
-      continue;
-    }
+    // From here the due time is taken: whatever goes wrong is said on the job, so a run is never lost without a word.
     try {
+      if (await inFlight(queue, job.slug)) {
+        await db.query("update console.jobs set note = $2 where slug = $1", [job.slug, `Skipped the run due ${due.toISOString()}: the one before was still in line or running.`]);
+        await audit(db, "job_skipped", null, { job: job.slug, due: due.toISOString() });
+        skipped.push(job.slug);
+        continue;
+      }
       const placed = await queue.add({ kind: "job", issue: null, account: null, by: owner, scheduledJob: job.slug, dueAt: due });
       await audit(db, "job_queued", null, { job: job.slug, due: due.toISOString(), queue_row: placed.row });
       queued.push(job.slug);
     } catch (error) {
-      // A refusal is the job's to show; anything else (the database) is logged, and the due time is not tried again.
       const words = error instanceof Error ? error.message.slice(0, 300) : "unknown";
       await db.query("update console.jobs set note = $2 where slug = $1", [job.slug, `The run due ${due.toISOString()} was not queued: ${words}`]).catch(() => {});
+      // A refusal is the job's to show; anything else (the database) is logged too.
       if (!(error instanceof NotStarted)) log(JSON.stringify({ event: "job_queue_failed", job: job.slug, reason: words }));
     }
   }
@@ -215,61 +256,35 @@ export function recordComment(run: { slug: string; outcome: "done" | "stopped"; 
   return [recordLine(run.slug, run.outcome), run.reason, "", `Start ${run.start} in ${run.account}, ${where}. Recorded by the Frapp console (#7584).`].join("\n");
 }
 
-const STOPPED_WORDS: Record<string, string> = {
-  blocked: "Its session checked in blocked.",
-  limit_hit: "Its account hit its usage limit.",
-  waiting_for_review: "Its session stopped waiting for review; a job ends done.",
-};
-
 /**
- * Records each finished job run on the heartbeat issue (#7584): `done` when its session checked in done, `stopped` when
- * it failed to start, was released, stopped otherwise, or went silent. A run the queue put back in line, or whose row
- * waits to start again, is not one: the run that does start is recorded. Each run is recorded once: the row is marked
- * before the comment, and unmarked when the comment cannot be posted. Answers the starts recorded.
+ * Records each finished job run on the heartbeat issue (#7584): `done` when its session finished (`outcomeOf`), `stopped`
+ * when it failed to start, was released, stopped otherwise, or went silent. A retried start is marked with no comment: the
+ * run that does start is recorded. Each run is recorded once: the row is marked before the comment, and unmarked when the
+ * comment cannot be posted. Answers the starts recorded.
  */
 export async function recordRuns({ db, post, now, log = () => {} }: { db: Db; post: (issue: number, body: string) => Promise<void>; now: Date; log?: (line: string) => void }): Promise<number[]> {
-  const { rows } = await db.query<{
-    id: string | number;
-    scheduled_job: string;
-    outcome: string;
-    reason: string | null;
-    account_label: string;
-    session_url: string | null;
-    released_at: Date | string | null;
-    requeued: boolean;
-    waits_again: boolean;
-    state: string | null;
-  }>(
-    "select s.id, s.scheduled_job, s.outcome, s.reason, s.account_label, s.session_url, s.released_at, " +
-      "exists (select 1 from console.agent_queue q where q.requeued_from = s.id) as requeued, " +
-      // A start Anthropic turned away for the account's limit leaves its row waiting in line for another account.
-      "(s.outcome = 'failed' and exists (select 1 from console.agent_queue q where q.scheduled_job = s.scheduled_job and q.state in ('waiting', 'held', 'starting') and q.created_at <= s.created_at)) as waits_again, " +
-      `(select g.state from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc limit 1) as state ` +
-      "from console.agent_starts s where s.kind = 'job' and s.run_recorded_at is null and s.outcome <> 'asked' and s.created_at >= $1 order by s.id",
-    [new Date(now.getTime() - RECORD_DAYS * 86_400_000)],
-  );
+  const { rows } = await db.query<RunRecord>(`${RUN_SELECT}and s.run_recorded_at is null and s.outcome <> 'asked' and s.created_at >= $1 order by s.id`, [new Date(now.getTime() - RECORD_DAYS * 86_400_000)]);
   if (!rows.length) return [];
-  const { rows: running } = await db.query<{ id: string | number }>(RUNNING_STARTS, runningCutoffs(now));
-  const live = new Set(running.map((one) => Number(one.id)));
+  const live = await liveStarts(db, now);
   const recorded: number[] = [];
   for (const row of rows) {
     const id = Number(row.id);
-    let run: { outcome: "done" | "stopped"; reason: string } | null;
-    if (row.requeued || row.waits_again) run = null;
-    else if (row.state === "done") run = { outcome: "done", reason: "Its session checked in done." };
-    else if (row.outcome === "failed") run = { outcome: "stopped", reason: `It did not start (${row.reason ?? "failed"}).` };
-    else if (live.has(id)) continue;
-    else if (row.released_at !== null) run = { outcome: "stopped", reason: "It was released before it finished." };
-    else run = { outcome: "stopped", reason: STOPPED_WORDS[row.state ?? ""] ?? "Its session went silent before it checked in done." };
+    const run = outcomeOf(row, live);
+    if (run.state === "running") continue;
     const { rows: mine } = await db.query("update console.agent_starts set run_recorded_at = $2 where id = $1 and run_recorded_at is null returning id", [id, now]);
-    if (!mine.length || !run) continue;
+    if (!mine.length || run.state === "retried") continue;
     try {
-      await post(HEARTBEAT_ISSUE, recordComment({ slug: row.scheduled_job, ...run, start: id, account: row.account_label, sessionUrl: row.session_url }));
-      await audit(db, "job_recorded", null, { start: id, job: row.scheduled_job, outcome: run.outcome });
+      await post(HEARTBEAT_ISSUE, recordComment({ slug: row.scheduled_job, outcome: run.state, reason: run.reason, start: id, account: row.account_label, sessionUrl: row.session_url }));
+      await audit(db, "job_recorded", null, { start: id, job: row.scheduled_job, outcome: run.state });
       recorded.push(id);
     } catch (error) {
-      await db.query("update console.agent_starts set run_recorded_at = null where id = $1", [id]).catch(() => {});
-      log(JSON.stringify({ event: "job_record_failed", start: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+      const reason = error instanceof Error ? error.message.slice(0, 200) : "unknown";
+      // Unmarked, the next pass posts it again. Should that fail too, the run is never recorded: said so in the log.
+      const cleared = await db.query("update console.agent_starts set run_recorded_at = null where id = $1", [id]).then(
+        () => true,
+        () => false,
+      );
+      log(JSON.stringify({ event: cleared ? "job_record_failed" : "job_record_lost", start: id, reason }));
     }
   }
   return recorded;

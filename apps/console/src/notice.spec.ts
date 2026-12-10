@@ -229,6 +229,8 @@ describe("every POST route a person presses", () => {
     { name: "save the stall settings", path: "/settings/stalls", form: { flag_hours: "6", release_hours: "24" }, code: "settings_saved" },
     { name: "save the start queue's At a time", path: "/settings/queue", form: { at_a_time: "4" }, code: "settings_saved" },
     { name: "save pacing and the stop lines", path: "/settings/pacing", form: { keep_room: "1", stop_session: "95", stop_weekly: "95" }, code: "settings_saved" },
+    // Its days as the page sends them, comma-joined (#7584).
+    { name: "switch a scheduled job on", path: "/settings/jobs", form: { job: "backlog-grooming", enabled: "1", weekdays: "0,3", at: "20:30" }, code: "settings_saved" },
     { name: "cancel a start waiting in line", path: `/queue/${ids.waiting}/cancel`, form: { back: "/issues/4" }, code: "queue_cancelled" },
     // Before the address is stored again: a fix is read from get_start, so it needs a task proven to call it.
     { name: "fix a pull request's conflicts", path: "/pulls/5/fix", form: { back: "/pulls" }, code: "fix_started" },

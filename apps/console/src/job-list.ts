@@ -7,7 +7,7 @@
  * kind's are (starts.ts START_STEPS): never from the database, never from anything a person typed.
  */
 
-import { wallIn } from "./day.js";
+import { momentAt, wallIn } from "./day.js";
 
 export interface JobDefinition {
   slug: string;
@@ -56,23 +56,19 @@ export function scheduleWords(schedule: { weekdays: readonly number[]; atMinute:
 
 const DAY_MS = 86_400_000;
 
-/**
- * The moment the owner's clock reads `atMinute` on the calendar day that `wallDay` (a wall time written as UTC, day.ts
- * `wallIn`) falls on. Worked out from that day's own offset, read twice for a day the clocks change. A time the clocks
- * skip (02:30 on the spring change) lands an hour later; one they repeat lands on its first pass.
- */
-function momentOn(wallDay: number, atMinute: number): Date {
-  const wall = Math.floor(wallDay / DAY_MS) * DAY_MS + atMinute * 60_000;
-  const ahead = (at: number) => wallIn(new Date(at)) - at;
-  return new Date(wall - ahead(wall - ahead(wall)));
-}
+/** The moment the owner's clock reads `atMinute` on the calendar day `wallDay` (a wall time written as UTC) falls on. */
+const momentOn = (wallDay: number, atMinute: number): Date => momentAt(Math.floor(wallDay / DAY_MS) * DAY_MS + atMinute * 60_000);
+
+/** The days a schedule runs on: its own, or every day for an empty list. */
+const daysOf = (weekdays: readonly number[]) => new Set(weekdays.length ? weekdays : EVERY_DAY);
+export const EVERY_DAY: readonly number[] = [0, 1, 2, 3, 4, 5, 6];
 
 /**
  * The newest due time at or before `now`: the latest moment on one of the job's days at its time, in the owner's zone.
  * Null only for a schedule no day matches, which the settings refuse.
  */
 export function latestDue(schedule: { weekdays: readonly number[]; atMinute: number }, now: Date): Date | null {
-  const days = new Set(schedule.weekdays.length ? schedule.weekdays : [0, 1, 2, 3, 4, 5, 6]);
+  const days = daysOf(schedule.weekdays);
   const today = wallIn(now);
   for (let back = 0; back <= 7; back += 1) {
     const wallDay = today - back * DAY_MS;
@@ -85,7 +81,7 @@ export function latestDue(schedule: { weekdays: readonly number[]; atMinute: num
 
 /** The next due time after `now`. */
 export function nextDue(schedule: { weekdays: readonly number[]; atMinute: number }, now: Date): Date | null {
-  const days = new Set(schedule.weekdays.length ? schedule.weekdays : [0, 1, 2, 3, 4, 5, 6]);
+  const days = daysOf(schedule.weekdays);
   const today = wallIn(now);
   for (let ahead = 0; ahead <= 8; ahead += 1) {
     const wallDay = today + ahead * DAY_MS;

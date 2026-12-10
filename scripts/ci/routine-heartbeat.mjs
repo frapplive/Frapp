@@ -20,13 +20,18 @@
 // fire closes it. A routine that runs in the cloud sandbox also appends
 // `sandbox=<state>`, copied from scripts/ci/sandbox-state.mjs; its latest two
 // records both naming a broken sandbox raise the same alert (#5600), because
-// such a run can still judge itself `done`. Only comments from the repository owner count, because the
+// such a run can still judge itself `done`. Only comments from the repository owner (or its
+// organization's members) count, and the console's own job records, because the
 // repository is public and anyone can comment. Timestamps are the server's
 // `created_at`, never a date written in a comment.
 //
 // It judges nothing before its own first run on `main`: until the skills that
 // write records have merged, a missing record means nothing. That start comes
 // from this workflow's oldest run on `main`, so it needs no date edited in.
+//
+// The Frapp console's scheduled jobs (#7584) leave the same record, written by
+// the console itself as its GitHub App when a job's run ends; see
+// `CONSOLE_JOBS` for which comments of the App count.
 //
 // It never PUTs a Routine, a workflow or a comment on the heartbeat issue; its
 // only write is the alert. Tests: scripts/ci/__tests__/routine-heartbeat.test.mjs.
@@ -201,14 +206,32 @@ export function previousFire(routine, fire) {
 // workflow's GITHUB_TOKEN, so the heartbeat dropped every record after #7419
 // and #3206 stayed open. The routines' account is therefore trusted by login.
 const TRUSTED_AUTHORS = new Set(["OWNER", "MEMBER"]);
+export const TRUSTED_LOGINS = new Set(["pdcarlson"]);
+
 // The console comments its jobs' records as its GitHub App (#7584), whose
-// comments read as neither OWNER nor MEMBER.
-export const TRUSTED_LOGINS = new Set(["pdcarlson", "frapp-console[bot]"]);
+// comments read as neither OWNER nor MEMBER. Every person and agent who
+// comments through the console posts as that App too, so the App's comment
+// counts only as the console's own record: of a console job, the record line
+// first, and its last line the one the console ends a record with
+// (apps/console/src/jobs.ts `recordComment`). A comment relayed for someone
+// always ends with their signature (`_…, from the Frapp console_`) instead.
+export const CONSOLE_LOGIN = "frapp-console[bot]";
+export const CONSOLE_RECORD_END = "Recorded by the Frapp console (#7584).";
 
 function trustedAuthor(comment) {
   return (
     TRUSTED_AUTHORS.has(comment?.author_association) ||
     TRUSTED_LOGINS.has(comment?.user?.login)
+  );
+}
+
+function consoleRecord(comment, lines) {
+  if (comment?.user?.login !== CONSOLE_LOGIN) return false;
+  const said = lines.filter(Boolean);
+  const slug = said[0]?.match(RECORD_PATTERN)?.[1];
+  return (
+    CONSOLE_JOBS.some((job) => job.slug === slug) &&
+    said.at(-1)?.endsWith(CONSOLE_RECORD_END) === true
   );
 }
 
@@ -224,11 +247,11 @@ function trustedAuthor(comment) {
 export function parseRecords(comments) {
   const records = [];
   for (const comment of comments ?? []) {
-    if (!trustedAuthor(comment)) continue;
-    const createdAt = Date.parse(comment.created_at);
+    const createdAt = Date.parse(comment?.created_at);
     if (!Number.isFinite(createdAt) || typeof comment.body !== "string")
       continue;
     const lines = comment.body.split("\n").map((line) => line.trim());
+    if (!trustedAuthor(comment) && !consoleRecord(comment, lines)) continue;
     const at = lines.findIndex((line) =>
       RECORD_PATTERN.test(line.replace(LEADING_MARKUP, "")),
     );

@@ -445,11 +445,10 @@ export const START_STEPS: Readonly<Record<AnyKind, string>> = {
     "You may not answer the card yourself.",
   ].join("\n"),
   job: [
-    'This is a scheduled job start: the console started it on the job\'s schedule, or the owner pressed Run now in Settings › Jobs. There is no issue and no plan. The answer names the job ("job") and the skill it follows ("skill"); the job\'s own steps are quoted below.',
+    'This is a scheduled job start: the console started it on the job\'s schedule, or the owner pressed Run now in Settings › Jobs. There is no issue and no plan. The answer names the job ("job") and the skill it follows ("skill"), quoted below too.',
     '1. Call check_in with state "working" and no issue. Read the skill at `.claude/skills/<skill>/SKILL.md` on main and do what it says. Make each tracker change through the console\'s tools where one exists (so it is logged), and through `gh api` only for what they have no tool for, as AGENTS.md § Work tracking says.',
-    "2. Before you close anything a person filed, ask on a card with `ask` and do not close it in this run. Its answer is not handed to a new session: the next run of this job reads the answered cards (list_cards with answered true) that earlier runs asked, and carries them out first. When `ask` refuses because three of your cards already wait, list the rest in your summary for the next run.",
-    '3. Post your summary as one comment on the jobs ledger issue the skill names (add_comment). Then call check_in with state "done", and stop. The console records the run on the heartbeat issue itself: post no run record.',
-    "Open no pull request, push nothing, start no agent, never merge, and never touch production or secrets. Never close or move an incident.",
+    '2. When you are done: if you left a question on a card (`ask`) that a person has not answered, call check_in with state "waiting_for_review", so the card stays open for them (a "done" check-in withdraws it); otherwise call check_in with state "done". Then stop. Never check in "blocked" to wait for an answer: the run counts as stopped.',
+    "The console records the run on the heartbeat issue itself: post no run record. Never merge, never touch production or secrets, start no agent, and never close or move an incident.",
   ].join("\n"),
   test: 'This is a test start: it proves this account\'s task runs the current prompt. Call whoami, then check_in with state "done", and stop.',
 };
