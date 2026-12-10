@@ -117,7 +117,7 @@ export class MemberProfileDto {
     type: Number,
     nullable: true,
     description:
-      "The number an officer once typed for the member (#3939), or null. It no longer decides the fraternal order (#6529); `fraternal_position` does.",
+      'The number an officer once typed for the member (#3939), or null. It no longer decides the fraternal order (#6529); `fraternal_position` does.',
   })
   order_number: number | null;
 

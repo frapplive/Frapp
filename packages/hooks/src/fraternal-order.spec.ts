@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  fraternalDrop,
   fraternalOrderComparator,
   fraternalRank,
   usesFraternalOrder,
@@ -228,5 +229,89 @@ describe("fraternalRank (#6529)", () => {
         CLASSES,
       ).size,
     ).toBe(0);
+  });
+});
+
+describe("fraternalDrop (#6529)", () => {
+  const m = (
+    id: string,
+    pledge_class_id: string | null,
+    fraternal_position: number | null,
+    is_alumni = false,
+  ) => ({
+    id: `m-${id}`,
+    user_id: id,
+    display_name: id,
+    pledge_class_id,
+    fraternal_position,
+    is_alumni,
+  });
+  const members = [
+    m("Ann", "alpha", 1),
+    m("Bob", "alpha", 2),
+    m("Old", "alpha", 3, true),
+    m("Cal", "alpha", 4),
+    m("Dee", "beta", null),
+    m("Eve", null, null),
+  ];
+
+  test("moves a member inside a class, actives in the drawn order, alumni after", () => {
+    const drop = fraternalDrop({
+      members,
+      classes: CLASSES,
+      userId: "Cal",
+      toClassId: "alpha",
+      toIndex: 0,
+    });
+    expect(drop?.next).toEqual([
+      { id: "alpha", member_ids: ["m-Cal", "m-Ann", "m-Bob", "m-Old"] },
+    ]);
+    expect(drop?.before).toEqual([
+      { id: "alpha", member_ids: ["m-Ann", "m-Bob", "m-Old", "m-Cal"] },
+    ]);
+    expect(drop?.places.get("m-Cal")).toEqual({
+      pledge_class_id: "alpha",
+      fraternal_position: 1,
+    });
+  });
+
+  test("a drop into another class writes both classes", () => {
+    const drop = fraternalDrop({
+      members,
+      classes: CLASSES,
+      userId: "Bob",
+      toClassId: "beta",
+      toIndex: 1,
+    });
+    expect(drop?.next).toEqual([
+      { id: "alpha", member_ids: ["m-Ann", "m-Old", "m-Cal"] },
+      { id: "beta", member_ids: ["m-Dee", "m-Bob"] },
+    ]);
+  });
+
+  test("a member with no class dropped into one writes that class alone", () => {
+    const drop = fraternalDrop({
+      members,
+      classes: CLASSES,
+      userId: "Eve",
+      toClassId: "beta",
+      toIndex: 0,
+    });
+    expect(drop?.next).toEqual([
+      { id: "beta", member_ids: ["m-Eve", "m-Dee"] },
+    ]);
+  });
+
+  test("null for a drop that changes nothing, or an unknown member or class", () => {
+    const base = { members, classes: CLASSES };
+    expect(
+      fraternalDrop({ ...base, userId: "Ann", toClassId: "alpha", toIndex: 0 }),
+    ).toBeNull();
+    expect(
+      fraternalDrop({ ...base, userId: "Nobody", toClassId: "alpha", toIndex: 0 }),
+    ).toBeNull();
+    expect(
+      fraternalDrop({ ...base, userId: "Ann", toClassId: "gone", toIndex: 0 }),
+    ).toBeNull();
   });
 });

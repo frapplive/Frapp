@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
@@ -6,9 +6,9 @@ import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
   findTakeAttendanceNames,
   TAKE_ATTENDANCE_MARKS,
-  TAKE_ATTENDANCE_SHOWN,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
+  type TakeAttendanceFilter,
   type TakeAttendanceMark,
   type TakeAttendancePage,
   type TakeAttendancePerson,
@@ -44,8 +44,9 @@ const MARK_TONES = {
  * Take / Edit attendance on the phone (3A7, #7006; R3Phones' fourth phone,
  * "Taking attendance"), web's `TakeAttendance`
  * (`apps/web/frapp/events/take-attendance.tsx`) with its words in its
- * order: the head and tally, Find a name, Not marked with Mark all N here,
- * then Marked. Pushed over the event at `/x/attendance?id=<id>`
+ * order: the head and tally, Find a name or number, Everyone | Not marked
+ * with Mark all N here, then one list in fraternal order (#6529), each row
+ * led by its place. Pushed over the event at `/x/attendance?id=<id>`
  * (`attendancePath`); Done goes back to it. What it says, and in which
  * order (the chapter's fraternal order, #6526), is `useTakeAttendancePage`
  * (`@repo/hooks/take-attendance-page`), which web reads too.
@@ -115,10 +116,26 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
   }
 }
 
+/**
+ * The head, Find a name or number, then Everyone | Not marked with Mark all
+ * N here, and the one list (or what was found). Rows never move on a mark.
+ */
 function RollCall({ page }: { page: Ready }) {
   const [query, setQuery] = useState("");
-  const found = findTakeAttendanceNames(page.groups, query);
-  const { groups } = page;
+  const { list } = page;
+  const found = findTakeAttendanceNames(list, query);
+  const filters = [
+    {
+      value: "everyone",
+      label: TAKE_ATTENDANCE_WORDS.everyone,
+      count: list.total,
+    },
+    {
+      value: "not_marked",
+      label: TAKE_ATTENDANCE_WORDS.notMarked,
+      count: list.notMarked,
+    },
+  ] as const;
   return (
     <>
       <View style={[styles.inset, styles.head]}>
@@ -128,10 +145,10 @@ function RollCall({ page }: { page: Ready }) {
         </Text>
         {page.when ? <Text style={styles.when}>{page.when}</Text> : null}
         <Text accessibilityLiveRegion="polite" style={styles.label}>
-          {groups.tally}
+          {list.tally}
         </Text>
       </View>
-      {groups.total === 0 ? (
+      {list.total === 0 ? (
         <EmptyLine line={TAKE_ATTENDANCE_WORDS.nobody} />
       ) : (
         <>
@@ -146,44 +163,42 @@ function RollCall({ page }: { page: Ready }) {
           {found ? (
             <View>
               <SectionHeader
-                title={TAKE_ATTENDANCE_WORDS.matches(found.length, groups.total)}
+                title={TAKE_ATTENDANCE_WORDS.matches(found.length, list.total)}
               />
               {found.length === 0 ? (
                 <EmptyLine line={TAKE_ATTENDANCE_WORDS.noMatches} />
               ) : (
-                <Group>
-                  {found.map((person) => (
-                    <MarkRow key={person.userId} person={person} page={page} />
-                  ))}
-                </Group>
+                <MarkList people={found} page={page} />
               )}
             </View>
           ) : (
-            <>
-              <MarkGroup
-                title={TAKE_ATTENDANCE_WORDS.notMarked}
-                people={groups.notMarked}
-                page={page}
-                empty={TAKE_ATTENDANCE_WORDS.allMarked}
-                action={
-                  groups.markAllIds.length > 0 ? (
-                    <LinkButton
-                      label={TAKE_ATTENDANCE_WORDS.markAll(
-                        groups.markAllIds.length,
-                      )}
-                      disabled={page.markingAll}
-                      onPress={page.markAllHere}
-                    />
-                  ) : undefined
-                }
-              />
-              <MarkGroup
-                title={TAKE_ATTENDANCE_WORDS.marked}
-                people={groups.marked}
-                page={page}
-                empty={TAKE_ATTENDANCE_WORDS.noneMarked}
-              />
-            </>
+            <View>
+              <View style={[styles.inset, styles.filters]}>
+                <Choice<TakeAttendanceFilter>
+                  label={TAKE_ATTENDANCE_WORDS.filter}
+                  options={filters}
+                  value={page.filter}
+                  onChange={page.setFilter}
+                  // A tap on the held filter picks it again, which lets
+                  // rows marked under Not marked leave it.
+                  clearable
+                />
+                {list.markAllIds.length > 0 ? (
+                  <LinkButton
+                    label={TAKE_ATTENDANCE_WORDS.markAll(
+                      list.markAllIds.length,
+                    )}
+                    disabled={page.markingAll}
+                    onPress={page.markAllHere}
+                  />
+                ) : null}
+              </View>
+              {page.shown.length === 0 ? (
+                <EmptyLine line={TAKE_ATTENDANCE_WORDS.allMarked} />
+              ) : (
+                <MarkList people={page.shown} page={page} />
+              )}
+            </View>
           )}
         </>
       )}
@@ -191,46 +206,25 @@ function RollCall({ page }: { page: Ready }) {
   );
 }
 
-function MarkGroup({
-  title,
+/** The rows, in the list's order; each leads with its place when numbered. */
+function MarkList({
   people,
   page,
-  empty,
-  action,
 }: {
-  title: string;
   people: TakeAttendancePerson[];
   page: Ready;
-  empty: string;
-  action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? people : people.slice(0, TAKE_ATTENDANCE_SHOWN);
   return (
-    <View>
-      <SectionHeader title={title} count={people.length} action={action} />
-      {people.length === 0 ? (
-        <EmptyLine line={empty} />
-      ) : (
-        <Group>
-          {shown.map((person) => (
-            <MarkRow key={person.userId} person={person} page={page} />
-          ))}
-        </Group>
-      )}
-      {people.length > TAKE_ATTENDANCE_SHOWN ? (
-        <View style={styles.more}>
-          <LinkButton
-            label={
-              open
-                ? TAKE_ATTENDANCE_WORDS.showFewer
-                : TAKE_ATTENDANCE_WORDS.showAll(people.length)
-            }
-            onPress={() => setOpen(!open)}
-          />
-        </View>
-      ) : null}
-    </View>
+    <Group>
+      {people.map((person) => (
+        <MarkRow
+          key={person.userId}
+          person={person}
+          page={page}
+          numbered={page.list.numbered}
+        />
+      ))}
+    </Group>
   );
 }
 
@@ -238,9 +232,11 @@ function MarkGroup({
 function MarkRow({
   person,
   page,
+  numbered,
 }: {
   person: TakeAttendancePerson;
   page: Ready;
+  numbered: boolean;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
   const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
@@ -250,19 +246,42 @@ function MarkRow({
     // Someone the event no longer invites keeps only the clear.
     disabled: !person.invited && person.mark !== mark,
   }));
+  const face = (
+    <Face
+      name={person.fullName}
+      src={person.avatarUrl}
+      tint={avatarTintFor(person.userId)}
+      size="small"
+    />
+  );
   return (
     <Row
       size="compact"
       lead={
-        <Face
-          name={person.fullName}
-          src={person.avatarUrl}
-          tint={avatarTintFor(person.userId)}
-          size="small"
-        />
+        numbered ? (
+          <View style={styles.numbered}>
+            <Text style={styles.place} importantForAccessibility="no">
+              {person.place === null ? "" : String(person.place)}
+            </Text>
+            {face}
+          </View>
+        ) : (
+          face
+        )
       }
       title={person.name}
       meta={person.line?.text}
+      label={
+        [
+          person.name,
+          person.place === null
+            ? null
+            : TAKE_ATTENDANCE_WORDS.place(person.place),
+          person.line?.text,
+        ]
+          .filter(Boolean)
+          .join(", ") || undefined
+      }
       trailing={
         <Choice<TakeAttendanceMark>
           label={TAKE_ATTENDANCE_WORDS.markOf(person.fullName)}
@@ -283,5 +302,20 @@ const styles = StyleSheet.create({
   label: { ...text("label"), color: color.textMuted },
   name: { ...text("display"), color: color.text },
   when: { ...text("body", "semibold"), color: color.text },
-  more: { paddingHorizontal: size.screenInset, paddingTop: space[2] },
+  filters: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: space[3],
+    paddingBottom: space[2],
+  },
+  numbered: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  place: {
+    ...text("meta"),
+    minWidth: size.faceSmall,
+    textAlign: "right",
+    color: color.textMuted,
+    fontVariant: ["tabular-nums"],
+  },
 });

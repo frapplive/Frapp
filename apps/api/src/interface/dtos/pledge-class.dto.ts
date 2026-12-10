@@ -149,7 +149,7 @@ export class ClassMemberOrderDto {
     format: 'uuid',
     maxItems: PLEDGE_CLASS_ASSIGNMENTS_MAX,
     description:
-      "Every member of the class after the drop (membership ids, members.id), first place first, alumni included. A member listed here who is in another listed class moves into this one.",
+      'Every member of the class after the drop (membership ids, members.id), first place first, alumni included. A member listed here who is in another listed class moves into this one.',
   })
   @IsArray()
   @ArrayMaxSize(PLEDGE_CLASS_ASSIGNMENTS_MAX)

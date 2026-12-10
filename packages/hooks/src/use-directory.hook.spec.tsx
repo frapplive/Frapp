@@ -24,7 +24,11 @@ vi.mock("./use-members", () => ({
   useMembers: vi.fn(),
   useMemberSearch: vi.fn(),
 }));
-vi.mock("./use-pledge-classes", () => ({ usePledgeClasses: vi.fn() }));
+const setOrder = { mutateAsync: vi.fn(), isPending: false, error: null };
+vi.mock("./use-pledge-classes", () => ({
+  usePledgeClasses: vi.fn(),
+  useSetFraternalOrder: () => setOrder,
+}));
 vi.mock("./use-role-tiers", () => ({ useRoleTiers: vi.fn() }));
 vi.mock("./use-roles", () => ({ useRoles: vi.fn() }));
 vi.mock("./use-user", () => ({

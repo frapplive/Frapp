@@ -4,16 +4,12 @@ import { useState, type ReactNode } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { UserPlus } from "lucide-react";
 import {
+  DIRECTORY_ORDER_SORT,
   DIRECTORY_WORDS as WORDS,
-  drawsRank,
-  rankSpoken,
-  tieWords,
   sortAddressValue,
   useDirectory,
-  useMemberDisplayNames,
   type Directory,
   type DirectoryList,
-  type DirectoryRow,
 } from "@repo/hooks";
 import { useGoneAfterRecheck } from "@repo/hooks/gone-after-recheck";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
@@ -23,27 +19,17 @@ import {
   replaceAddress,
 } from "@/lib/address/address";
 import { useChapterModules } from "../chat/chapter-modules";
-import { lit } from "../chat/search-pane";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useWindowForm } from "../shell/use-window-form";
 import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
 import { Button } from "../ui/button";
-import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { Picker } from "../ui/picker";
-import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
-import {
-  EmptyLine,
-  ErrorCard,
-  Skeleton,
-  SkeletonLine,
-  SkeletonRow,
-} from "../ui/states";
-import { StatusSymbol } from "../ui/status-symbol";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import {
   GiveRoleBar,
   useGiveRoleMode,
@@ -53,17 +39,11 @@ import { InviteDialog } from "./invite-dialog";
 import { InvitedList } from "./invited-list";
 import { ProfilePane } from "../profile/profile-pane";
 import { MemberPane } from "./member-pane";
+import { MemberRows } from "./member-rows";
 import { OfficeList } from "./office-list";
+import { OrderView } from "./order-view";
 
 const P = WEB_ADDRESS_PARAMS.members;
-
-/** A member's answer in the give-a-role mode: given in green, refused or broken in red. */
-const OUTCOME_CLASSES = {
-  given: "fr:text-ok",
-  held: "fr:text-text-muted",
-  refused: "fr:text-bad",
-  failed: "fr:text-bad",
-} as const;
 
 /**
  * The Directory in the new look (#6454, 3D2 to 3D4; boards R8Dir, R8Office,
@@ -399,16 +379,13 @@ function ListBody({
         }}
       />
     );
+  } else if (list === "actives" && dir.sort === DIRECTORY_ORDER_SORT) {
+    body = <OrderView dir={dir} openId={openId} onOpen={onOpen} />;
   } else if (dir.classSections.length > 0) {
     body = dir.classSections.map((section) => (
       <section key={section.key} className="fr:flex fr:flex-col fr:gap-2">
         <SectionHeader title={section.title} count={section.rows.length} />
-        <MemberRows
-          rows={section.rows}
-          openId={openId}
-          onOpen={onOpen}
-          ranked={list === "actives"}
-        />
+        <MemberRows rows={section.rows} openId={openId} onOpen={onOpen} />
       </section>
     ));
   } else {
@@ -504,106 +481,6 @@ function SearchResults({
         </section>
       ) : null}
     </>
-  );
-}
-
-/**
- * A group of member rows (R8Dir): a face, the name and one line. A member
- * still setting up wears the yellow waiting symbol, its word on hover. Under
- * a ranking the place leads, drawn once for a shared place, and the total
- * ends the row; the viewer's own row is marked. In the give-a-role mode each
- * row has its box, and the answer for that member once a role was given.
- */
-export function MemberRows({
-  rows,
-  openId,
-  onOpen,
-  ranked = false,
-  words = [],
-  mode,
-}: {
-  rows: readonly DirectoryRow[];
-  openId: string | null;
-  onOpen: (userId: string) => void;
-  ranked?: boolean;
-  words?: readonly string[];
-  mode?: GiveRoleMode;
-}) {
-  const faces = useMemberDisplayNames();
-  return (
-    <Group aria-label={WORDS.title}>
-      {rows.map((row, index) => {
-        const userId = row.member.user_id;
-        const draws =
-          ranked && drawsRank(row.rank, rows[index - 1]?.rank ?? null);
-        const spoken = ranked ? rankSpoken(row.rank, row.tied) : null;
-        const tie = ranked && draws ? tieWords(row.tied) : null;
-        const result = mode?.resultOf(row.member.id) ?? null;
-        const face = (
-          <Face
-            name={row.name}
-            src={faces.avatarFor(userId)}
-            tint={faces.avatarTintFor(userId)}
-          />
-        );
-        return (
-          <Row
-            key={userId}
-            current={openId === userId || (ranked && row.own)}
-            lead={
-              mode ? (
-                // R8Bulk keeps the face beside the box, so a name is still
-                // found by its face while choosing.
-                <span className="fr:flex fr:items-center fr:gap-3">
-                  {mode.checkbox(row)}
-                  {face}
-                </span>
-              ) : ranked ? (
-                <span className="fr:flex fr:items-center fr:gap-3">
-                  <span
-                    aria-hidden="true"
-                    className="fr:min-w-control-small fr:text-right fr:text-meta fr:text-text-muted fr:tabular-nums"
-                  >
-                    {draws ? row.rank : ""}
-                  </span>
-                  {face}
-                </span>
-              ) : (
-                face
-              )
-            }
-            title={
-              <>
-                {words.length > 0 ? lit(row.name, words, true) : row.name}
-                {spoken ? <span className="fr:sr-only">, {spoken}</span> : null}
-              </>
-            }
-            meta={
-              result ? (
-                <span className={OUTCOME_CLASSES[result.outcome]}>
-                  {result.line}
-                </span>
-              ) : row.lineReady ? (
-                (row.line ?? undefined)
-              ) : (
-                <SkeletonLine size="meta" width="short" />
-              )
-            }
-            trailing={
-              row.pending ? (
-                <StatusSymbol status="waiting" word={WORDS.pending} />
-              ) : ranked && row.figure ? (
-                <span className="fr:text-meta fr:text-text-muted fr:tabular-nums">
-                  {tie ? `${tie} · ` : ""}
-                  {row.figure}
-                </span>
-              ) : undefined
-            }
-            onOpen={mode ? () => mode.toggle(row) : () => onOpen(userId)}
-          />
-        );
-      })}
-    </Group>
   );
 }
 

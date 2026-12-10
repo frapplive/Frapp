@@ -147,7 +147,8 @@ create trigger trg_members_land_in_fraternal_order
 --   a class that isn't the chapter's (another chapter's, or deleted a moment
 --   ago) raises foreign_key_violation (23503);
 --   the listed members must be exactly the members of the listed classes, each
---   once: anything else is a list read before someone else changed it, and
+--   once, plus any member of the chapter in no class who is being dropped into
+--   one: anything else is a list read before someone else changed it, and
 --   raises FR409, Frapp's own conflict code, answered 409. (Not 40001, which
 --   the API treats as transient and retries.)
 
@@ -166,6 +167,7 @@ declare
   v_known integer;
   v_listed uuid[];
   v_current uuid[];
+  v_classless uuid[];
 begin
   select array_agg(distinct (c ->> 'class_id')::uuid) into v_class_ids
     from jsonb_array_elements(p_classes) as c;
@@ -187,13 +189,20 @@ begin
     from jsonb_array_elements(p_classes) as c,
          jsonb_array_elements_text(c -> 'member_ids') as m(id);
 
+  -- The listed classes' members, and the chapter's members in no class: a
+  -- member with no class may be dropped into one.
   select coalesce(array_agg(m.id), '{}') into v_current
     from public.members m
    where m.chapter_id = p_chapter_id
      and m.pledge_class_id = any (v_class_ids);
+  select coalesce(array_agg(m.id), '{}') into v_classless
+    from public.members m
+   where m.chapter_id = p_chapter_id
+     and m.pledge_class_id is null
+     and m.id = any (v_listed);
 
   if cardinality(v_listed) <> (select count(distinct x) from unnest(v_listed) as x)
-     or not (v_listed <@ v_current and v_current <@ v_listed) then
+     or not (v_current <@ v_listed and v_listed <@ (v_current || v_classless)) then
     raise exception 'set_fraternal_order: the order changed since it was read'
       using errcode = 'FR409';
   end if;

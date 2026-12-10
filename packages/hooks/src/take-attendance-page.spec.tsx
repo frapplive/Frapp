@@ -1,14 +1,16 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { components } from "@repo/api-sdk";
+import { fraternalRank } from "./fraternal-order";
 import {
   findTakeAttendanceNames,
   markedWhen,
   nextMark,
   rollCallComparator,
   TAKE_ATTENDANCE_WORDS,
-  takeAttendanceGroups,
   takeAttendanceLine,
+  takeAttendanceList,
+  takeAttendanceShown,
   takeAttendanceTally,
   useTakeAttendancePage,
 } from "./take-attendance-page";
@@ -46,21 +48,24 @@ const at = (day: number, hour: number, minute = 0) =>
 const NOW = at(6, 19, 10);
 
 const vowels = ["Ash", "Bea", "Cal", "Dov", "Eli", "Fen", "Gus", "Hal", "Ivo", "Jun"];
-/** Fifty members: five classes of ten, numbered, plus no-number stragglers. */
+/**
+ * Fifty members: five classes of ten (the last with five), each placed in
+ * its class, plus five with no class.
+ */
 function chapter() {
   const classes = ["c1", "c2", "c3", "c4", "c5"].map((id) => ({ id }));
   const members = Array.from({ length: 50 }, (_, index) => ({
     user_id: `u${index}`,
     display_name: `${vowels[index % 10]} Member${String(49 - index).padStart(2, "0")}`,
     pledge_class_id: index < 45 ? classes[Math.floor(index / 10)]!.id : null,
-    order_number: index < 45 ? index + 1 : null,
+    fraternal_position: index < 45 ? (index % 10) + 1 : null,
   }));
   const rows = members.map((member) => row(member.user_id, member.display_name));
   return { classes, members, rows };
 }
 
-describe("rollCallComparator (#6526)", () => {
-  it("reads in fraternal order, with no-number members last by name", () => {
+describe("rollCallComparator (#6526, #6529)", () => {
+  it("reads in fraternal order, with no-class members last by name", () => {
     const { classes, members, rows } = chapter();
     const sorted = [...rows].reverse().sort(rollCallComparator(members, classes));
     expect(sorted.slice(0, 3).map((entry) => entry.user_id)).toEqual([
@@ -69,14 +74,15 @@ describe("rollCallComparator (#6526)", () => {
       "u2",
     ]);
     expect(sorted[44]!.user_id).toBe("u44");
-    const tail = sorted.slice(45).map((entry) => entry.display_name);
+    // A to Z by last name.
+    const tail = sorted.slice(45).map((entry) => entry.display_name!.split(" ")[1]!);
     expect(tail).toEqual([...tail].sort((a, b) => a.localeCompare(b)));
   });
 
   it("keeps name order in a chapter with no classes or numbers", () => {
     const members = [
-      { user_id: "a", display_name: "Zed", pledge_class_id: null, order_number: null },
-      { user_id: "b", display_name: "Amy", pledge_class_id: null, order_number: null },
+      { user_id: "a", display_name: "Zed", pledge_class_id: null, fraternal_position: null },
+      { user_id: "b", display_name: "Amy", pledge_class_id: null, fraternal_position: null },
     ];
     const sorted = [row("a", "Zed"), row("b", "Amy")].sort(
       rollCallComparator(members, []),
@@ -94,7 +100,7 @@ describe("rollCallComparator (#6526)", () => {
   it("puts someone who left the chapter with the unnumbered", () => {
     const classes = [{ id: "c1" }];
     const members = [
-      { user_id: "a", display_name: "Zed", pledge_class_id: "c1", order_number: 1 },
+      { user_id: "a", display_name: "Zed", pledge_class_id: "c1", fraternal_position: 1 },
     ];
     const sorted = [row("gone", "Aaron"), row("a", "Zed")].sort(
       rollCallComparator(members, classes),
@@ -103,64 +109,140 @@ describe("rollCallComparator (#6526)", () => {
   });
 });
 
-describe("takeAttendanceGroups", () => {
-  it("splits Not marked and Marked, each keeping the roll call's order", () => {
+const emptyRoster = (rows: Row[]): Roster => ({
+  event_id: "e",
+  closed: false,
+  counts: {} as Roster["counts"],
+  rows,
+});
+
+describe("takeAttendanceList (#6529)", () => {
+  it("is one list in fraternal order, each row led by its place, marked or not", () => {
     const { classes, members, rows } = chapter();
     rows[3] = { ...rows[3]!, status: "PRESENT", marked_by: VIEWER };
     rows[1] = { ...rows[1]!, status: "LATE", marked_by: "o", marked_by_name: "Officer" };
     rows[2] = { ...rows[2]!, status: "ABSENT" };
-    const groups = takeAttendanceGroups(
-      { event_id: "e", closed: false, counts: {} as Roster["counts"], rows },
+    const list = takeAttendanceList(
+      emptyRoster([...rows].reverse()),
       rollCallComparator(members, classes),
+      fraternalRank(members, classes),
       VIEWER,
       NOW,
     );
-    expect(groups.marked.map((person) => person.userId)).toEqual(["u1", "u3"]);
-    expect(groups.notMarked[0]!.userId).toBe("u0");
-    expect(groups.notMarked[1]!.userId).toBe("u2");
-    expect(groups.notMarked).toHaveLength(48);
-    expect(groups.markAllIds).toHaveLength(48);
-    expect(groups.order.slice(0, 4)).toEqual(["u0", "u1", "u2", "u3"]);
-    expect(groups.total).toBe(50);
+    expect(list.people.slice(0, 4).map((person) => person.userId)).toEqual([
+      "u0",
+      "u1",
+      "u2",
+      "u3",
+    ]);
+    expect(list.people.slice(0, 4).map((person) => person.place)).toEqual([
+      1, 2, 3, 4,
+    ]);
+    expect(list.people[44]!.place).toBe(45);
+    expect(list.numbered).toBe(true);
+    expect(list.total).toBe(50);
+    // Not marked counts the absent too; Mark all here sends the same.
+    expect(list.notMarked).toBe(48);
+    expect(list.markAllIds).toHaveLength(48);
+  });
+
+  it("puts members with no class last, A to Z by last name, with no number", () => {
+    const classes = [{ id: "c1" }];
+    const members = [
+      { user_id: "z", display_name: "Amy Zane", pledge_class_id: null },
+      { user_id: "b", display_name: "Zed Barr", pledge_class_id: null },
+      { user_id: "a", display_name: "Kim Ode", pledge_class_id: "c1", fraternal_position: 1 },
+    ];
+    const list = takeAttendanceList(
+      emptyRoster([row("z", "Amy Zane"), row("b", "Zed Barr"), row("a", "Kim Ode")]),
+      rollCallComparator(members, classes),
+      fraternalRank(members, classes),
+      VIEWER,
+      NOW,
+    );
+    expect(list.people.map((person) => [person.userId, person.place])).toEqual([
+      ["a", 1],
+      ["b", null],
+      ["z", null],
+    ]);
+  });
+
+  it("reads A to Z with no numbers in a chapter that keeps no classes", () => {
+    const list = takeAttendanceList(
+      emptyRoster([row("a", "Zed"), row("b", "Amy")]),
+      rollCallComparator([], []),
+      null,
+      VIEWER,
+      NOW,
+    );
+    expect(list.people.map((person) => person.fullName)).toEqual(["Amy", "Zed"]);
+    expect(list.people.every((person) => person.place === null)).toBe(true);
+    expect(list.numbered).toBe(false);
   });
 
   it("names the viewer's own row You, and keeps their name to find", () => {
-    const groups = takeAttendanceGroups(
-      {
-        event_id: "e",
-        closed: false,
-        counts: {} as Roster["counts"],
-        rows: [row(VIEWER, "Elias Brandt", { status: "PRESENT", marked_by: VIEWER })],
-      },
+    const list = takeAttendanceList(
+      emptyRoster([row(VIEWER, "Elias Brandt", { status: "PRESENT", marked_by: VIEWER })]),
       rollCallComparator(null, null),
+      null,
       VIEWER,
       NOW,
     );
-    expect(groups.marked[0]!.name).toBe("You");
-    expect(groups.marked[0]!.fullName).toBe("Elias Brandt");
+    expect(list.people[0]!.name).toBe("You");
+    expect(list.people[0]!.fullName).toBe("Elias Brandt");
   });
 
   it("shows someone no longer invited only while they hold a mark that can be cleared", () => {
-    const groups = takeAttendanceGroups(
-      {
-        event_id: "e",
-        closed: false,
-        counts: {} as Roster["counts"],
-        rows: [
-          row("gone-marked", "A", { invited: false, status: "PRESENT" }),
-          row("gone-absent", "B", { invited: false, status: "ABSENT" }),
-          row("gone-none", "C", { invited: false }),
-        ],
-      },
+    const list = takeAttendanceList(
+      emptyRoster([
+        row("gone-marked", "A", { invited: false, status: "PRESENT" }),
+        row("gone-absent", "B", { invited: false, status: "ABSENT" }),
+        row("gone-none", "C", { invited: false }),
+      ]),
       rollCallComparator(null, null),
+      null,
       VIEWER,
       NOW,
     );
     // Their Here can be cleared; an ABSENT can't, so it would be a dead row.
-    expect(groups.total).toBe(1);
-    expect(groups.notMarked).toEqual([]);
-    expect(groups.markAllIds).toEqual([]);
-    expect(groups.marked[0]!.invited).toBe(false);
+    expect(list.total).toBe(1);
+    expect(list.notMarked).toBe(0);
+    expect(list.markAllIds).toEqual([]);
+    expect(list.people[0]!.invited).toBe(false);
+  });
+});
+
+describe("takeAttendanceShown", () => {
+  const list = takeAttendanceList(
+    emptyRoster([
+      row("a", "Amy", { status: "PRESENT" }),
+      row("b", "Ben"),
+      row("c", "Cal", { status: "LATE" }),
+      row("d", "Dov", { status: "ABSENT" }),
+    ]),
+    rollCallComparator(null, null),
+    null,
+    VIEWER,
+    NOW,
+  );
+
+  it("shows everyone, or only the unmarked, in the list's order", () => {
+    expect(takeAttendanceShown(list, "everyone").map((p) => p.userId)).toEqual([
+      "a",
+      "b",
+      "c",
+      "d",
+    ]);
+    expect(takeAttendanceShown(list, "not_marked").map((p) => p.userId)).toEqual([
+      "b",
+      "d",
+    ]);
+  });
+
+  it("keeps a row marked during this visit in its place under Not marked", () => {
+    expect(
+      takeAttendanceShown(list, "not_marked", new Set(["a"])).map((p) => p.userId),
+    ).toEqual(["a", "b", "d"]);
   });
 });
 
@@ -278,27 +360,42 @@ describe("markedWhen", () => {
 });
 
 describe("findTakeAttendanceNames", () => {
-  it("finds across both groups, in the roll call's order, accents folded", () => {
-    const groups = takeAttendanceGroups(
-      {
-        event_id: "e",
-        closed: false,
-        counts: {} as Roster["counts"],
-        rows: [
-          row("a", "José Ruiz", { status: "PRESENT" }),
-          row("b", "Joe Hart"),
-          row("c", "Amy Long"),
-        ],
-      },
+  it("finds across everyone, in the roll call's order, accents folded", () => {
+    const list = takeAttendanceList(
+      emptyRoster([
+        row("a", "José Ruiz", { status: "PRESENT" }),
+        row("b", "Joe Hart"),
+        row("c", "Amy Long"),
+      ]),
       rollCallComparator(null, null),
+      null,
       VIEWER,
       NOW,
     );
-    const found = findTakeAttendanceNames(groups, "jo");
+    const found = findTakeAttendanceNames(list, "jo");
     expect(found?.map((person) => person.userId)).toEqual(["b", "a"]);
-    expect(findTakeAttendanceNames(groups, "jose")?.[0]?.userId).toBe("a");
-    expect(findTakeAttendanceNames(groups, "  ")).toBeNull();
+    expect(findTakeAttendanceNames(list, "jose")?.[0]?.userId).toBe("a");
+    expect(findTakeAttendanceNames(list, "  ")).toBeNull();
     expect(TAKE_ATTENDANCE_WORDS.matches(3, 50)).toBe("3 names of 50");
+    expect(TAKE_ATTENDANCE_WORDS.find).toBe("Find a name or number");
+  });
+
+  it("finds a member by their place, with or without #", () => {
+    const { classes, members, rows } = chapter();
+    const list = takeAttendanceList(
+      emptyRoster(rows),
+      rollCallComparator(members, classes),
+      fraternalRank(members, classes),
+      VIEWER,
+      NOW,
+    );
+    expect(findTakeAttendanceNames(list, "12")?.map((p) => p.userId)).toEqual([
+      "u11",
+    ]);
+    expect(findTakeAttendanceNames(list, "#12")?.map((p) => p.userId)).toEqual([
+      "u11",
+    ]);
+    expect(findTakeAttendanceNames(list, "99")).toEqual([]);
   });
 });
 
@@ -404,8 +501,8 @@ describe("useTakeAttendancePage", () => {
       { params: { path: { eventId: "e1", userId: "a" } }, body: { status: "PRESENT" } },
     );
     if (result.current.status !== "ready") throw new Error("not ready");
-    expect(result.current.groups.marked.map((p) => p.userId)).toEqual(["a"]);
-    expect(result.current.groups.marked[0]!.line?.text).toBe(
+    expect(markedIds(result.current)).toEqual(["a"]);
+    expect(result.current.list.people[0]!.line?.text).toBe(
       "Marked here by you just now",
     );
 
@@ -455,7 +552,7 @@ describe("useTakeAttendancePage", () => {
     await waitFor(() => expect(report).toHaveBeenCalled());
     expect(report).toHaveBeenCalledWith("This member isn't on this event's list.");
     if (result.current.status !== "ready") throw new Error("not ready");
-    expect(result.current.groups.marked).toEqual([]);
+    expect(markedIds(result.current)).toEqual([]);
   });
 
   it("marks everyone unmarked here at once, and says who it left", async () => {
@@ -476,7 +573,7 @@ describe("useTakeAttendancePage", () => {
       { params: { path: { eventId: "e1" } }, body: { user_ids: ["a", "b"] } },
     );
     if (result.current.status !== "ready") throw new Error("not ready");
-    expect(result.current.groups.notMarked).toEqual([]);
+    expect(result.current.list.notMarked).toBe(0);
     await act(async () => {
       settle(ok({ marked: ["a"], already_marked: 1, not_invited: 0 }));
     });
@@ -546,7 +643,9 @@ describe("useTakeAttendancePage", () => {
 
   const markedIds = (current: ReturnType<typeof useTakeAttendancePage>) =>
     current.status === "ready"
-      ? current.groups.marked.map((person) => person.userId)
+      ? current.list.people
+          .filter((person) => person.mark !== null)
+          .map((person) => person.userId)
       : null;
 
   it("puts back an earlier tap that fails after a later one, and says why", async () => {
@@ -613,20 +712,57 @@ describe("useTakeAttendancePage", () => {
     expect(markedIds(result.current)).toEqual([]);
   });
 
-  it("reads in the chapter's fraternal order (#6526)", async () => {
+  it("reads in the chapter's fraternal order, each row led by its place (#6526, #6529)", async () => {
     const fake = server({
       classes: [{ id: "c1" }],
       members: [
-        { user_id: "a", display_name: "Amy", pledge_class_id: "c1", order_number: 2 },
-        { user_id: "b", display_name: "Ben", pledge_class_id: "c1", order_number: 1 },
+        { user_id: "a", display_name: "Amy", pledge_class_id: "c1", fraternal_position: 2 },
+        { user_id: "b", display_name: "Ben", pledge_class_id: "c1", fraternal_position: 1 },
       ],
     });
     const { result } = render(fake.stub as never);
     await waitFor(() => expect(result.current.status).toBe("ready"));
     if (result.current.status !== "ready") throw new Error("not ready");
-    expect(result.current.groups.notMarked.map((person) => person.userId)).toEqual([
-      "b",
-      "a",
+    expect(
+      result.current.shown.map((person) => [person.userId, person.place]),
+    ).toEqual([
+      ["b", 1],
+      ["a", 2],
     ]);
+  });
+
+  it("changes a row in place on a mark, and keeps it under Not marked until the filter is picked again", async () => {
+    const fake = server();
+    const { result } = render(fake.stub as never);
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const ids = () =>
+      result.current.status === "ready"
+        ? result.current.shown.map((person) => person.userId)
+        : null;
+
+    // Everyone: the marked row stays where it was.
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("a", "PRESENT");
+    });
+    expect(ids()).toEqual(["a", "b"]);
+
+    // Not marked: Amy is marked, so she isn't shown; Ben's mark keeps him.
+    act(() => {
+      if (result.current.status === "ready") result.current.setFilter("not_marked");
+    });
+    expect(ids()).toEqual(["b"]);
+    act(() => {
+      if (result.current.status === "ready") result.current.tap("b", "LATE");
+    });
+    expect(ids()).toEqual(["b"]);
+    if (result.current.status !== "ready") throw new Error("not ready");
+    expect(result.current.shown[0]!.mark).toBe("LATE");
+    expect(result.current.list.notMarked).toBe(0);
+
+    // Picking the filter again lets him go.
+    act(() => {
+      if (result.current.status === "ready") result.current.setFilter("not_marked");
+    });
+    expect(ids()).toEqual([]);
   });
 });

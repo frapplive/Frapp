@@ -276,6 +276,7 @@ function MemberBody({
     member,
     className: dir.classNameOf(member.pledge_class_id),
     classWord: dir.classWord,
+    place: dir.placeOf(userId),
   });
   const reach = dir.reachOf(userId);
   const phone = facts.find((fact) => fact.key === "phone")?.raw ?? null;

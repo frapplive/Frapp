@@ -234,9 +234,9 @@ describe('SupabasePledgeClassRepository — fraternal order', () => {
   it('setFraternalOrder passes the chapter and the lists to the RPC', async () => {
     const { rpc, repo } = repoWhoseRpc({ data: [{ id: 'm2' }], error: null });
 
-    await expect(repo.setFraternalOrder(CHAPTER_A, classes)).resolves.toEqual(
-      [{ id: 'm2' }],
-    );
+    await expect(repo.setFraternalOrder(CHAPTER_A, classes)).resolves.toEqual([
+      { id: 'm2' },
+    ]);
     expect(rpc).toHaveBeenCalledWith('set_fraternal_order', {
       p_chapter_id: CHAPTER_A,
       p_classes: classes,
@@ -247,7 +247,10 @@ describe('SupabasePledgeClassRepository — fraternal order', () => {
     ['FR409', 'stale'],
     ['23503', 'class_not_found'],
   ])('reports %s as %s', async (code, outcome) => {
-    const { repo } = repoWhoseRpc({ data: null, error: { code, message: 'x' } });
+    const { repo } = repoWhoseRpc({
+      data: null,
+      error: { code, message: 'x' },
+    });
     await expect(repo.setFraternalOrder(CHAPTER_A, classes)).resolves.toBe(
       outcome,
     );

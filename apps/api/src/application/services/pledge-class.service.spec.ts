@@ -650,14 +650,22 @@ describe('PledgeClassService', () => {
   });
 
   describe('setOrder', () => {
-    it('writes the lists lower-cased and returns each member\'s place', async () => {
+    it("writes the lists lower-cased and returns each member's place", async () => {
       memberRepo.findByChapter.mockResolvedValue([
         memberFixture({ id: 'm1', pledge_class_id: 'a' }),
         memberFixture({ id: 'm2', pledge_class_id: 'a' }),
       ]);
       repo.setFraternalOrder.mockResolvedValue([
-        memberFixture({ id: 'm2', pledge_class_id: 'a', fraternal_position: 1 }),
-        memberFixture({ id: 'm1', pledge_class_id: 'a', fraternal_position: 2 }),
+        memberFixture({
+          id: 'm2',
+          pledge_class_id: 'a',
+          fraternal_position: 1,
+        }),
+        memberFixture({
+          id: 'm1',
+          pledge_class_id: 'a',
+          fraternal_position: 2,
+        }),
       ]);
 
       const result = await service.setOrder(CHAPTER, USER.president, [
@@ -711,7 +719,7 @@ describe('PledgeClassService', () => {
       expect(repo.setFraternalOrder).not.toHaveBeenCalled();
     });
 
-    it("judges a move between classes by the channel rule", async () => {
+    it('judges a move between classes by the channel rule', async () => {
       memberRepo.findByChapter.mockResolvedValue(
         tieredChapterMembers().map((m) =>
           withClass(m, m.id === MEMBER.brother ? 'class-old' : 'class-new'),

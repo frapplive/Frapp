@@ -1,15 +1,15 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
   findTakeAttendanceNames,
   TAKE_ATTENDANCE_MARKS,
-  TAKE_ATTENDANCE_SHOWN,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
+  type TakeAttendanceFilter,
   type TakeAttendanceMark,
   type TakeAttendancePage,
   type TakeAttendancePerson,
@@ -52,9 +52,10 @@ const MARK_TONES = {
  * R15Calendar's "finding a name"), at `/events?event=<id>&attend=1`, over
  * the event's page in the same pane. The organizer goes down the list and
  * gives each person Here, Late or Excused; a tap on the held one clears it.
- * Not marked comes first with Mark all N here, then Marked; Find a name
- * reads one list across both. What it says, and in which order (the
- * chapter's fraternal order, #6526), is `useTakeAttendancePage`
+ * One list in the chapter's fraternal order (#6526, #6529), each row led by
+ * its place, under Everyone | Not marked and Mark all N here; a mark
+ * changes its row in place. Find a name or number searches everyone. What
+ * it says, and in which order, is `useTakeAttendancePage`
  * (`@repo/hooks/take-attendance-page`), which the phone reads too.
  *
  * Someone who doesn't take the event's attendance, or arrives before
@@ -135,11 +136,26 @@ function TakeAttendanceBody({
   }
 }
 
-/** The head, Find a name, and the two groups (or what was found). */
+/**
+ * The head, Find a name or number, then Everyone | Not marked with Mark all
+ * N here, and the one list (or what was found). Rows never move on a mark.
+ */
 function RollCall({ page }: { page: Ready }) {
   const [query, setQuery] = useState("");
-  const found = findTakeAttendanceNames(page.groups, query);
-  const { groups } = page;
+  const { list } = page;
+  const found = findTakeAttendanceNames(list, query);
+  const filters = [
+    {
+      value: "everyone",
+      label: TAKE_ATTENDANCE_WORDS.everyone,
+      count: list.total,
+    },
+    {
+      value: "not_marked",
+      label: TAKE_ATTENDANCE_WORDS.notMarked,
+      count: list.notMarked,
+    },
+  ] as const;
   return (
     <>
       <div className="fr:flex fr:flex-col fr:gap-1">
@@ -155,10 +171,10 @@ function RollCall({ page }: { page: Ready }) {
           </p>
         ) : null}
         <p className="fr:m-0 fr:text-label fr:text-text-muted" aria-live="polite">
-          {groups.tally}
+          {list.tally}
         </p>
       </div>
-      {groups.total === 0 ? (
+      {list.total === 0 ? (
         <EmptyLine>{TAKE_ATTENDANCE_WORDS.nobody}</EmptyLine>
       ) : (
         <>
@@ -171,43 +187,38 @@ function RollCall({ page }: { page: Ready }) {
           {found ? (
             <section className="fr:flex fr:flex-col fr:gap-2">
               <SectionHeader
-                title={TAKE_ATTENDANCE_WORDS.matches(found.length, groups.total)}
+                title={TAKE_ATTENDANCE_WORDS.matches(found.length, list.total)}
               />
               {found.length === 0 ? (
                 <EmptyLine>{TAKE_ATTENDANCE_WORDS.noMatches}</EmptyLine>
               ) : (
-                <Group>
-                  {found.map((person) => (
-                    <MarkRow key={person.userId} person={person} page={page} />
-                  ))}
-                </Group>
+                <MarkList people={found} page={page} />
               )}
             </section>
           ) : (
-            <>
-              <MarkGroup
-                title={TAKE_ATTENDANCE_WORDS.notMarked}
-                people={groups.notMarked}
-                page={page}
-                empty={TAKE_ATTENDANCE_WORDS.allMarked}
-                action={
-                  groups.markAllIds.length > 0 ? (
-                    <LinkButton
-                      onClick={page.markAllHere}
-                      disabled={page.markingAll}
-                    >
-                      {TAKE_ATTENDANCE_WORDS.markAll(groups.markAllIds.length)}
-                    </LinkButton>
-                  ) : undefined
-                }
-              />
-              <MarkGroup
-                title={TAKE_ATTENDANCE_WORDS.marked}
-                people={groups.marked}
-                page={page}
-                empty={TAKE_ATTENDANCE_WORDS.noneMarked}
-              />
-            </>
+            <section className="fr:flex fr:flex-col fr:gap-2">
+              <div className="fr:flex fr:flex-wrap fr:items-center fr:justify-between fr:gap-3">
+                <Choice<TakeAttendanceFilter>
+                  label={TAKE_ATTENDANCE_WORDS.filter}
+                  options={filters}
+                  value={page.filter}
+                  onChange={page.setFilter}
+                />
+                {list.markAllIds.length > 0 ? (
+                  <LinkButton
+                    onClick={page.markAllHere}
+                    disabled={page.markingAll}
+                  >
+                    {TAKE_ATTENDANCE_WORDS.markAll(list.markAllIds.length)}
+                  </LinkButton>
+                ) : null}
+              </div>
+              {page.shown.length === 0 ? (
+                <EmptyLine>{TAKE_ATTENDANCE_WORDS.allMarked}</EmptyLine>
+              ) : (
+                <MarkList people={page.shown} page={page} />
+              )}
+            </section>
           )}
         </>
       )}
@@ -215,44 +226,25 @@ function RollCall({ page }: { page: Ready }) {
   );
 }
 
-/** One group: its header and count, its first rows, then Show all N. */
-function MarkGroup({
-  title,
+/** The rows, in the list's order; each leads with its place when numbered. */
+function MarkList({
   people,
   page,
-  empty,
-  action,
 }: {
-  title: string;
   people: TakeAttendancePerson[];
   page: Ready;
-  empty: string;
-  action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? people : people.slice(0, TAKE_ATTENDANCE_SHOWN);
   return (
-    <section className="fr:flex fr:flex-col fr:gap-2">
-      <SectionHeader title={title} count={people.length} action={action} />
-      {people.length === 0 ? (
-        <EmptyLine>{empty}</EmptyLine>
-      ) : (
-        <Group>
-          {shown.map((person) => (
-            <MarkRow key={person.userId} person={person} page={page} />
-          ))}
-          {people.length > TAKE_ATTENDANCE_SHOWN ? (
-            <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-              <LinkButton onClick={() => setOpen(!open)}>
-                {open
-                  ? TAKE_ATTENDANCE_WORDS.showFewer
-                  : TAKE_ATTENDANCE_WORDS.showAll(people.length)}
-              </LinkButton>
-            </div>
-          ) : null}
-        </Group>
-      )}
-    </section>
+    <Group>
+      {people.map((person) => (
+        <MarkRow
+          key={person.userId}
+          person={person}
+          page={page}
+          numbered={page.list.numbered}
+        />
+      ))}
+    </Group>
   );
 }
 
@@ -260,9 +252,11 @@ function MarkGroup({
 function MarkRow({
   person,
   page,
+  numbered,
 }: {
   person: TakeAttendancePerson;
   page: Ready;
+  numbered: boolean;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
   const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
@@ -272,19 +266,43 @@ function MarkRow({
     // Someone the event no longer invites keeps only the clear.
     disabled: !person.invited && person.mark !== mark,
   }));
+  const face = (
+    <Face
+      name={person.fullName}
+      src={person.avatarUrl}
+      tint={avatarTintFor(person.userId)}
+    />
+  );
   return (
     <Row
       // A narrow pane puts the three choices under the name, rather than
       // squeezing the name away (the choices wrap once the name has less than 4rem).
       className="fr:flex-wrap fr:gap-y-2 fr:[&>div:nth-child(2)]:basis-16"
       lead={
-        <Face
-          name={person.fullName}
-          src={person.avatarUrl}
-          tint={avatarTintFor(person.userId)}
-        />
+        numbered ? (
+          <span className="fr:flex fr:items-center fr:gap-3">
+            <span
+              aria-hidden="true"
+              className="fr:min-w-control-small fr:text-right fr:text-meta fr:text-text-muted fr:tabular-nums"
+            >
+              {person.place ?? ""}
+            </span>
+            {face}
+          </span>
+        ) : (
+          face
+        )
       }
-      title={person.name}
+      title={
+        <>
+          {person.name}
+          {person.place !== null ? (
+            <span className="fr:sr-only">
+              , {TAKE_ATTENDANCE_WORDS.place(person.place)}
+            </span>
+          ) : null}
+        </>
+      }
       meta={
         person.line ? (
           <span

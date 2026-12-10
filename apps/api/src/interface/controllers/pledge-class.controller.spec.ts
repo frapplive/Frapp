@@ -57,17 +57,14 @@ describe('PledgeClassController', () => {
     'remove',
     'assign',
     'setMembersOrder',
-  ] as const)(
-    '%s also needs members:order',
-    (handler) => {
-      expect(
-        Reflect.getMetadata(
-          PERMISSIONS_KEY,
-          PledgeClassController.prototype[handler],
-        ),
-      ).toEqual([SystemPermissions.MEMBERS_ORDER]);
-    },
-  );
+  ] as const)('%s also needs members:order', (handler) => {
+    expect(
+      Reflect.getMetadata(
+        PERMISSIONS_KEY,
+        PledgeClassController.prototype[handler],
+      ),
+    ).toEqual([SystemPermissions.MEMBERS_ORDER]);
+  });
 
   it('scopes every call to the guard-resolved chapter', async () => {
     await controller.list('ch-1');

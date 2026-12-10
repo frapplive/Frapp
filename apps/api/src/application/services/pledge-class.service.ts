@@ -270,11 +270,13 @@ export class PledgeClassService {
     chapterId: string,
     actorUserId: string,
     classes: ClassMemberOrder[],
-  ): Promise<{
-    member_id: string;
-    pledge_class_id: string | null;
-    fraternal_position: number | null;
-  }[]> {
+  ): Promise<
+    {
+      member_id: string;
+      pledge_class_id: string | null;
+      fraternal_position: number | null;
+    }[]
+  > {
     const wanted = classes.map((c) => ({
       class_id: c.class_id.toLowerCase(),
       member_ids: c.member_ids.map((id) => id.toLowerCase()),

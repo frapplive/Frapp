@@ -194,3 +194,99 @@ export function fraternalRank(
   }
   return ranks;
 }
+
+/** A member as a drop reads them: the sort's fields, the membership id and the flag. */
+export type FraternalDropMember = FraternalRankMember & {
+  /** The membership id (`members.id`), what the write lists. */
+  id: string;
+};
+
+/** One class's members, first place first, as `PUT /v1/pledge-classes/members-order` takes them. */
+export type ClassOrder = { id: string; member_ids: string[] };
+
+/**
+ * What one drop in the order view writes (#6529, decision 4): the classes it
+ * touched with their members after the drop, the same classes as they were
+ * (what Undo sends back), and each moved member's new class and place, for
+ * the optimistic redraw.
+ *
+ * `toIndex` is the place among the target class's **actives** as the view
+ * draws them, counted after the dragged member left it. Alumni aren't drawn,
+ * but the write must list every member of a class, so they follow the actives
+ * in their current order. Dropping into another class moves the member into
+ * it (decision 4), and that class is written too. `null` when the member or a
+ * class isn't known, or the drop changes nothing.
+ */
+export function fraternalDrop(input: {
+  members: readonly FraternalDropMember[];
+  classes: readonly OrderedClass[];
+  /** The dragged member, by `users.id`. */
+  userId: string;
+  toClassId: string;
+  toIndex: number;
+}): {
+  next: ClassOrder[];
+  before: ClassOrder[];
+  places: Map<string, { pledge_class_id: string; fraternal_position: number }>;
+} | null {
+  const { members, classes, userId, toClassId } = input;
+  const known = new Set(classes.map((entry) => entry.id));
+  const moved = members.find((member) => member.user_id === userId);
+  const fromClassId = moved?.pledge_class_id ?? null;
+  if (!moved || !known.has(toClassId)) return null;
+  if (fromClassId !== null && !known.has(fromClassId)) return null;
+
+  const compare = fraternalOrderComparator(classes);
+  const inClass = (classId: string) =>
+    members
+      .filter((member) => member.pledge_class_id === classId)
+      .sort(compare);
+  const listOf = (classId: string): ClassOrder => ({
+    id: classId,
+    member_ids: inClass(classId).map((member) => member.id),
+  });
+  const touched = [
+    ...new Set([fromClassId, toClassId].filter((id): id is string => !!id)),
+  ];
+  const before = touched.map(listOf);
+
+  const next = touched.map((classId) => {
+    const all = inClass(classId).filter((member) => member.id !== moved.id);
+    if (classId !== toClassId) {
+      return { id: classId, member_ids: all.map((member) => member.id) };
+    }
+    const actives = all.filter((member) => member.is_alumni !== true);
+    const alumni = all.filter((member) => member.is_alumni === true);
+    const at = Math.max(0, Math.min(input.toIndex, actives.length));
+    actives.splice(at, 0, moved);
+    return {
+      id: classId,
+      member_ids: [...actives, ...alumni].map((member) => member.id),
+    };
+  });
+
+  // Nothing the view draws moved: the actives read as they did. (Alumni may
+  // only have been gathered after them, which no one sees.)
+  const alumni = new Set(
+    members.filter((member) => member.is_alumni === true).map((m) => m.id),
+  );
+  const activeIds = (list: ClassOrder) =>
+    list.member_ids.filter((id) => !alumni.has(id)).join(",");
+  if (fromClassId === toClassId && activeIds(next[0]!) === activeIds(before[0]!)) {
+    return null;
+  }
+
+  const places = new Map<
+    string,
+    { pledge_class_id: string; fraternal_position: number }
+  >();
+  for (const list of next) {
+    list.member_ids.forEach((memberId, index) =>
+      places.set(memberId, {
+        pledge_class_id: list.id,
+        fraternal_position: index + 1,
+      }),
+    );
+  }
+  return { next, before, places };
+}

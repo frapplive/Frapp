@@ -137,7 +137,7 @@ export type DirectorySortDir = "asc" | "desc";
  * (key, direction) pair is its own option, so "Role Z to A" reads without a
  * direction glyph. Points and service hours are standings (#5950), offered
  * only while their module is on; the fraternal-order sort is offered only to
- * a chapter that keeps classes or numbers, under the chapter's own word, so
+ * a chapter that keeps classes (#6529), under the chapter's own word, so
  * its label is the caller's (`vocab("order", …)`).
  */
 export const DIRECTORY_BASE_SORT_OPTIONS = [
@@ -155,8 +155,8 @@ export const DIRECTORY_SERVICE_SORT_OPTIONS = [
 ] as const;
 
 /**
- * Fraternal order: oldest class first, then order number, then name
- * (`spec/behavior/members.md` § Pledge class and order number). One direction
+ * Fraternal order: oldest class first, then each class's stored order, then
+ * last name (`fraternalOrderComparator`, #6529). One direction
  * only, because the order is a ranking the chapter keeps, not a column.
  */
 export const DIRECTORY_ORDER_SORT = "order:asc";
