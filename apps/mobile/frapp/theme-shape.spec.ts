@@ -11,6 +11,7 @@ describe("the phone's theme under a member's set", () => {
     expect(radius.control).toBe(6);
     expect(radius.button).toBe(6);
     expect(radius.field).toBe(6);
+    expect(radius.composer).toBe(6);
     expect(size.screenInset).toBe(10);
     // What a set never touches stays the token's.
     expect(radius.full).toBe(9999);
