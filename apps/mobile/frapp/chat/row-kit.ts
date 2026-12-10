@@ -1,6 +1,6 @@
 import type { BlockState } from "@repo/chat-core/blocks";
 import type { ForwardedFacts } from "./forwarded-card";
-import type { ReplyQuotes } from "./row-people";
+import type { ReplyQuote } from "@repo/hooks/chat-row-facts";
 import type { ChatDensity } from "@repo/chat-core/density";
 import type { ChatMessage } from "@repo/chat-core/types";
 import type { Flair } from "./flair";
@@ -98,4 +98,11 @@ export type RowKit = {
    * `null` while that isn't known.
    */
   memberCount: number | null;
+};
+
+/** Where each row reads the quote of the message it answers. */
+export type ReplyQuotes = {
+  /** The quote, or `null` while the message it answers isn't loaded. */
+  get: (messageId: string) => ReplyQuote | null;
+  subscribe: (onChange: () => void) => () => void;
 };

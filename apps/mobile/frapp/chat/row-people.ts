@@ -25,6 +25,7 @@ import { SYSTEM_SENDER_ID } from "@repo/validation";
 import { memberPath } from "../shell/places";
 import { useShellNav } from "../shell/use-shell-nav";
 import type { RowKit } from "./message-row";
+import type { ReplyQuotes } from "./row-kit";
 import { systemAvatar } from "./system-avatar";
 
 /** A person as a `Face` draws them: their name, photo and initials' tint. */
@@ -148,13 +149,6 @@ export function useMentionTargets() {
     [members, roles],
   );
 }
-
-/** Where each row reads the quote of the message it answers. */
-export type ReplyQuotes = {
-  /** The quote, or `null` while the message it answers isn't loaded. */
-  get: (messageId: string) => ReplyQuote | null;
-  subscribe: (onChange: () => void) => () => void;
-};
 
 /**
  * A reply's quote of the message it answers (web's, today's phone chat's),

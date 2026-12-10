@@ -60,7 +60,7 @@ import {
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
-import type { ReplyQuotes } from "./row-people";
+import type { ReplyQuotes } from "./row-kit";
 import {
   MessageBody,
   linkActions,
