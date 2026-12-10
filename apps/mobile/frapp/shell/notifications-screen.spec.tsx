@@ -207,6 +207,20 @@ describe("the phone's notifications", () => {
     expect(vi.mocked(router.push).mock.calls).toEqual([["/x/directory"]]);
   });
 
+  it("opens a new report's notification on the report queue in Settings", async () => {
+    await draw([
+      row("a", {
+        title: "New report in chat",
+        data: { target: { screen: "chat_reports" } },
+      }),
+    ]);
+    await open("New report in chat");
+    expect(state.markRead.mock.calls).toEqual([["a"]]);
+    expect(vi.mocked(router.push).mock.calls).toEqual([
+      ["/x/settings-page?page=chapter-chat&view=reports&tab=chat"],
+    ]);
+  });
+
   it("goes nowhere this member's shell doesn't have, and still reads it", async () => {
     // The chapter turned Calendar off: its tab isn't drawn, so nothing
     // may open it from here either.

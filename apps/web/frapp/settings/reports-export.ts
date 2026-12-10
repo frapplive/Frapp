@@ -5,6 +5,7 @@ import {
   reportRowsToTsv,
   reportRowsToXlsx,
 } from "@repo/hooks/reports-settings";
+import { downloadBlob } from "../download";
 
 /**
  * Handing a report's rows over on web (3F10, #7452): a `.csv` download, an
@@ -12,26 +13,10 @@ import {
  * Sheet, under today's names (`frapp-<kind>-<date>.<ext>`). Today's
  * `exportRows` (`apps/web/lib/utils.ts`) does the same behind the fence;
  * the cells' rules are shared (`@repo/formatting`'s CSV,
- * `@repo/hooks/reports-settings`' TSV and workbook grid).
+ * `@repo/hooks/report-rows`' TSV and workbook grid), and so is the download
+ * (`../download`).
  */
 export type ReportExportFormat = "csv" | "xlsx" | "sheets";
-
-/** In-memory bytes to a download; the object URL and anchor always go. */
-export function downloadBlob(blob: Blob, filename: string): void {
-  if (typeof window === "undefined") return;
-  const objectUrl = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = objectUrl;
-  anchor.download = filename;
-  anchor.style.display = "none";
-  document.body.append(anchor);
-  try {
-    anchor.click();
-  } finally {
-    anchor.remove();
-    URL.revokeObjectURL(objectUrl);
-  }
-}
 
 /** A signed link (the PDF) to a download, keeping its filename. */
 export function downloadLink(url: string, filename: string): void {

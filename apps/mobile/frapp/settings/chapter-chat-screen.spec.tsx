@@ -145,8 +145,7 @@ vi.mock("@repo/hooks", async () => {
         ? { permissions: state.permissions }
         : undefined,
     }),
-    usePermissionList: () =>
-      state.permissionsLoaded ? state.permissions : [],
+    usePermissionList: () => (state.permissionsLoaded ? state.permissions : []),
     useChannels: () => ({
       data: state.channels,
       isError: false,
@@ -156,8 +155,8 @@ vi.mock("@repo/hooks", async () => {
       state.reportsAsked.push({ status, enabled });
       return {
         data: enabled ? state.reports[status] : undefined,
-      isError: false,
-      isPaused: false,
+        isError: false,
+        isPaused: false,
         error: null,
         refetch: vi.fn(),
       };

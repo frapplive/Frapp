@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -17,6 +17,7 @@ const state = vi.hoisted(() => ({
   replace: vi.fn(),
   offline: false,
   setTier: vi.fn(),
+  reportsAsked: [] as { status: string; enabled: boolean }[],
 }));
 const toast = vi.hoisted(() => vi.fn());
 
@@ -37,6 +38,16 @@ vi.mock("./chapter-channels", () => ({
   }: {
     channelHref: (channelId: string) => string;
   }) => <a href={channelHref("c1")}>general</a>,
+}));
+// `useReportQueueActions` reads its siblings at their own paths.
+vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useResolveChatReport: () => ({ mutateAsync: state.resolve }),
+  useRemoveReportedMessage: () => ({ mutateAsync: state.remove }),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChannels: () => ({ data: state.channels }),
 }));
 vi.mock("@repo/chat-core/reported-message-reads", () => ({
   reportedMessageTimeline: {},
@@ -90,18 +101,26 @@ vi.mock("@repo/hooks", async () => {
       }),
     }),
     useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    usePermissionList: () => state.permissions,
+    useChannelTree: () => ({
+      loaded: state.channels !== undefined,
+      channels: state.channels ?? [],
+    }),
     useChannels: () => ({
       data: state.channels,
       isError: false,
       refetch: vi.fn(),
     }),
-    useChatReports: (status: string) => ({
-      data: state.reports[status],
-      isError: state.reportsError,
-      isPaused: false,
-      error: new TypeError("Failed to fetch"),
-      refetch: vi.fn(),
-    }),
+    useChatReports: (status: string, _channel?: string, enabled = true) => {
+      state.reportsAsked.push({ status, enabled });
+      return {
+        data: enabled ? state.reports[status] : undefined,
+        isError: state.reportsError,
+        isPaused: false,
+        error: new TypeError("Failed to fetch"),
+        refetch: vi.fn(),
+      };
+    },
     useChatReportAttachments: (_id: string, enabled: boolean) =>
       enabled
         ? {
@@ -184,6 +203,7 @@ describe("Chapter › Chat", () => {
     state.reportsError = false;
     state.birthday = null;
     state.offline = false;
+    state.reportsAsked = [];
     for (const fn of [
       state.setModule,
       state.resolve,
@@ -281,6 +301,19 @@ describe("Chapter › Chat", () => {
     );
   });
 
+  it("opens the channels straight from today's Chat admin address", () => {
+    render(<ChapterChatPage view="channels" />);
+    expect(screen.getByRole("link", { name: /general/ })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Chat" })).toBeNull();
+  });
+
+  it("opens the page, not the channels, for a role that can't manage them", () => {
+    state.permissions = ["members:view"];
+    render(<ChapterChatPage view="channels" />);
+    expect(screen.queryByRole("link", { name: /general/ })).toBeNull();
+    expect(screen.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
+  });
+
   it("gives a viewer without chat admin no tools and no birthday posts", () => {
     state.permissions = ["members:view"];
     render(<ChapterChatPage />);
@@ -314,6 +347,37 @@ describe("Chapter › Chat", () => {
       expect(screen.getByText("buy my crypto")).toBeInTheDocument();
       expect(screen.getByText("Devin Okafor")).toBeInTheDocument();
       expect(screen.getByText("Spam")).toBeInTheDocument();
+    });
+
+    it("opens the page, not the queue, for a role that can't review reports", () => {
+      state.permissions = ["channels:manage"];
+      render(<ChapterChatPage view="reports" />);
+      expect(screen.queryByText("buy my crypto")).toBeNull();
+      expect(screen.getByRole("tab", { name: "Chat" })).toBeInTheDocument();
+      expect(state.reportsAsked.every((asked) => !asked.enabled)).toBe(true);
+    });
+
+    it("keeps a report held through a status switch while its write is in flight", async () => {
+      let finish: (value: unknown) => void = () => {};
+      state.resolve.mockReturnValue(
+        new Promise((done) => {
+          finish = done;
+        }),
+      );
+      state.reports = { open: [report()], dismissed: [] };
+      render(<ChapterChatPage view="reports" />);
+      await userEvent.click(
+        screen.getByRole("button", { name: /^Mark reviewed/ }),
+      );
+      await userEvent.click(screen.getByRole("radio", { name: "Dismissed" }));
+      await userEvent.click(screen.getByRole("radio", { name: "Open" }));
+      expect(
+        screen.getByRole("button", { name: /^Mark reviewed/ }),
+      ).toBeDisabled();
+      await act(async () => finish({}));
+      expect(
+        screen.getByRole("button", { name: /^Mark reviewed/ }),
+      ).toBeEnabled();
     });
 
     it("lists a report's attachments and loads them only when asked", async () => {

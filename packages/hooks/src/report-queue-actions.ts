@@ -46,8 +46,9 @@ export const REPORT_QUEUE_CANT_REVIEW =
 export function useAuditLogChannelId(): string | null {
   const { data } = useChannels();
   if (!Array.isArray(data)) return null;
-  const auditLog = (data as { id: string; is_audit_log?: boolean | null }[])
-    .find((channel) => channel.is_audit_log === true);
+  const auditLog = (
+    data as { id: string; is_audit_log?: boolean | null }[]
+  ).find((channel) => channel.is_audit_log === true);
   return auditLog?.id ?? null;
 }
 
@@ -65,9 +66,9 @@ export function useReportQueueActions({
   // The audit log (#3909) keeps Frapp's entries: a report on one offers no
   // Remove. Until the channel list loads, Remove shows and the API refuses it.
   const auditLogId = useAuditLogChannelId();
-  const [busy, setBusy] = useState<
-    Readonly<Record<string, ReportQueueAction>>
-  >({});
+  const [busy, setBusy] = useState<Readonly<Record<string, ReportQueueAction>>>(
+    {},
+  );
 
   const mark = (id: string, action: ReportQueueAction | null) =>
     setBusy((current) => {

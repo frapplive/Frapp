@@ -93,12 +93,6 @@ vi.mock("@repo/hooks", async (importOriginal) => {
         ...(enabled ? attachmentsQuery.value : {}),
       };
     },
-    useChannels: () => ({ data: channelList.value }),
-    useResolveChatReport: () => ({ mutateAsync: mockResolve }),
-    useRemoveReportedMessage: (timeline: unknown) => {
-      removeTimeline.value = timeline;
-      return { mutateAsync: mockRemove };
-    },
     useMemberDisplayNames: () => ({
       nameFor: (id: string) =>
         ({ "u-sender": "Harper Lane", "u-officer": "Alex Chen" })[id] ?? null,
@@ -106,6 +100,21 @@ vi.mock("@repo/hooks", async (importOriginal) => {
     useNow: () => NOW,
   };
 });
+
+// `useReportQueueActions` (`@repo/hooks/report-queue-actions`) reads its
+// siblings at their own paths, so they answer from the same stubs.
+vi.mock("@repo/hooks/use-chat-reports", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useResolveChatReport: () => ({ mutateAsync: mockResolve }),
+  useRemoveReportedMessage: (timeline: unknown) => {
+    removeTimeline.value = timeline;
+    return { mutateAsync: mockRemove };
+  },
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChannels: () => ({ data: channelList.value }),
+}));
 
 vi.mock("@/lib/stores/chapter-store", () => ({
   useChapterStore: (selector: (s: { activeChapterId: string }) => unknown) =>
