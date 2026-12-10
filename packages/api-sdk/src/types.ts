@@ -7643,12 +7643,12 @@ export interface paths {
         };
         /**
          * Get the caller’s new Frapp preview switch
-         * @description Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), and whether their switch is on. An account that never pressed it reads `{ allowed: true, on: false }`.
+         * @description Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), whether their switch is on, and whether they have closed the first-time notice. An account that never pressed it reads `{ allowed: true, on: false, notice_seen: false }`.
          */
         get: operations["NewFrappPreviewController_get_v1"];
         /**
          * Turn the caller’s new Frapp preview on or off
-         * @description Any signed-in account can turn it on or off; the first press adds its row. Idempotent: setting it to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.
+         * @description Any signed-in account can turn it on or off; the first press adds its row. `notice_seen: true` records that the caller closed the first-time notice, and never changes `on`. Idempotent: setting either to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.
          */
         put: operations["NewFrappPreviewController_set_v1"];
         post?: never;
@@ -17232,10 +17232,17 @@ export interface components {
             allowed: boolean;
             /** @description Whether the switch is on, so the caller sees the new app. */
             on: boolean;
+            /** @description Whether the caller has closed the new Frapp's first-time notice (#6484). The new app shows it once per account, on arrival while `on` is true and this is false. */
+            notice_seen: boolean;
         };
         SetNewFrappPreviewDto: {
-            /** @description Turn the new app on (true) or off (false). */
-            on: boolean;
+            /** @description Turn the new app on (true) or off (false). Required unless `notice_seen` is sent. */
+            on?: boolean;
+            /**
+             * @description Record that the caller closed the first-time notice. Only `true`: a seen notice is never unseen. Never changes `on`.
+             * @enum {boolean}
+             */
+            notice_seen?: true;
         };
         AskDiagnosticsDto: {
             /** @description Whether this chapter is the one the beta diagnostics window may be turned on for. */

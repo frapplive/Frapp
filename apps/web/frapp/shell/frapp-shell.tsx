@@ -9,6 +9,7 @@ import { realPathFor } from "../preview.js";
 import { Window } from "../ui/window";
 import { Bell } from "./bell";
 import { FindDialog } from "./find-dialog";
+import { NewFrappNotice } from "./new-frapp-notice";
 import {
   OpenChannelProvider,
   chatAddress,
@@ -108,6 +109,7 @@ function ShellBody({ children }: { children: ReactNode }) {
           onOpenChannel={(channelId) => go(chatAddress(channelId))}
         />
       ) : null}
+      <NewFrappNotice />
       <WhatsNewHost />
     </>
   );

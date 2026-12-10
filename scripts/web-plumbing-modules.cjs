@@ -116,6 +116,11 @@ const WEB_PLUMBING_MODULES = [
   "photo-upload",
   "chat/clipboard-files",
   "chat/chat-upload",
+  // Your profile photo, stored at 512 because every face draws it smaller
+  // (#2912; #7437, Profile's Change photo). One downscale for both trees,
+  // so a photo set from either is the same file. It imports only
+  // `@repo/validation`.
+  "downscale-image",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,

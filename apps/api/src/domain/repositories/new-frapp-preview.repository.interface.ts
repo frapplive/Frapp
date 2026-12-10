@@ -12,4 +12,9 @@ export interface INewFrappPreviewRepository {
   findByUser(userId: string): Promise<NewFrappPreview | null>;
   /** Turn the switch on or off, adding the account's row if it has none. */
   setSwitchedOn(userId: string, switchedOn: boolean): Promise<NewFrappPreview>;
+  /**
+   * Record that the account closed the first-time notice (#6484), adding its
+   * row if it has none. Never touches the switch.
+   */
+  markNoticeSeen(userId: string): Promise<NewFrappPreview>;
 }

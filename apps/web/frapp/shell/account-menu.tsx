@@ -15,22 +15,17 @@ import {
   useCurrentUser,
   useMemberAvatarPaint,
   useNewFrappPreview,
-  useOwnStatusAt,
   useSetNewFrappPreview,
-  useUpdateUserSettings,
-  useUserSettings,
 } from "@repo/hooks";
 import {
   MEMBER_STATUS_HINT,
   MEMBER_STATUS_LABEL,
-  type MemberStatus,
 } from "@repo/hooks/member-status";
 import {
   PREVIEW_WORDS,
   SHELL_WORDS,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
-import { awayWordFor } from "@repo/hooks/presence-status";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
 import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
@@ -42,21 +37,13 @@ import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
+import { OWN_STATUSES, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
 
 export const ACCOUNT_MENU_WORDS = {
-  statusFailed: "Your status didn't change. Check your connection.",
   /** Under What's new while an entry waits to be read. */
   whatsNewUnread: "New since you last looked",
 } as const;
-
-/** The statuses a member sets, in the order the current app lists them. */
-const STATUSES: readonly MemberStatus[] = [
-  "online",
-  "idle",
-  "dnd",
-  "invisible",
-];
 
 const ACCOUNT_BUTTON_CLASS =
   "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:p-2 fr:text-left fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
@@ -95,33 +82,12 @@ export function AccountMenu({
         avatar_url?: string | null;
       }
     | undefined;
-  const settings = useUserSettings();
-  const own = useOwnStatusAt(settings.data ?? null);
-  const updateSettings = useUpdateUserSettings();
+  const { status, away, line: statusLine, setStatus } = useOwnStatus();
   const paint = useMemberAvatarPaint();
   const preview = useNewFrappPreview();
   const setPreview = useSetNewFrappPreview();
 
   const name = user?.display_name ?? "";
-  const status = own?.status ?? null;
-  // Not Online: the word your face says, and the row and the buttons too.
-  const away = awayWordFor(status);
-  // Your own line if you wrote one, else your status in a word. Away, the
-  // word comes first, so your line never hides it (#6680).
-  const statusLine = own?.line
-    ? away
-      ? `${away} · ${own.line}`
-      : own.line
-    : status
-      ? MEMBER_STATUS_LABEL[status]
-      : "";
-
-  const setStatus = (next: MemberStatus) => {
-    updateSettings.mutate(
-      { status: next, status_expires_at: null },
-      { onError: () => toast({ line: ACCOUNT_MENU_WORDS.statusFailed }) },
-    );
-  };
 
   const leavePreview = () => {
     setPreview.mutate(false, {
@@ -156,7 +122,7 @@ export function AccountMenu({
             label: MEMBER_STATUS_LABEL[status],
             icon: <Circle aria-hidden="true" />,
             onSelect: () => undefined,
-            submenu: STATUSES.map((option) => ({
+            submenu: OWN_STATUSES.map((option) => ({
               label: MEMBER_STATUS_LABEL[option],
               detail: MEMBER_STATUS_HINT[option],
               icon: <Circle aria-hidden="true" />,

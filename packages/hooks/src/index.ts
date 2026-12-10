@@ -96,6 +96,7 @@ export * from "./resource-menu";
 export * from "./resource-upload";
 export * from "./resources-browse";
 export * from "./resources-changed";
+export * from "./resources-minutes";
 export * from "./resources-view";
 export * from "./rush-bids";
 export * from "./rush-card";

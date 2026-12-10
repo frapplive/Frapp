@@ -5,10 +5,10 @@ import { create, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import { Text } from "react-native";
 import { FrappThemeProvider } from "@/lib/theme";
-import { proximityCopy, type ProximityMap } from "@/lib/study/proximity";
-import { zoneRewardCopy } from "@/lib/study/zones";
+import { proximityCopy, type ProximityMap } from "@repo/hooks/study/proximity";
+import { zoneRewardCopy } from "@repo/hooks/study/zones";
 import { ZonePickerSheet } from "@/components/study/zone-picker-sheet";
-import { selectActiveZones } from "@/lib/study/zones";
+import { selectActiveZones } from "@repo/hooks/study/zones";
 import {
   MAX_ROWS_SIZED_TO_CONTENT,
   TWO_LINE_ROW_WEIGHT,

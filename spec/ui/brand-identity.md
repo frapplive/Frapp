@@ -136,7 +136,7 @@ Until then this section said nothing on `main` was legacy, which meant the bone 
 
 **Until the flip, everything a member opens.**
 The web app, the phone app and the desktop frame draw the legacy UI, the design system that was named Signet internally.
-The new UI is on `main` beside it, behind a preview switch only allowlisted accounts see ([`cutover.md`](cutover.md)).
+The new UI is on `main` beside it, behind a preview switch every account sees, tagged Beta ([`cutover.md`](cutover.md)).
 The flip PR moves everyone over at once, and the sweep after it ([#6461](https://github.com/frapplive/Frapp/issues/6461)) deletes what is listed here, in the order and with the one exception [`cutover.md` § The sweep PR](cutover.md#the-sweep-pr) states:
 
 | Legacy | Where | What replaces it |

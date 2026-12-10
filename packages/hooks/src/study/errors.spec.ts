@@ -1,13 +1,40 @@
 import { describe, expect, it } from "vitest";
-import { moduleDisabledMessage } from "@repo/validation";
+import {
+  moduleDisabledMessage,
+  moduleRefusalFromServerMessage,
+  subscriptionRefusalFromServerMessage,
+} from "@repo/validation";
 import {
   isActiveSessionConflict,
   MODULE_OFF_COPY,
   serverMessageOf,
-  sessionErrorCopy,
-  startErrorCopy,
+  sessionErrorCopy as sessionErrorCopyWith,
+  startErrorCopy as startErrorCopyWith,
   statusOf,
+  type StudyRefusalReaders,
 } from "./errors";
+
+/**
+ * Readers with the phone's shape (`apps/mobile/lib/subscription-refusal.ts`,
+ * `apps/mobile/lib/module-refusal.ts`): a 403 and the exact guard message.
+ */
+const READERS: StudyRefusalReaders = {
+  subscriptionRefusalOf: (error) =>
+    statusOf(error) === 403
+      ? subscriptionRefusalFromServerMessage(serverMessageOf(error))
+      : null,
+  moduleRefusalOf: (error) =>
+    statusOf(error) === 403
+      ? moduleRefusalFromServerMessage(serverMessageOf(error))
+      : null,
+  subscriptionCopy: {
+    study: "Study sessions can't be recorded. An officer can sort this out.",
+    studySession: "That didn't save. An officer can sort this out.",
+  },
+};
+const startErrorCopy = (error: unknown) => startErrorCopyWith(error, READERS);
+const sessionErrorCopy = (error: unknown) =>
+  sessionErrorCopyWith(error, READERS);
 
 describe("statusOf", () => {
   it("reads the status from either shape the SDK produces", () => {

@@ -65,7 +65,7 @@ vi.mock("@repo/hooks", async () => ({
     "@repo/hooks/new-frapp-preview",
   )),
   useNewFrappPreview: () => world.preview,
-  // The write always lands, as the API's does for an allowlisted account.
+  // The write always lands, as the API's does for every account.
   useSetNewFrappPreview: () => ({
     isPending: false,
     mutate: (on: boolean, handlers: { onSuccess: () => void }) => {

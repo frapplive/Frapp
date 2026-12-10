@@ -399,7 +399,7 @@ export function AccountMenu({
           </>
         ) : null}
         <DropdownMenuSeparator />
-        {/* Drawn only for an account on the preview allowlist (#6443). */}
+        {/* Every account's switch to the new Frapp, tagged Beta (#6443, #6484). */}
         <NewFrappRow onDone={onNavigate} />
         <DropdownMenuItem asChild>
           <Link href="/whats-new" onClick={onNavigate}>

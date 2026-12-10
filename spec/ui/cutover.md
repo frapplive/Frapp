@@ -117,9 +117,21 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
 
 - **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
   RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
-  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`). An account with no row reads as off;
-  its first press adds the row, and turning off an account that never turned it on writes nothing.
-  A deleted account's row goes with it.
+  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen }`). An account with no row
+  reads as off; its first press adds the row, and turning off an account that never turned it on
+  writes nothing. A deleted account's row goes with it.
+- **The row** reads **New Frapp** with a neutral **Beta** tag after it, the same words on both apps
+  (`NEW_FRAPP_ROW_WORDS` in `@repo/validation`; [#6484](https://github.com/frapplive/Frapp/issues/6484)).
+- **The notice:** the first time an account arrives in the new Frapp with the switch on, the new
+  shell shows a short dialog, once per account, not once per device: "The new Frapp is still being
+  built" / "Some pages aren't ready yet. To go back, choose Back to the current Frapp in your menu." /
+  **Got it** (`NEW_FRAPP_NOTICE_WORDS`). Got it, Escape or a click on the dim (web), and a tap
+  outside, Android's back or a screen reader's escape (phone) all close it. Closing it records
+  `notice_seen_at` on the account's row (`PUT` with `notice_seen: true`, which never changes the
+  switch), so seeing it on one app means the other never shows it. A record that fails still closes
+  it, and it shows again the next time the switch is read from the API (a new session, or a write
+  that re-reads it). It is drawn by the new shell, not by the
+  row, so every way in shows it. What's new waits while it is up, so the two never stack.
 - **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
 - **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
@@ -147,8 +159,8 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
 ### Seeing who has it on
 
 On staging, in the Supabase SQL editor:
-`select u.email, p.switched_on, p.switched_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every account that has pressed the switch, and where it is now. Nothing needs adding: an account
+`select u.email, p.switched_on, p.switched_at, p.notice_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every account that has pressed the switch, where it is now, and when it closed the notice. Nothing needs adding: an account
 presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
 local stack works the same way, so a seeded demo account turns it on with the same press.
 
@@ -227,7 +239,7 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
   (`chat/clipboard-files`; added 2026-12-04, #6450). Backwork opened its zip of a narrowed list
   (`backwork-zip`) and bulk upload's batch with everything it goes through (`bulk-upload/*`'s queue,
   read, hash and stall, and `backwork-bulk/*`: the session, the PDF, the suggested boxes, the
@@ -450,8 +462,11 @@ Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/p
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
 #7294 to #7297; its Backwork view at `/documents?view=backwork` and Backwork's bulk upload at
-`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view),
-Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436),
+`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view;
+its Minutes folder as one dated list built 2026-12-10, #7302 and #7284),
+Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436)
+with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 and 3D6, #7437 and
+#7438: your page, Edit profile, status, photo, Points and Hours),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=` with `&view=reports` for the report queue) is a placeholder that
@@ -516,7 +531,9 @@ conversation (`/x/channel-search`) from the header's search and its pinned messa
 in Messages' header and the plus's Message tile, #6720 adds Appearance
 (`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
 attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
-(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
+(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
+Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
+(`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
 changed and Blocked members, 3F2, #7444; Chapter › Chat's report queue and channel list, and a
@@ -691,7 +708,10 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
-   phone's launch redirect, both apps' read of the switch, and this page's switch section.
+   first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
+   `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
+   redirect, both apps' read of the switch, and this page's switch section. The notice names the way
+   back, which this step removes, so it can't outlive it.
 4. The flip PR writes the What's new line; nothing behind the switch does before it.
 
 The flip PR leaves the API route and the table alone: phone builds already installed still read
@@ -718,7 +738,7 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
    is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
    still installed needs the `GET` kept for now; if it does, the route stays and answers
-   `{ allowed: false, on: false }` without touching the table.
+   `{ allowed: false, on: false, notice_seen: true }` without touching the table.
 
 ### Dropping the table
 

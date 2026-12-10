@@ -1,0 +1,243 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import {
+  FILE_KIND_WORD,
+  MINUTES_LIST_WORDS,
+  documentChangedAt,
+  minutesOpeningWebHref,
+  minutesRowOpening,
+  useNowDate,
+  type MinutesList,
+  type MinutesListRow,
+  type ResourcesData,
+  type ResourcesIndex,
+} from "@repo/hooks";
+import { fileKind } from "@repo/hooks/document-library";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { MinutesStartError, useStartMinutes } from "@repo/hooks/start-minutes";
+import { formatChangedDay } from "@repo/formatting";
+import { eventWebHref, minutesEditorWebHref } from "@repo/validation";
+import { Button } from "../ui/button";
+import { Group } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { EmptyLine } from "../ui/states";
+import { toast } from "../ui/toast";
+import type { useResourceMenu } from "./resource-menu";
+import { DriveMark, FileLead, ResourceRow } from "./resource-rows";
+import { ResourceFolderRow } from "./resources-place";
+
+/**
+ * Resources › Minutes as one dated list (3C10 + 3B10, #7302 and #7284;
+ * board R7Find): Not posted yet, then Posted, each newest meeting first
+ * with the day in its title, then whatever else sits in the folder. The
+ * list is worked out once for web and the phone
+ * (`@repo/hooks/resources-minutes`); its filter is the header's Filter and
+ * its search the field over it, both on `resources-page.tsx`.
+ *
+ * Posted minutes open on their meeting's page (3B2) and keep Resources' one
+ * menu; a draft opens in the one-page editor (3B6); a meeting with none
+ * yet opens its page, and Write minutes starts them there and then, as
+ * Activity's Minutes run does.
+ */
+export function ResourcesMinutes({
+  list,
+  index,
+  data,
+  menu,
+  filtered,
+  onClearFilter,
+  onOpenPlace,
+  reread,
+}: {
+  list: MinutesList;
+  index: ResourcesIndex;
+  data: ResourcesData;
+  menu: ReturnType<typeof useResourceMenu>;
+  /** A search or a filter is narrowing the list. */
+  filtered: boolean;
+  onClearFilter: () => void;
+  onOpenPlace: (key: string) => void;
+  /** Reads the list again: Write minutes found them already started. */
+  reread: () => void;
+}) {
+  const now = useNowDate();
+  const router = useRouter();
+  const minutes = useStartMinutes();
+  const [starting, setStarting] = useState<string | null>(null);
+
+  // One start at a time, as Activity's Minutes run: a second press while
+  // one is out would start a second set of minutes.
+  const write = async (row: Extract<MinutesListRow, { kind: "to-write" }>) => {
+    if (starting) return;
+    setStarting(row.key);
+    try {
+      const started = await minutes.start({ kind: "event", event: row.event });
+      router.push(minutesEditorWebHref(started.id));
+    } catch (error) {
+      // Someone else started them: read again, and the offer leaves.
+      if (error instanceof MinutesStartError && error.alreadyStarted) reread();
+      toast({
+        line:
+          error instanceof MinutesStartError ? error.message : errorCopy(error),
+      });
+    } finally {
+      setStarting(null);
+    }
+  };
+
+  const rowOf = (row: MinutesListRow) => {
+    if (row.kind === "to-write") {
+      return (
+        <ResourceRow
+          key={row.key}
+          entries={[]}
+          lead={<FileLead doc={{ title: row.title }} kind="minutes" />}
+          title={row.title}
+          meta={row.meta}
+          href={eventWebHref(row.event.id)}
+          action={
+            <Button
+              size="small"
+              variant="main"
+              pending={starting === row.key}
+              onClick={() => void write(row)}
+            >
+              {MINUTES_LIST_WORDS.writeMinutes}
+            </Button>
+          }
+        />
+      );
+    }
+    return (
+      <ResourceRow
+        key={row.key}
+        entries={row.kind === "posted" ? menu.fileEntries(index, row.doc) : []}
+        lead={<FileLead doc={{ title: row.title }} kind="minutes" />}
+        title={row.title}
+        meta={row.meta}
+        href={minutesOpeningWebHref(minutesRowOpening(row))}
+      />
+    );
+  };
+
+  const shown =
+    list.notPosted.length +
+    list.posted.length +
+    list.series.length +
+    list.folders.length +
+    list.files.length;
+  return (
+    <>
+      {shown === 0 && !filtered ? (
+        <Group className="fr:shrink-0">
+          <EmptyLine>{MINUTES_LIST_WORDS.empty}</EmptyLine>
+        </Group>
+      ) : null}
+      {shown === 0 && filtered ? (
+        <Group className="fr:shrink-0">
+          <EmptyLine
+            action={
+              <LinkButton onClick={onClearFilter}>
+                {MINUTES_LIST_WORDS.clearFilter}
+              </LinkButton>
+            }
+          >
+            {MINUTES_LIST_WORDS.noMatches}
+          </EmptyLine>
+        </Group>
+      ) : null}
+
+      {list.notPosted.length > 0 ? (
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.notPosted}
+            count={list.notPosted.length}
+          />
+          <Group>{list.notPosted.map(rowOf)}</Group>
+        </section>
+      ) : null}
+
+      {list.posted.length > 0 ? (
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.posted}
+            count={list.posted.length}
+          />
+          <Group>{list.posted.map(rowOf)}</Group>
+        </section>
+      ) : null}
+
+      {/* Each series folder keeps its row and its menu (rename, who can
+          see), and opens the list for that series alone. */}
+      {list.series.length > 0 ? (
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.series}
+            count={list.series.length}
+          />
+          <Group>
+            {list.series.map((place) => (
+              <ResourceFolderRow
+                key={place.key}
+                place={place}
+                audience={data.audience}
+                showAudience={false}
+                menu={menu}
+                onOpenPlace={onOpenPlace}
+                now={now}
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+
+      {/* Whatever else is in the folder, so nothing in it disappears. */}
+      {list.folders.length > 0 ? (
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.folders}
+            count={list.folders.length}
+          />
+          <Group>
+            {list.folders.map((place) => (
+              <ResourceFolderRow
+                key={place.key}
+                place={place}
+                audience={data.audience}
+                showAudience={false}
+                menu={menu}
+                onOpenPlace={onOpenPlace}
+                now={now}
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+
+      {list.files.length > 0 ? (
+        <section className="fr:flex fr:shrink-0 fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={MINUTES_LIST_WORDS.files}
+            count={list.files.length}
+          />
+          <Group>
+            {list.files.map((doc) => (
+              <ResourceRow
+                key={doc.id}
+                entries={menu.fileEntries(index, doc)}
+                lead={<FileLead doc={doc} />}
+                title={doc.title}
+                titleMark={doc.drive_file_id ? <DriveMark /> : undefined}
+                meta={FILE_KIND_WORD[fileKind(doc)]}
+                when={formatChangedDay(documentChangedAt(doc), now)}
+                onOpen={() => menu.openFile(doc)}
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+    </>
+  );
+}

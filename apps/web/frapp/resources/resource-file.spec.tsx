@@ -78,6 +78,15 @@ const mutation = () => ({
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useResourcesData: () => state.data,
+  useMinutesMeetings: () => ({
+    meetings: [],
+    byId: new Map([
+      ["meeting-1", { id: "meeting-1", event_id: "event-1", status: "posted" }],
+    ]),
+    settled: true,
+    refetch: () => {},
+  }),
+  useMinutesList: () => ({ list: null, reread: () => {} }),
   useDocument: (id: string, options?: { enabled?: boolean }) => {
     state.queried.push({ id, enabled: options?.enabled ?? true });
     const link = state.links[id];
@@ -291,9 +300,8 @@ describe("opening a file by its address", () => {
   it("opens a meeting's minutes at their meeting, which is no file", () => {
     open("d-minutes");
     draw();
-    expect(state.replace).toHaveBeenCalledWith(
-      expect.stringContaining("meeting-1"),
-    );
+    // Where Resources' rows open them: the meeting's page.
+    expect(state.replace).toHaveBeenCalledWith("/events?event=event-1");
   });
 });
 

@@ -30,7 +30,7 @@ import { Chip } from "@/components/filter-chips";
  * change rather than left contradicting the thing that shipped.
  *
  * The number itself is *credited* time from the server's own watermark, not a
- * counter this component owns — see `lib/study/session.ts`.
+ * counter this component owns — see `packages/hooks/src/study/session.ts`.
  */
 export interface SessionCardProps {
   /** Credited seconds, recomputed by the parent on its one-second tick. */

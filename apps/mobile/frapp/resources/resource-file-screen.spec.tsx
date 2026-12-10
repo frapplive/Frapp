@@ -43,6 +43,14 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,
   useResourcesData: () => state.data,
+  useMinutesMeetings: () => ({
+    meetings: [],
+    byId: new Map([
+      ["meeting-1", { id: "meeting-1", event_id: "event-1", status: "posted" }],
+    ]),
+    settled: true,
+    refetch: () => {},
+  }),
   useDocument: (_id: string, options?: unknown) => {
     state.documentOptions.push(options);
     return {
@@ -384,10 +392,8 @@ describe("the phone's file viewer", () => {
 
   it("opens minutes on their meeting", async () => {
     await draw("minutes");
-    expect(router.replace).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "meeting-1" },
-    });
+    // Where Resources' rows open them: the meeting's screen.
+    expect(router.replace).toHaveBeenCalledWith("/x/event?id=event-1");
   });
 
   it("says a file isn't there", async () => {

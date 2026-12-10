@@ -1,9 +1,11 @@
-import { describe, expect, test } from "vitest";
+import { describe, expect, it, test } from "vitest";
 import {
   dndEndsAt,
   endOfToday,
+  initialLineDuration,
   lineEndsAt,
   lineProblem,
+  lineWrite,
   nextStatusChangeAt,
   ownStatusAt,
   tomorrowMorning,
@@ -142,5 +144,65 @@ describe("untilLabel", () => {
     const now = new Date(2026, 10, 9, 10, 0);
     const end = new Date(2026, 10, 10, 8, 0).getTime();
     expect(untilLabel(end, now)).toMatch(/^Until Tuesday,? 8:00\sAM$/);
+  });
+});
+
+describe("lineWrite and initialLineDuration (Done on a custom line)", () => {
+  const now = new Date("2026-12-10T15:00:00");
+  const base = { current: "At practice", now };
+  it("an unchanged Done writes nothing", () => {
+    expect(
+      lineWrite({
+        ...base,
+        typed: "At practice ",
+        touchedClearAfter: false,
+        clearAfter: "today",
+      }),
+    ).toBeNull();
+    expect(
+      lineWrite({
+        current: null,
+        typed: "",
+        touchedClearAfter: true,
+        clearAfter: "1h",
+        now,
+      }),
+    ).toBeNull();
+  });
+  it("a changed Clear after alone is written", () => {
+    expect(
+      lineWrite({
+        ...base,
+        typed: "At practice",
+        touchedClearAfter: true,
+        clearAfter: "1h",
+      }),
+    ).toEqual({
+      line: "At practice",
+      endsAt: new Date(now.getTime() + 60 * 60 * 1000).toISOString(),
+    });
+  });
+  it("changed text is written with the pick, and a blank line clears", () => {
+    expect(
+      lineWrite({
+        ...base,
+        typed: "Studying",
+        touchedClearAfter: false,
+        clearAfter: null,
+      }),
+    ).toEqual({ line: "Studying", endsAt: null });
+    expect(
+      lineWrite({
+        ...base,
+        typed: "  ",
+        touchedClearAfter: false,
+        clearAfter: "today",
+      }),
+    ).toEqual({ line: null, endsAt: null });
+  });
+  it("starts on Don't clear for a line that never clears, else Today", () => {
+    expect(initialLineDuration({ line: "x", lineEndsAt: null })).toBeNull();
+    expect(initialLineDuration({ line: "x", lineEndsAt: 1 })).toBe("today");
+    expect(initialLineDuration(null)).toBe("today");
   });
 });

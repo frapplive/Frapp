@@ -130,6 +130,10 @@ export const SHELL_PATHS = {
   settings: "/x/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/x/settings-page",
+  /** Edit profile, pushed over your Profile (3D5, #7437): `editProfilePath`. */
+  editProfile: "/x/edit-profile",
+  /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
+  serviceEntry: "/x/service-entry",
   /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
   appearance: "/x/appearance",
   whatsNew: "/x/whats-new",
@@ -192,6 +196,24 @@ export function threadPath(channelId: string, rootId: string): string {
 /** The path of one channel's members, `/x/members?channel=<id>` (#6979). */
 export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
+}
+
+/** Which field Edit profile opens on: the one an Add on Profile named. */
+export const FOCUS_PARAM = "focus";
+
+/** Edit profile, opened on `focus` when an Add named a field (3D5, #7437). */
+export function editProfilePath(focus: string | null = null): string {
+  return focus
+    ? `${SHELL_PATHS.editProfile}?${FOCUS_PARAM}=${encodeURIComponent(focus)}`
+    : SHELL_PATHS.editProfile;
+}
+
+/** A service entry's page's name for which entry it is. */
+export const ENTRY_PARAM = "entry";
+
+/** One of your service entries, `/x/service-entry?entry=<id>` (3D6, #7438). */
+export function serviceEntryPath(entryId: string): string {
+  return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
 }
 
 /** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */

@@ -52,7 +52,7 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."
 const GUARD = "apps/api/src/interface/guards/chapter.guard.ts";
 const MIRROR = "packages/validation/src/subscription.ts";
 const DETECTOR = "apps/mobile/lib/subscription-refusal.ts";
-const STUDY_ERRORS = "apps/mobile/lib/study/errors.ts";
+const STUDY_ERRORS = "packages/hooks/src/study/errors.ts";
 
 /** Every refusal the guard can throw. A dropped one must fail this lock. */
 const REFUSAL_COUNT = 4;

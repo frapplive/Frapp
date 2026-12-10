@@ -94,3 +94,65 @@ export function driveFolder(
     ...over,
   });
 }
+
+export type MeetingRow = components["schemas"]["MeetingListItemDto"];
+
+/**
+ * The row that files a meeting's posted minutes in Resources (#5949): no
+ * file, its minutes' id, and what the Minutes list shows of them.
+ */
+export function minutesDocument(
+  meetingId: string,
+  folder: string,
+  minutes: Partial<NonNullable<DocumentRow["minutes"]>> & {
+    event_name: string;
+    event_start_time: string;
+  },
+  over: Partial<DocumentRow> = {},
+): DocumentRow {
+  return documentRow(minutes.event_name, {
+    folder,
+    storage_path: null,
+    uploaded_by: null,
+    content_type: null,
+    byte_size: null,
+    meeting_id: meetingId,
+    minutes: {
+      meeting_id: meetingId,
+      meeting_type: "chapter",
+      other_label: null,
+      decision_count: 0,
+      action_item_count: 0,
+      recorded: false,
+      gist: null,
+      ...minutes,
+    },
+    ...over,
+  });
+}
+
+/** One row of `GET /v1/meetings`. */
+export function meetingRow(
+  id: string,
+  over: Partial<MeetingRow> & { event_name: string; event_start_time: string },
+): MeetingRow {
+  return {
+    id,
+    event_id: `event-${id}`,
+    meeting_type: "chapter",
+    other_label: null,
+    status: "posted",
+    created_by: "user-secretary",
+    posted_at: over.event_start_time,
+    updated_at: over.event_start_time,
+    series_key: null,
+    series_rule: null,
+    decision_count: 0,
+    action_item_count: 0,
+    recorded: false,
+    gist: null,
+    started: true,
+    recording_by: null,
+    ...over,
+  };
+}
