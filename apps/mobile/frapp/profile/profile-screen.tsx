@@ -21,6 +21,7 @@ import {
   ownProfileOf,
   type OwnFact,
 } from "@repo/hooks/own-profile";
+import { profileTabs, type ProfileTab } from "@repo/hooks/profile-records";
 import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
@@ -37,11 +38,14 @@ import { type MenuEntry } from "../ui/menu";
 import { PickerPill } from "../ui/picker";
 import { Group, Row } from "../ui/row";
 import { Screen } from "../ui/screen";
+import { Tabs } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
+import { HoursTab } from "./hours-tab";
 import { useOwnStatus } from "./own-status";
+import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
 
 /**
@@ -54,6 +58,10 @@ import { StatusSheet } from "./status-sheet";
  * the way back), then Sign out. About holds your roles (three, then "N
  * more"), your bio and your facts, a missing one reading Add in its own
  * place, then your Settings.
+ *
+ * Points and Hours are tabs under your status (3D6, #7438; R9bPhones), each
+ * only where the chapter uses its module, as web's pane draws them:
+ * `points-tab.tsx` and `hours-tab.tsx`. About holds today's content.
  *
  * Edit profile is its own screen (`edit-profile-screen.tsx`), pushed over
  * this one; a draft left there comes back when it opens again (R9bDraft).
@@ -79,6 +87,12 @@ export function ProfileScreen() {
   const photo = usePhotoChange();
   const [statusOpen, setStatusOpen] = useState(false);
   const [rolesOpen, setRolesOpen] = useState(false);
+  const [tab, setTab] = useState<ProfileTab>("about");
+  const tabs = profileTabs({
+    points: ready && modules.isEnabled("points"),
+    hours: ready && modules.isEnabled("hours"),
+  });
+  const shownTab = tabs.includes(tab) ? tab : "about";
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 
@@ -189,6 +203,55 @@ export function ProfileScreen() {
     graduatingWord: DIRECTORY_WORDS.graduating,
   });
 
+  const about = (
+    <View style={styles.body}>
+      {roles.length > 0 ? (
+        <View style={styles.section}>
+          <View style={styles.chips}>
+            {cut.shown.map((role) => (
+              <Chip key={role.id} label={role.name} />
+            ))}
+          </View>
+          {cut.toggle ? (
+            <LinkButton
+              size="meta"
+              label={
+                cut.toggle.expands
+                  ? WORDS.moreRoles(cut.hidden)
+                  : WORDS.fewerRoles
+              }
+              onPress={() => setRolesOpen(cut.toggle!.expands)}
+            />
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={styles.section}>
+        {profile.bio?.trim() ? (
+          <Text style={styles.bio}>{profile.bio.trim()}</Text>
+        ) : (
+          <LinkButton
+            size="meta"
+            label={WORDS.noBio}
+            onPress={() => edit("bio")}
+          />
+        )}
+      </View>
+
+      <Group>
+        {facts.map((fact) => (
+          <FactLine
+            key={fact.key}
+            fact={fact}
+            onAdd={() => edit(ADD_FOCUS[fact.key])}
+          />
+        ))}
+      </Group>
+
+      {settings}
+    </View>
+  );
+
   return (
     <Screen header={<Header thing={WORDS.title} more={more} />}>
       <View style={styles.body}>
@@ -215,50 +278,27 @@ export function ProfileScreen() {
           ) : null}
         </View>
 
-        {roles.length > 0 ? (
-          <View style={styles.section}>
-            <View style={styles.chips}>
-              {cut.shown.map((role) => (
-                <Chip key={role.id} label={role.name} />
-              ))}
-            </View>
-            {cut.toggle ? (
-              <LinkButton
-                size="meta"
-                label={
-                  cut.toggle.expands
-                    ? WORDS.moreRoles(cut.hidden)
-                    : WORDS.fewerRoles
-                }
-                onPress={() => setRolesOpen(cut.toggle!.expands)}
-              />
-            ) : null}
-          </View>
-        ) : null}
-
-        <View style={styles.section}>
-          {profile.bio?.trim() ? (
-            <Text style={styles.bio}>{profile.bio.trim()}</Text>
-          ) : (
-            <LinkButton
-              size="meta"
-              label={WORDS.noBio}
-              onPress={() => edit("bio")}
-            />
-          )}
-        </View>
-
-        <Group>
-          {facts.map((fact) => (
-            <FactLine
-              key={fact.key}
-              fact={fact}
-              onAdd={() => edit(ADD_FOCUS[fact.key])}
-            />
-          ))}
-        </Group>
-
-        {settings}
+        {tabs.length > 1 ? (
+          <Tabs
+            label={WORDS.tabs}
+            value={shownTab}
+            onChange={setTab}
+            tabs={tabs.map((key) => ({
+              value: key,
+              label: WORDS[key],
+              content:
+                key === "points" ? (
+                  <PointsTab />
+                ) : key === "hours" ? (
+                  <HoursTab />
+                ) : (
+                  about
+                ),
+            }))}
+          />
+        ) : (
+          about
+        )}
       </View>
       <StatusSheet open={statusOpen} onClose={() => setStatusOpen(false)} />
     </Screen>

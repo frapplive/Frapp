@@ -21,7 +21,13 @@ import {
   ownProfileOf,
   type OwnFact,
 } from "@repo/hooks/own-profile";
+import {
+  profileTabs,
+  type ProfileTab,
+  type ServiceEntryModel,
+} from "@repo/hooks/profile-records";
 import { formatPhone } from "@repo/formatting";
+import { useChapterModules } from "../chat/chapter-modules";
 import { GiveRoleDialog } from "../directory/member-pane";
 import { OWN_STATUSES, useOwnStatus } from "../shell/own-status";
 import { Chip } from "../ui/chip";
@@ -32,10 +38,13 @@ import { Pane, PaneBody } from "../ui/pane";
 import { PaneHeader } from "../ui/pane-header";
 import { Group } from "../ui/row";
 import { LinkButton } from "../ui/section-header";
+import { Tabs } from "../ui/segments";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { cn } from "../ui/cn";
 import { EditProfile, useHasOwnProfileDraft } from "./edit-profile";
+import { HoursTab, ServiceEntryPane } from "./hours-tab";
 import { usePhotoChange } from "./photo-change";
+import { PointsTab } from "./points-tab";
 import { StatusDialog } from "./status-dialog";
 
 /**
@@ -50,6 +59,11 @@ import { StatusDialog } from "./status-dialog";
  * About holds your bio, your roles (three, then "N more") and your facts as
  * plain lines, where a fact you haven't given reads Add in its own place and
  * opens Edit profile on that field (R9bPhones' new member).
+ *
+ * Points and Hours are tabs beside About (3D6, #7438; R9bRecord, R9bHours,
+ * R15Profile), each only where the chapter uses its module, read from the
+ * flag the Directory's standings read: `points-tab.tsx` and `hours-tab.tsx`.
+ * A service entry opens in this same pane, back to Hours.
  *
  * Edit profile opens in this same pane (R9bEdit): `edit-profile.tsx`.
  */
@@ -71,7 +85,16 @@ export function ProfilePane({
     draftWaiting ? { focus: null } : null,
   );
   const [asking, setAsking] = useState<"status" | "role" | null>(null);
+  const [tab, setTab] = useState<ProfileTab>("about");
+  const [entry, setEntry] = useState<ServiceEntryModel | null>(null);
   const photo = usePhotoChange();
+  const modules = useChapterModules();
+  const ready = modules.status === "ready";
+  const tabs = profileTabs({
+    points: ready && modules.isEnabled("points"),
+    hours: ready && modules.isEnabled("hours"),
+  });
+  const shownTab = tabs.includes(tab) ? tab : "about";
 
   if (!profile) {
     return (
@@ -128,6 +151,16 @@ export function ProfilePane({
     );
   }
 
+  if (entry && shownTab === "hours") {
+    return (
+      <ServiceEntryPane
+        entry={entry}
+        width={back ? "fill" : "side"}
+        onBack={() => setEntry(null)}
+      />
+    );
+  }
+
   const more: MenuEntry[] = [
     {
       label: WORDS.editProfile,
@@ -141,6 +174,26 @@ export function ProfilePane({
     },
     photo.entry(Boolean(profile.photoUrl)),
   ];
+
+  const about = (
+    <About
+      bio={profile.bio}
+      facts={ownFacts({
+        profile: {
+          ...profile,
+          isAlumni: member?.is_alumni === true,
+          orderNumber: member?.order_number ?? null,
+        },
+        phoneShown: formatPhone(profile.phone),
+        className: dir.classNameOf(member?.pledge_class_id ?? null),
+        classWord: dir.classWord,
+        graduatingWord: DIRECTORY_WORDS.graduating,
+      })}
+      roles={dir.heldRolesOf(roleIds)}
+      onAdd={(focus) => setEditing({ focus })}
+      onAddRole={addRole}
+    />
+  );
 
   return (
     <Pane width={back ? "fill" : "side"}>
@@ -160,23 +213,30 @@ export function ProfilePane({
             line={dir.classNameOf(member?.pledge_class_id ?? null)}
             onCustom={() => setAsking("status")}
           />
-          <About
-            bio={profile.bio}
-            facts={ownFacts({
-              profile: {
-                ...profile,
-                isAlumni: member?.is_alumni === true,
-                orderNumber: member?.order_number ?? null,
-              },
-              phoneShown: formatPhone(profile.phone),
-              className: dir.classNameOf(member?.pledge_class_id ?? null),
-              classWord: dir.classWord,
-              graduatingWord: DIRECTORY_WORDS.graduating,
-            })}
-            roles={dir.heldRolesOf(roleIds)}
-            onAdd={(focus) => setEditing({ focus })}
-            onAddRole={addRole}
-          />
+          {tabs.length > 1 ? (
+            <Tabs
+              label={WORDS.tabs}
+              value={shownTab}
+              onChange={setTab}
+              tabs={tabs.map((key) => ({
+                value: key,
+                label: WORDS[key],
+                content:
+                  key === "points" ? (
+                    <PointsTab />
+                  ) : key === "hours" ? (
+                    <HoursTab
+                      zonesOn={ready && modules.isEnabled("geofences")}
+                      onOpenEntry={setEntry}
+                    />
+                  ) : (
+                    about
+                  ),
+              }))}
+            />
+          ) : (
+            about
+          )}
         </div>
       </PaneBody>
       {photo.input}

@@ -22,6 +22,11 @@ const state = vi.hoisted(() => ({
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
+// Points and Hours are off here: their tabs have their own spec
+// (`profile-records.spec.tsx`).
+vi.mock("../chat/chapter-modules", () => ({
+  useChapterModules: () => ({ status: "ready", isEnabled: () => false }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useCurrentUser: () => ({ data: state.me, isError: false }),

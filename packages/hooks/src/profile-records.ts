@@ -1,0 +1,502 @@
+/**
+ * Your Profile's Points and Hours tabs in the new Frapp (#6454 step 3D6,
+ * #7438; boards R9bRecord, R9bHours, R15Profile, R9bPhones): the words both
+ * apps show and the lines they draw, so web's pane
+ * (`apps/web/frapp/profile/`) and the phone's tab
+ * (`apps/mobile/frapp/profile/`) say the same thing in the same order (P6).
+ *
+ * Pure: the reads are the existing hooks (`useMyPoints`,
+ * `useActivityStanding`, `useServiceEntries`, `useStudySessions`), and
+ * everything here turns their bodies into what a row says.
+ */
+import {
+  formatTimeOfDay,
+  formatWeekdayDay,
+  localIsoDate,
+} from "@repo/formatting";
+import {
+  meetingRecordingLengthLabel,
+  pointRowText,
+  POINTS_PERIOD_LABELS,
+  signedPoints,
+  type StatusSymbolName,
+} from "@repo/validation";
+import type { ActivityStanding } from "./activity-standing";
+import { isRecord, num, records, str } from "./narrow";
+import type { StudySessionModel } from "./study/session";
+
+export const PROFILE_RECORDS_WORDS = {
+  // Points (R9bRecord).
+  pointsUnit: (count: number) => (count === 1 ? "point" : "points"),
+  thisSemester: POINTS_PERIOD_LABELS.semester,
+  history: "History",
+  noPoints: "No points yet this semester.",
+  loadingPoints: "Loading your points",
+  pointsFailed: "Your points didn't load",
+  // Hours (R9bHours, R15Profile).
+  serviceHours: "service hours",
+  studyHours: "study hours this week",
+  hoursViews: "Service or study",
+  service: "Service",
+  study: "Study",
+  logHours: "Log hours",
+  noService: "No service hours logged yet.",
+  noStudy: "No study sessions yet.",
+  loadingHours: "Loading your hours",
+  hoursFailed: "Your hours didn't load",
+  // The words a status symbol shows on hover or tap.
+  approved: "Approved",
+  waiting: "Waiting for approval",
+  notApproved: "Not approved",
+  endedEarly: "Ended early",
+  studyingNow: "Studying now",
+  studySession: "Study session",
+  // One service entry, opened (R15Profile).
+  entryTitle: "Service entry",
+  proof: "Proof",
+  view: "View",
+  viewProof: "View proof",
+  logAgain: "Log it again",
+  withdraw: "Withdraw",
+  withdrawTitle: "Withdraw these hours?",
+  withdrawLine: "They come off the list waiting for approval.",
+  withdrawn: "Hours withdrawn",
+  withdrawFailed: "Your hours weren't withdrawn",
+  proofFailed: "The proof didn't open. Try again in a moment.",
+  entryGone: "This entry isn't here anymore.",
+  // Log hours (R15Profile, "Logging hours").
+  logTitle: "Log service hours",
+  what: "What you did",
+  whatPlaceholder: "Sorted donations at the food bank",
+  day: "Day",
+  howLong: "How long",
+  hours: "Hours",
+  minutes: "Minutes",
+  hoursChoice: (count: number) => `${count} ${count === 1 ? "hour" : "hours"}`,
+  minutesChoice: (count: number) =>
+    `${count} ${count === 1 ? "minute" : "minutes"}`,
+  addProof: "Add a photo or a file",
+  addPhoto: "Add a photo",
+  removeProof: "Remove proof",
+  required: "Required",
+  send: "Send for approval",
+  cancel: "Cancel",
+  unmetWhat: "Say what you did first",
+  unmetHowLong: "Add how long first",
+  unmetProof: "Add proof first: your chapter asks for it",
+  sent: "Hours sent for approval",
+  sendFailed: "Your hours weren't sent",
+  proofTooLarge: "That file is too large",
+  proofWrongType: "Use a photo (JPG, PNG, GIF, WebP) or a PDF.",
+} as const;
+
+const WORDS = PROFILE_RECORDS_WORDS;
+
+// ── Which tabs ──────────────────────────────────────────────────────────
+
+export type ProfileTab = "about" | "points" | "hours";
+
+/**
+ * The tabs your Profile draws, in the boards' order: About, then Points and
+ * Hours only where the chapter uses them (R9bRecord's note: "A tab shows
+ * only when the chapter uses it"). Until the modules are known, About alone.
+ */
+export function profileTabs(on: {
+  points: boolean;
+  hours: boolean;
+}): ProfileTab[] {
+  const tabs: ProfileTab[] = ["about"];
+  if (on.points) tabs.push("points");
+  if (on.hours) tabs.push("hours");
+  return tabs;
+}
+
+// ── Durations and figures ───────────────────────────────────────────────
+
+/** "1 hour 30 minutes", "2 hours", "40 minutes": a duration in words (principle 9). */
+export function durationWords(minutes: number): string {
+  return meetingRecordingLengthLabel(Math.max(0, minutes) * 60);
+}
+
+/** Hours as a figure, to a tenth when it has one: `180` → "3", `390` → "6.5". */
+export function hoursFigure(minutes: number): string {
+  const tenths = Math.round(Math.max(0, minutes) / 6);
+  return tenths % 10 === 0 ? String(tenths / 10) : (tenths / 10).toFixed(1);
+}
+
+// ── Points (R9bRecord) ──────────────────────────────────────────────────
+
+export interface PointLine {
+  id: string;
+  /** The reason, or the category when there is none. */
+  title: string;
+  /** "Attendance · Sunday, November 29". */
+  meta: string;
+  /** "+10", "-5". */
+  amount: string;
+  /** Taken away, for the amount's colour. */
+  negative: boolean;
+  /** For a screen reader: "Chapter meeting, Attendance · Sunday, November 29, plus 10 points". */
+  spoken: string;
+}
+
+/**
+ * `GET /v1/points/me`'s body as the tab draws it: the balance for the
+ * window it was read with (`null` until known, never a 0 it doesn't have),
+ * and every line behind it, newest first, in the words web's legacy panel
+ * and the phone's Points screen title them (`pointRowText`).
+ */
+export function pointsRecord(
+  data: unknown,
+  now: Date = new Date(),
+): { balance: number | null; lines: PointLine[] } {
+  if (!isRecord(data)) return { balance: null, lines: [] };
+  const balance = num(data, "balance");
+  const dated: { at: string; line: PointLine }[] = [];
+  for (const row of records(data.transactions)) {
+    const id = str(row, "id");
+    const amount = num(row, "amount");
+    if (!id || amount === null) continue;
+    const { title, metaCategory } = pointRowText({
+      description: str(row, "description"),
+      category: str(row, "category"),
+    });
+    const createdAt = str(row, "created_at");
+    const meta = [
+      metaCategory,
+      createdAt ? formatWeekdayDay(createdAt, now) : null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const size = Math.abs(amount);
+    dated.push({
+      at: createdAt ?? "",
+      line: {
+        id,
+        title,
+        meta,
+        amount: signedPoints(amount),
+        negative: amount < 0,
+        spoken: `${title}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${size} ${WORDS.pointsUnit(size)}`,
+      },
+    });
+  }
+  dated.sort((a, b) => b.at.localeCompare(a.at));
+  return { balance, lines: dated.map((entry) => entry.line) };
+}
+
+// ── Service entries (R9bHours, R15Profile) ──────────────────────────────
+
+export type ServiceStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+export interface ServiceEntryModel {
+  id: string;
+  /** The service day, `YYYY-MM-DD`. */
+  date: string;
+  minutes: number;
+  description: string;
+  status: ServiceStatus;
+  proofPath: string | null;
+  reviewedBy: string | null;
+  reviewComment: string | null;
+  createdAt: string | null;
+}
+
+const STATUSES = new Set<string>(["PENDING", "APPROVED", "REJECTED"]);
+
+/** One entry as `GET /v1/service-entries` sends it, or `null` when it can't be drawn. */
+export function readServiceEntry(row: unknown): ServiceEntryModel | null {
+  if (!isRecord(row)) return null;
+  const id = str(row, "id");
+  const date = str(row, "date");
+  const status = str(row, "status");
+  if (!id || !date || !status || !STATUSES.has(status)) return null;
+  return {
+    id,
+    date: date.slice(0, 10),
+    minutes: num(row, "duration_minutes") ?? 0,
+    description: str(row, "description")?.trim() ?? "",
+    status: status as ServiceStatus,
+    proofPath: str(row, "proof_path"),
+    reviewedBy: str(row, "reviewed_by"),
+    reviewComment: str(row, "review_comment")?.trim() ?? null,
+    createdAt: str(row, "created_at"),
+  };
+}
+
+/** Your entries, the latest service day first (then the latest logged). */
+export function serviceEntries(data: unknown): ServiceEntryModel[] {
+  return records(data)
+    .map(readServiceEntry)
+    .filter((entry): entry is ServiceEntryModel => entry !== null)
+    .sort((a, b) =>
+      a.date !== b.date
+        ? a.date < b.date
+          ? 1
+          : -1
+        : (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+    );
+}
+
+/**
+ * Which symbol an entry wears, and its word (principle 7; MANIFEST's four
+ * symbols): approved a green check, waiting a yellow clock, not approved a
+ * red cross.
+ */
+export function serviceSymbol(status: ServiceStatus): {
+  status: StatusSymbolName;
+  word: string;
+} {
+  if (status === "APPROVED") return { status: "done", word: WORDS.approved };
+  if (status === "REJECTED")
+    return { status: "absent", word: WORDS.notApproved };
+  return { status: "waiting", word: WORDS.waiting };
+}
+
+/** What a service row is titled: what you did, or "Service" when it says nothing. */
+export function serviceEntryTitle(entry: ServiceEntryModel): string {
+  return entry.description || WORDS.service;
+}
+
+/** A service row's meta line: "Sunday, November 22 · 1 hour". */
+export function serviceEntryMeta(
+  entry: ServiceEntryModel,
+  now: Date = new Date(),
+): string {
+  return [formatWeekdayDay(entry.date, now), durationWords(entry.minutes)]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * The quieter line under a symbol's word: who said no or yes, or when a
+ * waiting entry was sent ("Sent Sunday, November 22"). The API keeps no
+ * time of the review, so a review names its reviewer only.
+ */
+export function serviceSymbolDetail(
+  entry: ServiceEntryModel,
+  reviewerName: string | null,
+  now: Date = new Date(),
+): string | undefined {
+  if (entry.status === "PENDING") {
+    const sent = entry.createdAt
+      ? formatWeekdayDay(entry.createdAt, now)
+      : null;
+    return sent ? `Sent ${sent}` : undefined;
+  }
+  return reviewerName ?? undefined;
+}
+
+// ── The two numbers (R15Profile) ────────────────────────────────────────
+
+export interface HoursHeadline {
+  /** "3". */
+  figure: string;
+  /** "of 5", only where the chapter set a goal (no "0 of" without one). */
+  of: string | null;
+  /** "service hours". */
+  label: string;
+  /** "3 of 5 service hours". */
+  spoken: string;
+}
+
+function headline(
+  minutes: number,
+  goalMinutes: number | null | undefined,
+  label: string,
+): HoursHeadline {
+  const figure = hoursFigure(minutes);
+  const of =
+    goalMinutes != null && goalMinutes > 0
+      ? `of ${hoursFigure(goalMinutes)}`
+      : null;
+  return {
+    figure,
+    of,
+    label,
+    spoken: [figure, of, label].filter(Boolean).join(" "),
+  };
+}
+
+/**
+ * The two numbers at the top of Hours, from the standing (`GET
+ * /v1/activity/standing`, the read the semester's numbers already come
+ * from): approved service hours this semester against the chapter's goal,
+ * and this week's study hours against yours. A part the standing couldn't
+ * read is `null`, and the screen leaves its number out rather than drawing
+ * a zero it doesn't know.
+ */
+export function hoursHeadlines(standing: ActivityStanding | undefined): {
+  service: HoursHeadline | null;
+  study: HoursHeadline | null;
+  /** "1 hour waiting for approval", or `null` with nothing waiting. */
+  waiting: string | null;
+} {
+  const service = standing?.service ?? null;
+  const study = standing?.study ?? null;
+  return {
+    service: service
+      ? headline(
+          service.approved_minutes,
+          service.goal_minutes,
+          WORDS.serviceHours,
+        )
+      : null,
+    study: study
+      ? headline(study.minutes, study.goal_minutes, WORDS.studyHours)
+      : null,
+    waiting:
+      service && service.pending_minutes > 0
+        ? `${durationWords(service.pending_minutes)} waiting for approval`
+        : null,
+  };
+}
+
+// ── Study rows (R15Profile) ─────────────────────────────────────────────
+
+export interface StudyLine {
+  id: string;
+  /** Where: the zone's name, or "Study session". */
+  title: string;
+  /** "Tuesday, November 24", or "Studying now". */
+  meta: string;
+  /** "1 hour 30 minutes". */
+  duration: string;
+  /** Only a session that ended early carries a symbol (R15Profile). */
+  endedEarly: { word: string; detail: string } | null;
+}
+
+const EARLY_REASON: Partial<Record<StudySessionModel["status"], string>> = {
+  EXPIRED: "You left the place",
+  PAUSED_EXPIRED: "You left the app",
+  LOCATION_INVALID: "Your location couldn't be confirmed",
+};
+
+/**
+ * A study session as its row reads: where, when, how long, and a symbol
+ * only when it ended early, its word "Ended early" and why, with the time
+ * ("You left the place · 7:10 PM"). Study has no approval (Paul,
+ * 2026-11-28), so a session that ran its course carries none.
+ */
+export function studyLine(
+  session: StudySessionModel,
+  zoneName: string | null,
+  now: Date = new Date(),
+): StudyLine {
+  const reason = EARLY_REASON[session.status];
+  const endedAt = session.endTime ? formatTimeOfDay(session.endTime) : "";
+  return {
+    id: session.id,
+    title: zoneName ?? WORDS.studySession,
+    meta:
+      session.status === "ACTIVE"
+        ? WORDS.studyingNow
+        : (formatWeekdayDay(session.startTime, now) ?? ""),
+    duration: durationWords(session.totalForegroundMinutes),
+    endedEarly: reason
+      ? {
+          word: WORDS.endedEarly,
+          detail: endedAt ? `${reason} · ${endedAt}` : reason,
+        }
+      : null,
+  };
+}
+
+// ── Log hours (R15Profile, "Logging hours") ─────────────────────────────
+
+/** The hours "How long" offers, 0 to 12. */
+export const LOG_HOURS_CHOICES: readonly number[] = Array.from(
+  { length: 13 },
+  (_, index) => index,
+);
+/** The minutes "How long" offers. */
+export const LOG_MINUTES_CHOICES: readonly number[] = [0, 15, 30, 45];
+
+export interface LogHoursDraft {
+  description: string;
+  /** `YYYY-MM-DD`. */
+  day: string;
+  hours: number;
+  minutes: number;
+}
+
+/** A new entry: today, an hour. */
+export function emptyLogDraft(now: Date = new Date()): LogHoursDraft {
+  return { description: "", day: localIsoDate(now), hours: 1, minutes: 0 };
+}
+
+/**
+ * "Log it again" on an entry that was not approved: the same words, day and
+ * length, so the way forward is to add what was missing and send. An entry
+ * can't be edited (R15Profile), so this is a new one.
+ */
+export function logAgainDraft(entry: ServiceEntryModel): LogHoursDraft {
+  const minutes = Math.max(0, Math.round(entry.minutes));
+  const hours = Math.min(
+    LOG_HOURS_CHOICES[LOG_HOURS_CHOICES.length - 1]!,
+    Math.floor(minutes / 60),
+  );
+  const rest = minutes - hours * 60;
+  // The nearest quarter the minutes picker offers.
+  const quarter = LOG_MINUTES_CHOICES.reduce((best, choice) =>
+    Math.abs(choice - rest) < Math.abs(best - rest) ? choice : best,
+  );
+  return {
+    description: entry.description,
+    day: entry.date,
+    hours,
+    minutes: quarter,
+  };
+}
+
+export function logDraftMinutes(draft: LogHoursDraft): number {
+  return draft.hours * 60 + draft.minutes;
+}
+
+/**
+ * Why Send can't be pressed yet, or `null` (principle 13): what you did,
+ * how long, and proof when the chapter asks for it.
+ */
+export function logHoursUnmet(
+  draft: LogHoursDraft,
+  proof: { required: boolean; added: boolean },
+): string | null {
+  if (!draft.description.trim()) return WORDS.unmetWhat;
+  if (logDraftMinutes(draft) <= 0) return WORDS.unmetHowLong;
+  if (proof.required && !proof.added) return WORDS.unmetProof;
+  return null;
+}
+
+/** The create's body (`POST /v1/service-entries`). */
+export function logHoursBody(
+  draft: LogHoursDraft,
+  proofPath: string | null,
+): {
+  date: string;
+  duration_minutes: number;
+  description: string;
+  proof_path?: string;
+} {
+  return {
+    date: draft.day,
+    duration_minutes: logDraftMinutes(draft),
+    description: draft.description.trim(),
+    ...(proofPath ? { proof_path: proofPath } : {}),
+  };
+}
+
+/**
+ * Whether the chapter asks for proof, from its `wf_hours_receipt` workflow
+ * where the config could be read (an officer), else from the API's own
+ * answer: a member can't read the config (`chapter-config:view`), so for
+ * them Send is greyed for proof once the API has said the chapter asks for
+ * it (`SERVICE_RECEIPT_REQUIRED_CODE`), as today's phone sheet learns it.
+ */
+export function proofRequired(input: {
+  workflows: readonly { key: string; enabled?: boolean }[] | undefined;
+  refusedForProof: boolean;
+}): boolean {
+  if (input.refusedForProof) return true;
+  const workflow = input.workflows?.find((wf) => wf.key === "wf_hours_receipt");
+  return workflow?.enabled === true;
+}
