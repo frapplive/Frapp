@@ -1,0 +1,325 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  directoryFixture,
+  directoryRowFixture,
+} from "@repo/hooks/directory-fixtures";
+import { DirectoryPage } from "./directory-page";
+
+/**
+ * The Directory's page in the new look (#6454, 3D2 to 3D4; R8Dir, R8Office,
+ * R15Directory): the header's lists and Invite, the rows and their line, the
+ * address a member, a list and a sort live in, the office groups, and a
+ * search that finds nobody. What the list holds is `useDirectory`'s, which
+ * has its own spec; here it is a stand-in the test shapes. The member pane,
+ * the Invited list and the invite dialog have specs of their own.
+ */
+
+const state = vi.hoisted(() => ({
+  params: new URLSearchParams(),
+  pushAddress: vi.fn(),
+  replaceAddress: vi.fn(),
+  closeAddress: vi.fn(),
+  push: vi.fn(),
+  windowForm: "wide" as "wide" | "narrow",
+  dir: {} as Record<string, unknown>,
+  showRole: vi.fn(),
+  setQuery: vi.fn(),
+}));
+
+vi.mock("@/lib/address/address", () => ({
+  pushAddress: (changes: unknown) => state.pushAddress(changes),
+  replaceAddress: (changes: unknown) => state.replaceAddress(changes),
+  closeAddress: (names: unknown) => state.closeAddress(names),
+}));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: state.push, replace: vi.fn() }),
+  useSearchParams: () => state.params,
+}));
+vi.mock("../shell/use-window-form", () => ({
+  useWindowForm: () => state.windowForm,
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  useChapterModules: () => ({
+    status: "ready",
+    isEnabled: () => true,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("./member-pane", () => ({
+  MemberPane: (props: { userId: string; back?: unknown }) => (
+    <section aria-label={`Member ${props.userId}`}>
+      {props.back ? "with back" : "beside"}
+    </section>
+  ),
+}));
+vi.mock("./invite-dialog", () => ({
+  InviteDialog: (props: { open: boolean }) =>
+    props.open ? <div role="dialog" aria-label="Invite stand-in" /> : null,
+}));
+vi.mock("./invited-list", () => ({
+  InvitedList: () => <p>Invited stand-in</p>,
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // The list shown is the one asked for, as the hook answers someone who
+  // may see it.
+  useDirectory: (input: { list: string }) => ({
+    list: input.list,
+    ...state.dir,
+  }),
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+}));
+vi.mock("@repo/hooks/use-members", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-members")>()),
+  useGiveRole: () => ({ mutate: vi.fn(), isPending: false }),
+}));
+vi.mock("@repo/hooks/gone-after-recheck", () => ({
+  useGoneAfterRecheck: () => false,
+}));
+
+const row = directoryRowFixture;
+
+function directory(overrides: Record<string, unknown> = {}) {
+  return directoryFixture(
+    { fn: vi.fn, showRole: state.showRole, setQuery: state.setQuery },
+    overrides,
+  );
+}
+
+beforeEach(() => {
+  state.params = new URLSearchParams();
+  state.windowForm = "wide";
+  state.dir = directory();
+  vi.clearAllMocks();
+});
+afterEach(cleanup);
+
+describe("DirectoryPage", () => {
+  it("draws the lists with their counts, and no Invite or Invited for a member", () => {
+    render(<DirectoryPage />);
+    expect(
+      screen.getByRole("heading", { name: "Directory" }),
+    ).toBeInTheDocument();
+    const lists = screen.getByRole("tablist", { name: "Lists" });
+    expect(
+      within(lists).getByRole("tab", { name: /Actives/ }),
+    ).toHaveTextContent("47");
+    expect(
+      within(lists).getByRole("tab", { name: /Alumni/ }),
+    ).toHaveTextContent("212");
+    expect(within(lists).queryByRole("tab", { name: /Invited/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Invite" })).toBeNull();
+  });
+
+  it("clears give-a-role's choice when the mode is left", async () => {
+    state.dir = directory({
+      can: { invite: false, giveRole: true, seesPhoneReach: false },
+    });
+    render(<DirectoryPage />);
+    const enter = async () => {
+      await userEvent.click(
+        screen.getByRole("button", { name: "More for Directory" }),
+      );
+      await userEvent.click(
+        screen.getByRole("menuitem", { name: "Give a role to several" }),
+      );
+    };
+    await enter();
+    await userEvent.click(screen.getByRole("button", { name: /Aaron Blake/ }));
+    expect(
+      screen.getByRole("heading", { name: "1 selected" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await enter();
+    expect(
+      screen.getByRole("heading", { name: "0 selected" }),
+    ).toBeInTheDocument();
+  });
+
+  it("gives someone who can invite the Invited list and Invite", async () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByRole("tab", { name: /Invited/ })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Invite" }));
+    expect(
+      screen.getByRole("dialog", { name: "Invite stand-in" }),
+    ).toBeInTheDocument();
+  });
+
+  it("draws a row as a name and one line, a pending member's waiting symbol, and a skeleton line until the roles are read", () => {
+    render(<DirectoryPage />);
+    const list = screen.getByRole("list", { name: "Directory" });
+    const rows = within(list).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent("Aaron Blake");
+    expect(rows[0]).toHaveTextContent("Spring 2025");
+    expect(
+      within(rows[1]!).getByLabelText(/Not finished setting up/),
+    ).toBeInTheDocument();
+    // The line waits as a bar, not words that would change.
+    expect(
+      rows[2]!.querySelector("span[aria-hidden='true'].fr\\:bg-fill-active"),
+    ).not.toBeNull();
+  });
+
+  it("opens a member beside the list in the address, and replaces one already open", async () => {
+    render(<DirectoryPage />);
+    await userEvent.click(screen.getByRole("button", { name: "Aaron Blake" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ member: "u1" });
+
+    cleanup();
+    state.params = new URLSearchParams("member=u1");
+    render(<DirectoryPage />);
+    expect(screen.getByRole("region", { name: "Member u1" })).toHaveTextContent(
+      "beside",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Ben Castillo" }));
+    expect(state.replaceAddress).toHaveBeenCalledWith({ member: "u3" });
+  });
+
+  it("gives a narrow window's whole column to the member, with a way back", () => {
+    state.windowForm = "narrow";
+    state.params = new URLSearchParams("member=u1");
+    render(<DirectoryPage />);
+    expect(screen.getByRole("region", { name: "Member u1" })).toHaveTextContent(
+      "with back",
+    );
+    expect(screen.queryByRole("list", { name: "Directory" })).toBeNull();
+  });
+
+  it("keeps the list and the sort in the address", async () => {
+    render(<DirectoryPage />);
+    await userEvent.click(screen.getByRole("tab", { name: /Alumni/ }));
+    expect(state.replaceAddress).toHaveBeenCalledWith({
+      tab: "alumni",
+      sort: null,
+    });
+    await userEvent.click(
+      screen.getByRole("button", { name: /Sorted by name/ }),
+    );
+    await userEvent.click(
+      await screen.findByRole("option", { name: "Office" }),
+    );
+    expect(state.replaceAddress).toHaveBeenCalledWith({ sort: "office" });
+  });
+
+  it("sorted by office, opens a lone holder and narrows to a role several hold", async () => {
+    state.dir = directory({
+      sort: "office",
+      offices: [
+        {
+          key: "t1",
+          title: "Cabinet",
+          cut: false,
+          rows: [
+            {
+              role: { id: "pres", name: "President" },
+              holders: [row("u9", "Elias Brandt")],
+            },
+            {
+              role: { id: "rc", name: "Recruitment Committee" },
+              holders: [row("u1", "Aaron Blake"), row("u2", "Andre Whitfield")],
+            },
+            { role: { id: "sch", name: "Scholarship Chair" }, holders: [] },
+          ],
+        },
+      ],
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByText("2 people")).toBeInTheDocument();
+    expect(screen.getByText("Nobody yet")).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "President" }));
+    expect(state.pushAddress).toHaveBeenCalledWith({ member: "u9" });
+    await userEvent.click(
+      screen.getByRole("button", { name: "Recruitment Committee" }),
+    );
+    expect(state.showRole).toHaveBeenCalledWith("rc");
+    expect(state.replaceAddress).toHaveBeenCalledWith({ sort: null });
+  });
+
+  it("cuts an office section after four, with Show all", async () => {
+    const rows = ["a", "b", "c", "d", "e"].map((id) => ({
+      role: { id, name: `Chair ${id}` },
+      holders: [],
+    }));
+    state.dir = directory({
+      sort: "office",
+      offices: [{ key: "t2", title: "Committee chairs", cut: true, rows }],
+    });
+    render(<DirectoryPage />);
+    expect(screen.queryByText("Chair e")).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Show all 5" }));
+    expect(screen.getByText("Chair e")).toBeInTheDocument();
+  });
+
+  it("says what a search that found nobody looked through", () => {
+    state.dir = directory({
+      can: { invite: true, giveRole: false, seesPhoneReach: false },
+      search: {
+        ...directory().search,
+        query: "zach",
+        on: true,
+        words: ["zach"],
+      },
+    });
+    render(<DirectoryPage />);
+    expect(screen.getByText("Nobody named zach")).toBeInTheDocument();
+    expect(
+      screen.getByText("Looked through 47 actives and 212 alumni"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Invite someone" }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists a search's actives and alumni apart", () => {
+    state.dir = directory({
+      search: {
+        ...directory().search,
+        query: "co",
+        on: true,
+        words: ["co"],
+        actives: [row("u1", "Cole Hartman")],
+        alumni: [row("u4", "Colin Baird")],
+      },
+    });
+    render(<DirectoryPage />);
+    expect(screen.getAllByText("Actives")).toHaveLength(2);
+    expect(screen.getAllByText("Alumni")).toHaveLength(2);
+    expect(
+      screen.getByRole("button", { name: "Cole Hartman" }),
+    ).toBeInTheDocument();
+  });
+
+  it("ranks a standing once per shared place and marks the viewer's row", () => {
+    state.dir = directory({
+      sort: "points:desc",
+      standing: { isLoading: false, isError: false, retry: vi.fn() },
+      rows: [
+        row("u1", "Cole Hartman", { rank: 1, tied: 2, figure: "212 points" }),
+        row("u2", "Finn Gallagher", {
+          rank: 1,
+          tied: 2,
+          figure: "212 points",
+          own: true,
+        }),
+        row("u3", "Adrian Soto", { rank: 3, tied: 1, figure: "164 points" }),
+      ],
+    });
+    render(<DirectoryPage />);
+    const rows = within(
+      screen.getByRole("list", { name: "Directory" }),
+    ).getAllByRole("listitem");
+    expect(rows[0]).toHaveTextContent(/^1/);
+    expect(rows[0]).toHaveTextContent("2 tied · 212 points");
+    expect(rows[1]).not.toHaveTextContent(/^1/);
+    expect(rows[1]).toHaveAttribute("aria-current", "true");
+    expect(rows[2]).toHaveTextContent(/^3/);
+  });
+});

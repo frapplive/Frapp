@@ -869,6 +869,59 @@ describe('MeetingService', () => {
     });
   });
 
+  describe('the card sent to a channel (#7285)', () => {
+    it('is the posted minutes’ name, day and type, and where they open', async () => {
+      rows.set(
+        'mtg-1',
+        meeting({ status: 'posted', posted_at: '2026-11-10T03:00:00.000Z' }),
+      );
+      const row = rows.get('mtg-1')!;
+      await expect(
+        service.channelCardFor(CHAPTER, 'mtg-1', JAKE),
+      ).resolves.toEqual({
+        meeting_id: 'mtg-1',
+        event_id: row.event_id,
+        title: row.event_name,
+        starts_at: row.event_start_time,
+        meeting_type: row.meeting_type,
+        other_label: row.other_label,
+      });
+    });
+
+    it('refuses a draft with the 404 a missing id gets, its author’s too', async () => {
+      rows.set('mtg-1', meeting());
+      await expect(
+        service.channelCardFor(CHAPTER, 'mtg-1', SECRETARY),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.channelCardFor(CHAPTER, 'missing', SECRETARY),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it('refuses posted minutes the sender’s event leaves out', async () => {
+      rows.set(
+        'mtg-exec',
+        meeting({
+          id: 'mtg-exec',
+          event_id: EXEC_EVENT.id,
+          event_name: EXEC_EVENT.name,
+          meeting_type: 'exec',
+          status: 'posted',
+          posted_at: '2026-11-10T03:00:00.000Z',
+        }),
+      );
+      await expect(
+        service.channelCardFor(CHAPTER, 'mtg-exec', JAKE),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.channelCardFor(CHAPTER, 'mtg-exec', PRESIDENT),
+      ).resolves.toMatchObject({
+        meeting_id: 'mtg-exec',
+        meeting_type: 'exec',
+      });
+    });
+  });
+
   describe('who can read minutes', () => {
     it('keeps a draft to its author and officers who can edit any minutes', async () => {
       rows.set('mtg-1', meeting());

@@ -15,7 +15,7 @@ import {
   type ChatBackgroundPaintKey,
 } from "@repo/validation";
 import { cn } from "@/lib/utils";
-import { paintStyle } from "./chat-background";
+import { paintStyle } from "@/lib/chat/chat-background-paint";
 
 /** What the picker hands back: a key, or null to follow the chapter default. */
 export type ChatBackgroundPick =

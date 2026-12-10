@@ -1,0 +1,243 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import {
+  INTELLIGENCE_PAGE_WORDS,
+  errorCopy,
+  isSettingListed,
+  settingEntryById,
+  settingNewWebPath,
+  useAiChapterSettings,
+  useAiConsent,
+  useCurrentChapter,
+  useFrappAiChoice,
+  type SettingsPagesContext,
+} from "@repo/hooks";
+import { useDeleteAllAskConversations } from "@repo/hooks/use-ask-history";
+import {
+  AI_SWITCHES,
+  CONTROL_WORDS,
+  FRAPP_AI_COPY,
+  aiSwitchesInEffect,
+} from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { useMeetGate } from "../ask/meet-dialog";
+import { PRIVACY_URL } from "../legal-links";
+import { Button } from "../ui/button";
+import { cn } from "../ui/cn";
+import { Dialog } from "../ui/dialog";
+import { FOCUS_CLASS } from "../ui/focus";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { toast } from "../ui/toast";
+import { RowValue } from "./notifications-page";
+
+/**
+ * Your Frapp Intelligence page in the new Frapp (3F3, #7445; R15Settings):
+ * your own switch, one answer across every chapter you're in
+ * (`spec/behavior/ai.md` § Consent). On, it is the switch and then Delete
+ * your History in red (Paul's pick on the board, November 30). Off, it is
+ * one row, and turning it on opens Meet Frapp Intelligence, so the yes is
+ * given where the companies are named, as everywhere else. Turning it off
+ * is immediate.
+ *
+ * Whoever can change the chapter's switches (the president, `chapter-ai`'s
+ * `requires`) also gets a group named for the chapter with how many are
+ * on, which opens Chapter › Frapp Intelligence, whatever their own answer:
+ * the door is to the chapter's switches, not theirs. Gated on the page's
+ * own listing, so it never opens onto "Your role can't change anything".
+ *
+ * The window lists the page only where the server has AI (its settings'
+ * `needsAi`). The phone's page is
+ * `apps/mobile/frapp/settings/intelligence-screen.tsx`.
+ */
+export function IntelligencePage({
+  context,
+}: {
+  context: SettingsPagesContext;
+}) {
+  const { isOffline } = useNetwork();
+  const consentQuery = useAiConsent();
+  const choice = useFrappAiChoice();
+  const meet = useMeetGate();
+  const consent = consentQuery.data;
+  const chapterAi = settingEntryById("chapter-ai");
+  const changesChapter =
+    !!consent &&
+    !!chapterAi &&
+    isSettingListed(chapterAi, { ...context, platform: "web" });
+
+  if (consentQuery.isPending) {
+    return (
+      <Skeleton label={FRAPP_AI_COPY.settingsTitle}>
+        <Group>
+          <SkeletonRow lead="none" size="compact" />
+        </Group>
+      </Skeleton>
+    );
+  }
+  if (consentQuery.isError && consent === undefined) {
+    return isOffline ? (
+      <EmptyLine>{FRAPP_AI_COPY.offlineDescription}</EmptyLine>
+    ) : (
+      <ErrorCard
+        title={FRAPP_AI_COPY.loadFailed}
+        error={consentQuery.error}
+        onRetry={() => void consentQuery.refetch()}
+        retrying={consentQuery.isFetching}
+      />
+    );
+  }
+  // `null` is a server with no AI: there is nothing to turn on.
+  if (!consent) return null;
+  const on = consent.answer === "yes";
+
+  async function turnOn() {
+    try {
+      const yes = await meet.ensureConsent();
+      if (yes) toast({ line: FRAPP_AI_COPY.turnedOn });
+    } catch {
+      toast({ line: FRAPP_AI_COPY.saveFailed });
+    }
+  }
+
+  async function turnOff() {
+    try {
+      await choice.notNow();
+      toast({ line: FRAPP_AI_COPY.turnedOff });
+    } catch (error) {
+      toast({ line: `${FRAPP_AI_COPY.turnOffFailed}. ${errorCopy(error)}` });
+    }
+  }
+
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <Group>
+          <Row
+            size="compact"
+            title={FRAPP_AI_COPY.settingsSwitch}
+            meta={FRAPP_AI_COPY.settingsCaption}
+            trailing={
+              <Switch
+                label={FRAPP_AI_COPY.settingsSwitch}
+                checked={on}
+                disabled={isOffline || choice.pending}
+                onCheckedChange={(next) => void (next ? turnOn() : turnOff())}
+              />
+            }
+          />
+          {on ? <DeleteHistoryRow /> : null}
+        </Group>
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+          {FRAPP_AI_COPY.settingsFootnote}{" "}
+          <a
+            href={PRIVACY_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={cn(
+              "fr:rounded-chip fr:text-text fr:underline fr:underline-offset-2",
+              FOCUS_CLASS,
+            )}
+          >
+            {FRAPP_AI_COPY.privacyLink}
+          </a>
+          .
+        </p>
+      </section>
+      {changesChapter ? <ChapterSwitchesRow /> : null}
+      {meet.consentDialog}
+    </div>
+  );
+}
+
+/**
+ * Delete your History, in red: asks first, then deletes every chat kept
+ * for you in this chapter and says how many went.
+ */
+function DeleteHistoryRow() {
+  const chapter = useCurrentChapter().data as
+    { name?: string | null } | undefined;
+  const remove = useDeleteAllAskConversations();
+  const [asking, setAsking] = useState(false);
+  const confirm = () => {
+    setAsking(false);
+    remove.mutate(undefined, {
+      onSuccess: (count) =>
+        toast({ line: INTELLIGENCE_PAGE_WORDS.deleted(count) }),
+      onError: () => toast({ line: INTELLIGENCE_PAGE_WORDS.deleteFailed }),
+    });
+  };
+  return (
+    <>
+      <Row
+        size="compact"
+        title={
+          <span className="fr:text-bad">
+            {INTELLIGENCE_PAGE_WORDS.deleteHistory}
+          </span>
+        }
+        onOpen={remove.isPending ? undefined : () => setAsking(true)}
+      />
+      <Dialog
+        open={asking}
+        onOpenChange={setAsking}
+        title={INTELLIGENCE_PAGE_WORDS.deleteHistoryTitle}
+        line={INTELLIGENCE_PAGE_WORDS.deleteHistoryLine(chapter?.name)}
+        actions={
+          <>
+            <Button size="small" onClick={() => setAsking(false)}>
+              {CONTROL_WORDS.cancel}
+            </Button>
+            <Button size="small" variant="danger" onClick={confirm}>
+              {INTELLIGENCE_PAGE_WORDS.deleteHistoryConfirm}
+            </Button>
+          </>
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * The officer's door to the chapter's switches: "What the chapter has on ·
+ * 3 of 4", under the chapter's name. It opens Chapter › Frapp Intelligence
+ * where Settings has it, and today's page until then (`settingNewWebPath`).
+ */
+function ChapterSwitchesRow() {
+  const chapter = useCurrentChapter().data as
+    { name?: string | null } | undefined;
+  const settings = useAiChapterSettings();
+  const entry = settingEntryById("chapter-ai");
+  const href = entry ? settingNewWebPath(entry) : null;
+  if (!settings.data || !href) return null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      {chapter?.name ? <SectionHeader title={chapter.name} /> : null}
+      <Group>
+        <Row
+          size="compact"
+          title={INTELLIGENCE_PAGE_WORDS.chapterRow}
+          href={href}
+          trailing={
+            <>
+              <RowValue>
+                {INTELLIGENCE_PAGE_WORDS.chapterValue(
+                  aiSwitchesInEffect(settings.data),
+                  AI_SWITCHES.length,
+                )}
+              </RowValue>
+              <ChevronRight
+                aria-hidden="true"
+                className="fr:size-icon-small fr:text-text-faint"
+              />
+            </>
+          }
+        />
+      </Group>
+    </section>
+  );
+}

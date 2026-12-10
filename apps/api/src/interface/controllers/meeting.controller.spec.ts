@@ -1,3 +1,4 @@
+import { NotFoundException } from '@nestjs/common';
 import { PERMISSIONS_KEY } from '../decorators/permissions.decorator';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { MeetingController } from './meeting.controller';
@@ -36,7 +37,7 @@ describe('MeetingController post', () => {
     const meetings = { post: jest.fn(async () => view) };
     return {
       meetings,
-      controller: new MeetingController(meetings as never),
+      controller: new MeetingController(meetings as never, {} as never),
     };
   };
   const MODULES = { tasks: true };
@@ -86,4 +87,66 @@ describe('MeetingController post', () => {
       );
     },
   );
+});
+
+/**
+ * Send to a channel (#7285): the minutes are read under their own rule
+ * first, so a draft or minutes the sender can't read never reach the chat
+ * send, and only that read's card is sent.
+ */
+describe('MeetingController send', () => {
+  const CARD = {
+    meeting_id: 'mtg',
+    event_id: 'evt',
+    title: 'Chapter',
+    starts_at: '2026-11-29T23:00:00.000Z',
+    meeting_type: 'chapter',
+    other_label: null,
+  };
+  const build = (refuse = false) => {
+    const meetings = {
+      channelCardFor: jest.fn(async () => {
+        if (refuse) throw new NotFoundException('Minutes not found');
+        return CARD;
+      }),
+    };
+    const chat = {
+      sendMinutesCard: jest.fn(async () => ({
+        id: 'msg',
+        deduplicated: false,
+      })),
+    };
+    return {
+      meetings,
+      chat,
+      controller: new MeetingController(meetings as never, chat as never),
+    };
+  };
+
+  it('sends the card the minutes read built, with the body’s note and key', async () => {
+    const { controller, meetings, chat } = build();
+    await controller.send('ch', 'user', 'mtg', {
+      channel_id: 'chan',
+      content: 'minutes are up',
+      client_message_id: 'key',
+    });
+    expect(meetings.channelCardFor).toHaveBeenCalledWith('ch', 'mtg', 'user');
+    expect(chat.sendMinutesCard).toHaveBeenCalledWith({
+      card: CARD,
+      chapter_id: 'ch',
+      sender_id: 'user',
+      channel_id: 'chan',
+      content: 'minutes are up',
+      client_message_id: 'key',
+      mention_picks: undefined,
+    });
+  });
+
+  it('sends nothing when the minutes read refuses', async () => {
+    const { controller, chat } = build(true);
+    await expect(
+      controller.send('ch', 'user', 'mtg', { channel_id: 'chan' }),
+    ).rejects.toBeInstanceOf(NotFoundException);
+    expect(chat.sendMinutesCard).not.toHaveBeenCalled();
+  });
 });

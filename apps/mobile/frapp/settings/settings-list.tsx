@@ -3,6 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_SEARCH_COPY,
   SETTINGS_WINDOW_WORDS,
   chapterSettingsPages,
@@ -44,7 +45,7 @@ const opens = <Symbol name="open" size="small" tint={color.textFaint} />;
 /**
  * Opens a setting from the new tree: its page here once that page is built
  * (`isSettingsPageBuilt`, 3F2 #7444 onward), else where it lives today, lit
- * at it (`openSetting`). The lists' search, a pending page's rows and the
+ * at it (`openSetting`). The lists' search and the
  * Search screen's Settings group all open a setting here.
  */
 export function openNewSetting(
@@ -57,9 +58,13 @@ export function openNewSetting(
   },
 ): void {
   if (isSettingsPageBuilt(entry.home.page)) {
-    // A setting that is a list the page opens lands on the list.
+    // A feature page's setting opens on its tab; a list the page opens
+    // lands on the list.
     options.open(
-      settingsPageRoute({ id: entry.home.page }, { view: entry.home.view }),
+      settingsPageRoute(
+        { id: entry.home.page },
+        { tab: entry.home.tab, view: entry.home.view },
+      ),
     );
     return;
   }
@@ -100,11 +105,11 @@ export function SettingRow({
  * pages in the same order and words as web's window (`settings-window.tsx`
  * in `apps/web/frapp/settings`). Profile › Settings holds User's pages, then
  * What's new and Terms and privacy; the chapter's page › Chapter settings
- * holds Chapter's, in the same clusters web draws with thin breaks. A chair
+ * holds Chapter's, in the same named clusters web draws (#7573). A chair
  * whose Chapter group is one page goes straight to it: no list of one.
  *
- * Search settings sits over the list and lists its matches under User and
- * Chapter in place of the pages, each with where it lives, as web's does.
+ * Search settings sits over the list and lists its matches under Your
+ * settings and Chapter settings in place of the pages, each with where it lives, as web's does.
  */
 export function SettingsListScreen({ area }: { area: SettingsArea }) {
   const router = useRouter();
@@ -161,17 +166,25 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
           <SearchResults found={found} />
         ) : (
           clusters.map((cluster) => (
-            <Group key={cluster[0]!.id}>
-              {cluster.map((page) => (
-                <Row
-                  key={page.id}
-                  size="compact"
-                  title={page.title}
-                  trailing={opens}
-                  onOpen={() => open(settingsPageRoute(page))}
+            <View key={cluster[0]!.id}>
+              {/* Named, as web's list names them (#7573). */}
+              {area === "chapter" ? (
+                <SectionHeader
+                  title={SETTINGS_CLUSTER_NAMES[cluster[0]!.cluster]!}
                 />
-              ))}
-            </Group>
+              ) : null}
+              <Group>
+                {cluster.map((page) => (
+                  <Row
+                    key={page.id}
+                    size="compact"
+                    title={page.title}
+                    trailing={opens}
+                    onOpen={() => open(settingsPageRoute(page))}
+                  />
+                ))}
+              </Group>
+            </View>
           ))
         )}
         {!found && area === "personal" ? (
@@ -211,7 +224,7 @@ export function SettingsListScreen({ area }: { area: SettingsArea }) {
   );
 }
 
-/** Search settings, typed: the matches under User and Chapter (R12Search). */
+/** Search settings, typed: the matches under the two groups' names (R12Search). */
 function SearchResults({ found }: { found: SettingsMatchGroup[] }) {
   if (found.length === 0) {
     return <EmptyLine line={SETTINGS_WINDOW_WORDS.none} />;

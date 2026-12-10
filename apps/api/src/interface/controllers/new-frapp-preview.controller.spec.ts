@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { ForbiddenException } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
 import { NewFrappPreviewController } from './new-frapp-preview.controller';
 import { NewFrappPreviewService } from '../../application/services/new-frapp-preview.service';
@@ -8,16 +7,15 @@ import type { NewFrappPreview } from '#domain/entities/new-frapp-preview.entity'
 import type { INewFrappPreviewRepository } from '#domain/repositories/new-frapp-preview.repository.interface';
 
 /**
- * The new Frapp preview switch (#6443): only an account on the allowlist can
- * see it or turn it on. Everyone else reads it as off and not allowed, and
- * turning it on is refused with nothing stored, so a member can't turn the new
- * app on for themselves. Turning it off is never refused.
+ * The new Frapp preview switch (#6443). Since 2026-12-10 every signed-in
+ * account sees it and can go back and forth (Paul: gather feedback before the
+ * flip). An account that never pressed it has no row and reads as off.
  */
 
-const PAUL = 'user-on-allowlist';
-const MEMBER = 'user-not-on-allowlist';
+const TESTER = 'user-with-a-row';
+const MEMBER = 'user-without-a-row';
 
-/** The table as the service role sees it: an update never adds a row. */
+/** The table as the service role sees it: a write adds the row if missing. */
 function memoryRepository(
   rows: NewFrappPreview[],
 ): INewFrappPreviewRepository & { rows: NewFrappPreview[] } {
@@ -26,10 +24,34 @@ function memoryRepository(
     findByUser: (userId) =>
       Promise.resolve(rows.find((row) => row.user_id === userId) ?? null),
     setSwitchedOn: (userId, switchedOn) => {
-      const row = rows.find((r) => r.user_id === userId);
-      if (!row) return Promise.resolve(null);
+      let row = rows.find((r) => r.user_id === userId);
+      if (!row) {
+        row = {
+          user_id: userId,
+          switched_on: false,
+          added_at: '2026-12-10T05:00:00.000Z',
+          switched_at: null,
+          notice_seen_at: null,
+        };
+        rows.push(row);
+      }
       row.switched_on = switchedOn;
-      row.switched_at = '2026-12-01T12:00:00.000Z';
+      row.switched_at = '2026-12-10T12:00:00.000Z';
+      return Promise.resolve({ ...row });
+    },
+    markNoticeSeen: (userId) => {
+      let row = rows.find((r) => r.user_id === userId);
+      if (!row) {
+        row = {
+          user_id: userId,
+          switched_on: false,
+          added_at: '2026-12-10T05:00:00.000Z',
+          switched_at: null,
+          notice_seen_at: null,
+        };
+        rows.push(row);
+      }
+      row.notice_seen_at = '2026-12-10T13:00:00.000Z';
       return Promise.resolve({ ...row });
     },
   };
@@ -42,10 +64,11 @@ describe('NewFrappPreviewController (#6443)', () => {
   beforeEach(() => {
     repo = memoryRepository([
       {
-        user_id: PAUL,
+        user_id: TESTER,
         switched_on: false,
         added_at: '2026-12-01T10:00:00.000Z',
         switched_at: null,
+        notice_seen_at: null,
       },
     ]);
     controller = new NewFrappPreviewController(
@@ -59,84 +82,127 @@ describe('NewFrappPreviewController (#6443)', () => {
     ).toContain(SupabaseAuthGuard);
   });
 
-  describe('an account on the allowlist', () => {
+  describe('an account with a row', () => {
     it('sees the switch, off until it turns it on', async () => {
-      await expect(controller.get(PAUL)).resolves.toEqual({
+      await expect(controller.get(TESTER)).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
     it('turns it on and off', async () => {
-      await expect(controller.set(PAUL, { on: true })).resolves.toEqual({
+      await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
-      await expect(controller.get(PAUL)).resolves.toEqual({
+      await expect(controller.get(TESTER)).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
-      await expect(controller.set(PAUL, { on: false })).resolves.toEqual({
+      await expect(controller.set(TESTER, { on: false })).resolves.toEqual({
         allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
     it('setting it to what it already is keeps when it last changed', async () => {
-      await controller.set(PAUL, { on: true });
+      await controller.set(TESTER, { on: true });
       repo.rows[0].switched_at = '2026-12-01T11:00:00.000Z';
-      await expect(controller.set(PAUL, { on: true })).resolves.toEqual({
+      await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
         allowed: true,
         on: true,
+        notice_seen: false,
       });
       expect(repo.rows[0].switched_at).toBe('2026-12-01T11:00:00.000Z');
     });
   });
 
-  describe('an account not on the allowlist', () => {
-    it('can’t see the switch: it reads as not allowed and off', async () => {
+  describe('an account that never pressed it', () => {
+    it('sees the switch, off', async () => {
       await expect(controller.get(MEMBER)).resolves.toEqual({
-        allowed: false,
+        allowed: true,
         on: false,
+        notice_seen: false,
       });
     });
 
-    // An account taken off the allowlist while its app still shows the new
-    // Frapp presses "back": a refusal there is a dead button.
-    it('can turn it off: it is answered as off and not allowed, and nothing is stored', async () => {
+    it('turns it on: its row is added, and it can turn it back off', async () => {
+      await expect(controller.set(MEMBER, { on: true })).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: false,
+      });
+      expect(repo.rows.map((row) => row.user_id)).toEqual([TESTER, MEMBER]);
+      await expect(controller.get(MEMBER)).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: false,
+      });
+      await expect(controller.set(MEMBER, { on: false })).resolves.toEqual({
+        allowed: true,
+        on: false,
+        notice_seen: false,
+      });
+    });
+
+    it('turning it off writes nothing: no row is added', async () => {
       const setSwitchedOn = jest.spyOn(repo, 'setSwitchedOn');
       await expect(controller.set(MEMBER, { on: false })).resolves.toEqual({
-        allowed: false,
+        allowed: true,
         on: false,
+        notice_seen: false,
       });
       expect(setSwitchedOn).not.toHaveBeenCalled();
-      expect(repo.rows.map((row) => row.user_id)).toEqual([PAUL]);
+      expect(repo.rows.map((row) => row.user_id)).toEqual([TESTER]);
     });
+  });
 
-    it('is answered the same when its row goes between the read and the write', async () => {
-      await controller.set(PAUL, { on: true });
-      jest.spyOn(repo, 'setSwitchedOn').mockResolvedValueOnce(null);
-      await expect(controller.set(PAUL, { on: false })).resolves.toEqual({
-        allowed: false,
-        on: false,
-      });
-    });
-
-    it('can’t turn it on: the write is refused and nothing is stored', async () => {
-      const refusal = controller.set(MEMBER, { on: true });
-      await expect(refusal).rejects.toBeInstanceOf(ForbiddenException);
+  describe('the first-time notice (#6484)', () => {
+    it('is unseen until marked, then seen, and marking never changes the switch', async () => {
+      await controller.set(TESTER, { on: true });
       await expect(
-        controller
-          .set(MEMBER, { on: true })
-          .catch((error: ForbiddenException) => error.getResponse()),
-      ).resolves.toEqual(
-        expect.objectContaining({ code: 'new_frapp.not_allowed' }),
-      );
-      expect(repo.rows.map((row) => row.user_id)).toEqual([PAUL]);
-      await expect(controller.get(MEMBER)).resolves.toEqual({
-        allowed: false,
-        on: false,
+        controller.set(TESTER, { notice_seen: true }),
+      ).resolves.toEqual({ allowed: true, on: true, notice_seen: true });
+      await expect(controller.get(TESTER)).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: true,
       });
+      expect(repo.rows[0].switched_on).toBe(true);
+    });
+
+    it('stays seen after the switch goes off and on again', async () => {
+      await controller.set(TESTER, { on: true, notice_seen: true });
+      await controller.set(TESTER, { on: false });
+      await expect(controller.set(TESTER, { on: true })).resolves.toEqual({
+        allowed: true,
+        on: true,
+        notice_seen: true,
+      });
+    });
+
+    it('a second mark keeps the first one’s time', async () => {
+      await controller.set(TESTER, { notice_seen: true });
+      repo.rows[0].notice_seen_at = '2026-12-10T08:00:00.000Z';
+      const markNoticeSeen = jest.spyOn(repo, 'markNoticeSeen');
+      await controller.set(TESTER, { notice_seen: true });
+      expect(markNoticeSeen).not.toHaveBeenCalled();
+      expect(repo.rows[0].notice_seen_at).toBe('2026-12-10T08:00:00.000Z');
+    });
+
+    it('an account with no row reads it unseen; marking adds its row, switched off', async () => {
+      await expect(controller.get(MEMBER)).resolves.toEqual({
+        allowed: true,
+        on: false,
+        notice_seen: false,
+      });
+      await expect(
+        controller.set(MEMBER, { notice_seen: true }),
+      ).resolves.toEqual({ allowed: true, on: false, notice_seen: true });
     });
   });
 });

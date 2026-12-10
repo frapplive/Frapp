@@ -39,7 +39,10 @@ vi.mock("@/components/shared/subscription-gate", () => ({
     controlProps: (disabled?: boolean) => ({ disabled: !!disabled }),
   }),
 }));
-vi.mock("@/lib/hooks/use-toast", () => ({ useToast: () => ({ toast: state.toast }) }));
+vi.mock("@/lib/hooks/use-toast", () => ({
+  toast: state.toast,
+  useToast: () => ({ toast: state.toast }),
+}));
 vi.mock("next/link", () => ({
   default: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => (
     <a href={href} {...rest}>

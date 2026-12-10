@@ -33,6 +33,10 @@ vi.mock("@repo/hooks", async () => {
     useChapterAccent: () => null,
     useNowDate: () => new Date("2026-12-05T12:00:00Z"),
     useTaskMention: () => ({ data: state.task }),
+    useLinkPreviewImage: () => ({
+      data: "https://cdn.test/preview.png",
+      isPending: false,
+    }),
   };
 });
 
@@ -180,6 +184,26 @@ describe("a message on the phone, in the new look", () => {
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
+  });
+
+  it("tints a message that mentions the viewer, and says so (#7581)", () => {
+    const pinged = (tree: ReactTestRenderer) =>
+      tree.root.findAll(
+        (node) => node.props.testID === "message-mentions-viewer",
+      ).length > 0;
+    const label = (tree: ReactTestRenderer) =>
+      JSON.stringify(tree.toJSON()).includes("Mentions you");
+    // A direct @mention, and an @everyone the server expanded to ids.
+    for (const mentions of [["u2"], ["u1", "u2", "u3"]]) {
+      const drawn = draw(message("hey @Riley", { mentions }));
+      expect(pinged(drawn)).toBe(true);
+      expect(label(drawn)).toBe(true);
+    }
+    // Someone else's mention, and a deleted message, stay plain.
+    expect(pinged(draw(message("hey @Sam", { mentions: ["u3"] })))).toBe(false);
+    const deleted = draw(message("", { mentions: ["u2"], is_deleted: true }));
+    expect(pinged(deleted)).toBe(false);
+    expect(label(deleted)).toBe(false);
   });
 
   it("says why and offers only Delete when its module is off (#5448)", () => {
@@ -349,7 +373,22 @@ describe("a message on the phone, in the new look", () => {
         recent_sender_ids: ["u1", "u2"],
       },
     } as Partial<ChatMessage>);
-    const drawn = draw(asked, { openThread, nameOf: (id) => `Name ${id}` });
+    const drawn = draw(asked, {
+      openThread,
+      nameOf: (id) => `Name ${id}`,
+      // Who answered wears their own photo (#7602).
+      faceOf: (id) => ({
+        name: `Name ${id}`,
+        src: id === "u1" ? "https://cdn.test/u1.png" : null,
+        tint: null,
+      }),
+    });
+    expect(
+      drawn.root
+        .findAllByType(Face)
+        .filter((face) => face.props.size === "small")
+        .map((face) => face.props.src),
+    ).toEqual(["https://cdn.test/u1.png", null]);
     expect(screenText(drawn)).toContain(MESSAGE_WORDS.replies(3));
     const summary = drawn.root.find(
       (node) => node.props.testID === "thread-summary",
@@ -1219,5 +1258,239 @@ describe("a message on the phone, in the new look", () => {
       );
       expect(chipsOf(drawn)).toHaveLength(2);
     });
+  });
+});
+
+const QUOTE = { name: "Sam Whitlock", text: "Who's driving?" };
+
+/** What today's chat draws around a row's words, ported (#7590). */
+describe("what today's phone chat draws on a row", () => {
+  let tree: ReactTestRenderer | undefined;
+  const draw = (row: ChatMessage, over: Partial<RowKit> = {}) => {
+    act(() => {
+      tree = create(
+        <MentionChipTargetsContext.Provider
+          value={{ members: [], roleNames: ["Treasurer"] }}
+        >
+          <MessageRow
+            message={row}
+            startsRun
+            endsRun
+            tombstone={false}
+            kit={kit(over)}
+          />
+        </MentionChipTargetsContext.Provider>,
+      );
+    });
+    return tree!;
+  };
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const byTestId = (id: string) =>
+    tree!.root.findAll((node) => node.props.testID === id);
+
+  it("quotes the message a reply answers, above its words", () => {
+    draw(message("see you there", { reply_to_id: "m0" }), {
+      quotes: {
+        // A store hands back the same quote until it changes.
+        get: () => QUOTE,
+        subscribe: () => () => undefined,
+      },
+    });
+    const [quote] = byTestId("reply-quote");
+    expect(drawnText(quote!)).toContain("Sam Whitlock");
+    expect(drawnText(quote!)).toContain("Who's driving?");
+  });
+
+  it("draws a forwarded copy as its card", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: "c2",
+          sender_id: "u4",
+          author_name: null,
+          content: "Formal tickets are live",
+          gif: null,
+          attachment_count: 1,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: false,
+        },
+      }),
+      {
+        forwardOf: () => ({
+          hidden: null,
+          author: "Maya Kim",
+          channel: "social",
+        }),
+      },
+    );
+    const [card] = byTestId("forwarded-card");
+    const words = drawnText(card!);
+    expect(words).toContain("Forwarded");
+    expect(words).toContain("Maya Kim");
+    expect(words).toContain("in #social");
+    expect(words).toContain("Formal tickets are live");
+    expect(words).toContain("1 attachment");
+  });
+
+  it("draws a link's card under the words, and Pinned after them", () => {
+    draw(
+      message("https://example.com/rush", {
+        is_pinned: true,
+        link_preview: {
+          url: "https://example.com/rush",
+          site_name: "Example",
+          title: "Rush week schedule",
+          description: null,
+          has_image: false,
+          embed: null,
+        },
+      }),
+    );
+    const [card] = byTestId("link-preview-card");
+    expect(card!.props.accessibilityLabel).toBe("Rush week schedule, Example");
+    expect(screenText(tree!)).toContain(MESSAGE_WORDS.pinned);
+  });
+
+  it("opens the sender's page from the name, the face and a chip", () => {
+    const openProfile = vi.fn();
+    draw(
+      message("@Treasurer can you pay the venue?", {
+        mentions: ["role:Treasurer"],
+      }),
+      {
+        authorOf: () => ({
+          name: "Jordan Ellis",
+          src: null,
+          tint: null,
+          roleColor: null,
+          flair: false,
+          profileId: "u1",
+        }),
+        openProfile,
+        mentionedIn: () => "u7",
+      },
+    );
+    const name = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.children[0] === "Jordan Ellis",
+    );
+    act(() => name.props.onPress());
+    expect(openProfile).toHaveBeenLastCalledWith("u1");
+    const [face] = byTestId("row-face");
+    act(() => face!.props.onPress());
+    expect(openProfile).toHaveBeenCalledTimes(2);
+    const chip = tree!.root.find(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        node.props.accessibilityRole === "link",
+    );
+    expect(drawnText(chip)).toContain("Treasurer");
+    act(() => chip.props.onPress());
+    expect(openProfile).toHaveBeenLastCalledWith("u7");
+  });
+
+  it("says a forwarded copy's original was deleted, and nothing of it", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: null,
+          author_name: null,
+          content: "",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: true,
+          sender_blocked: false,
+        },
+      }),
+      { forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }) },
+    );
+    const [card] = byTestId("forwarded-card");
+    expect(drawnText(card!)).toContain("Original message was deleted");
+    expect(drawnText(card!)).not.toContain("Maya Kim");
+  });
+
+  it("says only that a hidden copy is hidden", () => {
+    draw(
+      message("", {
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: "u9",
+          author_name: null,
+          content: "secret",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: true,
+        },
+      }),
+      {
+        forwardOf: () => ({
+          hidden: "Message from a member you blocked",
+          author: "Someone",
+          channel: null,
+        }),
+      },
+    );
+    const words = drawnText(byTestId("forwarded-card")[0]!);
+    expect(words).toContain("Message from a member you blocked");
+    expect(words).not.toContain("secret");
+  });
+
+  it("draws no link card on a deleted message", () => {
+    draw(
+      message("https://example.com", {
+        is_deleted: true,
+        link_preview: {
+          url: "https://example.com",
+          site_name: "Example",
+          title: "Example",
+          description: null,
+          has_image: false,
+          embed: null,
+        },
+      }),
+    );
+    expect(byTestId("link-preview-card")).toHaveLength(0);
+  });
+
+  it("leaves a chip that names no one plain", () => {
+    draw(message("@Treasurer dues", { mentions: ["role:Treasurer"] }), {
+      openProfile: vi.fn(),
+      mentionedIn: () => null,
+    });
+    expect(
+      tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" &&
+          node.props.accessibilityRole === "link",
+      ),
+    ).toHaveLength(0);
+  });
+
+  it("opens nothing from a post no member wrote", () => {
+    draw(message("Welcome to the chapter"), {
+      authorOf: () => ({
+        name: "Frapp",
+        src: 1,
+        tint: null,
+        roleColor: null,
+        flair: false,
+        profileId: null,
+      }),
+      openProfile: vi.fn(),
+    });
+    const [face] = byTestId("row-face");
+    expect(face!.props.onPress).toBeUndefined();
   });
 });

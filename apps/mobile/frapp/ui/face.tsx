@@ -12,7 +12,8 @@ type FaceProps = {
   /** Whose face, or what: read out, and the source of the initials. */
   name: string | null | undefined;
   /** The photo, when there is one. */
-  src?: string | null;
+  /** A photo's address, or a bundled image (Frapp's crest, `require`). */
+  src?: string | number | null;
   /**
    * The fill and the letters' colour for a person with no photo: what
    * `useMemberDisplayNames().avatarTintFor(userId)` answers, which inside
@@ -92,7 +93,7 @@ export function Face({
       ) : null}
       {src ? (
         <Image
-          source={{ uri: src }}
+          source={typeof src === "number" ? src : { uri: src }}
           style={[styles.photo, away && styles.away]}
           contentFit="cover"
           accessibilityElementsHidden

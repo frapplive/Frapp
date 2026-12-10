@@ -5,6 +5,8 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  DOCUMENTS_TYPE_PARAM,
+  MINUTES_TYPE_PARAM_VALUE,
   NEW_ACTION_LABELS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -89,6 +91,8 @@ export const SHELL_PATHS = {
   thread: "/x/thread",
   /** A channel's members, pushed over it (#6979): `membersPath`. */
   members: "/x/members",
+  /** A member's page, pushed over the Directory or a list of people (3D3, #7435): `memberPath`. */
+  member: "/x/member",
   /** A search inside a conversation, pushed over it (#6993). */
   channelSearch: "/x/channel-search",
   /** A conversation's pinned messages, pushed over it (#6993). */
@@ -113,6 +117,8 @@ export const SHELL_PATHS = {
   resourceUpload: "/x/resource-upload",
   /** Who can see and edit, over Resources (3C9, #7301): `resourceAccessPath`. */
   resourceAccess: "/x/resource-access",
+  /** A file opened, over Resources (3C8, #7300): `resourceFilePath`. */
+  resourceFile: "/x/resource-file",
   /** A task's Edit, pushed over its screen (#7008): `taskEditPath`. */
   taskEdit: "/x/task-edit",
   /** Take / Edit attendance, pushed over its event (#7006): `attendancePath`. */
@@ -126,8 +132,14 @@ export const SHELL_PATHS = {
   settings: "/x/settings",
   /** One page of Settings or Chapter settings (#6456): `settingsPageRoute`. */
   settingsPage: "/x/settings-page",
-  /** Your corners and spacing (#6720), until your Settings hold it (#6456). */
-  appearance: "/x/appearance",
+  /** Edit profile, pushed over your Profile (3D5, #7437): `editProfilePath`. */
+  editProfile: "/x/edit-profile",
+  /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
+  serviceEntry: "/x/service-entry",
+  /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
+  prospect: "/x/prospect",
+  /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
+  recruitmentSignups: "/x/recruitment-signups",
   whatsNew: "/x/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
   newThing: "/x/new",
@@ -190,6 +202,57 @@ export function membersPath(channelId: string): string {
   return `${SHELL_PATHS.members}?${CHAT_LINK_CHANNEL_PARAM}=${encodeURIComponent(channelId)}`;
 }
 
+/** Which field Edit profile opens on: the one an Add on Profile named. */
+export const FOCUS_PARAM = "focus";
+
+/** Edit profile, opened on `focus` when an Add named a field (3D5, #7437). */
+export function editProfilePath(focus: string | null = null): string {
+  return focus
+    ? `${SHELL_PATHS.editProfile}?${FOCUS_PARAM}=${encodeURIComponent(focus)}`
+    : SHELL_PATHS.editProfile;
+}
+
+/** A service entry's page's name for which entry it is. */
+export const ENTRY_PARAM = "entry";
+
+/** One of your service entries, `/x/service-entry?entry=<id>` (3D6, #7438). */
+export function serviceEntryPath(entryId: string): string {
+  return `${SHELL_PATHS.serviceEntry}?${ENTRY_PARAM}=${encodeURIComponent(entryId)}`;
+}
+
+/** The member page's name for whose page it is: their `users.id`, as web's `?member=`. */
+export const MEMBER_PARAM = "member";
+
+/**
+ * The path of one member's page, `/x/member?member=<userId>` (3D3, #7435):
+ * pushed from a Directory row, a channel's members and who reacted.
+ */
+export function memberPath(userId: string): string {
+  return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/** The prospect screen's name for who it shows: their candidate id, as web's `?prospect=`. */
+export const PROSPECT_PARAM = "prospect";
+
+/** One prospect's screen, `/x/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
+export function prospectPath(candidateId: string): string {
+  return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
+}
+
+/** The Directory's name for the list it opens on: `invited`. */
+export const DIRECTORY_LIST_PARAM = "list";
+
+/**
+ * The Directory, `/x/directory`, or opened on Invited
+ * (`/x/directory?list=invited`), as Members and invites' "Invited, not
+ * joined yet" opens it, the way web's opens `/members?tab=invited`.
+ */
+export function directoryPath(list?: "invited"): string {
+  return list
+    ? `${PLACE_PATHS.directory}?${DIRECTORY_LIST_PARAM}=${list}`
+    : PLACE_PATHS.directory;
+}
+
 /** Resources' name for the place it stands in (3C3, #7295). */
 export const RESOURCES_FOLDER_PARAM = "folder";
 
@@ -203,6 +266,17 @@ export function resourcesPath(key: string | null): string {
     ? `${PLACE_PATHS.resources}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(key)}`
     : PLACE_PATHS.resources;
 }
+
+/**
+ * Resources opened on today's Minutes view (3C13, #7305), the phone's twin of
+ * web's `/documents?type=minutes`: the param and value both apps share
+ * (`@repo/validation` `document-links`). With no folder named it stands in
+ * the Minutes folder (`placeFromAddress`).
+ */
+export const RESOURCES_TYPE_PARAM = DOCUMENTS_TYPE_PARAM;
+
+/** Resources standing in the Minutes folder, for a hand-off from today's routes. */
+export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
 /** Resources' Who can see screen's name for its folder or file (3C9). */
 export const RESOURCE_ACCESS_ID_PARAM = "id";
@@ -220,6 +294,14 @@ export function resourceUploadPath(folder: string | null): string {
 /** A folder's Who can see and edit, or a file's Who can see, by its id. */
 export function resourceAccessPath(id: string): string {
   return `${SHELL_PATHS.resourceAccess}?${RESOURCE_ACCESS_ID_PARAM}=${encodeURIComponent(id)}`;
+}
+
+/** Resources' file viewer's name for its file (3C8). */
+export const RESOURCE_FILE_ID_PARAM = "id";
+
+/** A file opened in the phone's viewer, by its id. */
+export function resourceFilePath(id: string): string {
+  return `${SHELL_PATHS.resourceFile}?${RESOURCE_FILE_ID_PARAM}=${encodeURIComponent(id)}`;
 }
 
 /** The event screen's names for its event and Ask to be excused. */
@@ -402,9 +484,13 @@ export function notificationPath(
   return NOTIFICATION_PATHS[place];
 }
 
-/** A tab's path is opened by going down to the tabs, never pushed over them. */
+/**
+ * A tab's path is opened by going down to the tabs, never pushed over them,
+ * with or without the view it opens on (`CALENDAR_TASKS_PATH`).
+ */
 export function isTabPath(path: string): boolean {
-  return TAB_KEYS.some((key) => TABS[key].path === path);
+  const [page = ""] = path.split("?");
+  return TAB_KEYS.some((key) => TABS[key].path === page);
 }
 
 /**
@@ -417,6 +503,7 @@ export const CHAPTER_ONLY_PATHS: readonly string[] = [
   PLACE_PATHS.resources,
   SHELL_PATHS.resourceUpload,
   SHELL_PATHS.resourceAccess,
+  SHELL_PATHS.resourceFile,
   PLACE_PATHS.recruitment,
 ];
 
@@ -459,16 +546,30 @@ export function plusSheetActions<T extends string>(
 
 /**
  * One page of the phone's two Settings lists (3F, #6456),
- * `/x/settings-page?page=<id>`: the same nineteen pages as web's window.
+ * `/x/settings-page?page=<id>`: the same twenty pages as web's window.
  */
 export function settingsPageRoute(
   page: { id: string },
-  options: { straight?: boolean; view?: SettingsPageView } = {},
+  options: {
+    straight?: boolean;
+    view?: SettingsPageView;
+    /** The tier, role or group that screen opens (3F5, #7447). */
+    item?: string;
+    /** A feature page's tab (3F7, #7449). */
+    tab?: string;
+    /** One permission's Who can, opened from a feature page's row. */
+    can?: string;
+  } = {},
 ): string {
   let route = `${SHELL_PATHS.settingsPage}?page=${encodeURIComponent(page.id)}`;
   // A list a page opens as its own screen (3F2, #7444): Notifications'
-  // Conversations you changed, Chat's Blocked members.
+  // Conversations you changed, Chat's Blocked members, Chapter › Chat's
+  // reports (3F7).
   if (options.view) route = `${route}&view=${options.view}`;
+  // The tier, role or group that screen opens (3F5, #7447).
+  if (options.item) route = `${route}&item=${encodeURIComponent(options.item)}`;
+  if (options.tab) route = `${route}&tab=${encodeURIComponent(options.tab)}`;
+  if (options.can) route = `${route}&can=${encodeURIComponent(options.can)}`;
   // A chair's one area, opened in the list's place: its back goes to the
   // chapter's page, not to a list of one.
   return options.straight ? `${route}&straight=1` : route;

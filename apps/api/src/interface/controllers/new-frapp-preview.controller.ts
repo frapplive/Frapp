@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
-  ApiForbiddenResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -44,7 +43,7 @@ export class NewFrappPreviewController {
   @ApiOperation({
     summary: 'Get the caller’s new Frapp preview switch',
     description:
-      'Whether the caller is on the preview allowlist, and whether their switch is on. An account not on the allowlist reads `{ allowed: false, on: false }` and is shown no switch.',
+      'Whether the caller sees the preview switch (always true since 2026-12-10: every account may preview), whether their switch is on, and whether they have closed the first-time notice. An account that never pressed it reads `{ allowed: true, on: false, notice_seen: false }`.',
   })
   @ApiOkResponse({ type: NewFrappPreviewDto })
   get(@CurrentUser('id') userId: string): Promise<NewFrappPreviewDto> {
@@ -55,17 +54,16 @@ export class NewFrappPreviewController {
   @ApiOperation({
     summary: 'Turn the caller’s new Frapp preview on or off',
     description:
-      'Only an account on the preview allowlist can turn it on. Turning it off is accepted from any account: one not on the allowlist is answered `{ allowed: false, on: false }` and nothing is written, so an account taken off the allowlist can still leave the new app. Idempotent. The web app mirrors the answer into its `frapp_new` cookie.',
+      'Any signed-in account can turn it on or off; the first press adds its row. `notice_seen: true` records that the caller closed the first-time notice, and never changes `on`. Idempotent: setting either to what it already is writes nothing. The web app mirrors the answer into its `frapp_new` cookie.',
   })
   @ApiOkResponse({ type: NewFrappPreviewDto })
-  @ApiForbiddenResponse({
-    description:
-      'The caller asked to turn the preview on and is not on the preview allowlist (`new_frapp.not_allowed`). Nothing is written.',
-  })
   set(
     @CurrentUser('id') userId: string,
     @Body() dto: SetNewFrappPreviewDto,
   ): Promise<NewFrappPreviewDto> {
-    return this.preview.set(userId, dto.on);
+    return this.preview.set(userId, {
+      on: dto.on,
+      notice_seen: dto.notice_seen,
+    });
   }
 }

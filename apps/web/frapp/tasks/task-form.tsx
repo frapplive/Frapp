@@ -10,6 +10,7 @@ import {
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
+  taskFormDraftOfSeed,
   taskFormDraftOf,
   taskFormSave,
   taskFormUnmet,
@@ -21,20 +22,28 @@ import {
   type TaskFormEdit,
   type TaskFormField,
   type TaskFormStored,
+  type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
   useActiveChapterId,
   useCreateTask,
   useMemberDisplayNames,
   useMyPermissions,
+  useAcceptAiSuggestion,
   useUpdateTask,
   useViewerUserId,
+  type AiSuggestionGuess,
 } from "@repo/hooks";
+import {
+  suggestedTaskRefusal,
+  suggestionEditsFromForm,
+} from "@repo/hooks/suggested-task-card";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
+  AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
@@ -53,7 +62,12 @@ import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { TextArea, TextField } from "../ui/field";
 import { Face } from "../ui/face";
-import { FormPane, FormTitle, PropertyRow, useFocusFirst } from "../ui/form-pane";
+import {
+  FormPane,
+  FormTitle,
+  PropertyRow,
+  useFocusFirst,
+} from "../ui/form-pane";
 import { IconButton } from "../ui/icon-button";
 import { Choice } from "../ui/segments";
 import { TimeField } from "../ui/time-field";
@@ -121,13 +135,17 @@ export function NewTaskPane({
     if (chat && body.assignee_id) {
       const input: TaskInput = { ...body, assignee_id: body.assignee_id };
       void kept.send(() =>
-        postFromForm(() => chat.post(input), CREATE_CARD_WORDS.taskUnconfirmed, {
-          report: (error) =>
-            Sentry.captureException(error, {
-              tags: { plus_menu_form: "task" },
-            }),
-          lasting: (line) => toast({ line, lasting: true }),
-        }),
+        postFromForm(
+          () => chat.post(input),
+          CREATE_CARD_WORDS.taskUnconfirmed,
+          {
+            report: (error) =>
+              Sentry.captureException(error, {
+                tags: { plus_menu_form: "task" },
+              }),
+            lasting: (line) => toast({ line, lasting: true }),
+          },
+        ),
       );
       return;
     }
@@ -174,6 +192,87 @@ export function NewTaskPane({
   );
 }
 
+/** A suggested task as Change before creating opens it. */
+export interface SuggestionFormSeed extends TaskFormSeed {
+  suggestionId: string;
+  /** What the card guessed, for the change log only. */
+  guessed?: AiSuggestionGuess;
+}
+
+/**
+ * Change before creating (cutover 3B7, #7289; `spec/behavior/meetings.md`
+ * § Suggested tasks): New task's own form, opened on the suggestion as the
+ * card stood, whose Create task accepts the suggestion with exactly what the
+ * form holds, so the task is made under the officer's permission, keeps the
+ * minutes' id and is no longer offered.
+ */
+export function SuggestionTaskPane({
+  seed,
+  onClose,
+  onCreated,
+  back,
+}: {
+  seed: SuggestionFormSeed;
+  onClose: () => void;
+  onCreated: () => void;
+  back?: { to: string; onBack: () => void };
+}) {
+  const accept = useAcceptAiSuggestion();
+  const paid = usePaidWriteHold();
+  const [draft, setDraft] = useState<TaskFormDraft>(() =>
+    taskFormDraftOfSeed(seed),
+  );
+  const [changed, setChanged] = useState(false);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const submit = async () => {
+    const checked = checkTaskForm(draft, new Date());
+    if (!checked.ok) {
+      setProblem({ field: checked.field, text: checked.problem });
+      return;
+    }
+    setProblem(null);
+    setFailure(null);
+    const body = checked.value;
+    try {
+      await accept.mutateAsync({
+        id: seed.suggestionId,
+        guessed: seed.guessed,
+        task: suggestionEditsFromForm(body, draft.assigneeIds),
+      });
+      toast({ line: AI_SUGGESTION_COPY.created });
+      onCreated();
+    } catch (error) {
+      setFailure(suggestedTaskRefusal(error));
+    }
+  };
+
+  return (
+    <TaskFormFrame
+      heading={AI_SUGGESTION_COPY.change}
+      actionLabel={AI_SUGGESTION_COPY.accept}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        setChanged(true);
+        setDraft(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={accept.isPending || paid.loading}
+      onAction={() => void submit()}
+      onClose={onClose}
+      back={back}
+      width="fill"
+      restored={false}
+      onDiscard={onClose}
+      failure={failure}
+      changed={changed}
+    />
+  );
+}
+
 /**
  * Edit, the same form, from a task's page (`/events?task=<id>&edit=1`): it
  * sends only what changed, to one person. On the copy of a repeating task
@@ -206,9 +305,9 @@ export function EditTaskPane({
       try {
         await update.mutateAsync({
           id: task.id,
-          body: (scope === "series" ? taskSeriesBody(body) : body) as Parameters<
-            typeof update.mutateAsync
-          >[0]["body"],
+          body: (scope === "series"
+            ? taskSeriesBody(body)
+            : body) as Parameters<typeof update.mutateAsync>[0]["body"],
         });
         toast({ line: TASK_FORM_LABELS.saved });
         return null;
@@ -370,7 +469,9 @@ function TaskFormFrame({
             aria-label={TASK_FORM_LABELS.name}
             aria-invalid={problemOf("title") ? true : undefined}
             placeholder={TASK_FORM_LABELS.name}
-            onChange={(event) => update({ ...draft, title: event.target.value })}
+            onChange={(event) =>
+              update({ ...draft, title: event.target.value })
+            }
           />
           {problemOf("title") ? (
             <p role="alert" className="fr:m-0 fr:text-meta fr:text-bad">
@@ -390,7 +491,10 @@ function TaskFormFrame({
         />
       }
     >
-      <PropertyRow label={TASK_FORM_LABELS.people} problem={problemOf("people")}>
+      <PropertyRow
+        label={TASK_FORM_LABELS.people}
+        problem={problemOf("people")}
+      >
         {draft.assigneeIds.map((id) => {
           const name = people.nameOf("person", id);
           return (
@@ -487,7 +591,10 @@ function TaskFormFrame({
         />
       </PropertyRow>
       {givesPoints ? (
-        <PropertyRow label={TASK_FORM_LABELS.points} problem={problemOf("points")}>
+        <PropertyRow
+          label={TASK_FORM_LABELS.points}
+          problem={problemOf("points")}
+        >
           <TextField
             size="base"
             inputMode="numeric"

@@ -17,20 +17,20 @@ import {
   Users,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
   RESOURCES_WORDS,
-  RESOURCE_MENU_GROUP,
   UPLOAD_WORDS,
-  driveFolderUrl,
   fileMenu,
   folderMenu,
   menuFolderOf,
+  minutesOpeningWebHref,
   resourcePlaceOf,
   selectDownloadUrl,
   selectForcedDownloadUrl,
   useDocumentDownloadUrl,
+  useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
@@ -45,6 +45,11 @@ import {
   inspectDocumentFile,
   putDocumentFile,
 } from "@repo/hooks/document-file-upload";
+import {
+  libraryHasMinutes,
+  resourceMenuEntries,
+  useResourceMenuState,
+} from "@repo/hooks/use-resource-menu";
 import { acceptAttribute, documentWebHref } from "@repo/validation";
 import type { MenuEntry } from "../ui/menu";
 import { toastLine } from "../root/toast-bridge";
@@ -54,15 +59,13 @@ import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
   NewFolderDialog,
+  RESOURCE_TOASTS,
   RenameResourceDialog,
-  type NewFolderTarget,
-  type ResourceTarget,
 } from "./resource-dialogs";
 import { MoveResourceDialog } from "./resource-move";
 import {
   accessPath,
   folderPath,
-  minutesPath,
   uploadPath,
 } from "./resource-paths";
 
@@ -89,22 +92,14 @@ export function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {
-  const entries: MenuEntry[] = [];
-  let group: number | null = null;
-  for (const row of rows) {
-    const at = RESOURCE_MENU_GROUP[row.action];
-    if (group !== null && at !== group) entries.push("separator");
-    group = at;
-    entries.push({
-      label: row.label,
-      icon: ICONS[row.action],
-      onSelect: () => act(row.action),
-      trailing:
-        row.action === "open-in-drive" ? <ArrowUpRight aria-hidden /> : undefined,
-      danger: row.destructive,
-    });
-  }
-  return entries;
+  return resourceMenuEntries(rows, act, (row, onSelect) => ({
+    label: row.label,
+    icon: ICONS[row.action],
+    onSelect,
+    trailing:
+      row.action === "open-in-drive" ? <ArrowUpRight aria-hidden /> : undefined,
+    danger: row.destructive,
+  }));
 }
 
 /** Copies an address in Frapp, whole, and says so. */
@@ -121,13 +116,6 @@ function openTab(url: string) {
   window.open(url, "_blank", "noopener,noreferrer");
 }
 
-type Dialog =
-  | { kind: "rename" | "delete"; target: ResourceTarget }
-  | { kind: "details"; doc: ResourceDocumentRow }
-  | { kind: "move"; files: readonly ResourceDocumentRow[]; onMoved?: () => void }
-  | { kind: "new-folder"; target: NewFolderTarget }
-  | null;
-
 /**
  * Resources' one menu on web (3C5, #7297; R4Menus): the rows `fileMenu` and
  * `folderMenu` list, nothing added and nothing greyed, each doing its job.
@@ -137,7 +125,8 @@ type Dialog =
  * and Who can see over the place (`uploadPath`, `accessPath`), New folder
  * and Move are dialogs, and Upload a new version picks the file and sends
  * it (3C6, #7298; 3C9, #7301). A file opens in the new look's viewer (3C7,
- * #7299), and minutes their meeting's page until 3B builds its own.
+ * #7299), and minutes on their meeting's page (3C10, #7302;
+ * `minutesOpening`). Copy link gives the minutes' own `/meetings/<id>`.
  */
 export function useResourceMenu(
   data: ResourcesData,
@@ -147,11 +136,19 @@ export function useResourceMenu(
   openFileId: string | null = null,
 ) {
   const router = useRouter();
-  const [dialog, setDialog] = useState<Dialog>(null);
   const fetchUrl = useDocumentDownloadUrl();
-  const setPin = useSetDocumentPin();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
+  // Which meeting each minutes row files, for where a press on it goes:
+  // read only where some minutes are in the library.
+  const minutesMeetings = useMinutesMeetings({ enabled: libraryHasMinutes(data) });
+  const menu = useResourceMenuState({
+    minutes: minutesMeetings,
+    setPin: useSetDocumentPin(),
+    openPage: openTab,
+    copyLink,
+    toasts: RESOURCE_TOASTS,
+  });
   // Upload a new version: the file input, and the file it replaces.
   const versionInput = useRef<HTMLInputElement>(null);
   const versionOf = useRef<ResourceDocumentRow | null>(null);
@@ -207,10 +204,12 @@ export function useResourceMenu(
   // A file opens in the viewer at its own address (3C7, `resource-file.tsx`):
   // it reads the file through its inline link and never loads that link as
   // a page (`chapter-docs.md` § Two links), which a bare new tab would.
+  const fileHref = (doc: ResourceDocumentRow) =>
+    doc.meeting_id
+      ? minutesOpeningWebHref(menu.minutesOf(doc.meeting_id))
+      : documentWebHref(doc.id);
   const openFile = (doc: ResourceDocumentRow) => {
-    router.push(
-      doc.meeting_id ? minutesPath(doc.meeting_id) : documentWebHref(doc.id),
-    );
+    router.push(fileHref(doc));
   };
 
   const download = (doc: ResourceDocumentRow) => {
@@ -230,24 +229,6 @@ export function useResourceMenu(
     );
   };
 
-  const pin = (
-    target: { kind: "folder" | "document"; id: string },
-    pinned: boolean,
-  ) =>
-    setPin.mutate(
-      { target, pinned },
-      {
-        onSuccess: () =>
-          toast({
-            line: pinned
-              ? RESOURCES_WORDS.pinnedDone
-              : RESOURCES_WORDS.unpinned,
-          }),
-        onError: (error) =>
-          toast({ line: toastLine(RESOURCES_WORDS.cantPin, errorCopy(error)) }),
-      },
-    );
-
   const fileEntries = (
     index: ResourcesIndex,
     doc: ResourceDocumentRow,
@@ -259,100 +240,27 @@ export function useResourceMenu(
       folders: data.folderRows,
       viewer: data.viewer,
     }).filter((row) => !(options?.opened && row.action === "open"));
-    return menuEntries(rows, (action) => {
-      switch (action) {
-        case "open":
-          openFile(doc);
-          return;
-        case "open-in-drive":
-          if (doc.drive_url) openTab(doc.drive_url);
-          return;
-        case "download":
-          download(doc);
-          return;
-        case "copy-link":
-          copyLink(
-            doc.meeting_id ? minutesPath(doc.meeting_id) : documentWebHref(doc.id),
-          );
-          return;
-        case "details":
-          setDialog({ kind: "details", doc });
-          return;
-        case "pin":
-        case "unpin":
-          pin({ kind: "document", id: doc.id }, action === "pin");
-          return;
-        case "rename":
-        case "delete":
-          setDialog({ kind: action, target: { type: "file", doc } });
-          return;
-        case "access":
-          router.push(accessPath(doc.id, doc.folder ?? null));
-          return;
-        case "move":
-          setDialog({ kind: "move", files: [doc] });
-          return;
-        case "new-version":
-          versionOf.current = doc;
+    return menuEntries(rows, (action) =>
+      menu.fileAction(doc, action, {
+        open: openFile,
+        download,
+        access: (file) => router.push(accessPath(file.id, file.folder ?? null)),
+        newVersion: (file) => {
+          versionOf.current = file;
           versionInput.current?.click();
-          return;
-        default:
-          return;
-      }
-    });
+        },
+      }),
+    );
   };
 
-  const folderEntries = (place: ResourcesPlace): MenuEntry[] => {
-    const folder = place.folder;
-    return menuEntries(folderMenu(folder), (action) => {
-      switch (action) {
-        case "open":
-          router.push(folderPath(folder?.name ?? place.key));
-          return;
-        case "open-in-drive":
-          if (folder?.drive_folder_id) {
-            openTab(driveFolderUrl(folder.drive_folder_id));
-          }
-          return;
-        case "copy-link":
-          // By its full name, which today's page opens too: most of the
-          // chapter is still on it. The new page reads either.
-          copyLink(folderPath(folder?.name ?? place.key));
-          return;
-        case "pin":
-        case "unpin":
-          if (folder) pin({ kind: "folder", id: folder.id }, action === "pin");
-          return;
-        case "rename":
-        case "delete":
-          if (folder) {
-            setDialog({ kind: action, target: { type: "folder", place } });
-          }
-          return;
-        case "new-folder":
-          setDialog({ kind: "new-folder", target: { inside: place } });
-          return;
-        case "upload-here":
-          if (folder) router.push(uploadPath(folder.name));
-          return;
-        case "access":
-          if (folder) router.push(accessPath(folder.id, folder.name));
-          return;
-        default:
-          return;
-      }
-    });
-  };
-
-  /** Move several files at once: a folder's selection. */
-  const moveFiles = (
-    files: readonly ResourceDocumentRow[],
-    onMoved?: () => void,
-  ) => setDialog({ kind: "move", files, onMoved });
-
-  /** New folder at the top, or inside the place. */
-  const newFolder = (inside: ResourcesPlace | null) =>
-    setDialog({ kind: "new-folder", target: { inside } });
+  const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
+    menuEntries(folderMenu(place.folder), (action) =>
+      menu.folderAction(place, action, {
+        open: (at) => router.push(folderPath(at.folder?.name ?? at.key)),
+        uploadHere: (folder) => router.push(uploadPath(folder.name)),
+        access: (folder) => router.push(accessPath(folder.id, folder.name)),
+      }),
+    );
 
   const dialogs = (
     <>
@@ -372,23 +280,20 @@ export function useResourceMenu(
         }}
       />
       <MoveResourceDialog
-        files={dialog?.kind === "move" ? dialog.files : []}
+        files={menu.shown.move}
         data={data}
-        onClose={() => setDialog(null)}
-        onMoved={dialog?.kind === "move" ? dialog.onMoved : undefined}
+        onClose={menu.close}
+        onMoved={menu.shown.onMoved}
       />
       <NewFolderDialog
-        target={dialog?.kind === "new-folder" ? dialog.target : null}
-        onClose={() => setDialog(null)}
+        target={menu.shown.newFolder}
+        onClose={menu.close}
         onMade={(name) => router.push(folderPath(name))}
       />
-      <RenameResourceDialog
-        target={dialog?.kind === "rename" ? dialog.target : null}
-        onClose={() => setDialog(null)}
-      />
+      <RenameResourceDialog target={menu.shown.rename} onClose={menu.close} />
       <DeleteResourceDialog
-        target={dialog?.kind === "delete" ? dialog.target : null}
-        onClose={() => setDialog(null)}
+        target={menu.shown.delete}
+        onClose={menu.close}
         onDeletedFile={(doc) => {
           if (doc.id !== openFileId) return;
           const place = data.index ? resourcePlaceOf(data.index, doc) : null;
@@ -403,10 +308,10 @@ export function useResourceMenu(
         }}
       />
       <ResourceDetails
-        doc={dialog?.kind === "details" ? dialog.doc : null}
+        doc={menu.shown.details}
         index={data.index}
         audience={data.audience}
-        onClose={() => setDialog(null)}
+        onClose={menu.close}
       />
     </>
   );
@@ -415,9 +320,12 @@ export function useResourceMenu(
     fileEntries,
     folderEntries,
     openFile,
+    /** Where a file's address goes, once the minutes read has settled. */
+    fileHref,
+    minutesSettled: minutesMeetings.settled,
     download,
-    moveFiles,
-    newFolder,
+    moveFiles: menu.moveFiles,
+    newFolder: menu.newFolder,
     dialogs,
   };
 }

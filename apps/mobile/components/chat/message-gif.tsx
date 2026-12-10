@@ -1,25 +1,8 @@
-import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Image } from "expo-image";
-import * as Sentry from "@sentry/react-native";
-import { useAutoplayGifs } from "@repo/hooks";
 import { gifBoxSize, type MessageGif } from "@repo/chat-core/types";
+import { useGifPlayback } from "@/lib/chat/gif-animation";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-
-/**
- * A play or pause the native side refused. The call looks the view up by tag
- * on the main thread, so a row the list unmounted or recycled since then
- * rejects with "ViewNotFound: Unable to find the 'ImageView' view": there is
- * nothing left to play or pause, and that one is dropped. Anything else is
- * reported, since the GIF may now disagree with its badge.
- */
-function reportAnimationError(error: unknown) {
-  if (error instanceof Error && error.message.includes("ViewNotFound")) return;
-  Sentry.captureException(error, {
-    level: "warning",
-    fingerprint: ["expo-image", "gif-animation"],
-  });
-}
 
 /** A GIF's box in the thread: at most 240pt wide or 180pt tall. */
 const GIF_MAX = { width: 240, height: 180 };
@@ -45,30 +28,7 @@ export function MessageGifImage({
 }) {
   const { tokens } = useFrappTheme();
   const size = gifBoxSize(gif, GIF_MAX);
-  const still = !useAutoplayGifs();
-  const [played, setPlayed] = useState(false);
-  // A tap's play lasts while the switch stays off: turned on and off again,
-  // the GIF starts still. Reset during render, not in an effect.
-  const [playedUnder, setPlayedUnder] = useState(still);
-  if (playedUnder !== still) {
-    setPlayedUnder(still);
-    if (played) setPlayed(false);
-  }
-  const playing = !still || played;
-  const image = useRef<Image>(null);
-  // The first render's state needs no call: expo-image applies `autoplay`
-  // when the image loads. Only a later change (a tap, or the switch
-  // flipping) goes through the handle (FRAPP-MOBILE-14).
-  const applied = useRef(playing);
-  useEffect(() => {
-    if (applied.current === playing) return;
-    applied.current = playing;
-    const handle = image.current;
-    if (!handle) return;
-    (playing ? handle.startAnimating() : handle.stopAnimating()).catch(
-      reportAnimationError,
-    );
-  }, [playing]);
+  const { still, played, playing, toggle, image } = useGifPlayback();
 
   const label = gif.title ? `GIF: ${gif.title}` : "GIF";
   return (
@@ -78,7 +38,7 @@ export function MessageGifImage({
       accessibilityHint={
         still ? (played ? "Pauses the GIF" : "Plays the GIF") : undefined
       }
-      onPress={still ? () => setPlayed((now) => !now) : undefined}
+      onPress={still ? toggle : undefined}
       onLongPress={onLongPress}
       style={[
         styles.frame,

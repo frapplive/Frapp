@@ -9,6 +9,9 @@ const reply = (status: number, body?: unknown) =>
 describe("waitlistApiUrl", () => {
   it("uses the configured API origin without a trailing slash", () => {
     expect(waitlistApiUrl("https://api.frapp.live/")).toBe("https://api.frapp.live");
+    // The deployed value is Infisical's ${API_URL}, which carries /v1.
+    expect(waitlistApiUrl("https://api.frapp.live/v1")).toBe("https://api.frapp.live");
+    expect(waitlistApiUrl("https://api.frapp.live/v1/")).toBe("https://api.frapp.live");
   });
 
   it("falls back to the local API when nothing is set", () => {

@@ -9,6 +9,7 @@ import {
 } from "@repo/chat-core/discord-author-reads";
 import {
   DISCORD_LINK_RETURN_COPY,
+  DISCORD_UNLINK_COPY,
   discordLinkedMessage,
   discordUnlinkedMessage,
   errorCopy,
@@ -144,9 +145,9 @@ export function useDiscordLinkConnection({
 
   async function confirmUnlink() {
     const ok = await confirmAlert({
-      title: "Unlink Discord?",
-      body: "Your imported Discord messages go back to showing your Discord name. You can link again any time.",
-      confirmLabel: "Unlink",
+      title: DISCORD_UNLINK_COPY.title,
+      body: DISCORD_UNLINK_COPY.line,
+      confirmLabel: DISCORD_UNLINK_COPY.confirm,
       destructive: true,
     });
     if (!ok) return;

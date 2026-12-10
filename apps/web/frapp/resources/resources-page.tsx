@@ -1,46 +1,70 @@
 "use client";
 
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import {
+  BACKWORK_WORDS,
   RESOURCES_WORDS,
+  backworkViewer,
+  isMinutesPlace,
   isResourcesDayOne,
-  placeFromParam,
+  placeFromAddress,
+  resourcesViews,
+  useMinutesList,
+  useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
+  type MinutesListFilter,
 } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  mayUploadDocuments,
+  minutesFilterRows,
+  resourcesViewOptions,
+  type ResourcesView,
+} from "@repo/hooks/resources-page-model";
+import {
+  MINUTES_TYPE_PARAM_VALUE,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
+import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
-import { PaneHeader } from "../ui/pane-header";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { BackworkView } from "./backwork/backwork-view";
+import {
+  BACKWORK_UPLOAD_PATH,
+  BACKWORK_VIEW,
+  BACKWORK_VIEW_PATH,
+  BACKWORK_CLEANUP_PATH,
+} from "./backwork/backwork-paths";
 import { FolderAccessPane, FileAccessPane } from "./resource-access";
 import { useResourceMenu } from "./resource-menu";
 import { ResourceFile } from "./resource-file";
-import { folderPath, uploadPath } from "./resource-paths";
+import { folderPath, todaysPage, uploadPath } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
+import { DrivePane } from "./drive-settings";
 import { DriveStatusButton } from "./drive-status";
 import { ResourcesEmpty } from "./resources-empty";
+import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
 
-type ResourcesView = "documents" | "backwork";
-
-const VIEWS = [
-  { value: "documents", label: RESOURCES_WORDS.documents },
-  { value: "backwork", label: RESOURCES_WORDS.backwork },
-] as const satisfies readonly { value: ResourcesView; label: string }[];
-
 /**
  * Resources in the new look (3C2 to 3C5, #7294 to #7297; boards R4Docs,
  * R4Folder, R4Inside, R4Search, R4Menus, R4Empty), at `/documents`.
- * Documents and Backwork in the header (Backwork's own list is 3C12), and
- * Upload for whoever may add a file.
+ * Documents and Backwork in the header, each only for whoever has it
+ * (`resourcesViews`), and Upload for whoever may add a file. Backwork is
+ * at `?view=backwork` (3C12, #7304; `backwork/backwork-view.tsx`), so Back
+ * and a link land on it; its Upload is bulk upload.
  *
  * The body is the top of Documents (Pinned, Changed lately, the first
  * level's folders), or a place you stepped into, with the path across the
@@ -49,42 +73,92 @@ const VIEWS = [
  * What each part lists is worked out once for web and the phone
  * (`@repo/hooks/resources-view`).
  *
+ * The Minutes folder and a series folder in it (`minutes_series_key`) are
+ * drawn as one dated list instead of folder rows (3C10 + 3B10, #7302 and
+ * #7284; R7Find, `resources-minutes.tsx`): its All | Chapter | Exec |
+ * Committees is the header's Filter, and the field searches the minutes'
+ * titles and their In short line. Both are the page's own state, as
+ * Gallery's are, never the address.
+ *
  * `?document=<id>` opens that file in the pane instead (3C7, #7299;
  * `resource-file.tsx`), the address a file's Copy link and a Frapp link to
  * it already name. `?panel=upload` turns the pane into Upload over the
  * place (3C6, #7298), and `?access=<id>` into a folder's Who can see and
  * edit or a file's Who can see (3C9, #7301): the addresses today's page
  * opens the same jobs at. The Drive symbol beside the title is 3C11's
- * (#7303).
+ * (#7303); `?panel=drive` is Drive's settings (3C13, #7505).
+ *
+ * Today's last two addresses land here too (3C13, #7305): its Minutes view,
+ * `?type=minutes`, stands in the Minutes folder (`placeFromAddress`), and
+ * New's Upload, `?new=1`, is replaced by Upload over the place, the
+ * one-shot mark taken off as today's page takes it. `new=minutes` (New
+ * minutes) is today's form still: `preview.js` keeps that address there.
  */
 export function ResourcesPage() {
   const router = useRouter();
   const params = useSearchParams();
   const page = shellPage(PLACE_PATHS.resources);
-  const data = useResourcesData();
+  const { access } = useShellAccess();
+  const views = resourcesViews(access);
+  const view: ResourcesView =
+    params.get(WEB_ADDRESS_PARAMS.documents.view) === BACKWORK_VIEW &&
+    views.includes("backwork")
+      ? "backwork"
+      : views[0]!;
+  const backwork = backworkViewer(access.permissions);
+  const { hold } = usePaidWriteHold();
+  const data = useResourcesData({ enabled: views.includes("documents") });
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
-  const place = data.index ? placeFromParam(data.index, folderParam) : undefined;
+  const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
+  const place = data.index
+    ? placeFromAddress(data.index, folderParam, typeParam)
+    : undefined;
   const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
-  const [view, setView] = useState<ResourcesView>("documents");
+  const setView = (next: ResourcesView) =>
+    router.push(next === "backwork" ? BACKWORK_VIEW_PATH : PLACE_PATHS.resources);
   const panelParam = params.get(WEB_ADDRESS_PARAMS.documents.panel);
   const accessParam = params.get(WEB_ADDRESS_PARAMS.documents.access);
   // Select mode, for a Move of several files: the place it was turned on in.
   const [selectingAt, setSelectingAt] = useState<string | null>(null);
 
   // What is typed is the place's own: stepping somewhere else starts clean.
+  // The place is the folder, or with none `?type=minutes`'s Minutes folder,
+  // so both name it.
+  const placeAddress = `${folderParam ?? ""}\u0000${typeParam ?? ""}`;
   const [typed, setTyped] = useState("");
-  const [typedAt, setTypedAt] = useState(folderParam);
-  if (typedAt !== folderParam) {
-    setTypedAt(folderParam);
+  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
+  const [typedAt, setTypedAt] = useState(placeAddress);
+  if (typedAt !== placeAddress) {
+    setTypedAt(placeAddress);
     setTyped("");
+    setMinutesFilter("all");
   }
   // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
   // up with the keys, and the list follows a moment behind.
   const query = useDeferredValue(typed);
+  const now = useNowDate();
+  // The Minutes folder's dated list (R7Find), null anywhere else.
+  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+    place: place ?? null,
+    filter: minutesFilter,
+    query,
+    now,
+  });
+  const minutesFilters = minutesFilterRows(minutesList, minutesFilter, setMinutesFilter);
 
-  const mayUpload = data.viewer.uploads || data.viewer.manages;
+  const mayUpload = mayUploadDocuments(data.viewer);
+  // New's Upload (`?new=1`): once the library has read, so the place it
+  // stands in is the one Upload opens over.
+  const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
+  const opensUpload =
+    newIntent !== null && newIntent !== MINUTES_TYPE_PARAM_VALUE;
+  const uploadOver = place?.folder?.name ?? folderParam;
+  const settled = !!data.index || data.failed;
+  useEffect(() => {
+    if (opensUpload && settled) router.replace(uploadPath(uploadOver));
+  }, [opensUpload, settled, uploadOver, router]);
   // A folder's address names it in full, as today's page does, so leaving
   // the preview (or a link opened without it) lands on the same folder; the
   // "…" row, which no name opens, goes by its key.
@@ -93,7 +167,7 @@ export function ResourcesPage() {
     router.push(folderPath(folder?.name ?? key));
   };
 
-  if (fileParam) {
+  if (fileParam && view === "documents") {
     return <ResourceFile id={fileParam} data={data} menu={menu} />;
   }
 
@@ -104,7 +178,12 @@ export function ResourcesPage() {
   // folder it stood in is the one it opens on.
   const mayAddSomewhere =
     mayUpload || (data.folderRows ?? []).some((row) => row.my_can_add);
-  if (panelParam === "upload" && mayAddSomewhere && data.index) {
+  if (
+    view === "documents" &&
+    panelParam === "upload" &&
+    mayAddSomewhere &&
+    data.index
+  ) {
     return (
       <ResourceUploadPane
         data={data}
@@ -113,7 +192,12 @@ export function ResourcesPage() {
       />
     );
   }
-  if (accessParam && data.index) {
+  // Drive's settings, for whoever manages the documents (3C13, #7505): the
+  // Drive symbol's Drive settings for one without Settings' Resources page.
+  if (view === "documents" && panelParam === "drive" && data.viewer.manages) {
+    return <DrivePane onBack={backToPlace} />;
+  }
+  if (view === "documents" && accessParam && data.index) {
     const accessFolder = data.folderRows?.find((row) => row.id === accessParam);
     if (accessFolder && accessFolder.my_level === "manage") {
       return (
@@ -128,7 +212,7 @@ export function ResourcesPage() {
 
   let body;
   if (view === "backwork") {
-    body = <EmptyLine>{RESOURCES_WORDS.backworkSoon}</EmptyLine>;
+    body = <BackworkView viewer={backwork} hold={hold} />;
   } else if (data.failed) {
     body = (
       <ErrorCard
@@ -161,7 +245,25 @@ export function ResourcesPage() {
   } else if (place === undefined && isResourcesDayOne(data.index)) {
     body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
-    const list = query.trim() ? (
+    const list =
+      minutesList && place && isMinutesPlace(place) && selectingAt !== place.key ? (
+        <>
+          <ActiveFilterChips filters={minutesFilters} />
+          <ResourcesMinutes
+            list={minutesList}
+            index={data.index}
+            data={data}
+            menu={menu}
+            filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reread={rereadMinutes}
+            onClearFilter={() => {
+              setMinutesFilter("all");
+              setTyped("");
+            }}
+            onOpenPlace={open}
+          />
+        </>
+      ) : query.trim() ? (
       <ResourcesSearch
         index={data.index}
         library={library}
@@ -215,27 +317,64 @@ export function ResourcesPage() {
       <PaneHeader
         title={page.title}
         views={
-          <ViewSwitch
-            label={RESOURCES_WORDS.views}
-            views={VIEWS}
-            value={view}
-            onChange={setView}
-          />
+          views.length > 1 ? (
+            <ViewSwitch
+              label={RESOURCES_WORDS.views}
+              views={resourcesViewOptions(views)}
+              value={view}
+              onChange={setView}
+            />
+          ) : undefined
         }
-        panes={<DriveStatusButton enabled={data.viewer.manages} />}
+        filter={
+          view === "documents" && minutesList && minutesList.total > 0 ? (
+            <FilterButton count={minutesFilter === "all" ? 0 : 1}>
+              <FilterRowsBody filters={minutesFilters} />
+            </FilterButton>
+          ) : undefined
+        }
+        panes={
+          view === "documents" ? (
+            <DriveStatusButton enabled={data.viewer.manages} />
+          ) : undefined
+        }
         more={
-          data.viewer.manages && !place && view === "documents"
-            ? [
-                {
-                  label: RESOURCES_WORDS.newFolder,
-                  icon: <FolderPlus />,
-                  onSelect: () => menu.newFolder(null),
-                },
-              ]
-            : undefined
+          view === "backwork"
+            ? backwork.admin
+              ? [
+                  {
+                    // The clean-up list with Delete for an unused entry is
+                    // today's page's still (`backwork-taxonomy-drawer.tsx`).
+                    label: BACKWORK_WORDS.cleanUp,
+                    icon: <Wrench />,
+                    onSelect: () => router.push(todaysPage(BACKWORK_CLEANUP_PATH)),
+                    disabled: Boolean(hold),
+                    detail: hold ?? undefined,
+                  },
+                ]
+              : undefined
+            : data.viewer.manages && !place
+              ? [
+                  {
+                    label: RESOURCES_WORDS.newFolder,
+                    icon: <FolderPlus />,
+                    onSelect: () => menu.newFolder(null),
+                  },
+                ]
+              : undefined
         }
         action={
-          mayUpload ? (
+          view === "backwork" ? (
+            backwork.uploads ? (
+              <Button
+                variant="main"
+                unmet={hold}
+                onClick={() => router.push(BACKWORK_UPLOAD_PATH)}
+              >
+                {BACKWORK_WORDS.upload}
+              </Button>
+            ) : undefined
+          ) : mayUpload ? (
             <Button
               variant="main"
               onClick={() =>

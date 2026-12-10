@@ -82,13 +82,19 @@ import { useComposerAttach } from "./composer-attach";
 import { useComposerMentions } from "./composer-mentions";
 import { useConversationMenu } from "./conversation-menu";
 import { useForward } from "./use-forward";
+import { useSendMinutesHere } from "./use-send-minutes";
 import { useJumpRequests } from "./jump-request";
 import { useMessageActions } from "./message-actions";
 import { useMessageJump } from "./message-jump";
 import type { RowKit } from "./message-row";
 import { OverBackgroundContext } from "./over-background";
 import { useReactorsSheet } from "./reactors-sheet";
-import { reactionToggle, useMentionTargets, useRowPeople } from "./row-people";
+import {
+  reactionToggle,
+  useMentionTargets,
+  useReplyQuotes,
+  useRowPeople,
+} from "./row-people";
 import {
   ChannelMissing,
   ConversationFrame,
@@ -100,6 +106,12 @@ import { JumpLine, Timeline } from "./timeline";
 
 /** A new message's words that the outbox refused (as `send`'s own line). */
 const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
+
+/**
+ * What this screen stages itself: a reply or an edit. A forward and minutes
+ * are `useForward`'s.
+ */
+type StagedHere = Extract<ComposerTarget, { kind: "reply" | "edit" }>;
 
 /**
  * One channel on the phone (#6851, the phone's half of R6Chat), pushed over
@@ -140,7 +152,8 @@ const FIRST_MESSAGE_NOT_QUEUED = "Couldn't queue that message. Try again.";
  *
  * Forward in a message's sheet asks only where (#7028), and the message
  * then waits above the composer of the conversation picked: this one, or
- * one pushed over it (`useForward`).
+ * one pushed over it (`useForward`). Posted minutes sent here from the event
+ * page wait in the same strip (#7285, `useSendMinutesHere`).
  *
  * Reply and Edit in the sheet (#6990) stage the message above the composer,
  * as web's conversation does: a reply goes with the next send, and an edit
@@ -277,7 +290,11 @@ function Conversation({
   const router = useRouter();
   const chat = useChatChannel(channel.id);
   const viewerId = chat.viewerId;
-  const people = useRowPeople();
+  const people = useRowPeople({
+    channelId: channel.id,
+    messages: chat.messages,
+    viewerId,
+  });
   const {
     retry,
     discard,
@@ -381,7 +398,7 @@ function Conversation({
   });
   // Reply and Edit (#6990): what waits above the composer, besides a
   // forward. A forward arriving takes the strip.
-  const [staged, setStaged] = useState<ComposerTarget | null>(null);
+  const [staged, setStaged] = useState<StagedHere | null>(null);
   const forwardWaiting = forward.target;
   const [forwardSeen, setForwardSeen] = useState(forwardWaiting);
   if (forwardWaiting !== forwardSeen) {
@@ -428,14 +445,14 @@ function Conversation({
   useEffect(() => {
     messagesRef.current = chat.messages;
   }, [chat.messages]);
-  const takeReply = useCallback((): ComposerTarget | null => {
+  const takeReply = useCallback((): StagedHere | null => {
     const waiting = stagedRef.current;
     if (waiting?.kind !== "reply") return null;
     stagedRef.current = null;
     setStaged(null);
     return waiting;
   }, []);
-  const replyIdOf = useCallback((waiting: ComposerTarget) => {
+  const replyIdOf = useCallback((waiting: StagedHere) => {
     const message = messagesRef.current.find(
       (row) => row.id === waiting.messageId,
     );
@@ -466,6 +483,17 @@ function Conversation({
       whileOut(forwardSend(messageId, note, mentionPicks)),
     [whileOut, forwardSend],
   );
+  // Minutes sent here from the event page (#7285) wait in the forward's
+  // strip, and go out the same way.
+  const minutesSend = useSendMinutesHere({
+    channelId: channel.id,
+    onLanded: followSend,
+  });
+  const sendMinutes = useCallback(
+    (meetingId: string, note: string, mentionPicks: MentionPick[]) =>
+      whileOut(minutesSend(meetingId, note, mentionPicks)),
+    [whileOut, minutesSend],
+  );
   const messageActions = useMessageActions({
     channelId: channel.id,
     viewerId,
@@ -493,12 +521,19 @@ function Conversation({
   // What sits behind the messages. A task's pill and code paint an opaque
   // fill over it (`OverBackgroundContext` says why).
   const background = useConversationBackground(channel.id);
+  // A reply's quote (#7590), each row reading its own parent.
+  const quotes = useReplyQuotes({
+    messages: chat.messages,
+    blockState,
+    viewerId,
+  });
 
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
       density,
       ...people,
+      quotes,
       openThread: threads ? openThread : null,
       canReact,
       blockState,
@@ -523,6 +558,7 @@ function Conversation({
       viewerId,
       density,
       people,
+      quotes,
       threads,
       openThread,
       canReact,
@@ -757,6 +793,7 @@ function Conversation({
             target={target}
             onCancelTarget={cancelTarget}
             onForward={sendForward}
+            onSendMinutes={sendMinutes}
             onSaveEdit={saveEdit}
             hold={forward.hold}
           />

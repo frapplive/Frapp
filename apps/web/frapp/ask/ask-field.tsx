@@ -106,7 +106,7 @@ export function AskField({
         "fr:border fr:border-field-edge fr:bg-fill-field fr:focus-within:border-control-mark",
         tall
           ? "fr:flex fr:flex-col fr:gap-1 fr:rounded-group fr:px-4 fr:pt-2.5 fr:pb-2"
-          : "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:py-1.5 fr:pr-1.5 fr:pl-5",
+          : "fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:py-1.5 fr:pr-1.5 fr:pl-5",
       )}
     >
       {tall ? (

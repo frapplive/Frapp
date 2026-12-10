@@ -337,9 +337,6 @@ describe("the Minutes bar", () => {
     await drawBar();
     await act(async () => pressable("Write").props.onPress());
     expect(state.startMinutes).not.toHaveBeenCalled();
-    expect(state.push).toHaveBeenCalledWith({
-      pathname: "/minutes-details",
-      params: { id: "m1" },
-    });
+    expect(state.push).toHaveBeenCalledWith("/x/minutes?id=m1");
   });
 });

@@ -16,6 +16,8 @@ import { emojiText } from "../ui/emoji";
 import { Face } from "../ui/face";
 import { Row } from "../ui/row";
 import { Sheet } from "../ui/sheet";
+import { memberPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import type { PersonFace } from "./row-people";
 
 /**
@@ -32,9 +34,10 @@ import type { PersonFace } from "./row-people";
  * named and every tab's count is its chip's (`reactorTabs`). A tab that isn't there
  * any more shows All.
  *
- * A row names a person and, on All, what they reacted with. It opens
- * nothing: the new phone tree has no member profile to open yet (legacy's
- * rows open one).
+ * A row names a person and, on All, what they reacted with, and opens
+ * their page (3D3, #7435), as legacy's rows do: the sheet steps aside while
+ * the page is pushed, and comes back on the same tab when the member comes
+ * back (`useReactorsSheet`).
  */
 export function ReactorsSheet({
   open,
@@ -44,6 +47,7 @@ export function ReactorsSheet({
   onSelectTab,
   viewerId,
   faceOf,
+  onOpen,
 }: {
   open: boolean;
   onClose: () => void;
@@ -54,6 +58,8 @@ export function ReactorsSheet({
   onSelectTab: (key: string) => void;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
+  /** Opens a person's page. */
+  onOpen?: (userId: string) => void;
 }) {
   const tab = tabs.find((each) => each.key === tabKey) ?? tabs[0] ?? null;
   return (
@@ -87,7 +93,12 @@ export function ReactorsSheet({
       </ScrollView>
       <ScrollView indicatorStyle={scrollbar.indicatorOnPhone}>
         {tab ? (
-          <Reactors tab={tab} viewerId={viewerId} faceOf={faceOf} />
+          <Reactors
+            tab={tab}
+            viewerId={viewerId}
+            faceOf={faceOf}
+            onOpen={onOpen}
+          />
         ) : null}
       </ScrollView>
     </Sheet>
@@ -98,10 +109,12 @@ function Reactors({
   tab,
   viewerId,
   faceOf,
+  onOpen,
 }: {
   tab: ReactorTab;
   viewerId: string | null;
   faceOf: (userId: string) => PersonFace;
+  onOpen?: (userId: string) => void;
 }) {
   // All lists what each member reacted with; an emoji's own tab needn't.
   const showEmojis = tab.key === ALL_REACTORS_TAB;
@@ -125,6 +138,7 @@ function Reactors({
               }
               title={name}
               label={showEmojis ? REACTORS_WORDS.row(name, emojis) : name}
+              onOpen={onOpen ? () => onOpen(row.userId) : undefined}
               trailing={
                 showEmojis ? (
                   <Text style={styles.emojis} importantForAccessibility="no">
@@ -147,6 +161,12 @@ function Reactors({
  * or taken back while it is up shows at once, and a message with none left
  * (or deleted) closes it. It closes when the screen goes out of view or
  * `scope` changes, so it never sits over another conversation.
+ *
+ * A row opens that person's page (`memberPath`). The sheet closes while the
+ * page is pushed and opens again, on the same message and tab, once the
+ * screen under it is back in view, as Slack's reaction list does after a
+ * profile is closed. Anything else that leaves the screen still closes it
+ * for good.
  */
 export function useReactorsSheet({
   scope,
@@ -180,7 +200,29 @@ export function useReactorsSheet({
     },
     [scope],
   );
+  // While a person's page opened from it is in front: the sheet to bring
+  // back, and whether the screen has gone out of view yet (the push is not
+  // instant, so coming back is only a return once it has left).
+  const [away, setAway] = useState<{
+    target: { scope: string; messageId: string; tab: string };
+    outOfView: boolean;
+  } | null>(null);
+  const nav = useShellNav();
   const close = useCallback(() => setTarget(null), []);
+  const openMember = useCallback(
+    (userId: string) => {
+      if (target) setAway({ target, outOfView: false });
+      setTarget(null);
+      nav(memberPath(userId));
+    },
+    [target, nav],
+  );
+  if (away && !focused && !away.outOfView)
+    setAway({ ...away, outOfView: true });
+  if (away && focused && away.outOfView) {
+    setAway(null);
+    if (away.target.scope === scope) setTarget(away.target);
+  }
   const selectTab = useCallback(
     (tab: string) => setTarget((prev) => (prev ? { ...prev, tab } : prev)),
     [],
@@ -210,6 +252,7 @@ export function useReactorsSheet({
       onSelectTab={selectTab}
       viewerId={viewerId}
       faceOf={faceOf}
+      onOpen={openMember}
     />
   );
   return { open, sheet };

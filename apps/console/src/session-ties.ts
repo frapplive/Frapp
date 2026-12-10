@@ -102,8 +102,8 @@ export const RUNNING_DAYS = 3;
  * one said done. $1 is the silent cutoff, $2 the RUNNING_DAYS one.
  */
 export const RUNNING_STARTS =
-  "select s.id, s.kind, s.issue, i.title, s.account_github_id, s.account_label, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
-  "g.id as session, g.last_seen_at, g.state, g.tied_by, l.until as limit_until " +
+  "select s.id, s.kind, s.issue, i.title, s.scheduled_job, s.account_github_id, s.account_label, s.by_github_id, s.created_at, (select max(q.id) from console.agent_queue q where q.start_id = s.id) as queue_row, " +
+  "g.id as session, g.last_seen_at, g.state, g.tied_by, g.step, g.steps, g.step_name, l.until as limit_until " +
   "from console.agent_starts s left join console.github_items i on i.number = s.issue " +
   "left join console.account_limits l on l.github_id = s.account_github_id and l.label = s.account_label left join lateral (" +
   `select g.*, ${TIED_BY} as tied_by from console.agent_sessions g where ${SESSION_OF} order by g.last_seen_at desc, g.started_at desc, g.id desc limit 1` +

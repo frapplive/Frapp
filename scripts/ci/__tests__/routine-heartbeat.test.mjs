@@ -7,6 +7,8 @@ import { fileURLToPath } from "node:url";
 
 import {
   ALERT,
+  CONSOLE_JOBS,
+  CONSOLE_RECORD_END,
   HEARTBEAT_ISSUE,
   RECORD_PATTERN,
   ROUTINES,
@@ -216,6 +218,41 @@ describe("parseRecords", () => {
     }
   });
 
+  it("reads the console's own records, which its GitHub App posts as neither OWNER nor MEMBER (#7584)", () => {
+    const fromConsole = {
+      ...record("backlog-grooming", "done", NOW, {
+        author: "NONE",
+        reason: "Its session checked in done.",
+      }),
+      user: { login: "frapp-console[bot]" },
+    };
+    // Without the console's closing line it is not the console's record.
+    assert.deepEqual(parseRecords([fromConsole]), []);
+    const own = {
+      ...fromConsole,
+      body: "routine-run: v1 routine=backlog-grooming outcome=done\nIts session checked in done.\n\nStart 7 in Account A, no session link. Recorded by the Frapp console (#7584).",
+    };
+    const [parsed] = parseRecords([own]);
+    assert.equal(parsed.routine, "backlog-grooming");
+    assert.equal(parsed.outcome, "done");
+    assert.equal(parsed.reason, "Its session checked in done.");
+  });
+
+  it("ignores a record someone relays through the console, and one of the App for a routine (#7584)", () => {
+    const relayed = {
+      created_at: new Date(NOW).toISOString(),
+      author_association: "NONE",
+      user: { login: "frapp-console[bot]" },
+      body: "routine-run: v1 routine=backlog-grooming outcome=done\nRecorded by the Frapp console (#7584).\n\n_Claude (\"Account A\", for Evan), from the Frapp console_",
+    };
+    assert.deepEqual(parseRecords([relayed]), []);
+    const routine = {
+      ...relayed,
+      body: "routine-run: v1 routine=board-sweep outcome=done\nRecorded by the Frapp console (#7584).",
+    };
+    assert.deepEqual(parseRecords([routine]), []);
+  });
+
   it("ignores comments that carry no record, or a malformed one", () => {
     const comment = (body) => ({
       author_association: "OWNER",
@@ -286,7 +323,8 @@ describe("evaluateHeartbeat", () => {
     assert.equal(verdict.ok, true);
     assert.deepEqual(
       verdict.routines.map((r) => r.status),
-      ROUTINES.map(() => "done"),
+      // A console job not yet switched on is not judged (#7584).
+      [...ROUTINES.map(() => "done"), ...CONSOLE_JOBS.map(() => "not-judged")],
     );
   });
 
@@ -384,12 +422,40 @@ describe("evaluateHeartbeat", () => {
     );
   });
 
+  it("judges a console job only once it is switched on, then as a routine (#7584)", () => {
+    const off = evaluate(allDone()).routines.find(
+      (r) => r.slug === "backlog-grooming",
+    );
+    assert.equal(off.status, "not-judged");
+    assert.match(describeRoutine(off), /not switched on yet/);
+    const job = CONSOLE_JOBS.find((one) => one.slug === "backlog-grooming");
+    const on = { ...job, since: LONG_AGO };
+    CONSOLE_JOBS.splice(CONSOLE_JOBS.indexOf(job), 1, on);
+    try {
+      const missing = evaluate(allDone());
+      assert.equal(missing.ok, false);
+      assert.match(missing.reason, /Backlog grooming \(console job\): no run record/);
+      const done = evaluate([
+        ...allDone(),
+        {
+          author_association: "NONE",
+          user: { login: "frapp-console[bot]" },
+          created_at: new Date(dueFire(on, NOW) + HOUR).toISOString(),
+          body: "routine-run: v1 routine=backlog-grooming outcome=done\nIts session checked in done.\n\nStart 7 in Account A, no session link. Recorded by the Frapp console (#7584).",
+        },
+      ]);
+      assert.equal(done.ok, true);
+    } finally {
+      CONSOLE_JOBS.splice(CONSOLE_JOBS.indexOf(on), 1, job);
+    }
+  });
+
   it("judges nothing whose fire predates the watch's first run", () => {
     const verdict = evaluate([], { judgeFrom: NOW - 2 * HOUR });
     assert.equal(verdict.ok, true);
     assert.deepEqual(
       verdict.routines.map((r) => r.status),
-      ROUTINES.map(() => "not-judged"),
+      [...ROUTINES, ...CONSOLE_JOBS].map(() => "not-judged"),
     );
   });
 
@@ -406,6 +472,7 @@ describe("evaluateHeartbeat", () => {
       "beta-watch": "missing",
       "board-sweep": "not-judged",
       "weekly-upkeep": "not-judged",
+      "backlog-grooming": "not-judged",
     });
   });
 
@@ -421,6 +488,7 @@ describe("evaluateHeartbeat", () => {
       "beta-watch": "missing",
       "board-sweep": "missing",
       "weekly-upkeep": "not-judged",
+      "backlog-grooming": "not-judged",
     });
     for (const routine of ROUTINES)
       assert.ok(Number.isFinite(routine.since), routine.slug);
@@ -1033,6 +1101,28 @@ describe("wiring", () => {
         [...new Set(named)],
         [routine.slug],
         `${routine.slug} skill`,
+      );
+    }
+  });
+
+  it("each console job is one the console defines, with its skill (#7584)", () => {
+    const jobs = readFileSync(
+      join(REPO_ROOT, "apps", "console", "src", "job-list.ts"),
+      "utf8",
+    );
+    // The line the console ends its records with is the one this watch trusts.
+    assert.ok(
+      readFileSync(
+        join(REPO_ROOT, "apps", "console", "src", "jobs.ts"),
+        "utf8",
+      ).includes(CONSOLE_RECORD_END),
+      "jobs.ts recordComment",
+    );
+    for (const job of CONSOLE_JOBS) {
+      assert.ok(jobs.includes(`slug: "${job.slug}"`), `${job.slug} in job-list.ts`);
+      assert.ok(
+        existsSync(join(REPO_ROOT, ".claude", "skills", job.slug, "SKILL.md")),
+        `${job.slug} skill`,
       );
     }
   });

@@ -21,6 +21,19 @@ export const MESSAGE_MENU_WORDS = {
   /** Opens the message's thread beside the conversation (R6Menu, R6Thread). */
   replyInThread: "Reply in a thread",
   copyText: "Copy text",
+  /**
+   * A photo message's own photos to the computer, on web and the desktop app
+   * (#7567): Download, the photo viewer's word for it (`PHOTOS_COPY.download`).
+   */
+  downloadPhotos: (count: number) =>
+    count === 1 ? "Download photo" : `Download ${count} photos`,
+  /**
+   * The same on the phone: to the camera roll, named as the member's phone
+   * names it ("Photos" on iOS, "your gallery" on Android), as the photo
+   * viewer's Save says it.
+   */
+  savePhotos: (count: number, place: string) =>
+    count === 1 ? `Save to ${place}` : `Save ${count} photos to ${place}`,
   save: "Save",
   saved: "Remove from saved",
   pin: "Pin to the channel",
@@ -74,9 +87,18 @@ export const MESSAGE_WORDS = {
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,
-  /** Over a copy of a message from somewhere else. */
+  /** After a message's words, where it is pinned (#2872). */
+  pinned: "Pinned",
+  /** A reply's quote, for a screen reader: "Replying to Sam: see you at 7". */
+  replyingTo: (name: string, words: string) => `Replying to ${name}: ${words}`,
+  /** The row's action that opens its sender's page (#3726). */
+  openProfileAction: "Open profile",
+  /** A sender's face, which opens their profile (#3726). */
+  openProfile: (name: string) => `Open ${name}'s profile`,
   /** A message the outbox hasn't confirmed yet, for a screen reader. */
   sending: "Sending",
+  /** A message that pings the viewer, for a screen reader (its row is tinted). */
+  mentionsYou: "Mentions you",
   /** A photo's tile, which opens it in the photo viewer. */
   openPhoto: (name: string) => `Open ${name}`,
   /** The photo viewer's place among a message's photos: "2 of 3". */
@@ -90,6 +112,35 @@ export const MESSAGE_WORDS = {
   /** Files that didn't load beside their message. */
   filesFailed: (count: number) =>
     count === 1 ? "The file didn't load." : `The ${count} files didn't load.`,
+  /**
+   * A message's photos and files, read in its row's label on the phone:
+   * "Photo", "3 photos, minutes.pdf". `files` is their names once read, or
+   * how many there are before.
+   */
+  attached: (photos: number, files: number | readonly string[]) =>
+    [
+      photos === 0 ? null : photos === 1 ? "Photo" : `${photos} photos`,
+      typeof files === "number"
+        ? files === 0
+          ? null
+          : files === 1
+            ? "1 file"
+            : `${files} files`
+        : files.join(", ") || null,
+    ]
+      .filter(Boolean)
+      .join(", "),
+  /** A GIF in a message, for a screen reader: "GIF: Happy dance". */
+  gif: (title: string) => (title ? `GIF: ${title}` : "GIF"),
+  /** The mark on a GIF held still (Play GIFs automatically is off). */
+  gifBadge: "GIF",
+  playGif: "Plays the GIF",
+  pauseGif: "Pauses the GIF",
+  /** The GIF's tap, as a screen reader's action on the phone's row. */
+  playGifAction: "Play GIF",
+  pauseGifAction: "Pause GIF",
+  /** A message's file whose link wouldn't open. */
+  fileOpenFailed: "Couldn't open that file. Try again.",
   /** The row that holds back messages from a member you blocked. */
   hiddenCount: (count: number) =>
     count === 1

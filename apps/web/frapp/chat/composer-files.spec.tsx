@@ -181,6 +181,29 @@ function send() {
   return screen.getByRole("button", { name: COMPOSER_WORDS.send });
 }
 
+// #7560: the box keeps one line's pill but stops its corner there as a long
+// draft grows, so it reads as a rounded rectangle, not a stretched capsule.
+describe("the composer's box", () => {
+  it("takes the composer's corner, not a search field's round ends", () => {
+    render(<Harness />);
+    const classes: string[] = [];
+    for (
+      let node: HTMLElement | null =
+        screen.getByPlaceholderText("Message # general");
+      node;
+      node = node.parentElement
+    ) {
+      classes.push(node.className);
+    }
+    expect(classes.some((name) => name.includes("fr:rounded-composer"))).toBe(
+      true,
+    );
+    expect(classes.some((name) => name.includes("fr:rounded-field"))).toBe(
+      false,
+    );
+  });
+});
+
 describe("the composer's plus", () => {
   it("offers Photo and GIF, the two things 3b adds", async () => {
     const user = userEvent.setup();
@@ -360,18 +383,22 @@ describe("photos waiting above the field", () => {
     );
     await user.type(screen.getByRole("textbox"), "work party pics");
     await user.click(send());
-    expect(onSend).toHaveBeenCalledWith("work party pics", [
-      expect.objectContaining({
-        storagePath: "chat/c1/1.png",
-        filename: "a.png",
-        contentType: "image/png",
-        byteSize: 1200,
-      }),
-      expect.objectContaining({
-        storagePath: "chat/c1/2.png",
-        filename: "b.png",
-      }),
-    ], []);
+    expect(onSend).toHaveBeenCalledWith(
+      "work party pics",
+      [
+        expect.objectContaining({
+          storagePath: "chat/c1/1.png",
+          filename: "a.png",
+          contentType: "image/png",
+          byteSize: 1200,
+        }),
+        expect.objectContaining({
+          storagePath: "chat/c1/2.png",
+          filename: "b.png",
+        }),
+      ],
+      [],
+    );
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
   });
 

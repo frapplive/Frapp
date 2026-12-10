@@ -1,4 +1,5 @@
 import { stripImageMetadata, withoutPhotoMetadata } from './image-metadata';
+import { exifPayload, jpegExif } from '@repo/validation';
 
 /**
  * Fixtures are built byte by byte, so each test states exactly which blocks a
@@ -477,5 +478,127 @@ describe('withoutPhotoMetadata', () => {
     expect(withoutPhotoMetadata(phoneJpeg())).toEqual(cleanJpeg());
     const pdf = bytes('%PDF-1.7');
     expect(withoutPhotoMetadata(pdf)).toBe(pdf);
+  });
+});
+
+/**
+ * A big-endian TIFF block a camera writes: IFD0 with Make, an EXIF sub-IFD
+ * pointer and a GPS pointer; the EXIF sub-IFD with the capture time, its
+ * offset and fraction of a second (#7567).
+ */
+function datedPhoneTiff(): Uint8Array {
+  const tiff = new Uint8Array(0x100);
+  tiff.set(bytes('MM', [0, 0x2a], u32(8)), 0);
+  tiff.set(
+    [
+      ...u16(3),
+      ...u16(0x010f),
+      ...u16(2),
+      ...u32(8),
+      ...u32(0x60),
+      ...u16(0x8769),
+      ...u16(4),
+      ...u32(1),
+      ...u32(0xa0),
+      ...u16(0x8825),
+      ...u16(4),
+      ...u32(1),
+      ...u32(0x70),
+      ...u32(0),
+    ],
+    8,
+  );
+  tiff.set(bytes('PHONECO\0'), 0x60);
+  tiff.set(
+    [...u16(1), ...u16(2), ...u16(5), ...u32(3), ...u32(0xf0), ...u32(0)],
+    0x70,
+  );
+  tiff.set([...u32(40), ...u32(1)], 0xf0);
+  tiff.set(
+    [
+      ...u16(3),
+      ...u16(0x9003),
+      ...u16(2),
+      ...u32(20),
+      ...u32(0xd0),
+      ...u16(0x9011),
+      ...u16(2),
+      ...u32(7),
+      ...u32(0xe8),
+      ...u16(0x9291),
+      ...u16(2),
+      ...u32(3),
+      ...bytes('42\0\0'),
+      ...u32(0),
+    ],
+    0xa0,
+  );
+  tiff.set(bytes('2025:06:01 14:30:05\0'), 0xd0);
+  tiff.set(bytes('+02:00\0'), 0xe8);
+  return tiff;
+}
+
+describe('stripImageMetadata — the capture time (#7567)', () => {
+  const dated = () =>
+    bytes(
+      [0xff, 0xd8],
+      JFIF,
+      segment(0xe1, bytes('Exif\0\0', datedPhoneTiff())),
+      ICC,
+      DQT,
+      SOF,
+      SOS,
+      SCAN,
+      EOI,
+    );
+
+  it('keeps the capture time while the location and device go', () => {
+    const result = stripImageMetadata(dated())!;
+
+    expect(result.changed).toBe(true);
+    expect(contains(result.bytes, bytes(u32(40), u32(1)))).toBe(false);
+    expect(contains(result.bytes, 'PHONECO')).toBe(false);
+    expect(jpegExif(result.bytes)).toEqual({
+      orientation: 1,
+      taken: {
+        dateTime: '2025:06:01 14:30:05',
+        offset: '+02:00',
+        subSec: '42',
+      },
+      identifies: false,
+    });
+  });
+
+  it('changes nothing on its own output', () => {
+    const once = stripImageMetadata(dated())!.bytes;
+    const twice = stripImageMetadata(once)!;
+    expect(twice.changed).toBe(false);
+    expect(twice.bytes).toBe(once);
+  });
+
+  it('leaves a photo whose EXIF holds only orientation and date as stored', () => {
+    const input = cleanJpeg(
+      segment(
+        0xe1,
+        exifPayload(6, { dateTime: '2024:12:31 23:59:59', offset: '-05:00' }),
+      ),
+    );
+    const result = stripImageMetadata(input)!;
+    expect(result.changed).toBe(false);
+    expect(result.bytes).toBe(input);
+  });
+
+  it('keeps orientation and date together in a PNG', () => {
+    const png = bytes(
+      PNG_SIGNATURE,
+      chunk('IHDR', new Uint8Array(13)),
+      chunk('eXIf', datedPhoneTiff()),
+      chunk('IDAT', bytes([1, 2, 3])),
+      chunk('IEND', new Uint8Array(0)),
+    );
+    const result = stripImageMetadata(png)!;
+    expect(result.changed).toBe(true);
+    expect(contains(result.bytes, 'PHONECO')).toBe(false);
+    expect(contains(result.bytes, '2025:06:01 14:30:05')).toBe(true);
   });
 });

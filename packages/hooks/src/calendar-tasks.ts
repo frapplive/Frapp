@@ -456,6 +456,32 @@ export function calendarTaskAccessibleLabel(item: CalendarTask): string {
     : `${title}, assigned by you, ${item.progress.toLowerCase()}`;
 }
 
+/**
+ * The viewer's open tasks (to do, in progress or overdue, with a due date or
+ * without) counted by the minutes they came from (`meeting_id`, #5562), from
+ * a `GET /v1/tasks` body: Schedule's "Minutes posted · 2 tasks for you"
+ * (3B12, #7290; `minutesScheduleLine`). Counted from the rows, not from the
+ * calendar's tasks, because a task taken from minutes often has no due date
+ * and so never reaches a day.
+ */
+export function openTasksByMeeting(
+  body: unknown,
+  viewerUserId: string | null,
+): Map<string, number> {
+  const counts = new Map<string, number>();
+  if (!viewerUserId || !Array.isArray(body)) return counts;
+  for (const value of body) {
+    if (!value || typeof value !== "object") continue;
+    const row = value as Record<string, unknown>;
+    const meetingId = str(row, "meeting_id");
+    if (!meetingId || str(row, "assignee_id") !== viewerUserId) continue;
+    const state = calendarTaskState(row)?.state;
+    if (state !== "open" && state !== "overdue") continue;
+    counts.set(meetingId, (counts.get(meetingId) ?? 0) + 1);
+  }
+  return counts;
+}
+
 /** The calendar's tasks for the signed-in member, from the shared tasks query. */
 export function useCalendarTasks(): { items: CalendarTask[] } {
   const tasksQuery = useTasks();

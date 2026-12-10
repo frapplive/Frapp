@@ -145,6 +145,44 @@ export function lineEndsAt(duration: LineDuration, now: Date): string | null {
 }
 
 /**
+ * Where a custom line's "Clear after" starts: "Don't clear" (`null`) for a
+ * line that already never clears, so the picker shows what is stored, and
+ * the default otherwise. A stored end time can't be read back as one of the
+ * choices, which is why Done writes the pick only once it is touched
+ * (`lineWrite`).
+ */
+export function initialLineDuration(
+  current: { line: string | null; lineEndsAt: number | null } | null,
+): LineDuration {
+  return current?.line && current.lineEndsAt === null
+    ? null
+    : DEFAULT_LINE_DURATION;
+}
+
+/**
+ * What Done on a custom line writes, or `null` when it writes nothing and
+ * just closes: only when the text changed or the member touched "Clear
+ * after", so an unchanged Done never rewrites the stored end time (a line
+ * set not to clear doesn't start clearing today). A blank line clears, with
+ * no end time. Web's status dialog and the phone's status sheet both run it.
+ */
+export function lineWrite(input: {
+  /** The line stored now, or `null`. */
+  current: string | null;
+  typed: string;
+  /** Whether the member picked a "Clear after" since opening. */
+  touchedClearAfter: boolean;
+  clearAfter: LineDuration;
+  now: Date;
+}): { line: string | null; endsAt: string | null } | null {
+  const trimmed = input.typed.trim();
+  const textChanged = trimmed !== (input.current ?? "");
+  if (!trimmed) return textChanged ? { line: null, endsAt: null } : null;
+  if (!textChanged && !input.touchedClearAfter) return null;
+  return { line: trimmed, endsAt: lineEndsAt(input.clearAfter, input.now) };
+}
+
+/**
  * Characters a line may not hold: every control character (C0, DEL and C1,
  * which is what the API's `\p{Cc}` refuses, and which includes U+0085, a line
  * break) and the Unicode line and paragraph separators.
@@ -229,4 +267,18 @@ export function untilLabel(endsAt: number, now: Date): string {
   const end = new Date(endsAt);
   const sameDay = end.toDateString() === now.toDateString();
   return `Until ${(sameDay ? TIME : DAY_TIME).format(end)}`;
+}
+
+/**
+ * What shows under your name (#7437, and web's account menu): your own line
+ * if you wrote one, else your status in a word. Away, its word comes first,
+ * so your line never hides it (#6680). `away` is `awayWordFor(status)` from
+ * `presence-status.ts`.
+ */
+export function ownStatusLine(
+  own: Pick<OwnStatus, "status" | "line"> | null,
+  away: string | null,
+): string {
+  if (own?.line) return away ? `${away} · ${own.line}` : own.line;
+  return own?.status ? MEMBER_STATUS_LABEL[own.status] : "";
 }

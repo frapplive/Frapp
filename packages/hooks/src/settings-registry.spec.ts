@@ -7,20 +7,18 @@ import {
   PERSONAL_SETTINGS_PAGES,
   PatchChapterConfigSchema,
 } from "@repo/validation";
-import { CHAPTER_VOCABULARY_FIELDS } from "./chapter-tab";
+import { CHAPTER_VOCABULARY_KEYS } from "./chapter-tab";
 import { MODULE_SETTINGS } from "./module-settings";
 import {
   BUILT_SETTINGS_PAGES,
   SETTINGS_PAGES,
   searchSettingsPages,
   settingsPageById,
-  settingsPageSections,
 } from "./settings-pages";
 import {
   SETTINGS_INDEX,
   moduleSettingId,
   settingEntryById,
-  type SettingsPageId,
 } from "./settings-search";
 
 /**
@@ -28,7 +26,7 @@ import {
  * setting that exists today is findable"). It collects every setting key
  * the app stores, from the schemas that write them, and holds each to an
  * entry of the search index (`settings-search.ts`) that has a page among
- * the nineteen (`settings-pages.ts`) and that Search settings finds by its
+ * the twenty (`settings-pages.ts`) and that Search settings finds by its
  * own label. A key with no entry fails here until it gets one, or is named
  * below with why it is not a setting of the window.
  */
@@ -51,6 +49,9 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "branding.school_short": "school-short",
   "branding.founded_at": "founded-year",
   "branding.colors": "accent",
+  // Points' two words, one term (#6531).
+  "vocabulary.point": "vocab-points",
+  "vocabulary.points": "vocab-points",
   "points.adjustment_rate_limit_per_hour": "points-rules",
   "points.anomaly_threshold": "points-rules",
   "points.prediction_max_stake": "points-rules",
@@ -61,6 +62,8 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   quiet_hours_tz: "quiet-hours",
   read_receipts: "read-receipts",
   autoplay_gifs: "autoplay-gifs",
+  // Appearance, in the window since 3F10 (#7452).
+  shape: "corners-and-spacing",
   // PERSONAL_SETTINGS_PAGES: each of today's pages, by a setting on it.
   "page.notifications": "quiet-hours",
   "page.chat": "chat-density",
@@ -76,6 +79,7 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   "alerts.tasks": "chapter-alerts",
   "alerts.service": "chapter-alerts",
   "alerts.members": "chapter-alerts",
+  "alerts.reactions": "chapter-alerts",
   "alerts.recap": "chapter-alerts",
   // ChapterDuesConfigSchema: Dues' amounts and plan (off for the beta).
   "dues.cadence": "dues-amounts",
@@ -100,38 +104,11 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
   status_expires_at: "Your status's end, set with it.",
   custom_status: "Your status line, set with your status.",
   custom_status_expires_at: "Your status line's end, set with it.",
-  shape:
-    "Appearance, opened from your menu until Settings holds it (#6456, 3F10).",
   desktop_app_windows: "Reported by the desktop app, never chosen.",
   desktop_app_mac: "Reported by the desktop app, never chosen.",
   desktop_app_version: "Reported by the desktop app, never chosen.",
   desktop_app_platform: "Reported by the desktop app, never chosen.",
 };
-
-/**
- * The pages whose new look isn't built yet, written out: each still lists
- * its settings, opening today's page. Each step of 3F moves its pages from
- * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
- */
-const PENDING_PAGES: readonly SettingsPageId[] = [
-  "linked-apps",
-  "intelligence",
-  "account",
-  "chapter-profile",
-  "semester",
-  "billing",
-  "roles",
-  "members",
-  "chapter-chat",
-  "calendar",
-  "points-and-hours",
-  "meetings",
-  "resources",
-  "recruitment",
-  "chapter-intelligence",
-  "logs",
-  "reports",
-];
 
 /** A schema's own keys, through its optional and nullable wrappers. */
 type Schema = { unwrap?: () => unknown; shape?: Record<string, unknown> };
@@ -156,9 +133,7 @@ function everySettingKey(): string[] {
       return objectKeys(ChapterBrandingSchema, "branding");
     return [key];
   });
-  const vocabulary = CHAPTER_VOCABULARY_FIELDS.map(
-    (field) => `vocabulary.${field.key}`,
-  );
+  const vocabulary = CHAPTER_VOCABULARY_KEYS.map((key) => `vocabulary.${key}`);
   const alerts = NOTIFICATION_CATEGORIES.map(
     (category) => `alerts.${category.key}`,
   );
@@ -200,6 +175,7 @@ function entryIdFor(key: string): string | undefined {
 
 const KEYS = everySettingKey();
 const EVERYONE = {
+  newSettings: true,
   permissions: ["*"],
   aiAvailable: true,
   isModuleEnabled: () => true,
@@ -252,25 +228,13 @@ describe("every setting has a home in the new Settings", () => {
     },
   );
 
-  it("names every page once, as built or not built", () => {
-    expect([...PENDING_PAGES, ...BUILT_SETTINGS_PAGES].sort()).toEqual(
+  // 3F10 (#7452) built the last page, and #7573 took out the list a page
+  // drew before its new look was built.
+  it("builds every page", () => {
+    expect([...BUILT_SETTINGS_PAGES].sort()).toEqual(
       SETTINGS_PAGES.map((page) => page.id).sort(),
     );
   });
-
-  it.each(PENDING_PAGES)(
-    "%s, not built yet, has a row that opens somewhere on each app",
-    (id) => {
-      const page = settingsPageById(id);
-      for (const platform of ["web", "phone"] as const) {
-        const rows = settingsPageSections(page, { ...EVERYONE, platform })
-          .flatMap((section) => section.entries)
-          .filter((entry) => platform === "phone" || entry.web);
-        // Your own Frapp Intelligence needs the server's AI, as its rows do.
-        expect(rows.length, `${id} on ${platform}`).toBeGreaterThan(0);
-      }
-    },
-  );
 
   it("puts a setting on every page", () => {
     const homed = new Set(SETTINGS_INDEX.map((entry) => entry.home.page));

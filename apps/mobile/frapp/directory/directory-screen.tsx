@@ -1,0 +1,693 @@
+import { useState, type ReactNode } from "react";
+import { StyleSheet, Text, View } from "react-native";
+import {
+  DIRECTORY_WORDS as WORDS,
+  useDirectory,
+  useMemberDisplayNames,
+  type Directory,
+  type DirectoryList,
+  type DirectoryRow,
+} from "@repo/hooks";
+import {
+  directoryLookedThrough,
+  directoryModulesOn,
+  directoryRowMarks,
+  directoryViews,
+} from "@repo/hooks/directory-views";
+import { filterValueLabel, filtersOn } from "@repo/hooks/filter-rows";
+import { CONTROL_WORDS, FILTER_CHIP_WORDS } from "@repo/validation";
+import { useChapterModules } from "../chat/chapter-modules";
+import { memberPath } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
+import { color, size, space, text } from "../theme";
+import { Button, IconButton } from "../ui/button";
+import { Chip } from "../ui/chip";
+import { Face } from "../ui/face";
+import { SearchField } from "../ui/field";
+import { Header } from "../ui/header";
+import { PickerList, PickerPill } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { ViewSwitch } from "../ui/segments";
+import { Sheet } from "../ui/sheet";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import { Symbol } from "../ui/symbol";
+import {
+  GiveRoleBar,
+  useGiveRoleMode,
+  type GiveRoleMode,
+} from "./give-role-mode";
+import { InviteSheet } from "./invite-sheet";
+import { InvitedList } from "./invited-list";
+import { OfficeList } from "./office-list";
+
+/**
+ * The Directory on the phone (#6454, 3D2 to 3D4; boards R8Phones and
+ * R15Directory's phones), web's `frapp/directory/directory-page.tsx` as a
+ * pushed screen from the chapter's page. Reached from the chapter's name
+ * (Paul, 2026-11-30, 11:50 AM).
+ *
+ * One list of the chapter. The header holds the way back, "..." (Invite and,
+ * for an officer who gives roles, "Give a role to several"), and under the
+ * title the lists: Actives, Alumni, and Invited for someone who can invite,
+ * where the header's plus invites. Under them, as the boards draw it, the
+ * always-on search, then the one sort picker that also groups (name,
+ * office, pledge class, most points, most service hours; class year for
+ * alumni) and the one Filter button, whose sheet lists Sorted by above the
+ * filters, each opening its choices in the sheet's place (R15's "The filter
+ * on the phone"). Filters that are on show as chips you can take off, with
+ * how many are left.
+ *
+ * A row opens the member's page (`memberPath`), a screen of its own (R8Phones:
+ * no small card first). Everything the list reads, and the order it draws,
+ * is `useDirectory` (`@repo/hooks`), which web's Directory reads too.
+ */
+export function DirectoryScreen({
+  opensOn = "actives",
+}: {
+  /**
+   * The list it opens on (`directoryPath`): Invited from Members and
+   * invites. Someone who can't invite gets Actives, as the hook answers.
+   */
+  opensOn?: DirectoryList;
+} = {}) {
+  const nav = useShellNav();
+  const modules = useChapterModules();
+  const [asked, setAsked] = useState<DirectoryList>(opensOn);
+  const [sort, setSort] = useState<string | null>(null);
+  const dir = useDirectory({
+    list: asked,
+    sort,
+    ...directoryModulesOn(modules),
+  });
+  // Invited only for someone who can invite: the hook answers Actives
+  // otherwise, with Actives' sorts and filters.
+  const { list } = dir;
+  const [inviting, setInviting] = useState(false);
+  const mode = useGiveRoleMode(dir);
+  const openMember = (userId: string) => nav(memberPath(userId));
+  const setList = (next: DirectoryList) => {
+    mode.leave();
+    setAsked(next);
+    setSort(null);
+  };
+
+  const views = directoryViews(dir);
+
+  const more = [
+    ...(dir.can.invite && list !== "invited"
+      ? [
+          {
+            label: WORDS.invite,
+            icon: "invite" as const,
+            onSelect: () => setInviting(true),
+          },
+        ]
+      : []),
+    ...(dir.can.giveRole && list !== "invited"
+      ? [
+          {
+            label: WORDS.giveRoleToSeveral,
+            icon: "people" as const,
+            onSelect: mode.enter,
+          },
+        ]
+      : []),
+  ];
+
+  return (
+    <Screen
+      header={
+        // In the give-a-role mode the way back leaves the mode.
+        <Header
+          lead="back"
+          onLead={mode.on ? mode.leave : undefined}
+          title={mode.on ? WORDS.giveRoleToSeveral : WORDS.title}
+          views={
+            // A council that can't invite has the one list: no switch.
+            mode.on || views.length < 2 ? undefined : (
+              <ViewSwitch
+                label={WORDS.lists}
+                views={views}
+                value={list}
+                onChange={setList}
+              />
+            )
+          }
+          action={
+            !mode.on && dir.can.invite && list === "invited" ? (
+              <IconButton
+                surface="glass"
+                symbol="plus"
+                label={WORDS.invite}
+                onPress={() => setInviting(true)}
+              />
+            ) : undefined
+          }
+          more={mode.on ? undefined : more}
+        />
+      }
+      bar={mode.on ? <GiveRoleBar mode={mode} dir={dir} /> : undefined}
+    >
+      <View style={styles.body}>
+        {list === "invited" ? (
+          <InvitedList dir={dir} />
+        ) : (
+          <ListBody
+            dir={dir}
+            list={list}
+            mode={mode}
+            onOpen={openMember}
+            onSort={(next) => setSort(next === "name:asc" ? null : next)}
+            onInvite={dir.can.invite ? () => setInviting(true) : undefined}
+          />
+        )}
+      </View>
+      {dir.can.invite ? (
+        <InviteSheet
+          open={inviting}
+          onClose={() => setInviting(false)}
+          chapterName={dir.chapterName}
+        />
+      ) : null}
+    </Screen>
+  );
+}
+
+/** Search, sort and filter, then the list the sort draws. */
+function ListBody({
+  dir,
+  list,
+  mode,
+  onOpen,
+  onSort,
+  onInvite,
+}: {
+  dir: Directory;
+  list: Exclude<DirectoryList, "invited">;
+  mode: GiveRoleMode;
+  onOpen: (userId: string) => void;
+  onSort: (sort: string) => void;
+  onInvite?: () => void;
+}) {
+  const count = list === "alumni" ? dir.counts.alumni : dir.counts.actives;
+  const on = filtersOn(dir.filters);
+  const says =
+    dir.sortOptions.find((option) => option.value === dir.sort)?.says ?? null;
+  const tools = (
+    <View style={styles.tools}>
+      <SearchField
+        value={dir.search.query}
+        onChange={dir.search.setQuery}
+        placeholder={
+          list === "alumni"
+            ? WORDS.searchAlumni(count)
+            : WORDS.searchActives(count)
+        }
+      />
+      {!dir.search.on &&
+      (dir.sortOptions.length > 1 || dir.filters.length > 0) ? (
+        <View style={styles.pills}>
+          {dir.sortOptions.length > 1 ? (
+            <SortPicker dir={dir} says={says} onSort={onSort} />
+          ) : null}
+          {dir.filters.length > 0 ? (
+            <FilterSheetButton dir={dir} onSort={onSort} />
+          ) : null}
+        </View>
+      ) : null}
+      {!dir.search.on && on.length > 0 ? (
+        <View style={styles.pills}>
+          {on.map((filter) => (
+            <Chip
+              key={filter.key}
+              label={filterValueLabel(filter)}
+              onRemove={() => filter.onChange(filter.anyValue)}
+              removeLabel={FILTER_CHIP_WORDS.remove(
+                filter.label,
+                filterValueLabel(filter),
+              )}
+            />
+          ))}
+          <Text style={styles.count}>
+            {WORDS.shownOf(dir.shown, dir.total)}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  );
+
+  let body: ReactNode;
+  if (dir.status === "error") {
+    body = (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={WORDS.cantLoad}
+          error={dir.error}
+          onRetry={dir.retry}
+        />
+      </View>
+    );
+  } else if (dir.status === "loading") {
+    body = <ListSkeleton />;
+  } else if (dir.search.on) {
+    body = <SearchResults dir={dir} onOpen={onOpen} onInvite={onInvite} />;
+  } else if (dir.total === 0) {
+    body = (
+      <EmptyLine
+        line={list === "alumni" ? WORDS.noAlumni : WORDS.noActives}
+        action={
+          onInvite && list === "actives" ? (
+            <Button
+              size="base"
+              variant="quiet"
+              label={WORDS.inviteSomeone}
+              onPress={onInvite}
+            />
+          ) : undefined
+        }
+      />
+    );
+  } else if (dir.shown === 0) {
+    body = <EmptyLine line={WORDS.noMatch} />;
+  } else if (mode.on) {
+    body = <MemberRows rows={dir.rows} onOpen={onOpen} mode={mode} />;
+  } else if (dir.standing?.isError) {
+    body = (
+      <View style={styles.inset}>
+        <ErrorCard title={WORDS.cantLoad} onRetry={dir.standing.retry} />
+      </View>
+    );
+  } else if (dir.standing?.isLoading) {
+    body = <ListSkeleton />;
+  } else if (dir.sort === "office") {
+    body = (
+      <OfficeList
+        sections={dir.offices}
+        onOpen={onOpen}
+        onShowRole={(roleId) => {
+          dir.showRole(roleId);
+          onSort("name:asc");
+        }}
+      />
+    );
+  } else if (dir.classSections.length > 0) {
+    body = dir.classSections.map((section) => (
+      <View key={section.key}>
+        <SectionHeader title={section.title} count={section.rows.length} />
+        <MemberRows
+          rows={section.rows}
+          onOpen={onOpen}
+          ranked={list === "actives"}
+        />
+      </View>
+    ));
+  } else {
+    body = (
+      <MemberRows
+        rows={dir.rows}
+        onOpen={onOpen}
+        ranked={dir.standing !== null}
+      />
+    );
+  }
+
+  return (
+    <>
+      {tools}
+      {body}
+    </>
+  );
+}
+
+/**
+ * The one sort picker (R8Phones' "The sort picker"): a pill that says the
+ * sort ("Sorted by name"), opening "Sort by" with a check on the current.
+ */
+function SortPicker({
+  dir,
+  says,
+  onSort,
+}: {
+  dir: Directory;
+  says: string | null;
+  onSort: (sort: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <PickerPill
+        shown={says}
+        label={WORDS.sortBy}
+        held={open}
+        onPress={() => setOpen(true)}
+      />
+      <Sheet open={open} onClose={() => setOpen(false)} title={WORDS.sortBy}>
+        <PickerList
+          value={dir.sort}
+          options={dir.sortOptions.map((option) => ({
+            value: option.value,
+            label: option.label,
+          }))}
+          onPick={(next) => {
+            setOpen(false);
+            if (next !== dir.sort) onSort(next);
+          }}
+        />
+      </Sheet>
+    </>
+  );
+}
+
+/**
+ * The Filter button and its sheet (R15Directory's "The filter on the
+ * phone"): Sorted by above the filters, the same rows in the same order as
+ * web's panel, each with what it is set to; pressed, a row's choices take
+ * the sheet's place and a pick comes back. Each takes effect as it is set,
+ * so there is no Apply; the foot says how many the list now holds, with
+ * Clear once a filter is on.
+ */
+function FilterSheetButton({
+  dir,
+  onSort,
+}: {
+  dir: Directory;
+  onSort: (sort: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
+  const filter = dir.filters.find((row) => row.key === picking) ?? null;
+  const sortSays =
+    dir.sortOptions.find((option) => option.value === dir.sort)?.label ?? "";
+  const close = () => {
+    setOpen(false);
+    setPicking(null);
+  };
+  return (
+    <>
+      <Button
+        size="base"
+        variant={dir.filterCount > 0 ? "quietOn" : "quiet"}
+        symbol="filter"
+        label={CONTROL_WORDS.filter}
+        count={dir.filterCount > 0 ? dir.filterCount : undefined}
+        onPress={() => setOpen(true)}
+      />
+      <Sheet
+        open={open}
+        onClose={close}
+        title={
+          picking === "sort"
+            ? WORDS.sortBy
+            : (filter?.label ?? CONTROL_WORDS.filter)
+        }
+      >
+        {picking === "sort" ? (
+          <PickerList
+            value={dir.sort}
+            options={dir.sortOptions.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
+            onPick={(next) => {
+              setPicking(null);
+              if (next !== dir.sort) onSort(next);
+            }}
+          />
+        ) : filter ? (
+          <PickerList
+            value={filter.value}
+            options={filter.options.map((option) => ({
+              value: option.value,
+              label: option.label,
+            }))}
+            onPick={(next) => {
+              setPicking(null);
+              filter.onChange(next);
+            }}
+          />
+        ) : (
+          <View>
+            {dir.sortOptions.length > 1 ? (
+              <Row
+                size="base"
+                title={WORDS.sortBy}
+                trailing={<Value words={sortSays} />}
+                onOpen={() => setPicking("sort")}
+              />
+            ) : null}
+            {dir.filters.map((row) => (
+              <Row
+                key={row.key}
+                size="base"
+                title={row.label}
+                trailing={<Value words={filterValueLabel(row)} />}
+                onOpen={() => setPicking(row.key)}
+              />
+            ))}
+            <View style={styles.sheetFoot}>
+              <Text style={styles.count}>
+                {WORDS.shownOf(dir.shown, dir.total)}
+              </Text>
+              {dir.filterCount > 0 ? (
+                <LinkButton
+                  size="meta"
+                  label={WORDS.clear}
+                  onPress={dir.clearFilters}
+                />
+              ) : null}
+            </View>
+          </View>
+        )}
+      </Sheet>
+    </>
+  );
+}
+
+/** What a filter row is set to, then the arrow that opens its choices. */
+function Value({ words }: { words: string }) {
+  return (
+    <>
+      <Text style={styles.value} numberOfLines={1}>
+        {words}
+      </Text>
+      <Symbol name="open" size="small" tint={color.textFaint} />
+    </>
+  );
+}
+
+/**
+ * A search that looks through actives and alumni at once (R15Directory's
+ * "Search on the phone"), in two short lists with the match lit. Nothing
+ * found says what it looked through, and offers Invite someone to someone
+ * who can invite.
+ */
+function SearchResults({
+  dir,
+  onOpen,
+  onInvite,
+}: {
+  dir: Directory;
+  onOpen: (userId: string) => void;
+  onInvite?: () => void;
+}) {
+  const { search } = dir;
+  if (search.isError) {
+    return (
+      <View style={styles.inset}>
+        <ErrorCard title={WORDS.cantLoad} onRetry={search.retry} />
+      </View>
+    );
+  }
+  if (search.loading && search.actives.length + search.alumni.length === 0) {
+    return <ListSkeleton />;
+  }
+  if (search.actives.length + search.alumni.length === 0) {
+    return (
+      <View style={styles.nobody}>
+        <Text style={styles.nobodyTitle}>
+          {WORDS.nobodyNamed(search.query.trim())}
+        </Text>
+        <Text style={styles.count}>{directoryLookedThrough(dir)}</Text>
+        {onInvite ? (
+          <Button
+            size="base"
+            variant="quiet"
+            label={WORDS.inviteSomeone}
+            onPress={onInvite}
+          />
+        ) : null}
+      </View>
+    );
+  }
+  return (
+    <>
+      {search.actives.length > 0 ? (
+        <View>
+          <SectionHeader
+            title={dir.council ? WORDS.members : WORDS.actives}
+            count={search.actives.length}
+          />
+          <MemberRows
+            rows={search.actives}
+            onOpen={onOpen}
+            words={search.words}
+          />
+        </View>
+      ) : null}
+      {search.alumni.length > 0 ? (
+        <View>
+          <SectionHeader title={WORDS.alumni} count={search.alumni.length} />
+          <MemberRows
+            rows={search.alumni}
+            onOpen={onOpen}
+            words={search.words}
+          />
+        </View>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * A group of member rows (R8Phones), web's `MemberRows`: a face, the name
+ * and one line. A member still setting up wears the yellow waiting symbol,
+ * its word on a press. Under a ranking the place leads, drawn once for a
+ * shared place, and the total ends the row; the viewer's own row is marked.
+ * In the give-a-role mode each row has its box, and the answer for that
+ * member once a role was given.
+ *
+ * A line waits for the roles and the tiers (note 275); until then the row
+ * draws the name alone, at the row's own height, rather than an office that
+ * would change.
+ */
+export function MemberRows({
+  rows,
+  onOpen,
+  ranked = false,
+  words = [],
+  mode,
+}: {
+  rows: readonly DirectoryRow[];
+  onOpen: (userId: string) => void;
+  ranked?: boolean;
+  words?: readonly string[];
+  mode?: GiveRoleMode;
+}) {
+  const faces = useMemberDisplayNames();
+  return (
+    <Group>
+      {rows.map((row, index) => {
+        const { userId, draws, spoken, tie, result } = directoryRowMarks(
+          rows,
+          index,
+          ranked,
+          mode,
+        );
+        const face = (
+          <Face
+            name={row.name}
+            src={faces.avatarFor(userId)}
+            tint={faces.avatarTintFor(userId)}
+          />
+        );
+        const meta = result
+          ? result.line
+          : row.lineReady
+            ? (row.line ?? undefined)
+            : undefined;
+        return (
+          <Row
+            key={userId}
+            current={ranked && row.own}
+            lead={
+              mode ? (
+                // R8Bulk keeps the face beside the box, so a member is
+                // found by their face while choosing.
+                <View style={styles.ranked}>
+                  {mode.checkbox(row)}
+                  {face}
+                </View>
+              ) : ranked ? (
+                <View style={styles.ranked}>
+                  <Text style={styles.rank} importantForAccessibility="no">
+                    {draws ? String(row.rank) : ""}
+                  </Text>
+                  {face}
+                </View>
+              ) : (
+                face
+              )
+            }
+            title={row.name}
+            lit={words}
+            meta={meta}
+            label={
+              [row.name, spoken, meta].filter(Boolean).join(", ") || undefined
+            }
+            trailing={
+              row.pending ? (
+                <StatusSymbol status="waiting" word={WORDS.pending} />
+              ) : ranked && row.figure ? (
+                <Text style={styles.figure}>
+                  {tie ? `${tie} · ` : ""}
+                  {row.figure}
+                </Text>
+              ) : undefined
+            }
+            onOpen={mode ? () => mode.toggle(row) : () => onOpen(userId)}
+          />
+        );
+      })}
+    </Group>
+  );
+}
+
+function ListSkeleton() {
+  return (
+    <Skeleton label={WORDS.loading}>
+      <SkeletonRow lead="person" />
+      <SkeletonRow lead="person" />
+      <SkeletonRow lead="person" />
+      <SkeletonRow lead="person" />
+    </Skeleton>
+  );
+}
+
+const styles = StyleSheet.create({
+  body: { gap: space[4] },
+  inset: { paddingHorizontal: size.screenInset },
+  tools: { gap: space[2.5], paddingHorizontal: size.screenInset },
+  pills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    alignItems: "center",
+    gap: space[2],
+  },
+  count: { ...text("meta"), color: color.textMuted },
+  value: { ...text("label"), color: color.textMuted, flexShrink: 1 },
+  sheetFoot: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: size.screenInset,
+    paddingTop: space[3],
+  },
+  nobody: {
+    alignItems: "center",
+    gap: space[1.5],
+    paddingHorizontal: size.screenInset,
+    paddingVertical: space[6],
+  },
+  nobodyTitle: { ...text("label", "semibold"), color: color.text },
+  ranked: { flexDirection: "row", alignItems: "center", gap: space[3] },
+  rank: {
+    ...text("meta"),
+    minWidth: size.faceSmall,
+    textAlign: "right",
+    color: color.textMuted,
+  },
+  figure: { ...text("meta"), color: color.textMuted },
+});

@@ -3,11 +3,17 @@
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
-import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
-import { ChevronDown, ChevronRight, ChevronUp } from "lucide-react";
+import {
+  CalendarX,
+  ChevronDown,
+  ChevronRight,
+  ChevronUp,
+  Trash2,
+} from "lucide-react";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
-  filterMinutesTasks,
+  type DraftMinutes,
+  type EventMinutes,
   type MinutesComingUpRow,
   type MinutesDecisionRow,
   type MinutesPartRow,
@@ -18,21 +24,38 @@ import {
   type PostedMinutes,
 } from "@repo/hooks/event-minutes";
 import {
+  minutesComingUpMeta,
+  minutesPeopleSections,
+  minutesTabEntries,
+  minutesTabsShown,
+  minutesTasksView,
+  useMinutesCanAddEvents,
+  useMinutesDecisionsOpened,
+  useMinutesShownRows,
+  withDraftActionItem,
+} from "@repo/hooks/minutes-tabs-view";
+import {
   MINUTES_DECISIONS_SHOWN,
   MINUTES_PEOPLE_SHOWN,
   MINUTES_PERSON_STATUS,
   MINUTES_TASKS_SHOWN,
-  minutesDecisionsCut,
-  minutesPreviewCuts,
+  MINUTES_EDITOR_COPY,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
+  MINUTES_DRAFT_COPY,
   eventWebHref,
+  moreLabel,
+  withActionItemWho,
+  type MeetingActionItem,
+  type MinutesDraftTaskRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
 import { newEventOnPath, taskPagePath } from "../tasks/task-paths";
 import { Button } from "../ui/button";
+import { DateField } from "../ui/date-field";
+import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { cn } from "../ui/cn";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
@@ -43,6 +66,15 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
+import { ActionItemWhoChip } from "./action-item-who";
+
+export { minutesTabsShown };
+
+/** Minutes drawn under the tabs: posted, or the reader's own draft (3B7). */
+export type TabbedEventMinutes = Extract<
+  EventMinutes,
+  { status: "posted" } | { status: "draft" }
+>;
 
 /**
  * A posted meeting's tabs on its event page (cutover 3B2 and 3B3, #7280 and
@@ -54,6 +86,11 @@ import { StatusSymbol } from "../ui/status-symbol";
  *
  * A Notes row opens its part on its own page (3B4, `minutes-part.tsx`).
  * People's Edit attendance opens `?attend=1` over the page (3A7).
+ *
+ * The reader's own draft is reviewed under the same tabs before it posts
+ * (3B7, #7289; R7Draft): Summary and Notes as they will read, Coming up
+ * read only, and Tasks as the action items stand, each with a name and a
+ * date to set, saved through the one-page editor's own save.
  */
 export function MinutesTabs({
   minutes,
@@ -64,7 +101,7 @@ export function MinutesTabs({
   onOpenPart,
   onAttend,
 }: {
-  minutes: PostedMinutes;
+  minutes: TabbedEventMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
@@ -75,9 +112,19 @@ export function MinutesTabs({
   onAttend: () => void;
 }) {
   const content = {
-    summary: <MinutesSummary summary={minutes.summary} />,
+    summary: (
+      <MinutesSummary
+        summary={minutes.summary}
+        draft={minutes.status === "draft"}
+      />
+    ),
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
-    tasks: <MinutesTasksTab tasks={minutes.tasks} />,
+    tasks:
+      minutes.status === "draft" ? (
+        <DraftTasksTab minutes={minutes} />
+      ) : (
+        <MinutesTasksTab tasks={minutes.tasks} />
+      ),
     people: people ? (
       <MinutesPeopleTab
         people={people}
@@ -91,29 +138,25 @@ export function MinutesTabs({
       label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
       value={tab}
       onChange={onTab}
-      tabs={minutesTabsShown(minutes.tabs, people).map((value) => ({
+      tabs={minutesTabEntries(minutes, people).map(({ value, label }) => ({
         value,
-        label: MINUTES_TAB_COPY.tabs[value],
+        label,
         content: content[value],
       }))}
     />
   );
 }
 
-/** The tabs drawn: People only where the chapter shows readers attendance. */
-export function minutesTabsShown(
-  tabs: readonly MinutesTab[],
-  people: MinutesPeople | null,
-): readonly MinutesTab[] {
-  return people ? tabs : tabs.filter((tab) => tab !== "people");
-}
-
 /** Summary (R7Meeting): yours, In short, Coming up. */
-/** No dates are read for the create check: only who may make an event. */
-const NO_DATES: readonly { date: string; text: string }[] = [];
-
-function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
-  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
+function MinutesSummary({
+  summary,
+  draft,
+}: {
+  summary: PostedMinutes["summary"];
+  /** A draft adds nothing to the calendar before it posts. */
+  draft: boolean;
+}) {
+  const canAddEvents = useMinutesCanAddEvents(draft);
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -190,13 +233,10 @@ function ComingUpRow({
   canAdd: boolean;
 }) {
   const router = useRouter();
-  const meta = row.eventId
-    ? `${row.text} · ${MINUTES_PAGE_COPY.onTheCalendar}`
-    : row.text;
   return (
     <Row
       title={row.day}
-      meta={meta}
+      meta={minutesComingUpMeta(row)}
       href={row.eventId ? eventWebHref(row.eventId) : undefined}
       trailing={
         row.eventId ? (
@@ -282,17 +322,11 @@ function PartRow({ row, onOpen }: { row: MinutesPartRow; onOpen: () => void }) {
  * (R7Notes).
  */
 function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([0]));
-  const [all, setAll] = useState(false);
-  const cuts = minutesDecisionsCut(decisions.length);
-  const shown = all || !cuts ? decisions : decisions.slice(0, MINUTES_DECISIONS_SHOWN);
-  const toggle = (index: number) =>
-    setOpened((now) => {
-      const next = new Set(now);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
+  const { isOpen, toggle } = useMinutesDecisionsOpened();
+  const { visible, cuts, moreLabel, toggleAll } = useMinutesShownRows(
+    decisions,
+    MINUTES_DECISIONS_SHOWN,
+  );
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader
@@ -300,21 +334,17 @@ function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
         count={decisions.length}
       />
       <Group>
-        {shown.map((decision, index) => (
+        {visible.map((decision, index) => (
           <DecisionRow
             key={index}
             decision={decision}
-            open={opened.has(index)}
+            open={isOpen(index)}
             onToggle={() => toggle(index)}
           />
         ))}
         {cuts ? (
           <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-            <LinkButton onClick={() => setAll(!all)}>
-              {all
-                ? MINUTES_PAGE_COPY.showFewer
-                : MINUTES_PAGE_COPY.showAll(decisions.length)}
-            </LinkButton>
+            <LinkButton onClick={toggleAll}>{moreLabel}</LinkButton>
           </div>
         ) : null}
       </Group>
@@ -410,41 +440,17 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
       />
     );
   }
-  const shown = filterMinutesTasks(tasks, filter);
-  const filterButton =
-    tasks.mine > 0 ? (
-      <FilterButton count={filter === "mine" ? 1 : 0}>
-        <Choice<MinutesTasksFilter>
-          label={copy.whose}
-          options={[
-            { value: "all", label: copy.everyones, count: tasks.total },
-            { value: "mine", label: copy.mine, count: tasks.mine },
-          ]}
-          value={filter}
-          onChange={setFilter}
-        />
-      </FilterButton>
-    ) : undefined;
-  const sections = [
-    {
-      key: "open",
-      title: copy.open,
-      count:
-        shown.overdue > 0
-          ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
-          : shown.open.length,
-      rows: shown.open,
-      // Open always heads the list while there is a Filter to hold.
-      action: filterButton,
-    },
-    { key: "done", title: copy.done, count: shown.done.length, rows: shown.done },
-    {
-      key: "not-tasks",
-      title: copy.notTasks,
-      count: shown.notTasks.length,
-      rows: shown.notTasks,
-    },
-  ];
+  const { sections, options } = minutesTasksView(tasks, filter);
+  const filterButton = (
+    <FilterButton count={filter === "mine" ? 1 : 0}>
+      <Choice<MinutesTasksFilter>
+        label={copy.whose}
+        options={options}
+        value={filter}
+        onChange={setFilter}
+      />
+    </FilterButton>
+  );
   return (
     <>
       {filter === "mine" ? (
@@ -457,12 +463,12 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
       ) : null}
       {tasks.total === 0 ? <EmptyLine>{copy.none}</EmptyLine> : null}
       {sections.map((section) =>
-        section.rows.length > 0 || section.action ? (
+        section.rows.length > 0 || section.filterable ? (
           <CutSection
             key={`${section.key}-${filter}`}
             title={section.title}
             count={section.count}
-            action={section.action}
+            action={section.filterable ? filterButton : undefined}
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
             render={(row) => <TaskRow key={row.index} row={row} />}
@@ -470,6 +476,102 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
         ) : null,
       )}
     </>
+  );
+}
+
+/**
+ * A draft's Tasks (R7Draft): Has someone, what becomes a task when it
+ * posts, then Nobody named, what stays in the minutes; three of each, then
+ * Show all. Each row's who and date are chips, and ⋯ removes it. Every
+ * change is the draft's own edit, which saves itself as the editor does.
+ */
+function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
+  const { tasks, editor } = minutes;
+  const copy = MINUTES_DRAFT_COPY;
+  const items = editor.draft.content.action_items;
+  const change = (
+    index: number,
+    next: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) =>
+    editor.edit({ action_items: withDraftActionItem(items, index, next) });
+  const render = (row: MinutesDraftTaskRow) => (
+    <DraftTaskRow
+      key={row.index}
+      row={row}
+      onChange={(next) => change(row.index, next)}
+    />
+  );
+  if (tasks.total === 0) return <EmptyLine>{copy.none}</EmptyLine>;
+  return (
+    <>
+      {tasks.named.length > 0 ? (
+        <CutSection
+          title={copy.hasSomeone}
+          count={tasks.named.length}
+          rows={tasks.named}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+      {tasks.nobody.length > 0 ? (
+        <CutSection
+          title={copy.nobodyNamed}
+          count={`${tasks.nobody.length} · ${copy.notYetTasks}`}
+          rows={tasks.nobody}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function DraftTaskRow({
+  row,
+  onChange,
+}: {
+  row: MinutesDraftTaskRow;
+  onChange: (next: (item: MeetingActionItem) => MeetingActionItem | null) => void;
+}) {
+  const copy = MINUTES_DRAFT_COPY;
+  const entries: MenuEntry[] = [
+    ...(row.due
+      ? [
+          {
+            label: MINUTES_EDITOR_COPY.actionItem.removeDue,
+            icon: <CalendarX />,
+            onSelect: () => onChange((item) => ({ ...item, due_date: null })),
+          } satisfies MenuEntry,
+        ]
+      : []),
+    {
+      label: copy.remove,
+      icon: <Trash2 />,
+      danger: true,
+      onSelect: () => onChange(() => null),
+    },
+  ];
+  return (
+    <Row
+      title={row.title}
+      trailing={
+        <span className="fr:flex fr:shrink-0 fr:items-center fr:gap-2">
+          <ActionItemWhoChip
+            label={copy.who(row.title)}
+            who={row.who}
+            onChange={(who) => onChange((item) => withActionItemWho(item, who))}
+          />
+          <DateField
+            size="chip"
+            label={copy.due(row.title)}
+            placeholder={copy.addDate}
+            value={row.due}
+            onChange={(due_date) => onChange((item) => ({ ...item, due_date }))}
+          />
+          <MoreMenu size="small" label={moreLabel(row.title)} entries={entries} />
+        </span>
+      }
+    />
   );
 }
 
@@ -492,9 +594,10 @@ function CutSection<T>({
   shown: number;
   render: (row: T) => ReactNode;
 }) {
-  const [all, setAll] = useState(false);
-  const cuts = minutesPreviewCuts(rows.length, shown);
-  const visible = all || !cuts ? rows : rows.slice(0, shown);
+  const { visible, cuts, moreLabel, toggleAll } = useMinutesShownRows(
+    rows,
+    shown,
+  );
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={title} count={count} action={action} />
@@ -503,11 +606,7 @@ function CutSection<T>({
           {visible.map(render)}
           {cuts ? (
             <div className="fr:border-t fr:border-line fr:px-control-inset fr:py-3">
-              <LinkButton onClick={() => setAll(!all)}>
-                {all
-                  ? MINUTES_PAGE_COPY.showFewer
-                  : MINUTES_PAGE_COPY.showAll(rows.length)}
-              </LinkButton>
+              <LinkButton onClick={toggleAll}>{moreLabel}</LinkButton>
             </div>
           ) : null}
         </Group>
@@ -577,10 +676,7 @@ function MinutesPeopleTab({
   const { avatarTintFor } = useMemberDisplayNames();
   if (people.status === "waiting") return waiting;
   const copy = MINUTES_PAGE_COPY.people;
-  const sections = [
-    { key: "missed", title: copy.didntCome, rows: people.missed },
-    { key: "came", title: copy.came, rows: people.came },
-  ];
+  const sections = minutesPeopleSections(people);
   return (
     <>
       {people.missed.length + people.came.length === 0 ? (

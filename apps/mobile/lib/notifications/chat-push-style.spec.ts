@@ -1,7 +1,11 @@
 import { requireOptionalNativeModule } from "expo";
 import { Platform } from "react-native";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { clearChatShortcuts, drawsChatPushes } from "./chat-push-style";
+import {
+  chatPushStacks,
+  clearChatShortcuts,
+  drawsChatPushes,
+} from "./chat-push-style";
 
 /**
  * What the phone reports as `draws_chat_pushes` (#6035). A wrong `true` makes
@@ -93,5 +97,41 @@ describe("clearChatShortcuts", () => {
     clearChatShortcuts();
     expect(clear).not.toHaveBeenCalled();
     expect(requireModule).not.toHaveBeenCalled();
+  });
+});
+
+describe("chatPushStacks (#7079)", () => {
+  it("reads each stacked entry's message ids on Android", () => {
+    Platform.OS = "android";
+    withModule({ chatPushStacks: () => ({ a: ["m1", "m2"], b: ["m3"] }) });
+    expect(chatPushStacks()).toEqual(
+      new Map([
+        ["a", ["m1", "m2"]],
+        ["b", ["m3"]],
+      ]),
+    );
+  });
+
+  it("drops an entry that isn't a list of ids", () => {
+    Platform.OS = "android";
+    withModule({
+      chatPushStacks: () => ({ a: ["m1", 2], b: "m3", c: ["m4"] }),
+    });
+    expect(chatPushStacks()).toEqual(new Map([["c", ["m4"]]]));
+  });
+
+  it("is empty on a build from before stacking, on a throw, and on iOS", () => {
+    Platform.OS = "android";
+    withModule({ drawsChatPushes: () => true });
+    expect(chatPushStacks().size).toBe(0);
+    withModule({
+      chatPushStacks: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(chatPushStacks().size).toBe(0);
+    Platform.OS = "ios";
+    withModule({ chatPushStacks: () => ({ a: ["m1"] }) });
+    expect(chatPushStacks().size).toBe(0);
   });
 });

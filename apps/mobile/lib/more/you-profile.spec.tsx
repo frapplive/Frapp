@@ -94,6 +94,17 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useCurrentChapter: () => ({ data: vocabulary ? { vocabulary } : undefined }),
 }));
 
+// `useRushEntry` lives in `@repo/hooks/rush-entry` (#6457) and reads these
+// by their own paths, which the barrel mock above doesn't reach.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => ({ data: { permissions } }),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => ({ data: vocabulary ? { vocabulary } : undefined }),
+}));
+
 vi.mock("@/lib/account/own-status", () => ({
   useOwnStatus: () => ({ status: "online" }),
 }));

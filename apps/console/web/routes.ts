@@ -111,6 +111,31 @@ export interface WorkChip {
   href: string;
 }
 
+/**
+ * What a running row draws (#7467; Paul, 2026-12-10, picked as drawn on the top bar and running rows page): the mark on
+ * its left that moves while it works, its state in a word, how far along its plan it is, its pull request's checks, and
+ * when one its account's limit paused carries on.
+ */
+export interface WorkRun {
+  /**
+   * The mark: a turning ring while it builds or fixes, a slower green one while its pull request's checks run, a pause mark
+   * at its account's limit, a soft pulse while it plans, a still ring before its session reaches the console, a red ring
+   * for a stuck start (its words say which: no activity, not picked up, did not check in), and a still dot for a pull
+   * request no agent is on.
+   */
+  mark: "build" | "checks" | "paused" | "plan" | "starting" | "stuck" | "still";
+  /** "Building", "Checks running", "Paused at Burner Account's limit", "Planning", "Starting". */
+  word: string;
+  /** Which part of its plan it said it is on; null until it says. */
+  step: { at: number; of: number; name: string | null } | null;
+  /** "Burner Account · 70 min"; null for a pull request no agent is on. */
+  where: string | null;
+  /** When it carries on (its account's reset, ISO 8601) while its account's limit pauses it; null otherwise. Said in the reader's own time, as the bar's meters are. */
+  continuesAt: string | null;
+  /** Its pull request's checks, once GitHub has some; null before. */
+  checks: { passed: number; total: number; running: number; failed: number } | null;
+}
+
 /** One piece of work: an issue with its plan, its start and its pull request together, or a pull request or a start alone. */
 export interface WorkRow {
   key: string;
@@ -144,6 +169,8 @@ export interface WorkRow {
   parent: string | null;
   /** The rest it waits on, as chips. */
   chips: readonly WorkChip[];
+  /** What it draws while it runs; null outside Running. */
+  run: WorkRun | null;
 }
 
 export interface WorkSectionData {
@@ -156,12 +183,6 @@ export interface WorkSectionData {
   rows: readonly WorkRow[];
 }
 
-/** The graph view: the open work and what it waits on, left to right. An edge is solid once its source merged, dashed while open. */
-export interface WorkGraph {
-  nodes: readonly { key: string; number: number | null; title: string; symbol: WorkSymbol; word: string }[];
-  edges: readonly { from: string; to: string; solid: boolean }[];
-}
-
 /** `GET /work.json`: every row with every word it shows (#7420). */
 export interface WorkData {
   /** How many agents run at once (Settings' "At a time"): one slot dot each. */
@@ -169,8 +190,8 @@ export interface WorkData {
   /** How many starts hold a slot now: the filled dots. */
   running: number;
   owner: boolean;
+  /** Its sections in order; Needs you only when it holds a row (Paul, 2026-12-10: "If nothing needs me, then there shouldn't be a needs me thing"). */
   sections: readonly WorkSectionData[];
-  graph: WorkGraph;
   /** "Copied from GitHub 3m ago", or that it never was. */
   synced: string;
 }
@@ -1217,6 +1238,9 @@ export const STALL_SETTINGS_PATH = "/settings/stalls";
 export const QUEUE_SETTINGS_PATH = "/settings/queue";
 /** Settings › Pacing (#7467): keep room for running agents to finish, and the meter's stop lines. */
 export const PACING_SETTINGS_PATH = "/settings/pacing";
+/** Settings › Jobs (#7584): where the owner turns a scheduled job on and sets its days and time, and presses Run now. */
+export const JOB_SETTINGS_PATH = "/settings/jobs";
+export const JOB_RUN_PATH = "/settings/jobs/run";
 
 /** One number the owner sets on Settings: its name as the form sends it, its words, and its bounds. */
 export interface SettingsField {
@@ -1239,7 +1263,27 @@ export interface SettingsData {
   agents: readonly { key: "gateway" | "accounts"; title: string; detail: string; href: string }[];
   /** The stuck rule's two times, how many agents run at once, and pacing (#7467). Only the owner saves them. */
   forms: readonly { id: "stalls" | "queue" | "pacing"; title: string; path: string; fields: readonly SettingsField[]; readOnly: string }[];
+  /** The scheduled jobs (#7584): each one's switch, days and time, which only the owner saves, and how its runs went. */
+  jobs: readonly SettingsJob[];
   owner: boolean;
+}
+
+/** One scheduled job on Settings › Jobs. Every word is the server's. */
+export interface SettingsJob {
+  slug: string;
+  name: string;
+  does: string;
+  enabled: boolean;
+  /** 0 (Sunday) to 6: the days it runs. All seven when it runs every day. */
+  weekdays: readonly number[];
+  /** "21:07", in the owner's time zone. */
+  at: string;
+  /** "Sundays at 21:07 New York time · next Dec 13, 21:07", or "Off". */
+  when: string;
+  /** What came of its newest run, and where to read it; null before its first. */
+  lastRun: { words: string; href: string | null; outside: boolean } | null;
+  /** Why its newest due time was skipped, or that a run waits in line; null otherwise. */
+  note: string | null;
 }
 
 /** Settings' read. A connection made or ended, an account set up, and a save are each a person's write, which names every list. */

@@ -9,6 +9,14 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
+import type { RushPipelineCandidate, RushStage } from "@repo/hooks";
+import {
+  RUSH_NO_RESULTS,
+  rushCandidateFixture,
+  rushPipelineFixture,
+  RUSH_STAGE_STAMP,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { RecruitmentPage } from "./recruitment-page";
 
 /**
@@ -129,9 +137,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
 }));
 // The move and the add are read inside `@repo/hooks`, past a barrel mock.
 vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
-  ...(await importOriginal<
-    typeof import("@repo/hooks/use-rush-pipeline")
-  >()),
+  ...(await importOriginal<typeof import("@repo/hooks/use-rush-pipeline")>()),
   useMoveRushStage: () => ({ mutate: state.move }),
   useAddRushProspect: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }));
@@ -156,18 +162,22 @@ const EXEC = [
   "rush:view_results",
 ];
 
-function stage(key: string, label: string, position: number, category = "working") {
-  return {
-    id: `s-${key}`,
-    chapter_id: "c1",
+function stage(
+  key: string,
+  label: string,
+  position: number,
+  category = "working",
+) {
+  return rushStageFixture(
     key,
     label,
-    category,
+    category as RushStage["category"],
     position,
-    hidden: false,
-    created_at: "2026-11-01T12:00:00Z",
-    updated_at: "2026-11-01T12:00:00Z",
-  };
+    {
+      ...RUSH_STAGE_STAMP,
+      id: `s-${key}`,
+    },
+  );
 }
 
 const STAGES = [
@@ -187,47 +197,15 @@ function daysAgo(days: number): string {
   return localIsoDate(day);
 }
 
-function prospect(id: string, overrides: Record<string, unknown> = {}) {
-  return {
+function prospect(id: string, overrides: Partial<RushPipelineCandidate> = {}) {
+  return rushCandidateFixture({
     id,
     display_name: `Prospect ${id}`,
-    user_id: null,
-    stage: "new",
-    closed_reason: null,
-    bid_status: "none",
     created_by: "u1",
-    created_by_name: "Finn Gallagher",
-    origin: "manual",
     created_at: new Date().toISOString(),
-    tag_ids: [],
-    rating_average: null,
-    rating_count: 0,
-    viewer_rating: null,
-    vote_count: 0,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
-    last_contact_on: null,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
+    ...RUSH_NO_RESULTS,
     ...overrides,
-  };
+  });
 }
 
 /** 64 open across five stages (20, 14, 11, 9, 10), and 3 closed. */
@@ -249,7 +227,7 @@ function bigPipeline() {
       prospect(`closed-${i}`, { stage: "closed", closed_reason: "withdrew" }),
     );
   }
-  return { stages: STAGES, tags: [], candidates, stale_days: 7 };
+  return rushPipelineFixture({ stages: STAGES, candidates });
 }
 
 function column(label: string) {
@@ -450,7 +428,9 @@ describe("Recruitment's board (R14Board)", () => {
   it("keeps every stage's column with a zero, and says so in New, before the first prospect", () => {
     state.pipeline = { ...bigPipeline(), candidates: [] };
     render(<RecruitmentPage />);
-    expect(within(column("New")).getByText("No prospects yet.")).toBeInTheDocument();
+    expect(
+      within(column("New")).getByText("No prospects yet."),
+    ).toBeInTheDocument();
     expect(
       within(column("New")).getByRole("button", { name: "Add a prospect" }),
     ).toBeInTheDocument();
@@ -476,15 +456,21 @@ describe("Recruitment's board (R14Board)", () => {
   it("offers Sign-ups to every viewer, and its changes only to whoever manages recruitment", async () => {
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    expect(screen.getByRole("button", { name: "quad-table" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "quad-table" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("switch", { name: "Take sign-ups" })).toBeNull();
     expect(screen.queryByRole("button", { name: "New code" })).toBeNull();
     cleanup();
     state.permissions = [...EXEC, "rush:manage"];
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    expect(screen.getByRole("switch", { name: "Take sign-ups" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "New code" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("switch", { name: "Take sign-ups" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "New code" }),
+    ).toBeInTheDocument();
   });
 });
 
@@ -552,12 +538,13 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     state.pipeline = pipeline;
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    expect(screen.getByRole("switch", { name: "Take sign-ups" })).toHaveAttribute(
-      "aria-checked",
-      "true",
-    );
+    expect(
+      screen.getByRole("switch", { name: "Take sign-ups" }),
+    ).toHaveAttribute("aria-checked", "true");
     expect(screen.getByText("Questions").nextSibling).toHaveTextContent("2");
-    expect(screen.getByRole("button", { name: "Owen Tran" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Owen Tran" }),
+    ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Old Signup" })).toBeNull();
     await userEvent.click(screen.getByRole("button", { name: "quad-table" }));
     expect(
@@ -569,7 +556,9 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     expect(
       screen.getByRole("region", { name: "Code Link with no code" }),
     ).toHaveTextContent("/f/k3mz8qpt2a");
-    await userEvent.click(screen.getByRole("switch", { name: "Take sign-ups" }));
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Take sign-ups" }),
+    );
     expect(state.updateForm).toHaveBeenCalledWith(
       { is_open: false },
       expect.anything(),
@@ -607,16 +596,16 @@ describe("Recruitment's Summary and Sign-ups (3G6, #7499)", () => {
     state.settings = { offered: false, form: null, labels: [] };
     render(<RecruitmentPage />);
     await userEvent.click(screen.getByRole("tab", { name: "Sign-ups" }));
-    expect(screen.getByText(/aren't offered for NPHC chapters/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/aren't offered for NPHC chapters/),
+    ).toBeInTheDocument();
   });
 });
 
 describe("Recruitment's filters (3G1b, #7472)", () => {
   it("draws one Filter button and no chips at rest", () => {
     render(<RecruitmentPage />);
-    expect(
-      screen.getByRole("button", { name: "Filter" }),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
     expect(
       screen.queryByRole("group", { name: "Filters on" }),
     ).not.toBeInTheDocument();
@@ -764,14 +753,18 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
   it("opens from a row by its address, and replaces one already open", async () => {
     state.layout = "list";
     const { rerender } = render(<RecruitmentPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Prospect new-0" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Prospect new-0" }),
+    );
     expect(state.pushAddress).toHaveBeenCalledWith({ prospect: "new-0" });
     state.params = new URLSearchParams("prospect=new-0");
     rerender(<RecruitmentPage />);
     expect(
       screen.getByRole("region", { name: "Pane for Prospect new-0" }),
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "Prospect new-1" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Prospect new-1" }),
+    );
     expect(state.replaceAddress).toHaveBeenCalledWith({ prospect: "new-1" });
   });
 
@@ -786,7 +779,9 @@ describe("A prospect beside the list (3G3 and 3G4, #7474 and #7475)", () => {
   it("closes by going Back over the address it opened", async () => {
     state.params = new URLSearchParams("prospect=new-0");
     render(<RecruitmentPage />);
-    await userEvent.click(screen.getByRole("button", { name: "Close prospect" }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Close prospect" }),
+    );
     expect(state.closeAddress).toHaveBeenCalledWith(["prospect"]);
     expect(state.push).not.toHaveBeenCalled();
   });

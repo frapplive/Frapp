@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { phoneAddressFor } from "@repo/validation";
+import { CHAT_REPORTS_NOTIFICATION_SCREEN } from "@repo/hooks/use-chat-reports";
 import {
+  CHAT_REPORTS_SCREEN,
   chatChannelIdFrom,
   notificationHref,
   notificationIdFrom,
@@ -114,13 +116,18 @@ describe("resolveNotificationTarget", () => {
     });
   });
 
-  it("sends the officer report queue to the list, since mobile has no queue", () => {
-    // `chat_reports` is emitted (the API's new-report notification) but routes
-    // nowhere on mobile: the queue is web-only (`/chat-admin`). The list is the
-    // honest landing rather than a guessed screen.
+  it("sends the officer report queue to the list, carrying its screen for the new Frapp", () => {
+    // `chat_reports` is emitted (the API's new-report notification) but
+    // today's app has no queue on the phone (`/chat-admin` on web): the list
+    // is the honest landing. The screen rides along, which today's list
+    // ignores and the new Frapp's hand-off opens as its report queue (3F10).
     expect(
       resolveNotificationTarget(payload({ screen: "chat_reports" })),
-    ).toEqual({ pathname: "/notifications" });
+    ).toEqual({
+      pathname: "/notifications",
+      params: { screen: "chat_reports" },
+    });
+    expect(CHAT_REPORTS_SCREEN).toBe(CHAT_REPORTS_NOTIFICATION_SCREEN);
   });
 
   it("sends the Discord import notice to the list, since its page is web-only", () => {

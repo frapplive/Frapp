@@ -155,6 +155,26 @@ function rehypeTextFlow({ flow, source }: { flow: Flow; source: string }) {
 }
 
 /**
+ * Lays a parsed tree out for one `Text` with the layout web shares
+ * (`layOutMessageBody`), for words drawn by {@link WORD_COMPONENTS} that
+ * aren't a message (an Ask answer).
+ */
+export function rehypeOneText({
+  source,
+  allowed,
+}: {
+  source: string;
+  allowed: ReadonlySet<string>;
+}) {
+  return (root: HastNode): void => {
+    root.children = layOutMessageBody(root.children ?? [], {
+      allowed,
+      source,
+    }).children;
+  };
+}
+
+/**
  * Parses a body. Pure in `content` and `chips`, so a row memoizes it on
  * those alone. `Markdown` is react-markdown's component called as a
  * function: it runs no hooks, and calling it here is what lets the links
@@ -283,6 +303,18 @@ function Title({
  */
 const RoleContext = createContext<TypeRoleName>("body");
 
+/**
+ * What a tap on an `@` chip does, from its words (`@Sam`): open who it
+ * names (#3726, `mentionedUserId`), or `null` for one that names no one (a
+ * role, someone who left), which stays a plain chip; and the row's press
+ * and hold, which a held chip still opens. `null` where chips are only drawn.
+ */
+export type ChipPress = {
+  open: (handle: string) => (() => void) | null;
+  hold?: () => void;
+};
+const ChipPressContext = createContext<ChipPress | null>(null);
+
 /** Only `rehypeEmojiImages` makes this element: an emoji in the words. */
 function EmojiElement({
   node,
@@ -300,12 +332,17 @@ function EmojiElement({
  * An `@` word that pinged someone: the chapter's colour, semibold as web's
  * chip, and never lighter than a bold run it sits in.
  */
-function Mention({ children }: { children?: ReactNode }) {
+function Mention({ node, children }: { node?: unknown; children?: ReactNode }) {
   const accent = useAccent();
   const onAccent = useContext(OnAccentContext);
+  const chip = useContext(ChipPressContext);
   const { bold, italic } = useContext(EmphasisContext);
+  const open = chip ? chip.open(textOf(node as HastNode)) : null;
   return (
     <Text
+      accessibilityRole={open ? "link" : undefined}
+      onPress={open ?? undefined}
+      onLongPress={open ? chip?.hold : undefined}
       style={{
         fontFamily: italic ? italicFont.bold : bold ? font.bold : font.semibold,
         color: accent.text,
@@ -351,7 +388,13 @@ function Code({ children }: { children?: ReactNode }) {
   );
 }
 
-const COMPONENTS: Components = {
+/**
+ * The words' own elements (paragraphs, titles, bold, italic, code, an
+ * emoji, a pinged name), which an Ask answer draws the same way
+ * (`frapp/ask/ask-markdown.tsx`, 3E5), as web's Ask reads chat's
+ * `WORD_ELEMENTS`.
+ */
+export const WORD_COMPONENTS: Components = {
   p: ({ children }) => <>{children}</>,
   h1: ({ children }) => <Title role="heading">{children}</Title>,
   h2: ({ children }) => <Title role="title">{children}</Title>,
@@ -369,7 +412,11 @@ const COMPONENTS: Components = {
   ),
   br: () => "\n",
   [MESSAGE_EMOJI_ELEMENT]: EmojiElement,
-  mark: ({ children }) => <Mention>{children}</Mention>,
+  mark: ({ node, children }) => <Mention node={node}>{children}</Mention>,
+};
+
+const COMPONENTS: Components = {
+  ...WORD_COMPONENTS,
   // Only `remarkRecordMentions` makes a `data`: a mentioned record's pill,
   // its kind in `data-record-mention`.
   data: ({ value, children, ...rest }) => {
@@ -399,6 +446,7 @@ export function MessageBody({
   leading,
   trailing,
   onAccent = false,
+  onChip = null,
 }: {
   /** `parseMessageBody(message.content, chips)`, memoized by the row. */
   parsed: ParsedBody;
@@ -409,24 +457,28 @@ export function MessageBody({
   trailing?: ReactNode;
   /** Drawn on the viewer's own bubble (`OnAccentContext`). */
   onAccent?: boolean;
+  /** What a tap on an `@` chip does (`ChipPressContext`). */
+  onChip?: ChipPress | null;
 }) {
   const accent = useAccent();
   return (
-    <OnAccentContext.Provider value={onAccent}>
-      <Text
-        style={[
-          styles.body,
-          onAccent ? { color: accent.onPrimary } : null,
-          style,
-        ]}
-      >
-        {leading}
-        {leading && parsed.leadingOnOwnLine ? "\n" : null}
-        {parsed.body}
-        {trailing && parsed.trailingOnOwnLine ? "\n" : null}
-        {trailing}
-      </Text>
-    </OnAccentContext.Provider>
+    <ChipPressContext.Provider value={onChip}>
+      <OnAccentContext.Provider value={onAccent}>
+        <Text
+          style={[
+            styles.body,
+            onAccent ? { color: accent.onPrimary } : null,
+            style,
+          ]}
+        >
+          {leading}
+          {leading && parsed.leadingOnOwnLine ? "\n" : null}
+          {parsed.body}
+          {trailing && parsed.trailingOnOwnLine ? "\n" : null}
+          {trailing}
+        </Text>
+      </OnAccentContext.Provider>
+    </ChipPressContext.Provider>
   );
 }
 

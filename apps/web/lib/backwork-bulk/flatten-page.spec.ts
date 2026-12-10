@@ -230,7 +230,7 @@ describe("burnBoxes", () => {
     const calls: number[][] = [];
     const ctx = { fillStyle: "", fillRect: (...args: number[]) => calls.push(args) };
     burnBoxes(ctx, [{ x: 10.4, y: 20.6, width: 30.2, height: 5.1 }], 2);
-    expect(ctx.fillStyle).toBe("#000");
+    expect(ctx.fillStyle).toBe("#000000");
     expect(calls).toEqual([[20, 41, 62, 12]]);
   });
 });

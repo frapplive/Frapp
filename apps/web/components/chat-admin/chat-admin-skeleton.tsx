@@ -6,7 +6,7 @@ import {
   SkeletonSectionLabel,
 } from "@/components/shared/page-skeletons";
 import { denseListClassName } from "@/components/shared/table-controls";
-import { chatReportCopy } from "@/components/chat-admin/chat-report-copy";
+import { chatReportCopy } from "@repo/hooks/chat-report-copy";
 
 /** Reported-message rows: name and time, the quoted message, the actions. */
 function ReportRows() {

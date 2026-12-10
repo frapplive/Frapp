@@ -18,6 +18,7 @@ import { selectionHaptic } from "@/lib/haptics";
 import { useGuardedBySwipe } from "@/lib/swipe-claim";
 import { color, radius, size, space, text } from "../theme";
 import { emojiText } from "./emoji";
+import { LitWords } from "./lit";
 import { type MenuEntry, useThingMenu } from "./menu";
 import { Symbol } from "./symbol";
 
@@ -50,8 +51,25 @@ type RowProps = {
   /** A face, a symbol on a tile, a time. */
   lead?: ReactNode;
   title: string;
+  /**
+   * A search's words to light in the title where they appear (R15Directory's
+   * "Search": a name with the match lit), as web's `lit`.
+   */
+  lit?: readonly string[];
   /** One line: the facts people decide by, in the same order on both apps. */
   meta?: string;
+  /**
+   * `bad` when the meta line says what went wrong (a number a settings row
+   * couldn't save, #7573): it takes the destructive tone.
+   */
+  metaTone?: "muted" | "bad";
+  /**
+   * The title and the meta line may each take two lines: a settings row
+   * whose title is a sentence ("Flag adjustments of this many points or
+   * more") beside a number box at its end (#7573), on a phone too narrow
+   * for both on one line. Every other row keeps one line (P5.1).
+   */
+  wrap?: boolean;
   /**
    * At the trailing edge: an arrow, a date, a count, or a control of its
    * own (a status symbol, the one action done most). A control inside it
@@ -80,6 +98,11 @@ type RowProps = {
   menuAs?: "menu" | "sheet";
   /** What a screen reader hears, when the title and the meta line aren't it. */
   label?: string;
+  /**
+   * The row destroys something when opened (Delete account, Delete your
+   * History): its title is red, and it sits last (the menu's rule).
+   */
+  danger?: boolean;
   /**
    * Actions a screen reader offers on the row beside its menu's (a rotor
    * entry on VoiceOver, TalkBack's actions menu), for what a finger does by
@@ -112,7 +135,10 @@ export function Row(props: RowProps) {
 function RowView({
   lead,
   title,
+  lit,
   meta,
+  metaTone = "muted",
+  wrap = false,
   trailing,
   size: step = "large",
   emphasis = "normal",
@@ -122,6 +148,7 @@ function RowView({
   menuAs = "menu",
   label,
   spokenActions,
+  danger = false,
   radio = false,
 }: RowProps & { radio?: boolean }) {
   const [pressed, setPressed] = useState(false);
@@ -134,17 +161,25 @@ function RowView({
           // An emoji in the title is an image, so the words name themselves
           // where no row around them does (the head of a sheet).
           accessibilityLabel={title}
-          numberOfLines={1}
+          numberOfLines={wrap ? 2 : 1}
           style={[
             styles.title,
             emphasis === "unread" && styles.titleUnread,
             emphasis === "read" && styles.titleRead,
+            danger && styles.titleDanger,
           ]}
         >
-          {emojiText(title, "bodyLarge")}
+          {lit && lit.length > 0 ? (
+            <LitWords text={title} words={lit} role="bodyLarge" />
+          ) : (
+            emojiText(title, "bodyLarge")
+          )}
         </Text>
         {meta ? (
-          <Text numberOfLines={1} style={styles.meta}>
+          <Text
+            numberOfLines={wrap ? 2 : 1}
+            style={[styles.meta, metaTone === "bad" && styles.metaBad]}
+          >
             {meta}
           </Text>
         ) : null}
@@ -364,7 +399,9 @@ const styles = StyleSheet.create({
   title: { ...text("bodyLarge", "semibold"), color: color.text },
   titleUnread: { ...text("bodyLarge", "bold") },
   titleRead: { ...text("bodyLarge", "regular"), color: color.textMuted },
+  titleDanger: { color: color.bad },
   meta: { ...text("meta"), color: color.textMuted },
+  metaBad: { color: color.bad },
   // A control in a row is centred on the row, with the same gap on its
   // right as the row's words have on the left (#6706). The column centres
   // whatever it holds: a pill, a chip or a switch hugs with `alignSelf`,

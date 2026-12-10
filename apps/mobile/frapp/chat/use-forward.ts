@@ -1,12 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "expo-router";
-import { useQueryClient } from "@tanstack/react-query";
-import { mergeServerRow } from "@repo/chat-core/cache";
 import {
-  forwardSendKey,
   forwardTargetLine,
   forwardTargetNamesAuthor,
-  type ForwardSendKey,
   type ForwardTarget,
 } from "@repo/chat-core/forward";
 import {
@@ -14,21 +10,21 @@ import {
   takeStagedForward,
 } from "@repo/chat-core/staged-forward";
 import {
-  chatMessagesKey,
-  type ChannelCache,
-  type RawChatMessage,
-} from "@repo/chat-core/types";
-import {
-  resolveAuthorLabel,
-  useForwardMessage,
-  useMemberDisplayNames,
-} from "@repo/hooks";
+  takeStagedMinutes,
+  type StagedMinutes,
+} from "@repo/chat-core/staged-minutes";
+import { resolveAuthorLabel, useMemberDisplayNames } from "@repo/hooks";
+import { useChannelPass } from "@repo/hooks/channel-pass";
 import {
   FORWARD_DONE_ANNOUNCEMENT,
   FORWARD_UNAVAILABLE_BODY,
   type ForwardDestination,
 } from "@repo/hooks/forward-destinations";
-import { COMPOSER_WORDS, type MentionPick } from "@repo/validation";
+import {
+  COMPOSER_WORDS,
+  MINUTES_CARD_WORDS,
+  type MentionPick,
+} from "@repo/validation";
 import { useConnection } from "@/lib/connection/use-connection";
 import { channelPath } from "../shell/places";
 import { toast } from "../ui/toast";
@@ -50,6 +46,11 @@ import type { ComposerTarget } from "@repo/chat-core/composer-target";
  * says Forwarded. Offline it is held with a line saying so. One that fails
  * rejects, so the composer keeps the message and the note waiting; Send
  * again reuses its idempotency key until the note changes.
+ *
+ * Posted minutes sent here from the event page's Send to a channel (#7285)
+ * wait in the same strip, taken the same way (`staged-minutes`): one thing
+ * waits at a time, so minutes and a forward replace each other. Their Send
+ * is `useSendMinutesHere`'s.
  */
 export function useForward({
   channelId,
@@ -69,9 +70,9 @@ export function useForward({
   /** The forward is in the timeline: take the list to it. */
   onLanded: () => void;
 }): {
-  /** The message waiting above the composer, or `null`. */
+  /** The message, or the minutes, waiting above the composer, or `null`. */
   target: ComposerTarget | null;
-  /** Its remove: nothing is forwarded. */
+  /** Its remove: nothing is forwarded or sent. */
   cancel: () => void;
   /** A message's sheet picked where it goes (`useMessageActions`). */
   forwardTo: (waiting: ForwardTarget, destination: ForwardDestination) => void;
@@ -85,7 +86,6 @@ export function useForward({
   hold: string | null;
 } {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { isOffline } = useConnection();
   const { nameFor } = useMemberDisplayNames();
   const [target, setTarget] = useState<ComposerTarget | null>(null);
@@ -106,17 +106,28 @@ export function useForward({
       text: forwardTargetLine(waiting),
     });
   };
+  const waitToSendMinutes = (minutes: StagedMinutes) => {
+    if (!canWait) {
+      toast({ line: MINUTES_CARD_WORDS.unavailable });
+      return;
+    }
+    setTarget({ kind: "minutes", ...minutes });
+  };
   // Taken in an effect, once, each time this conversation comes to the
   // front: the names are read as it arrives. Taking lets go of one staged
   // for any other conversation.
   const wait = useRef(waitToForward);
+  const waitMinutes = useRef(waitToSendMinutes);
   useEffect(() => {
     wait.current = waitToForward;
+    waitMinutes.current = waitToSendMinutes;
   });
   useEffect(() => {
     if (!focused) return;
     const waiting = takeStagedForward(channelId);
     if (waiting) wait.current(waiting);
+    const minutes = takeStagedMinutes(channelId);
+    if (minutes) waitMinutes.current(minutes);
   }, [channelId, focused]);
 
   const forwardTo = useCallback(
@@ -131,33 +142,17 @@ export function useForward({
     [channelId, router],
   );
 
-  // One key per forward as written, so Send again after a lost answer finds
-  // the forward already made rather than posting a second.
-  const forwardSend = useForwardMessage().mutateAsync;
-  const key = useRef<ForwardSendKey | null>(null);
+  // One key per forward as written, the row into the timeline at once
+  // (`useChannelPass`).
+  const forward = useChannelPass(channelId).forward;
   const send = useCallback(
     async (messageId: string, note: string, mentionPicks: MentionPick[]) => {
-      key.current = forwardSendKey(key.current, messageId, note);
-      const row = await forwardSend({
-        messageId,
-        channelId,
-        content: note,
-        mentionPicks,
-        clientMessageId: key.current.key,
-      });
-      key.current = null;
-      queryClient.setQueryData<ChannelCache>(
-        chatMessagesKey(channelId),
-        (cache) =>
-          cache
-            ? mergeServerRow(cache, row as unknown as RawChatMessage)
-            : cache,
-      );
+      await forward(messageId, note, mentionPicks);
       onLanded();
       // The strip going is all a screen reader would otherwise get.
       toast({ line: FORWARD_DONE_ANNOUNCEMENT });
     },
-    [forwardSend, channelId, queryClient, onLanded],
+    [forward, onLanded],
   );
 
   return {
@@ -165,6 +160,11 @@ export function useForward({
     cancel: useCallback(() => setTarget(null), []),
     forwardTo,
     send,
-    hold: isOffline && target ? COMPOSER_WORDS.forwardOffline : null,
+    hold:
+      isOffline && target
+        ? target.kind === "minutes"
+          ? MINUTES_CARD_WORDS.offline
+          : COMPOSER_WORDS.forwardOffline
+        : null,
   };
 }

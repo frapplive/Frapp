@@ -1,42 +1,54 @@
 import { describe, expect, it } from "vitest";
 import {
+  SETTINGS_CLUSTER_NAMES,
   SETTINGS_PAGES,
   chapterSettingsPages,
   searchSettingsPages,
   settingHomeHint,
   settingsMatchCount,
   settingsOnPage,
-  settingsPageById,
   settingsPageBySlug,
-  settingsPageSections,
+  settingsPageItem,
+  settingsPageView,
+  isSettingsPageBuilt,
+  settingNewWebPath,
   settingsPagePath,
   settingsPagesFor,
   type SettingsPagesContext,
 } from "./settings-pages";
-import { settingEntryById } from "./settings-search";
+import {
+  SETTINGS_INDEX,
+  SETTINGS_PAGE_VIEWS,
+  searchSettings,
+  settingEntryById,
+} from "./settings-search";
 
 const on = () => true;
+// As the new Settings asks (`useSettingsPages`): Appearance and the
+// settings only it has are listed.
 const as = (permissions: string[]): SettingsPagesContext => ({
   permissions,
   aiAvailable: true,
   isModuleEnabled: on,
+  newSettings: true,
 });
 const ids = (ctx: SettingsPagesContext) =>
   settingsPagesFor(ctx).map((page) => page.id);
 const USER = [
   "notifications",
   "chat",
+  "appearance",
   "linked-apps",
   "intelligence",
   "account",
 ];
 
 describe("the new Settings' pages", () => {
-  it("are nineteen: five under User and fourteen under Chapter", () => {
-    expect(SETTINGS_PAGES).toHaveLength(19);
+  it("are twenty: six under User and fourteen under Chapter", () => {
+    expect(SETTINGS_PAGES).toHaveLength(20);
     expect(
       SETTINGS_PAGES.filter((page) => page.area === "personal"),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
     expect(chapterSettingsPages(SETTINGS_PAGES)).toHaveLength(14);
   });
 
@@ -49,7 +61,7 @@ describe("the new Settings' pages", () => {
     expect(settingsPageBySlug("personal", "points")).toBeUndefined();
   });
 
-  it("gives a member only the five under User (R12Member)", () => {
+  it("gives a member only the six under User (R12Member)", () => {
     expect(ids(as(["members:view"]))).toEqual(USER);
   });
 
@@ -79,17 +91,31 @@ describe("the new Settings' pages", () => {
     ).toEqual([...USER, "chapter-chat", "reports"]);
   });
 
+  it("gives a recruitment chair Recruitment, from rush:manage (3F9)", () => {
+    const chair = {
+      ...as(["members:view", "rush:view", "rush:manage"]),
+      newSettings: true,
+    };
+    expect(ids(chair)).toEqual([...USER, "recruitment"]);
+    // Today's search: no Recruitment page, and no Appearance (3F10).
+    expect(ids({ ...chair, newSettings: false })).toEqual(
+      USER.filter((id) => id !== "appearance"),
+    );
+    expect(ids(as(["members:view", "rush:view"]))).toEqual(USER);
+  });
+
   it("hides an area whose module is off", () => {
     expect(
       ids({
         permissions: ["members:view", "geofences:manage"],
         aiAvailable: true,
         isModuleEnabled: (key) => key !== "geofences",
+        newSettings: true,
       }),
     ).toEqual(USER);
   });
 
-  it("gives an exec all nineteen (R12You)", () => {
+  it("gives an exec all twenty (R12You)", () => {
     expect(ids(as(["*"]))).toEqual(SETTINGS_PAGES.map((page) => page.id));
   });
 
@@ -155,23 +181,82 @@ describe("the new Settings' pages", () => {
       searchSettingsPages("points", council).map((group) => group.area),
     ).toEqual(["personal"]);
   });
+});
 
-  it("draws a page's settings under its tabs, one row per name", () => {
-    const sections = settingsPageSections(
-      settingsPageById("points-and-hours"),
-      as(["*"]),
+describe("addresses of a page's own views (3F4–3F6)", () => {
+  it.each(SETTINGS_PAGE_VIEWS)("reads ?view=%s", (view) => {
+    expect(settingsPageView(view)).toBe(view);
+  });
+
+  it("drops a view that isn't one, and reads ?item= as given", () => {
+    expect(settingsPageView("nope")).toBeUndefined();
+    expect(settingsPageView(["mark"])).toBeUndefined();
+    expect(settingsPageItem("tier-1")).toBe("tier-1");
+    expect(settingsPageItem(" ")).toBeUndefined();
+    expect(settingsPageItem(["a", "b"])).toBeUndefined();
+  });
+
+  it.each(
+    SETTINGS_INDEX.filter((entry) => entry.home.view).map(
+      (entry) => [entry.id, entry] as const,
+    ),
+  )("%s lands on its view in the new window", (_id, entry) => {
+    expect(settingNewWebPath(entry)).toMatch(
+      new RegExp(`[?&]view=${entry.home.view}$`),
     );
-    expect(sections.map((section) => section.title)).toEqual([
-      "Points",
-      "Service hours",
-      "Study hours",
-    ]);
-    const study = sections[2]!.entries.map((entry) => entry.label);
-    expect(study.filter((label) => label === "Study zones")).toHaveLength(1);
+    expect(settingsPageView(entry.home.view)).toBe(entry.home.view);
+  });
+});
+
+describe("a setting on a feature page's tab (3F7–3F9)", () => {
+  it.each(
+    SETTINGS_INDEX.filter(
+      (entry) => entry.home.tab && isSettingsPageBuilt(entry.home.page),
+    ).map((entry) => [entry.id, entry] as const),
+  )("%s opens on its tab", (_id, entry) => {
+    expect(settingNewWebPath(entry)).toMatch(
+      new RegExp(`\\?tab=${entry.home.tab}(&view=[a-z-]+)?$`),
+    );
+  });
+
+  it("opens a later tab's rules and goal on that tab", () => {
+    expect(settingNewWebPath(settingEntryById("service-rules")!)).toBe(
+      "/settings/chapter/points?tab=service",
+    );
+    expect(settingNewWebPath(settingEntryById("study-goals")!)).toBe(
+      "/settings/chapter/points?tab=study&view=goal-study",
+    );
+  });
+});
+
+describe("settings only the new Settings has (#6531)", () => {
+  const all = { permissions: ["*"], aiAvailable: true, isModuleEnabled: on };
+  const found = (ctx: Parameters<typeof searchSettings>[1]) =>
+    searchSettings("points term", ctx).map((match) => match.entry.id);
+
+  it("lists the Points term in the new Settings only", () => {
+    expect(found({ ...all, newSettings: true })).toContain("vocab-points");
+    expect(found(all)).not.toContain("vocab-points");
     expect(
-      settingsPageSections(settingsPageById("roles"), as(["*"])).map(
-        (section) => section.title,
+      settingsOnPage("chapter-profile", { ...all, newSettings: true }).map(
+        (entry) => entry.id,
       ),
-    ).toEqual([""]);
+    ).toContain("vocab-points");
+  });
+});
+
+// #7573: Paul couldn't tell "Chat" under User from "Chat" under Chapter, nor
+// the two Frapp Intelligence rows, and the Chapter group's clusters were
+// split by bare rules.
+describe("the list's names", () => {
+  it("gives no two pages the same title", () => {
+    const titles = SETTINGS_PAGES.map((page) => page.title);
+    expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it("names every Chapter cluster", () => {
+    for (const page of chapterSettingsPages(SETTINGS_PAGES)) {
+      expect(SETTINGS_CLUSTER_NAMES[page.cluster], page.id).toBeTruthy();
+    }
   });
 });

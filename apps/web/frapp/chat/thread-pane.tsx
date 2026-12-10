@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { BellOff, BellRing } from "lucide-react";
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ComposerTarget } from "@repo/chat-core/composer-target";
 import {
   canChangeMessagePin,
@@ -40,6 +41,7 @@ import { PaneHeader } from "../ui/pane-header";
 import { scrollWithin } from "../ui/scroll-within";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { toast } from "../ui/toast";
+import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { Composer, ComposerClosed } from "./composer";
 import { useChapterModules } from "./chapter-modules";
 import { ClosePollDialog, closablePoll } from "./close-poll-dialog";
@@ -54,6 +56,10 @@ export type ThreadTools = {
   /** The conversation's own: a sender's name and face, a person's name. */
   authorOf: RowKit["authorOf"];
   nameOf: RowKit["nameOf"];
+  /** A name, face or chip's profile, and the copies' facts (#7590). */
+  openProfile: RowKit["openProfile"];
+  mentionedIn: RowKit["mentionedIn"];
+  forwardOf: RowKit["forwardOf"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
   /** `channels:manage`: pin and unpin the first message. */
@@ -228,6 +234,9 @@ export function ThreadPane({
   const {
     authorOf,
     nameOf,
+    openProfile,
+    mentionedIn,
+    forwardOf,
     react,
     unreact,
     edit,
@@ -255,7 +264,7 @@ export function ThreadPane({
   const [closingPoll, setClosingPoll] = useState<ChatMessage | null>(null);
 
   const menuOf = useCallback(
-    (message: ChatMessage): MenuEntry[] => {
+    (message: ChatMessage, photos?: readonly ViewerImage[]): MenuEntry[] => {
       const first = message.id === rootId;
       // The first message edits as a channel post; a reply as a reply.
       const actions = messageActionsFor(message, viewerId, {
@@ -271,6 +280,9 @@ export function ThreadPane({
         own: !!viewerId && message.sender_id === viewerId,
         actions,
         copyText,
+        // Download (#7567): the photos of a message that is still there.
+        photos: message.is_deleted ? [] : photos,
+        sentAt: message.created_at,
         saved: saved.has(message.id),
         canPin: first && canChangeMessagePin(message, canManage, isAuditLog),
         pinned: message.is_pinned,
@@ -341,6 +353,9 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      openProfile,
+      mentionedIn,
+      forwardOf,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       // A thread holds no quotes: a reply answers the thread.
@@ -383,6 +398,9 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      openProfile,
+      mentionedIn,
+      forwardOf,
       blockState,
       menuOf,
       canReply,
@@ -548,7 +566,10 @@ export function ThreadPane({
       <PaneHeader
         compact
         stacked
-        title={SIDE_PANE_WORDS.thread}
+        // The first message's first line (`threadTitle`), "Thread" without.
+        title={
+          threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
+        }
         meta={back ? undefined : conversation}
         back={back}
         more={more}

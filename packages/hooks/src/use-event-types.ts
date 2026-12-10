@@ -9,10 +9,15 @@ import {
   type ReactNode,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { eventTypeHues, type EventTypeHue } from "@repo/validation";
+import {
+  eventTypeColorKeyOrNull,
+  eventTypeHues,
+  type EventTypeColorKey,
+  type EventTypeHue,
+} from "@repo/validation";
 import type { components } from "@repo/api-sdk";
 import { useActiveChapterId, useFrappClient } from "./use-frapp-client";
-import { eventsQueryKey } from "./use-events";
+import { eventsQueryKey, useEvent } from "./use-events";
 import { NOTIFICATION_TILE_HUE } from "./notification-rows";
 
 /** One of the chapter's event types, as `GET /v1/event-types` serves it. */
@@ -153,4 +158,24 @@ export function EventHueProvider({ children }: { children: ReactNode }) {
  */
 export function useEventHue(): EventHueOf {
   return useContext(EventHueContext);
+}
+
+/**
+ * The colour of an event's type, read from the event as it is now, or
+ * `null` (a type with no colour, an event with no type, one not read yet, or
+ * one the API 404s for a member it doesn't invite). A card that points at an
+ * event draws its stripe in it on web and the phone alike, such as the
+ * minutes card (#7285).
+ */
+export function useEventTypeColorKey(
+  eventId: string | null,
+): EventTypeColorKey | null {
+  const live = useEvent(eventId ?? "");
+  const typeId =
+    (live.data as { event_type_id?: string | null } | undefined)
+      ?.event_type_id ?? null;
+  const types = useEventTypes({ enabled: !!typeId });
+  if (!typeId) return null;
+  const type = (types.data ?? []).find((entry) => entry.id === typeId);
+  return eventTypeColorKeyOrNull(type?.color_key);
 }

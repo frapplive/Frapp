@@ -41,7 +41,10 @@ vi.mock("@/components/ui/dropdown-menu", () => ({
     onSelect: (event: { preventDefault: () => void }) => void;
     children: ReactNode;
   }) => (
-    <button type="button" onClick={() => onSelect({ preventDefault: () => {} })}>
+    <button
+      type="button"
+      onClick={() => onSelect({ preventDefault: () => {} })}
+    >
       {children}
     </button>
   ),
@@ -79,12 +82,20 @@ afterEach(() => {
  * the cookie now serves from the new app.
  */
 describe("NewFrappRow", () => {
-  const press = () => fireEvent.click(screen.getByRole("button", { name: "New Frapp" }));
+  const press = () =>
+    fireEvent.click(screen.getByRole("button", { name: /^New Frapp/ }));
 
-  it("draws nothing for an account not on the allowlist", () => {
+  it("draws nothing when the API answers allowed: false", () => {
     state.read = { isSuccess: true, data: { allowed: false, on: false } };
     render(<NewFrappRow />);
     expect(screen.queryByText("New Frapp")).toBeNull();
+  });
+
+  it("is tagged Beta, in the words the phone's row uses (#6484)", () => {
+    render(<NewFrappRow />);
+    expect(
+      screen.getByRole("button", { name: "New Frapp Beta" }),
+    ).toBeInTheDocument();
   });
 
   it("turns the switch on, and leaves nothing changed until the API answers", () => {
@@ -122,7 +133,8 @@ describe("NewFrappRow", () => {
     fail(new TypeError("Failed to fetch"));
 
     expect(state.toast).toHaveBeenCalledWith({
-      title: "Couldn't open the new Frapp. Check your connection and try again.",
+      title:
+        "Couldn't open the new Frapp. Check your connection and try again.",
       variant: "destructive",
     });
     expect(readNewFrappCookie()).toBe(false);
@@ -133,7 +145,8 @@ describe("NewFrappRow", () => {
     fail({ statusCode: 403, code: "new_frapp.not_allowed" });
 
     expect(state.toast).toHaveBeenCalledWith({
-      title: "Couldn't open the new Frapp. This account can't preview the new Frapp.",
+      title:
+        "Couldn't open the new Frapp. This account can't preview the new Frapp.",
       variant: "destructive",
     });
     expect(assign).not.toHaveBeenCalled();
@@ -182,7 +195,9 @@ describe("NewFrappCookieSync", () => {
     "sets the cookie and reloads %s, which the new app serves",
     (pathname) => {
       const cookieAtReload: boolean[] = [];
-      reload.mockImplementation(() => cookieAtReload.push(readNewFrappCookie()));
+      reload.mockImplementation(() =>
+        cookieAtReload.push(readNewFrappCookie()),
+      );
       state.read = { isSuccess: true, data: { allowed: true, on: true } };
       state.pathname = pathname;
       render(<NewFrappCookieSync />);
@@ -201,14 +216,17 @@ describe("NewFrappCookieSync", () => {
   it.each([
     ["turned off elsewhere", { allowed: true, on: false }],
     ["taken off the allowlist", { allowed: false, on: false }],
-  ])("clears a cookie left on for a switch %s, without reloading", (_, data) => {
-    cookieOn();
-    state.read = { isSuccess: true, data };
-    state.pathname = "/messages";
-    render(<NewFrappCookieSync />);
-    expect(readNewFrappCookie()).toBe(false);
-    expect(reload).not.toHaveBeenCalled();
-  });
+  ])(
+    "clears a cookie left on for a switch %s, without reloading",
+    (_, data) => {
+      cookieOn();
+      state.read = { isSuccess: true, data };
+      state.pathname = "/messages";
+      render(<NewFrappCookieSync />);
+      expect(readNewFrappCookie()).toBe(false);
+      expect(reload).not.toHaveBeenCalled();
+    },
+  );
 
   it("leaves a cookie that already matches alone", () => {
     cookieOn();

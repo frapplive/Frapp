@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { ChatBackgroundPicker } from "./chat-background-picker";
-import { paintStyle } from "./chat-background";
+import { paintStyle } from "@/lib/chat/chat-background-paint";
 
 function renderPicker(
   over: Partial<Parameters<typeof ChatBackgroundPicker>[0]> = {},

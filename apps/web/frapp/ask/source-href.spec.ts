@@ -27,6 +27,24 @@ describe("askSourceHref", () => {
     ).toBe("/chat?channel=c1&message=x1");
   });
 
+  it("opens minutes on their meeting's page, or a draft in the editor (3B12)", () => {
+    const meeting = source({ type: "meeting", meeting_id: "m1" });
+    const minutes = (event_id: string | null, status: "draft" | "posted") =>
+      new Map([["m1", { event_id, status }]]);
+    expect(askSourceHref(meeting, minutes("e1", "posted"))).toBe(
+      "/events?event=e1",
+    );
+    expect(askSourceHref(meeting, minutes("e1", "draft"))).toBe(
+      "/events?minutes=m1",
+    );
+    // Minutes with no event, or not read yet: their own address, which the
+    // new look hands on (`meeting-address.tsx`).
+    expect(askSourceHref(meeting, minutes(null, "posted"))).toBe(
+      "/meetings/m1",
+    );
+    expect(askSourceHref(meeting, new Map())).toBe("/meetings/m1");
+  });
+
   it("opens live data on its page, points on your own panel and the standings ranked", () => {
     const page = (name: string) =>
       askSourceHref(source({ type: "page", page: name }));

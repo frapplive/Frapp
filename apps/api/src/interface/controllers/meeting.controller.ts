@@ -25,6 +25,7 @@ import {
   MeetingService,
   type MeetingView,
 } from '../../application/services/meeting.service';
+import { ChatService } from '../../application/services/chat.service';
 import type { Meeting } from '#domain/entities/meeting.entity';
 import { SystemPermissions } from '#domain/constants/permissions';
 import { SupabaseAuthGuard } from '../guards/supabase-auth.guard';
@@ -53,6 +54,7 @@ import {
   UpdateMeetingDto,
   LinkMeetingEventDto,
 } from '../dtos/meeting.dto';
+import { SendMinutesDto, SendMinutesResultDto } from '../dtos/chat.dto';
 import { VerifySessionLocally } from '../decorators/session-check.decorator';
 import { ThrottleFanOutWrite } from '../decorators/throttle-profiles.decorator';
 
@@ -110,7 +112,12 @@ function dtoOf(view: MeetingView): MeetingDto {
 @RequireModule('meetings')
 @Controller('meetings')
 export class MeetingController {
-  constructor(private readonly meetings: MeetingService) {}
+  constructor(
+    private readonly meetings: MeetingService,
+    // Send to a channel (#7285): the minutes are read here, under their own
+    // rule, and the card is sent through the channel's.
+    private readonly chat: ChatService,
+  ) {}
 
   @Get()
   @VerifySessionLocally()
@@ -256,6 +263,49 @@ export class MeetingController {
         ...(dto.send_messages === true ? { messages: true as const } : {}),
       }),
     );
+  }
+
+  /**
+   * Send posted minutes to a channel or DM as a card (#7285,
+   * `spec/behavior/meetings.md` § Sending minutes to a channel): the
+   * meeting's name and day and a link, never the minutes' words. A draft, a
+   * missing id and minutes the sender can't read are all 404; the channel
+   * must be one the sender may post in (404 / 403 as a send). A retry with
+   * the same `client_message_id` answers the message already sent.
+   */
+  @Post(':id/send')
+  @ApiOperation({
+    summary:
+      'Send posted minutes to a channel or DM as a card with the meeting’s name and day (idempotent on client_message_id)',
+  })
+  @ApiCreatedResponse({ type: SendMinutesResultDto })
+  @FeatureEvent(
+    'minutes-sent-to-channel',
+    ({ result }: FeatureEventInput<SendMinutesDto, SendMinutesResultDto>) =>
+      result.deduplicated
+        ? null
+        : {
+            has_note:
+              (result.payload as { content_is_label?: unknown } | null)
+                ?.content_is_label !== true,
+          },
+  )
+  async send(
+    @CurrentChapterId() chapterId: string,
+    @CurrentUser('id') userId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: SendMinutesDto,
+  ) {
+    const card = await this.meetings.channelCardFor(chapterId, id, userId);
+    return this.chat.sendMinutesCard({
+      card,
+      chapter_id: chapterId,
+      sender_id: userId,
+      channel_id: dto.channel_id,
+      content: dto.content,
+      client_message_id: dto.client_message_id,
+      mention_picks: dto.mention_picks,
+    });
   }
 
   // No permission of its own: whoever may edit the minutes links them (the

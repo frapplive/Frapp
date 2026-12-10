@@ -52,6 +52,7 @@ import {
 import { useWhoChoices, type WhoChoice } from "@repo/hooks/event-who-choices";
 import { errorCopy } from "@repo/hooks/error-copy";
 import {
+  ACT_COPY,
   can,
   CREATE_CARD_WORDS,
   EVENT_DESCRIPTION_MAX_LENGTH,
@@ -127,12 +128,19 @@ export function NewEventScreen({
   prefill,
   onClose,
   onCreated,
+  seed,
 }: {
   chat?: EventFormChat;
   prefill?: EventFormPrefill;
   onClose: () => void;
   /** After a create lands, in place of `onClose`, with the new event's id. */
   onCreated?: (eventId: string | null) => void;
+  /**
+   * Opened from an Ask card's Edit (#7367), as web's `NewEventPane`: the
+   * card's event as the draft, kept under the card's own key, and Cancel
+   * keeps what was typed for the next Edit.
+   */
+  seed?: { draft: EventFormDraft; key: string };
 }) {
   const ownViewerId = useViewerUserId();
   const viewerId = chat ? chat.viewerId : ownViewerId;
@@ -143,12 +151,13 @@ export function NewEventScreen({
     {
       viewerId,
       channelId:
+        seed?.key ??
         chat?.channelId ??
         calendarFormKey(chapterId, prefill?.name ? prefill.date : null),
       onDone: () => (onCreated ? onCreated(createdId.current) : onClose()),
     },
     "event",
-    () => eventFormDraftFrom(prefill),
+    () => seed?.draft ?? eventFormDraftFrom(prefill),
   );
   const grants = useEventFormGrants(chat?.hold);
   const [problem, setProblem] = useState<Problem>(null);
@@ -201,7 +210,10 @@ export function NewEventScreen({
       } catch (error) {
         // The answer was lost: it may exist, so the form closes and says to
         // check, rather than inviting a second (#1717), as web's does.
-        if (error instanceof Error && error.message === EVENT_CREATE_UNCONFIRMED) {
+        if (
+          error instanceof Error &&
+          error.message === EVENT_CREATE_UNCONFIRMED
+        ) {
           toast({ line: EVENT_CREATE_UNCONFIRMED, lasting: true });
           return null;
         }
@@ -212,8 +224,8 @@ export function NewEventScreen({
 
   return (
     <EventFormFrame
-      heading={EVENT_FORM_LABELS.newTitle}
-      actionLabel={EVENT_FORM_LABELS.create}
+      heading={seed ? ACT_COPY.editing : EVENT_FORM_LABELS.newTitle}
+      actionLabel={seed ? ACT_COPY.create_event : EVENT_FORM_LABELS.create}
       draft={kept.draft}
       update={(next) => {
         setProblem(null);
@@ -224,13 +236,15 @@ export function NewEventScreen({
       pending={kept.posting}
       onAction={submit}
       onClose={() => {
-        kept.drop();
+        if (!seed) kept.drop();
         onClose();
       }}
       restored={kept.restored}
       onDiscard={kept.discard}
       failure={kept.failure}
-      changed={kept.changed}
+      // From a card, Cancel keeps what was typed for its next Edit, so
+      // there is nothing to warn about losing.
+      changed={seed ? false : kept.changed}
     />
   );
 }

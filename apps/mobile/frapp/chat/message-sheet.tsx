@@ -18,6 +18,7 @@ const ROW_SYMBOL: Record<MessageMenuRowId, SymbolName> = {
   reply: "reply",
   replyInThread: "thread",
   copyText: "copy",
+  savePhotos: "download",
   save: "save",
   unsave: "save",
   closePoll: "poll",
@@ -50,13 +51,15 @@ export type MessageSheetHandlers = Partial<Record<MessageMenuRowId, () => void>>
 export function messageSheetEntries(
   rows: ReturnType<typeof messageMenuRows>,
   on: MessageSheetHandlers,
+  /** A row whose words depend on the message: Save to Photos' count (#7567). */
+  labels: Partial<Record<MessageMenuRowId, string>> = {},
 ): MenuEntry[] {
   const entry = (id: MessageMenuRowId): MenuEntry[] => {
     const onSelect = on[id];
     return onSelect
       ? [
           {
-            label: MESSAGE_MENU_ROW_LABELS[id],
+            label: labels[id] ?? MESSAGE_MENU_ROW_LABELS[id],
             icon: ROW_SYMBOL[id],
             onSelect,
             danger: id === "delete",

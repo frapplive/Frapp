@@ -198,6 +198,16 @@ describe("decorateThread — runs", () => {
     ).toEqual([true, true, true]);
   });
 
+  it("starts a run on a minutes card, which the new look draws as a card (#7285)", () => {
+    expect(
+      runs([
+        visible(msg({ created_at: at(28, 17, 15) })),
+        visible(msg({ kind: "minutes", created_at: at(28, 17, 16) })),
+        visible(msg({ created_at: at(28, 17, 17) })),
+      ]),
+    ).toEqual([true, true, true]);
+  });
+
   it("stacks audit lines under each other, and starts a run after the stack", () => {
     const audit = (minute: number) =>
       visible(

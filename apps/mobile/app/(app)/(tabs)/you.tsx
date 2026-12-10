@@ -63,7 +63,7 @@ import {
   type YouDestination,
 } from "@/lib/more/destination-hue";
 import { selectHostableEvent } from "@/lib/events/select";
-import { useRushEntry } from "@/lib/rush/rush-entry";
+import { useRushEntry } from "@repo/hooks/rush-entry";
 import { selectViewerProfile } from "@/lib/more/profile";
 import {
   dueChip,
@@ -370,8 +370,8 @@ function YouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
-        {/* Allowlisted staging accounts only (cutover Stage 0, #6443).
-            Decided here, not inside the row: ListSection draws a divider
+        {/* Every account's switch to the new Frapp since 2026-12-10, while
+            the API allows it (cutover Stage 0, #6443). Decided here, not inside the row: ListSection draws a divider
             for every child element, even one that renders nothing. */}
         {newFrappAllowed ? (
           <NewFrappRow leading={tile(SettingsGlyph, "settings")} />
@@ -615,8 +615,8 @@ function CouncilYouScreen() {
           accessibilityHint="Opens notifications, quiet hours and your account."
           onPress={() => router.push("/preferences")}
         />
-        {/* Allowlisted staging accounts only (cutover Stage 0, #6443).
-            Decided here, not inside the row: ListSection draws a divider
+        {/* Every account's switch to the new Frapp since 2026-12-10, while
+            the API allows it (cutover Stage 0, #6443). Decided here, not inside the row: ListSection draws a divider
             for every child element, even one that renders nothing. */}
         {newFrappAllowed ? (
           <NewFrappRow leading={tile(SettingsGlyph, "settings")} />

@@ -9,53 +9,34 @@ import {
   Undo2,
   User,
 } from "lucide-react";
-import { usePathname } from "next/navigation";
-import {
-  newFrappFailureCopy,
-  useCurrentUser,
-  useMemberAvatarPaint,
-  useNewFrappPreview,
-  useOwnStatusAt,
-  useSetNewFrappPreview,
-  useUpdateUserSettings,
-  useUserSettings,
-} from "@repo/hooks";
+import { useCurrentUser, useMemberAvatarPaint } from "@repo/hooks";
 import {
   MEMBER_STATUS_HINT,
   MEMBER_STATUS_LABEL,
-  type MemberStatus,
 } from "@repo/hooks/member-status";
 import {
   PREVIEW_WORDS,
   SHELL_WORDS,
   TERMS_PROMPT_COPY,
 } from "@repo/validation";
-import { awayWordFor } from "@repo/hooks/presence-status";
 import { signOutCurrentSession } from "@/lib/auth/session";
 import { useWhatsNewUnread } from "@/lib/whats-new";
-import { currentAppPathFor, writeNewFrappCookie } from "../preview.js";
 import { SIGN_IN_PATH } from "../routes";
 import { cn } from "../ui/cn";
 import { Face } from "../ui/face";
 import { FOCUS_CLASS } from "../ui/focus";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
+import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { UnreadDot } from "./count";
+import { OWN_STATUSES, useOwnStatus } from "./own-status";
 import { PAGE_PATHS } from "./pages";
+import { useLeavePreview } from "./use-leave-preview";
 
 export const ACCOUNT_MENU_WORDS = {
-  statusFailed: "Your status didn't change. Check your connection.",
   /** Under What's new while an entry waits to be read. */
   whatsNewUnread: "New since you last looked",
 } as const;
-
-/** The statuses a member sets, in the order the current app lists them. */
-const STATUSES: readonly MemberStatus[] = [
-  "online",
-  "idle",
-  "dnd",
-  "invisible",
-];
 
 const ACCOUNT_BUTTON_CLASS =
   "fr:flex fr:w-full fr:min-w-0 fr:cursor-pointer fr:items-center fr:gap-2.5 fr:rounded-control fr:border-0 fr:bg-transparent fr:p-2 fr:text-left fr:text-text fr:hover:bg-fill-hover fr:data-[state=open]:bg-fill-active";
@@ -83,7 +64,7 @@ export function AccountMenu({
   /** Opens one of your pages, by its address. */
   onOpen: (path: string) => void;
 }) {
-  const pathname = usePathname();
+  const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const whatsNewUnread = useWhatsNewUnread();
   const user = useCurrentUser().data as
     | {
@@ -93,54 +74,21 @@ export function AccountMenu({
         avatar_url?: string | null;
       }
     | undefined;
-  const settings = useUserSettings();
-  const own = useOwnStatusAt(settings.data ?? null);
-  const updateSettings = useUpdateUserSettings();
+  const { status, away, line: statusLine, setStatus } = useOwnStatus();
   const paint = useMemberAvatarPaint();
-  const preview = useNewFrappPreview();
-  const setPreview = useSetNewFrappPreview();
+  const preview = useLeavePreview();
 
   const name = user?.display_name ?? "";
-  const status = own?.status ?? null;
-  // Not Online: the word your face says, and the row and the buttons too.
-  const away = awayWordFor(status);
-  // Your own line if you wrote one, else your status in a word. Away, the
-  // word comes first, so your line never hides it (#6680).
-  const statusLine = own?.line
-    ? away
-      ? `${away} · ${own.line}`
-      : own.line
-    : status
-      ? MEMBER_STATUS_LABEL[status]
-      : "";
-
-  const setStatus = (next: MemberStatus) => {
-    updateSettings.mutate(
-      { status: next, status_expires_at: null },
-      { onError: () => toast({ line: ACCOUNT_MENU_WORDS.statusFailed }) },
-    );
-  };
-
-  const leavePreview = () => {
-    setPreview.mutate(false, {
-      onSuccess: () => {
-        writeNewFrappCookie(false);
-        window.location.replace(
-          `${currentAppPathFor(pathname)}${window.location.search}`,
-        );
-      },
-      onError: (error) => {
-        const { title, body } = newFrappFailureCopy("leave", error);
-        toast({ line: `${title}. ${body}` });
-      },
-    });
-  };
 
   const signOut = () => {
-    void signOutCurrentSession().then(
-      () => window.location.assign(SIGN_IN_PATH),
-      () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
-    );
+    // Bulk upload's batch ends with the account: ask first (#3499).
+    void confirmDrop("sign-out").then((agreed) => {
+      if (!agreed) return;
+      void signOutCurrentSession().then(
+        () => window.location.assign(SIGN_IN_PATH),
+        () => toast({ line: TERMS_PROMPT_COPY.signOutFailed }),
+      );
+    });
   };
 
   const entries: MenuEntry[] = [
@@ -150,7 +98,7 @@ export function AccountMenu({
             label: MEMBER_STATUS_LABEL[status],
             icon: <Circle aria-hidden="true" />,
             onSelect: () => undefined,
-            submenu: STATUSES.map((option) => ({
+            submenu: OWN_STATUSES.map((option) => ({
               label: MEMBER_STATUS_LABEL[option],
               detail: MEMBER_STATUS_HINT[option],
               icon: <Circle aria-hidden="true" />,
@@ -191,14 +139,14 @@ export function AccountMenu({
       icon: <LogOut aria-hidden="true" />,
       onSelect: signOut,
     },
-    ...(preview.data?.on
+    ...(preview.on
       ? [
           "separator" as const,
           {
             label: PREVIEW_WORDS.leave,
             icon: <Undo2 aria-hidden="true" />,
-            disabled: setPreview.isPending,
-            onSelect: leavePreview,
+            disabled: preview.leaving,
+            onSelect: preview.leave,
           } satisfies MenuEntry,
         ]
       : []),
@@ -226,48 +174,51 @@ export function AccountMenu({
     : label;
 
   return (
-    <Menu
-      label={label}
-      align="start"
-      side="top"
-      entries={entries}
-      head={
-        <div className="fr:min-w-0">
-          <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
-          {user?.email ? (
-            <p className="fr:truncate fr:text-small fr:text-text-faint">
-              {user.email}
-            </p>
-          ) : null}
-        </div>
-      }
-      trigger={
-        form === "rail" ? (
-          <button
-            type="button"
-            aria-label={buttonLabel}
-            className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
-          >
-            {face(true)}
-          </button>
-        ) : (
-          <button
-            type="button"
-            aria-label={buttonLabel}
-            className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
-          >
-            {face(false)}
-            <span className="fr:min-w-0 fr:flex-1">
-              <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
-                {name}
+    <>
+      {dropDialog}
+      <Menu
+        label={label}
+        align="start"
+        side="top"
+        entries={entries}
+        head={
+          <div className="fr:min-w-0">
+            <p className="fr:truncate fr:text-label fr:font-semibold">{name}</p>
+            {user?.email ? (
+              <p className="fr:truncate fr:text-small fr:text-text-faint">
+                {user.email}
+              </p>
+            ) : null}
+          </div>
+        }
+        trigger={
+          form === "rail" ? (
+            <button
+              type="button"
+              aria-label={buttonLabel}
+              className={cn(ACCOUNT_RAIL_BUTTON_CLASS, FOCUS_CLASS)}
+            >
+              {face(true)}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={buttonLabel}
+              className={cn(ACCOUNT_BUTTON_CLASS, FOCUS_CLASS)}
+            >
+              {face(false)}
+              <span className="fr:min-w-0 fr:flex-1">
+                <span className="fr:block fr:truncate fr:text-body fr:font-semibold">
+                  {name}
+                </span>
+                <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
+                  {statusLine}
+                </span>
               </span>
-              <span className="fr:block fr:truncate fr:text-meta fr:text-text-muted">
-                {statusLine}
-              </span>
-            </span>
-          </button>
-        )
-      }
-    />
+            </button>
+          )
+        }
+      />
+    </>
   );
 }

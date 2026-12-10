@@ -8,6 +8,8 @@ import {
   useNewFrappPreview,
   useSetNewFrappPreview,
 } from "@repo/hooks";
+import { NEW_FRAPP_ROW_WORDS } from "@repo/validation";
+import { Badge } from "@/components/ui/badge";
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { toast } from "@/lib/hooks/use-toast";
 import {
@@ -17,9 +19,10 @@ import {
 } from "@/frapp/preview.js";
 
 /**
- * "New Frapp", in your menu, for an account on the preview allowlist only
- * (cutover Stage 0, #6443; `spec/ui/cutover.md`). Everyone else gets nothing:
- * the API answers `allowed: false` and this draws no row.
+ * "New Frapp", in your menu (cutover Stage 0, #6443; `spec/ui/cutover.md`).
+ * Every account sees it since 2026-12-10; if the API ever answers
+ * `allowed: false`, this draws no row. A neutral Beta tag trails the label
+ * (#6484), in the words the phone's row uses too (`NEW_FRAPP_ROW_WORDS`).
  *
  * Turning it on sets the `frapp_new` cookie and opens Messages, which the new
  * app now serves. Deleted at the cutover sweep (#6440).
@@ -47,7 +50,10 @@ export function NewFrappRow({ onDone }: { onDone?: () => void }) {
       }}
     >
       <Sparkle className="h-4 w-4" aria-hidden="true" />
-      <span>New Frapp</span>
+      <span>{NEW_FRAPP_ROW_WORDS.label}</span>
+      <Badge variant="outline" className="ml-auto">
+        {NEW_FRAPP_ROW_WORDS.beta}
+      </Badge>
     </DropdownMenuItem>
   );
 }

@@ -174,7 +174,7 @@ export function useInvalidateChatReports(): () => Promise<void> {
  * How a removal reaches the chat **timeline**'s cache — `@repo/chat-core`'s
  * normalized per-channel cache (`["chat", channelId, "messages"]`), which this
  * package does not depend on. The app that renders the timeline supplies it:
- * `apps/web/lib/chat/reported-message-reads.ts` for the dashboard.
+ * `@repo/chat-core/reported-message-reads` for both apps.
  *
  * Two operations, because a removal ends in one of two states:
  *

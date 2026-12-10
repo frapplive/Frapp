@@ -1,0 +1,273 @@
+import { StyleSheet, View } from "react-native";
+import type { FeatureTab } from "@repo/hooks";
+import {
+  POINTS_HOURS_WORDS as WORDS,
+  RULE_BOUNDS,
+  TAB_GOAL,
+  goalView,
+  ruleProblem,
+  rulesFootnote,
+  useGoalRow,
+  usePointsHoursRules,
+} from "@repo/hooks/points-hours-settings";
+import type { GoalMetric } from "@repo/validation";
+import { useConnection } from "@/lib/connection/use-connection";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
+import { color, space } from "../theme";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { ErrorCard, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { FeaturePageScreen, Footnote } from "./feature-page-screen";
+import { SavedNumberRow } from "./saved-field";
+import {
+  PointsLedgerRow,
+  ServiceHistoryRow,
+  StudyZonesRow,
+} from "./points-tools";
+import { FEATURE_PAGE_WORDS } from "@repo/hooks/settings-feature-page";
+import {
+  usePointsToolShown,
+  type PointsToolView,
+} from "@repo/hooks/points-tools";
+
+/**
+ * Settings › Chapter › Points and hours on the phone (3F9, #7451;
+ * R12Phones): the same tabs, sections, words and order as web's
+ * `apps/web/frapp/settings/points-page.tsx`. Points' Rules are the two
+ * limits on points added or taken by hand; Service hours' are the point
+ * rate and the proof switch. A tab's goal is its own screen
+ * (`&view=goal-points`, `goal-view.tsx`).
+ */
+export function PointsScreen({
+  tab,
+  can,
+  straight,
+}: {
+  tab?: string;
+  can?: string;
+  straight?: boolean;
+}) {
+  return (
+    <FeaturePageScreen
+      id="points-and-hours"
+      tab={tab}
+      can={can}
+      straight={straight}
+      parts={pointsParts}
+    />
+  );
+}
+
+function pointsParts(tab: FeatureTab) {
+  const metric = tab.id ? TAB_GOAL[tab.id] : undefined;
+  const goal = metric ? <GoalRow metric={metric} /> : undefined;
+  if (tab.id === "points") {
+    return {
+      rules: <PointsRulesGroup />,
+      goal,
+      more: <ToolsSection view="ledger" />,
+    };
+  }
+  if (tab.id === "service") {
+    return {
+      rules: <ServiceRulesGroup />,
+      goal,
+      more: <ToolsSection view="service-history" />,
+    };
+  }
+  return {
+    goal,
+    more: <ToolsSection view="study-zones" />,
+  };
+}
+
+function RulesState({
+  rules,
+}: {
+  rules: ReturnType<typeof usePointsHoursRules>;
+}) {
+  if (rules.query.isError) {
+    return (
+      <ErrorCard
+        title={WORDS.rulesFailed}
+        error={rules.query.error}
+        onRetry={() => void rules.query.refetch()}
+        retrying={rules.query.isFetching}
+      />
+    );
+  }
+  return (
+    <Group>
+      <SkeletonRow lead="none" size="base" />
+      <SkeletonRow lead="none" size="base" />
+    </Group>
+  );
+}
+
+/** A rule's number, as a row that saves on its own (#7573), as web's. */
+function RuleRow({
+  label,
+  line,
+  value,
+  min,
+  max,
+  disabled,
+  onSave,
+}: {
+  label: string;
+  line?: string;
+  value: number;
+  min: number;
+  max: number;
+  disabled: boolean;
+  onSave: (value: number) => Promise<true | string>;
+}) {
+  return (
+    <SavedNumberRow
+      title={label}
+      meta={line}
+      value={String(value)}
+      max={max}
+      required
+      disabled={disabled}
+      check={(next) => ruleProblem(next, min, max)}
+      onSave={(next) => onSave(Number(next))}
+    />
+  );
+}
+
+/** Points › Rules: the two limits on points added or taken by hand. */
+function PointsRulesGroup() {
+  const { isOffline } = useConnection();
+  const rules = usePointsHoursRules();
+  if (!rules.access.reads) return null;
+  if (!rules.query.data) return <RulesState rules={rules} />;
+  const locked = !rules.access.manages || isOffline;
+  return (
+    <View style={styles.stack}>
+      <Group>
+        <RuleRow
+          label={WORDS.adjustmentsLabel}
+          line={WORDS.adjustmentsHint}
+          value={rules.rules.adjustments}
+          {...RULE_BOUNDS.adjustments}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("adjustments", value)}
+        />
+        <RuleRow
+          label={WORDS.flagLabel(rules.term)}
+          line={WORDS.flagHint}
+          value={rules.rules.flag}
+          {...RULE_BOUNDS.flag}
+          disabled={locked}
+          onSave={(value) => rules.saveLimit("flag", value)}
+        />
+      </Group>
+      <Footnote>
+        {rulesFootnote(rules.access.manages, WORDS.pointsLead(rules.term))}
+      </Footnote>
+    </View>
+  );
+}
+
+/** Service hours › Rules: the point rate and the proof switch. */
+function ServiceRulesGroup() {
+  const { isOffline } = useConnection();
+  const rules = usePointsHoursRules();
+  if (!rules.access.reads) return null;
+  if (!rules.query.data) return <RulesState rules={rules} />;
+  const locked = !rules.access.manages || isOffline;
+  const proof = rules.rules.proof;
+  return (
+    <View style={styles.stack}>
+      <Group>
+        <RuleRow
+          label={WORDS.rateLabel(rules.term)}
+          value={rules.rules.rate}
+          {...RULE_BOUNDS.rate}
+          disabled={locked}
+          onSave={(value) => rules.saveRate(value)}
+        />
+        {proof === null ? null : (
+          <Row
+            size="large"
+            title={WORDS.proofLabel}
+            meta={WORDS.proofHint}
+            trailing={
+              <Switch
+                label={WORDS.proofLabel}
+                checked={proof}
+                disabled={locked || rules.pending}
+                onCheckedChange={(next) =>
+                  // The switch is the confirmation; only a failure is said.
+                  void rules.saveProof(next).then((landed) => {
+                    if (landed !== true) toast({ line: landed });
+                  })
+                }
+              />
+            }
+          />
+        )}
+      </Group>
+      {/* The rate's worked example is two sentences: under the group. */}
+      <Footnote>{WORDS.rateLine(rules.rules.rate, rules.term)}</Footnote>
+      <Footnote>{rulesFootnote(rules.access.manages)}</Footnote>
+    </View>
+  );
+}
+
+/** A tab's Goal: one row with everyone's goal, pushing the goal's screen. */
+function GoalRow({ metric }: { metric: GoalMetric }) {
+  const open = useShellNav();
+  const goal = useGoalRow(metric);
+  if (!goal.access.reads) return null;
+  return (
+    <Group>
+      <Row
+        size="base"
+        title={goal.label}
+        meta={goal.value ?? undefined}
+        trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+        onOpen={() =>
+          open(
+            settingsPageRoute(
+              { id: "points-and-hours" },
+              { view: goalView(metric) },
+            ),
+          )
+        }
+      />
+    </Group>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: space[3] },
+});
+
+/**
+ * A tab's Tools: the tool's row, under its heading, drawn only for a viewer
+ * who has the tool, as web's page draws it.
+ */
+function ToolsSection({ view }: { view: PointsToolView }) {
+  const shown = usePointsToolShown(view);
+  if (!shown) return null;
+  return (
+    <View>
+      <SectionHeader title={FEATURE_PAGE_WORDS.sections.tools} />
+      <Group>
+        {view === "ledger" ? (
+          <PointsLedgerRow />
+        ) : view === "service-history" ? (
+          <ServiceHistoryRow />
+        ) : (
+          <StudyZonesRow />
+        )}
+      </Group>
+    </View>
+  );
+}

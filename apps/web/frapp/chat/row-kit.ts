@@ -1,19 +1,47 @@
+import type { ViewerImage } from "@repo/chat-core/attachments";
 import type { ConversationReadStatus } from "@repo/chat-core/channel-preview";
 import type { ChatMessage, ReactionState } from "@repo/chat-core/types";
 import type { MenuEntry } from "../ui/menu";
 import type { AlbumOfferKit } from "./album-offer";
+import type { ForwardedFacts } from "./forwarded-card";
 
 /** What every row of one conversation shares, made once by the pane. */
 export type RowKit = {
   viewerId: string | null;
-  /** The sender's name, picture and initials' colour. */
+  /**
+   * The sender's name, picture and initials' colour; the colour of their
+   * highest coloured role for the name (#7189), and who a press on the name
+   * or face opens (`authorProfileUserId`: no one for Frapp's own posts, an
+   * imported author or someone who left).
+   */
   authorOf: (message: ChatMessage) => {
     name: string;
     src: string | null;
     tint: { fill: string; text: string } | null;
+    /** Left out where nothing paints it: the pinned list's rows. */
+    roleColor?: string | null;
+    profileId?: string | null;
   };
+  /**
+   * Opens a member's profile beside the conversation (#3726): a press on a
+   * name, a face or an `@` chip. `null` where nothing opens.
+   */
+  openProfile: ((userId: string) => void) | null;
+  /** Who an `@` chip in the message names (`mentionedUserId`). */
+  mentionedIn: (message: ChatMessage, handle: string) => string | null;
+  /** A forwarded copy's author, channel and block-list placeholder. */
+  forwardOf: (message: ChatMessage) => ForwardedFacts | null;
   /** A person's name, for a reaction's list and a quote. */
   nameOf: (userId: string) => string;
+  /**
+   * A person's face by id, for who answered a thread: their photo, or their
+   * initials on their own tint. Left out where no row draws one.
+   */
+  faceOf?: (userId: string) => {
+    name: string;
+    src: string | null;
+    tint: { fill: string; text: string } | null;
+  };
   /**
    * The message's reactions after the viewer's block list
    * (`visibleReactions`, #2632): what its chips count and name.
@@ -21,8 +49,14 @@ export type RowKit = {
   reactionsOf: (message: ChatMessage) => ReactionState;
   /** The message a reply answers, where it is loaded. */
   quoteOf: (message: ChatMessage) => { name: string; text: string } | null;
-  /** The message's menu: the five rows and More (`messageMenu`). */
-  menuOf: (message: ChatMessage) => readonly MenuEntry[];
+  /**
+   * The message's menu: the five rows and More (`messageMenu`). `photos` are
+   * the message's photos where its row has read them, for Download (#7567).
+   */
+  menuOf: (
+    message: ChatMessage,
+    photos?: readonly ViewerImage[],
+  ) => readonly MenuEntry[];
   /** Reply, where the member can. */
   canReply: boolean;
   startReply: (message: ChatMessage) => void;

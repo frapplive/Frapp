@@ -1,0 +1,691 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AskExchange } from "@repo/hooks";
+import type { AskAnswer, AskSuggestion } from "@repo/validation";
+
+const state = vi.hoisted(() => ({
+  access: "yes" as "yes" | "no" | "unknown",
+  exchanges: [] as AskExchange[],
+  working: false,
+  permissions: ["ai:use", "events:create", "members:view"] as string[],
+  starterMode: "greeting" as "greeting" | "starter" | "deciding",
+  starterShown: vi.fn<() => void>(),
+  starterInput: null as {
+    canAct: boolean;
+    store: { keyPrefix?: string };
+  } | null,
+  suggestions: [] as AskSuggestion[],
+  savedUntil: null as string | null,
+  consent: { answer: "yes" } as { answer: string | null } | null,
+  ask: vi.fn<(question: string, options?: object) => Promise<void>>(),
+  retry: vi.fn<(id: string, options?: object) => Promise<void>>(),
+  reset: vi.fn<() => void>(),
+  rate: vi.fn<(rating: string) => void>(),
+  rating: null as "up" | "down" | null,
+  reason: null as string | null,
+  turnOn: vi.fn<() => Promise<boolean>>(),
+  notNow: vi.fn<() => Promise<void>>(),
+  report: vi.fn<(input: object) => Promise<{ already_reported: boolean }>>(),
+  signal: vi.fn<(askId: string, signal: string) => void>(),
+  toasts: [] as string[],
+  copied: [] as string[],
+}));
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/frapp/ui/toast", async () => ({
+  ...(await vi.importActual<typeof import("@/frapp/ui/toast")>(
+    "@/frapp/ui/toast",
+  )),
+  toast: (message: { line: string }) => state.toasts.push(message.line),
+}));
+vi.mock("@/frapp/ui/copy", () => ({
+  copyText: (words: string) => state.copied.push(words),
+}));
+vi.mock("@/lib/ai/availability", () => ({
+  useAiSurfaces: () => ({ askAccess: state.access }),
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ userId: "user-1", chapterId: "chapter-1" }),
+}));
+vi.mock("@repo/hooks", () => ({
+  ASK_STARTER_KEY_PREFIX: { phone: "phone-prefix" },
+  useMinutesMeetings: () => ({ byId: new Map() }),
+  minutesOpening: () => ({ kind: "today", meetingId: "" }),
+  askStarterStore: (options: { keyPrefix: string }) => ({
+    keyPrefix: options.keyPrefix,
+    read: async () => null,
+    write: async () => {},
+  }),
+  useAsk: () => ({
+    exchanges: state.exchanges,
+    working: state.working,
+    ask: state.ask,
+    retry: state.retry,
+    reset: state.reset,
+  }),
+  useAskStatus: () => ({
+    data: { saved_until: state.savedUntil },
+    refetch: async () => undefined,
+  }),
+  useAskSuggestions: () => ({ suggestions: state.suggestions }),
+  useAskStarter: (input: {
+    canAct: boolean;
+    store: { keyPrefix?: string };
+  }) => {
+    state.starterInput = input;
+    return { mode: state.starterMode, starterShown: state.starterShown };
+  },
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+  useActStatus: (options: { enabled: boolean }) => ({
+    data: options.enabled ? ["create_task"] : undefined,
+  }),
+  useCurrentChapter: () => ({ data: { enabled_modules: {} } }),
+  useChapterAccent: () => null,
+  useViewerDisplayName: () => "Jordan",
+  useViewerUserId: () => "user-1",
+  useAskThumbs: () => ({
+    state: { rating: state.rating, reason: state.reason },
+    failed: false,
+    rate: state.rate,
+    giveReason: () => undefined,
+  }),
+  useAskSignal: () => state.signal,
+  useChannels: () => ({ data: [{ id: "c-gen" }] }),
+  useDocumentDownloadUrl: () => ({ mutateAsync: async () => null }),
+  useFetchBackworkResource: () => async () => {
+    throw new Error("gone");
+  },
+  selectDownloadUrl: () => null,
+  useSmoothText: (words: string) => words,
+  useFrappAiChoice: () => ({
+    consent: state.consent,
+    readConsent: async () => state.consent,
+    providers: ["Anthropic", "Google"],
+    turnOn: state.turnOn,
+    notNow: state.notNow,
+  }),
+  errorCopy: () => "Something went wrong.",
+  useAiReportPolicy: () => ({ data: { keeps_text: true }, isError: false }),
+  useReportAi: () => ({ mutateAsync: state.report, isPending: false }),
+}));
+
+import { useRouter } from "expo-router";
+import {
+  AI_REPORT_COPY,
+  ASK_COPY,
+  ASK_EFFORT_COPY,
+  ASK_FEEDBACK_COPY,
+  ASK_SOURCE_OPEN_FAILED,
+  ASK_STARTER,
+  FRAPP_AI_COPY,
+  SHELL_WORDS,
+  askUnavailableLine,
+} from "@repo/validation";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+import { channelPath, SHELL_PATHS, TABS } from "../shell/places";
+import { AskScreen } from "./ask-screen";
+
+function answer(fields: Partial<AskAnswer> = {}): AskAnswer {
+  return {
+    status: "answered",
+    reason: null,
+    text: "Formal moved to April 11.",
+    citations: [{ source: 0, at: 25, quote: "moved to April 11" }],
+    sources: [
+      {
+        id: "s1",
+        kind: "message",
+        title: "#general",
+        detail: null,
+        date: "2026-11-15T00:00:00Z",
+        target: { type: "message", channel_id: "c-gen", message_id: "m-9" },
+      },
+    ],
+    left_out_messages: 0,
+    unverified_citations: 0,
+    truncated: false,
+    saved: false,
+    ask_id: "ask-1",
+    report_receipt: "sealed",
+    ...fields,
+  } as AskAnswer;
+}
+
+function turn(fields: Partial<AskExchange> = {}): AskExchange {
+  return {
+    id: "t1",
+    question: "what did i miss",
+    askId: "ask-1",
+    phase: "done",
+    step: null,
+    thoughtMs: 12_000,
+    preview: "",
+    answer: answer(),
+    proposal: null,
+    resolution: null,
+    failure: null,
+    ...fields,
+  } as AskExchange;
+}
+
+/**
+ * The phone's Ask page in the new tree (3E5, #7366), each of R15Ask's phone
+ * states reached with the preview on, as a member drives it. Web's
+ * `frapp/ask/ask-page.spec.tsx` mirrored, words from the shared constants.
+ */
+describe("Frapp Intelligence on the phone (3E5)", () => {
+  let tree: ReactTestRenderer | undefined;
+  const router = vi.mocked(useRouter)();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubGlobal("requestAnimationFrame", (run: () => void) =>
+      setTimeout(run, 0),
+    );
+    vi.stubGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+    state.access = "yes";
+    state.exchanges = [];
+    state.working = false;
+    state.permissions = ["ai:use", "events:create", "members:view"];
+    state.starterMode = "greeting";
+    state.starterInput = null;
+    state.suggestions = [];
+    state.savedUntil = null;
+    state.consent = { answer: "yes" };
+    state.rating = null;
+    state.reason = null;
+    state.toasts = [];
+    state.copied = [];
+    state.ask.mockResolvedValue(undefined);
+    state.retry.mockResolvedValue(undefined);
+    state.turnOn.mockResolvedValue(true);
+    state.notNow.mockResolvedValue(undefined);
+    state.report.mockResolvedValue({ already_reported: false });
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+
+  const scrollTo = vi.fn();
+  const draw = async () => {
+    await act(async () => {
+      tree = create(
+        <FrappUi>
+          <AskScreen />
+        </FrappUi>,
+        // The thread's view, which follow-newest scrolls.
+        {
+          createNodeMock: () => ({ scrollTo, focus: vi.fn(), clear: vi.fn() }),
+        },
+      );
+    });
+    return tree!;
+  };
+  const unmount = () => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  };
+  const layout = (node: { props: Record<string, unknown> }, at: object) =>
+    act(() =>
+      (node.props.onLayout as (event: object) => void)({
+        nativeEvent: { layout: { x: 0, y: 0, width: 400, height: 0, ...at } },
+      }),
+    );
+  const redraw = async () => {
+    await act(async () => {
+      tree!.update(
+        <FrappUi>
+          <AskScreen />
+        </FrappUi>,
+      );
+    });
+  };
+  const hosts = (type: string) =>
+    tree!.root.findAll((node) => (node.type as unknown) === type);
+  const labelled = (label: string) =>
+    tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        node.props.accessibilityLabel === label,
+    );
+  /** A source's chip: its label starts with its number and name. */
+  const source = (start: string) =>
+    hosts("Pressable").find((node) =>
+      String(node.props.accessibilityLabel ?? "").startsWith(start),
+    );
+  const press = async (label: string, event?: object) => {
+    const [target] = labelled(label);
+    if (!target) throw new Error(`Nothing labelled "${label}"`);
+    await act(async () => {
+      target.props.onPress?.(event ?? { nativeEvent: { pageX: 0, pageY: 0 } });
+    });
+  };
+  const field = () => hosts("TextInput")[0]!;
+  const words = () => screenText(tree!);
+
+  it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", async () => {
+    state.access = "no";
+    await draw();
+    expect(words()).toContain(SHELL_WORDS.new);
+    expect(words()).toContain("Jordan");
+    expect(labelled("New event")).not.toHaveLength(0);
+    expect(hosts("TextInput")).toHaveLength(0);
+  });
+
+  it("holds the field's place while it isn't known whether the member has it", async () => {
+    state.access = "unknown";
+    await draw();
+    expect(labelled("Loading Frapp Intelligence")).toHaveLength(1);
+    expect(hosts("TextInput")).toHaveLength(0);
+  });
+
+  it("opens New's actions where they open from the plus, and leaves Search out", async () => {
+    state.access = "no";
+    await draw();
+    expect(labelled(SHELL_WORDS.search)).toHaveLength(0);
+    await press("New event");
+    expect(router.push).toHaveBeenCalledWith(SHELL_PATHS.eventNew);
+  });
+
+  it("opens on the greeting, the field, New's actions and the suggestions, with no new-conversation button yet (R11Start)", async () => {
+    state.suggestions = [
+      { text: "When is the next chapter meeting?", request: false },
+      { text: "Make an event", request: true },
+    ] as AskSuggestion[];
+    await draw();
+    expect(words()).toContain(ASK_COPY.name);
+    expect(field().props.accessibilityLabel).toBe(ASK_COPY.placeholder);
+    expect(labelled("New event")).not.toHaveLength(0);
+    // The request suggestion is offered with the rest (3E7).
+    expect(words()).toContain("When is the next chapter meeting?");
+    expect(words()).toContain("Make an event");
+    expect(labelled(ASK_COPY.new_conversation)).toHaveLength(0);
+    await press("When is the next chapter meeting?");
+    expect(state.ask).toHaveBeenCalledWith(
+      "When is the next chapter meeting?",
+      expect.objectContaining({ suggested: true, actions: false }),
+    );
+  });
+
+  it("asks with actions, and says Frapp can do things, for a member who may act (3E7)", async () => {
+    state.permissions = [...state.permissions, "ai:act"];
+    state.starterMode = "starter";
+    await draw();
+    expect(state.starterInput?.canAct).toBe(true);
+    await act(async () => field().props.onChangeText("make a task for me"));
+    await press(ASK_COPY.send);
+    expect(state.ask).toHaveBeenCalledWith(
+      "make a task for me",
+      expect.objectContaining({ actions: true }),
+    );
+  });
+
+  it("opens on the first-open starter from the phone's own record, without the line about acting for a member who can't", async () => {
+    state.starterMode = "starter";
+    await draw();
+    expect(words()).toContain(ASK_STARTER.question);
+    expect(words()).toContain(ASK_STARTER.answer);
+    expect(words()).not.toContain(ASK_STARTER.answer_act);
+    expect(state.starterShown).toHaveBeenCalled();
+    expect(state.starterInput?.canAct).toBe(false);
+    expect(state.starterInput?.store.keyPrefix).toBe("phone-prefix");
+  });
+
+  it("sends what is typed, through the consent gate, and says when answers are saved", async () => {
+    state.savedUntil = "2026-12-20T00:00:00Z";
+    await draw();
+    expect(words()).toMatch(/saved/i);
+    await act(async () => field().props.onChangeText("who runs formal"));
+    await press(ASK_COPY.send);
+    expect(state.ask).toHaveBeenCalledWith(
+      "who runs formal",
+      expect.objectContaining({
+        savedNoticeShown: true,
+        actions: false,
+        gate: expect.any(Function),
+      }),
+    );
+    expect(field().props.value).toBe("");
+  });
+
+  it("holds Send with its reason while a question is answered", async () => {
+    state.working = true;
+    state.exchanges = [
+      turn({ phase: "working", answer: null, thoughtMs: undefined }),
+    ];
+    await draw();
+    await act(async () => field().props.onChangeText("and then?"));
+    const [send] = labelled(ASK_COPY.send);
+    expect(send!.props.accessibilityHint).toBe(ASK_COPY.still_answering);
+    await press(ASK_COPY.send);
+    expect(state.ask).not.toHaveBeenCalled();
+  });
+
+  it("shows the thinking line and the words as they stream", async () => {
+    state.working = true;
+    state.exchanges = [
+      turn({
+        phase: "working",
+        answer: null,
+        thoughtMs: undefined,
+        startedAt: Date.now(),
+        step: "reading",
+        preview: "Formal **moved**",
+      }),
+    ];
+    await draw();
+    expect(words()).toMatch(/Thinking/);
+    expect(words()).toContain("Formal ");
+  });
+
+  it("draws an answer: the question, how long it thought, its marker, its source, and the quiet row (R11Answer)", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    expect(words()).toContain("what did i miss");
+    expect(words()).toMatch(/12 seconds/);
+    expect(words()).toContain("Formal moved to April 11.");
+    // The marker in the words, and the chip under them.
+    expect(labelled("Source 1: #general")).toHaveLength(1);
+    expect(source("Source 1: #general")).toBeDefined();
+    expect(labelled(ASK_COPY.copy_answer)).toHaveLength(1);
+    expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(1);
+    expect(labelled(ASK_FEEDBACK_COPY.down)).toHaveLength(1);
+  });
+
+  it("opens a message source in its conversation, at the message, and counts the open", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    const chip = source("Source 1: #general")!;
+    await act(async () => chip.props.onPress());
+    expect(router.push).toHaveBeenCalledWith(channelPath("c-gen", "m-9"));
+    expect(state.signal).toHaveBeenCalledWith("ask-1", "source_opened");
+  });
+
+  it("says so when a backwork file it found won't download", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          sources: [
+            {
+              id: "b1",
+              kind: "backwork",
+              title: "Exam 2",
+              detail: null,
+              date: null,
+              target: { type: "backwork", backwork_id: "bw-1" },
+            },
+          ] as AskAnswer["sources"],
+        }),
+      }),
+    ];
+    await draw();
+    const chip = source("Source 1: Exam 2")!;
+    await act(async () => chip.props.onPress());
+    expect(state.toasts).toContain(ASK_SOURCE_OPEN_FAILED);
+  });
+
+  it("copies the answer's words without their markdown", async () => {
+    state.exchanges = [
+      turn({ answer: answer({ text: "Formal is **April 11**." }) }),
+    ];
+    await draw();
+    await press(ASK_COPY.copy_answer);
+    expect(state.copied).toEqual(["Formal is April 11."]);
+  });
+
+  it("puts Think harder and Report this in the answer's menu, and Report sends the answer", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    await press("More for this answer");
+    expect(labelled(ASK_EFFORT_COPY.action)).toHaveLength(1);
+    await press(ASK_EFFORT_COPY.action);
+    expect(state.retry).toHaveBeenCalledWith(
+      "t1",
+      expect.objectContaining({ effort: "more" }),
+    );
+    await press("More for this answer");
+    await press(AI_REPORT_COPY.action);
+    expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
+    await press(AI_REPORT_COPY.reasons.wrong);
+    await press(AI_REPORT_COPY.send);
+    expect(state.report).toHaveBeenCalledWith(
+      expect.objectContaining({
+        subject: "ask_answer",
+        subjectId: "ask-1",
+        reason: "wrong",
+        receipt: "sealed",
+      }),
+    );
+    expect(state.toasts.length).toBe(1);
+  });
+
+  it("after a thumbs down asks why, and offers to send the answer", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    await press(ASK_FEEDBACK_COPY.down);
+    expect(state.rate).toHaveBeenCalledWith("down");
+    state.rating = "down";
+    await redraw();
+    expect(words()).toContain(ASK_FEEDBACK_COPY.prompt);
+    expect(words()).toContain(ASK_FEEDBACK_COPY.send.line);
+    await press(ASK_FEEDBACK_COPY.send.action);
+    expect(words()).toContain(AI_REPORT_COPY.titles.ask_answer);
+  });
+
+  it("offers a new conversation once there is a turn, which clears the thread", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    await press(ASK_COPY.new_conversation);
+    expect(state.reset).toHaveBeenCalled();
+  });
+
+  it("offers Try again on a question that failed", async () => {
+    state.exchanges = [
+      turn({
+        phase: "failed",
+        answer: null,
+        failure: { message: "Frapp couldn't answer.", retryable: true },
+      } as Partial<AskExchange>),
+    ];
+    await draw();
+    expect(words()).toContain("Frapp couldn't answer.");
+    await press(ASK_COPY.try_again);
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("says Frapp is off for this member, with the way back to Meet Frapp Intelligence (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({ status: "unavailable", reason: "consent_required" }),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain(askUnavailableLine("consent_required"));
+    await press(ASK_COPY.consent_action);
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("says an allowance is used, with nothing to press (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({ status: "unavailable", reason: "member_limit" }),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain(askUnavailableLine("member_limit"));
+    expect(labelled(ASK_COPY.try_again)).toHaveLength(0);
+    expect(labelled(ASK_COPY.consent_action)).toHaveLength(0);
+  });
+
+  it("says nothing was found, with Think harder and the thumbs (R15Ask)", async () => {
+    state.exchanges = [
+      turn({ answer: answer({ status: "not_found", text: "", sources: [] }) }),
+    ];
+    await draw();
+    expect(words()).toContain(ASK_COPY.not_found);
+    expect(labelled(ASK_EFFORT_COPY.action)).toHaveLength(1);
+    expect(labelled(ASK_FEEDBACK_COPY.up)).toHaveLength(1);
+    expect(labelled("More for this answer")).toHaveLength(1);
+  });
+
+  it("draws the contact cards the server filled in", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          contacts: [
+            {
+              user_id: "u-1",
+              name: "Avery Lane",
+              phone: "555-0100",
+              email: "avery@example.com",
+            },
+          ],
+        } as Partial<AskAnswer>),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain("Avery Lane");
+    expect(words()).toContain("555-0100");
+    await press("Copy email");
+    expect(state.copied).toEqual(["avery@example.com"]);
+  });
+
+  it("asks Meet Frapp Intelligence at the first question, and Continue turns it on", async () => {
+    state.consent = { answer: null };
+    let gate: (() => Promise<boolean>) | undefined;
+    state.ask.mockImplementation(async (_question, options) => {
+      gate = (options as { gate: () => Promise<boolean> }).gate;
+    });
+    await draw();
+    await act(async () => field().props.onChangeText("who runs formal"));
+    await press(ASK_COPY.send);
+    let answered: boolean | undefined;
+    await act(async () => {
+      void gate!().then((on) => {
+        answered = on;
+      });
+    });
+    expect(words()).toContain(FRAPP_AI_COPY.title);
+    await press(FRAPP_AI_COPY.continue);
+    expect(state.turnOn).toHaveBeenCalled();
+    expect(answered).toBe(true);
+    expect(words()).not.toContain(FRAPP_AI_COPY.continue);
+  });
+
+  it("counts swiping Meet Frapp Intelligence away as no, and asks again next time", async () => {
+    state.consent = { answer: null };
+    let gate: (() => Promise<boolean>) | undefined;
+    state.ask.mockImplementation(async (_question, options) => {
+      gate = (options as { gate: () => Promise<boolean> }).gate;
+    });
+    await draw();
+    await act(async () => field().props.onChangeText("who runs formal"));
+    await press(ASK_COPY.send);
+    let answered: boolean | undefined;
+    await act(async () => {
+      void gate!().then((on) => {
+        answered = on;
+      });
+    });
+    // The sheet's scrim: a tap outside closes it.
+    await press("Close");
+    expect(answered).toBe(false);
+    expect(state.notNow).not.toHaveBeenCalled();
+    expect(words()).not.toContain(FRAPP_AI_COPY.continue);
+    await act(async () => {
+      void gate!();
+    });
+    expect(words()).toContain(FRAPP_AI_COPY.continue);
+  });
+
+  it("offers Try again when Frapp couldn't answer on its side (R15Ask)", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({ status: "unavailable", reason: "not_available" }),
+      }),
+    ];
+    await draw();
+    expect(words()).toContain(ASK_COPY.unavailable.not_available);
+    await press(ASK_COPY.try_again);
+    expect(state.retry).toHaveBeenCalledWith("t1", expect.any(Object));
+  });
+
+  it("keeps what was typed when the member leaves and comes back", async () => {
+    await draw();
+    await act(async () => field().props.onChangeText("half a quest"));
+    unmount();
+    await draw();
+    expect(field().props.value).toBe("half a quest");
+    await act(async () => field().props.onChangeText(""));
+  });
+
+  it("opens an events source on the Calendar tab, going down to it rather than over Ask", async () => {
+    state.exchanges = [
+      turn({
+        answer: answer({
+          citations: [],
+          sources: [
+            {
+              id: "e1",
+              kind: "events",
+              title: "Events",
+              detail: null,
+              date: null,
+              target: { type: "page", page: "events" },
+            },
+          ] as AskAnswer["sources"],
+        }),
+      }),
+    ];
+    await draw();
+    await act(async () => source("Source 1: Events")!.props.onPress());
+    expect(router.dismissTo).toHaveBeenCalledWith(TABS.calendar.path);
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
+  it("puts a new question at the top of the view, and lets go once the member drags", async () => {
+    state.exchanges = [turn()];
+    await draw();
+    const view = hosts("ScrollView")[0]!;
+    // The wash measures itself too; the thread and its newest turn follow.
+    const [, thread, newest] = hosts("View").filter(
+      (node) => typeof node.props.onLayout === "function",
+    );
+    layout(view, { height: 600 });
+    layout(thread!, { y: 8, height: 300 });
+    layout(newest!, { y: 0, height: 300 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 8, animated: false });
+    // Taller than the view: its last line sits at the bottom.
+    layout(newest!, { y: 0, height: 900 });
+    expect(scrollTo).toHaveBeenLastCalledWith({ y: 308, animated: false });
+    scrollTo.mockClear();
+    act(() => view.props.onScrollBeginDrag());
+    layout(newest!, { y: 0, height: 1200 });
+    expect(scrollTo).not.toHaveBeenCalled();
+  });
+
+  it("counts Not now as no", async () => {
+    state.consent = { answer: null };
+    let gate: (() => Promise<boolean>) | undefined;
+    state.ask.mockImplementation(async (_question, options) => {
+      gate = (options as { gate: () => Promise<boolean> }).gate;
+    });
+    await draw();
+    await act(async () => field().props.onChangeText("who runs formal"));
+    await press(ASK_COPY.send);
+    let answered: boolean | undefined;
+    await act(async () => {
+      void gate!().then((on) => {
+        answered = on;
+      });
+    });
+    await press(FRAPP_AI_COPY.notNow);
+    expect(state.notNow).toHaveBeenCalled();
+    expect(answered).toBe(false);
+  });
+});

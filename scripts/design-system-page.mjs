@@ -284,6 +284,7 @@ const KNOWN_GROUPS = [
   "space",
   "size",
   "radius",
+  "container",
   "fontFamily",
   "monoFontFamily",
   "fontWeight",
@@ -506,7 +507,13 @@ function buildTokens({ tokens, comments, cssVars, uncommented }) {
     // Sizes outgrew one family (the type shows at most 60 tokens in one), so
     // the window's, panes' and floating layers' widths are their own.
     size: { tokens: family("size", "size", "--spacing", px, "size", (key) => !LAYOUT_SIZES.has(key)) },
-    layout: { tokens: family("size", "size", "--spacing", px, "size", (key) => LAYOUT_SIZES.has(key)) },
+    // The widths a pane measures itself against (#7573) sit with the layout.
+    layout: {
+      tokens: [
+        ...family("size", "size", "--spacing", px, "size", (key) => LAYOUT_SIZES.has(key)),
+        ...family("container", "container", "--container", px),
+      ],
+    },
     weight: { tokens: family("fontWeight", "weight", "--font-weight", String) },
     layer: { tokens: family("layer", "layer", "--z-index", String) },
     opacity: { tokens: family("opacity", "opacity", "--opacity", String) },

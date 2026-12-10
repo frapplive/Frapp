@@ -127,7 +127,7 @@ vi.mock("@/lib/desktop/desktop-runtime", () => ({
 vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
-    // The new Frapp preview switch (#6443): not on the allowlist.
+    // The new Frapp preview switch (#6443): not allowed, so no row.
     useNewFrappPreview: () => ({
       data: { allowed: false, on: false },
       isSuccess: true,

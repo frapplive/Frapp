@@ -98,6 +98,7 @@ export function ResourceRow({
   meta,
   when,
   arrow = false,
+  action,
   onOpen,
   href,
 }: {
@@ -110,6 +111,8 @@ export function ResourceRow({
   when?: string | null;
   /** A folder, or a burst that opens one: the arrow at the edge. */
   arrow?: boolean;
+  /** A button at the row's edge: a meeting's Write minutes (R7Find). */
+  action?: ReactNode;
   onOpen?: () => void;
   href?: string;
 }) {
@@ -138,6 +141,7 @@ export function ResourceRow({
           trailing={
             <>
               {when ? <RowWhen>{when}</RowWhen> : null}
+              {action}
               <span
                 className={
                   menuOpen

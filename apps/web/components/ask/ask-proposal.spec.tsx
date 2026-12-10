@@ -97,6 +97,27 @@ beforeAll(async () => {
   await import("@/components/events/event-editor-dialog");
 });
 
+// The card's own hook reads these at their modules (`use-ask-proposal-card`),
+// past the barrel's mock below.
+vi.mock("@repo/hooks/use-ai-suggestions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-ai-suggestions")>()),
+  useAcceptAiSuggestion: () => ({
+    mutateAsync: state.accept,
+    isPending: false,
+  }),
+  useDismissAiSuggestion: () => ({
+    mutateAsync: state.dismiss,
+    isPending: false,
+  }),
+}));
+vi.mock("@repo/hooks/use-act", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-act")>()),
+  useActEventAudience: () => ({
+    mutateAsync: state.audience,
+    isPending: false,
+  }),
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   // Who a task card is for reads the chapter as the task form does.

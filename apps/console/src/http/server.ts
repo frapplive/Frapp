@@ -23,6 +23,8 @@ import { createFire, createStarts, METER_FRESH_MINUTES, NotStarted, type Fire } 
 import { createCards } from "../cards.js";
 import { createQueue, runQueueOn } from "../queue.js";
 
+/** How often scheduled jobs are checked for a due run, and ended runs recorded (jobs.ts, #7584). */
+const JOBS_TICK_MS = 60_000;
 /** How often answered `ask` cards nobody took are swept for a resume (cards.ts `sweep`). */
 const RESUME_SWEEP_MS = 300_000;
 import { sendDueTests, WAKE_TICK_MS } from "../wake-tests.js";
@@ -39,11 +41,12 @@ import { pressesOn } from "../presses.js";
 import { investigateViews } from "../investigations.js";
 import { CARDS_PATH, messagePage, notAvailablePage, signInPage, TAB_ICON, writtenDate, type Viewer } from "./pages.js";
 import { settingsData } from "./settings-data.js";
+import { parseClock, parseWeekdays, readJobs, recordRuns, runJobNow, setJob, tickJobs } from "../jobs.js";
 import { atATime, pacingSettings, parseAtATime, parseHours, parseKeepRoom, setAtATime, setMeterStops, setStallHours, stallSettings } from "../settings.js";
 import { setAccountMarks } from "./marks.js";
 import { readSidebar } from "./sidebar.js";
 import { appShell, type WebAssets } from "./app-shell.js";
-import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
+import { AGENTS_PATH, AGENTS_READ, DEPLOYS_READ, errorsRead, findKind, findRead, HEALTH_PATH, HEALTH_READ, issueQuery, issuesHref, METRIC_PERIODS, METRICS_PATH, movedRoute, JOB_RUN_PATH, JOB_SETTINGS_PATH, PACING_SETTINGS_PATH, periodOf, QUEUE_SETTINGS_PATH, roadmapHref, SETTINGS_PATH, SETTINGS_READ, SHELL_READ, STALL_SETTINGS_PATH, SPEED_PATH, speedEnv, speedRead, speedSource, UPTIME_READ, WORK_PATH, workRowHref, type ErrorFiled, type FindData, type HealthData, type MetricsData, type Read, type SettingsAnswer, type SettingsData, type ShellData } from "../../web/routes.js";
 import { backupLine, copyLines, grantedLine, healthLine, managerLine, shortSha, speedDataLine } from "./health-lines.js";
 import { deploysData, overviewOf, uptimeData } from "./health-data.js";
 import { appSpeed, consoleSpeed } from "./speed-data.js";
@@ -788,6 +791,8 @@ export function createApp(options: AppOptions) {
     if (path === STALL_SETTINGS_PATH && method === "POST") return saveStallSettings(request, response, session);
     if (path === QUEUE_SETTINGS_PATH && method === "POST") return saveQueueSettings(request, response, session);
     if (path === PACING_SETTINGS_PATH && method === "POST") return savePacingSettings(request, response, session);
+    if (path === JOB_SETTINGS_PATH && method === "POST") return saveJobSettings(request, response, session);
+    if (path === JOB_RUN_PATH && method === "POST") return runJob(request, response, session);
     const filing = method === "POST" ? FILE_ERROR_PATH.exec(path) : null;
     if (filing) return fileErrorAct(request, response, session, filing[1] as string);
     if (method === "POST") {
@@ -911,29 +916,31 @@ export function createApp(options: AppOptions) {
 
   /** `GET /settings.json` (#7405): the session, who can sign in, starting agents, the stuck rule, the start queue and pacing. */
   async function settingsRead(session: Session): Promise<SettingsData> {
-    const [connected, startable, stalls, atOnce, pacing] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db)]);
-    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, owner: personFor(config, session).owner });
+    const [connected, startable, stalls, atOnce, pacing, jobs] = await Promise.all([connections(db), starts.readyCount(), stallSettings(db), atATime(db), pacingSettings(db), readJobs(db, now(), queue)]);
+    return settingsData({ session, config, connections: connected.length, startable, stalls, atATime: atOnce, pacing, jobs, owner: personFor(config, session).owner, now: now() });
   }
 
   /**
    * One of Settings' two saves, which only the owner makes (settings.ts). The React page asks in JSON and is told in
    * place; a form sent without it lands on Settings with its line, or is told why on a page of its own.
    */
-  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<void>) {
+  async function saveSettings(request: IncomingMessage, response: ServerResponse, session: Session, anchor: "stalls" | "queue" | "pacing" | "jobs", save: (form: URLSearchParams, by: { githubId: number; login: string; owner: boolean }) => Promise<string | void>) {
     const form = await requireCsrf(request, session);
     const by = { githubId: session.githubId, login: session.login, owner: personFor(config, session).owner };
     const back = `${SETTINGS_PATH}#${anchor}`;
+    let said: string | void;
     try {
-      await save(form, by);
+      said = await save(form, by);
     } catch (error) {
-      if (!(error instanceof NotValid || error instanceof NotAllowed)) throw error;
+      if (!(error instanceof NotValid || error instanceof NotAllowed || error instanceof NotStarted)) throw error;
       const status = error instanceof NotAllowed ? 403 : 422;
       if (wantsJson(request)) return json(response, status, { problem: error.message } satisfies SettingsAnswer);
       throw new HttpError(status, error.message);
     }
     // Accepted, with where it is: the same form received again is told it was done (once.ts), not run a second time.
-    if (wantsJson(request)) return json(response, 202, { notice: NOTICES.settings_saved.done } satisfies SettingsAnswer, { Location: back });
-    return redirect(response, done(back, "settings_saved"));
+    if (wantsJson(request)) return json(response, 202, { notice: said || NOTICES.settings_saved.done } satisfies SettingsAnswer, { Location: back });
+    // A press that says what came of it (Run now) lands back on Settings, where the job's row shows it; a save says it was saved.
+    return redirect(response, said ? back : done(back, "settings_saved"));
   }
 
   /** The owner sets the stuck rule's two times (settings.ts). */
@@ -958,6 +965,23 @@ export function createApp(options: AppOptions) {
       await setMeterStops(db, by, { session: Number(form.get("stop_session")), weekly: Number(form.get("stop_weekly")), keepRoom: parseKeepRoom(form.get("keep_room") ?? "") }, now());
       // More room may let rows in line start now.
       queue.nudge();
+    });
+
+  /** The owner turns a scheduled job on or off and sets its days and time (jobs.ts, #7584). */
+  const saveJobSettings = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "jobs", async (form, by) => {
+      const enabled = form.get("enabled");
+      if (enabled !== "1" && enabled !== "0") throw new NotValid("A job is On or Off.");
+      await setJob(db, by, form.get("job") ?? "", { enabled: enabled === "1", weekdays: parseWeekdays(form.getAll("weekdays").flatMap((value) => value.split(",")).filter(Boolean)), atMinute: parseClock(form.get("at") ?? "") }, now());
+      announce(live, ["agents"]);
+    });
+
+  /** The owner's Run now on a job: one run joins the start queue at once (jobs.ts `runJobNow`). */
+  const runJob = (request: IncomingMessage, response: ServerResponse, session: Session) =>
+    saveSettings(request, response, session, "jobs", async (form, by) => {
+      const placed = await runJobNow(db, queue, by, form.get("job") ?? "");
+      if (placed.state === "started") return placed.already ? `A run of it is already going, in ${placed.started.account}.` : `Started in ${placed.started.account}.`;
+      return placed.already ? "A run of it already waits in the start queue." : `It waits in the start queue${placed.reason ? `: ${placed.reason}` : "."}`;
     });
 
   /**
@@ -1150,6 +1174,23 @@ export function createApp(options: AppOptions) {
           .catch((error: unknown) => log(JSON.stringify({ event: "resume_sweep_failed", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }))),
       RESUME_SWEEP_MS,
     ).unref();
+    // Every minute: scheduled jobs that are due join the start queue, and job runs that ended are recorded on the
+    // heartbeat issue (jobs.ts, #7584). A scheduled run is asked by the owner, who turns jobs on.
+    const owner = config.allowlist[0];
+    setInterval(() => {
+      const at = now();
+      const app = options.copy?.()?.app ?? null;
+      const failed = (event: string) => (error: unknown) => log(JSON.stringify({ event, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
+      // Two passes, each on its own: a failed tick does not keep ended runs from being recorded.
+      if (owner)
+        void tickJobs({ db, queue, owner: { githubId: owner.id, login: owner.login }, now: at, log })
+          .then((ticked) => {
+            if (ticked.queued.length || ticked.skipped.length) announce(live, ["agents"]);
+          })
+          .catch(failed("jobs_tick_failed"));
+      // Without GitHub the records wait: each run is recorded once the console can comment.
+      if (app) void recordRuns({ db, now: at, log, post: async (issue, body) => void (await app.send("POST", `/issues/${issue}/comments`, { body })) }).catch(failed("jobs_record_failed"));
+    }, JOBS_TICK_MS).unref();
     // A silent account gets a test from the console by itself (#7347), so one that hit its limit comes back after the reset
     // without a press. The test's check-in announces "agents", which nudges the queue above.
     setInterval(

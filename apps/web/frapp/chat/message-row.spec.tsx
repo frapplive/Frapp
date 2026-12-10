@@ -15,6 +15,30 @@ import { emojiSources, notoPath } from "@/tests/emoji";
  * used emoji, else the four defaults, one press each.
  */
 vi.mock("./message-files", () => ({ MessageFiles: () => null }));
+// A message's files, as its row reads them for Download (#7567).
+const files = vi.hoisted(() => ({
+  read: vi.fn<
+    (
+      channel: string,
+      message: string,
+      enabled: boolean,
+    ) => { data: unknown[] | undefined }
+  >(() => ({ data: undefined })),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useMessageAttachments: (channel: string, message: string, enabled: boolean) =>
+    files.read(channel, message, enabled),
+  useLinkPreviewImage: () => ({
+    data: "https://cdn.test/preview.png",
+    isPending: false,
+  }),
+}));
+
+// Who the server resolved a message's `@` words to: here, whoever it names.
+vi.mock("@repo/hooks/mention-chips", () => ({
+  useMentionChips: (entry: ChatMessage) => () => entry.mentions.length > 0,
+}));
 
 const VIEWER = "viewer-1";
 const PARTY = String.fromCodePoint(0x1f389);
@@ -58,6 +82,9 @@ function draw(entry: ChatMessage, overrides: Partial<RowKit> = {}) {
   const kit: RowKit = {
     viewerId: VIEWER,
     authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
+    openProfile: null,
+    mentionedIn: () => null,
+    forwardOf: () => null,
     nameOf: () => "Jordan Hale",
     reactionsOf: (message) => message.reactions,
     quoteOf: () => null,
@@ -213,7 +240,9 @@ describe("emoji in people's names (#6796)", () => {
     draw(message(), {
       authorOf: () => ({ name: SAM, src: null, tint: null }),
     });
-    const name = screen.getByText(/^Sam/, { selector: "span.fr\\:truncate" });
+    const name = screen.getByText(/^Sam/, {
+      selector: '[data-slot="author-name"]',
+    });
     expect(name).toHaveTextContent(SAM);
     expect(emojiSources(name)).toEqual([notoPath("🏈")]);
   });
@@ -292,5 +321,278 @@ describe("a message that didn't send", () => {
     expect(
       screen.getByRole("button", { name: MESSAGE_WORDS.discard }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("Download photo's photos (#7567)", () => {
+  it("hands the menu the photos its files read holds, and reads none for a message without files", () => {
+    const menuOf = vi.fn(() => []);
+    files.read.mockReturnValueOnce({
+      data: [
+        {
+          id: "a1",
+          message_id: "m1",
+          filename: "IMG_1.jpg",
+          content_type: "image/jpeg",
+          download_url: "https://storage.example.test/a1",
+        },
+        {
+          id: "a2",
+          message_id: "m1",
+          filename: "notes.pdf",
+          content_type: "application/pdf",
+          download_url: "https://storage.example.test/a2",
+        },
+      ],
+    });
+    draw(message({ attachment_count: 2 }), { menuOf });
+    expect(files.read).toHaveBeenCalledWith("general", "m1", true);
+    expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), [
+      expect.objectContaining({
+        id: "a1",
+        url: "https://storage.example.test/a1",
+      }),
+    ]);
+    cleanup();
+    files.read.mockClear();
+    menuOf.mockClear();
+    draw(message(), { menuOf });
+    expect(files.read).not.toHaveBeenCalled();
+    expect(menuOf).toHaveBeenLastCalledWith(expect.anything(), undefined);
+  });
+});
+
+describe("what today's chat draws on a row (#7590)", () => {
+  it("draws a link's card under the words, and none on a deleted row", () => {
+    const preview = {
+      url: "https://example.com/rush",
+      site_name: "Example",
+      title: "Rush week schedule",
+      description: "Every event, by day.",
+      has_image: true,
+      embed: null,
+    };
+    draw(message({ link_preview: preview } as Partial<ChatMessage>));
+    const card = document.querySelector('[data-slot="link-preview-card"]');
+    expect(card).not.toBeNull();
+    expect(
+      within(card as HTMLElement).getByRole("link", {
+        name: "Rush week schedule",
+      }),
+    ).toHaveAttribute("href", "https://example.com/rush");
+    cleanup();
+    draw(
+      message({
+        link_preview: preview,
+        is_deleted: true,
+      } as Partial<ChatMessage>),
+    );
+    expect(
+      document.querySelector('[data-slot="link-preview-card"]'),
+    ).toBeNull();
+  });
+
+  it("says Pinned after the words of a pinned message", () => {
+    draw(message({ is_pinned: true }));
+    expect(screen.getByText(MESSAGE_WORDS.pinned)).toBeInTheDocument();
+  });
+
+  it("plays a video link in the row only once it is pressed", async () => {
+    draw(
+      message({
+        link_preview: {
+          url: "https://youtu.be/abc123",
+          site_name: "YouTube",
+          title: "Game day",
+          description: null,
+          has_image: true,
+          embed: { provider: "youtube", id: "abc123" },
+        },
+      } as Partial<ChatMessage>),
+    );
+    expect(document.querySelector("iframe")).toBeNull();
+    await userEvent.click(
+      screen.getByRole("button", { name: "Play Game day" }),
+    );
+    expect(document.querySelector("iframe")).not.toBeNull();
+  });
+
+  it("paints the name in the sender's role colour", () => {
+    draw(message(), {
+      authorOf: () => ({
+        name: "Jordan Hale",
+        src: null,
+        tint: null,
+        roleColor: "rgb(200, 30, 30)",
+        profileId: "member-2",
+      }),
+    });
+    expect(document.querySelector('[data-slot="author-name"]')).toHaveStyle({
+      color: "rgb(200, 30, 30)",
+    });
+  });
+
+  it("opens the sender's profile from their name, and a chip's person", async () => {
+    const openProfile = vi.fn();
+    draw(message({ content: "@Sam can you drive?", mentions: ["member-3"] }), {
+      authorOf: () => ({
+        name: "Jordan Hale",
+        src: null,
+        tint: null,
+        profileId: "member-2",
+      }),
+      openProfile,
+      mentionedIn: (_message, handle) =>
+        handle === "@Sam" ? "member-3" : null,
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Jordan Hale" }));
+    expect(openProfile).toHaveBeenLastCalledWith("member-2");
+    await userEvent.click(screen.getByRole("button", { name: "@Sam" }));
+    expect(openProfile).toHaveBeenLastCalledWith("member-3");
+  });
+
+  it("opens nothing from a post Frapp wrote", () => {
+    draw(message(), {
+      authorOf: () => ({
+        name: "Frapp",
+        src: "/brand/system-avatar.png",
+        tint: null,
+        profileId: null,
+      }),
+      openProfile: vi.fn(),
+    });
+    expect(screen.queryByRole("button", { name: "Frapp" })).toBeNull();
+  });
+
+  it("draws a forwarded copy as its card: who, where and what", () => {
+    draw(
+      message({
+        content: "",
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: "c-social",
+          sender_id: "member-4",
+          author_name: null,
+          content: "Formal tickets are live",
+          gif: null,
+          attachment_count: 2,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: false,
+        },
+      } as Partial<ChatMessage>),
+      {
+        forwardOf: () => ({
+          hidden: null,
+          author: "Maya Kim",
+          channel: "social",
+        }),
+      },
+    );
+    const card = document.querySelector(
+      '[data-slot="forwarded-card"]',
+    ) as HTMLElement;
+    expect(card).toHaveTextContent("Forwarded");
+    expect(card).toHaveTextContent("Maya Kim");
+    expect(card).toHaveTextContent("in #social");
+    expect(card).toHaveTextContent("Formal tickets are live");
+    expect(card).toHaveTextContent("2 attachments");
+  });
+
+  it("says a forwarded copy's original was deleted, and nothing of it", () => {
+    draw(
+      message({
+        content: "",
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: null,
+          author_name: null,
+          content: "",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: true,
+          sender_blocked: false,
+        },
+      } as Partial<ChatMessage>),
+      {
+        forwardOf: () => ({ hidden: null, author: "Maya Kim", channel: "x" }),
+      },
+    );
+    const card = document.querySelector(
+      '[data-slot="forwarded-card"]',
+    ) as HTMLElement;
+    expect(card).toHaveTextContent("Original message was deleted");
+    expect(card).not.toHaveTextContent("Maya Kim");
+  });
+
+  it("leaves a role chip plain: it names no one to open", () => {
+    draw(message({ content: "@Brothers meeting at 8", mentions: ["u1"] }), {
+      openProfile: vi.fn(),
+      mentionedIn: () => null,
+    });
+    expect(screen.queryByRole("button", { name: "@Brothers" })).toBeNull();
+  });
+
+  it("says only that a forwarded copy is hidden, when the block list hides it", () => {
+    draw(
+      message({
+        content: "",
+        forwarded_from: {
+          message_id: "orig",
+          channel_id: null,
+          sender_id: "member-9",
+          author_name: null,
+          content: "secret",
+          gif: null,
+          attachment_count: 0,
+          created_at: "2026-12-02T18:00:00Z",
+          deleted: false,
+          sender_blocked: true,
+        },
+      } as Partial<ChatMessage>),
+      {
+        forwardOf: () => ({
+          hidden: "Message from a blocked member",
+          author: "Someone",
+          channel: null,
+        }),
+      },
+    );
+    const card = document.querySelector(
+      '[data-slot="forwarded-card"]',
+    ) as HTMLElement;
+    expect(card).toHaveTextContent("Message from a blocked member");
+    expect(card).not.toHaveTextContent("secret");
+    expect(card).not.toHaveTextContent("Someone");
+  });
+});
+
+describe("the replies a message started (#7602)", () => {
+  const asked = message({
+    thread: {
+      reply_count: 1,
+      last_reply_at: "2026-12-10T20:31:00Z",
+      recent_sender_ids: ["member-3"],
+    },
+  } as Partial<ChatMessage>);
+
+  it("draws who answered as their own face: photo, or initials on their tint", () => {
+    // The picture itself waits on the browser loading it (Radix Avatar), so
+    // the spec reads who the row asked for.
+    const faceOf = vi.fn(() => ({
+      name: "Maya Kim",
+      src: "https://cdn.test/maya.png",
+      tint: null,
+    }));
+    draw(asked, { openThread: vi.fn(), faceOf });
+    expect(faceOf).toHaveBeenCalledWith("member-3");
+  });
+
+  it("falls back to their name where no face is handed over", () => {
+    const nameOf = vi.fn(() => "Jordan Hale");
+    draw(asked, { openThread: vi.fn(), nameOf });
+    expect(nameOf).toHaveBeenCalledWith("member-3");
   });
 });

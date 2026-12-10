@@ -1,0 +1,294 @@
+import { describe, expect, it } from "vitest";
+import {
+  durationWords,
+  emptyLogDraft,
+  hoursFigure,
+  hoursHeadlines,
+  logAgainDraft,
+  logHoursBody,
+  logHoursUnmet,
+  pointsRecord,
+  profileTabs,
+  proofRequired,
+  readServiceEntry,
+  serviceEntries,
+  serviceEntryMeta,
+  serviceEntryTitle,
+  serviceSymbol,
+  serviceSymbolDetail,
+  studyLine,
+  PROFILE_RECORDS_WORDS as WORDS,
+} from "./profile-records";
+import type { ActivityStanding } from "./activity-standing";
+import type { StudySessionModel } from "./study/session";
+
+// Noon, local, so no time zone moves a day.
+const NOW = new Date(2026, 10, 30, 12);
+
+const entry = (overrides: Record<string, unknown> = {}) => ({
+  id: "e1",
+  date: "2026-11-22",
+  duration_minutes: 60,
+  description: "Campus cleanup",
+  status: "PENDING",
+  proof_path: null,
+  reviewed_by: null,
+  review_comment: null,
+  created_at: "2026-11-22T18:00:00",
+  ...overrides,
+});
+
+describe("tabs", () => {
+  it("draws About, then Points and Hours only where the chapter uses them", () => {
+    expect(profileTabs({ points: false, hours: false })).toEqual(["about"]);
+    expect(profileTabs({ points: true, hours: false })).toEqual([
+      "about",
+      "points",
+    ]);
+    expect(profileTabs({ points: true, hours: true })).toEqual([
+      "about",
+      "points",
+      "hours",
+    ]);
+  });
+});
+
+describe("figures", () => {
+  it("writes durations out and hours to a tenth", () => {
+    expect(durationWords(90)).toBe("1 hour 30 minutes");
+    expect(durationWords(120)).toBe("2 hours");
+    expect(durationWords(40)).toBe("40 minutes");
+    expect(hoursFigure(180)).toBe("3");
+    expect(hoursFigure(390)).toBe("6.5");
+    expect(hoursFigure(0)).toBe("0");
+  });
+});
+
+describe("points", () => {
+  it("reads the balance and every line, newest first, titled by reason", () => {
+    const record = pointsRecord(
+      {
+        balance: 164,
+        transactions: [
+          {
+            id: "t2",
+            amount: -5,
+            category: "FINE",
+            description: "Missed house cleanup",
+            created_at: "2026-11-21T15:00:00",
+          },
+          {
+            id: "t1",
+            amount: 10,
+            category: "ATTENDANCE",
+            description: "Chapter meeting",
+            created_at: "2026-11-29T20:00:00",
+          },
+          { id: "t3", amount: 3, category: "STUDY", description: "" },
+          { amount: 4 },
+        ],
+      },
+      NOW,
+    );
+    expect(record.balance).toBe(164);
+    expect(record.lines.map((line) => line.id)).toEqual(["t1", "t2", "t3"]);
+    expect(record.lines[0]).toMatchObject({
+      title: "Chapter meeting",
+      meta: "Attendance · Sunday, November 29",
+      amount: "+10",
+      negative: false,
+    });
+    expect(record.lines[1]).toMatchObject({ amount: "-5", negative: true });
+    expect(record.lines[1]!.spoken).toContain("minus 5 points");
+    // No reason: titled by its category, which the meta then leaves out.
+    expect(record.lines[2]).toMatchObject({ title: "Study", meta: "" });
+  });
+
+  it("knows no balance before the read answers", () => {
+    expect(pointsRecord(undefined)).toEqual({ balance: null, lines: [] });
+  });
+});
+
+describe("service entries", () => {
+  it("drops rows it can't draw and sorts the latest day first", () => {
+    const rows = serviceEntries([
+      entry({ id: "old", date: "2026-11-01" }),
+      entry({ id: "new" }),
+      { id: "broken" },
+      entry({ id: "odd", status: "MAYBE" }),
+    ]);
+    expect(rows.map((row) => row.id)).toEqual(["new", "old"]);
+  });
+
+  it("gives each status its symbol and word", () => {
+    expect(serviceSymbol("APPROVED")).toEqual({
+      status: "done",
+      word: "Approved",
+    });
+    expect(serviceSymbol("PENDING")).toEqual({
+      status: "waiting",
+      word: "Waiting for approval",
+    });
+    expect(serviceSymbol("REJECTED")).toEqual({
+      status: "absent",
+      word: "Not approved",
+    });
+  });
+
+  it("reads a row's title, meta line and the symbol's detail", () => {
+    const waiting = readServiceEntry(entry())!;
+    expect(serviceEntryTitle(waiting)).toBe("Campus cleanup");
+    expect(serviceEntryMeta(waiting, NOW)).toBe("Sunday, November 22 · 1 hour");
+    expect(serviceSymbolDetail(waiting, null, NOW)).toBe(
+      "Sent Sunday, November 22",
+    );
+    const no = readServiceEntry(
+      entry({
+        status: "REJECTED",
+        reviewed_by: "u-luke",
+        review_comment: " Not service ",
+      }),
+    )!;
+    expect(no.reviewComment).toBe("Not service");
+    expect(serviceSymbolDetail(no, "Luke Anders", NOW)).toBe("Luke Anders");
+    expect(serviceEntryTitle({ ...no, description: "" })).toBe("Service");
+  });
+});
+
+describe("the two numbers", () => {
+  const standing = (part: Partial<ActivityStanding>): ActivityStanding =>
+    ({
+      points: null,
+      required_events: null,
+      service: null,
+      study: null,
+      unavailable: [],
+      ...part,
+    }) as ActivityStanding;
+
+  it("says 3 of 5 only where the chapter set a goal", () => {
+    const withGoal = hoursHeadlines(
+      standing({
+        service: {
+          approved_minutes: 180,
+          pending_minutes: 60,
+          goal_minutes: 300,
+        },
+        study: { minutes: 390, week_start: "", goal_minutes: null },
+      } as Partial<ActivityStanding>),
+    );
+    expect(withGoal.service).toMatchObject({ figure: "3", of: "of 5" });
+    expect(withGoal.service!.spoken).toBe("3 of 5 service hours");
+    expect(withGoal.study).toMatchObject({ figure: "6.5", of: null });
+    expect(withGoal.waiting).toBe("1 hour waiting for approval");
+  });
+
+  it("leaves a number out when it couldn't be read", () => {
+    const none = hoursHeadlines(standing({}));
+    expect(none).toEqual({ service: null, study: null, waiting: null });
+    expect(hoursHeadlines(undefined).service).toBeNull();
+  });
+});
+
+describe("study rows", () => {
+  const session = (
+    overrides: Partial<StudySessionModel> = {},
+  ): StudySessionModel => ({
+    id: "s1",
+    geofenceId: "z1",
+    status: "COMPLETED",
+    startTime: "2026-11-24T18:00:00",
+    endTime: "2026-11-24T19:30:00",
+    lastHeartbeatAt: "2026-11-24T19:30:00",
+    pausedAt: null,
+    totalForegroundMinutes: 90,
+    pointsAwarded: true,
+    ...overrides,
+  });
+
+  it("carries no symbol unless the session credited nothing", () => {
+    expect(studyLine(session(), "Main library", NOW)).toMatchObject({
+      title: "Main library",
+      meta: "Tuesday, November 24",
+      duration: "1h 30m",
+      noCredit: null,
+      spoken: "Main library, Tuesday, November 24, 1h 30m",
+    });
+    // Closed in the background keeps its points: no symbol.
+    expect(
+      studyLine(session({ status: "PAUSED_EXPIRED" }), null, NOW).noCredit,
+    ).toBeNull();
+    const early = studyLine(session({ status: "EXPIRED" }), null, NOW);
+    expect(early.title).toBe("Study session");
+    // EXPIRED is leaving the zone OR the app going quiet, as endedNotice says.
+    expect(early.noCredit).toEqual({
+      word: "Ended early",
+      detail:
+        "No points · You left the study zone, or the app stopped reporting",
+    });
+    expect(early.spoken).toMatch(/, Ended early, No points$/);
+    expect(
+      studyLine(session({ status: "LOCATION_INVALID" }), null, NOW).noCredit
+        ?.word,
+    ).toBe("Location unconfirmed");
+    expect(studyLine(session({ status: "ACTIVE" }), null, NOW).meta).toBe(
+      "Studying now",
+    );
+  });
+});
+
+describe("log hours", () => {
+  it("greys Send until what, how long and any required proof are there", () => {
+    const draft = emptyLogDraft(NOW);
+    expect(draft.day).toBe("2026-11-30");
+    const none = { required: false, added: false };
+    expect(logHoursUnmet(draft, none)).toBe(WORDS.unmetWhat);
+    const said = { ...draft, description: "Food bank" };
+    expect(logHoursUnmet({ ...said, hours: 0, minutes: 0 }, none)).toBe(
+      WORDS.unmetHowLong,
+    );
+    expect(logHoursUnmet(said, { required: true, added: false })).toBe(
+      WORDS.unmetProof,
+    );
+    expect(logHoursUnmet(said, { required: true, added: true })).toBeNull();
+    expect(logHoursUnmet(said, none)).toBeNull();
+  });
+
+  it("builds the body, with proof only when there is some", () => {
+    const draft = {
+      description: " Food bank ",
+      day: "2026-11-28",
+      hours: 2,
+      minutes: 15,
+    };
+    expect(logHoursBody(draft, null)).toEqual({
+      date: "2026-11-28",
+      duration_minutes: 135,
+      description: "Food bank",
+    });
+    expect(logHoursBody(draft, "proof/a.jpg").proof_path).toBe("proof/a.jpg");
+  });
+
+  it("logs an entry that wasn't approved again with its words, day and length", () => {
+    const no = readServiceEntry(
+      entry({ status: "REJECTED", duration_minutes: 100 }),
+    )!;
+    expect(logAgainDraft(no)).toEqual({
+      description: "Campus cleanup",
+      day: "2026-11-22",
+      hours: 1,
+      minutes: 45,
+    });
+  });
+
+  it("asks for proof where the config says so, or once the API said so", () => {
+    const on = [{ key: "wf_hours_receipt", enabled: true }];
+    expect(proofRequired({ workflows: on, refusedForProof: false })).toBe(true);
+    expect(
+      proofRequired({ workflows: undefined, refusedForProof: false }),
+    ).toBe(false);
+    expect(proofRequired({ workflows: undefined, refusedForProof: true })).toBe(
+      true,
+    );
+  });
+});

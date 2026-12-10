@@ -1,0 +1,110 @@
+import type { BlockState } from "@repo/chat-core/blocks";
+import {
+  authorProfileUserId,
+  mentionedUserId,
+} from "@repo/chat-core/profile-targets";
+import type { ChatMessage } from "@repo/chat-core/types";
+import {
+  SYSTEM_SENDER_ID,
+  type MentionCandidate,
+  type MentionChipTargets,
+} from "@repo/validation";
+import { forwardedFacts } from "./chat-row-facts";
+import { resolveAuthorAvatar, resolveAuthorLabel } from "./display-names";
+import type { MemberAvatarTint } from "./member-avatar-color";
+
+/**
+ * Who a chat row's people are, worked out once for web's and the phone's new
+ * chat (#7602). Each app kept its own copy of this until 2026-12-10, and the
+ * copies drifted: the phone's had the mention targets and a face by id,
+ * web's had neither, so web chipped `@New Member` as `@New` and both drew a
+ * thread's repliers as initials. What differs per app stays there: Frapp's
+ * crest (`systemAvatar`), where a profile opens, the Holiday flair.
+ *
+ * Like `chat-row-facts`, it holds no query: each app reads the roster, the
+ * imported pictures and the channels with its own hooks and hands them in,
+ * so a spec that mocks `@repo/hooks` still drives it.
+ */
+
+/** A person as a `Face` draws them: their name, photo and initials' tint. */
+export type ChatPersonFace<Src> = {
+  name: string;
+  src: Src | string | null;
+  tint: MemberAvatarTint | null;
+};
+
+/** A message's sender, as its row draws them. */
+export type ChatRowAuthor<Src> = ChatPersonFace<Src> & {
+  /** Their highest coloured role's colour, already contrast-checked. */
+  roleColor: string | null;
+  /** Whose profile the name and face open (`authorProfileUserId`). */
+  profileId: string | null;
+};
+
+/** What `chatRowPeople` reads: `useMemberDisplayNames` and two lists. */
+export interface ChatRowPeopleInput<Src> {
+  nameFor: (userId: string) => string | null;
+  avatarFor: (userId: string) => string | null;
+  avatarTintFor: (userId: string) => MemberAvatarTint | null;
+  roleColorFor: (userId: string) => string | null;
+  /** Imported authors' own pictures (`useAuthorAvatars`, #1231). */
+  imported: Parameters<typeof resolveAuthorAvatar>[2];
+  /** The viewer's channels (`useChannels`), for a forwarded copy's home. */
+  channels: Parameters<typeof forwardedFacts>[1]["channels"];
+  viewerId: string | null;
+  /**
+   * Frapp's crest, on a post the system wrote (#6133). Called only when
+   * such a post is drawn: the phone's is a bundled image it reads then.
+   */
+  systemAvatar: () => Src;
+}
+
+export function chatRowPeople<Src>(input: ChatRowPeopleInput<Src>) {
+  const { nameFor, avatarFor, avatarTintFor, roleColorFor } = input;
+  const { imported, channels, viewerId, systemAvatar } = input;
+  const nameOf = (userId: string) =>
+    resolveAuthorLabel({ sender_id: userId }, nameFor, null);
+  return {
+    authorOf: (message: ChatMessage): ChatRowAuthor<Src> => ({
+      name: resolveAuthorLabel(message, nameFor, null),
+      src:
+        message.sender_id === SYSTEM_SENDER_ID
+          ? systemAvatar()
+          : resolveAuthorAvatar(message, avatarFor, imported),
+      tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
+      roleColor: message.sender_id ? roleColorFor(message.sender_id) : null,
+      // `null` for someone the roster doesn't list: no one to open.
+      profileId: authorProfileUserId(message, nameFor),
+    }),
+    /** A person's name by id: a reaction's list, a quote. */
+    nameOf,
+    /** A person's face by id: who answered a thread, who reacted (#6627). */
+    faceOf: (userId: string): ChatPersonFace<Src> => ({
+      name: nameOf(userId),
+      src: avatarFor(userId),
+      tint: avatarTintFor(userId),
+    }),
+    /** Who an `@` chip in the message names (`mentionedUserId`). */
+    mentionedIn: (message: ChatMessage, handle: string) =>
+      mentionedUserId(message, handle, nameFor),
+    /** A forwarded copy's author and channel, as the block list leaves it. */
+    forwardOf: (message: ChatMessage, blockState: BlockState) =>
+      forwardedFacts(message, { nameFor, blockState, viewerId, channels }),
+  };
+}
+
+/**
+ * Who a conversation's `@` words could have addressed, which a row's chips
+ * are read against (`useMentionChips`): the chapter's names
+ * (`useChapterRoster`) and its roles (`useMentionRoles`), chapter-wide,
+ * since a message's names are resolved chapter-wide. Mount the result in
+ * `MentionChipTargetsContext.Provider` around every list of rows, memoized
+ * on the two reads; a list without it chips a spaced name by its first word
+ * alone and every `@` word of a message that pinged anyone (#6794).
+ */
+export function mentionTargets(
+  members: readonly MentionCandidate[] | undefined,
+  roles: readonly { name: string }[] | undefined,
+): MentionChipTargets {
+  return { members, roleNames: roles?.map((role) => role.name) };
+}

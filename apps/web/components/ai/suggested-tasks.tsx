@@ -27,6 +27,7 @@ import {
   useMeetings,
   useMembers,
   useMyPermissions,
+  isWaitingTask,
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
   existingTaskLine,
@@ -43,6 +44,7 @@ import {
   dueEntryFromTask,
   lastYearBareDay,
   suggestTaskDue,
+  dueEntryPassed,
 } from "@repo/formatting";
 import { codeOf } from "@repo/api-sdk";
 import {
@@ -58,11 +60,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { SectionLabel } from "@/components/shared/section-label";
-import {
-  DueChip,
-  dueChipProblem,
-  dueEntryPassed,
-} from "@/components/tasks/due-date-field";
+import { DueChip, dueChipProblem } from "@/components/tasks/due-date-field";
 import { TaskForm, type TaskDraft } from "@/components/tasks/task-form";
 import { WhoPicker } from "@/components/tasks/who-picker";
 import {
@@ -133,9 +131,7 @@ export interface RowEdits {
   due?: string;
 }
 
-export function isWaitingTask(item: AiSuggestion): item is WaitingSuggestion {
-  return item.kind === "task" && item.task !== null;
-}
+export { isWaitingTask };
 
 export function dueEntryOf(task: SuggestedTask): string {
   return task.due_date

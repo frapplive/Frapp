@@ -121,6 +121,13 @@ export const color = {
    * `tokens.spec.ts` holds it to that blend.
    */
   windowButton: "#acacad",
+  /**
+   * The box drawn over a page to black out a name or an ID before it is
+   * uploaded (Backwork's bulk upload, 3C13, #7305): the black the flattener
+   * burns in (`apps/web/lib/backwork-bulk/flatten-page.ts`), so what is
+   * drawn is what the file gets.
+   */
+  redaction: "#000000",
   /** A danger button under the pointer and held down, and the words on it. */
   badHover: "#ff8a8a",
   badPressed: "#f47c7c",
@@ -372,15 +379,27 @@ export const size = {
    * narrower than it, it is the pane's width.
    */
   askColumn: 620,
+  /**
+   * The name column of a request card's facts (R11Card: Where, Invited),
+   * so each fact's value starts at one line down the card.
+   */
+  askFactLabel: 96,
   /** The narrowest a pane beside chat gets. */
   paneNarrow: 576,
   /**
    * The Settings window (R12You): its list of pages beside the page, and
-   * the widest the page's groups grow, so a row's value stays near its
-   * label on a wide window.
+   * the widest the page grows, so a row's value stays near its label on a
+   * wide window. 788 until #7573, when Paul found the page a narrow column
+   * in a half-empty window: a feature page's sections now sit two up once
+   * the page is wide enough (`feature-page.tsx`).
    */
   settingsList: 296,
-  settingsPage: 788,
+  settingsPage: 1120,
+  /**
+   * A number typed in a row (`NumberField`, #7573): wide enough for five
+   * digits at the label size, right-aligned, beside its unit.
+   */
+  numberField: 72,
 
   /**
    * The phone's one left edge (Paul, 2026-12-03, #6706): the screen's
@@ -531,8 +550,8 @@ export const emoji = {
 
 /**
  * Corner radii. Panes are 20, groups 14, controls 12; `full` is a pill or a
- * circle. States are squared and controls are round: a chip is 8, a button
- * is a pill.
+ * circle. A chip is 8, and a button, a picker and a search field take the
+ * control corner (#7573; until 2026-12-10 they were pills).
  */
 export const radius = {
   pane: 20,
@@ -556,20 +575,45 @@ export const radius = {
   bubbleTucked: 6,
   /**
    * A button (worded or a symbol), a picker, a segmented control, and a bar
-   * of buttons floating over a message. Round ends here; a member's tighter
-   * corners-and-spacing set gives them its `control` corner (`shapeSets`).
+   * of buttons floating over a message. The control corner in every set
+   * (`shapeSets`): Paul squared the pills app-wide on 2026-12-10 (#7573),
+   * so a picker reads as the field it sits beside, not an old pill.
    */
-  button: 9999,
+  button: 12,
   /**
-   * A search field, the composer, and a door drawn as one (the phone's ask
-   * line). Round ends here, as `button` is (`shapeSets`). A text field in a form is not one: it
-   * takes `control`.
+   * A search field and a door drawn as one (the phone's ask line). The
+   * control corner, as `button` is (#7573).
    */
-  field: 9999,
+  field: 12,
+  /**
+   * The composer, and Ask's one-row box: a field that grows with its words.
+   * Half the one-line box as drawn (the composer's 48 inside, plus a 1px
+   * edge top and bottom), so one line is the same pill a search field is,
+   * but the corner stops there as the box grows: a long draft is a rounded
+   * rectangle whose words keep one line's inset, not a stretched capsule
+   * (#7560). Where the edge is a hairline (the phone), the box is a touch
+   * under 50 and the corner is drawn at half its height.
+   */
+  composer: size.composer / 2 + 1,
   full: 9999,
 } as const;
 
 export type RadiusToken = keyof typeof radius;
+
+/**
+ * Widths a part of a page measures itself against (a CSS container query on
+ * web), not the window: what a pane draws differently once it has the room.
+ * Web only; the phone has one column.
+ */
+export const container = {
+  /**
+   * A Settings feature page puts its sections two up (Rules beside Goal,
+   * Tools beside Who can) from this wide (#7573), so a wide window isn't a
+   * narrow column with half the pane empty. Two columns of about 370 hold a
+   * row's title and its value without truncating either.
+   */
+  twoUp: 760,
+} as const;
 
 /**
  * Corners and spacing, a member's own setting (#6720; Paul, 2026-12-04: "let
@@ -583,8 +627,8 @@ export type RadiusToken = keyof typeof radius;
  * write the member's set over the stylesheet's variables; the phone's theme
  * reads it when the app starts.
  *
- * A set carries the shape of buttons and fields too: Soft keeps their round
- * ends, and the tighter sets give them the set's `control` corner.
+ * A set carries the shape of buttons and fields too: every set gives them its
+ * `control` corner (#7573).
  */
 export type ShapeSetName = "soft" | "balanced" | "crisp";
 
@@ -601,6 +645,7 @@ export type ShapeSet = {
         | "sheet"
         | "button"
         | "field"
+        | "composer"
     ]: number;
   };
   readonly size: {
@@ -622,6 +667,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       sheet: radius.sheet,
       button: radius.button,
       field: radius.field,
+      composer: radius.composer,
     },
     size: {
       windowInset: size.windowInset,
@@ -641,6 +687,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       sheet: 24,
       button: 8,
       field: 8,
+      composer: 8,
     },
     size: {
       windowInset: 8,
@@ -660,6 +707,7 @@ export const shapeSets: Readonly<Record<ShapeSetName, ShapeSet>> = {
       sheet: 18,
       button: 6,
       field: 6,
+      composer: 6,
     },
     size: {
       windowInset: 6,
@@ -902,6 +950,8 @@ export const timing = {
   hoverWordDetailShown: 4000,
   /** How long typing rests before a search goes out. */
   searchDebounce: 200,
+  /** How long a Copy button's check stands in for its symbol once copied. */
+  copiedShown: 2000,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,
@@ -921,6 +971,12 @@ export const timing = {
    * page at every pixel.
    */
   pageRedrawRest: 150,
+  /**
+   * Web: between one photo's download and the next when a message's photos
+   * download together (#7567). A browser takes a burst from one click as a
+   * pop-up storm and keeps only the first.
+   */
+  downloadGap: 250,
 } as const;
 
 export type TimingToken = keyof typeof timing;
@@ -992,6 +1048,7 @@ export const tokens = {
   space,
   size,
   radius,
+  container,
   fontFamily,
   monoFontFamily,
   fontWeight,

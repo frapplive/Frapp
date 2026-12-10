@@ -9,6 +9,7 @@ import { channelAllowsThreadReplies } from "@repo/chat-core/message-actions";
 import { typingLabel } from "@repo/chat-core/typing-label";
 import type { ChatMessage } from "@repo/chat-core/types";
 import { useViewerUserId } from "@repo/hooks";
+import { threadTitle } from "@repo/hooks/chat-row-facts";
 import { MentionChipTargetsContext } from "@repo/hooks/mention-chips";
 import { useReportOpenChatTransport } from "@repo/hooks/open-chat-transport";
 import {
@@ -171,7 +172,11 @@ function Thread({
     if (error) toast({ line: `${SIDE_PANE_WORDS.replyNotSent} ${error}` });
   }, []);
 
-  const people = useRowPeople();
+  const people = useRowPeople({
+    channelId,
+    messages: thread.messages,
+    viewerId,
+  });
   const picked = useChatDensity(channelId);
   const density = channel.display_locked ? FORMAL_CHAT_DENSITY : picked;
   const { react, unreact } = writes;
@@ -414,7 +419,10 @@ function Thread({
         <Header
           lead="back"
           backTo={`# ${channel.name}`}
-          title={SIDE_PANE_WORDS.thread}
+          // The first message's first line (`threadTitle`), "Thread" without.
+          title={
+            threadTitle(root, blockState, viewerId) ?? SIDE_PANE_WORDS.thread
+          }
           more={more}
         />
       }

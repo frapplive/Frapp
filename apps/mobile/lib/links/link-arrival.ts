@@ -1,7 +1,10 @@
+import { OLD_PHONE_SETTINGS_ROUTES } from "@repo/hooks/settings-old-links";
 import type { NotificationTarget } from "@/lib/notifications/targets";
+import { MINUTES_TYPE_PARAM_VALUE } from "@repo/validation";
 import {
   CALENDAR_TASKS_PATH,
   PLACE_PATHS,
+  RESOURCES_MINUTES_PATH,
   calendarDayPath,
   eventPath,
   taskPath,
@@ -41,6 +44,21 @@ export const HANDED_OFF_PATHNAMES: readonly string[] = [
   "/activity",
   "/tasks",
   "/events",
+  // Settings' (3F10, #7452): today's settings routes, each to its page in
+  // the new Settings, and the notification list, for a new report's push
+  // (`settings-handoff.tsx`). One channel's settings stays today's.
+  ...OLD_PHONE_SETTINGS_ROUTES.filter((route) => route !== "/channel-settings"),
+  "/notifications",
+  // Resources' (3C13, #7305): today's Documents (bare, or on its Minutes
+  // view, `type=minutes`) and the Minutes list's old route, which forwards
+  // to Documents on Minutes with the mark (`app/(app)/minutes.tsx`).
+  "/documents",
+  "/minutes",
+  // Minutes (3B12, #7290): "Minutes posted" and the minutes' reminders
+  // push today's minutes screen, which hands them to their meeting's
+  // screen, its transcript or the editor (`useMinutesLinkHandoff`).
+  "/minutes-details",
+  "/minutes-transcript",
 ];
 
 /** The routes' last segments, as a link's path or host names them. */
@@ -103,6 +121,11 @@ export function markTargetArrival(
   target: NotificationTarget,
 ): NotificationTarget {
   if (!HANDED_OFF_PATHNAMES.includes(target.pathname)) return target;
+  // The bare fallback (a push this build can't place) stays unmarked: the
+  // push runtime leaves the member where they are for it, rather than
+  // stacking the list. Only a fallback carrying its screen (a new report's,
+  // `?screen=chat_reports`) is a hand-off.
+  if (target.pathname === "/notifications" && !target.params) return target;
   return {
     ...target,
     params: { ...target.params, [LINK_ARRIVAL_PARAM]: LINK_ARRIVAL_VALUE },
@@ -184,6 +207,22 @@ export function eventHandoff(
 ): Handoff | null {
   const id = one(eventId);
   return id ? { path: eventPath(id, options), subject: { event: id } } : null;
+}
+
+/**
+ * Documents' arrivals (`documents.tsx`, web's `/documents` and
+ * `/documents?type=minutes`; 3C13, #7305): the new Resources, standing in
+ * the Minutes folder when the link named today's Minutes view, where every
+ * series is one dated list. Any other type opens the top, as on web.
+ */
+export function documentsHandoff(type: RouteParam): Handoff {
+  return {
+    path:
+      one(type) === MINUTES_TYPE_PARAM_VALUE
+        ? RESOURCES_MINUTES_PATH
+        : PLACE_PATHS.resources,
+    subject: null,
+  };
 }
 
 /**

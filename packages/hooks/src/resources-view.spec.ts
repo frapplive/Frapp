@@ -11,6 +11,7 @@ import {
   driveCopy,
   driveFolder,
   folderRow,
+  recordingMinutesRow,
 } from "./resources-fixtures";
 import {
   CHANGED_LATELY_SHOWN,
@@ -56,14 +57,7 @@ function library() {
     driveCopy("Chapter bylaws", "Chapter files / Chapter-Wide", "2025-04-01T00:00:00Z", {
       pinned_at: "2026-11-01T00:00:00Z",
     }),
-    documentRow("Recording Committee Meeting", {
-      folder: "Minutes",
-      meeting_id: "meeting-1",
-      storage_path: null,
-      uploaded_by: null,
-      content_type: null,
-      created_at: new Date(2026, 10, 20, 12).toISOString(),
-    }),
+    recordingMinutesRow(),
   ];
   return { folders, documents, index: buildResourceIndex(folders, documents) };
 }

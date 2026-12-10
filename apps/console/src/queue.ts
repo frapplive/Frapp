@@ -36,6 +36,7 @@ import { markLimit } from "./usage.js";
 import { outUntil } from "./meter.js";
 import type { MeterLimit } from "./claude-cli.js";
 import { onAnnounce } from "./changes.js";
+import { jobName } from "./job-list.js";
 import type { Live } from "./live.js";
 
 export type { Placed, QueueAsk, QueueKind };
@@ -86,6 +87,8 @@ export interface QueueRow {
   blockedBy: number[];
   /** While it waits because no account has room for it to finish (pacing.ts): what Start now asks first. Null otherwise. */
   roomConfirm: string | null;
+  /** For a job (#7584): the scheduled job it runs (job-list.ts); null for any other row. Its `title` is the job's name. */
+  job?: string | null;
   createdAt: Date;
 }
 
@@ -189,8 +192,10 @@ export interface RunningStart {
   startedAt: Date;
   /** The row of the line it was started from; null for a start made before the queue. */
   row: number | null;
+  /** For a job (#7584): the scheduled job it runs; null or absent for any other start. */
+  job?: string | null;
   /** Its newest session; null while none has reached the console: it then holds its slot until `until`. */
-  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy } | null;
+  session: { id: string; lastSeenAt: Date; state: string | null; tiedBy: TiedBy; step: { at: number; of: number; name: string | null } | null } | null;
   /** While this is ahead, its account is at its usage limit (usage.ts) or out by its own fresh meter reading (meter.ts `outUntil`): a tile with a session says it is paused, and it holds no slot. */
   limitUntil: Date | null;
   /** When a start with no session yet stops holding its slot. */
@@ -237,6 +242,8 @@ interface QueueRecord {
   resumes_start?: string | number | null;
   room_confirm?: string | null;
   pace_waived?: boolean | null;
+  scheduled_job?: string | null;
+  due_at?: Date | string | null;
 }
 
 /** Its place counts only the rows the runner will start: a build waiting for a yes, a held row, or one waiting after an issue still open, has none. */
@@ -254,7 +261,8 @@ const toRow = (row: QueueRecord): QueueRow => ({
   id: Number(row.id),
   kind: row.kind,
   issue: row.issue,
-  title: row.title,
+  // A job has no issue: its row is named for the job.
+  title: row.title ?? (row.scheduled_job ? jobName(row.scheduled_job) : null),
   message: num(row.message),
   plan: num(row.plan_id),
   account: row.account_label,
@@ -273,6 +281,7 @@ const toRow = (row: QueueRecord): QueueRow => ({
   requeuedFrom: num(row.requeued_from ?? null),
   roomConfirm: row.state === "waiting" ? (row.room_confirm ?? null) : null,
   blockedBy: [],
+  job: row.scheduled_job ?? null,
   createdAt: new Date(row.created_at),
 });
 
@@ -291,6 +300,7 @@ const askOf = (row: QueueRecord): StartAsk => ({
   ...(row.by_connection_id !== null ? { agent: { connectionId: Number(row.by_connection_id), label: row.by_label ?? "", session: row.by_session } } : {}),
   ...(row.kind === "chore" ? { job: row.job, mayQueue: row.may_queue === true } : {}),
   ...(row.kind === "resume" ? { card: num(row.resume_card ?? null), resumesStart: num(row.resumes_start ?? null) } : {}),
+  ...(row.kind === "job" ? { scheduledJob: row.scheduled_job ?? null, dueAt: row.due_at ? new Date(row.due_at) : null } : {}),
   ...(row.pace_waived ? { pace: false as const } : {}),
 });
 
@@ -332,6 +342,10 @@ export function createQueue({
       last_seen_at: Date | string | null;
       state: string | null;
       tied_by: TiedBy | null;
+      step: number | null;
+      steps: number | null;
+      step_name: string | null;
+      scheduled_job: string | null;
     }>(RUNNING_STARTS, runningCutoffs(now()));
     // An account out of usage by its own fresh meter reading (a window at 100%, not only past its stop line, where what
     // runs still works) pauses what runs in it, as a limit someone said does (#7467).
@@ -346,12 +360,14 @@ export function createQueue({
     return rows.map((row) => {
       const startedAt = new Date(row.created_at);
       const until = new Date(startedAt.getTime() + SILENT_SLOT_HOURS * 3_600_000);
-      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by } : null;
+      const session = row.session !== null && row.last_seen_at !== null && row.tied_by !== null ? { id: row.session, lastSeenAt: new Date(row.last_seen_at), state: row.state, tiedBy: row.tied_by, step: row.step !== null && row.steps !== null ? { at: Number(row.step), of: Number(row.steps), name: row.step_name } : null } : null;
       return {
         start: Number(row.id),
         kind: row.kind,
         issue: row.issue,
-        title: row.title,
+        // A job has no issue: its tile is named for the job (#7584).
+        title: row.title ?? (row.scheduled_job ? jobName(row.scheduled_job) : null),
+        job: row.scheduled_job,
         account: row.account_label,
         accountGithubId: Number(row.account_github_id),
         byGithubId: Number(row.by_github_id),
@@ -479,8 +495,8 @@ export function createQueue({
         }
         const position = await edge(tx, true);
         const { rows } = await tx.query<{ id: string | number }>(
-          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, position, state, reason, requeued_from, created_at, changed_at) " +
-            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, $2, 'waiting', $3, $4, $5, $5 " +
+          "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, position, state, reason, requeued_from, created_at, changed_at) " +
+            "select kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, resume_card, resumes_start, scheduled_job, due_at, $2, 'waiting', $3, $4, $5, $5 " +
             "from console.agent_queue where id = $1 returning id",
           [one.row, position, why.slice(0, 400), one.start, now()],
         );
@@ -708,7 +724,8 @@ export function createQueue({
       await tx.query("select pg_advisory_xact_lock($1::bigint)", [QUEUE_LOCK]);
       if (ask.kind === "answer" && !hub) throw new NotStarted(HUB_OFF);
       if (ask.kind === "answer" && (ask.message == null || ask.issue !== null)) throw new NotStarted("An answer is started for one Hub message, and no issue.");
-      if (ask.kind !== "answer" && ask.issue === null) throw new NotStarted(`A ${kindWord(ask.kind)} is started for one issue.`);
+      if (ask.kind === "job" && (ask.issue !== null || !ask.scheduledJob)) throw new NotStarted("A job is started for one of the console's scheduled jobs, and no issue.");
+      if (ask.kind !== "answer" && ask.kind !== "job" && ask.issue === null) throw new NotStarted(`A ${kindWord(ask.kind)} is started for one issue.`);
       if (ask.kind === "chore" && !ask.job) throw new NotStarted("A fix is started for one pull request, with its job.");
       if (ask.kind === "resume" && (ask.card == null || ask.resumesStart == null)) throw new NotStarted("A resume is started for one answered card, with the start it picks up.");
       let plan: number | null = null;
@@ -739,8 +756,8 @@ export function createQueue({
       // A second press: the same kind on the same issue (or an answer to the same message) still in line.
       // A resume is one per card (#6887): two answered cards on one issue each resume.
       const { rows: inLine } = await tx.query<{ id: string | number }>(
-        `select q.id from console.agent_queue q where q.state in ${IN_LINE} and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : ask.kind === "resume" ? "q.resume_card = $2" : "q.issue = $2"} order by q.id limit 1`,
-        [ask.kind, ask.kind === "answer" ? ask.message : ask.kind === "resume" ? ask.card : ask.issue],
+        `select q.id from console.agent_queue q where q.state in ${IN_LINE} and q.kind = $1 and ${ask.kind === "answer" ? "q.message = $2" : ask.kind === "resume" ? "q.resume_card = $2" : ask.kind === "job" ? "q.scheduled_job = $2" : "q.issue = $2"} order by q.id limit 1`,
+        [ask.kind, ask.kind === "answer" ? ask.message : ask.kind === "resume" ? ask.card : ask.kind === "job" ? ask.scheduledJob : ask.issue],
       );
       if (ask.kind === "answer") {
         if (inLine.length) throw new NotStarted("An answer to that message is already waiting in line.");
@@ -757,8 +774,9 @@ export function createQueue({
         // A build said yes to a plan that waits is a new yes, not a second press: an earlier build on the issue holding its
         // slot (watching its pull request, say) does not swallow it.
         const { rows: holding } = await tx.query<{ queue_row: string | number | null }>(
-          `select r.queue_row from (${RUNNING_STARTS}) r where r.kind = $3 and r.issue = $4 and r.queue_row is not null order by r.id desc limit 1`,
-          [...runningCutoffs(now()), ask.kind, ask.issue],
+          // A job has no issue: its run is found by the job it runs.
+          `select r.queue_row from (${RUNNING_STARTS}) r where r.kind = $3 and (r.issue = $4 or r.scheduled_job = $5) and r.queue_row is not null order by r.id desc limit 1`,
+          [...runningCutoffs(now()), ask.kind, ask.issue, ask.kind === "job" ? (ask.scheduledJob ?? null) : null],
         );
         if (plan === null && ask.kind !== "resume" && holding[0]?.queue_row != null) return { id: Number(holding[0].queue_row), already: true };
         // Asked only to be handed the work under way (fixes.ts, investigations.ts): with none open here, it is refused as before.
@@ -782,8 +800,8 @@ export function createQueue({
       // and a fix goes first (#7417), since what is stacked on its pull request waits on it.
       const position = await edge(tx, ask.kind === "answer" || ask.kind === "build" || ask.kind === "chore");
       const { rows } = await tx.query<{ id: string | number }>(
-        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start) " +
-          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20) returning id",
+        "insert into console.agent_queue (kind, issue, message, plan_id, account_github_id, account_label, prefer_github_id, prefer_label, by_github_id, by_login, by_connection_id, by_label, by_session, job, may_queue, after_issue, position, state, created_at, changed_at, resume_card, resumes_start, scheduled_job, due_at) " +
+          "values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, 'waiting', $18, $18, $19, $20, $21, $22) returning id",
         [
           ask.kind,
           ask.issue,
@@ -805,6 +823,8 @@ export function createQueue({
           now(),
           ask.kind === "resume" ? (ask.card ?? null) : null,
           ask.kind === "resume" ? (ask.resumesStart ?? null) : null,
+          ask.kind === "job" ? (ask.scheduledJob ?? null) : null,
+          ask.kind === "job" ? (ask.dueAt ?? null) : null,
         ],
       );
       const id = Number(rows[0]?.id);

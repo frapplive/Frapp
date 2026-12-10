@@ -1,16 +1,14 @@
-import { useRef, useState, type ReactNode } from "react";
-import * as Clipboard from "expo-clipboard";
+import type { ReactNode } from "react";
 import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   RESOURCES_WORDS,
-  RESOURCE_MENU_GROUP,
   UPLOAD_WORDS,
-  driveFolderUrl,
   fileMenu,
   folderMenu,
   menuFolderOf,
   useDocumentDownloadUrl,
+  useMinutesMeetings,
   useReplaceDocumentFile,
   useRequestDocumentVersionUploadUrl,
   useSetDocumentPin,
@@ -21,14 +19,12 @@ import {
   type ResourcesIndex,
   type ResourcesPlace,
 } from "@repo/hooks";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
-  documentWebHref,
-  documentsFolderWebHref,
-  minutesWebHref,
-} from "@repo/validation";
+  libraryHasMinutes,
+  resourceMenuEntries,
+  useResourceMenuState,
+} from "@repo/hooks/use-resource-menu";
 import { webAppOrigin } from "@/lib/onboarding/chapter-wizard/invite-link";
-import { shareDocumentFile } from "@/lib/more/document-file";
 import {
   canPickFiles,
   pickDocumentFile,
@@ -36,23 +32,27 @@ import {
   uploadDocumentVersion,
 } from "@/lib/more/document-upload";
 import { asRoute } from "@/lib/href";
+import { copyText } from "../ui/copy";
 import type { MenuEntry } from "../ui/menu";
 import type { SymbolName } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import {
   resourceAccessPath,
+  resourceFilePath,
   resourceUploadPath,
   resourcesPath,
 } from "../shell/places";
+import { fileOpening, minutesOpeningRoute } from "./open-file";
+import { canDrawPdf } from "./pdf-file";
 import { ResourceDetails } from "./resource-details";
 import {
   DeleteResourceDialog,
   NewFolderDialog,
+  RESOURCE_TOASTS,
   RenameResourceDialog,
-  type NewFolderTarget,
-  type ResourceTarget,
 } from "./resource-dialogs";
 import { MoveResourceSheet } from "./resource-move";
+import { useShareOneSheet } from "./share-one-sheet";
 
 /** Each row's symbol (R4Phones2). */
 const SYMBOLS: Record<ResourceMenuAction, SymbolName> = {
@@ -77,32 +77,20 @@ export function menuEntries(
   rows: readonly ResourceMenuRow[],
   act: (action: ResourceMenuAction) => void,
 ): MenuEntry[] {
-  const entries: MenuEntry[] = [];
-  let group: number | null = null;
-  for (const row of rows) {
-    const at = RESOURCE_MENU_GROUP[row.action];
-    if (group !== null && at !== group) entries.push("separator");
-    group = at;
-    entries.push({
-      label: row.label,
-      icon: SYMBOLS[row.action],
-      onSelect: () => act(row.action),
-      opens: row.action === "open-in-drive" || undefined,
-      danger: row.destructive,
-    });
-  }
-  return entries;
-}
-
-/** A meeting's minutes: today's screen, until 3B builds its own. */
-function openMinutes(meetingId: string) {
-  router.push({ pathname: "/minutes-details", params: { id: meetingId } });
+  return resourceMenuEntries(rows, act, (row, onSelect) => ({
+    label: row.label,
+    icon: SYMBOLS[row.action],
+    onSelect,
+    opens: row.action === "open-in-drive" || undefined,
+    danger: row.destructive,
+  }));
 }
 
 function copyLink(path: string) {
-  void Clipboard.setStringAsync(`${webAppOrigin()}${path}`).then(
-    () => toast({ line: RESOURCES_WORDS.linkCopied }),
-    () => toast({ line: RESOURCES_WORDS.copyFailed }),
+  copyText(
+    `${webAppOrigin()}${path}`,
+    RESOURCES_WORDS.linkCopied,
+    RESOURCES_WORDS.copyFailed,
   );
 }
 
@@ -112,13 +100,6 @@ function openPage(url: string) {
   );
 }
 
-type Dialog =
-  | { kind: "rename" | "delete"; target: ResourceTarget }
-  | { kind: "details"; doc: ResourceDocumentRow }
-  | { kind: "move"; files: readonly ResourceDocumentRow[]; onMoved?: () => void }
-  | { kind: "new-folder"; target: NewFolderTarget }
-  | null;
-
 /**
  * Resources' one menu on the phone (3C5, #7297; R4Phones2): web's
  * `resources/resource-menu.tsx`, opened by a long press as a sheet headed
@@ -126,10 +107,10 @@ type Dialog =
  * is Save or share, which hands the file to the share sheet
  * (`fileMenu`'s `platform: "phone"`).
  *
- * A tap hands a file to the share sheet until the phone's viewer (3C8,
- * #7300; web's is 3C7), as today's
- * Documents screen does, and opens minutes on their meeting's screen until
- * 3B builds its own. Upload
+ * A tap opens a PDF or a photo in the phone's viewer (3C8, #7300; web's is
+ * 3C7), hands any other file to the share sheet, as today's Documents
+ * screen does, and opens minutes on their meeting's screen (3C10, #7302;
+ * `minutesOpeningRoute` in `open-file.ts`). Upload
  * here and Who can see push their own screens (3C6, #7298; 3C9, #7301),
  * New folder and Move open a dialog and a sheet, and Upload a new version
  * picks the file and sends it.
@@ -139,11 +120,20 @@ export function useResourceMenu(
   /** The place this screen stands in: deleting it steps back out. */
   standingKey: string | null,
 ) {
-  const [dialog, setDialog] = useState<Dialog>(null);
   const fetchUrl = useDocumentDownloadUrl();
-  const setPin = useSetDocumentPin();
   const requestVersionUrl = useRequestDocumentVersionUploadUrl();
   const replaceFile = useReplaceDocumentFile();
+  // Which meeting each minutes row files, for where a tap on it goes.
+  // Read only where some minutes are in the library.
+  const minutesMeetings = useMinutesMeetings({ enabled: libraryHasMinutes(data) });
+  const menu = useResourceMenuState({
+    minutes: minutesMeetings,
+    setPin: useSetDocumentPin(),
+    openPage,
+    copyLink,
+    toasts: RESOURCE_TOASTS,
+  });
+  const minutesOf = menu.minutesOf;
 
   // A new version takes the file's place (#6055): picked, gated and sent as
   // today's Documents screen sends one.
@@ -167,56 +157,29 @@ export function useResourceMenu(
     });
   };
 
-  // One share sheet at a time, and the latest tap wins: iOS refuses a
-  // second sheet over the first, as today's Documents screen guards.
-  const sharing = useRef<string | null>(null);
-
-  // A file is handed to the share sheet, saved or opened in an app the
-  // member picks, never shown as a page (`chapter-docs.md` § Two links,
-  // #4409): the same for a tap and for Save or share.
-  const shareFile = (doc: ResourceDocumentRow) => {
-    sharing.current = doc.id;
-    fetchUrl
-      .mutateAsync(doc.id)
-      .then((read) =>
-        shareDocumentFile(doc.id, read, () => sharing.current === doc.id),
-      )
-      .then(
-        (shared) => {
-          if (!shared && sharing.current === doc.id) {
-            toast({ line: RESOURCES_WORDS.cantDownload });
-          }
-        },
-        (error: unknown) =>
-          toast({
-            line: toastLine(RESOURCES_WORDS.cantDownload, errorCopy(error)),
-          }),
-      )
-      .finally(() => {
-        if (sharing.current === doc.id) sharing.current = null;
-      });
-  };
+  // One share sheet at a time, the latest tap winning (`useShareOneSheet`).
+  const shareOne = useShareOneSheet(RESOURCES_WORDS.cantDownload);
+  const shareFile = (doc: ResourceDocumentRow) =>
+    shareOne(doc.id, () => fetchUrl.mutateAsync(doc.id));
 
   const openFile = (doc: ResourceDocumentRow) => {
-    if (doc.meeting_id) openMinutes(doc.meeting_id);
-    else shareFile(doc);
+    switch (fileOpening(doc, { drawsPdf: canDrawPdf() })) {
+      case "minutes":
+        if (doc.meeting_id) {
+          router.push(asRoute(minutesOpeningRoute(minutesOf(doc.meeting_id))));
+        }
+        return;
+      case "viewer":
+        // Opening a file drops a sheet still on its way from an earlier
+        // tap, so it never lands over the file now open.
+        shareOne.drop();
+        router.push(asRoute(resourceFilePath(doc.id)));
+        return;
+      case "share":
+        shareFile(doc);
+        return;
+    }
   };
-
-  const pin = (
-    target: { kind: "folder" | "document"; id: string },
-    pinned: boolean,
-  ) =>
-    setPin.mutate(
-      { target, pinned },
-      {
-        onSuccess: () =>
-          toast({
-            line: pinned ? RESOURCES_WORDS.pinnedDone : RESOURCES_WORDS.unpinned,
-          }),
-        onError: (error) =>
-          toast({ line: toastLine(RESOURCES_WORDS.cantPin, errorCopy(error)) }),
-      },
-    );
 
   const fileEntries = (
     index: ResourcesIndex,
@@ -229,121 +192,37 @@ export function useResourceMenu(
         viewer: data.viewer,
         platform: "phone",
       }),
-      (action) => {
-        switch (action) {
-          case "open":
-            openFile(doc);
-            return;
-          case "open-in-drive":
-            if (doc.drive_url) openPage(doc.drive_url);
-            return;
-          case "download":
-            shareFile(doc);
-            return;
-          case "copy-link":
-            copyLink(
-              doc.meeting_id
-                ? minutesWebHref(doc.meeting_id)
-                : documentWebHref(doc.id),
-            );
-            return;
-          case "details":
-            setDialog({ kind: "details", doc });
-            return;
-          case "pin":
-          case "unpin":
-            pin({ kind: "document", id: doc.id }, action === "pin");
-            return;
-          case "rename":
-          case "delete":
-            setDialog({ kind: action, target: { type: "file", doc } });
-            return;
-          case "move":
-            setDialog({ kind: "move", files: [doc] });
-            return;
-          case "new-version":
-            void newVersion(doc);
-            return;
-          case "access":
-            router.push(asRoute(resourceAccessPath(doc.id)));
-            return;
-          default:
-            return;
-        }
-      },
+      (action) =>
+        menu.fileAction(doc, action, {
+          open: openFile,
+          download: shareFile,
+          newVersion: (file) => void newVersion(file),
+          access: (file) => router.push(asRoute(resourceAccessPath(file.id))),
+        }),
     );
 
-  const folderEntries = (place: ResourcesPlace): MenuEntry[] => {
-    const folder = place.folder;
-    return menuEntries(folderMenu(folder), (action) => {
-      switch (action) {
-        case "open":
-          router.push(asRoute(resourcesPath(place.key)));
-          return;
-        case "open-in-drive":
-          if (folder?.drive_folder_id) {
-            openPage(driveFolderUrl(folder.drive_folder_id));
-          }
-          return;
-        case "copy-link":
-          // By its full name, which today's page opens too: most of the
-          // chapter is still on it. The new page reads either.
-          copyLink(documentsFolderWebHref(folder?.name ?? place.key));
-          return;
-        case "pin":
-        case "unpin":
-          if (folder) pin({ kind: "folder", id: folder.id }, action === "pin");
-          return;
-        case "rename":
-        case "delete":
-          if (folder) {
-            setDialog({ kind: action, target: { type: "folder", place } });
-          }
-          return;
-        case "new-folder":
-          setDialog({ kind: "new-folder", target: { inside: place } });
-          return;
-        case "upload-here":
-          if (folder) router.push(asRoute(resourceUploadPath(folder.name)));
-          return;
-        case "access":
-          if (folder) router.push(asRoute(resourceAccessPath(folder.id)));
-          return;
-        default:
-          return;
-      }
-    });
-  };
-
-  /** Move several files at once: a folder's selection. */
-  const moveFiles = (
-    files: readonly ResourceDocumentRow[],
-    onMoved?: () => void,
-  ) => setDialog({ kind: "move", files, onMoved });
-
-  /** New folder at the top, or inside the place. */
-  const newFolder = (inside: ResourcesPlace | null) =>
-    setDialog({ kind: "new-folder", target: { inside } });
+  const folderEntries = (place: ResourcesPlace): MenuEntry[] =>
+    menuEntries(folderMenu(place.folder), (action) =>
+      menu.folderAction(place, action, {
+        open: (at) => router.push(asRoute(resourcesPath(at.key))),
+        uploadHere: (folder) => router.push(asRoute(resourceUploadPath(folder.name))),
+        access: (folder) => router.push(asRoute(resourceAccessPath(folder.id))),
+      }),
+    );
 
   const dialogs: ReactNode = (
     <>
       <MoveResourceSheet
-        files={dialog?.kind === "move" ? dialog.files : []}
+        files={menu.shown.move}
         data={data}
-        onClose={() => setDialog(null)}
-        onMoved={dialog?.kind === "move" ? dialog.onMoved : undefined}
+        onClose={menu.close}
+        onMoved={menu.shown.onMoved}
       />
-      <NewFolderDialog
-        target={dialog?.kind === "new-folder" ? dialog.target : null}
-        onClose={() => setDialog(null)}
-      />
-      <RenameResourceDialog
-        target={dialog?.kind === "rename" ? dialog.target : null}
-        onClose={() => setDialog(null)}
-      />
+      <NewFolderDialog target={menu.shown.newFolder} onClose={menu.close} />
+      <RenameResourceDialog target={menu.shown.rename} onClose={menu.close} />
       <DeleteResourceDialog
-        target={dialog?.kind === "delete" ? dialog.target : null}
-        onClose={() => setDialog(null)}
+        target={menu.shown.delete}
+        onClose={menu.close}
         onDeletedPlace={(place) => {
           // Deleting the folder this screen stands in steps out of it.
           if (place.key !== standingKey) return;
@@ -352,13 +231,24 @@ export function useResourceMenu(
         }}
       />
       <ResourceDetails
-        doc={dialog?.kind === "details" ? dialog.doc : null}
+        doc={menu.shown.details}
         index={data.index}
         audience={data.audience}
-        onClose={() => setDialog(null)}
+        onClose={menu.close}
       />
     </>
   );
 
-  return { fileEntries, folderEntries, openFile, moveFiles, newFolder, dialogs };
+  return {
+    fileEntries,
+    folderEntries,
+    openFile,
+    /** Where minutes open, once the minutes read has settled. */
+    minutesRoute: (meetingId: string) => minutesOpeningRoute(minutesOf(meetingId)),
+    minutesSettled: minutesMeetings.settled,
+    shareFile,
+    moveFiles: menu.moveFiles,
+    newFolder: menu.newFolder,
+    dialogs,
+  };
 }

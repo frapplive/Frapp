@@ -102,10 +102,24 @@ export interface VocabularyDefaults {
    * council, since tiers are each chapter's own.
    */
   readonly tier: string;
+  /**
+   * What the chapter calls one of its points, and many of them (#6531):
+   * "point" and "points" unless it says merits, stars or anything else.
+   * Two words, because English plurals aren't a suffix ("ally", "allies").
+   * The same default for every council.
+   */
+  readonly point: string;
+  readonly points: string;
 }
 
 /** The `tier` word before a chapter picks its own. */
 export const DEFAULT_TIER_WORD = "Tier";
+
+/** The `point` and `points` words before a chapter picks its own (#6531). */
+export const DEFAULT_POINT_WORDS = Object.freeze({
+  point: "point",
+  points: "points",
+} as const);
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ARCHETYPES
@@ -566,6 +580,8 @@ export const VOCABULARY_DEFAULTS: Readonly<Record<ArchetypeKey, VocabularyDefaul
             class:       a.classLanguage,
             order:       a.orderLanguage,
             tier:        DEFAULT_TIER_WORD,
+            point:       DEFAULT_POINT_WORDS.point,
+            points:      DEFAULT_POINT_WORDS.points,
           }),
         ];
       }),
@@ -582,6 +598,7 @@ export const VOCABULARY_DEFAULTS: Readonly<Record<ArchetypeKey, VocabularyDefaul
 //   vocab("class", config)         // → "Pledge class" / "Line" / "Cohort"
 //   vocab("order", config)         // → "Fraternal order" / "Bond number" / "Roll number"
 //   vocab("tier", config)          // → "Tier", or the chapter's own word
+//   vocab("points", config)        // → "points", or the chapter's own word
 // ─────────────────────────────────────────────────────────────────────────────
 
 export type VocabKey = keyof VocabularyDefaults;

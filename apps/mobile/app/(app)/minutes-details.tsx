@@ -69,6 +69,9 @@ import {
   meetingHasEnded,
 } from "@repo/validation";
 import { BACK_TO_MINUTES } from "@/components/back-row";
+import { arrivedByLink } from "@/lib/links/link-arrival";
+import { useMinutesLinkHandoff } from "@/lib/links/link-handoff";
+import { firstParam } from "@/lib/route-params";
 import { InlineNote } from "@/components/inline-note";
 import { ListRow, ListSection } from "@/components/list-section";
 import {
@@ -182,7 +185,32 @@ export default function MinutesDetailsScreen() {
   // server would only refuse. A chapter's own switch doesn't close the
   // screen, so minutes already posted stay readable from a notification.
   if (isBetaOffModule("meetings")) return <Redirect href="/you" />;
-  return <MinutesDetailsScreenBody />;
+  return <MinutesDetailsRoute />;
+}
+
+/**
+ * A push or a link from outside the app (`lib/links/link-handoff.ts`) opens
+ * the minutes where the new Frapp keeps them, for an account whose preview
+ * switch answers on (3B12, #7290): posted on their meeting's screen, a
+ * draft in the editor. Today's own pushes never carry the mark, nor does
+ * the recorder's `record=1`, so they keep this screen. While the hand-off
+ * waits, the loading skeleton shows.
+ */
+function MinutesDetailsRoute() {
+  // Untyped: the screen below declares the route's params, `id` among them,
+  // which the deep-link guard (`mobile-permanent-identifiers`) reads.
+  const params = useLocalSearchParams();
+  const held = useMinutesLinkHandoff(
+    firstParam(params.id) || null,
+    "minutes",
+    arrivedByLink(params.from) && firstParam(params.record) !== "1",
+  );
+  if (!held) return <MinutesDetailsScreenBody />;
+  return (
+    <ScreenShell back={BACK_TO_MINUTES} title={MEETING_LIST_COPY.title}>
+      <MinutesSkeleton />
+    </ScreenShell>
+  );
 }
 
 function MinutesDetailsScreenBody() {

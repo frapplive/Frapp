@@ -448,6 +448,9 @@ export const NOTE_MOST = 200;
 /** The longest model name a check-in keeps, and its shape (#7129): "claude-opus-5-5". */
 export const MODEL_MOST = 80;
 export const MODEL_SHAPE = /^[A-Za-z0-9][\w.\-:@ [\]]{0,79}$/;
+/** The most parts a plan's step report counts, and the longest name of one (migrations/0044). */
+export const STEPS_MOST = 99;
+export const STEP_NAME_MOST = 80;
 
 export interface CheckIn {
   issue: number | null;
@@ -458,6 +461,11 @@ export interface CheckIn {
   note?: string | null;
   /** The model it says it runs on (#7129); a check-in without one keeps the one said before. */
   model?: string | null;
+  /**
+   * Which part of its plan it is on (#7467; Paul, 2026-12-10): "step 3 of 6", with a few words naming it. A check-in without
+   * one keeps the one said before while it stays on the same issue; a move to another issue clears it.
+   */
+  step?: { at: number; of: number; name: string | null } | null;
 }
 
 export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = new Date()): Promise<void> {
@@ -469,6 +477,9 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
   await db.query(
     `update console.agent_sessions set branch = case when $3::text is null and working_on is not distinct from ${on} then branch else $3::text end, ` +
       `session_link = case when $4::text is null and working_on is not distinct from ${on} then session_link else $4::text end, ` +
+      `step = case when $9::smallint is not null then $9::smallint when working_on is not distinct from ${on} then step end, ` +
+      `steps = case when $9::smallint is not null then $10::smallint when working_on is not distinct from ${on} then steps end, ` +
+      `step_name = case when $9::smallint is not null then $11::text when working_on is not distinct from ${on} then step_name end, ` +
       `working_on = ${on}, state = $5, checked_in_at = $6, note = $7, model = coalesce($8::text, model) where id = $1`,
     [
     sessionId,
@@ -479,6 +490,9 @@ export async function checkIn(db: Db, sessionId: string, said: CheckIn, now = ne
     now,
     said.note ?? null,
     said.model ?? null,
+    said.step?.at ?? null,
+    said.step?.of ?? null,
+    said.step?.name ?? null,
     ],
   );
   // A session done with its work has no question left for a person (#6887).

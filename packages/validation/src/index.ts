@@ -213,6 +213,10 @@ export * from "./mentions";
 export * from "./menu-order";
 export * from "./message-link";
 export * from "./message-text";
+// Posted minutes sent to a channel as a card (#7285).
+export * from "./minutes-card";
+// A draft's action items in the new app: who each is for, and its Tasks tab (#7289).
+export * from "./minutes-draft-tasks";
 // The minutes' section editor, shared by the web and the phone (#4412).
 export * from "./minutes-edit";
 // What Edit details on minutes sends to the meeting's event (#5562).
@@ -226,6 +230,8 @@ export * from "./minutes-parts";
 // How both apps lay minutes out to read, and the words of its ⋯ menu (#5562).
 export * from "./minutes-read";
 export * from "./minutes-request-copy";
+// The Schedule row's line for a meeting with posted minutes (#7290).
+export * from "./minutes-schedule-line";
 // Which tab of a posted meeting's page each part of its minutes sits in (#6452).
 export * from "./minutes-tabs";
 export * from "./minutes-tell";
@@ -284,6 +290,9 @@ export * from "./phone";
 export * from "./phone-reach";
 // Photos' album limits (#6263).
 export * from "./photo-albums";
+// The minimal EXIF a member's photo keeps (orientation, capture time), read
+// and written by the API's metadata stripper and the phone (#7567).
+export * from "./photo-exif";
 // The phone's photo viewers' shared words.
 export * from "./photo-viewer";
 // What each points category is called, and the officer action's one name,

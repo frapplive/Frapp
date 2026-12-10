@@ -9,6 +9,8 @@ import {
   EVENT_TENTATIVE_LABEL,
   eventTakesAttendance,
   isEventTiming,
+  readMinutesCardPayload,
+  type MinutesCardPayload,
   type TaskProofKind,
 } from "@repo/validation";
 import { isCardClosed } from "./card-closing";
@@ -23,7 +25,8 @@ import {
 import type { ChatMessage } from "./types";
 
 /**
- * The lines of the new look's event, poll and task cards (R6Cards), worded
+ * The lines of the new look's event, poll, task and minutes cards (R6Cards,
+ * R15Meetings), worded
  * once for web and the phone: a type line, a title, and one line of facts
  * joined by a middle dot. The words are `CHAT_CARD_WORDS` in
  * `@repo/validation`.
@@ -33,11 +36,16 @@ import type { ChatMessage } from "./types";
 export type DrawnCard =
   | { kind: "event"; payload: EventPayload }
   | { kind: "poll"; payload: PollPayload }
-  | { kind: "task"; payload: TaskPayload };
+  | { kind: "task"; payload: TaskPayload }
+  /**
+   * Posted minutes sent to a channel (#7285, board R15Meetings): a link with
+   * the meeting's name and day, never the minutes' words.
+   */
+  | { kind: "minutes"; payload: MinutesCardPayload };
 
 /**
  * The card a message draws, or `null` for every other message: one that
- * isn't an event, a poll or a task, a deleted one (its payload is gone), and
+ * isn't an event, a poll, a task or minutes, a deleted one (its payload is gone), and
  * one whose payload doesn't read, which keeps its one line instead.
  */
 export function readDrawnCard(message: ChatMessage): DrawnCard | null {
@@ -54,7 +62,25 @@ export function readDrawnCard(message: ChatMessage): DrawnCard | null {
     const payload = readTaskPayload(message);
     return payload ? { kind: "task", payload } : null;
   }
+  if (message.kind === "minutes") {
+    const payload = readMinutesCardPayload(message.payload);
+    return payload ? { kind: "minutes", payload } : null;
+  }
   return null;
+}
+
+/**
+ * The note a minutes card's sender typed, drawn above the card, or `null`
+ * when they typed none: the message's `content` is then the server's one
+ * line for builds that can't draw the card (`minutesCardFallback`), which
+ * the card already says.
+ */
+export function minutesCardNote(
+  message: Pick<ChatMessage, "content">,
+  card: Pick<MinutesCardPayload, "content_is_label">,
+): string | null {
+  if (card.content_is_label) return null;
+  return message.content.trim() ? message.content : null;
 }
 
 /** Facts on one line, joined by a middle dot; an empty one is left out. */

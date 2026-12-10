@@ -44,6 +44,7 @@ import {
 } from "@repo/hooks/notification-rows";
 import {
   NOTIFICATIONS_WORDS,
+  eventWebHref,
   notificationsLabel,
   type ShellPlace,
 } from "@repo/validation";
@@ -59,6 +60,10 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { countLabel, UnreadDot } from "./count";
 import { CHAT_PATH, PAGE_PATHS, PLACE_PATHS } from "./pages";
 import { useShellAccess } from "./use-shell-access";
+import {
+  CHAT_REPORTS_HOME,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
 
 /** A notification, as far as the panel reads it. */
 type NotificationRow = {
@@ -82,7 +87,15 @@ type NotificationRow = {
  * exception since 2026-12-03 (#6450): the new chat opens a conversation and
  * a message in it, so a notice about one opens there (`entryAddress`), and
  * only a chat notice that names no conversation falls back to its page here.
+ * Minutes notices are the second (3B12, #7290): one that names its event
+ * opens that event's page, where the posted minutes are (`minutesEventOf`).
  */
+/** Chapter › Chat's report queue in the Settings window (3F7, #7449). */
+const REPORT_QUEUE_PATH = oldSettingsWebPath({
+  to: "page",
+  home: CHAT_REPORTS_HOME,
+});
+
 const PLACE_PAGE: Record<NotificationPlace, string> = {
   chat: CHAT_PATH,
   messages: PLACE_PATHS.messages,
@@ -102,6 +115,8 @@ export function kindPage(
   kind: NotificationKind,
   places?: ReadonlySet<ShellPlace>,
 ): string | null {
+  // A new report opens the report queue in Settings (3F10, #7452).
+  if (kind === "reports") return REPORT_QUEUE_PATH;
   const place = NOTIFICATION_PLACE[kind];
   if (!place) return null;
   if (places && place !== "chat" && place !== "profile" && !places.has(place)) {
@@ -125,7 +140,31 @@ export function entryAddress(
 ): string | null {
   const chat = notificationChatTarget(row);
   if (chat) return chatDeepLink(chat);
-  return kindPage(notificationLook(row).kind, places);
+  const page = kindPage(notificationLook(row).kind, places);
+  // Minutes (posted, asked for, a date to fix) open on their meeting's page
+  // in Calendar, where the new look keeps them (3B12, #7290), never today's
+  // `/meetings/<id>`. One that names no event opens Calendar.
+  const event = minutesEventOf(row.data);
+  return event && page === PLACE_PATHS.calendar ? eventWebHref(event) : page;
+}
+
+/**
+ * The event a minutes notice is about: an `events` target that names the
+ * minutes (`meetingId`) and their meeting (`eventId`), as the API sends
+ * "Minutes posted" and the minutes' reminders.
+ */
+function minutesEventOf(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const target = (data as { target?: unknown }).target;
+  if (!target || typeof target !== "object") return null;
+  const { screen, meetingId, eventId } = target as Record<string, unknown>;
+  return screen === "events" &&
+    typeof meetingId === "string" &&
+    meetingId &&
+    typeof eventId === "string" &&
+    eventId
+    ? eventId
+    : null;
 }
 
 /**

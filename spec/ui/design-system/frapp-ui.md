@@ -257,9 +257,9 @@ Today's number sits on the chapter's colour. The phone draws `MonthDots` instead
 
 ### MessageCard
 
-An event, a poll or a task posted in a conversation, drawn inside its message under the sender's line (R6Cards, #6450).
+An event, a poll, a task or posted minutes in a conversation, drawn inside its message under the sender's line (R6Cards, #6450; minutes R15Meetings, #7285).
 `CardShell` is the frame: the raised surface with a hairline edge and group corners, no wider than a dialog (`max-w-dialog`, 420), with an event type's colour as a stripe down the left (`plain` for a type with none).
-Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task).
+Inside it, in order: `CardType` (the type line, "Event · Brotherhood"), `CardTitle` (the member's own words), `CardLine` (facts or a state, quiet), and `CardLink` (where the card goes for what it doesn't do itself: Open event, Open task, Open on minutes).
 It is the one place a box goes around content in a list: a card is a thing someone posted, not a row, so "A row is never wrapped in a card" (§ Row) doesn't reach it.
 Web and the phone draw the same parts, lines and words (`apps/web/frapp/ui/message-card.tsx`, `apps/mobile/frapp/ui/message-card.tsx`; the phone's since #6994), worded from `@repo/chat-core/card-lines` and `CHAT_CARD_WORDS`. Where each card goes is in [`spec/behavior/chat/README.md`](../../behavior/chat/README.md).
 
@@ -342,6 +342,15 @@ The screen draws what is open and its top bar inside it; the viewer owns the dim
 - A screen reader hears an error once, when it appears, on web and on both phones, and again with the control when it lands there ([#6682](https://github.com/frapplive/Frapp/issues/6682)). A date and a time take their `Field`'s label and error the same way, on both apps, and their pill wears the error's edge ([#6906](https://github.com/frapplive/Frapp/issues/6906)); on the phone the search field doesn't read its `Field` yet.
 - No helper line under a control whose label already says it (P1.2).
 - A date or a time is picked, never typed into a native input, and reads in full words (P7.6, principle 9).
+
+### NumberField
+
+A whole number typed in place, at the end of its row (`apps/web/frapp/ui/number-field.tsx`, `apps/mobile/frapp/ui/number-field.tsx`; [#7573](https://github.com/frapplive/Frapp/issues/7573)): a small right-aligned box at a picker pill's height, `small` (32) or `chip` (26) in a dense row, with its unit after it in muted words. It replaced the full-width text field stacked under a label that every number in Settings was.
+- Digits only, up to `max`'s length, on the number pad on the phone. On web ↑ and ↓ step it within `min` and `max` (from empty, either lands on `min`); there is no native spinner.
+- Its name carries its unit ("Needs follow-up after (days)"), since the unit beside it is hidden from a screen reader. Inside a `Field` it takes the field's label and error, as the other controls do.
+- On a settings page it is a `SavedNumberRow` (`frapp/settings/saved-field.tsx` on both apps): the row's title says what the number is, its one line what it does, and it saves on its own as `SavedField` does (Enter or leaving it, a quiet check, Escape puts it back), with what went wrong in place of the line, in the destructive tone. Its title and line may take two lines (`Row`'s `wrap`), so a sentence-length title isn't cut short beside the box.
+- In a form it keeps the value until the form's own commit: Enter (Done on the phone) is the form's.
+- A number that can be negative (a points adjustment) or is a name more than a quantity (a founding year) stays a `TextField`.
 
 ### BulletBox
 

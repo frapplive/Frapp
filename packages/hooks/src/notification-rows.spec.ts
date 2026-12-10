@@ -379,6 +379,44 @@ describe("unreadNonChatNotificationCount", () => {
   it("is 0 for anything that isn't a list", () => {
     expect(unreadNonChatNotificationCount(undefined)).toBe(0);
   });
+
+  // #7559: a reaction to the member's message marks no unread message, so no
+  // channel count holds it.
+  it("counts an unread reaction row, though it points at chat", () => {
+    expect(
+      unreadNonChatNotificationCount([
+        {
+          id: "r",
+          read_at: null,
+          data: { target: { screen: "chat", channelId: "c" }, reaction: true },
+        },
+      ]),
+    ).toBe(1);
+  });
+});
+
+describe("groupNotificationsBySource and reactions (#7559)", () => {
+  it("keeps a reaction row out of its conversation's entry", () => {
+    const rows = [
+      {
+        id: "m",
+        data: { target: { screen: "chat", channelId: "c" }, senderId: "s" },
+      },
+      {
+        id: "r",
+        data: {
+          target: { screen: "chat", channelId: "c" },
+          senderId: "t",
+          reaction: true,
+        },
+      },
+    ];
+    const entries = groupNotificationsBySource(rows, { isUnread: () => true });
+    expect(entries.map((entry) => entry.rows.map((row) => row.id))).toEqual([
+      ["m"],
+      ["r"],
+    ]);
+  });
 });
 
 describe("NOTIFICATION_BADGE (#4476)", () => {

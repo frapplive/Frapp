@@ -12,7 +12,7 @@
  */
 import { dayDelta, formatWeekdayDay, parseInstant } from "@repo/formatting";
 import { isAuditLine } from "./cards";
-import { isCardMessage } from "./message-actions";
+import { isDrawnCard } from "./message-actions";
 
 /**
  * A follow-on joins the run above only when it was sent less than this long
@@ -148,7 +148,7 @@ function startsRun(
   // A card is its own object in the channel; its author line says who ran it.
   // An audit line draws no author line, but still breaks the run around it,
   // so the message after it names its author again.
-  if (isCardMessage(message) || isCardMessage(prev.message)) return true;
+  if (isDrawnCard(message) || isDrawnCard(prev.message)) return true;
   const at = parseInstant(message.created_at);
   const before = parseInstant(prev.message.created_at);
   // A timestamp that cannot be read cannot be inside the window.

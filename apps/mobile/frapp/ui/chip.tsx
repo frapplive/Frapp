@@ -29,6 +29,11 @@ type ChipProps = {
   onRemove?: () => void;
   /** The X's name: "Remove Jordan Ellis". Required with `onRemove`. */
   removeLabel?: string;
+  /**
+   * With `onRemove`: the picked value is wrong, so the chip is red, as web's
+   * `wrong` is: an invite's address that isn't one (R15Directory).
+   */
+  wrong?: boolean;
 };
 
 /**
@@ -49,13 +54,14 @@ export function Chip({
   pressed,
   onRemove,
   removeLabel,
+  wrong = false,
 }: ChipProps) {
   const accent = useAccent();
   const shown: ChipTone = pressed ? "on" : tone;
   const ink =
     shown === "on" ? accent.text : shown === "ok" ? color.ok : color.text;
   const look = onRemove
-    ? styles.picked
+    ? [styles.picked, wrong && styles.wrong]
     : [
         styles.state,
         shown === "on" && {
@@ -71,7 +77,12 @@ export function Chip({
         // The real characters, where an emoji in it is drawn as an image.
         accessibilityLabel={label}
         numberOfLines={1}
-        style={[styles.label, { color: onRemove ? color.text : ink }]}
+        style={[
+          styles.label,
+          {
+            color: onRemove ? (wrong ? color.bad : color.text) : ink,
+          },
+        ]}
       >
         {/* An emoji in it is drawn as its image, as a row's title is: a
             reaction's tab (#6627). */}
@@ -154,6 +165,7 @@ const styles = StyleSheet.create({
     borderColor: color.lineStrong,
     backgroundColor: color.fillField,
   },
+  wrong: { borderColor: color.badEdge },
   down: { backgroundColor: color.fillActive },
   label: { ...text("meta", "semibold") },
   remove: {

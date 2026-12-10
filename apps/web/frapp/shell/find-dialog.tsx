@@ -54,6 +54,7 @@ import {
   newCountLabel,
   nothingForLine,
   searchPlaceholder,
+  WEB_ADDRESS_PARAMS,
 } from "@repo/validation";
 import { Chip } from "../ui/chip";
 import { cn } from "../ui/cn";
@@ -300,8 +301,14 @@ export function FindDialog({
       const entry = settingEntryById(target.settingId);
       const path = entry ? settingNewWebPath(entry) : null;
       if (path) onNavigate(path);
-    } else if (target.type === "member") onNavigate(PLACE_PATHS.directory);
-    else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
+    } else if (target.type === "member") {
+      // The member's page, beside the Directory (3D3, #7435).
+      onNavigate(
+        target.userId
+          ? `${PLACE_PATHS.directory}?${WEB_ADDRESS_PARAMS.members.member}=${encodeURIComponent(target.userId)}`
+          : PLACE_PATHS.directory,
+      );
+    } else if (target.type === "event") onNavigate(PLACE_PATHS.calendar);
     else if (target.type === "document") {
       onNavigate(documentWebHref(target.documentId));
     }
@@ -312,9 +319,7 @@ export function FindDialog({
   // them go yet: still on the way, never a miss.
   const settling = searches && mode === null && query !== letters;
   const waiting =
-    (settling ||
-      (running && search.isFetching) ||
-      files.loading) &&
+    (settling || (running && search.isFetching) || files.loading) &&
     results.length === 0;
   const missed =
     mode !== "lists" &&

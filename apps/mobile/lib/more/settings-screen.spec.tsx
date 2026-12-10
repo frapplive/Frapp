@@ -83,6 +83,12 @@ const state = vi.hoisted(() => ({
 // notification switch as they do with dues on. The beta's own case, dues
 // off, sets `betaOff.keys`.
 const betaOff = vi.hoisted(() => ({ keys: [] as string[] }));
+// An arrival from outside hands off to the new Frapp (3F10); these cases
+// open today's screen from inside the app (`link-arrival.spec.ts`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+  useTaskLinkHandoff: () => false,
+}));
 vi.mock("@repo/validation/beta-off-modules", () => ({
   get BETA_OFF_MODULES() {
     return betaOff.keys;

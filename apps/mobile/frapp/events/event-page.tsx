@@ -1,5 +1,7 @@
 import { useState } from "react";
 import { useRouter } from "expo-router";
+import { stageMinutes, stagedMinutesOf } from "@repo/chat-core/staged-minutes";
+import { useViewerUserId } from "@repo/hooks";
 import { StyleSheet, Text, View } from "react-native";
 import {
   useEventMinutes,
@@ -14,13 +16,18 @@ import {
 } from "@repo/hooks/event-page";
 import {
   EVENT_PAGE_COPY,
+  MINUTES_CARD_WORDS,
+  MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   eventTypeColorKeyOrNull,
   type MinutesPart,
+  type MinutesTab,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
+import { ForwardPicker } from "../chat/forward-picker";
 import {
   attendancePath,
+  channelPath,
   eventEditPath,
   minutesPartPath,
   minutesPath,
@@ -30,8 +37,12 @@ import { ActionBar } from "../ui/action-bar";
 import { Button } from "../ui/button";
 import { Chip, EventDot } from "../ui/chip";
 import { Header } from "../ui/header";
+import type { MenuEntry } from "../ui/menu";
 import { Screen } from "../ui/screen";
+import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
+import { useMinutesFailureToast } from "../minutes/minutes-editor";
+import { SuggestionTaskScreen } from "../tasks/task-form-screen";
 import {
   EmptyLine,
   ErrorCard,
@@ -44,6 +55,7 @@ import { AskExcuseSheet, EventExcuses, MyExcuse } from "./event-excuses";
 import { EventMinutes } from "./event-minutes";
 import { EventPeople } from "./event-people";
 import { useMinutesBarElement } from "./minutes-bar";
+import type { SuggestionChange } from "./suggested-task-card";
 
 type Ready = Extract<EventPageData, { status: "ready" }>;
 
@@ -72,6 +84,19 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * start card and not yet stored make the way back ask first. Edit, for
  * whoever may change the event, pushes its form (`eventEditPath`, 3A9,
  * #7008), greyed while the chapter's plan holds writes, as web's.
+ *
+ * The author's own draft is reviewed under the same tabs (3B7, #7289;
+ * R7Phones 8): the head says Draft and when it last saved, the bar says
+ * "Draft · Only you can see it" with Post minutes, which makes the named
+ * action items tasks as it posts and lands on Tasks, and Edit minutes in
+ * the ⋯ opens the one-page editor. A posted meeting's suggested-task card's
+ * Change before creating opens the task form over this screen.
+ *
+ * Posted minutes add "Send to a channel" to the ⋯ for anyone who reads them
+ * (#7285, `spec/behavior/meetings.md` § Sending minutes to a channel), as
+ * web's: the forward picker asks where, and the conversation picked opens
+ * with the minutes waiting above its composer (`stageMinutes`), as Forward
+ * does. Nothing is sent until Send there.
  */
 export function EventScreen({
   eventId,
@@ -85,9 +110,17 @@ export function EventScreen({
   const minutes = useEventMinutes(eventId);
   const minutesPeople = useMinutesPeople(
     page,
-    minutes.status === "posted" ? minutes.meeting : null,
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutes.meeting
+      : null,
   );
+  const draft = minutes.status === "draft" ? minutes : null;
+  const [tab, setTab] = useState<MinutesTab | null>(null);
+  const [changing, setChanging] = useState<SuggestionChange | null>(null);
+  useMinutesFailureToast(draft?.editor ?? null);
   const [asking, setAsking] = useState(false);
+  const [sendingMinutes, setSendingMinutes] = useState(false);
+  const viewerId = useViewerUserId();
   const [notesUnsaved, setNotesUnsaved] = useState(false);
   const guard = useUnsavedGuard({ changed: notesUnsaved });
   const hold = usePaidWriteHold();
@@ -104,6 +137,36 @@ export function EventScreen({
     setAskWaiting(false);
     if (offer) setAsking(true);
   }
+
+  // The ⋯'s rows for the minutes: Send to a channel on posted minutes, for
+  // anyone who reads them; Edit minutes for whoever may edit them.
+  const minutesMore: MenuEntry[] = [
+    ...(minutes.status === "posted"
+      ? [
+          {
+            label: MINUTES_CARD_WORDS.sendToChannel,
+            icon: "forward" as const,
+            onSelect: () => setSendingMinutes(true),
+          },
+        ]
+      : []),
+    ...((minutes.status === "posted" && minutes.canEdit) ||
+    minutes.status === "draft"
+      ? [
+          {
+            label: MINUTES_PAGE_COPY.editMinutes,
+            icon: "edit" as const,
+            // A change from the draft's tabs still waiting to save goes
+            // first, so the editor opens on it rather than on a version its
+            // own next save would be refused against.
+            onSelect: () =>
+              void (draft ? draft.editor.save() : Promise.resolve()).then(() =>
+                router.push(minutesPath(minutes.meeting.id)),
+              ),
+          },
+        ]
+      : []),
+  ];
 
   // While the meeting is on: its Minutes bar, Write and Record (3B8, #7282).
   const minutesBar = useMinutesBarElement(
@@ -122,10 +185,52 @@ export function EventScreen({
         }
       : null;
 
+  if (changing) {
+    return (
+      <SuggestionTaskScreen
+        seed={changing.seed}
+        onCreate={changing.create}
+        onClose={() => setChanging(null)}
+      />
+    );
+  }
+
   return (
     <Screen
       bar={
+        // While the meeting is on, its Minutes bar (Write, Record) keeps the
+        // foot even once the draft has words: Post waits for the meeting to
+        // end. After it, the draft's bar carries Edit attendance beside Post
+        // minutes, since the People tab draws no button for it.
         minutesBar ??
+        (draft ? (
+          <ActionBar
+            summary={{
+              title: MINUTES_DRAFT_COPY.barTitle,
+              meta: MINUTES_DRAFT_COPY.barLine,
+            }}
+            options={
+              attend ? (
+                <Button
+                  label={attend.label}
+                  onPress={() => router.push(attendancePath(eventId))}
+                />
+              ) : undefined
+            }
+            main={{
+              label: draft.editor.posting
+                ? MINUTES_DRAFT_COPY.posting
+                : MINUTES_DRAFT_COPY.post,
+              pending: draft.editor.posting,
+              onPress: () =>
+                void draft.editor.post().then((posted) => {
+                  if (!posted) return;
+                  toast({ line: MINUTES_DRAFT_COPY.postedToast });
+                  setTab("tasks");
+                }),
+            }}
+          />
+        ) : undefined) ??
         (attend ? (
           <ActionBar
             summary={attend.summary}
@@ -153,17 +258,8 @@ export function EventScreen({
             ) : undefined
           }
           more={
-            page.status === "ready" &&
-            minutes.status === "posted" &&
-            minutes.canEdit
-              ? [
-                  {
-                    label: MINUTES_PAGE_COPY.editMinutes,
-                    icon: "edit",
-                    onSelect: () =>
-                      router.push(minutesPath(minutes.meeting.id)),
-                  },
-                ]
+            page.status === "ready" && minutesMore.length > 0
+              ? minutesMore
               : undefined
           }
         />
@@ -177,6 +273,9 @@ export function EventScreen({
           onAsk={() => setAsking(true)}
           onOpenPart={(part) => router.push(minutesPartPath(eventId, part))}
           onUnsavedNotes={setNotesUnsaved}
+          tab={tab}
+          onTab={setTab}
+          onChangeSuggestion={setChanging}
         />
       </View>
       {page.status === "ready" ? (
@@ -186,6 +285,18 @@ export function EventScreen({
           editing={page.myExcuse.kind === "sent" ? page.myExcuse.reason : null}
           open={asking}
           onClose={() => setAsking(false)}
+        />
+      ) : null}
+      {minutes.status === "posted" ? (
+        <ForwardPicker
+          open={sendingMinutes}
+          viewerId={viewerId}
+          title={MINUTES_CARD_WORDS.pickerTitle}
+          onPick={(destination) => {
+            stageMinutes(destination.id, stagedMinutesOf(minutes.meeting));
+            router.push(channelPath(destination.id));
+          }}
+          onClose={() => setSendingMinutes(false)}
         />
       ) : null}
       {guard.dialog}
@@ -200,6 +311,9 @@ function EventScreenBody({
   onAsk,
   onOpenPart,
   onUnsavedNotes,
+  tab,
+  onTab,
+  onChangeSuggestion,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
@@ -207,6 +321,9 @@ function EventScreenBody({
   onAsk: () => void;
   onOpenPart: (part: MinutesPart) => void;
   onUnsavedNotes: (unsaved: boolean) => void;
+  tab: MinutesTab | null;
+  onTab: (tab: MinutesTab) => void;
+  onChangeSuggestion: (change: SuggestionChange) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -236,7 +353,14 @@ function EventScreenBody({
         <>
           <EventHead
             page={page}
-            posted={minutes.status === "posted" ? minutes.postedLine : null}
+            posted={
+              minutes.status === "posted"
+                ? minutes.postedLine
+                : minutes.status === "draft"
+                  ? minutes.savedLine
+                  : null
+            }
+            draft={minutes.status === "draft"}
           />
           {page.live ? <LiveCard live={page.live} /> : null}
           <EventMinutes
@@ -250,6 +374,9 @@ function EventScreenBody({
             peopleWaiting={<EventPeople page={page} />}
             onOpenPart={onOpenPart}
             onUnsavedNotes={onUnsavedNotes}
+            tab={tab}
+            onTab={onTab}
+            onChangeSuggestion={onChangeSuggestion}
           />
           {/* Keyed by meeting, as web's: nothing half-typed carries over. */}
           <EventAgenda key={page.event.id} page={page} />
@@ -261,9 +388,11 @@ function EventScreenBody({
             mine={page.myExcuse}
             onAsk={onAsk}
           />
-          {/* Posted minutes hold who came in their People tab (3B3); a
-              chapter that shows readers no attendance has none. */}
-          {minutes.status === "posted" && minutesPeople !== null ? null : (
+          {/* Posted minutes, and the author's draft, hold who came in their
+              People tab (3B3, 3B7); a chapter that shows readers no
+              attendance has none. */}
+          {(minutes.status === "posted" || minutes.status === "draft") &&
+          minutesPeople !== null ? null : (
             <EventPeople page={page} />
           )}
         </>
@@ -273,14 +402,24 @@ function EventScreenBody({
 
 /**
  * The type and Required, the name, when, and the quiet line (R3Phones), led
- * by who posted the minutes once they are (R7Phones 2).
+ * by who posted the minutes once they are (R7Phones 2). The author's draft
+ * adds Draft by the type, and leads the line with when it last saved
+ * (R7Phones 8).
  */
-function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
+function EventHead({
+  page,
+  posted,
+  draft = false,
+}: {
+  page: Ready;
+  posted: string | null;
+  draft?: boolean;
+}) {
   const dot = eventTypeColorKeyOrNull(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <View style={[styles.inset, styles.head]}>
-      {page.type || page.required ? (
+      {page.type || page.required || draft ? (
         <View style={styles.typeLine}>
           {page.type ? (
             <View style={styles.type}>
@@ -289,6 +428,7 @@ function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
             </View>
           ) : null}
           {page.required ? <Chip label={EVENT_PAGE_COPY.required} /> : null}
+          {draft ? <Chip label={MINUTES_DRAFT_COPY.barTitle} /> : null}
         </View>
       ) : null}
       <Text accessibilityRole="header" style={styles.name}>

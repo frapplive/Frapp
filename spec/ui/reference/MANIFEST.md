@@ -41,7 +41,8 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 - Unsaved changes: leaving keeps the draft and marks it; Cancel or the X asks first, only when work would be lost (Paul, 2026-11-30, 11:01 AM).
 - A rare action never gets a loud button: Edit profile lives in the "..." menu (Paul, 2026-11-30).
 - A thing has one page, and every action on it lives there (Paul, 2026-11-28).
-- Corners and spacing have no app-wide pick: each member chooses their own set, and the boards' look (panes 20, controls 12, round buttons) is the default, named Soft (Paul, 2026-12-04, 12:03 PM, [#6720](https://github.com/frapplive/Frapp/issues/6720#issuecomment-7418374163): "can we close #6762 and let users just change their own settings as they choose", "maybe we make it a more official setup for toggling around"). The sets: [`tokens.md`](../design-system/tokens.md).
+- Buttons, pickers, segmented controls and search fields take the control corner (12), not round ends, in every set: the boards draw them as pills, and next to Settings' squared fields a pill read as the old UI (Paul, 2026-12-10, his yes to plan 274 in the console, [#7573](https://github.com/frapplive/Frapp/issues/7573)). What is always round (a face, a count, a dot, a switch, a removable chip) stays round.
+- Corners and spacing have no app-wide pick: each member chooses their own set, and the boards' look (panes 20, controls 12, round buttons) is the default, named Soft (Paul, 2026-12-04, 12:03 PM, [#6720](https://github.com/frapplive/Frapp/issues/6720#issuecomment-7418374163): "can we close #6762 and let users just change their own settings as they choose", "maybe we make it a more official setup for toggling around"). The sets: [`tokens.md`](../design-system/tokens.md). *Changed 2026-12-10 by Paul ([#7573](https://github.com/frapplive/Frapp/issues/7573)): Soft squares its buttons too, as the line above says.*
   - 2026-12-06 ([#6720](https://github.com/frapplive/Frapp/issues/6720), Paul's yes to plan 66 in the console): the pick has its own page, Appearance, on web, the desktop app and the phone, with each set drawn as a small pane, button and field. No board draws it: it follows the 2026-12-04 concept (Telegram, Discord, Claude and Slack on Mobbin) and is built from the new components. It opens from your menu (web) and Profile's "..." (phone) until Settings holds it ([#6456](https://github.com/frapplive/Frapp/issues/6456)).
 
 **The shell**
@@ -65,7 +66,7 @@ Paul's later decisions, each never to be re-asked. Where one disagrees with a bo
 
 - The Invited list lives in Directory (Paul, 2026-11-30, 2:38 PM).
 - Profile has the tabs About, Points and Hours (Paul, 2026-11-30).
-- Settings is one list with groups named User and Chapter, no switch; the chapter's thirteen module pages become seven pages with tabs (Paul, 2026-11-30, 1:02 PM). Settings epic #5964 is folded into the cutover.
+- Settings is one list with groups named User and Chapter, no switch; the chapter's thirteen module pages become seven pages with tabs (Paul, 2026-11-30, 1:02 PM). Settings epic #5964 is folded into the cutover. *Changed 2026-12-10 by Paul ([#7573](https://github.com/frapplive/Frapp/issues/7573), his yes to plan 274): the groups read "Your settings" and "Chapter settings", each a real heading with whose it is beside it; the Chapter group's clusters are named General, People, Features and Records instead of split by bare rules; and the chapter's own Chat and Frapp Intelligence pages read "Chapter chat" and "Chapter Intelligence", so no two rows share a name.*
 - Only the chair sees a closed bid vote's count (Paul, 2026-11-30, 2:56 PM); the room sees only how many have voted.
 - Channels are open to everyone unless protected; alumni are not made read-only by default (Paul, 2026-11-30, 6:53 PM).
 
@@ -856,6 +857,8 @@ _Every board in this row is not exported; see [Not exported](#not-exported-not-p
 | [R7Notes](app/R7Notes.html) · [PNG](app/R7Notes.png) | Meetings and minutes | **picked** | Web | The same page: Notes |
 | [R7Draft](app/R7Draft.html) · [PNG](app/R7Draft.png) | Meetings and minutes | **picked** | Web | The draft before it is posted, the note-taker: Tasks |
 | [R7Find](app/R7Find.html) · [PNG](app/R7Find.png) | Meetings and minutes | **picked** | Web | Resources: minutes as one dated list, an exec |
+
+*Built 2026-12-10 (#7302, #7284): R7Find's All | Chapter | Cabinet | Committees sits in the header's Filter, as the 2026-12-01 ruling on switches over a list asks (above), each option with its count, and the exec type reads Frapp's own word, Exec. Its rows say "action items", the minutes' own word until they become tasks, and leave out the board's "Posted by", "Written by hand" and "Started … at", which no list read carries yet. The series folders stay as rows under the list, so their menu stays in reach.*
 
 **Paul's words and picks** (canvas note `s-r7-paul`)
 
@@ -3386,7 +3389,7 @@ Paul's yes flips a row to **picked**; a row he sends back is redrawn here. Each 
 | [P3HLoading](app/P3HLoading.png) | System pages | **proposed** | Web | The header at once, the body as the still shape of its rows | Linear, Slack |
 | [P3HPhoneError](app/P3HPhoneError.png) · [P3HPhoneNotFound](app/P3HPhoneNotFound.png) · [P3HPhoneLoading](app/P3HPhoneLoading.png) | System pages | **proposed** | Phone | The same three on the phone | Linear's and Slack's iOS apps |
 | [P3HPhoneArrange](app/P3HPhoneArrange.png) | Arrange channels | **proposed** | Phone | Channels under their categories, each with a handle to drag; saves as it moves | Slack's and Discord's phone sidebars, iOS's own list reorder |
-| [P3HBackworkUpload](app/P3HBackworkUpload.png) | Backwork upload | **proposed** | Web | The files with a state each, the one in hand described beside them; Publish greyed until all are | Google Drive's and Dropbox's upload panels |
+| [P3HBackworkUpload](app/P3HBackworkUpload.png) | Backwork upload | **picked** (Paul's handoff note 307, 2026-12-09: "follow that sheet"; built in #7305) | Web | The files with a state each, the one in hand described beside them; Publish greyed until all are | Google Drive's and Dropbox's upload panels |
 | [P3HDiscord](app/P3HDiscord.png) | Discord import | **proposed** | Web | The first step: how it comes over, and what does | Slack's importer, Notion's import |
 | [P3HDiscordChannels](app/P3HDiscordChannels.png) | Discord import | **proposed** | Web | The channels step: merged or new, who reads it, one needing attention holds Continue | Slack's importer, Notion's import |
 | [P3HPhoneNotifications](app/P3HPhoneNotifications.png) | Notification settings | **proposed** | Phone | Push, quiet hours, then the chapter's: chat level and one switch per kind, Nudges on Activity last. Push's unavailable state and the saving and retry lines keep today's words and are not drawn | Slack's and Discord's iOS notification settings |

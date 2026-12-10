@@ -1,6 +1,8 @@
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type {
+  ActivityMinutesToWrite,
+  MeetingSummary,
   ResourceDocumentRow,
   ResourceFolderRow,
   ResourcesData,
@@ -16,6 +18,40 @@ const state = vi.hoisted(() => ({
   deleteFile: vi.fn(),
   move: vi.fn(),
   createFolder: vi.fn(),
+  permissions: ["backwork:upload"] as string[],
+  hold: null as string | null,
+  backwork: [] as unknown[],
+  drafts: [] as unknown[],
+  fetchBackwork: vi.fn(async (id: string) => ({ id, downloadUrl: "https://files.test/a" })),
+  /** `GET /v1/meetings`, and Activity's meetings with no minutes. */
+  meetings: [] as MeetingSummary[],
+  toWrite: [] as ActivityMinutesToWrite[],
+  startMinutes: vi.fn(),
+  rereadMinutes: vi.fn(),
+}));
+
+vi.mock("@/frapp/shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: { permissions: state.permissions, enabledModules: {} },
+    places: new Set(),
+  }),
+}));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+// Backwork's reads, at their own path so the shared view's reads are these.
+vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
+  useBackworkResources: () => ({ data: state.backwork, isError: false }),
+  useDepartments: () => ({
+    data: [{ id: "d-math", code: "MATH", name: "Mathematics" }],
+    isError: false,
+  }),
+  useProfessors: () => ({ data: [], isError: false }),
+  useBackworkCourses: () => ({ data: [], isError: false }),
+  useBackworkDrafts: () => ({ data: state.drafts }),
+  useFetchBackworkResource: () => state.fetchBackwork,
+  useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -36,142 +72,83 @@ const mutation = (mutate: (...args: unknown[]) => void) => ({
   mutateAsync: vi.fn(async () => ({})),
   isPending: false,
 });
-vi.mock("@repo/hooks", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@repo/hooks")>()),
-  useChapterAccent: () => null,
-  useNow: () => NOW.getTime(),
-  useNowDate: () => NOW,
-  useResourcesData: () => state.data,
-  useDocumentDownloadUrl: () => mutation(vi.fn()),
-  useSetDocumentPin: () => mutation(state.pin),
-  useUpdateDocument: () => mutation(vi.fn()),
-  useUpdateDocumentFolder: () => mutation(vi.fn()),
-  useDeleteDocument: () => mutation(state.deleteFile),
-  useDeleteDocumentFolder: () => mutation(vi.fn()),
-  useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
-  useReplaceDocumentFile: () => mutation(vi.fn()),
-  useMoveDocuments: () => mutation(state.move),
-  useCreateDocumentFolder: () => mutation(state.createFolder),
-  useGoogleDriveStatus: () => ({
-    data: { available: true, service_account_email: null, picker: null, connection: null },
-  }),
-  useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
-  useSyncGoogleDrive: () => mutation(vi.fn()),
-  useConnectGoogleDrive: () => mutation(vi.fn()),
+vi.mock("@repo/hooks/start-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/start-minutes")>()),
+  useStartMinutes: () => ({ start: state.startMinutes, isPending: false }),
 }));
+
+const MEMBER_NAMES: Record<string, string> = { "user-tess": "Tess Vaughn" };
+
+// The Minutes list's reads are this spec's own; its rule is the real one.
+vi.mock("@repo/hooks", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@repo/hooks")>();
+  const { minutesListMocks } = await import("@repo/hooks/resources-fixtures");
+  return {
+    ...actual,
+    ...minutesListMocks(state, (id) => MEMBER_NAMES[id] ?? null),
+    useChapterAccent: () => null,
+    useNow: () => NOW.getTime(),
+    useNowDate: () => NOW,
+    useResourcesData: () => state.data,
+    useDocumentDownloadUrl: () => mutation(vi.fn()),
+    useSetDocumentPin: () => mutation(state.pin),
+    useUpdateDocument: () => mutation(vi.fn()),
+    useUpdateDocumentFolder: () => mutation(vi.fn()),
+    useDeleteDocument: () => mutation(state.deleteFile),
+    useDeleteDocumentFolder: () => mutation(vi.fn()),
+    useRequestDocumentVersionUploadUrl: () => mutation(vi.fn()),
+    useReplaceDocumentFile: () => mutation(vi.fn()),
+    useMoveDocuments: () => mutation(state.move),
+    useCreateDocumentFolder: () => mutation(state.createFolder),
+    useGoogleDriveStatus: () => ({
+      data: { available: true, service_account_email: null, picker: null, connection: null },
+    }),
+    useDocumentFolders: () => ({ refetch: vi.fn(async () => ({ data: undefined })) }),
+    useSyncGoogleDrive: () => mutation(vi.fn()),
+    useConnectGoogleDrive: () => mutation(vi.fn()),
+  };
+});
 
 import { router } from "expo-router";
 import { shareDocumentFile } from "@/lib/more/document-file";
-import { buildResourceIndex, resourceAudienceLabel } from "@repo/hooks";
+import {
+  changedLatelyLibrary,
+  documentRow,
+  folderRow,
+  houseLibraryDocuments,
+  r7FindLibrary,
+  r7FindMeetings,
+  r7FindToWrite,
+  resetResourceRowIds,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
 import { ResourcesScreen } from "@/frapp/resources/resources-screen";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
-let nextId = 0;
-
-function folder(
-  name: string,
-  over: Partial<ResourceFolderRow> = {},
-): ResourceFolderRow {
-  nextId += 1;
-  return {
-    id: `folder-${nextId}`,
-    chapter_id: "chapter-1",
-    name,
-    sort_order: 0,
-    created_at: "2026-11-01T00:00:00Z",
-    pinned_at: null,
-    who_can_see: null,
-    can_edit: [],
-    can_manage: [],
-    my_level: "view",
-    my_can_add: false,
-    drive_folder_id: null,
-    minutes_series_key: null,
-    ...over,
-  };
-}
-
-function doc(
-  title: string,
-  over: Partial<ResourceDocumentRow> = {},
-): ResourceDocumentRow {
-  nextId += 1;
-  return {
-    id: `doc-${nextId}`,
-    chapter_id: "chapter-1",
-    title,
-    description: null,
-    folder: null,
-    storage_path: `chapter-1/${nextId}.pdf`,
-    uploaded_by: "user-uploader",
-    created_at: "2026-11-01T00:00:00Z",
-    content_type: "application/pdf",
-    byte_size: 1024,
-    document_type: null,
-    effective_date: null,
-    pinned_at: null,
-    drive_file_id: null,
-    drive_modified_at: null,
-    drive_url: null,
-    drive_held_folder_id: null,
-    drive_link_status: null,
-    drive_synced_at: null,
-    who_can_see: null,
-    meeting_id: null,
-    ...over,
-  };
-}
-
-const OFFICERS = [
-  { entry: "tier:officers", kind: "tier" as const, name: "Officers" },
-];
-
 function library() {
   const folders = [
-    folder("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
-    folder("Chapter files / Committees", {
+    folderRow("Chapter files", { drive_folder_id: "d", who_can_see: ["tier:officers"] }),
+    folderRow("Chapter files / Committees", {
       drive_folder_id: "d-c",
       who_can_see: ["tier:officers"],
     }),
-    folder("House", { my_level: "manage", my_can_add: true }),
-    folder("Minutes", { minutes_series_key: "root" }),
+    folderRow("House", { my_level: "manage", my_can_add: true }),
+    folderRow("Minutes", { minutes_series_key: "root" }),
   ];
-  const documents = [
-    doc("Chapter bylaws", { folder: "House", pinned_at: "2026-11-02T00:00:00Z" }),
-    doc("Rush budget", { folder: "House", created_at: "2025-10-25T12:00:00Z" }),
-    doc("Recording Committee Meeting", {
-      folder: "Minutes",
-      meeting_id: "meeting-1",
-      storage_path: null,
-      uploaded_by: null,
-      content_type: null,
-      created_at: new Date(2026, 10, 20, 12).toISOString(),
-    }),
-  ];
-  return { folders, documents };
+  return { folders, documents: houseLibraryDocuments() };
 }
 
 function resources(
-  {
-    folders,
-    documents,
-  }: { folders: ResourceFolderRow[]; documents: ResourceDocumentRow[] },
+  rows: { folders: ResourceFolderRow[]; documents: ResourceDocumentRow[] },
   manages = true,
   over: Partial<ResourcesData> = {},
 ): ResourcesData {
-  return {
-    index: buildResourceIndex(folders, documents),
-    folderRows: folders,
-    viewer: { userId: "user-me", manages, uploads: manages },
-    audience: (list) => resourceAudienceLabel(list, OFFICERS),
-    loading: false,
-    failed: false,
-    error: undefined,
-    retrying: false,
-    retry: vi.fn(),
-    ...over,
-  };
+  return resourcesDataFixture({
+    ...rows,
+    viewer: { manages, uploads: manages },
+    over: { error: undefined, ...over },
+  });
 }
 
 /**
@@ -183,19 +160,40 @@ describe("the phone's Resources", () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    nextId = 0;
+    resetResourceRowIds();
     state.data = resources(library());
+    state.permissions = ["backwork:upload"];
+    state.hold = null;
+    state.drafts = [];
+    state.backwork = [
+      {
+        id: "bw-1",
+        title: "Midterm 2",
+        department_id: "d-math",
+        course_number: "1010",
+        professor_id: null,
+        year: 2025,
+        semester: "Fall",
+        assignment_type: "Midterm",
+        assignment_number: 2,
+        document_variant: "Student Copy",
+        tags: null,
+        is_redacted: true,
+        storage_path: "chapters/c/backwork/bw-1/m.pdf",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+    ];
   });
   afterEach(() => {
     act(() => tree?.unmount());
     tree = undefined;
   });
 
-  const draw = async (folderKey: string | null = null) => {
+  const draw = async (folderKey: string | null = null, type: string | null = null) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourcesScreen folder={folderKey} />
+          <ResourcesScreen folder={folderKey} type={type} />
         </FrappUi>,
       );
     });
@@ -287,6 +285,8 @@ describe("the phone's Resources", () => {
     expect(state.deleteFile).not.toHaveBeenCalled();
   });
 
+  // A PDF opens in the viewer only on a build with the WebView (3C8); the
+  // spec runs without one, as an older store build does.
   it("hands a tapped file to the share sheet, never shows it as a page", async () => {
     await draw("folder-3");
     await press("Rush budget");
@@ -297,16 +297,27 @@ describe("the phone's Resources", () => {
     );
   });
 
+  it("opens a tapped photo in the viewer (3C8)", async () => {
+    resetResourceRowIds();
+    const { folders } = library();
+    state.data = resources({
+      folders,
+      documents: [
+        documentRow("Formal photo", {
+          folder: "House",
+          content_type: "image/jpeg",
+          storage_path: "chapter-1/photo.jpg",
+        }),
+      ],
+    });
+    await draw("folder-3");
+    await press("Formal photo");
+    expect(router.push).toHaveBeenCalledWith("/x/resource-file?id=doc-8");
+    expect(shareDocumentFile).not.toHaveBeenCalled();
+  });
+
   it("shows three changed lately, then all of them", async () => {
-    const folders = [folder("House", { my_level: "manage" })];
-    const documents = Array.from({ length: 9 }, (_, at) =>
-      doc(`Budget ${at + 1}`, {
-        folder: "House",
-        content_type: ["application/pdf", "image/png", "text/csv"][at % 3]!,
-        created_at: new Date(2026, 10, 1 + at * 3, 12).toISOString(),
-      }),
-    );
-    state.data = resources({ folders, documents });
+    state.data = resources(changedLatelyLibrary());
     await draw();
     expect(screenText(tree!)).not.toContain("Budget 6");
     await press("Show all");
@@ -344,5 +355,174 @@ describe("the phone's Resources", () => {
     await press("More");
     await press("Who can see and edit");
     expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-3");
+  });
+
+  describe("Backwork (3C12)", () => {
+    it("is offered only to a member who may browse it", async () => {
+      state.permissions = [];
+      await draw();
+      expect(screenText(tree!)).not.toContain("Backwork");
+    });
+
+    it("lists the files, and a tap hands one to the share sheet", async () => {
+      await draw();
+      await press("Backwork");
+      const text = screenText(tree!);
+      expect(text).toContain("1 file");
+      expect(
+        tree!.root.findAll((node) => node.props.placeholder === "Search 1 file").length,
+      ).toBeGreaterThan(0);
+      expect(text).toContain("Midterm 2");
+      expect(text).toContain("MATH 1010 · Mathematics · Midterm 2 · Student Copy · Fall 2025");
+      await press("Midterm 2");
+      expect(state.fetchBackwork).toHaveBeenCalledWith("bw-1");
+      expect(shareDocumentFile).toHaveBeenCalledWith(
+        "bw-1",
+        expect.anything(),
+        expect.any(Function),
+      );
+    });
+
+    it("keeps its long press to saving, Details and an admin's Delete", async () => {
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      let text = screenText(tree!);
+      expect(text).toContain("Save or share");
+      expect(text).toContain("Details");
+      expect(text).not.toContain("Delete");
+      act(() => tree?.unmount());
+      state.permissions = ["backwork:upload", "backwork:admin"];
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      text = screenText(tree!);
+      expect(text).toContain("Delete");
+      expect(text).not.toContain("Rename");
+    });
+
+    it("presents only the latest tap's share sheet", async () => {
+      state.backwork = [
+        ...state.backwork,
+        { ...(state.backwork[0] as object), id: "bw-2", title: "Final 1", storage_path: "chapters/c/backwork/bw-2/f.pdf" },
+      ];
+      const asked: Array<() => boolean> = [];
+      vi.mocked(shareDocumentFile).mockImplementation(async (_id, _read, shouldPresent) => {
+        asked.push(shouldPresent);
+        return true;
+      });
+      // The first file's link arrives only after the second tap.
+      type Read = { id: string; downloadUrl: string };
+      let release: (value: Read) => void = () => {};
+      state.fetchBackwork.mockImplementationOnce(
+        () => new Promise<Read>((resolve) => (release = resolve)),
+      );
+      await draw();
+      await press("Backwork");
+      await press("Midterm 2");
+      await press("Final 1");
+      await act(async () => release({ id: "bw-1", downloadUrl: "https://files.test/a" }));
+      expect(asked).toHaveLength(2);
+      // The second's sheet was asked for first; the first, once its link
+      // came, is not presented over it.
+      expect(asked[1]!()).toBe(false);
+    });
+
+    it("greys an admin's Delete on a lapsed chapter", async () => {
+      state.permissions = ["backwork:upload", "backwork:admin"];
+      state.hold = "This chapter's plan has lapsed";
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      const del = named("Delete");
+      expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("says drafts wait on the web", async () => {
+      state.drafts = [{ id: "d1" }];
+      await draw();
+      await press("Backwork");
+      expect(screenText(tree!)).toContain(
+        "1 of your uploads is a draft only you can see. Finish them on the web.",
+      );
+    });
+  });
+
+  describe("Minutes as one dated list (R7Find)", () => {
+    beforeEach(() => {
+      resetResourceRowIds();
+      state.data = resources(r7FindLibrary());
+      state.meetings = r7FindMeetings();
+      state.toWrite = r7FindToWrite();
+    });
+
+    it("lists the minutes newest first in web's words, the series folder flattened", async () => {
+      await draw("folder-1");
+      const text = screenText(tree!);
+      expect(text).toContain("Not posted yet");
+      expect(text).toContain("Recruitment Committee, Tuesday, December 1");
+      expect(text).toContain("Tess Vaughn is drafting");
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("6 decisions · 18 action items");
+      expect(text).toContain("3 decisions");
+      expect(text).not.toContain("Posted by");
+      expect(text.indexOf("November 29")).toBeLessThan(text.indexOf("November 23"));
+      expect(text).toContain("Spring minutes.pdf");
+      expect(named("Chapter,")).toBeDefined();
+      // The series folder keeps its row, and its menu, under Series.
+      expect(text).toContain("Series");
+    });
+
+    // Today's Minutes view handed off from outside (3C13, #7305).
+    it("stands in the Minutes folder for today's Minutes view, every series in its list", async () => {
+      await draw(null, "minutes");
+      const text = screenText(tree!);
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("Cabinet Meeting, Monday, November 23");
+      expect(text).toContain("Series");
+    });
+
+    it("opens posted minutes at their meeting and a draft in the editor", async () => {
+      await draw("folder-1");
+      await press("Chapter, Sunday, November 29");
+      expect(router.push).toHaveBeenCalledWith("/x/event?id=event-m-29");
+      await press("Cabinet Meeting, Monday, November 30");
+      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-30");
+    });
+
+    it("starts minutes on a meeting with none with Write minutes", async () => {
+      state.startMinutes.mockResolvedValue({ id: "m-new", eventName: "x", existing: false });
+      await draw("folder-1");
+      await press("Write minutes");
+      expect(state.startMinutes).toHaveBeenCalledWith({
+        kind: "event",
+        event: { id: "event-dec-1", name: "Recruitment Committee" },
+      });
+      expect(router.push).toHaveBeenCalledWith("/x/minutes?id=m-new");
+    });
+
+    it("filters by meeting type from the header's Filter", async () => {
+      await draw("folder-1");
+      await press("Filter");
+      // The sheet's Meetings picker, offering each type with its count.
+      const picker = tree!.root.find(
+        (node) => node.props.label === "Meetings" && !!node.props.options,
+      );
+      expect(
+        (picker.props.options as { label: string }[]).map((option) => option.label),
+      ).toEqual(["All 4", "Chapter 1", "Exec 2", "Committees 1"]);
+      await act(async () => picker.props.onChange("exec"));
+      const text = screenText(tree!);
+      expect(text).not.toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("Cabinet Meeting, Monday, November 23");
+      expect(text).toContain("Meetings: Exec");
+    });
+
+    it("draws a series folder as the list for that series", async () => {
+      await draw("folder-2");
+      const text = screenText(tree!);
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).not.toContain("November 23");
+    });
   });
 });

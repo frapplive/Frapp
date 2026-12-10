@@ -1,0 +1,185 @@
+"use client";
+
+import { ChevronRight, X } from "lucide-react";
+import { useCallback } from "react";
+import {
+  WHO_CAN_WORDS,
+  permissionToggleFailed,
+  useWhoCan,
+  type WhoCanRow,
+} from "@repo/hooks";
+import { WHO_CAN_FOOTNOTE, WHO_CAN_ROLES_FOOTNOTE } from "@repo/validation";
+import { IconButton } from "../ui/icon-button";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { toast } from "../ui/toast";
+import { RowValue } from "./notifications-page";
+
+/**
+ * Who can on a feature page (3F7, #7449; R12Chapter): one row per
+ * permission of the tab's module, in the registry's words, showing who
+ * holds it ("Exec board, Officers and chairs"), and opening that
+ * permission's view in the window, its tiers as switches and the roles set
+ * apart from their tier. The model is `useWhoCan` (`@repo/hooks`), which
+ * the phone's `who-can.tsx` draws too.
+ */
+export function useWhoCanHere() {
+  const onError = useCallback(
+    (holder: { name: string }) =>
+      toast({ line: permissionToggleFailed(holder) }),
+    [],
+  );
+  return useWhoCan(onError);
+}
+
+export function WhoCanGroup({
+  moduleKey,
+  onOpen,
+}: {
+  moduleKey: string;
+  onOpen: (row: WhoCanRow) => void;
+}) {
+  const whoCan = useWhoCanHere();
+  const rows = whoCan.rowsFor(moduleKey);
+  if (rows.length === 0) return null;
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={WHO_CAN_WORDS.heading} />
+      {whoCan.failed ? (
+        <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />
+      ) : (
+        <Group>
+          {rows.map((row) => (
+            <Row
+              key={row.permission}
+              title={row.label}
+              onOpen={() => onOpen(row)}
+              trailing={
+                <>
+                  <RowValue>{row.value}</RowValue>
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:text-text-faint"
+                  />
+                </>
+              }
+            />
+          ))}
+        </Group>
+      )}
+      <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+        {WHO_CAN_FOOTNOTE}
+      </p>
+    </section>
+  );
+}
+
+/**
+ * One permission's view: the chapter's tiers as switches, then the roles
+ * that hold it apart from their tier, each with a way to take it away, and
+ * Add a role. Saved the moment a switch flips; what the rank rules (#4071)
+ * would refuse is held, with the reason.
+ */
+export function PermissionView({ row }: { row: WhoCanRow }) {
+  const whoCan = useWhoCanHere();
+  if (whoCan.failed) {
+    return <ErrorCard title={WHO_CAN_WORDS.failed} onRetry={whoCan.retry} />;
+  }
+  if (whoCan.loading) {
+    return (
+      <Skeleton label={WHO_CAN_WORDS.loading}>
+        <Group>
+          <SkeletonRow lead="none" />
+          <SkeletonRow lead="none" />
+        </Group>
+      </Skeleton>
+    );
+  }
+  const view = whoCan.viewOf(row.permission);
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      <p className="fr:m-0 fr:text-label fr:text-text-muted">
+        {row.description}
+      </p>
+      <section className="fr:flex fr:flex-col fr:gap-1">
+        <SectionHeader title={view.tierHeading} />
+        <Group>
+          {view.tiers.map(({ tier, held, reason, pending }) => (
+            <Row
+              key={tier.id}
+              title={tier.name}
+              meta={reason ?? undefined}
+              trailing={
+                <Switch
+                  label={tier.name}
+                  checked={held}
+                  disabled={!view.canEdit || reason !== null || pending}
+                  onCheckedChange={() => view.setTier(tier, held)}
+                />
+              }
+            />
+          ))}
+        </Group>
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+          {view.canEdit
+            ? WHO_CAN_FOOTNOTE
+            : `${WHO_CAN_FOOTNOTE} ${WHO_CAN_WORDS.cantChange}`}
+        </p>
+      </section>
+      {view.rolesApart.length > 0 ||
+      (view.canEdit && view.addable.length > 0) ? (
+        <section className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader
+            title={WHO_CAN_WORDS.rolesApart}
+            action={
+              view.canEdit && view.addable.length > 0 ? (
+                <Picker<string>
+                  value={null}
+                  placeholder={WHO_CAN_WORDS.addRole}
+                  label={WHO_CAN_WORDS.addRole}
+                  align="end"
+                  options={view.addable.map((role) => ({
+                    value: role.id,
+                    label: role.name,
+                  }))}
+                  onChange={(id) => {
+                    const role = view.addable.find((each) => each.id === id);
+                    if (role) view.add(role);
+                  }}
+                />
+              ) : undefined
+            }
+          />
+          {view.rolesApart.length > 0 ? (
+            <Group>
+              {view.rolesApart.map(({ role, kept, removable, pending }) => (
+                <Row
+                  key={role.id}
+                  title={role.name}
+                  meta={kept ? view.keptNote : undefined}
+                  trailing={
+                    removable ? (
+                      <IconButton
+                        label={WHO_CAN_WORDS.takeAway(role.name)}
+                        disabled={pending}
+                        onClick={() => view.takeAway(role)}
+                      >
+                        <X aria-hidden="true" />
+                      </IconButton>
+                    ) : undefined
+                  }
+                />
+              ))}
+            </Group>
+          ) : null}
+          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+            {WHO_CAN_ROLES_FOOTNOTE}
+          </p>
+        </section>
+      ) : null}
+    </div>
+  );
+}

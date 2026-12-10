@@ -19,7 +19,8 @@
  * deep link here trades a 2.1 finding for a 3.1.1 one.
  *
  * This also *removes* purchase-path copy that shipped before: `check-in.tsx`
- * and `lib/study/errors.ts` relayed the server's own message on their 403
+ * and the study errors module (now `packages/hooks/src/study/errors.ts`)
+ * relayed the server's own message on their 403
  * arms, which for an `incomplete` chapter reads "…complete checkout to use
  * this feature."
  *

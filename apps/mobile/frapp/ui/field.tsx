@@ -144,9 +144,10 @@ export function entryPaint(accent: ReturnType<typeof useAccent>) {
  * screen reader. While an error stands the name carries it ("Major, Add your
  * major"): iOS has no way to tie a description to a control, and a hint can
  * be turned off in VoiceOver. A name the screen passes itself replaces the
- * label's, and still carries the error.
+ * label's, and still carries the error. `NumberField` (`./number-field`)
+ * takes them from here too.
  */
-function useControl(
+export function useControl(
   props: Pick<TextInputProps, "onFocus" | "onBlur" | "accessibilityLabel">,
 ) {
   const accent = useAccent();

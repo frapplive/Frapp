@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";
 import {
   DRIVE_STATUS_WORDS,
@@ -14,6 +13,9 @@ import {
   type DriveSyncState,
 } from "@repo/hooks";
 import { errorCopy } from "@repo/hooks/error-copy";
+import { featurePage } from "@repo/hooks/settings-feature-page";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Symbol } from "../ui/symbol";
@@ -38,6 +40,7 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
   const status = useGoogleDriveStatus({ enabled });
   const sync = useSyncGoogleDrive();
   const [open, setOpen] = useState(false);
+  const go = useShellNav();
   const connection = status.data?.connection ?? null;
   if (!enabled || !status.data?.available || !connection) return null;
   const state = driveSyncState(connection, sync.isPending);
@@ -94,15 +97,19 @@ export function DriveStatusButton({ enabled }: { enabled: boolean }) {
                 )
               }
             />
-            {/* Who sees what it brings in and Disconnect stay on today's
-                Documents screen until the new look draws them (#7505). */}
+            {/* Drive's own settings: Settings › Chapter › Resources (3F8). */}
             <Button
               size="base"
               symbol="settings"
               label={DRIVE_STATUS_WORDS.settings}
               onPress={() => {
                 setOpen(false);
-                router.push({ pathname: "/documents" });
+                go(
+                  settingsPageRoute(featurePage("resources"), {
+                    tab: "documents",
+                    view: "drive",
+                  }),
+                );
               }}
             />
           </View>

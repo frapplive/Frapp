@@ -14,6 +14,7 @@
  */
 
 import {
+  DEFAULT_POINT_WORDS,
   DEFAULT_TIER_WORD,
   VOCABULARY_DEFAULTS,
   getArchetype,
@@ -312,15 +313,23 @@ export function chapterArchetypeSwitchPatch(
 // ── Vocabulary ──────────────────────────────────────────────────────────
 
 export type ChapterVocabularyKey =
-  "recruitment" | "pledge" | "class" | "order" | "tier";
+  "recruitment" | "pledge" | "class" | "order" | "tier" | "point" | "points";
 
-/** The five words, in the order both apps draw them. */
-export const CHAPTER_VOCABULARY_FIELDS: readonly {
+type ChapterVocabularyField = {
   key: ChapterVocabularyKey;
   label: string;
   /** The word a blank field falls back to, shown as its placeholder. */
   placeholder: (archetype: Archetype) => string;
-}[] = [
+};
+
+/**
+ * The five one-word terms, in the order today's two Vocabulary pages draw
+ * them (`apps/web/components/settings/settings-org-tab.tsx`,
+ * `apps/mobile/components/settings/chapter-vocabulary-page.tsx`). The new
+ * Settings draws `CHAPTER_VOCABULARY_TERMS`, which adds the sixth, Points
+ * (#6531); today's pages are frozen and keep their five.
+ */
+export const CHAPTER_VOCABULARY_FIELDS: readonly ChapterVocabularyField[] = [
   {
     key: "recruitment",
     label: "Recruitment process",
@@ -341,18 +350,53 @@ export const CHAPTER_VOCABULARY_FIELDS: readonly {
   { key: "tier", label: "Role tier", placeholder: () => DEFAULT_TIER_WORD },
 ];
 
+/**
+ * The new Settings' Vocabulary (3F4, #7446): six terms, each a group of the
+ * words it stores. Points stores two, one and many (#6531: "merit" and
+ * "merits"), because a plural isn't always the word with an s.
+ */
+export const CHAPTER_VOCABULARY_TERMS: readonly {
+  id: string;
+  title: string;
+  fields: readonly ChapterVocabularyField[];
+}[] = [
+  ...CHAPTER_VOCABULARY_FIELDS.map((field) => ({
+    id: field.key,
+    title: field.label,
+    fields: [field],
+  })),
+  {
+    id: "points",
+    title: "Points term",
+    fields: [
+      {
+        key: "point",
+        label: "One",
+        placeholder: () => DEFAULT_POINT_WORDS.point,
+      },
+      {
+        key: "points",
+        label: "More than one",
+        placeholder: () => DEFAULT_POINT_WORDS.points,
+      },
+    ],
+  },
+];
+
+/** Every word the chapter can name, in the new Vocabulary's order. */
+export const CHAPTER_VOCABULARY_KEYS: readonly ChapterVocabularyKey[] =
+  CHAPTER_VOCABULARY_TERMS.flatMap((term) =>
+    term.fields.map((field) => field.key),
+  );
+
 export type ChapterVocabularyDraft = Record<ChapterVocabularyKey, string>;
 
 export function chapterVocabularyDraftOf(
   vocabulary: Readonly<Record<string, string | undefined>>,
 ): ChapterVocabularyDraft {
-  return {
-    recruitment: vocabulary.recruitment ?? "",
-    pledge: vocabulary.pledge ?? "",
-    class: vocabulary.class ?? "",
-    order: vocabulary.order ?? "",
-    tier: vocabulary.tier ?? "",
-  };
+  return Object.fromEntries(
+    CHAPTER_VOCABULARY_KEYS.map((key) => [key, vocabulary[key] ?? ""]),
+  ) as ChapterVocabularyDraft;
 }
 
 /**
@@ -369,17 +413,27 @@ export function chapterVocabularyFieldPatch(
   return { vocabulary: { [key]: next.trim() } };
 }
 
-/** The Vocabulary row's value: "Custom" once any word differs from the type's. */
+/**
+ * The Vocabulary row's value: "Custom" once any word its page draws differs
+ * from the type's. A blank stored word reads as the type's. Today's pages
+ * draw the five (`CHAPTER_VOCABULARY_FIELDS`, the default), so a chapter
+ * that named only its points doesn't read "Custom" there with nothing to
+ * show; the new page passes `CHAPTER_VOCABULARY_KEYS`.
+ */
 export function chapterVocabularyValue(
   vocabulary: Readonly<Record<string, string | undefined>>,
   archetypeKey: string,
+  keys: readonly ChapterVocabularyKey[] = CHAPTER_VOCABULARY_FIELDS.map(
+    (field) => field.key,
+  ),
 ): "Custom" | "Defaults" {
   const defaults: Record<string, string | undefined> = {
     ...VOCABULARY_DEFAULTS[getArchetype(archetypeKey).key],
   };
-  const custom = CHAPTER_VOCABULARY_FIELDS.some(
-    ({ key }) => !!vocabulary[key] && vocabulary[key] !== defaults[key],
-  );
+  const custom = keys.some((key) => {
+    const word = vocabulary[key]?.trim();
+    return !!word && word !== defaults[key];
+  });
   return custom ? "Custom" : "Defaults";
 }
 

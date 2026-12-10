@@ -44,6 +44,7 @@ import {
 } from '#domain/repositories/chapter.repository.interface';
 import {
   chatPushPreview,
+  chatPushThreadId,
   type ChatPushForwardedCopy,
 } from '../services/chat-push-preview';
 import {
@@ -150,14 +151,6 @@ export const CHAT_PUSH_CATCH_UP_MAX_PAGES = 10;
  * which would push every member already looking at the conversation.
  */
 export const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
-
-/**
- * The iOS stack a chat push joins (`PushPayload.threadId`): one per channel,
- * which for a DM is one per person.
- */
-function chatPushThreadId(channelId: string): string {
-  return `chat:${channelId}`;
-}
 
 /**
  * A stored message in the shape Realtime delivers it, for the catch-up
@@ -337,9 +330,9 @@ export function fanOutStartTime(createdAt: string, now: number): Date {
  * one sender used to collapse at its third message into "3 new messages" and
  * push nothing for the rest of that minute, so members had to open the app to
  * read it. Now each message pushes on its own, the way a messenger does. An
- * iPhone stacks them by conversation (`threadId`); Android shows each on its
- * own under the system's per-app bundling (per-conversation stacking there is
- * #7079). A member who finds a channel noisy turns it down to mentions or
+ * iPhone stacks them by conversation (`threadId`); Android's own receiver
+ * (`apps/mobile/modules/chat-push`) stacks them by channel from 0.18.0
+ * (#7079). A member who finds a channel noisy turns it down to mentions or
  * mutes it.
  *
  * Sandbox note: the realtime subscription is opened on

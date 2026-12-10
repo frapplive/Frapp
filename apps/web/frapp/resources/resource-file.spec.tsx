@@ -9,12 +9,12 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { buildResourceIndex, type ResourcesData } from "@repo/hooks";
 import {
-  buildResourceIndex,
-  type ResourceDocumentRow,
-  type ResourceFolderRow,
-  type ResourcesData,
-} from "@repo/hooks";
+  houseFileRow,
+  namedFolderRow,
+  resourcesDataFixture,
+} from "@repo/hooks/resources-fixtures";
 import { ShellWideProvider, useShellWideState } from "../shell/shell-wide";
 import { ResourcesPage } from "./resources-page";
 
@@ -53,6 +53,17 @@ const pdf = vi.hoisted(() => ({
 
 vi.mock("../ui/pdf", () => pdf);
 
+// The page's Documents view, with no Backwork and nothing held.
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: { permissions: [], enabledModules: {} },
+    places: new Set(),
+  }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,
@@ -66,7 +77,18 @@ const mutation = () => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Drive's Settings link reads who holds the chapter's config permissions.
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useResourcesData: () => state.data,
+  useMinutesMeetings: () => ({
+    meetings: [],
+    byId: new Map([
+      ["meeting-1", { id: "meeting-1", event_id: "event-1", status: "posted" }],
+    ]),
+    settled: true,
+    refetch: () => {},
+  }),
+  useMinutesList: () => ({ list: null, reread: () => {} }),
   useDocument: (id: string, options?: { enabled?: boolean }) => {
     state.queried.push({ id, enabled: options?.enabled ?? true });
     const link = state.links[id];
@@ -94,93 +116,40 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useDeleteDocumentFolder: () => mutation(),
 }));
 
-function folder(name: string, over: Partial<ResourceFolderRow> = {}): ResourceFolderRow {
-  return {
-    id: `folder-${name}`,
-    chapter_id: "chapter-1",
-    name,
-    sort_order: 0,
-    created_at: "2026-11-01T00:00:00Z",
-    pinned_at: null,
-    who_can_see: null,
-    can_edit: [],
-    can_manage: [],
-    my_level: "view",
-    my_can_add: false,
-    drive_folder_id: null,
-    minutes_series_key: null,
-    ...over,
-  };
-}
-
-function doc(id: string, title: string, over: Partial<ResourceDocumentRow> = {}): ResourceDocumentRow {
-  return {
-    id,
-    chapter_id: "chapter-1",
-    title,
-    description: null,
-    folder: "House",
-    storage_path: `chapter-1/${id}.pdf`,
-    uploaded_by: "user-uploader",
-    created_at: "2026-11-01T00:00:00Z",
-    content_type: "application/pdf",
-    byte_size: 1024,
-    document_type: null,
-    effective_date: null,
-    pinned_at: null,
-    drive_file_id: null,
-    drive_modified_at: null,
-    drive_url: null,
-    drive_held_folder_id: null,
-    drive_link_status: null,
-    drive_synced_at: null,
-    who_can_see: null,
-    meeting_id: null,
-    ...over,
-  };
-}
-
-const LETTERS = doc("d-letters", "How to Order Letters", {
+const LETTERS = houseFileRow("d-letters", "How to Order Letters", {
   drive_file_id: "drive-letters",
   drive_url: "https://drive.google.com/file/d/letters/view",
   uploaded_by: null,
 });
-const BYLAWS = doc("d-bylaws", "Bylaws");
-const PHOTO = doc("d-photo", "House photo", {
+const BYLAWS = houseFileRow("d-bylaws", "Bylaws");
+const PHOTO = houseFileRow("d-photo", "House photo", {
   content_type: "image/jpeg",
   storage_path: "chapter-1/photo.jpg",
 });
-const SHEET = doc("d-sheet", "Fall budget", {
+const SHEET = houseFileRow("d-sheet", "Fall budget", {
   content_type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
   storage_path: "chapter-1/budget.xlsx",
   drive_file_id: "drive-budget",
   drive_url: "https://drive.google.com/file/d/budget/view",
   uploaded_by: null,
 });
-const NOTES = doc("d-notes", "Notes", {
+const NOTES = houseFileRow("d-notes", "Notes", {
   content_type: "text/plain",
   storage_path: "chapter-1/notes.txt",
 });
-const MINUTES = doc("d-minutes", "Chapter meeting", {
+const MINUTES = houseFileRow("d-minutes", "Chapter meeting", {
   content_type: null,
   meeting_id: "meeting-1",
   folder: "Minutes",
 });
 
 function data(): ResourcesData {
-  const folders = [folder("House", { my_level: "manage" }), folder("Minutes")];
-  const documents = [LETTERS, BYLAWS, PHOTO, SHEET, NOTES, MINUTES];
-  return {
-    index: buildResourceIndex(folders, documents),
-    folderRows: folders,
-    viewer: { userId: "user-officer", manages: true, uploads: true },
-    audience: () => "Everyone",
-    loading: false,
-    failed: false,
-    error: undefined,
-    retrying: false,
-    retry: vi.fn(),
-  };
+  return resourcesDataFixture({
+    folders: [namedFolderRow("House", { my_level: "manage" }), namedFolderRow("Minutes")],
+    documents: [LETTERS, BYLAWS, PHOTO, SHEET, NOTES, MINUTES],
+    viewer: { userId: "user-officer" },
+    over: { audience: () => "Everyone", error: undefined },
+  });
 }
 
 const PAGES = 40;
@@ -280,9 +249,8 @@ describe("opening a file by its address", () => {
   it("opens a meeting's minutes at their meeting, which is no file", () => {
     open("d-minutes");
     draw();
-    expect(state.replace).toHaveBeenCalledWith(
-      expect.stringContaining("meeting-1"),
-    );
+    // Where Resources' rows open them: the meeting's page.
+    expect(state.replace).toHaveBeenCalledWith("/events?event=event-1");
   });
 });
 
@@ -609,7 +577,7 @@ describe("moving between files", () => {
 
   it("names an image it can't draw as a file, not a photo", () => {
     state.data = data();
-    const icon = doc("d-icon", "Crest", {
+    const icon = houseFileRow("d-icon", "Crest", {
       content_type: "image/x-icon",
       storage_path: "chapter-1/crest.ico",
     });

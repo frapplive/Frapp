@@ -60,6 +60,18 @@ describe("sidePaneFor", () => {
     }
   });
 
+  it("opens a member's profile over Members, and lets a thread take it (#7590)", () => {
+    const base = { ...OPEN, membersShown: true, channel: true };
+    expect(sidePaneFor({ ...base, threadId: null, person: "u9" })).toEqual({
+      kind: "person",
+      userId: "u9",
+    });
+    expect(sidePaneFor({ ...base, threadId: "m1", person: "u9" })).toEqual({
+      kind: "thread",
+      rootId: "m1",
+    });
+  });
+
   it("lets a thread take the pane from a search, and gives it back when the thread closes", () => {
     const search = { ...OPEN, membersShown: true, asked: "search" as const };
     expect(sidePaneFor({ ...search, threadId: "m1", channel: true })).toEqual({
@@ -209,6 +221,9 @@ describe("opensThread", () => {
 const KIT: RowKit = {
   viewerId: "u1",
   authorOf: () => ({ name: "Elias Brandt", src: null, tint: null }),
+  openProfile: null,
+  mentionedIn: () => null,
+  forwardOf: () => null,
   nameOf: () => "Tess Vaughn",
   reactionsOf: (message) => message.reactions,
   quoteOf: () => null,

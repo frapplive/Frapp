@@ -30,7 +30,8 @@ const copy = PROFILE_FIELD_COPY;
  * with the switch that shares it, in the Edit sheet's order, labels and
  * limits (`edit-profile-sheet.tsx`), with the year width and birthday labels
  * from `lib/more/edit-profile.ts`. The rules are the sheet's too
- * (`aboutYouPatch`, `typedPhone`, `tidiedPhone`); this only draws the draft
+ * (`aboutYouPatch`, `typedPhone`, `tidiedPhone`, in
+ * `packages/hooks/src/profile-draft.ts`); this only draws the draft
  * the host holds and the refusal it says to show.
  *
  * Onboarding's own field (`OnboardingTextInput`), not the sheet's

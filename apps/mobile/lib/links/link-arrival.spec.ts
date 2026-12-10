@@ -7,12 +7,17 @@ import {
   activityHandoff,
   arrivedByLink,
   calendarDayHandoff,
+  documentsHandoff,
   eventHandoff,
   eventsHandoff,
   markLinkArrival,
   markTargetArrival,
   taskHandoff,
 } from "./link-arrival";
+import {
+  MINUTES_DOCUMENTS_HREF,
+  minutesDocumentsHref,
+} from "@/lib/more/document-links";
 
 /**
  * Old event and check-in links on the phone (#7412): only an arrival from
@@ -35,6 +40,22 @@ describe("the link mark", () => {
     }
   });
 
+  it("marks today's minutes screens, which hand off to the meeting (3B12)", () => {
+    expect(markLinkArrival("/minutes-details?id=m")).toBe(
+      "/minutes-details?id=m&from=link",
+    );
+    expect(markLinkArrival("frapp://minutes-transcript?id=m")).toBe(
+      "frapp://minutes-transcript?id=m&from=link",
+    );
+    // "Minutes posted" pushes today's minutes screen.
+    expect(
+      markTargetArrival({ pathname: "/minutes-details", params: { id: "m" } }),
+    ).toEqual({
+      pathname: "/minutes-details",
+      params: { id: "m", from: "link" },
+    });
+  });
+
   it("marks a check-in or event route in every form a link takes", () => {
     expect(markLinkArrival("https://app.frapp.live/check-in?event=e&t=x")).toBe(
       "https://app.frapp.live/check-in?event=e&t=x&from=link",
@@ -53,7 +74,7 @@ describe("the link mark", () => {
 
   it("leaves every other route, and a path already marked, as it came", () => {
     for (const link of [
-      "/minutes-details?id=m",
+      "/minutes-series?id=m",
       "frapp://chat?channelId=c",
       "https://app.frapp.live/join?t=abc",
       "/event-details?id=e&from=link",
@@ -118,6 +139,38 @@ describe("the link mark", () => {
     expect(markLinkArrival("/event-details?id=e1&from=calendar")).toBe(
       "/event-details?id=e1&from=link",
     );
+  });
+});
+
+describe("Resources' old routes (3C13)", () => {
+  it("marks Documents, its Minutes view and the Minutes route", () => {
+    expect(markLinkArrival("frapp://documents?type=minutes")).toBe(
+      "frapp://documents?type=minutes&from=link",
+    );
+    expect(markLinkArrival("/documents")).toBe("/documents?from=link");
+    expect(markLinkArrival("frapp://minutes")).toBe("frapp://minutes?from=link");
+    // Another site's https `/documents` is nothing of ours.
+    expect(markLinkArrival("https://example.com/documents")).toBe(
+      "https://example.com/documents",
+    );
+  });
+
+  it("carries the mark from the Minutes route on to Documents, and only a mark", () => {
+    expect(minutesDocumentsHref(true)).toEqual({
+      pathname: "/documents",
+      params: { type: "minutes", from: "link" },
+    });
+    expect(minutesDocumentsHref(false)).toBe(MINUTES_DOCUMENTS_HREF);
+  });
+
+  it("opens the new Resources on its Minutes folder for the Minutes view, else its top", () => {
+    expect(documentsHandoff("minutes")).toEqual({
+      path: "/x/resources?type=minutes",
+      subject: null,
+    });
+    expect(documentsHandoff(["minutes"]).path).toBe("/x/resources?type=minutes");
+    expect(documentsHandoff(undefined).path).toBe("/x/resources");
+    expect(documentsHandoff("pdf").path).toBe("/x/resources");
   });
 });
 

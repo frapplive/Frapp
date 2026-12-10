@@ -85,10 +85,6 @@ export const CLIENT_CONTRACT_ERROR_CODES = [
   // An action item saved for more than one of a member, several members and
   // everyone invited (#6449): the draft's pickers set one.
   "meeting.action_item.who",
-  // The new Frapp preview switch (#6443): the clients draw no switch for an
-  // account not on the allowlist, so turning it on from one is a client bug.
-  // Turning it off is never refused.
-  "new_frapp.not_allowed",
 ] as const;
 
 export const MEMBER_CAUSED_ERROR_CODES = [

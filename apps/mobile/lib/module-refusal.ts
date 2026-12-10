@@ -37,7 +37,7 @@ export function moduleRefusalOf(error: unknown): { moduleKey: string } | null {
 /**
  * Per-surface member copy (`writing.md` § Module off (mobile, cross-surface)).
  * Study's rows live with its other copy, as `MODULE_OFF_COPY` in
- * `lib/study/errors.ts`.
+ * `packages/hooks/src/study/errors.ts`.
  *
  * Each names the module as Settings → Modules labels it (`MODULE_CATALOG` in
  * `@repo/org-archetypes`), because that is the switch the officer turns back

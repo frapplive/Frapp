@@ -1,0 +1,267 @@
+"use client";
+
+import {
+  ChevronLeft,
+  ClipboardCopy,
+  FileSpreadsheet,
+  FileText,
+  FileDown,
+} from "lucide-react";
+import {
+  REPORT_PREVIEW_ROWS,
+  REPORTS_PAGE_WORDS as WORDS,
+  flattenReportRow,
+  useReportRun,
+  type ReportRun,
+} from "@repo/hooks/reports-settings";
+import {
+  reportFilterRows,
+  reportGenerateUnmet,
+  reportPdfDisabled,
+  reportPreviewState,
+} from "@repo/hooks/reports-report-model";
+import { reportPreviewHeading, type ReportKindKey } from "@repo/validation";
+import { usePaidWriteHold } from "../chat/chapter-modules";
+import { Button } from "../ui/button";
+import { Chip } from "../ui/chip";
+import { DateField } from "../ui/date-field";
+import { Menu, type MenuEntry } from "../ui/menu";
+import { Picker } from "../ui/picker";
+import { Group, Row } from "../ui/row";
+import { LinkButton, SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { toast } from "../ui/toast";
+import {
+  downloadLink,
+  exportReportRows,
+  type ReportExportFormat,
+} from "./reports-export";
+
+function tell(line: string) {
+  toast({ line });
+}
+
+/**
+ * One report inside the window (3F10, #7452): its filters as rows, Generate,
+ * then the preview with Export in its heading, acting on what was
+ * generated. The rules are `useReportRun`'s (`@repo/hooks/reports-settings`),
+ * which the phone's report screen draws too. Generate and the PDF are paid
+ * operations and wait on the chapter's subscription and the connection
+ * (`usePaidWriteHold`); CSV, Excel and the clipboard copy serialize the
+ * preview in memory, so they never do.
+ */
+export function ReportView({
+  kind,
+  onBack,
+}: {
+  kind: ReportKindKey;
+  onBack: () => void;
+}) {
+  const report = useReportRun({ kind, tell });
+  const { hold } = usePaidWriteHold();
+  return (
+    <section className="fr:flex fr:flex-col fr:gap-4">
+      <div>
+        <LinkButton onClick={onBack} className="fr:inline-flex fr:items-center">
+          <ChevronLeft aria-hidden="true" className="fr:size-icon-small" />
+          {WORDS.title}
+        </LinkButton>
+      </div>
+      <div className="fr:flex fr:flex-col fr:gap-1">
+        <SectionHeader title={WORDS.kinds[kind]} />
+        <Filters report={report} />
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+          {WORDS.holds[kind]}
+        </p>
+      </div>
+      <div>
+        <Button
+          variant="main"
+          unmet={reportGenerateUnmet(report, hold)}
+          pending={report.generating}
+          onClick={() => void report.run()}
+        >
+          {WORDS.generate}
+        </Button>
+      </div>
+      <Preview report={report} hold={hold} />
+    </section>
+  );
+}
+
+function Filters({ report }: { report: ReportRun }) {
+  const rows = reportFilterRows(report).map((row) => (
+    <Row
+      key={row.key}
+      size="compact"
+      title={row.title}
+      meta={row.meta}
+      className={row.indented ? "fr:pl-10" : undefined}
+      trailing={
+        row.kind === "retry" ? (
+          <Button size="small" onClick={row.retry}>
+            {WORDS.retry}
+          </Button>
+        ) : row.kind === "date" ? (
+          <DateField size="chip" {...row.field} />
+        ) : (
+          <Picker<string> size="chip" align="end" {...row.picker} />
+        )
+      }
+    />
+  ));
+  if (rows.length === 0) return null;
+  return <Group>{rows}</Group>;
+}
+
+/** The preview: its heading with Export, the cut it carries, its rows. */
+function Preview({ report, hold }: { report: ReportRun; hold: string | null }) {
+  const { kind, preview, truncation } = report;
+  const exportTo = (format: ReportExportFormat) => {
+    const rows = report.exportRows();
+    if (rows.length === 0) return;
+    exportReportRows(rows, kind, format)
+      .then(() => {
+        const notice = report.exportedNotice(format === "sheets");
+        if (notice) tell(notice);
+        else if (format === "sheets") tell(WORDS.copied(rows.length));
+      })
+      .catch(() =>
+        tell(format === "sheets" ? WORDS.copyFailed : WORDS.exportFailed),
+      );
+  };
+  const pdf = () => {
+    void report.pdf().then((envelope) => {
+      if (!envelope) return;
+      downloadLink(envelope.url, envelope.filename);
+      tell(WORDS.pdfReady(kind, envelope));
+    });
+  };
+  const hasRows = preview !== null && preview.length > 0;
+  const entries: MenuEntry[] = [
+    {
+      label: WORDS.csv,
+      icon: <FileText />,
+      onSelect: () => exportTo("csv"),
+      disabled: !hasRows,
+    },
+    {
+      label: WORDS.xlsx,
+      icon: <FileSpreadsheet />,
+      onSelect: () => exportTo("xlsx"),
+      disabled: !hasRows,
+    },
+    {
+      label: WORDS.sheets,
+      icon: <ClipboardCopy />,
+      onSelect: () => exportTo("sheets"),
+      disabled: !hasRows,
+    },
+    "separator",
+    {
+      // The whole report, rendered by the server: it doesn't need a preview.
+      label: WORDS.pdf,
+      icon: <FileDown />,
+      onSelect: pdf,
+      disabled: reportPdfDisabled(report, hold),
+    },
+  ];
+
+  const state = reportPreviewState(report, hold);
+  let body;
+  if (state.kind === "loading") {
+    body = (
+      <Skeleton label={state.label}>
+        <Group>
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" />
+          <SkeletonRow lead="none" size="compact" />
+        </Group>
+      </Skeleton>
+    );
+  } else if (state.kind === "failed") {
+    body = (
+      <ErrorCard
+        title={state.title}
+        body={state.body}
+        onRetry={state.retry ? () => void report.run() : undefined}
+      />
+    );
+  } else if (state.kind === "empty") {
+    body = <EmptyLine>{state.line}</EmptyLine>;
+  } else {
+    body = <PreviewTable rows={state.rows} columns={report.columns} />;
+  }
+
+  return (
+    <section
+      aria-label={reportPreviewHeading(report.total)}
+      className="fr:flex fr:flex-col fr:gap-1"
+    >
+      <SectionHeader
+        title={reportPreviewHeading(report.total)}
+        count={
+          truncation?.truncated ? <Chip>{WORDS.incomplete}</Chip> : undefined
+        }
+        action={
+          <Menu
+            label={WORDS.export}
+            entries={entries}
+            trigger={<Button size="small">{WORDS.export}</Button>}
+          />
+        }
+      />
+      {report.cutLine ? (
+        <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+          {report.cutLine}
+        </p>
+      ) : null}
+      {body}
+    </section>
+  );
+}
+
+function PreviewTable({
+  rows,
+  columns,
+}: {
+  rows: readonly Record<string, unknown>[];
+  columns: readonly string[];
+}) {
+  return (
+    <div className="fr:overflow-x-auto fr:rounded-group fr:border fr:border-line">
+      <table className="fr:w-full fr:border-collapse fr:text-label">
+        <thead>
+          <tr>
+            {columns.map((key) => (
+              <th
+                key={key}
+                scope="col"
+                className="fr:px-3 fr:py-2 fr:text-left fr:font-medium fr:whitespace-nowrap fr:text-text-muted"
+              >
+                {key}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, REPORT_PREVIEW_ROWS).map((row, index) => {
+            const flat = flattenReportRow(row);
+            return (
+              <tr key={index} className="fr:border-t fr:border-line">
+                {columns.map((key) => (
+                  <td
+                    key={key}
+                    className="fr:px-3 fr:py-2 fr:whitespace-nowrap"
+                  >
+                    {flat[key] ?? ""}
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}

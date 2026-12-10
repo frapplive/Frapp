@@ -313,6 +313,8 @@ mobile), which put one fact on screen twice or three times.
 
 Messages are ordered by `created_at` (server timestamp). Optimistic messages use the client's local time but are re-sorted when the server response arrives with the canonical timestamp. This prevents ordering issues when clocks are slightly off.
 
+Ordering compares the instant `created_at` names, never its text: the same `timestamptz` can arrive as ISO (`2026-12-10T00:13:58.1+00:00`) or in Postgres's text form (`2026-12-10 00:13:58.1+00`), and as text the second sorts before every ISO row on the same UTC date. The cache rewrites every row to ISO as it enters, places rows by instant, and checks the order once more where every list reads it (`selectMessages` in `packages/chat-core/src/cache.ts`), drawing a cache some writer left out of order sorted and reporting it to Sentry as "Chat: message cache out of order" (#7581).
+
 ## Typing Indicators
 
 Typing indicators use Supabase Realtime Broadcast (ephemeral, not persisted). They are best-effort and non-critical.

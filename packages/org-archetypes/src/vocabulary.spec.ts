@@ -161,3 +161,32 @@ describe("the order term", () => {
     );
   });
 });
+
+// #6531: what a chapter calls its points, one and many.
+describe("the points terms", () => {
+  it('is "point" and "points" for every archetype', () => {
+    for (const key of Object.keys(ARCHETYPES) as (keyof typeof ARCHETYPES)[]) {
+      expect(VOCABULARY_DEFAULTS[key].point).toBe("point");
+      expect(VOCABULARY_DEFAULTS[key].points).toBe("points");
+    }
+  });
+
+  it("reads the chapter's own words, each on its own", () => {
+    const stored = memberViewVocabulary({
+      org_archetype: "ifc",
+      vocabulary: { point: "merit", points: "merits" },
+    });
+    expect(vocab("point", stored)).toBe("merit");
+    expect(vocab("points", stored)).toBe("merits");
+  });
+
+  it("falls back when a stored word is blank", () => {
+    const stored = memberViewVocabulary({
+      org_archetype: "nphc",
+      vocabulary: { point: " ", points: "" },
+    });
+    expect(vocab("point", stored)).toBe("point");
+    expect(vocab("points", stored)).toBe("points");
+    expect(vocab("points", { vocabulary: { points: "  " } })).toBe("points");
+  });
+});

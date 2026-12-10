@@ -1,7 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { layersOf, placed, NODE_MIN } from "../kit/work-graph.js";
+import { resetWords } from "../kit/meter.js";
+
 import type { InboxCard, ShellData, WorkData, WorkRow, WorkStop } from "../routes.js";
 import { answer, drawApp, liveStream } from "../testing/render.js";
 import { reordered } from "./work.js";
@@ -54,6 +55,7 @@ const row = (key: string, over: Partial<WorkRow> = {}): WorkRow => ({
   menu: { move: false, startNow: false, confirm: null, remove: false, release: false },
   parent: null,
   chips: [],
+  run: null,
   ...over,
 });
 
@@ -79,7 +81,17 @@ const DATA: WorkData = {
       title: "Running",
       empty: "Nothing is running.",
       folded: false,
-      rows: [row("issue-4", { symbol: "agent", word: "Working · last call 1m ago", start: 90, row: 14, menu: { move: false, startNow: false, confirm: null, remove: false, release: true } })],
+      rows: [
+        row("issue-4", {
+          symbol: "agent",
+          word: "Working · last call 1m ago",
+          start: 90,
+          row: 14,
+          menu: { move: false, startNow: false, confirm: null, remove: false, release: true },
+          pull: { number: 44, href: "/pulls/44", githubHref: "https://github.com/frapplive/Frapp/pull/44" },
+          run: { mark: "build", word: "Building", step: { at: 3, of: 6, name: "Write the tests" }, where: "Account A · 1 h 10 min", continuesAt: null, checks: { passed: 26, total: 27, running: 1, failed: 0 } },
+        }),
+      ],
     },
     {
       key: "up_next",
@@ -93,17 +105,6 @@ const DATA: WorkData = {
     },
     { key: "done", title: "Done today", empty: "Nothing merged today.", folded: true, rows: [row("pull-43", { symbol: "pr_merged", word: "Merged" })] },
   ],
-  graph: {
-    nodes: [
-      { key: "issue-2", number: 2, title: "Title issue-2", symbol: "plan", word: "Plan" },
-      { key: "issue-3", number: 3, title: "Title issue-3", symbol: "plan", word: "Plan" },
-      { key: "pull-43", number: 43, title: "Merged base", symbol: "pr_merged", word: "Merged" },
-    ],
-    edges: [
-      { from: "issue-2", to: "issue-3", solid: false },
-      { from: "pull-43", to: "issue-3", solid: true },
-    ],
-  },
 };
 
 /** Work at an address, with a console that answers presses with `said`. */
@@ -127,7 +128,7 @@ describe("the Work page (#7420)", () => {
     expect((document.querySelector("details.wfold") as HTMLDetailsElement).open).toBe(false);
     expect(screen.getByRole("img", { name: "1 of 3 at a time running" }).querySelectorAll(".slot.on")).toHaveLength(1);
     expect(within(rowEl("issue-1")).getByRole("img", { name: /^Plan done, Yes waits on you|Plan now/ })).toBeTruthy();
-    expect(within(rowEl("issue-4")).getByRole("img", { name: "Working · last call 1m ago" })).toBeTruthy();
+    expect(within(rowEl("issue-4")).getByRole("img", { name: "Building" })).toBeTruthy();
     // Up next is numbered in line order; a row that waits on the one above hangs under it, and the rest is a chip.
     expect(within(rowEl("issue-2")).getByLabelText("Place 1")).toBeTruthy();
     expect(rowEl("issue-3").classList.contains("tied")).toBe(true);
@@ -216,24 +217,28 @@ describe("the Work page (#7420)", () => {
     await waitFor(() => expect(posts(asked)).toEqual(["POST /queue/12/move to=end", "POST /queue/13/move to=before&before=12"]));
   });
 
-  it("draws the graph view at real pixel size, solid once merged and dashed while open, each node leading to its row", async () => {
-    await opened("/work?view=graph");
-    const nodes = screen.getByRole("list", { name: "Work and what it waits on" });
-    expect(within(nodes).getByRole("link", { name: "Title issue-3, waits on #2, #43" }).getAttribute("href")).toBe("/work#issue-3");
-    expect(document.querySelectorAll(".wge path.solid")).toHaveLength(1);
-    expect(document.querySelectorAll(".wge path.open")).toHaveLength(1);
-    const svg = document.querySelector(".wge") as SVGSVGElement;
-    expect(svg.getAttribute("viewBox")).toBeNull();
-    expect(Number(svg.getAttribute("width"))).toBeGreaterThan(0);
+  it("draws a running row as drawn (#7467): its moving mark, its plan's steps, its pull request on GitHub, its checks, where it runs", async () => {
+    await opened();
+    const running = rowEl("issue-4");
+    expect(running.querySelector(".rmk.build")).not.toBeNull();
+    expect(within(running).getByText("Building")).toBeTruthy();
+    const steps = within(running).getByRole("img", { name: "step 3 of 6 · Write the tests" });
+    expect([...steps.querySelectorAll("i")].map((one) => one.className)).toEqual(["d", "d", "n", "", "", ""]);
+    expect(within(running).getByRole("link", { name: "Pull request #44 on GitHub (new tab)" }).getAttribute("href")).toBe("https://github.com/frapplive/Frapp/pull/44");
+    expect(within(running).getByText("26/27 checks")).toBeTruthy();
+    expect(within(running).getByText("Account A · 1 h 10 min")).toBeTruthy();
+    // No track and no second "Build" on a running row: its state is said once.
+    expect(running.querySelector(".trk")).toBeNull();
+    expect(screen.queryByRole("link", { name: "Graph" })).toBeNull();
   });
-});
 
-describe("the graph's layout", () => {
-  it("puts each node right of everything it waits on, and never draws a node narrower than its minimum", () => {
-    expect(Object.fromEntries(layersOf(DATA.graph))).toEqual({ "issue-2": 0, "issue-3": 1, "pull-43": 0 });
-    const drawn = placed(DATA.graph, 200);
-    expect(drawn.node).toBe(NODE_MIN);
-    expect(drawn.at.get("issue-3")?.x).toBeGreaterThan((drawn.at.get("issue-2")?.x ?? 0) + NODE_MIN);
+  it("says when a paused start carries on, in place of its moving mark", async () => {
+    const paused = { ...DATA, sections: DATA.sections.map((section) => (section.key === "running" ? { ...section, rows: section.rows.map((one) => ({ ...one, run: { mark: "paused" as const, word: "Paused at Account A's limit", step: null, where: "Account A · 2 h", continuesAt: "2026-12-10T04:20:00Z", checks: null } })) } : section)) };
+    await opened("/work", undefined, paused);
+    const running = rowEl("issue-4");
+    expect(within(running).getByRole("img", { name: "Paused at Account A's limit" }).className).toBe("rmk paused");
+    // In the reader's own time, as the bar's meters say their resets.
+    expect(within(running).getByText(`Continues at ${resetWords("2026-12-10T04:20:00Z", Date.now())}`)).toBeTruthy();
   });
 });
 

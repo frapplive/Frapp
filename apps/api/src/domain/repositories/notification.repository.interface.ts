@@ -38,6 +38,19 @@ export interface INotificationRepository {
     options: { limit: number; withholdChatFrom?: readonly string[] },
   ): Promise<Notification[]>;
   findById(id: string, chapterId: string): Promise<Notification | null>;
+  /**
+   * Change a member's own row in place: its title, its data, whether it is
+   * read, and where it sorts (#7559, a reaction folding into the row its first one wrote).
+   */
+  update(
+    id: string,
+    userId: string,
+    chapterId: string,
+    patch: Pick<
+      Partial<Notification>,
+      'title' | 'data' | 'read_at' | 'created_at'
+    >,
+  ): Promise<void>;
   markRead(
     id: string,
     userId: string,

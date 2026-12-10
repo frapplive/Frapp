@@ -1,26 +1,23 @@
 "use client";
 
 import { Folder, Home } from "lucide-react";
-import { useState } from "react";
 import {
   RESOURCES_WORDS,
-  matchingFolderChoices,
-  moveChoiceNote,
-  moveFolderChoices,
-  placeNamer,
   useMoveDocuments,
-  type FolderChoice,
   type ResourceDocumentRow,
   type ResourcesData,
 } from "@repo/hooks";
-import { MOVE_DOCUMENT_TITLE } from "@repo/hooks/document-library";
-import { errorCopy } from "@repo/hooks/error-copy";
+import {
+  moveFilesKey,
+  moveResourceTitle,
+  useMoveResource,
+} from "@repo/hooks/use-resource-dialogs";
 import { Dialog } from "../ui/dialog";
 import { Face } from "../ui/face";
 import { SearchField } from "../ui/field";
 import { Group, Row } from "../ui/row";
 import { EmptyLine } from "../ui/states";
-import { toast } from "../ui/toast";
+import { RESOURCE_TOASTS } from "./resource-dialogs";
 
 /**
  * Move (3C6, #7298): one file, or the files selected in a folder, into
@@ -49,17 +46,13 @@ export function MoveResourceDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => (next ? undefined : onClose())}
-      title={
-        files.length === 1
-          ? MOVE_DOCUMENT_TITLE
-          : RESOURCES_WORDS.moveMany(files.length)
-      }
+      title={moveResourceTitle(files)}
       line={files.length === 1 ? files[0]!.title : undefined}
       size="wide"
     >
       {open ? (
         <MoveList
-          key={files.map((file) => file.id).join(",")}
+          key={moveFilesKey(files)}
           files={files}
           data={data}
           onClose={onClose}
@@ -81,36 +74,16 @@ function MoveList({
   onClose: () => void;
   onMoved?: () => void;
 }) {
-  const [query, setQuery] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const move = useMoveDocuments();
-  const folders = data.folderRows ?? [];
-  const choices = moveFolderChoices(
+  const { query, setQuery, error, nowhere, shown, meta, pick } = useMoveResource({
     files,
-    folders,
-    data.viewer,
-    RESOURCES_WORDS.top,
-    data.index ? placeNamer(data.index) : undefined,
-  );
-  const shown = matchingFolderChoices(choices, query);
+    data,
+    onClose,
+    onMoved,
+    move: useMoveDocuments(),
+    toasts: RESOURCE_TOASTS,
+  });
 
-  const pick = (choice: FolderChoice) => {
-    if (move.isPending) return;
-    setError(null);
-    move.mutate(
-      { document_ids: files.map((file) => file.id), folder: choice.name },
-      {
-        onSuccess: () => {
-          toast({ line: RESOURCES_WORDS.moved(choice.label) });
-          onMoved?.();
-          onClose();
-        },
-        onError: (failure) => setError(errorCopy(failure, undefined, { serverWritesForMembers: true })),
-      },
-    );
-  };
-
-  if (choices.length === 0) {
+  if (nowhere) {
     return <EmptyLine>{RESOURCES_WORDS.nowhereToMove}</EmptyLine>;
   }
   return (
@@ -136,30 +109,27 @@ function MoveList({
           <EmptyLine>{RESOURCES_WORDS.noFolderMatches}</EmptyLine>
         ) : (
           <Group>
-            {shown.map((choice) => {
-              const note = moveChoiceNote(files, folders, choice.name);
-              return (
-                <div
-                  key={choice.name ?? "top"}
-                  className="fr:border-t fr:border-line fr:first:border-t-0"
-                >
-                  <Row
-                    lead={
-                      <Face name={choice.label} shape="thing" size="medium">
-                        {choice.name === null ? (
-                          <Home aria-hidden="true" />
-                        ) : (
-                          <Folder aria-hidden="true" />
-                        )}
-                      </Face>
-                    }
-                    title={choice.label}
-                    meta={[choice.path, note].filter(Boolean).join(" · ") || undefined}
-                    onOpen={() => pick(choice)}
-                  />
-                </div>
-              );
-            })}
+            {shown.map((choice) => (
+              <div
+                key={choice.name ?? "top"}
+                className="fr:border-t fr:border-line fr:first:border-t-0"
+              >
+                <Row
+                  lead={
+                    <Face name={choice.label} shape="thing" size="medium">
+                      {choice.name === null ? (
+                        <Home aria-hidden="true" />
+                      ) : (
+                        <Folder aria-hidden="true" />
+                      )}
+                    </Face>
+                  }
+                  title={choice.label}
+                  meta={meta(choice)}
+                  onOpen={() => pick(choice)}
+                />
+              </div>
+            ))}
           </Group>
         )}
       </div>

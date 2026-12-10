@@ -5,6 +5,8 @@ import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   LEGACY_ADDRESS_PARAMS,
+  LEGACY_ADDRESS_VALUES,
+  MEETING_ADDRESSES,
   NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
@@ -112,12 +114,16 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "(RETURN_ADDRESS_PARAMS), so both stay on today's page (3A10, #7009).",
   "/x/documents":
     "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
-    "(#7294) and a file in its viewer (`document`) since 3C7 (#7299). A " +
-    "file's Who can see, the Minutes filter, a panel and a new upload stay on " +
-    "today's page until the rest of Stage 3C (#6453) builds them.",
+    "(#7294), a file in its viewer (`document`) since 3C7 (#7299), Upload " +
+    "(`panel`) and Who can see (`access`) since 3C6 and 3C9 (#7298, #7301), " +
+    "its Backwork view (`view`) since 3C12 (#7304), and today's Minutes " +
+    "view (`type=minutes`) and New's Upload (`new=1`) since 3C13 (#7305). " +
+    "New minutes (`new=minutes`) stays on today's page until the new look " +
+    "has a New minutes form.",
   "/x/members":
-    "The Directory's placeholder, served at /members. A link to a member or " +
-    "a tab stays on today's page until Stage 3D (#6454) builds this one.",
+    "The Directory, served at /members: it opens a list (`tab`), a sort " +
+    "(`sort`) and a member beside it (`member`) since 3D2 to 3D4 (#7434 to " +
+    "#7436). Today's new invite (`new`) stays on today's page.",
   "/x/rush":
     "Recruitment, served at /rush: it opens a prospect (3G3, #7474). Today's " +
     "All / Follow up view and a new prospect stay on today's page.",
@@ -125,9 +131,11 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "Profile's placeholder, served at /profile. A link that opens a part of " +
     "it stays on today's page until Stage 3D (#6454) builds this one.",
   "/x/settings":
-    "Settings' window at User, served at /settings since 3F1 (#6456). A " +
-    "link to one of today's settings pages or a role (`?tab=`, `?page=`) " +
-    "stays on today's page until 3F10 maps each onto the window's pages.",
+    "Settings' window at User, served at /settings since 3F1 (#6456). " +
+    "Since 3F10 (#7452) an old link (`?tab=`, `?page=`, a role) opens its " +
+    "page in the window; one naming a channel, a Discord import, a study " +
+    "zone or a member (`?channel=`, `?tool=`, `?zone=`, `?member=`) stays " +
+    "on today's page until the window's page reads it.",
 };
 
 /**
@@ -173,9 +181,9 @@ const NEW_TREE_ROUTES = dashboardRoutes(
 const NEW_TREE_NEW_ADDRESS: Readonly<Record<string, string>> = {
   "/x/settings/appearance":
     "Appearance (#6720), served at /settings/appearance: a member's own " +
-    "corners and spacing. Today's app has no page there. The flip PR adds " +
-    "its row to WEB_ADDRESSES and the spec's § Addresses, or Settings' " +
-    "stage (#6456) does if it gives the page another address first.",
+    "corners and spacing, a page of the Settings window under User since " +
+    "3F10 (#7452). Today's app has no page there. The flip PR adds its row " +
+    "to WEB_ADDRESSES and the spec's § Addresses.",
   "/x/settings/[page]":
     "One of User's pages in the Settings window (3F, #6456), served at " +
     "/settings/<page>. Today's app keeps them at /preferences. The flip PR " +
@@ -201,6 +209,9 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
     !(route in NEW_TREE_PUBLIC),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
+const keptValues: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = LEGACY_ADDRESS_VALUES;
 
 describe("every new-tree page has an address", () => {
   it("finds the new tree's pages", () => {
@@ -218,7 +229,10 @@ describe("every new-tree page has an address", () => {
   it.each(NEW_TREE_PAGES)(
     "%s opens its address's parameters, or is named with what its stage owes",
     (route) => {
-      const stillOnTodaysPage = (kept[realPathFor(route)] ?? []).length > 0;
+      const address = realPathFor(route);
+      const stillOnTodaysPage =
+        (kept[address] ?? []).length > 0 ||
+        Object.keys(keptValues[address] ?? {}).length > 0;
       expect(route in NEW_TREE_OWES).toBe(stillOnTodaysPage);
     },
   );
@@ -249,6 +263,17 @@ describe("every new-tree page has an address", () => {
         address,
       ).toBe(true);
     }
+  });
+
+  it("serves today's minutes addresses from the new tree's resolver pages (3B12, #7290)", () => {
+    // Not `NEW_FRAPP_ROUTES`: each of the three is rewritten on its own, and
+    // each has its page, which hands the address on to Calendar.
+    const resolvers = NEW_TREE_ROUTES.filter((route) =>
+      route.startsWith("/x/meetings/"),
+    );
+    expect(resolvers.map(asRedirectSource).sort()).toEqual(
+      [...MEETING_ADDRESSES].sort(),
+    );
   });
 
   it("names the same preview-only pages the routing does", () => {

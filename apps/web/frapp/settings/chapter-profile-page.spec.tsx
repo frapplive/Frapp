@@ -1,0 +1,384 @@
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  CHAPTER_PROFILE_OVERVIEW_WORDS,
+  chapterProfileSettingsFixture,
+  failedChapterRead,
+} from "@repo/hooks/chapter-profile-fixtures";
+
+const state = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
+  offline: false,
+  update: vi.fn(),
+  patch: vi.fn(),
+  setBackground: vi.fn(),
+  holiday: vi.fn(),
+  background: { background: "plain", holiday_season: true } as
+    { background: string; holiday_season: boolean } | undefined,
+  refetchChapter: vi.fn(),
+  refetchConfig: vi.fn(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("../ui/toast", () => ({ toast }));
+vi.mock("@/lib/providers/network-provider", () => ({
+  useNetwork: () => ({ isOffline: state.offline }),
+}));
+vi.mock("@/lib/downscale-image", () => ({
+  downscaleImage: async (image: unknown) => image,
+}));
+vi.mock("@repo/hooks", async () => {
+  const { chapterProfileHookMocks } =
+    await import("@repo/hooks/chapter-profile-fixtures");
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    ...chapterProfileHookMocks(state),
+    useChapterChatBackground: () => ({
+      data: state.background,
+      isError: false,
+      refetch: vi.fn(),
+    }),
+    useUploadChapterLogo: () => ({ mutateAsync: vi.fn(), isPending: false }),
+    useRemoveChapterLogo: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  };
+});
+
+import { ChapterProfilePage } from "./chapter-profile-page";
+
+function settings(over: Record<string, unknown> = {}) {
+  const refetch = {
+    chapter: state.refetchChapter,
+    config: state.refetchConfig,
+  };
+  return chapterProfileSettingsFixture(refetch, over);
+}
+
+const field = (name: string) => screen.getByRole("textbox", { name });
+
+/** Settings › Chapter › Chapter profile in the new look (3F4, #7446; R15Settings). */
+describe("Chapter profile", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.settings = settings();
+    state.offline = false;
+    state.background = { background: "plain", holiday_season: true };
+    state.update.mockResolvedValue({});
+    state.patch.mockResolvedValue({});
+    state.setBackground.mockResolvedValue({});
+  });
+
+  it("draws the board's fields and rows in its order, each with its value", () => {
+    const { container } = render(<ChapterProfilePage />);
+    const said = container.textContent ?? "";
+    const order = CHAPTER_PROFILE_OVERVIEW_WORDS.map((word) =>
+      said.indexOf(word),
+    );
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(field("Name")).toHaveValue("Northfield");
+    // Birthday posts lives on Chapter › Chat.
+    expect(said).not.toContain("Birthday posts");
+    expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
+  });
+
+  it("saves a field when it is left, sending only that field, with a quiet check", async () => {
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("University"));
+    await userEvent.type(field("University"), "Northfield Tech");
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledWith({
+      university: "Northfield Tech",
+    });
+    expect(
+      await screen.findByRole("img", { name: "Saved" }),
+    ).toBeInTheDocument();
+  });
+
+  it("sends nothing for a field typed back to what is stored", async () => {
+    render(<ChapterProfilePage />);
+    await userEvent.type(field("Name"), "x{Backspace}{Enter}");
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("says a failed save under the field and puts the stored text back", async () => {
+    state.update.mockRejectedValue(new Error("nope"));
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "Northfield Alpha{Enter}");
+    expect(
+      await screen.findByText("Couldn't save. Try again."),
+    ).toBeInTheDocument();
+    expect(field("Name")).toHaveValue("Northfield");
+    expect(screen.queryByRole("img", { name: "Saved" })).toBeNull();
+  });
+
+  it("saves once on Enter, not again when the field is then left", async () => {
+    let land: (value: unknown) => void = () => {};
+    state.update.mockImplementation(
+      () => new Promise((resolve) => (land = resolve)),
+    );
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "Northfield Alpha{Enter}");
+    await userEvent.tab();
+    land({});
+    expect(
+      await screen.findByRole("img", { name: "Saved" }),
+    ).toBeInTheDocument();
+    await userEvent.click(field("Name"));
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps, and then saves, what is typed while a save is out", async () => {
+    const lands: ((value: unknown) => void)[] = [];
+    state.update.mockImplementation(
+      () => new Promise((resolve) => lands.push(resolve)),
+    );
+    render(<ChapterProfilePage />);
+    await userEvent.clear(field("Name"));
+    await userEvent.type(field("Name"), "Northfield{Enter}");
+    // Typed back to what is stored: nothing to send.
+    expect(state.update).not.toHaveBeenCalled();
+    await userEvent.type(field("Name"), " Alpha{Enter} Beta");
+    expect(state.update).toHaveBeenCalledTimes(1);
+    expect(state.update).toHaveBeenLastCalledWith({
+      name: "Northfield Alpha",
+    });
+    lands[0]!({});
+    expect(
+      await screen.findByRole("img", { name: "Saved" }),
+    ).toBeInTheDocument();
+    expect(field("Name")).toHaveValue("Northfield Alpha Beta");
+    await userEvent.tab();
+    expect(state.update).toHaveBeenCalledTimes(2);
+    expect(state.update).toHaveBeenLastCalledWith({
+      name: "Northfield Alpha Beta",
+    });
+  });
+
+  it("puts the stored text back on Escape", async () => {
+    render(<ChapterProfilePage />);
+    await userEvent.type(field("Name"), " Alpha{Escape}");
+    expect(field("Name")).toHaveValue("Northfield");
+  });
+
+  it("holds its shape while the chapter loads, and offers Try again when it fails", async () => {
+    state.settings = settings({
+      profile: undefined,
+      chapterQuery: { isError: false, refetch: state.refetchChapter },
+    });
+    const { rerender } = render(<ChapterProfilePage />);
+    expect(
+      screen.getByRole("status", { name: "Chapter profile" }),
+    ).toBeInTheDocument();
+    state.settings = settings({
+      profile: undefined,
+      chapterQuery: failedChapterRead(state.refetchChapter),
+    });
+    rerender(<ChapterProfilePage />);
+    expect(
+      screen.getByText("The chapter profile didn't load"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetchChapter).toHaveBeenCalled();
+  });
+
+  it("says in place when the config didn't load", async () => {
+    state.settings = settings({
+      configQuery: failedChapterRead(state.refetchConfig),
+    });
+    render(<ChapterProfilePage />);
+    expect(
+      screen.getByText("The chapter's look and details didn't load"),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(state.refetchConfig).toHaveBeenCalled();
+  });
+
+  it("holds every field offline", () => {
+    state.offline = true;
+    render(<ChapterProfilePage />);
+    expect(field("Name")).toBeDisabled();
+    expect(field("Donation link")).toBeDisabled();
+  });
+
+  it("reads, and says so, for a role that can't change it", () => {
+    state.settings = settings({ canManage: false, canEditProfile: false });
+    render(<ChapterProfilePage />);
+    expect(
+      screen.getByText("Your role can't change chapter settings."),
+    ).toBeInTheDocument();
+    expect(field("Name")).toBeDisabled();
+  });
+
+  it.each([
+    ["Chapter mark", "Short name"],
+    ["Accent color", "Custom color"],
+    ["Chat background", "Holiday background this season"],
+    ["Identity and founding", "Founded year"],
+    ["School and council", "IFC Fraternity"],
+    ["Vocabulary", "Points term"],
+  ])("opens %s from its row, and goes back", async (row, inside) => {
+    render(<ChapterProfilePage />);
+    await userEvent.click(screen.getByRole("button", { name: row }));
+    expect(screen.getAllByText(inside).length).toBeGreaterThan(0);
+    await userEvent.click(
+      screen.getByRole("button", { name: "Chapter profile" }),
+    );
+    expect(field("Name")).toBeInTheDocument();
+  });
+
+  it("opens a page from the address", () => {
+    render(<ChapterProfilePage view="vocabulary" />);
+    expect(screen.getByText("Points term")).toBeInTheDocument();
+  });
+
+  it("checks the founded year before sending anything", async () => {
+    render(<ChapterProfilePage view="identity" />);
+    await userEvent.clear(field("Founded year"));
+    await userEvent.type(field("Founded year"), "1600{Enter}");
+    expect(
+      await screen.findByText(/Enter a year between 1776/),
+    ).toBeInTheDocument();
+    expect(state.patch).not.toHaveBeenCalled();
+    await userEvent.clear(field("Founded year"));
+    await userEvent.type(field("Founded year"), "1905{Enter}");
+    expect(state.patch).toHaveBeenCalledWith({
+      branding: { founded_at: 1905 },
+    });
+  });
+
+  it.each([
+    ["read-only", { canManage: false, canEditProfile: false }, false],
+    ["offline", {}, true],
+  ] as const)("holds every Vocabulary word %s", (_, over, offline) => {
+    state.settings = settings(over);
+    state.offline = offline;
+    render(<ChapterProfilePage view="vocabulary" />);
+    const words = screen.getAllByRole("textbox");
+    expect(words.length).toBeGreaterThan(1);
+    for (const word of words) expect(word).toBeDisabled();
+  });
+
+  it.each([
+    ["read-only", { canManage: false, canEditProfile: false }, false],
+    ["offline", {}, true],
+  ] as const)("holds every Accent swatch %s", async (_, over, offline) => {
+    state.settings = settings(over);
+    state.offline = offline;
+    render(<ChapterProfilePage view="accent" />);
+    const swatches = screen
+      .getAllByRole("button")
+      .filter((button) => button.hasAttribute("aria-pressed"));
+    expect(swatches.length).toBeGreaterThan(1);
+    for (const swatch of swatches) expect(swatch).toBeDisabled();
+    expect(field("Custom color")).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
+    expect(state.update).not.toHaveBeenCalled();
+  });
+
+  it("puts the stored swatch back as the pressed one when its save fails", async () => {
+    let fail: (error: unknown) => void = () => {};
+    state.update.mockImplementation(
+      () => new Promise((_, reject) => (fail = reject)),
+    );
+    render(<ChapterProfilePage view="accent" />);
+    const purple = screen.getByRole("button", { name: "Purple" });
+    const crimson = screen.getByRole("button", { name: "Crimson" });
+    expect(purple).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(crimson);
+    expect(crimson).toHaveAttribute("aria-pressed", "true");
+    expect(purple).toHaveAttribute("aria-pressed", "false");
+    fail(new Error("nope"));
+    await vi.waitFor(() =>
+      expect(purple).toHaveAttribute("aria-pressed", "true"),
+    );
+    expect(crimson).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("hides Greek letters for an organization that never shows them", () => {
+    state.settings = settings({ lettersHidden: true });
+    render(<ChapterProfilePage view="identity" />);
+    expect(screen.queryByRole("textbox", { name: "Greek letters" })).toBeNull();
+  });
+
+  it("asks before switching the organization type", async () => {
+    render(<ChapterProfilePage view="type" />);
+    await userEvent.click(screen.getByRole("radio", { name: /NPC Sorority/ }));
+    expect(state.patch).not.toHaveBeenCalled();
+    const dialog = screen.getByRole("dialog");
+    expect(
+      within(dialog).getByText("Switch to NPC Sorority?"),
+    ).toBeInTheDocument();
+    await userEvent.click(
+      within(dialog).getByRole("button", { name: "Switch archetype" }),
+    );
+    expect(state.patch).toHaveBeenCalledWith(
+      expect.objectContaining({ org_archetype: "npc" }),
+    );
+  });
+
+  it("says a failed type switch", async () => {
+    state.patch.mockRejectedValue(new Error("nope"));
+    render(<ChapterProfilePage view="type" />);
+    await userEvent.click(screen.getByRole("radio", { name: /NPC Sorority/ }));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Switch archetype" }),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      line: "Couldn't switch the organization type. Try again.",
+    });
+  });
+
+  it("saves each word on its own, Points term's two included", async () => {
+    render(<ChapterProfilePage view="vocabulary" />);
+    expect(field("One")).toHaveAttribute("placeholder", "point");
+    await userEvent.type(field("More than one"), "merits");
+    await userEvent.tab();
+    expect(state.patch).toHaveBeenCalledWith({
+      vocabulary: { points: "merits" },
+    });
+  });
+
+  it("saves a swatch at once and says a failure", async () => {
+    state.update.mockRejectedValue(new Error("nope"));
+    render(<ChapterProfilePage view="accent" />);
+    await userEvent.click(screen.getByRole("button", { name: "Crimson" }));
+    expect(state.update).toHaveBeenCalledWith({ accent_color: "#A6192E" });
+    expect(toast).toHaveBeenCalledWith({
+      line: "Couldn't save the accent color. Try again.",
+    });
+  });
+
+  it("saves a background at once, and the holiday switch", async () => {
+    render(<ChapterProfilePage view="background" />);
+    await userEvent.click(screen.getByRole("radio", { name: "Midnight" }));
+    expect(state.setBackground).toHaveBeenCalledWith({
+      background: "midnight",
+      photo: undefined,
+    });
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Holiday background this season" }),
+    );
+    expect(state.holiday).toHaveBeenCalledWith(false, expect.anything());
+  });
+
+  it("saves the short name and the letters switch as their own keys", async () => {
+    render(<ChapterProfilePage view="mark" />);
+    await userEvent.type(field("Short name"), "NF{Enter}");
+    expect(state.patch).toHaveBeenCalledWith({
+      branding: { short_name: "NF" },
+    });
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Show Greek letters" }),
+    );
+    expect(state.patch).toHaveBeenCalledWith({
+      branding: { show_greek_letters: false },
+    });
+  });
+});

@@ -33,6 +33,7 @@ describe("the corners-and-spacing sets", () => {
         sheet: 24,
         button: 8,
         field: 8,
+        composer: 8,
       },
       size: { windowInset: 8, paneGap: 8, panePad: 24, screenInset: 12 },
     });
@@ -47,6 +48,7 @@ describe("the corners-and-spacing sets", () => {
         sheet: 18,
         button: 6,
         field: 6,
+        composer: 6,
       },
       size: { windowInset: 6, paneGap: 6, panePad: 20, screenInset: 10 },
     });
@@ -77,15 +79,25 @@ describe("the corners-and-spacing sets", () => {
     }
   });
 
-  it("keeps round buttons and fields on Soft, and gives the others the set's control corner", () => {
-    expect(shapeOverrides("soft").radius).toMatchObject({
-      button: radius.full,
-      field: radius.full,
-    });
-    for (const set of ["balanced", "crisp"] as const) {
+  // #7573: Paul squared the pills app-wide, so no set draws a button or a
+  // search field with round ends any more.
+  it("gives buttons and fields the set's control corner in every set", () => {
+    for (const set of SHAPE_SET_ORDER) {
       const { button, field, control } = shapeOverrides(set).radius;
       expect(button).toBe(control);
       expect(field).toBe(control);
+    }
+  });
+
+  // #7560: a composer that grows keeps one line's pill but stops its corner
+  // at half that height, so a long draft is a rounded rectangle.
+  it("rounds the composer's one line fully, and stops its corner there as it grows", () => {
+    // Half of one line as web draws it: 48 inside, a 1px edge each side.
+    expect(radius.composer).toBe((size.composer + 2) / 2);
+    expect(shapeOverrides("soft").radius.composer).toBe(25);
+    for (const set of ["balanced", "crisp"] as const) {
+      const { composer, control } = shapeOverrides(set).radius;
+      expect(composer).toBe(control);
     }
   });
 

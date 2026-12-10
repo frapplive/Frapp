@@ -7,6 +7,7 @@
  * app; this file owns only the window, the menus and what may leave it.
  */
 import { app, BrowserWindow, dialog, ipcMain, nativeImage, screen, session, shell, WebContentsView, type WebContents } from "electron";
+import { utimes } from "node:fs/promises";
 import path from "node:path";
 import { launchUrl, resolveAppOrigin, retryUrl } from "../shared/app-url";
 import { createAuthLinkGate, findAuthLink } from "../shared/auth-link";
@@ -14,6 +15,7 @@ import { markDescription, markPng, unreadMark } from "../shared/badge-overlay";
 import { parseOpenLink } from "../shared/open-link";
 import { appCommandStep, historyState, parseHistoryStep, stepHistory, STRIP_IPC } from "../shared/history";
 import { IPC, parseBadgeCount, parseExternalUrl, parseUnreadMessages } from "../shared/bridge";
+import { DownloadDates, parsePhotoDownloadDate } from "../shared/download-date";
 import { decideNavigation, isPermissionAllowed } from "../shared/navigation";
 import { offlinePageHtml, WINDOW_BACKGROUND } from "../shared/offline-page";
 import { closeAction, closeQuestion } from "../shared/close-choice";
@@ -383,6 +385,24 @@ function installBridge(): void {
     if (!fromApp(event) || count === null) return;
     unreadBadge = count;
     showUnreadMark();
+  });
+  // A chat photo the page is about to download, and when it was taken
+  // (#7567): its file is dated from that once it lands (`download-date.ts`).
+  const downloadDates = new DownloadDates();
+  ipcMain.on(IPC.datePhotoDownload, (event, url: unknown, takenAt: unknown) => {
+    const noted = parsePhotoDownloadDate(url, takenAt);
+    if (!fromApp(event) || noted === null) return;
+    downloadDates.note(noted.url, noted.date);
+  });
+  session.defaultSession.on("will-download", (_event, item) => {
+    const date = downloadDates.take(item.getURL());
+    if (!date) return;
+    item.once("done", (_done, state) => {
+      if (state !== "completed") return;
+      // Accessed now, modified when the photo was taken. A file the member
+      // moved or that can't be touched keeps today's date.
+      void utimes(item.getSavePath(), new Date(), date).catch(() => undefined);
+    });
   });
   ipcMain.on(IPC.setUnreadMessages, (event, value: unknown) => {
     const unread = parseUnreadMessages(value);

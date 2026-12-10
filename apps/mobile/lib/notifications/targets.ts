@@ -20,11 +20,14 @@
  * is worse than landing on the notification list, so anything unrecognized
  * falls through to `/notifications`, which can always render the row.
  *
- * Two emitted screens are deliberately absent: `chat_reports`, the officer
- * report queue (`ChatReportService`'s new-report notification), and
+ * Two emitted screens have no screen of today's app: `chat_reports`, the
+ * officer report queue (`ChatReportService`'s new-report notification), and
  * `discord_import`, the notice that a Discord import ended. Both are web
- * surfaces (`/chat-admin`, `/discord-import`) with no mobile route, so they
- * take the fallback above rather than a guess.
+ * surfaces (`/chat-admin`, `/discord-import`), so they take the fallback
+ * above rather than a guess. A new report's carries its screen there
+ * (`?screen=chat_reports`, which today's list ignores), so with the new
+ * Frapp on the tap opens the new Settings' report queue (3F10, #7452;
+ * `lib/links/settings-handoff.tsx`).
  *
  * ## Where the paths and parameter names come from
  *
@@ -199,6 +202,15 @@ const FALLBACK: NotificationTarget = {
 };
 
 /**
+ * A new report's screen (`CHAT_REPORTS_NOTIFICATION_SCREEN` in
+ * `@repo/hooks`), and the param the fallback list carries it in, which
+ * today's list ignores and the new Frapp's hand-off reads
+ * (`lib/links/settings-handoff.tsx`, 3F10 #7452).
+ */
+export const CHAT_REPORTS_SCREEN = "chat_reports";
+export const FALLBACK_SCREEN_PARAM = "screen";
+
+/**
  * The channel a chat push is about, or `null` for any other push. Reads the
  * same `target` a tap resolves (`{ screen: "chat", channelId }`).
  */
@@ -275,6 +287,12 @@ export function resolveNotificationTarget(
   if (meetingId) return { ...MINUTES, params: { id: meetingId } };
   const taskId = screen === "tasks" ? str(target, "taskId") : null;
   if (taskId) return taskTarget(taskId, str(target, "view"));
+  if (screen === CHAT_REPORTS_SCREEN) {
+    return {
+      ...FALLBACK,
+      params: { [FALLBACK_SCREEN_PARAM]: CHAT_REPORTS_SCREEN },
+    };
+  }
   const route = screen ? ROUTES[screen] : undefined;
   if (!route) return FALLBACK;
 

@@ -758,14 +758,13 @@ describe("the Pull requests tab and a pull request's page", () => {
     expect((JSON.parse((await page("/shell.json")).html) as { work: number }).work).toBe(numbers("needs_you").length);
   });
 
-  it("say so when nothing needs you, and when nothing is open", async () => {
+  it("say so when nothing is open, and draw no Needs you while nothing needs you", async () => {
     const github = await copying([pull(40), { ...pull(11), pull_request: null }], { 40: pullFixture("a", { mergeable_state: "blocked", runs: [] }) });
     await github.copy.refresh();
     const page = await pages(github);
     const read = async () => JSON.parse((await page("/work.json")).html) as WorkData;
     const first = await read();
     expect(first.sections.map((one) => [one.key, one.rows.length, one.empty])).toEqual([
-      ["needs_you", 0, "Nothing needs you."],
       ["running", 1, "Nothing is running."],
       ["up_next", 0, "Nothing is in line."],
       ["done", 0, "Nothing merged today."],

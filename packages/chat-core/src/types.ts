@@ -17,6 +17,7 @@ import {
   videoEmbedOf,
   type VideoEmbed,
 } from "@repo/validation";
+import { normalizeInstant } from "./instant-order";
 
 export const CHAT_MESSAGE_QUERY_ROOT = "chat" as const;
 
@@ -175,6 +176,9 @@ export const CHAT_MESSAGE_KINDS = [
   "role_picker",
   // Find a time (#6335): proposed times members answer Yes, If needed or No.
   "find_time",
+  // Posted minutes sent to a channel (#7285): a link with the meeting's
+  // name and day, never the minutes' words. Written only by the server.
+  "minutes",
 ] as const;
 export type ChatMessageKind = (typeof CHAT_MESSAGE_KINDS)[number];
 
@@ -810,9 +814,11 @@ export function normalizeRow(row: RawChatMessage): ChatMessage {
     pinned_at: row.pinned_at ?? null,
     pinned_by: row.pinned_by ?? null,
     ...flagOf(row),
-    edited_at: row.edited_at ?? null,
+    edited_at: row.edited_at ? normalizeInstant(row.edited_at) : null,
     is_deleted: Boolean(row.is_deleted) || row.deleted_at != null,
-    created_at: row.created_at,
+    // ISO whatever spelling the row came in, so every reader parses it alike
+    // (Hermes refuses Postgres's text form) and orders it by instant (#7581).
+    created_at: normalizeInstant(row.created_at),
     client_message_id: clientId,
     attachment_count: attachmentCount(row.metadata),
     ...attachmentPhotosField(row.metadata),

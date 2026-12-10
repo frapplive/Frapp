@@ -3,7 +3,6 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import { useMemberDisplayNames } from "@repo/hooks";
 import {
-  filterMinutesTasks,
   type MinutesComingUpRow,
   type MinutesDecisionRow,
   type MinutesPartRow,
@@ -11,29 +10,45 @@ import {
   type MinutesTaskRow,
   type MinutesTasksFilter,
   type MinutesYoursRow,
+  type DraftMinutes,
   type PostedMinutes,
+  type TabbedMinutes,
 } from "@repo/hooks/event-minutes";
+import {
+  minutesComingUpMeta,
+  minutesPeopleSections,
+  minutesTabEntries,
+  minutesTabsShown,
+  minutesTasksView,
+  useMinutesCanAddEvents,
+  useMinutesDecisionsOpened,
+  useMinutesShownRows,
+  withDraftActionItem,
+} from "@repo/hooks/minutes-tabs-view";
 import {
   MINUTES_DECISIONS_SHOWN,
   MINUTES_PEOPLE_SHOWN,
   MINUTES_PERSON_STATUS,
   MINUTES_TASKS_SHOWN,
-  minutesDecisionsCut,
-  minutesPreviewCuts,
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
+  MINUTES_DRAFT_COPY,
+  MINUTES_EDITOR_COPY,
+  type MeetingActionItem,
+  type MinutesDraftTaskRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
 import { handEventFormPrefill } from "@repo/chat-core/event-form";
-import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
 import { asRoute } from "@/lib/href";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
 import { FilterButton } from "../ui/filter-button";
+import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
@@ -45,6 +60,9 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { ActionItemWhoChip } from "./action-item-who";
+
+export { minutesTabsShown };
 
 /**
  * A posted meeting's tabs on its event screen (cutover 3B2 and 3B3, #7280
@@ -58,6 +76,11 @@ import { Symbol } from "../ui/symbol";
  * A Notes row pushes its part on its own screen (3B4, `minutes-part.tsx`).
  * Edit attendance stays the screen's action bar, beside who came (3A7), so
  * People draws no second button for it.
+ *
+ * The author's own draft is reviewed under the same tabs before it posts
+ * (3B7, #7289; R7Phones 8): Summary and Notes as they will read, Coming up
+ * read only, and Tasks as the action items stand, each with its who and its
+ * date to set, saved through the draft's editor (`DraftMinutes.editor`).
  */
 export function MinutesTabs({
   minutes,
@@ -67,7 +90,7 @@ export function MinutesTabs({
   onTab,
   onOpenPart,
 }: {
-  minutes: PostedMinutes;
+  minutes: TabbedMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
@@ -77,9 +100,16 @@ export function MinutesTabs({
   onOpenPart: (part: MinutesPart) => void;
 }) {
   const content = {
-    summary: <MinutesSummary summary={minutes.summary} />,
+    summary: (
+      <MinutesSummary summary={minutes.summary} draft={"editor" in minutes} />
+    ),
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
-    tasks: <MinutesTasksTab tasks={minutes.tasks} />,
+    tasks:
+      "editor" in minutes ? (
+        <DraftTasksTab minutes={minutes} />
+      ) : (
+        <MinutesTasksTab tasks={minutes.tasks} />
+      ),
     people: people ? (
       <MinutesPeopleTab people={people} waiting={peopleWaiting} />
     ) : null,
@@ -89,29 +119,31 @@ export function MinutesTabs({
       label={MINUTES_PAGE_COPY.tabsLabel(minutes.meeting.event_name)}
       value={tab}
       onChange={onTab}
-      tabs={minutesTabsShown(minutes.tabs, people).map((value) => ({
-        value,
-        label: MINUTES_TAB_COPY.tabs[value],
-        content: <View style={styles.tab}>{content[value]}</View>,
-      }))}
+      tabs={minutesTabEntries(minutes, people).map(
+        ({ value, label, draftCount }) => ({
+          value,
+          label,
+          // A draft's Tasks counts its action items (R7Phones 8: "Tasks 18").
+          ...(draftCount !== null ? { count: draftCount } : {}),
+          content: <View style={styles.tab}>{content[value]}</View>,
+        }),
+      )}
     />
   );
 }
 
-/** No dates are read for the create check: only who may make an event. */
-const NO_DATES: readonly { date: string; text: string }[] = [];
-
-/** The tabs drawn: People only where the chapter shows readers attendance. */
-export function minutesTabsShown(
-  tabs: readonly MinutesTab[],
-  people: MinutesPeople | null,
-): readonly MinutesTab[] {
-  return people ? tabs : tabs.filter((tab) => tab !== "people");
-}
-
-/** Summary (R7Phones 2): yours, In short, Coming up. */
-function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
-  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
+/**
+ * Summary (R7Phones 2): yours, In short, Coming up. A draft's Coming up is
+ * read only: nothing goes on the calendar before it posts.
+ */
+function MinutesSummary({
+  summary,
+  draft = false,
+}: {
+  summary: TabbedMinutes["summary"];
+  draft?: boolean;
+}) {
+  const canAddEvents = useMinutesCanAddEvents(draft);
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -206,9 +238,7 @@ function ComingUpRow({
   return (
     <Row
       title={row.day}
-      meta={
-        eventId ? `${row.text} · ${MINUTES_PAGE_COPY.onTheCalendar}` : row.text
-      }
+      meta={minutesComingUpMeta(row)}
       onOpen={eventId ? () => router.push(eventPath(eventId)) : undefined}
       trailing={
         eventId ? (
@@ -232,7 +262,7 @@ function MinutesNotes({
   notes,
   onOpenPart,
 }: {
-  notes: PostedMinutes["notes"];
+  notes: TabbedMinutes["notes"];
   onOpenPart: (part: MinutesPart) => void;
 }) {
   return (
@@ -294,18 +324,11 @@ function PartRow({ row, onOpen }: { row: MinutesPartRow; onOpen: () => void }) {
  * (R7Phones 3).
  */
 function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
-  const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set([0]));
-  const [all, setAll] = useState(false);
-  const cuts = minutesDecisionsCut(decisions.length);
-  const shown =
-    all || !cuts ? decisions : decisions.slice(0, MINUTES_DECISIONS_SHOWN);
-  const toggle = (index: number) =>
-    setOpened((now) => {
-      const next = new Set(now);
-      if (next.has(index)) next.delete(index);
-      else next.add(index);
-      return next;
-    });
+  const { isOpen, toggle } = useMinutesDecisionsOpened();
+  const { visible, cuts, moreLabel, toggleAll } = useMinutesShownRows(
+    decisions,
+    MINUTES_DECISIONS_SHOWN,
+  );
   return (
     <View>
       <SectionHeader
@@ -313,25 +336,18 @@ function Decisions({ decisions }: { decisions: MinutesDecisionRow[] }) {
         count={decisions.length}
       />
       <Group>
-        {shown.map((decision, index) => (
+        {visible.map((decision, index) => (
           <DecisionRow
             key={index}
             decision={decision}
-            open={opened.has(index)}
+            open={isOpen(index)}
             onToggle={() => toggle(index)}
           />
         ))}
       </Group>
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton
-            label={
-              all
-                ? MINUTES_PAGE_COPY.showFewer
-                : MINUTES_PAGE_COPY.showAll(decisions.length)
-            }
-            onPress={() => setAll(!all)}
-          />
+          <LinkButton label={moreLabel} onPress={toggleAll} />
         </View>
       ) : null}
     </View>
@@ -423,41 +439,17 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
       </View>
     );
   }
-  const shown = filterMinutesTasks(tasks, filter);
-  const filterButton =
-    tasks.mine > 0 ? (
-      <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
-        <Choice<MinutesTasksFilter>
-          label={copy.whose}
-          options={[
-            { value: "all", label: copy.everyones, count: tasks.total },
-            { value: "mine", label: copy.mine, count: tasks.mine },
-          ]}
-          value={filter}
-          onChange={setFilter}
-        />
-      </FilterButton>
-    ) : undefined;
-  const sections = [
-    {
-      key: "open",
-      title: copy.open,
-      count:
-        shown.overdue > 0
-          ? `${shown.open.length} · ${copy.overdue(shown.overdue)}`
-          : shown.open.length,
-      rows: shown.open,
-      // Open always heads the list while there is a Filter to hold.
-      action: filterButton,
-    },
-    { key: "done", title: copy.done, count: shown.done.length, rows: shown.done },
-    {
-      key: "not-tasks",
-      title: copy.notTasks,
-      count: shown.notTasks.length,
-      rows: shown.notTasks,
-    },
-  ];
+  const { sections, options } = minutesTasksView(tasks, filter);
+  const filterButton = (
+    <FilterButton form="worded" count={filter === "mine" ? 1 : 0}>
+      <Choice<MinutesTasksFilter>
+        label={copy.whose}
+        options={options}
+        value={filter}
+        onChange={setFilter}
+      />
+    </FilterButton>
+  );
   return (
     <>
       {filter === "mine" ? (
@@ -472,12 +464,12 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
       ) : null}
       {tasks.total === 0 ? <EmptyLine line={copy.none} /> : null}
       {sections.map((section) =>
-        section.rows.length > 0 || section.action ? (
+        section.rows.length > 0 || section.filterable ? (
           <CutSection
             key={`${section.key}-${filter}`}
             title={section.title}
             count={section.count}
-            action={section.action}
+            action={section.filterable ? filterButton : undefined}
             rows={section.rows}
             shown={MINUTES_TASKS_SHOWN}
             render={(row) => <TaskRow key={row.index} row={row} />}
@@ -485,6 +477,112 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
         ) : null,
       )}
     </>
+  );
+}
+
+/**
+ * A draft's Tasks (R7Phones 8, R7Draft): Has someone, the items that become
+ * tasks when it posts, then Nobody named, in the minutes and not yet tasks.
+ * Three show in each, then Show all. Each row's who and date are set in
+ * place, and its ⋯ removes it; every change is the draft's editor's.
+ */
+function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
+  const { tasks, editor } = minutes;
+  const items = editor.draft.content.action_items;
+  const change = (
+    index: number,
+    update: (item: MeetingActionItem) => MeetingActionItem | null,
+  ) => editor.edit({ action_items: withDraftActionItem(items, index, update) });
+  const render = (row: MinutesDraftTaskRow) => {
+    const item = items[row.index];
+    return item ? (
+      <DraftTaskRow
+        key={row.index}
+        row={row}
+        item={item}
+        onChange={(next) => change(row.index, () => next)}
+        onRemove={() => change(row.index, () => null)}
+      />
+    ) : null;
+  };
+  return (
+    <>
+      {tasks.total === 0 ? <EmptyLine line={MINUTES_DRAFT_COPY.none} /> : null}
+      {tasks.named.length > 0 ? (
+        <CutSection
+          title={MINUTES_DRAFT_COPY.hasSomeone}
+          count={tasks.named.length}
+          rows={tasks.named}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+      {tasks.nobody.length > 0 ? (
+        <CutSection
+          title={MINUTES_DRAFT_COPY.nobodyNamed}
+          count={`${tasks.nobody.length} · ${MINUTES_DRAFT_COPY.notYetTasks}`}
+          rows={tasks.nobody}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** One of a draft's action items: its words, who, when, and ⋯. */
+function DraftTaskRow({
+  row,
+  item,
+  onChange,
+  onRemove,
+}: {
+  row: MinutesDraftTaskRow;
+  item: MeetingActionItem;
+  onChange: (next: MeetingActionItem) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={styles.draftRow}>
+      <View style={styles.draftWords}>
+        <Text style={styles.draftTitle}>{row.title}</Text>
+        <View style={styles.draftChips}>
+          <ActionItemWhoChip
+            item={item}
+            label={MINUTES_DRAFT_COPY.who(row.title)}
+            onChange={onChange}
+          />
+          <DateField
+            size="chip"
+            label={MINUTES_DRAFT_COPY.due(row.title)}
+            placeholder={MINUTES_DRAFT_COPY.addDate}
+            value={row.due}
+            onChange={(due_date) => onChange({ ...item, due_date })}
+          />
+        </View>
+      </View>
+      <MoreMenu
+        label={MINUTES_DRAFT_COPY.more(row.title)}
+        size="base"
+        entries={[
+          ...(row.due
+            ? [
+                {
+                  label: MINUTES_EDITOR_COPY.actionItem.removeDue,
+                  icon: "close" as const,
+                  onSelect: () => onChange({ ...item, due_date: null }),
+                },
+              ]
+            : []),
+          {
+            label: MINUTES_DRAFT_COPY.remove,
+            icon: "delete",
+            danger: true,
+            onSelect: onRemove,
+          },
+        ]}
+      />
+    </View>
   );
 }
 
@@ -507,23 +605,17 @@ function CutSection<T>({
   shown: number;
   render: (row: T) => ReactNode;
 }) {
-  const [all, setAll] = useState(false);
-  const cuts = minutesPreviewCuts(rows.length, shown);
-  const visible = all || !cuts ? rows : rows.slice(0, shown);
+  const { visible, cuts, moreLabel, toggleAll } = useMinutesShownRows(
+    rows,
+    shown,
+  );
   return (
     <View>
       <SectionHeader title={title} count={count} action={action} />
       {rows.length > 0 ? <Group>{visible.map(render)}</Group> : null}
       {cuts ? (
         <View style={styles.more}>
-          <LinkButton
-            label={
-              all
-                ? MINUTES_PAGE_COPY.showFewer
-                : MINUTES_PAGE_COPY.showAll(rows.length)
-            }
-            onPress={() => setAll(!all)}
-          />
+          <LinkButton label={moreLabel} onPress={toggleAll} />
         </View>
       ) : null}
     </View>
@@ -591,10 +683,7 @@ function MinutesPeopleTab({
   const { avatarTintFor } = useMemberDisplayNames();
   if (people.status === "waiting") return <>{waiting}</>;
   const copy = MINUTES_PAGE_COPY.people;
-  const sections = [
-    { key: "missed", title: copy.didntCome, rows: people.missed },
-    { key: "came", title: copy.came, rows: people.came },
-  ];
+  const sections = minutesPeopleSections(people);
   return (
     <>
       {people.missed.length + people.came.length === 0 ? (
@@ -667,6 +756,18 @@ const styles = StyleSheet.create({
   decisionVote: { ...text("meta"), color: color.textMuted },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
   inset: { paddingHorizontal: size.screenInset },
+  draftRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[2],
+    minHeight: size.row,
+    paddingLeft: size.controlInset,
+    paddingRight: space[1],
+    paddingVertical: space[2.5],
+  },
+  draftWords: { flex: 1, gap: space[2] },
+  draftTitle: { ...text("body", "semibold"), color: color.text },
+  draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   filterLine: {
     flexDirection: "row",
     alignItems: "center",

@@ -6,8 +6,6 @@ import type { LinkPreview } from "@repo/chat-core/types";
 import { useLinkPreviewImage } from "@repo/hooks";
 import { SignetTokens } from "@repo/theme/signet";
 import {
-  PRODUCTION_APP_ORIGIN,
-  videoEmbedIsPlayerPage,
   videoEmbedIsPortrait,
   videoEmbedPlayerUrl,
   videoEmbedProviderName,
@@ -16,7 +14,12 @@ import {
 import { PlayGlyph } from "@/components/control-glyphs";
 import { openMessageLink } from "@/lib/chat/open-link";
 import { typeRole, useFrappTheme } from "@/lib/theme";
-import { loadWebView, type WebViewNavigation } from "@/lib/webview";
+import {
+  PLAYER_REFERRER,
+  PLAYER_WEBVIEW_SETTINGS,
+  stayOnPlayer,
+} from "@/lib/chat/video-player";
+import { loadWebView } from "@/lib/webview";
 
 export interface LinkPreviewCardProps {
   preview: LinkPreview;
@@ -144,13 +147,6 @@ export function LinkPreviewCard({
 }
 
 /**
- * The page the player is loaded as coming from. YouTube's player refuses to
- * play (error 153) for a page that sends no referrer, which a WebView's first
- * load otherwise is; this is the web app, where the same player runs.
- */
-const PLAYER_REFERRER = `${PRODUCTION_APP_ORIGIN}/`;
-
-/**
  * A video link's thumbnail and play button, then its player (#6410), web's
  * `LinkPreviewVideo` on the phone.
  *
@@ -205,25 +201,10 @@ function LinkPreviewVideo({
               headers: { Referer: PLAYER_REFERRER },
             }}
             style={StyleSheet.absoluteFill}
-            // Every request reaches `stayOnPlayer`: the library hands one
-            // off the whitelist straight to the OS (`Linking.openURL`), any
-            // scheme, before asking the app, so the whitelist is left open
-            // and `stayOnPlayer` is the one gate.
-            originWhitelist={["*"]}
+            {...PLAYER_WEBVIEW_SETTINGS}
             onShouldStartLoadWithRequest={(request) =>
               stayOnPlayer(request, embed)
             }
-            allowsInlineMediaPlayback
-            allowsFullscreenVideo
-            mediaPlaybackRequiresUserAction={false}
-            javaScriptCanOpenWindowsAutomatically={false}
-            setSupportMultipleWindows={false}
-            allowFileAccess={false}
-            allowFileAccessFromFileURLs={false}
-            allowUniversalAccessFromFileURLs={false}
-            incognito
-            bounces={false}
-            scrollEnabled={false}
           />
         </View>
       );
@@ -256,36 +237,6 @@ function LinkPreviewVideo({
       </View>
     </Pressable>
   );
-}
-
-/**
- * Whether the player's WebView may load a request (#6430: it shows only the
- * player).
- *
- * - At the top, only the video's own player page (`videoEmbedIsPlayerPage`).
- *   Any other `https` page the player opens (a profile, "Watch on YouTube",
- *   the provider's sign-in) goes to the in-app browser; anything else (an
- *   app's own scheme, `intent:`, `tel:`) is dropped.
- * - Inside the player's own frames (iOS asks about those too), `https` only:
- *   the player's page decides what it embeds, as it does in a browser.
- */
-export function stayOnPlayer(
-  request: WebViewNavigation,
-  embed: VideoEmbed,
-): boolean {
-  let target: URL;
-  try {
-    target = new URL(request.url);
-  } catch {
-    return false;
-  }
-  if (request.isTopFrame === false) {
-    return target.protocol === "https:" || target.href === "about:blank";
-  }
-  if (target.href === "about:blank") return true;
-  if (videoEmbedIsPlayerPage(embed, target.href)) return true;
-  if (target.protocol === "https:") void openMessageLink(target.href);
-  return false;
 }
 
 function createStyles(tokens: SignetTokens) {

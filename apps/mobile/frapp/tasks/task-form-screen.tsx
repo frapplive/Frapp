@@ -8,6 +8,7 @@ import {
   TASK_FORM_LABELS,
   TASK_FORM_PROOF_CHOICES,
   taskFormDraftFrom,
+  taskFormDraftOfSeed,
   taskFormDraftOf,
   taskFormSave,
   taskFormUnmet,
@@ -19,6 +20,7 @@ import {
   type TaskFormEdit,
   type TaskFormField,
   type TaskFormStored,
+  type TaskFormSeed,
 } from "@repo/chat-core/task-form";
 import {
   useCreateTask,
@@ -28,11 +30,17 @@ import {
   useActiveChapterId,
 } from "@repo/hooks";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
+import {
+  suggestedTaskRefusal,
+  suggestionEditsFromForm,
+} from "@repo/hooks/suggested-task-card";
+import type { TaskSuggestionEdits } from "@repo/hooks/use-ai-suggestions";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import { TASK_PAGE_WORDS, useTaskPage } from "@repo/hooks/use-task-page";
 import {
+  AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
@@ -172,6 +180,78 @@ export function NewTaskScreen({
       onDiscard={kept.discard}
       failure={kept.failure}
       changed={kept.changed}
+    />
+  );
+}
+
+/** What Change before creating opens on: the suggestion as its card stands. */
+export type SuggestionTaskSeed = TaskFormSeed;
+
+/**
+ * Change before creating, from a suggested task's card on a meeting's
+ * screen (cutover 3B7, #7289; `spec/behavior/meetings.md` § Suggested
+ * tasks: "on the phone either opens the task form on the suggestion"): New
+ * task's own form, opened on the suggestion, whose Create task accepts the
+ * suggestion with exactly what the form holds, so the task is made under
+ * the officer's permission and keeps the minutes' id. Nothing is kept as a
+ * draft: the card is where the suggestion waits.
+ */
+export function SuggestionTaskScreen({
+  seed,
+  onClose,
+  onCreate,
+}: {
+  seed: SuggestionTaskSeed;
+  onClose: () => void;
+  /** Accepts the suggestion with these fields; throws when refused. */
+  onCreate: (task: TaskSuggestionEdits) => Promise<void>;
+}) {
+  const paid = usePaidWriteHold();
+  const [start] = useState<TaskFormDraft>(() => taskFormDraftOfSeed(seed));
+  const [draft, setDraft] = useState(start);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [pending, setPending] = useState(false);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const submit = async () => {
+    const checked = checkTaskForm(draft, new Date());
+    if (!checked.ok) {
+      setProblem({ field: checked.field, text: checked.problem });
+      return;
+    }
+    setProblem(null);
+    setFailure(null);
+    setPending(true);
+    const body = checked.value;
+    try {
+      await onCreate(suggestionEditsFromForm(body, draft.assigneeIds));
+      toast({ line: AI_SUGGESTION_COPY.created });
+      onClose();
+    } catch (error) {
+      setFailure(suggestedTaskRefusal(error));
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <TaskFormFrame
+      heading={AI_SUGGESTION_COPY.change}
+      actionLabel={AI_SUGGESTION_COPY.accept}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        setDraft(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={pending || paid.loading}
+      onAction={() => void submit()}
+      onClose={onClose}
+      restored={false}
+      onDiscard={() => setDraft(start)}
+      failure={failure}
+      changed={draft !== start}
     />
   );
 }

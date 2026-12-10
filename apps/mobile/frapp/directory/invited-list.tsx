@@ -1,0 +1,150 @@
+import { StyleSheet, View } from "react-native";
+import * as Clipboard from "expo-clipboard";
+import {
+  DIRECTORY_WORDS as WORDS,
+  invitedRowLine,
+  invitedRowStatus,
+  invitedRowTitle,
+  invitedRowWord,
+  type Directory,
+  type InvitedRow,
+} from "@repo/hooks";
+import { errorCopy } from "@repo/hooks/error-copy";
+import { useInvitedList } from "@repo/hooks/invited-list";
+import { webJoinUrl } from "@/lib/onboarding/chapter-wizard/invite-link";
+import { size } from "../theme";
+import { Button } from "../ui/button";
+import { Dialog } from "../ui/dialog";
+import { type MenuEntry, MoreMenu } from "../ui/menu";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
+import { StatusSymbol } from "../ui/status-symbol";
+import { toast, toastLine } from "../ui/toast";
+
+/**
+ * Who has not joined yet, on the phone (R15Directory's "Who has not joined
+ * yet", the plus invites), web's `frapp/directory/invited-list.tsx`: for
+ * people who can invite, Waiting, then who joined or ran out in the last 14
+ * days (`GET /v1/invites/invited`). Waiting, joined and ran out are
+ * symbols, the word on a press. What a row's menu (a long press, or its
+ * "...") does is web's too (`@repo/hooks/invited-list`).
+ */
+export function InvitedList({ dir }: { dir: Directory }) {
+  const { invited } = dir;
+  const list = useInvitedList({
+    toast: (line) => toast({ line }),
+    failedLine: (title, error) => toastLine(title, errorCopy(error)),
+    copyLink: (row) =>
+      void Clipboard.setStringAsync(webJoinUrl(row.token)).then(
+        () => toast({ line: WORDS.linkCopied }),
+        () => toast({ line: WORDS.copyLinkFailed }),
+      ),
+  });
+
+  if (invited.status === "error") {
+    return (
+      <View style={styles.inset}>
+        <ErrorCard
+          title={WORDS.cantLoadInvited}
+          error={invited.error}
+          onRetry={invited.retry}
+        />
+      </View>
+    );
+  }
+  if (invited.status === "loading") {
+    return (
+      <Skeleton label={WORDS.loading}>
+        <SkeletonRow lead="none" />
+        <SkeletonRow lead="none" />
+      </Skeleton>
+    );
+  }
+  if (invited.waiting.length + invited.recent.length === 0) {
+    return <EmptyLine line={WORDS.noInvites} />;
+  }
+
+  const entriesOf = (row: InvitedRow): MenuEntry[] =>
+    list.actionsOf(row).map(({ action, ...entry }) => ({
+      ...entry,
+      icon: ICONS[action],
+    }));
+
+  const section = (title: string, rows: readonly InvitedRow[]) =>
+    rows.length > 0 ? (
+      <View>
+        <SectionHeader title={title} count={rows.length} />
+        <Group>
+          {rows.map((row, index) => {
+            const name = invitedRowTitle(row);
+            const entries = entriesOf(row);
+            return (
+              <Row
+                key={`${row.id}:${index}`}
+                title={name}
+                meta={invitedRowLine(row, dir.viewerId)}
+                // A joined row has nothing left to do, so it has no menu.
+                menu={entries.length > 0 ? entries : undefined}
+                trailing={
+                  <>
+                    <StatusSymbol
+                      status={invitedRowStatus(row)}
+                      word={invitedRowWord(row)}
+                    />
+                    {entries.length > 0 ? (
+                      <MoreMenu
+                        size="base"
+                        label={WORDS.inviteActions(name)}
+                        entries={entries}
+                      />
+                    ) : null}
+                  </>
+                }
+              />
+            );
+          })}
+        </Group>
+      </View>
+    ) : null;
+
+  return (
+    <>
+      {section(WORDS.waitingSection, invited.waiting)}
+      {section(WORDS.recentSection, invited.recent)}
+      <Dialog
+        open={list.asking}
+        onClose={list.cancel}
+        title={list.askTitle}
+        line={WORDS.takeBackLine}
+        actions={
+          <>
+            <Button
+              size="base"
+              variant="quiet"
+              label={WORDS.cancel}
+              onPress={list.cancel}
+            />
+            <Button
+              size="base"
+              variant="danger"
+              label={WORDS.takeBack}
+              pending={list.revoking}
+              onPress={list.takeBack}
+            />
+          </>
+        }
+      />
+    </>
+  );
+}
+
+const ICONS = {
+  link: "copy",
+  again: "message",
+  revoke: "delete",
+} as const;
+
+const styles = StyleSheet.create({
+  inset: { paddingHorizontal: size.screenInset },
+});

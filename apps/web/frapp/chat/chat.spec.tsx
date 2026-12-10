@@ -10,7 +10,9 @@ import {
   CHAT_MESSAGE_CONTENT_MAX_LENGTH,
   COMPOSER_WORDS,
   CONTROL_WORDS,
+  jpegWithExif,
   MESSAGE_MENU_WORDS,
+  MINUTES_CARD_WORDS,
   tooLongRefusal,
 } from "@repo/validation";
 import { toastLine } from "../root/toast-bridge";
@@ -18,7 +20,11 @@ import { dismissToast } from "../ui/toast";
 import { MoreMenu, type MenuEntry } from "../ui/menu";
 import { PaneHeader } from "../ui/pane-header";
 import { Composer, heldReason } from "./composer";
-import { messageMenu, type MessageMenuInput } from "./message-menu";
+import {
+  downloadPhotos,
+  messageMenu,
+  type MessageMenuInput,
+} from "./message-menu";
 
 // The composer's plus reads whether GIFs are set up and mints upload URLs;
 // these specs mount it without the API client.
@@ -109,6 +115,95 @@ function rows(entries: readonly MenuEntry[]): string[] {
       : [row];
   });
 }
+
+describe("Download photo (#7567)", () => {
+  const photo = (n: number) => ({
+    id: `p${n}`,
+    filename: `IMG_${n}.jpg`,
+    contentType: "image/jpeg",
+    url: `https://storage.example.test/signed/p${n}?download=IMG_${n}.jpg`,
+    previewUrl: null,
+  });
+
+  it("follows Copy text on a message with photos, counting them", () => {
+    expect(rows(menu({ photos: [photo(1)] })).slice(1, 4)).toEqual([
+      MESSAGE_MENU_WORDS.copyText,
+      "Download photo",
+      MESSAGE_MENU_WORDS.save,
+    ]);
+    expect(rows(menu({ photos: [photo(1), photo(2)] }))).toContain(
+      "Download 2 photos",
+    );
+  });
+
+  it("isn't offered on a message without photos", () => {
+    expect(rows(menu()).join()).not.toContain("Download");
+    expect(rows(menu({ photos: [] })).join()).not.toContain("Download");
+  });
+
+  it("downloads each photo through its signed link, a moment apart", () => {
+    vi.useFakeTimers();
+    try {
+      const clicked: { href: string; download: string }[] = [];
+      const click = vi
+        .spyOn(HTMLAnchorElement.prototype, "click")
+        .mockImplementation(function (this: HTMLAnchorElement) {
+          clicked.push({ href: this.href, download: this.download });
+        });
+      downloadPhotos([photo(1), photo(2)], null, { bridge: null });
+      expect(clicked).toEqual([{ href: photo(1).url, download: "IMG_1.jpg" }]);
+      vi.runAllTimers();
+      expect(clicked.map((link) => link.download)).toEqual([
+        "IMG_1.jpg",
+        "IMG_2.jpg",
+      ]);
+      // Nothing is left in the page.
+      expect(document.querySelectorAll("a[download]")).toHaveLength(0);
+      click.mockRestore();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("in the desktop app, dates each file from its capture time, else the sent time", async () => {
+    const click = vi
+      .spyOn(HTMLAnchorElement.prototype, "click")
+      .mockImplementation(() => undefined);
+    const noted: [string, string][] = [];
+    const bridge = {
+      openExternal: async () => false,
+      datePhotoDownload: (url: string, at: string) => noted.push([url, at]),
+    };
+    const dated = jpegWithExif(
+      Uint8Array.from([
+        0xff, 0xd8, 0xff, 0xdb, 0, 3, 0, 0xff, 0xda, 0, 2, 0x12, 0xff, 0xd9,
+      ]),
+      1,
+      { dateTime: "2025:06:01 14:30:05", offset: "+02:00" },
+    )!;
+    const fetchPhoto = vi.fn(async (url: string | URL | Request) =>
+      String(url).includes("p1")
+        ? new Response(dated.slice().buffer as ArrayBuffer, { status: 206 })
+        : new Response("", { status: 403 }),
+    ) as unknown as typeof fetch;
+    downloadPhotos([photo(1)], "2026-12-01T10:00:00.000Z", {
+      bridge,
+      fetchPhoto,
+    });
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(1));
+    expect(noted).toEqual([[photo(1).url, "2025-06-01T12:30:05.000Z"]]);
+    downloadPhotos([photo(2)], "2026-12-01T10:00:00.000Z", {
+      bridge,
+      fetchPhoto,
+    });
+    await vi.waitFor(() => expect(click).toHaveBeenCalledTimes(2));
+    expect(noted[1]).toEqual([photo(2).url, "2026-12-01T10:00:00.000Z"]);
+    expect(fetchPhoto).toHaveBeenCalledWith(photo(1).url, {
+      headers: { Range: "bytes=0-131071" },
+    });
+    click.mockRestore();
+  });
+});
 
 describe("Close poll (#6804)", () => {
   it("comes first in More, before Pin, and never red", () => {
@@ -280,12 +375,14 @@ function Harness({
   onSend = vi.fn(),
   onSaveEdit = vi.fn(async () => undefined),
   onForward,
+  onSendMinutes,
   onCancelTarget = vi.fn(),
 }: {
   target?: ComposerTarget | null;
   onSend?: (text: string) => void;
   onSaveEdit?: (messageId: string, text: string) => Promise<void>;
   onForward?: (messageId: string, note: string) => Promise<void>;
+  onSendMinutes?: (meetingId: string, note: string) => Promise<void>;
   onCancelTarget?: () => void;
 }) {
   const [draft, setDraft] = useState("");
@@ -299,10 +396,93 @@ function Harness({
       onSend={onSend}
       onSaveEdit={onSaveEdit}
       onForward={onForward}
+      onSendMinutes={onSendMinutes}
       onTyping={() => undefined}
     />
   );
 }
+
+describe("minutes waiting to be sent here (#7285)", () => {
+  const WAITING: ComposerTarget = {
+    kind: "minutes",
+    meetingId: "meeting-1",
+    name: "Chapter",
+    text: "Sunday, November 29 · Chapter meeting",
+  };
+
+  it("wait above the field named by their meeting and day, and go with the note", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onSend = vi.fn();
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onSend={onSend}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    expect(screen.getByText("Minutes", { exact: false })).toHaveTextContent(
+      "Minutes · Chapter",
+    );
+    expect(
+      screen.getByText("Sunday, November 29 · Chapter meeting"),
+    ).toBeInTheDocument();
+    const box = screen.getByRole("textbox");
+    await user.type(box, "minutes are up{Enter}");
+    expect(onSendMinutes).toHaveBeenCalledWith(
+      "meeting-1",
+      "minutes are up",
+      [],
+    );
+    expect(onSend).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
+    expect(box).toHaveValue("");
+  });
+
+  it("go with no note at all, and send nothing when removed", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => undefined);
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.click(
+      screen.getByRole("button", { name: MINUTES_CARD_WORDS.dontSend }),
+    );
+    expect(onCancelTarget).toHaveBeenCalledOnce();
+    expect(onSendMinutes).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: COMPOSER_WORDS.send }));
+    expect(onSendMinutes).toHaveBeenCalledWith("meeting-1", "", []);
+  });
+
+  it("stay waiting with the note when they couldn't be sent, and say why", async () => {
+    const user = userEvent.setup();
+    const onSendMinutes = vi.fn(async () => {
+      throw Object.assign(new Error("gone"), { status: 403 });
+    });
+    const onCancelTarget = vi.fn();
+    render(
+      <Harness
+        target={WAITING}
+        onSendMinutes={onSendMinutes}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    const box = screen.getByRole("textbox");
+    await user.type(box, "fyi{Enter}");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      MINUTES_CARD_WORDS.unavailable,
+    );
+    expect(box).toHaveValue("fyi");
+    expect(onCancelTarget).not.toHaveBeenCalled();
+  });
+});
 
 describe("a message waiting to be forwarded (#6524)", () => {
   const WAITING: ComposerTarget = {
@@ -433,6 +613,36 @@ describe("a message waiting to be forwarded (#6524)", () => {
     await act(async () => land());
     await vi.waitFor(() => expect(onCancelTarget).toHaveBeenCalledOnce());
     expect(box).not.toHaveAttribute("readonly");
+  });
+
+  it("leaves waiting what was picked while it was on its way, as the phone's does", async () => {
+    const user = userEvent.setup();
+    let land: () => void = () => undefined;
+    const onForward = vi.fn(
+      () => new Promise<void>((resolve) => (land = resolve)),
+    );
+    const onCancelTarget = vi.fn();
+    const { rerender } = render(
+      <Harness
+        target={WAITING}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await user.type(screen.getByRole("textbox"), "fyi{Enter}");
+    const other: ComposerTarget = { ...WAITING, messageId: "m8" };
+    rerender(
+      <Harness
+        target={other}
+        onForward={onForward}
+        onCancelTarget={onCancelTarget}
+      />,
+    );
+    await act(async () => land());
+    await vi.waitFor(() =>
+      expect(screen.getByRole("textbox")).not.toHaveAttribute("readonly"),
+    );
+    expect(onCancelTarget).not.toHaveBeenCalled();
   });
 
   it("takes its failure line with it when it is removed", async () => {

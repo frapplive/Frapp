@@ -1,18 +1,21 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { useRouter } from "expo-router";
 import { StyleSheet, Text, View } from "react-native";
 import { useMemberDisplayNames } from "@repo/hooks";
 import { EVENT_PAGE_WORDS } from "@repo/hooks/event-page";
 import {
-  findTakeAttendanceNames,
-  TAKE_ATTENDANCE_MARKS,
-  TAKE_ATTENDANCE_SHOWN,
   TAKE_ATTENDANCE_WORDS,
   useTakeAttendancePage,
   type TakeAttendanceMark,
   type TakeAttendancePage,
   type TakeAttendancePerson,
 } from "@repo/hooks/take-attendance-page";
+import {
+  takeAttendanceMarkAllLabel,
+  takeAttendanceMarkOptions,
+  useTakeAttendanceFind,
+  useTakeAttendanceGroupRows,
+} from "@repo/hooks/take-attendance-view";
 import { color, size, space, text } from "../theme";
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
@@ -32,13 +35,6 @@ import {
 import { toast } from "../ui/toast";
 
 type Ready = Extract<TakeAttendancePage, { status: "ready" }>;
-
-/** Here holds green, Late amber, Excused the plain grey (R3Phones). */
-const MARK_TONES = {
-  PRESENT: "ok",
-  LATE: "warn",
-  EXCUSED: "plain",
-} as const;
 
 /**
  * Take / Edit attendance on the phone (3A7, #7006; R3Phones' fourth phone,
@@ -116,9 +112,9 @@ function TakeAttendanceBody({ page }: { page: TakeAttendancePage }) {
 }
 
 function RollCall({ page }: { page: Ready }) {
-  const [query, setQuery] = useState("");
-  const found = findTakeAttendanceNames(page.groups, query);
   const { groups } = page;
+  const { query, setQuery, found } = useTakeAttendanceFind(groups);
+  const markAll = takeAttendanceMarkAllLabel(groups);
   return (
     <>
       <View style={[styles.inset, styles.head]}>
@@ -166,11 +162,9 @@ function RollCall({ page }: { page: Ready }) {
                 page={page}
                 empty={TAKE_ATTENDANCE_WORDS.allMarked}
                 action={
-                  groups.markAllIds.length > 0 ? (
+                  markAll ? (
                     <LinkButton
-                      label={TAKE_ATTENDANCE_WORDS.markAll(
-                        groups.markAllIds.length,
-                      )}
+                      label={markAll}
                       disabled={page.markingAll}
                       onPress={page.markAllHere}
                     />
@@ -204,8 +198,7 @@ function MarkGroup({
   empty: string;
   action?: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
-  const shown = open ? people : people.slice(0, TAKE_ATTENDANCE_SHOWN);
+  const { shown, moreLabel, toggle } = useTakeAttendanceGroupRows(people);
   return (
     <View>
       <SectionHeader title={title} count={people.length} action={action} />
@@ -218,16 +211,9 @@ function MarkGroup({
           ))}
         </Group>
       )}
-      {people.length > TAKE_ATTENDANCE_SHOWN ? (
+      {moreLabel ? (
         <View style={styles.more}>
-          <LinkButton
-            label={
-              open
-                ? TAKE_ATTENDANCE_WORDS.showFewer
-                : TAKE_ATTENDANCE_WORDS.showAll(people.length)
-            }
-            onPress={() => setOpen(!open)}
-          />
+          <LinkButton label={moreLabel} onPress={toggle} />
         </View>
       ) : null}
     </View>
@@ -243,13 +229,7 @@ function MarkRow({
   page: Ready;
 }) {
   const { avatarTintFor } = useMemberDisplayNames();
-  const options = TAKE_ATTENDANCE_MARKS.map((mark) => ({
-    value: mark,
-    label: TAKE_ATTENDANCE_WORDS.marks[mark],
-    tone: MARK_TONES[mark],
-    // Someone the event no longer invites keeps only the clear.
-    disabled: !person.invited && person.mark !== mark,
-  }));
+  const options = takeAttendanceMarkOptions(person);
   return (
     <Row
       size="compact"

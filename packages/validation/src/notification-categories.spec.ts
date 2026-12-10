@@ -14,7 +14,7 @@ describe("NOTIFICATION_CATEGORIES", () => {
   // category added to the API without a row here would otherwise be
   // unswitchable in silence, and one renamed here would start writing rows the
   // server never reads.
-  it("exposes exactly the seven member-facing categories", () => {
+  it("exposes exactly the eight member-facing categories", () => {
     expect(NOTIFICATION_CATEGORIES.map((category) => category.key)).toEqual([
       "events",
       "points",
@@ -22,6 +22,7 @@ describe("NOTIFICATION_CATEGORIES", () => {
       "tasks",
       "service",
       "members",
+      "reactions",
       "recap",
     ]);
   });
@@ -101,6 +102,7 @@ describe("defaultNotificationCategoryState", () => {
       tasks: true,
       service: true,
       members: true,
+      reactions: true,
       recap: true,
     });
   });
@@ -132,6 +134,7 @@ describe("rowsToNotificationCategoryState", () => {
       tasks: true,
       service: true,
       members: true,
+      reactions: true,
       recap: true,
     });
   });

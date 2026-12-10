@@ -108,19 +108,33 @@ wizard) is onboarding's too: an account in no chapter is sent to join, where tod
 
 ## The preview switch
 
-Only an account on the allowlist can see the switch or turn it on. Everyone else sees today's app,
-with no switch anywhere, and the API refuses to turn it on for them (`403 new_frapp.not_allowed`).
-Turning it off for an account with no row changes nothing and answers `{ allowed: false, on: false }`,
-the same as a read.
+Every signed-in account sees the switch and can go back and forth between today's app and the new
+Frapp until the flip (Paul, 2026-12-10: "I want everybody to be able to go back and forth so that I
+can gather feedback on the new content before I do a full cut"). Screens the new Frapp hasn't built
+yet keep their "coming soon" placeholders. Until then only accounts added by hand to an allowlist
+could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API still answers
+`allowed`, now always true, because shipped phone builds draw the switch only when it is.
 
-- **The allowlist** is the table `public.new_frapp_preview`: a row puts an account on it, and its
-  `switched_on` is that account's switch. RLS is on with no policy, so no client reads or writes it; the
-  API does, through the service role, at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on }`).
-  Nothing in the app adds a row. Production gets none. A deleted account's row goes with it.
-- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**
-  to an allowlisted account. Pressing it turns the switch on and opens `/messages` in the new app. The
+- **The switch** is the table `public.new_frapp_preview`: an account's row holds its `switched_on`.
+  RLS is on with no policy, so no client reads or writes it; the API does, through the service role,
+  at `GET` and `PUT /v1/users/me/new-frapp` (`{ allowed, on, notice_seen }`). An account with no row
+  reads as off; its first press adds the row, and turning off an account that never turned it on
+  writes nothing. A deleted account's row goes with it.
+- **The row** reads **New Frapp** with a neutral **Beta** tag after it, the same words on both apps
+  (`NEW_FRAPP_ROW_WORDS` in `@repo/validation`; [#6484](https://github.com/frapplive/Frapp/issues/6484)).
+- **The notice:** the first time an account arrives in the new Frapp with the switch on, the new
+  shell shows a short dialog, once per account, not once per device: "The new Frapp is still being
+  built" / "Some pages aren't ready yet. To go back, choose Back to the current Frapp in your menu." /
+  **Got it** (`NEW_FRAPP_NOTICE_WORDS`). Got it, Escape or a click on the dim (web), and a tap
+  outside, Android's back or a screen reader's escape (phone) all close it. Closing it records
+  `notice_seen_at` on the account's row (`PUT` with `notice_seen: true`, which never changes the
+  switch), so seeing it on one app means the other never shows it. A record that fails still closes
+  it, and it shows again the next time the switch is read from the API (a new session, or a write
+  that re-reads it). It is drawn by the new shell, not by the
+  row, so every way in shows it. What's new waits while it is up, so the two never stack.
+- **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
-- **Turning it on, phone:** You shows **New Frapp** under Settings to an allowlisted account. Pressing
+- **Turning it on, phone:** You shows **New Frapp** under Settings. Pressing
   it turns the switch on and opens the new Frapp on its Chat tab. **Back to the current Frapp**, in
   the Profile tab's "..." menu, turns it off. While it is on, the app opens in the new Frapp when it would have opened on Chat home,
   if the switch is read within the launch window (10 seconds from app start, the same window as the
@@ -142,38 +156,13 @@ the same as a read.
   the connection; an account the API refuses is told it can't preview the new Frapp. Signing out clears
   the cookie too. The phone reads the API at launch.
 
-### Adding an account on staging
+### Seeing who has it on
 
-Paul names the accounts. Run in the staging project's SQL editor (Supabase, staging only), with the
-account's sign-in email:
-
-```sql
-insert into public.new_frapp_preview (user_id)
-select id from public.users where email = '<their sign-in email>'
-on conflict (user_id) do nothing;
-```
-
-To check it took: `select u.email, p.switched_on from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
-lists every allowlisted account. The account then sees
-**New Frapp** after a reload on web, or after reopening the app on the phone. To take an account off:
-`delete from public.new_frapp_preview where user_id = (select id from public.users where email = '...');`.
-
-### Adding an account on the local stack
-
-"Staging only" above is about hosted projects: production gets no rows. A laptop's or a cloud
-sandbox's own Supabase stack has none either (the migration writes no rows and the demo seed adds
-none), so a seeded demo account sees no switch until it has a row. Run the same insert against the
-local database, with the demo account's sign-in email
-([`docs/guides/demo-data.md`](../../docs/guides/demo-data.md)):
-
-```bash
-psql postgresql://postgres:postgres@127.0.0.1:54322/postgres -c "insert into public.new_frapp_preview (user_id) select id from public.users where email = '<the demo account's sign-in email>' on conflict (user_id) do nothing;"
-```
-
-That address is the local stack's database, the one `scripts/db-restore-rehearsal.sh` uses. A row
-alone leaves the switch off, so `/x/messages` still sends the account back to today's app: reload,
-then press **New Frapp** (the account menu on web, You on the phone build) to turn it on. A stack
-that is reset or reseeded from scratch loses the row.
+On staging, in the Supabase SQL editor:
+`select u.email, p.switched_on, p.switched_at, p.notice_seen_at from public.new_frapp_preview p join public.users u on u.id = p.user_id;`
+lists every account that has pressed the switch, where it is now, and when it closed the notice. Nothing needs adding: an account
+presses **New Frapp** (the account menu on web, You on the phone) and its row is written then. The
+local stack works the same way, so a seeded demo account turns it on with the same press.
 
 ## The fence
 
@@ -239,7 +228,7 @@ the gate's baseline can't record one.
   the open channel's messages, the outbox, the draft, the first screenful kept for a fast open, the
   channel last open, and the toast store they report through; added 2026-12-03 with the Messages
   pilot, #6450; and an open thread's replies, read cursor and follow, added later that day with its
-  thread pane), and the member's chat density on this browser (2026-12-09, #7444: Settings › Chat in the new window sets the one today's chat draws), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
+  thread pane), and the member's chat density on this browser (2026-12-09, #7444: Settings › Chat in the new window sets the one today's chat draws), and linking Google or Apple to the account with its return address and error mark, the Discord routes' member-facing refusals, and the three returns' reading, stripping and spend-once (`linked-apps/returns`, which today's rows call too) (2026-12-10, #7445: Settings' Account and Linked apps start and finish the same round trips as today's rows), and the desktop shell's bridge and its waiting update, for the sidebar's Restart to update
   (added 2026-12-03), and the desktop app's runtime: the icon's count and dot, system notifications,
   update-failure reports and the install record, with where a notification opens (`deepLinkFor`, moved
   out of today's bell) and the address helpers it names (moved out of `components/` whole; added
@@ -250,8 +239,14 @@ the gate's baseline can't record one.
   there) is the new chat's; today's chat keeps its own effect in `chat-shell.tsx`, reading only the
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
-  goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
-  (`chat/clipboard-files`; added 2026-12-04, #6450). One sign-in, one stored chapter and one realtime connection serve both apps
+  goes through (`chat/photo-preview`, `photo-upload`; and `downscale-image`, which Profile's Change photo shares, #7437), and the files a paste carries
+  (`chat/clipboard-files`; added 2026-12-04, #6450). Backwork opened its zip of a narrowed list
+  (`backwork-zip`) and bulk upload's batch with everything it goes through (`bulk-upload/*`'s queue,
+  read, hash and stall, and `backwork-bulk/*`: the session, the PDF, the suggested boxes, the
+  flattener, the drafts, the AI fill), with the hooks both trees now draw the workspace, the box
+  editor, Check pages and the drafts with, moved out of today's components into
+  `lib/backwork-bulk/` (added 2026-12-09, #7304 and #7305): one batch per tab, whichever app is
+  showing. One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
   rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
@@ -466,10 +461,28 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
-#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360),
-Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
-`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
-settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that
+#7294 to #7297; its Backwork view at `/documents?view=backwork` and Backwork's bulk upload at
+`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view;
+its Minutes folder as one dated list built 2026-12-10, #7302 and #7284),
+Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436)
+with your Profile beside it (`/profile`, built 2026-12-09 and 2026-12-10, 3D5 and 3D6, #7437 and
+#7438: your page, Edit profile, status, photo, Points and Hours),
+Appearance (`/settings/appearance`, built 2026-12-06, #6720; a page of the window under User since
+2026-12-10, 3F10, #7452) and Settings (the window at `/settings`,
+`/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: until 3F10 a page not yet built
+listed its settings, each opening today's page, and #7573 took that list out; Notifications and Chat built 2026-12-09, #7444; Chapter profile,
+Semester, Roles and permissions, and Members and invites built 2026-12-10, #7446 to #7448; Linked
+apps, Frapp Intelligence and Account built 2026-12-10, #7445, where today's `/preferences?section=apps`
+and `?section=account`, the addresses Google Calendar's, Discord's and Link a sign-in method's
+returns come back to, are served from the new pages with the switch on (`PREFERENCES_RETURNS`) so the
+handshake finishes there; each page's
+own pages opening inside the window, where a link lands with `?view=` and, for a tier or a role,
+`&item=<id>`; Chapter › Chat, the first feature page, 2026-12-10, #7449, at `/settings/chapter/chat?tab=`
+with `&view=reports` for the report queue; Calendar, Meetings, Resources, Points and hours, Recruitment,
+chapter Frapp Intelligence, Plan and billing, Logs, and Reports and data built 2026-12-10, #7450 to #7452,
+a tool or list each opens landing with `?view=`, a report with `?item=`; and since 3F10 an old settings
+link, `/settings?tab=&page=` and `/preferences?section=`, opens its page here, while one naming a
+channel, a Discord import, a study zone or a member keeps today's page) is a placeholder that
 says "Not built yet." until its stage builds it. Appearance and the Settings window's pages are the pages there at addresses today's
 app does not have: see the paragraph on such pages under
 [§ Where the new tree lives](#where-the-new-tree-lives). Until 2026-12-03 a channel pressed in the list
@@ -528,14 +541,27 @@ them, #7038), a search inside the
 conversation (`/x/channel-search`) from the header's search and its pinned messages
 (`/x/channel-pinned`) from its More (#6993), the composer plus's forms (`/x/channel-create`,
 #7037 and #7090: Poll, Event and Task) over the conversation, New message (`/x/new-message`, #6989) from the pencil
-in Messages' header and the plus's Message tile, #6720 adds Appearance
-(`/x/appearance`), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
+in Messages' header and the plus's Message tile, #6720 added Appearance
+(`/x/appearance`, since 3F10 a page of Settings at `/x/settings-page?page=appearance`, and the route
+gone), Calendar's 3A6 an event's page (`/x/event`, #7005), 3A7 its Take / Edit
 attendance (`/x/attendance`, #7006), 3A8 a task's page (`/x/task`, #7007) and 3A9 New event, New task and their Edit (`/x/event-new`, `/x/event-edit`, `/x/task-new`, `/x/task-edit`, #7008, which the plus's New event and New task tiles open too), 3B4 a part of a meeting's posted minutes pushed from its Notes row (`/x/minutes-part?id=&part=`, #7287), 3B6 the one-page minutes editor (`/x/minutes?id=`, #7288), 3C3 Resources
-(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), and 3F1 (#6456) your
+(`/x/resources`, #7295, a folder pushed as `/x/resources?folder=<key>`), 3D5 and 3D6 (#7437, #7438) the
+Profile tab's Edit profile (`/x/edit-profile`) and one of your service entries
+(`/x/service-entry?entry=<id>`), and 3F1 (#6456) your
 Settings and Chapter settings (`/x/settings`, `/x/chapter-settings`, each page at
 `/x/settings-page?page=<id>`, and a list a page opens as its own screen at `&view=`: Conversations you
-changed and Blocked members, 3F2, #7444); every other page (the other places behind the chapter's page,
-What's new, Frapp Intelligence, and whatever else a tile of the plus starts) is a placeholder with a
+changed and Blocked members, 3F2, #7444; Chapter profile's, Semester's, Roles and permissions' and
+Members and invites' own pages, 3F4 to 3F6, #7446 to #7448, with the tier, role, field or class one
+opens at `&item=<id>`; Chapter › Chat's report queue and channel list, and a feature page's tab and
+one permission's Who can at `&tab=` and `&can=`, 3F7, #7449), 3D2 to 3D4 the Directory
+(`/x/directory`, #7434 to #7436) with a member's page pushed over it (`/x/member?member=<userId>`,
+which a channel's members, who reacted, Search's people, and a message's name, face or `@` chip
+open too, #7590), 3E5 Frapp Intelligence
+(`/x/ask`, #7366), which the plus's ask line and Search's "Ask about…" push, and 3G7, 3G8 and 3G10
+Recruitment (`/x/recruitment`, #7500, the chapter's word for it, with the chair's one-stage board), a
+prospect pushed over it (`/x/prospect?prospect=<id>`, #7501) and its sign-up codes at the table
+(`/x/recruitment-signups`, #7502, from the list's More); every other page (the other places behind the
+chapter's page, What's new, and whatever else a tile of the plus starts) is a placeholder with a
 way back that says "Not built yet." The Chat tab holds the chapter's channel list under the shell's
 header, and the Messages tab the member's direct conversations, as web's Messages lists them
 (`frapp/chat/messages-list.tsx`, #6981); a direct conversation opens in the same `/x/channel`
@@ -615,14 +641,24 @@ Known limits until Stage 1:
   `folder` on `/documents` since 2026-12-08 (#7294: Resources stands in that folder), and
   `document` since 3C7 (#7299: the file opens in the new viewer), and `panel` and `access` since
   3C6 and 3C9 (#7298, #7301: Upload over a place, and a folder's or a file's Who can see, open in the
-  new page; today's `panel=import` opens plain Resources there); the type filter and a new upload
-  (`type`, `new`) stay on today's page.
+  new page; today's `panel=import` opens plain Resources there), and `type` and `new` since 3C13
+  (#7305: today's Minutes view, `type=minutes`, stands in the Minutes folder's one dated list, and
+  New's Upload, `new=1`, is replaced by Upload over the place); New minutes (`new=minutes`) stays on
+  today's page, which has the only New minutes form (`LEGACY_ADDRESS_VALUES`). On the phone an
+  arrival from outside at today's `documents` (with `type=minutes` or none) or `minutes` route hands
+  off to the new Resources the way Calendar's routes do (`documentsHandoff` in
+  `apps/mobile/lib/links/link-arrival.ts`).
   `prospect` on `/rush` since 3G3 (#7474: Recruitment opens that prospect beside its board or
   list); today's All / Follow up (`view`) and a new prospect (`new`) stay on today's page.
+  `tab`, `member` and `sort` on `/members` since 3D2 to 3D4 (#7434 to #7436: the Directory's
+  Actives, Alumni or Invited list, a member open beside it, and its sort); a new invite (`new`)
+  stays on today's page.
   What still stays on today's chat: `/chat?new=1` and the
   chapter wizard's return (`setup`). The
   new shell's bell opens the bare page a thing lives on for the same reason, except a chat notice,
-  which since that slice opens its conversation at the message it is about. Its search opened the
+  which since that slice opens its conversation at the message it is about, and a minutes notice
+  that names its event, which since 3B12 (#7290) opens that event's page (`/events?event=<id>`), where
+  the posted minutes are. Its search opened the
   bare page too until 2026-12-03; since then it opens a conversation at its own address. Each screen's stage maps
   its links when it lands and empties its list.
 - Every signed-in member's app reads the switch once a session (`GET /v1/users/me/new-frapp`, cached
@@ -646,7 +682,7 @@ the local stack (a cloud sandbox's, `docs/internal/environment/CLOUD_SANDBOX.md`
    CORS list names `http://localhost:3002` and nothing else for Expo
    (`apps/api/src/interface/http/cors.options.ts`), so open it as `http://localhost:3002`, not by IP,
    in Chromium at phone size. Give the first bundle a minute.
-4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), give it a row ([§ Adding an account on the local stack](#adding-an-account-on-the-local-stack)),
+4. Sign in as the seeded demo account ([`demo-data.md`](../../docs/guides/demo-data.md)), press **New Frapp** ([§ The preview switch](#the-preview-switch)),
    reload, and press **New Frapp** on You.
 
 `npx expo export --platform web` from `apps/mobile` also builds the new tree (about two minutes),
@@ -698,7 +734,10 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
-   phone's launch redirect, both apps' read of the switch, and this page's switch section.
+   first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
+   `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
+   redirect, both apps' read of the switch, and this page's switch section. The notice names the way
+   back, which this step removes, so it can't outlive it.
 4. The flip PR writes the What's new line; nothing behind the switch does before it.
 
 The flip PR leaves the API route and the table alone: phone builds already installed still read
@@ -725,7 +764,7 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
    is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
    still installed needs the `GET` kept for now; if it does, the route stays and answers
-   `{ allowed: false, on: false }` without touching the table.
+   `{ allowed: false, on: false, notice_seen: true }` without touching the table.
 
 ### Dropping the table
 

@@ -7,22 +7,9 @@ import {
   rushBidMain,
   rushBidStatus,
 } from "./rush-bids";
+import { RUSH_NO_BID } from "./rush-fixtures";
 
-const NONE = {
-  user_id: null,
-  bid_state: "none" as const,
-  bid_extended_at: null,
-  bid_extended_by_name: null,
-  bid_expires_at: null,
-  bid_acceptance_recorded_at: null,
-  bid_acceptance_recorded_by_name: null,
-  bid_confirm_emailed: false,
-  bid_answered_at: null,
-  bid_answered_by_name: null,
-  bid_answered_via: null,
-  bid_rescind_reason: null,
-  bid_invite_sent: null,
-};
+const NONE = { user_id: null, ...RUSH_NO_BID };
 
 // Noon UTC, so the local day is the same day in every test runner's zone.
 const OUT = {
@@ -186,8 +173,6 @@ describe("the new look's bid strip (3G5)", () => {
   it("takes an empty email or a real one, and says a mistyped one", () => {
     expect(rushAcceptanceEmailProblem("  ")).toBe(null);
     expect(rushAcceptanceEmailProblem(" owen@example.edu ")).toBe(null);
-    expect(rushAcceptanceEmailProblem("owen@")).toBe(
-      "Check the email address",
-    );
+    expect(rushAcceptanceEmailProblem("owen@")).toBe("Check the email address");
   });
 });

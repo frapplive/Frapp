@@ -839,6 +839,48 @@ export class ForwardMessageDto {
 }
 
 /**
+ * `POST /v1/meetings/{id}/send` (#7285): send posted minutes to a channel or
+ * DM as a card. The client names only the minutes and where; the card's name
+ * and day are the server's own.
+ */
+export class SendMinutesDto {
+  @ApiProperty({
+    format: 'uuid',
+    description: 'The channel or DM to send the minutes to.',
+  })
+  @IsUUID()
+  channel_id: string;
+
+  @ApiPropertyOptional({
+    minLength: 0,
+    maxLength: CHAT_MESSAGE_CONTENT_MAX_LENGTH,
+    description:
+      'The sender’s own note, posted as the message’s text above the card. May be empty or left out, and the message’s text is then the card’s one line, for builds that can’t draw the card. Its @mentions reach people as a message’s do.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(CHAT_MESSAGE_CONTENT_MAX_LENGTH)
+  content?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'Client-generated idempotency key, as on a send: a retry with the same key in the same channel answers the message already sent.',
+  })
+  @IsOptional()
+  @IsUUID()
+  client_message_id?: string;
+
+  @ApiPropertyOptional({ type: [MentionPickDto] })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(MAX_MENTION_PICKS)
+  @ValidateNested({ each: true })
+  @Type(() => MentionPickDto)
+  mention_picks?: MentionPickDto[];
+}
+
+/**
  * `POST /v1/channels/messages/{messageId}/schedule` (#6335): record that the
  * organizer of a Find a time card made one of its times into an event. The
  * client makes the event first through the events route, then links it here.
@@ -2016,6 +2058,19 @@ export class ForwardResultDto extends ChatMessageDto {
     type: Boolean,
     description:
       'True when a retry on the same `client_message_id` answered the forward already made, rather than making a new one.',
+  })
+  deduplicated: boolean;
+}
+
+/**
+ * What `POST /v1/meetings/{id}/send` answers (#7285): the new message as a
+ * read would serve it, and whether a retry answered it.
+ */
+export class SendMinutesResultDto extends ChatMessageDto {
+  @ApiProperty({
+    type: Boolean,
+    description:
+      'True when a retry on the same `client_message_id` answered the message already sent, rather than sending another.',
   })
   deduplicated: boolean;
 }

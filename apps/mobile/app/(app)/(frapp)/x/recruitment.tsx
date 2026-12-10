@@ -1,7 +1,6 @@
-import { SHELL_PLACE_NAMES } from "@repo/validation";
-import { PlaceholderScreen } from "@/frapp/shell/placeholder-screen";
+import { RecruitmentListScreen } from "@/frapp/recruitment/list-screen";
 
-/** Recruitment, until its stage of the cutover builds it. */
+/** Recruitment (3G7, #7500), pushed from the chapter's page. */
 export default function NewFrappRecruitment() {
-  return <PlaceholderScreen title={SHELL_PLACE_NAMES.recruitment} />;
+  return <RecruitmentListScreen />;
 }

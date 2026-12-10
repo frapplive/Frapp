@@ -1,0 +1,105 @@
+import { cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { InviteDialog } from "./invite-dialog";
+
+/**
+ * Inviting (R15Directory, #6454 3D4): addresses become chips, a bad one
+ * holds Send and says why, Send names how many and the role, and the
+ * chapter's link is the other way in.
+ */
+
+const state = vi.hoisted(() => ({
+  send: vi.fn(),
+  makeLink: vi.fn(),
+  links: [] as unknown[],
+  toast: vi.fn(),
+}));
+
+vi.mock("../ui/toast", () => ({ toast: state.toast }));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useInviteRoleChoices: () => ({
+    choices: [
+      { id: "nm", name: "New Member", label: "New Member" },
+      { id: "act", name: "Actives", label: "Actives" },
+    ],
+    defaultRole: "New Member",
+  }),
+  useEmailInvites: () => ({ mutate: state.send, isPending: false }),
+  useChapterLinks: () => ({
+    data: { links: state.links, defaultRole: "New Member" },
+  }),
+  useCreateChapterLink: () => ({ mutate: state.makeLink, isPending: false }),
+}));
+
+function open() {
+  return render(
+    <InviteDialog open onOpenChange={vi.fn()} chapterName="Northfield" />,
+  );
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.links = [];
+});
+afterEach(cleanup);
+
+describe("InviteDialog", () => {
+  it("turns typed addresses into chips and sends them at the role picked", async () => {
+    open();
+    expect(
+      screen.getByRole("dialog", { name: "Invite to Northfield" }),
+    ).toBeInTheDocument();
+    const field = screen.getByRole("textbox", { name: "Email addresses" });
+    await userEvent.type(field, "owen@example.edu,marcus@example.edu ");
+    expect(
+      screen.getByRole("button", { name: "Remove owen@example.edu" }),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Send 2" }));
+    expect(state.send).toHaveBeenCalledWith(
+      {
+        role: "New Member",
+        emails: ["owen@example.edu", "marcus@example.edu"],
+      },
+      expect.anything(),
+    );
+  });
+
+  it("holds Send while one address is not finished, and says so", async () => {
+    open();
+    await userEvent.type(
+      screen.getByRole("textbox", { name: "Email addresses" }),
+      "owen@example.edu liam.ortiz@ ",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "One address is not finished",
+    );
+    await userEvent.click(screen.getByRole("button", { name: /^Send/ }));
+    expect(state.send).not.toHaveBeenCalled();
+  });
+
+  it("offers Make a link when the role has none, and Copy link when it does", async () => {
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Make a link" }));
+    expect(state.makeLink).toHaveBeenCalledWith(
+      { role: "New Member" },
+      expect.anything(),
+    );
+    cleanup();
+    state.links = [
+      {
+        id: "l1",
+        role: "New Member",
+        status: "pending",
+        token: "tok",
+        expires_at: "2026-12-07T12:00:00Z",
+      },
+    ];
+    open();
+    expect(
+      screen.getByRole("button", { name: "Copy the link" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/New Member · Works until/)).toBeInTheDocument();
+  });
+});

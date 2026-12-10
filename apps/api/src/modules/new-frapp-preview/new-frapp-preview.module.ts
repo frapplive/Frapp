@@ -7,8 +7,8 @@ import { SupabaseNewFrappPreviewRepository } from '../../infrastructure/supabase
 import { NEW_FRAPP_PREVIEW_REPOSITORY } from '#domain/repositories/new-frapp-preview.repository.interface';
 
 /**
- * The new Frapp preview switch (#6443): its allowlist and the route that reads
- * and sets it. Removed at the cutover sweep (#6440).
+ * The new Frapp preview switch (#6443): each account's switch and
+ * the route that reads and sets it. Removed at the cutover sweep (#6440).
  */
 @Module({
   // `AuthSyncInterceptor` resolves the caller on these chapter-less routes; it

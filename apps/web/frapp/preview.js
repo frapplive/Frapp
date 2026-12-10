@@ -33,6 +33,10 @@ export const NEW_FRAPP_PREFIX = "/x";
  * `/rush`, New at `/ask`. Each is a placeholder until its stage builds it,
  * and each keeps today's address until the flip decides otherwise.
  *
+ * `/backwork/upload` is Backwork's bulk upload (3C13, #7305). `/backwork`
+ * itself is not served: it is Resources' Backwork view, so the switch sends
+ * it to `/documents?view=backwork` (`backworkRedirects`).
+ *
  * `/gallery` is the new tree's component gallery (Stage 1, #6445). Today's
  * app has no page there, so the address answers only with the switch on:
  * preview only, with no sidebar row leading to it.
@@ -42,6 +46,7 @@ export const NEW_FRAPP_ROUTES = Object.freeze([
   "/chat",
   "/events",
   "/documents",
+  "/backwork/upload",
   "/members",
   "/rush",
   "/ask",
@@ -128,6 +133,42 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 });
 
 /**
+ * Today's own settings (`/preferences?section=`) where an outside sign-in
+ * comes back to a page the new Settings has built (3F3, #7445): Google
+ * Calendar's and Discord's to Linked apps (the API's
+ * `GOOGLE_CALENDAR_WEB_RETURNS.linked_apps` and `AUTHOR_LINK_RETURN_PATH`),
+ * and Link a sign-in method's to Account (`linkReturnPath` in
+ * `lib/auth/link-identity.ts`). With the switch on, each is served from the
+ * new page, which finishes the handshake on arrival, so a previewer who
+ * pressed Connect there is not dropped on today's page halfway through.
+ * The query rides along (`gcal_code`, `handshake`, `linking`, `linkError`).
+ * Every other `/preferences` address goes on to the window
+ * (`PREFERENCES_REDIRECT`, 3F10 #7452), which leaves these two alone.
+ */
+export const PREFERENCES_RETURNS = Object.freeze({
+  apps: "/settings/linked-apps",
+  account: "/settings/account",
+});
+
+/**
+ * Today's minutes addresses (3B12, #7290): `/meetings/<id>`, a note-taker's
+ * `/notes` and the `/transcript`, which links, notifications and Copy link
+ * still name. With the switch on, each is served from the new tree's
+ * `/x/meetings/[id]` page, which reads the minutes and replaces itself with
+ * where the new look opens them (`frapp/events/meeting-address.tsx`):
+ * their meeting's page in Calendar, the transcript on it, or a draft in the
+ * editor. Minutes it can't place go back to today's page marked for it
+ * (`CURRENT_APP_PARAM`), which no rewrite takes. Not a `NEW_FRAPP_ROUTES`
+ * entry: `/meetings` itself is no page in either app, and nothing below a
+ * meeting's three addresses is served.
+ */
+export const MEETING_ADDRESSES = Object.freeze([
+  "/meetings/:id",
+  "/meetings/:id/notes",
+  "/meetings/:id/transcript",
+]);
+
+/**
  * The parameters a new page has learned to open, so they no longer keep its
  * address on today's page. The Messages pilot (#6450) opens a conversation
  * named by `channel` on `/chat` and `/messages`, since its second step the
@@ -166,11 +207,49 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // place's key, or, on a link from before, by its full name; and opens a
   // file in its viewer (3C7, #7299) by `document`; Upload over a place
   // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
-  // (`access`, 3C9, #7301) are the new page's too.
-  "/documents": Object.freeze(["folder", "document", "panel", "access"]),
+  // (`access`, 3C9, #7301) are the new page's too, and so is its Backwork
+  // view (`view=backwork`, 3C12, #7304). Today's last two (3C13, #7305):
+  // its Minutes view (`type=minutes`, where `/meetings` and a meeting's way
+  // back land) stands in the Minutes folder, and New's Upload (`new=1`)
+  // opens Upload over the place; New minutes (`new=minutes`) stays on
+  // today's page (`LEGACY_ADDRESS_VALUES`).
+  "/documents": Object.freeze([
+    "folder",
+    "document",
+    "panel",
+    "access",
+    "view",
+    "type",
+    "new",
+  ]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
+  // The Directory (3D2 to 3D4, #7434 to #7436): Actives, Alumni or Invited
+  // (`tab`), the sort that also groups (`sort`, today's values where one
+  // exists), and a member open beside the list (`member`). Today's `new`
+  // stays on today's page.
+  "/members": Object.freeze(["tab", "member", "sort"]),
+  // Settings' old links (3F10, #7452): today's Chapter settings rail
+  // (`tab`, a row's `page`, a tier, role, group, class or field), a search's
+  // `setting`, an old `module` jump, and your own settings' `section` (sent
+  // here from `/preferences`, `PREFERENCES_REDIRECT`) open their page in
+  // the window (`@repo/hooks/settings-old-links`). A page not built yet
+  // goes back to today's, marked for it.
+  "/settings": Object.freeze([
+    "tab",
+    "page",
+    "tier",
+    "role",
+    "group",
+    "groups",
+    "from",
+    "class",
+    "field",
+    "section",
+    "setting",
+    "module",
+  ]),
 });
 
 /**
@@ -270,6 +349,52 @@ function movedActivityRedirects() {
 }
 
 /**
+ * Backwork (3C12 and 3C13, #7304 and #7305): with the switch on, today's
+ * `/backwork` opens Resources' Backwork view, `/documents?view=backwork`,
+ * unless it names a panel only today's page has (`BACKWORK_KEPT_PARAMS`).
+ * And back: the view's address where today's app answers (another
+ * browser, after leaving the preview, or marked for today's app) opens
+ * today's `/backwork`, since today's Documents has no Backwork view.
+ * `/backwork/upload` keeps its address in both apps.
+ */
+export const BACKWORK_VIEW_ADDRESS = "/documents?view=backwork";
+
+/**
+ * Today's single-file Upload sheet and its clean-up list (`?panel=`, as
+ * `WEB_ADDRESS_PARAMS.backwork` names it) stay on today's Backwork: the new
+ * look's upload is bulk upload, and its clean-up list is today's still.
+ */
+export const BACKWORK_KEPT_PARAMS = Object.freeze(["panel"]);
+
+function backworkRedirects() {
+  return [
+    {
+      source: "/backwork",
+      has: ON,
+      missing: [CURRENT_APP_PARAM, ...BACKWORK_KEPT_PARAMS].map((key) => ({
+        type: "query",
+        key,
+      })),
+      destination: BACKWORK_VIEW_ADDRESS,
+      permanent: false,
+    },
+    ...[
+      { missing: ON },
+      { has: [{ type: "query", key: CURRENT_APP_PARAM }] },
+    ].map((today) => ({
+      source: "/documents",
+      has: [
+        ...(today.has ?? []),
+        { type: "query", key: "view", value: "backwork" },
+      ],
+      ...(today.missing ? { missing: today.missing } : {}),
+      destination: "/backwork",
+      permanent: false,
+    })),
+  ];
+}
+
+/**
  * Addresses that name something only today's page can open (a conversation,
  * an event, a folder, a "new message" intent), by the query parameters that
  * name it. While the new page can't open them, they stay on today's page
@@ -284,26 +409,36 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
-  "/documents": Object.freeze(["type", "new"]),
-  "/members": Object.freeze(["tab", "member", "sort", "new"]),
+  "/documents": Object.freeze([]),
+  "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
-  "/settings": Object.freeze([
-    "tab",
-    "page",
-    "channel",
-    "tool",
-    "tier",
-    "role",
-    "group",
-    "groups",
-    "from",
-    "class",
-    "field",
-    "zone",
-    "member",
-    "new",
-  ]),
+  // One channel's settings, Discord import, a study zone's editor, the
+  // ledger on one member and New stay on today's Chapter settings.
+  "/settings": Object.freeze(["channel", "tool", "zone", "member", "new"]),
+});
+
+/**
+ * A learned parameter at a value only today's page opens, by route: the
+ * address stays there at that value and no other. Resources opens Upload at
+ * `new=1`, but has no New minutes form, so today's Documents keeps
+ * `new=minutes` (New's New minutes, and `/meetings?new=1`, both at
+ * `/documents?type=minutes&new=minutes`) until the new look builds one.
+ * Each value is matched whole (Next anchors a `missing` value).
+ */
+export const LEGACY_ADDRESS_VALUES = Object.freeze({
+  "/documents": Object.freeze({ new: Object.freeze(["minutes"]) }),
+});
+
+/**
+ * Your own settings in today's app, `/preferences?section=`: with the switch
+ * on, sent to Settings with its query (3F10, #7452), where the window opens
+ * the section's page, or sends a page not built yet back here marked for
+ * today's app (`CURRENT_APP_PARAM`), which this rule leaves alone.
+ */
+export const PREFERENCES_REDIRECT = Object.freeze({
+  from: "/preferences",
+  to: "/settings",
 });
 
 /**
@@ -326,29 +461,49 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * page.
  */
 export function newFrappRewrites() {
-  return [...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
-    {
-      source: route,
-      has: ON,
-      ...missingParams(route),
-      destination: `${NEW_FRAPP_PREFIX}${route}`,
-    },
-    {
-      source: `${route}/:path+`,
+  return [
+    ...[...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
+      {
+        source: route,
+        has: ON,
+        ...missingParams(route),
+        destination: `${NEW_FRAPP_PREFIX}${route}`,
+      },
+      {
+        source: `${route}/:path+`,
+        has: ON,
+        ...missingParams(),
+        destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
+      },
+    ]),
+    ...Object.entries(PREFERENCES_RETURNS).map(([section, page]) => ({
+      source: "/preferences",
+      has: [...ON, { type: "query", key: "section", value: section }],
+      ...missingParams(),
+      destination: `${NEW_FRAPP_PREFIX}${page}`,
+    })),
+    ...MEETING_ADDRESSES.map((source) => ({
+      source,
       has: ON,
       ...missingParams(),
-      destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
-    },
-  ]);
+      destination: `${NEW_FRAPP_PREFIX}${source}`,
+    })),
+  ];
 }
 
 /**
  * A rewrite applies only when none of these is in the query: the mark for
- * today's app, and for the route itself the keys only today's page can open.
+ * today's app, and for the route itself the keys only today's page can open,
+ * and the values of a learned key it still can't (`LEGACY_ADDRESS_VALUES`).
  */
 function missingParams(route) {
   const keys = [CURRENT_APP_PARAM, ...(LEGACY_ADDRESS_PARAMS[route] ?? [])];
-  return { missing: keys.map((key) => ({ type: "query", key })) };
+  const values = Object.entries(LEGACY_ADDRESS_VALUES[route] ?? {}).flatMap(
+    ([key, kept]) => kept.map((value) => ({ type: "query", key, value })),
+  );
+  return {
+    missing: [...keys.map((key) => ({ type: "query", key })), ...values],
+  };
 }
 
 /**
@@ -358,6 +513,23 @@ function missingParams(route) {
 export function newFrappRedirects() {
   return [
     ...movedActivityRedirects(),
+    ...backworkRedirects(),
+    {
+      source: PREFERENCES_REDIRECT.from,
+      has: ON,
+      // An outside sign-in's return (`PREFERENCES_RETURNS`) stays at its
+      // address, where a rewrite serves the page that finishes it (3F3).
+      missing: [
+        { type: "query", key: CURRENT_APP_PARAM },
+        ...Object.keys(PREFERENCES_RETURNS).map((section) => ({
+          type: "query",
+          key: "section",
+          value: section,
+        })),
+      ],
+      destination: PREFERENCES_REDIRECT.to,
+      permanent: false,
+    },
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [

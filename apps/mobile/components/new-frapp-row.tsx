@@ -11,7 +11,9 @@ import {
   useNewFrappPreview,
   useSetNewFrappPreview,
 } from "@repo/hooks";
+import { NEW_FRAPP_ROW_WORDS } from "@repo/validation";
 import { ListRow } from "@/components/list-section";
+import { HairlineChip } from "@/components/status-chip";
 import {
   chatLaunchWindowLeftMs,
   takeChatLaunch,
@@ -35,15 +37,16 @@ export function isNewFrappPath(pathname: string): boolean {
   return pathname === "/x" || pathname.startsWith("/x/");
 }
 
-/** Whether this account is on the preview allowlist, so You draws the row. */
+/** Whether the API lets this account preview (every account since 2026-12-10), so You draws the row. */
 export function useNewFrappAllowed(): boolean {
   return useNewFrappPreview().data?.allowed === true;
 }
 
 /**
- * "New Frapp" on You (cutover Stage 0, #6443): drawn only for an account on
- * the staging allowlist, so every other member sees You as it is. Turning it
- * on opens the new app's Messages.
+ * "New Frapp" on You (cutover Stage 0, #6443): every account sees it since
+ * 2026-12-10, tagged Beta (#6484) in the words web's row uses
+ * (`NEW_FRAPP_ROW_WORDS`); if the API ever answers `allowed: false`, this
+ * draws no row. Turning it on opens the new app's Messages.
  *
  * It opens pushed over the tabs, as every screen outside them is
  * (`spec/ui/mobile/navigation.md` § Going back), so back from it lands here
@@ -85,10 +88,12 @@ export function NewFrappRow({ leading }: { leading?: ReactNode }) {
     });
   return (
     <ListRow
-      label="New Frapp"
+      label={NEW_FRAPP_ROW_WORDS.label}
       leading={leading}
       value={preview.data.on ? "On" : "Off"}
-      accessibilityHint="Opens the new Frapp. Back to the current Frapp, in the Profile tab's menu, brings you back."
+      // The row is one accessibility element, so the tag is read in its hint.
+      trailing={<HairlineChip label={NEW_FRAPP_ROW_WORDS.beta} />}
+      accessibilityHint={`${NEW_FRAPP_ROW_WORDS.beta}. Opens the new Frapp. Back to the current Frapp, in the Profile tab's menu, brings you back.`}
       onPress={() => {
         if (setPreview.isPending) return;
         if (preview.data?.on) open();

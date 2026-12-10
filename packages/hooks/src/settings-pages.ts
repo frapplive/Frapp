@@ -1,5 +1,6 @@
 import {
   SETTINGS_INDEX,
+  SETTINGS_PAGE_VIEWS,
   SETTINGS_SEARCH_COPY,
   isSettingListed,
   searchSettings,
@@ -15,7 +16,7 @@ import {
 
 /**
  * The new Settings' pages (cutover 3F, #6456; R12Map, R12You, R12Phones):
- * 33 stops become 19, in one list with two groups, User and Chapter. Web
+ * 33 stops become 20, in one list with two groups, User and Chapter. Web
  * draws them in one window and the phone in two lists (Profile › Settings,
  * the chapter's page › Chapter settings), the same pages in the same order
  * under the same words.
@@ -34,14 +35,20 @@ export type SettingsPage = {
   slug: string;
   title: string;
   /**
-   * Its cluster in the Chapter group: a thin break sits between clusters
-   * (R12You), so nineteen rows read as four short lists with no more labels.
+   * Its cluster in the Chapter group, named by `SETTINGS_CLUSTER_NAMES`: the
+   * fourteen Chapter rows read as four short named lists. Until #7573 a bare
+   * rule sat between them (R12You), which Paul found hard to scan.
    */
   cluster: number;
   tabs?: readonly { id: SettingsTabId; title: string }[];
 };
 
-/** The nineteen pages, in the list's order (R12You, R12Phones). */
+/**
+ * The twenty pages, in the list's order (R12You, R12Phones). Appearance
+ * joined User in 3F10 (#7452): no board draws it, so it sits after Chat,
+ * beside the other choices about how Frapp looks to you (Chat density),
+ * as Discord's and Slack's settings keep Appearance among your own.
+ */
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   {
     id: "notifications",
@@ -51,6 +58,13 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     cluster: 0,
   },
   { id: "chat", area: "personal", slug: "chat", title: "Chat", cluster: 0 },
+  {
+    id: "appearance",
+    area: "personal",
+    slug: "appearance",
+    title: "Appearance",
+    cluster: 0,
+  },
   {
     id: "linked-apps",
     area: "personal",
@@ -111,7 +125,9 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     id: "chapter-chat",
     area: "chapter",
     slug: "chat",
-    title: "Chat",
+    // Named for whose it is beside your own Chat (#7573: Paul couldn't
+    // tell the two apart).
+    title: "Chapter chat",
     cluster: 2,
     tabs: [
       { id: "chat", title: "Chat" },
@@ -171,7 +187,8 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     id: "chapter-intelligence",
     area: "chapter",
     slug: "intelligence",
-    title: "Frapp Intelligence",
+    // Beside your own Frapp Intelligence, as Chapter chat is (#7573).
+    title: "Chapter Intelligence",
     cluster: 2,
   },
   { id: "logs", area: "chapter", slug: "logs", title: "Logs", cluster: 3 },
@@ -184,18 +201,29 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
   },
 ];
 
+/**
+ * The Chapter group's clusters, by `cluster`, each a small heading over its
+ * rows (#7573), as Calendly's, Replit's and Descript's settings windows
+ * name theirs: never a bare rule.
+ */
+export const SETTINGS_CLUSTER_NAMES: readonly string[] = [
+  "General",
+  "People",
+  "Features",
+  "Records",
+];
+
 /** The window's and the lists' own words, the same on web and the phone. */
 export const SETTINGS_WINDOW_WORDS = {
-  /** The two groups, named for whose they are (Paul, 2026-11-30). */
-  groups: { personal: "User", chapter: "Chapter" },
+  /**
+   * The two groups, named for whose they are (Paul, 2026-11-30: User and
+   * Chapter; spelled out in #7573, where "User" read as a weak heading).
+   * Web's list names the chapter's group by the chapter itself when known.
+   */
+  groups: { personal: "Your settings", chapter: "Chapter settings" },
   search: SETTINGS_SEARCH_COPY.placeholder,
   none: SETTINGS_SEARCH_COPY.none,
   results: (count: number) => `${count} ${count === 1 ? "result" : "results"}`,
-  /**
-   * Over a page whose new look isn't built yet: its settings, each opening
-   * today's page lit at it, so the pane is never empty (#6456, 3F1).
-   */
-  pending: "Each of these opens where it is today, until this page is rebuilt.",
   /** At an address of a page the viewer has nothing on to change. */
   notYours: "Your role can't change anything on this page.",
   loading: "Loading your settings",
@@ -226,7 +254,20 @@ export function settingsPageBySlug(
 export function settingsPageView(
   value: string | string[] | null | undefined,
 ): SettingsPageView | undefined {
-  return value === "conversations" || value === "blocked" ? value : undefined;
+  return typeof value === "string" &&
+    (SETTINGS_PAGE_VIEWS as readonly string[]).includes(value)
+    ? (value as SettingsPageView)
+    : undefined;
+}
+
+/**
+ * A `?item=` value: which tier, role or group a view opens (3F5, #7447),
+ * beside `?view=`. An id is opaque here; the page finds it or says it's gone.
+ */
+export function settingsPageItem(
+  value: string | string[] | null | undefined,
+): string | undefined {
+  return typeof value === "string" && value.trim() !== "" ? value : undefined;
 }
 
 /** The web address of a page, under the `/settings` the shell serves. */
@@ -254,17 +295,45 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
 }
 
 /**
- * The pages built in the new look, each step of 3F adding its own (#6456):
- * every other page lists its settings, each opening where it lives today
- * (`settingsPageSections`), so no pane is empty. Web's window
- * (`BUILT_PAGE_VIEWS`) and the phone's page screen (`BUILT_PAGE_SCREENS`)
- * each hold a view per id here, their specs hold them to it, and the
- * registry test holds it and its pending list to the nineteen.
+ * The pages built in the new look, each step of 3F adding its own (#6456),
+ * all twenty since 3F10 (#7452). Web's window (`BUILT_PAGE_VIEWS`) and the
+ * phone's page screen (`BUILT_PAGE_SCREENS`) each hold a view per id here,
+ * their specs hold them to it, and the registry test holds it to the
+ * twenty. A page missing from here has no view: web's window assumes one,
+ * and the phone shows its no-page screen. Until #7573 an unbuilt page
+ * listed its settings instead; that list is gone with the last of them.
  */
 export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
   "notifications",
   "chat",
+  // 3F3 (#7445): Linked apps, Frapp Intelligence and Account, under User.
+  "linked-apps",
+  "intelligence",
+  "account",
+  // 3F4 (#7446): Chapter profile and Semester.
+  "chapter-profile",
+  "semester",
+  // 3F5 (#7447): Roles and permissions.
+  "roles",
+  // 3F6 (#7448): Members and invites.
+  "members",
+  // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
+  "chapter-chat",
+  // 3F8 (#7450): Calendar, Meetings and Resources.
+  "calendar",
+  "meetings",
+  "resources",
+  // 3F9 (#7451): Points and hours, Recruitment, chapter Frapp Intelligence.
+  "points-and-hours",
+  "recruitment",
+  "chapter-intelligence",
+  // 3F10 (#7452): Plan and billing, Logs, Reports and data, and Appearance,
+  // moved into the window.
+  "billing",
+  "logs",
+  "reports",
+  "appearance",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {
@@ -274,13 +343,18 @@ export function isSettingsPageBuilt(id: SettingsPageId): boolean {
 /**
  * Where a setting opens from the new tree on web: its page in Settings once
  * that page is built, else today's page lit at it (`settingWebPath`). The
- * window's search, its pending pages and Find all open a setting here.
+ * window's search and Find open a setting here.
  */
 export function settingNewWebPath(entry: SettingEntry): string | null {
   if (isSettingsPageBuilt(entry.home.page)) {
     const path = settingsPagePath(settingsPageById(entry.home.page));
-    // A setting that is a list the page opens lands on the list.
-    return entry.home.view ? `${path}?view=${entry.home.view}` : path;
+    // A feature page's setting opens on its tab, and one that is a list
+    // the page opens lands on the list, its way back naming the tab.
+    const query = new URLSearchParams();
+    if (entry.home.tab) query.set("tab", entry.home.tab);
+    if (entry.home.view) query.set("view", entry.home.view);
+    const search = query.toString();
+    return search ? `${path}?${search}` : path;
   }
   return settingWebPath(entry);
 }
@@ -296,35 +370,9 @@ export function settingsOnPage(
 }
 
 /**
- * A page not yet built, as both apps list it: its settings under its tabs
- * (one untitled section on a page with none), empty tabs left out, and one
- * row per name where two entries share it (a module's switch and its tool,
- * both "Study zones").
- */
-export function settingsPageSections(
-  page: SettingsPage,
-  ctx: SettingsPagesContext,
-): { tab?: SettingsTabId; title: string; entries: SettingEntry[] }[] {
-  const entries = settingsOnPage(page.id, ctx).filter(
-    (entry, index, all) =>
-      all.findIndex((other) => other.label === entry.label) === index,
-  );
-  const tabs: readonly { id?: SettingsTabId; title: string }[] = page.tabs ?? [
-    { title: "" },
-  ];
-  return tabs
-    .map((tab) => ({
-      tab: tab.id,
-      title: tab.title,
-      entries: entries.filter((entry) => entry.home.tab === tab.id),
-    }))
-    .filter((section) => section.entries.length > 0);
-}
-
-/**
  * The pages this viewer has, in the list's order: each one holding at least
- * one setting they can change. A member has the five under User, a chair
- * those and their own area, an exec all nineteen (R12Member, R12Chair).
+ * one setting they can change. A member has the six under User, a chair
+ * those and their own area, an exec all twenty (R12Member, R12Chair).
  */
 export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
   const listed = new Set(

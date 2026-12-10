@@ -39,6 +39,8 @@ const KIND_LABELS: Partial<Record<ChatMessageKind, string>> = {
   ask_answer: "Answer from Frapp",
   role_picker: "Role picker",
   find_time: "Find a time",
+  // Posted minutes sent to a channel (#7285).
+  minutes: "Minutes",
 };
 
 /**

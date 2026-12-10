@@ -77,8 +77,6 @@ export const RESOURCES_WORDS = {
   /** A burst row's when: the board's "This month". */
   thisMonth: "This month",
   emptyFolder: "Nothing in this folder yet",
-  /** Backwork's list is 3C12's. */
-  backworkSoon: "Backwork's list is still to come in the new look.",
   loading: "Loading Resources",
   cantLoad: "Resources didn't load",
   /** A folder named in the address that this member doesn't have. */
@@ -141,6 +139,8 @@ export const RESOURCES_WORDS = {
   loadingFile: "Loading the file",
   cantShowFile: "The file didn't load",
   fileDidntArrive: "Check your connection and try again, or download the file",
+  /** The phone's viewer, for a PDF too large to draw there (#7300). */
+  tooLargeToPreview: "This file is too large to preview here. Save or share it to open it.",
   cantPreview: (label: string) =>
     label === "File" ? "This file can't be previewed yet" : `${label}s can't be previewed yet`,
   downloadToOpen: "Download it to open it on your device",

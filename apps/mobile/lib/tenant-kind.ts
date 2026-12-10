@@ -64,10 +64,12 @@ export function useServesChapterFeatures(): boolean {
 /**
  * The notification switches a council member is offered: the chapter
  * catalog's other categories (events, points, tasks, service hours, billing,
- * the weekly recap) are features a council doesn't have (#5933).
+ * the weekly recap) are features a council doesn't have (#5933). A council
+ * does have chat, so it keeps reactions to your messages (#7559).
  */
 export const COUNCIL_NOTIFICATION_CATEGORIES: ReadonlySet<string> = new Set([
   "members",
+  "reactions",
 ]);
 
 /** A row of `GET /v1/chapters`, which carries the tenant's kind and type. */

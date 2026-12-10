@@ -24,8 +24,9 @@ vi.mock("next/link", () => ({
 }));
 
 const useCurrentUser = vi.fn();
-// The new Frapp preview switch (#6443): off and not allowed unless a test
-// puts the account on the allowlist.
+// The new Frapp preview switch (#6443): off, and drawn only when a test has
+// the API answer `allowed: true`, as it does for every account since
+// 2026-12-10.
 const newFrappPreview = vi.hoisted(() => ({
   data: { allowed: false, on: false } as { allowed: boolean; on: boolean },
 }));
@@ -342,7 +343,7 @@ describe("AccountMenu", () => {
     ).toBeInTheDocument();
   });
 
-  it("shows New Frapp only to an account on the preview allowlist (#6443)", async () => {
+  it("shows New Frapp, tagged Beta, whenever the API allows it (#6443, #6484)", async () => {
     const user = userEvent.setup();
     newFrappPreview.data = { allowed: false, on: false };
     const { unmount } = render(
@@ -350,7 +351,7 @@ describe("AccountMenu", () => {
     );
     await user.click(screen.getByRole("button", { name: /account menu/i }));
     expect(
-      screen.queryByRole("menuitem", { name: "New Frapp" }),
+      screen.queryByRole("menuitem", { name: /^New Frapp/ }),
     ).not.toBeInTheDocument();
     unmount();
 
@@ -358,7 +359,7 @@ describe("AccountMenu", () => {
     render(<AccountMenu variant="foot" switcher={ONE_CHAPTER} />);
     await user.click(screen.getByRole("button", { name: /account menu/i }));
     expect(
-      screen.getByRole("menuitem", { name: "New Frapp" }),
+      screen.getByRole("menuitem", { name: "New Frapp Beta" }),
     ).toBeInTheDocument();
     newFrappPreview.data = { allowed: false, on: false };
   });

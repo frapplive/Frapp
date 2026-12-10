@@ -7,10 +7,7 @@ import {
   BottomSheetView,
 } from "@gorhom/bottom-sheet";
 import { useCurrentChapter, useUpdateChapter } from "@repo/hooks";
-import {
-  accentOrgNameOf,
-  normalizeAccentInput,
-} from "@repo/hooks/chapter-identity";
+import { accentOrgNameOf } from "@repo/hooks/chapter-identity";
 import { orgColorsFor } from "@repo/org-archetypes";
 import { SignetTokens } from "@repo/theme/signet";
 import { AccentPicker } from "@/components/chapter/accent-picker";
@@ -24,28 +21,16 @@ import {
   SHEET_STACK_BEHAVIOR,
   useSheetTopInset,
 } from "@/components/sheet-scaffold";
+import { storedChapterAccent } from "@repo/hooks/settings-chapter-profile";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 
 /**
  * The stored accent seed, read the way `spec/behavior/branding.md` § Accent
- * Color orders it: `branding.colors.accent` is authoritative and
- * `accent_color` its mirror.
+ * Color orders it. One reader for both trees: `storedChapterAccent` in
+ * `@repo/hooks/settings-chapter-profile` (#7446).
  */
-export function storedAccentOf(
-  chapter:
-    | { accent_color?: string | null; branding?: Record<string, unknown> }
-    | undefined,
-): string {
-  const colors = chapter?.branding?.colors;
-  const fromBranding =
-    colors && typeof colors === "object"
-      ? (colors as Record<string, unknown>).accent
-      : undefined;
-  return normalizeAccentInput(
-    typeof fromBranding === "string" ? fromBranding : chapter?.accent_color,
-  );
-}
+export const storedAccentOf = storedChapterAccent;
 
 /**
  * Settings → Chapter accent, on the phone. Before this sheet the row was a

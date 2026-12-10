@@ -1,0 +1,367 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/**
+ * The Profile tab is your page (#6454 step 3D5; R9bPhones), web's
+ * `profile-pane.spec.tsx` as the tab's screen: your name, class and status,
+ * roles three then "N more", facts with Add for what is missing, Edit
+ * profile, Set a status and Change photo first in "...", then the shell's
+ * own entries; and Edit profile sends only what changed, asks before the X
+ * throws a change away, and keeps a draft when left.
+ */
+const state = vi.hoisted(() => ({
+  me: undefined as Record<string, unknown> | undefined,
+  member: undefined as Record<string, unknown> | undefined,
+  save: vi.fn(),
+  settings: vi.fn(),
+  signOut: vi.fn(),
+  leave: vi.fn(),
+  settingsData: { status: "online" } as Record<string, unknown>,
+}));
+
+vi.mock("react-native", async () => {
+  const { reactNativeStub, RenderingFlatList } =
+    await import("@/test/react-native-stub");
+  return { ...reactNativeStub, FlatList: RenderingFlatList };
+});
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  useChapterModules: () => ({
+    status: "ready",
+    isEnabled: () => true,
+    retry: vi.fn(),
+  }),
+}));
+vi.mock("@/lib/auth-session", () => ({
+  useAuthSession: () => ({ signOut: state.signOut }),
+}));
+vi.mock("@/frapp/shell/use-leave-preview", () => ({
+  useLeavePreview: () => ({ leave: state.leave, leaving: false }),
+}));
+vi.mock("@/lib/more/profile-photo", () => ({
+  pickAndSetProfilePhoto: vi.fn(() => Promise.resolve({ status: "updated" })),
+}));
+vi.mock("@/frapp/profile/study-panel", () => ({
+  StudyPanel: () => null,
+  useProfileStudy: () => ({ study: { session: null }, primer: null }),
+}));
+vi.mock("@repo/hooks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks")>()),
+  useChapterAccent: () => null,
+  useCurrentUser: () => ({ data: state.me, isError: false }),
+  useMemberByUserId: () => ({ data: state.member }),
+  useMemberDisplayNames: () => ({
+    avatarFor: () => null,
+    avatarTintFor: () => null,
+  }),
+  useDirectory: () => ({
+    classWord: "Pledge class",
+    classNameOf: (id: string | null) => (id === "c1" ? "Fall 2025" : null),
+    heldRolesOf: (ids: readonly string[]) =>
+      ids.map((id) => ({ id, name: `Role ${id}` })),
+  }),
+  useUpdateUser: () => ({ mutateAsync: state.save, isPending: false }),
+  useUserSettings: () => ({ data: state.settingsData }),
+  useUpdateUserSettings: () => ({
+    mutate: state.settings,
+    mutateAsync: state.settings,
+    isPending: false,
+  }),
+  useActiveChapterId: () => "chapter-1",
+  useRequestAvatarUploadUrl: () => ({ mutateAsync: vi.fn() }),
+  useConfirmAvatar: () => ({ mutateAsync: vi.fn() }),
+  useRemoveAvatar: () => ({ mutate: vi.fn() }),
+}));
+
+import { useRouter } from "expo-router";
+import { dropAllKeptDrafts } from "@repo/hooks/kept-drafts";
+import { PREVIEW_WORDS } from "@repo/validation";
+import { EditProfileScreen } from "@/frapp/profile/edit-profile-screen";
+import { ProfileScreen } from "@/frapp/profile/profile-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+const MAYA = {
+  id: "u-maya",
+  display_name: "Maya Kim",
+  first_name: "Maya",
+  last_name: "Kim",
+  phone: "+15185550117",
+  major: "Computer Science",
+  bio: "Sophomore from Rochester.",
+  graduation_year: 2028,
+  birthday_month: 3,
+  birthday_day: 4,
+  birthday_visibility: "nobody",
+};
+
+let tree: ReactTestRenderer | undefined;
+const draw = async (node: React.ReactNode) => {
+  await act(async () => {
+    tree = create(<FrappUi>{node}</FrappUi>);
+  });
+};
+const text = () => screenText(tree!);
+const pressables = () =>
+  tree!.root.findAll(
+    (node) =>
+      typeof node.props.onPress === "function" &&
+      typeof node.props.accessibilityLabel === "string",
+  );
+const press = async (label: string) => {
+  const node = pressables().find(
+    (each) => each.props.accessibilityLabel === label,
+  );
+  if (!node)
+    throw new Error(
+      `No "${label}" in ${JSON.stringify(pressables().map((n) => n.props.accessibilityLabel))}`,
+    );
+  await act(async () =>
+    node.props.onPress({ nativeEvent: { pageX: 0, pageY: 0 } }),
+  );
+};
+const menuLabels = () =>
+  tree!.root
+    .findAll((node) => node.props.accessibilityRole === "menuitem")
+    .filter((node) => (node.type as unknown) === "Pressable")
+    .map((node) => node.props.accessibilityLabel as string);
+const field = (label: string) =>
+  tree!.root.find(
+    (node) =>
+      typeof node.props.onChangeText === "function" &&
+      (node.props.accessibilityLabel === label ||
+        node.props.placeholder === label),
+  );
+const type = async (label: string, value: string) => {
+  await act(async () => field(label).props.onChangeText(value));
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.me = { ...MAYA };
+  state.member = {
+    id: "m-maya",
+    user_id: MAYA.id,
+    role_ids: ["rec", "intra", "a", "b", "c"],
+    pledge_class_id: "c1",
+    order_number: 4,
+    is_alumni: false,
+  };
+  state.settingsData = { status: "online" };
+  state.save.mockResolvedValue({});
+  state.settings.mockResolvedValue({});
+  dropAllKeptDrafts();
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  tree = undefined;
+});
+
+describe("your Profile tab", () => {
+  it("draws your name, class, status, roles cut at three, and your facts", async () => {
+    await draw(<ProfileScreen />);
+    const shown = text();
+    expect(shown).toContain("Maya Kim");
+    expect(shown).toContain("Fall 2025");
+    expect(shown).toContain("Online");
+    expect(shown).toContain("Role a");
+    expect(shown).not.toContain("Role b");
+    expect(shown).toContain("2 more");
+    expect(shown).toContain("Fall 2025, number 4");
+    expect(shown).toContain("· Only you");
+    expect(shown).toContain("(518) 555-0117");
+  });
+
+  it("a new member's missing facts read Add, and Add opens Edit on that field", async () => {
+    state.me = { id: MAYA.id, display_name: "Dylan Frost" };
+    await draw(<ProfileScreen />);
+    const adds = pressables().filter(
+      (node) => node.props.accessibilityLabel === "Add",
+    );
+    expect(adds).toHaveLength(4);
+    await act(async () => adds[1]!.props.onPress());
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith(
+      "/x/edit-profile?focus=major",
+    );
+  });
+
+  it("holds Edit profile, status and photo first in its menu, then the shell's", async () => {
+    await draw(<ProfileScreen />);
+    await press("More for Profile");
+    expect(menuLabels()).toEqual([
+      "Edit profile",
+      "Set a status",
+      "Change photo",
+      "What's new",
+      "Gallery",
+      "Glass test",
+      "Appearance",
+      PREVIEW_WORDS.leave,
+      "Sign out",
+    ]);
+  });
+
+  it("opens Settings, Appearance and signs out, as the shell's tab did", async () => {
+    await draw(<ProfileScreen />);
+    await press("Settings");
+    expect(vi.mocked(useRouter().push)).toHaveBeenCalledWith("/x/settings");
+    await press("More for Profile");
+    await press("Sign out");
+    expect(state.signOut).toHaveBeenCalledTimes(1);
+  });
+
+  it("a photo adds Remove photo, last and red", async () => {
+    state.me = { ...MAYA, avatar_url: "https://example.com/a.jpg" };
+    await draw(<ProfileScreen />);
+    await press("More for Profile");
+    expect(menuLabels().at(-1)).toBe("Remove photo");
+  });
+
+  it("the status under your name opens the four choices and sets one", async () => {
+    await draw(<ProfileScreen />);
+    await press("Status, Online");
+    expect(text()).toContain("Do Not Disturb");
+    await press("Idle");
+    expect(state.settings).toHaveBeenCalledWith(
+      { status: "idle", status_expires_at: null },
+      expect.anything(),
+    );
+  });
+});
+
+describe("a custom status's Clear after on the phone", () => {
+  // The status sheet's own Done, after the sheet header's.
+  const pressDone = async () => {
+    const done = pressables()
+      .filter((node) => node.props.accessibilityLabel === "Done")
+      .at(-1)!;
+    await act(async () => done.props.onPress());
+  };
+  const NEVER_CLEARS = {
+    status: "online",
+    custom_status: "At practice",
+    custom_status_expires_at: null,
+  };
+
+  it("an unchanged Done just closes, keeping a line that doesn't clear", async () => {
+    state.settingsData = NEVER_CLEARS;
+    await draw(<ProfileScreen />);
+    await press("Status, At practice");
+    expect(
+      pressables().some(
+        (node) => node.props.accessibilityLabel === "Clear after, Don't clear",
+      ),
+    ).toBe(true);
+    await pressDone();
+    expect(state.settings).not.toHaveBeenCalled();
+  });
+
+  it("a changed Clear after alone is written", async () => {
+    state.settingsData = NEVER_CLEARS;
+    await draw(<ProfileScreen />);
+    await press("Status, At practice");
+    await press("Clear after, Don't clear");
+    const hour = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function" &&
+          node.props.accessibilityLabel === "1 hour",
+      )
+      .at(0)!;
+    await act(async () => hour.props.onPress());
+    await pressDone();
+    expect(state.settings).toHaveBeenCalledWith({
+      custom_status: "At practice",
+      custom_status_expires_at: expect.any(String),
+    });
+  });
+});
+
+describe("Edit profile on the phone", () => {
+  it("sends only what changed", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Major", "Economics");
+    await press("Save");
+    expect(state.save).toHaveBeenCalledWith({ major: "Economics" });
+  });
+
+  it("the X with a change asks first and names it", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Major", "Computer Science and Economics");
+    await press("Close Edit profile");
+    expect(text()).toContain("Discard your changes?");
+    expect(text()).toContain("You changed your major and have not saved it.");
+    await press("Keep editing");
+    expect(field("Major").props.value).toBe("Computer Science and Economics");
+  });
+
+  it("leaving keeps the draft, and opening again restores it", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    await type("Major", "Computer Science and Economics");
+    act(() => tree!.unmount());
+    await draw(<EditProfileScreen focus={null} />);
+    expect(text()).toContain("Draft restored");
+    expect(field("Major").props.value).toBe("Computer Science and Economics");
+  });
+
+  it("a kept draft follows a field another device changed, keeping only real edits", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    // A stray space is no edit; a new line in the bio is one.
+    await type("Major", "Computer Science ");
+    await type("Bio", "Sophomore from Rochester. Go Frapp.");
+    act(() => tree!.unmount());
+    state.me = {
+      ...MAYA,
+      major: "Economics",
+      bio: "Junior from Rochester.",
+    };
+    await draw(<EditProfileScreen focus={null} />);
+    // Without the rebase the old "Computer Science " would stay and a Save
+    // would write it back over the other device's change.
+    expect(field("Major").props.value).toBe("Economics");
+    expect(field("Bio").props.value).toBe(
+      "Sophomore from Rochester. Go Frapp.",
+    );
+  });
+
+  it("No birthday clears month, day and year together", async () => {
+    state.me = { ...MAYA, birthday_year: 2006 };
+    await draw(<EditProfileScreen focus={null} />);
+    await press("Month, March");
+    const none = tree!.root
+      .findAll(
+        (node) =>
+          node.props.accessibilityRole === "radio" &&
+          typeof node.props.onPress === "function" &&
+          node.props.accessibilityLabel === "No birthday",
+      )
+      .at(0)!;
+    await act(async () => none.props.onPress());
+    expect(field("Day").props.value).toBe("");
+    expect(field("Year, optional").props.value).toBe("");
+    await press("Save");
+    expect(state.save).toHaveBeenCalledWith({
+      birthday_month: null,
+      birthday_day: null,
+      birthday_year: null,
+    });
+  });
+
+  it("City and Company show from the graduation year on, and stay while cleared", async () => {
+    await draw(<EditProfileScreen focus={null} />);
+    // Graduating 2028: not yet.
+    expect(() => field("City")).toThrow();
+    await type("Graduating", "2024");
+    expect(field("City")).toBeTruthy();
+    act(() => tree!.unmount());
+    dropAllKeptDrafts();
+    state.me = { ...MAYA, current_city: "Boston" };
+    await draw(<EditProfileScreen focus={null} />);
+    await type("City", "");
+    expect(field("City")).toBeTruthy();
+  });
+});

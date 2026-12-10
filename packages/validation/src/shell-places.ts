@@ -58,6 +58,8 @@ export const SHELL_WORDS = {
   chat: "Chat",
   /** The assistant's name, on its page and its doors. */
   ask: ASK_COPY.name,
+  /** Backwork's bulk upload (3C13, #7305; board P3HBackworkUpload). */
+  uploadBackwork: "Upload backwork",
 } as const;
 
 /**
@@ -252,6 +254,28 @@ export const PREVIEW_WORDS = {
   leave: "Back to the current Frapp",
   gallery: "Gallery",
   glassTest: "Glass test",
+} as const;
+
+/**
+ * The switch's row, in web's account menu and on the phone's You (#6484):
+ * the same words on both apps. Goes with the preview switch at the flip, as
+ * `PREVIEW_WORDS` does.
+ */
+export const NEW_FRAPP_ROW_WORDS = {
+  label: "New Frapp",
+  beta: "Beta",
+} as const;
+
+/**
+ * The notice the new Frapp shows once per account, on arrival after the
+ * switch is first turned on (#6484): that it is still being built, and the
+ * way back by its own name (`PREVIEW_WORDS.leave`). A fact and the way back,
+ * nothing narrated. Goes with the preview switch at the flip.
+ */
+export const NEW_FRAPP_NOTICE_WORDS = {
+  title: "The new Frapp is still being built",
+  body: `Some pages aren't ready yet. To go back, choose ${PREVIEW_WORDS.leave} in your menu.`,
+  done: "Got it",
 } as const;
 
 /**

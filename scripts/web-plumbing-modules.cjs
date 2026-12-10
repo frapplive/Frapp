@@ -116,6 +116,11 @@ const WEB_PLUMBING_MODULES = [
   "photo-upload",
   "chat/clipboard-files",
   "chat/chat-upload",
+  // Your profile photo, stored at 512 because every face draws it smaller
+  // (#2912; #7437, Profile's Change photo). One downscale for both trees,
+  // so a photo set from either is the same file. It imports only
+  // `@repo/validation`.
+  "downscale-image",
   // An open thread (#6450 step 2): its replies' own cache, fed by the open
   // channel's realtime and backfilled after a gap, its read cursor, the
   // member's follow, and who is typing in it. One thread cache per browser,
@@ -153,6 +158,58 @@ const WEB_PLUMBING_MODULES = [
   "standing/standing-doors",
   "tasks/task-links",
   "as-array",
+  // Backwork (3C12 and 3C13, #7304 and #7305): the zip of a narrowed list,
+  // and bulk upload's batch, which outlives the page and belongs to one
+  // account and chapter (`session.ts`), with what it goes through: the
+  // queue, its files read from a drop, their hashes, the PDF loaded,
+  // searched for names, boxed and flattened on this device, the drafts it
+  // saves and the AI fill that reads them, and the hooks both trees draw
+  // the workspace, the box editor, Check pages and the drafts with. One
+  // batch per tab whichever app is showing, so these are one
+  // implementation, not a copy per tree.
+  "backwork-zip",
+  "parse-guarded-int",
+  "bulk-upload/queue",
+  "bulk-upload/stall",
+  "bulk-upload/hash",
+  "bulk-upload/collect-files",
+  "backwork-bulk/session",
+  "backwork-bulk/fields",
+  "backwork-bulk/finish",
+  "backwork-bulk/geometry",
+  "backwork-bulk/handoff",
+  "backwork-bulk/pdf",
+  "backwork-bulk/assemble",
+  "backwork-bulk/flatten-page",
+  "backwork-bulk/text-layer",
+  "backwork-bulk/suggest-boxes",
+  "backwork-bulk/drafts",
+  "backwork-bulk/use-suggested-boxes",
+  "backwork-bulk/use-draft-autofill",
+  "backwork-bulk/use-box-editor",
+  "backwork-bulk/use-check-pages",
+  "backwork-bulk/use-bulk-workspace",
+  "backwork-bulk/use-drafts-review",
+  // Settings' Account and Linked apps (3F3, #7445): linking Google or Apple
+  // to the account through the same `/auth/callback` exchange a sign-in
+  // uses, the return address and error mark that exchange writes, and the
+  // Discord routes' member-facing refusals. One round trip for both trees,
+  // so a link started from either comes back the same way. They import
+  // only `@repo/hooks` and `@repo/chat-core`.
+  "auth/link-identity",
+  "auth/redirect",
+  "discord-error-copy",
+  // The three returns' reading, stripping and spend-once (Google
+  // Calendar's code, Discord's handshake, Link's outcome), which today's
+  // rows and the new pages both call, so a return is finished one way
+  // whichever tree it lands on.
+  "linked-apps/returns",
+  // Google's own folder picker for the chapter's Drive folder (3C13, #7505):
+  // its sign-in (`drive.file`), loading Google's two scripts once per page,
+  // and the pick. Today's Drive panel and the new Connect Google Drive both
+  // call it, so a browser loads Google's scripts and holds one sign-in
+  // whichever app is showing. It imports only `@sentry/nextjs`.
+  "google-drive-picker",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

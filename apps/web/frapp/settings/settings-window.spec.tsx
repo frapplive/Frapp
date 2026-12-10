@@ -26,6 +26,7 @@ vi.mock("@repo/hooks", async () => {
         aiAvailable: true,
         council: state.council,
         isModuleEnabled: () => true,
+        newSettings: true,
       };
       return {
         pages: actual.settingsPagesFor(context),
@@ -41,11 +42,60 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
-vi.mock("./chat-page", () => ({
-  ChatPage: ({ view }: { view?: string }) => (
-    <p>{view ? `chat page: ${view}` : "chat page"}</p>
+vi.mock("./chapter-chat-page", () => ({
+  ChapterChatPage: ({ view }: { view?: string }) => (
+    <p>{view ? `chapter chat page: ${view}` : "chapter chat page"}</p>
   ),
 }));
+vi.mock("./resources-page", () => ({
+  ResourcesPage: () => <p>resources page</p>,
+}));
+vi.mock("./meetings-page", () => ({
+  MeetingsPage: () => <p>meetings page</p>,
+}));
+vi.mock("./points-page", () => ({
+  PointsPage: () => <p>points page</p>,
+}));
+vi.mock("./recruitment-page", () => ({
+  RecruitmentPage: () => <p>recruitment page</p>,
+}));
+vi.mock("./chapter-intelligence-page", () => ({
+  ChapterIntelligencePage: () => <p>chapter intelligence page</p>,
+}));
+vi.mock("./billing-page", () => ({
+  BillingPage: () => <p>billing page</p>,
+}));
+vi.mock("./logs-page", () => ({ LogsPage: () => <p>logs page</p> }));
+vi.mock("./reports-page", () => ({
+  ReportsPage: () => <p>reports page</p>,
+}));
+vi.mock("./calendar-page", () => ({
+  CalendarPage: () => <p>calendar page</p>,
+}));
+vi.mock("./linked-apps-page", () => ({
+  LinkedAppsPage: () => <p>linked apps page</p>,
+}));
+vi.mock("./intelligence-page", () => ({
+  IntelligencePage: () => <p>intelligence page</p>,
+}));
+vi.mock("./account-page", () => ({
+  AccountPage: () => <p>account page</p>,
+}));
+vi.mock("./chat-page", async () => {
+  const { useState } = await import("react");
+  // A page with a page of its own opened from a row (state, not the address).
+  function ChatPage({ view }: { view?: string }) {
+    const [inner, setInner] = useState(false);
+    return inner ? (
+      <p>chat inner page</p>
+    ) : (
+      <button type="button" onClick={() => setInner(true)}>
+        {view ? `chat page: ${view}` : "chat page"}
+      </button>
+    );
+  }
+  return { ChatPage };
+});
 
 import { BUILT_SETTINGS_PAGES } from "@repo/hooks";
 import { BUILT_PAGE_VIEWS, SettingsWindow } from "./settings-window";
@@ -66,7 +116,7 @@ describe("the Settings window", () => {
     state.push.mockReset();
   });
 
-  it("gives a member the five pages under User, opened at the first (R12Member)", () => {
+  it("gives a member the six pages under User, opened at the first (R12Member)", () => {
     render(<SettingsWindow area="personal" />);
     const pages = list()
       .getAllByRole("button")
@@ -74,11 +124,17 @@ describe("the Settings window", () => {
     expect(pages).toEqual([
       "Notifications",
       "Chat",
+      "Appearance",
       "Linked apps",
       "Frapp Intelligence",
       "Account",
     ]);
-    expect(list().getByText("Elias Brandt")).toBeInTheDocument();
+    expect(
+      list().getByRole("heading", {
+        level: 2,
+        name: "Your settings Elias Brandt",
+      }),
+    ).toBeInTheDocument();
     expect(list().queryByText("Chapter")).toBeNull();
     expect(
       screen.getByRole("heading", { level: 1, name: "Notifications" }),
@@ -88,12 +144,10 @@ describe("the Settings window", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("lists an unbuilt page's settings, each opening today's page lit at it", () => {
+  it("draws Linked apps, Frapp Intelligence and Account in the new look (3F3, #7445)", () => {
     render(<SettingsWindow area="personal" slug="linked-apps" />);
-    expect(screen.getByRole("link", { name: "Linked apps" })).toHaveAttribute(
-      "href",
-      "/preferences?section=apps&setting=linked-apps",
-    );
+    expect(screen.getByText("linked apps page")).toBeInTheDocument();
+    expect(screen.queryByText(/Each of these opens/)).toBeNull();
   });
 
   it("draws a built page in its new look (3F2, #7444)", () => {
@@ -137,7 +191,7 @@ describe("the Settings window", () => {
     state.council = true;
     render(<SettingsWindow area="personal" />);
     expect(list().queryByText("Chapter")).toBeNull();
-    expect(list().getAllByRole("button")).toHaveLength(5);
+    expect(list().getAllByRole("button")).toHaveLength(6);
   });
 
   it("calls nothing someone else's until the AI read answers", () => {
@@ -159,26 +213,52 @@ describe("the Settings window", () => {
     state.permissions = CHAIR;
     render(<SettingsWindow area="chapter" />);
     expect(
-      screen.getByRole("heading", { level: 1, name: "Chat" }),
+      screen.getByRole("heading", { level: 1, name: "Chapter chat" }),
     ).toBeInTheDocument();
-    expect(list().getByText("Northfield")).toBeInTheDocument();
-    // Chat's page holds the chair's channel tools under its Chat tab.
-    expect(screen.getByRole("link", { name: "Channels" })).toBeInTheDocument();
+    expect(
+      list().getByRole("heading", {
+        level: 2,
+        name: "Chapter settings Northfield",
+      }),
+    ).toBeInTheDocument();
+    // Chat is built in the new look (3F7, #7449): its own spec draws it.
+    expect(screen.getByText("chapter chat page")).toBeInTheDocument();
   });
 
-  it("gives an exec all nineteen, with breaks between the Chapter clusters (R12You)", () => {
+  // #7573: the clusters are named, not split by bare rules, and no two
+  // rows share a name.
+  it("gives an exec all twenty, under named Chapter clusters (R12You)", () => {
     state.permissions = ["*"];
     const { container } = render(
       <SettingsWindow area="chapter" slug="points" />,
     );
-    expect(list().getAllByRole("button")).toHaveLength(19);
-    expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(3);
+    const rows = list()
+      .getAllByRole("button")
+      .map((row) => row.textContent);
+    expect(rows).toHaveLength(20);
+    expect(new Set(rows).size).toBe(20);
+    expect(container.ownerDocument.querySelectorAll("nav hr")).toHaveLength(0);
+    expect(
+      list()
+        .getAllByRole("heading", { level: 3 })
+        .map((heading) => heading.textContent),
+    ).toEqual(["General", "People", "Features", "Records"]);
     expect(
       screen.getByRole("heading", { level: 1, name: "Points and hours" }),
     ).toBeInTheDocument();
-    // A feature page's settings sit under its tabs.
+    expect(screen.getByText("points page")).toBeInTheDocument();
+  });
+
+  it("goes back to the top of the open page when the list opens it again", async () => {
+    state.permissions = MEMBER;
+    render(<SettingsWindow area="personal" slug="chat" />);
+    await userEvent.click(screen.getByRole("button", { name: "chat page" }));
+    expect(screen.getByText("chat inner page")).toBeInTheDocument();
+    // The same address: only the window can tell the page to start over.
+    await userEvent.click(list().getByRole("button", { name: "Chat" }));
+    expect(state.push).toHaveBeenCalledWith("/settings/chat");
     expect(
-      screen.getByRole("heading", { name: "Service hours" }),
+      screen.getByRole("button", { name: "chat page" }),
     ).toBeInTheDocument();
   });
 
@@ -207,13 +287,37 @@ describe("the Settings window", () => {
     );
     const title = screen.getByRole("heading", { level: 1 });
     expect(title.textContent).toMatch(/^\d+ results$/);
-    expect(screen.getByRole("heading", { name: "User" })).toBeInTheDocument();
     expect(
-      screen.getByRole("heading", { name: "Chapter" }),
+      screen.getByRole("heading", { name: "Your settings" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Chapter settings" }),
     ).toBeInTheDocument();
     expect(
       screen.getAllByText("Points and hours · Points").length,
     ).toBeGreaterThan(0);
+  });
+
+  // #7573: the search stays put while the list scrolls under it.
+  it("keeps search outside the list's scroller", () => {
+    state.permissions = ["*"];
+    const { container } = render(<SettingsWindow area="personal" />);
+    const scroller = container.ownerDocument.querySelector(
+      "[data-settings-list-scroll]",
+    );
+    expect(scroller).not.toBeNull();
+    expect(
+      scroller!.contains(screen.getByPlaceholderText("Search settings")),
+    ).toBe(false);
+    expect(
+      scroller!.contains(list().getByRole("button", { name: "Account" })),
+    ).toBe(true);
+    // Only the list scrolls: the nav itself doesn't, or search would go
+    // with it.
+    expect(scroller).toHaveClass("fr:overflow-y-auto");
+    expect(
+      screen.getByRole("navigation", { name: "Settings" }),
+    ).not.toHaveClass("fr:overflow-y-auto");
   });
 
   it("says when nothing matches", async () => {
