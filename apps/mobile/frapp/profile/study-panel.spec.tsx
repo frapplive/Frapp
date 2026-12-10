@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -80,7 +81,7 @@ import {
   requestForegroundPermission,
 } from "@/lib/location";
 import { notifyStudyPaused } from "@/lib/notifications/study-pause";
-import { StudyPanel } from "@/frapp/profile/study-panel";
+import { StudyPanel, useProfileStudy } from "@/frapp/profile/study-panel";
 import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
@@ -110,12 +111,29 @@ const REFUSED = {
   requestId: "req_refused",
 };
 
+/**
+ * The Profile screen's part, cut down: it holds the session
+ * (`useProfileStudy`) and draws the panel only while Study is shown.
+ */
+let showPanel: (shown: boolean) => void = () => undefined;
+function Host() {
+  const [shown, setShown] = useState(true);
+  showPanel = setShown;
+  const { study, primer } = useProfileStudy({ shown });
+  return (
+    <>
+      {shown ? <StudyPanel study={study} /> : null}
+      {primer}
+    </>
+  );
+}
+
 let tree: ReactTestRenderer | undefined;
 const draw = async () => {
   await act(async () => {
     tree = create(
       <FrappUi>
-        <StudyPanel />
+        <Host />
       </FrappUi>,
     );
   });
@@ -247,6 +265,44 @@ describe("StudyPanel: a session start to finish", () => {
     expect(requestForegroundPermission).toHaveBeenCalledTimes(1);
     expect(state.api.start).toHaveBeenCalledTimes(1);
     expect(text()).not.toContain("Location check");
+  });
+});
+
+describe("StudyPanel: the session outlives the panel", () => {
+  it("keeps the running session, its pause and its resume while another tab is up", async () => {
+    state.api.start.mockResolvedValue(LIVE);
+    state.api.pause.mockResolvedValue(
+      row({ paused_at: "2026-12-09T12:05:00Z" }),
+    );
+    state.api.resume.mockResolvedValue(
+      row({
+        total_foreground_minutes: 5,
+        last_heartbeat_at: "2026-12-09T12:06:00Z",
+      }),
+    );
+    await draw();
+    await press("Start studying");
+    expect(labelled("End session")).toHaveLength(1);
+    const listeners = vi.mocked(AppState.addEventListener).mock.calls.length;
+
+    // A tap on another tab: the panel goes, the session doesn't.
+    await act(async () => showPanel(false));
+    expect(labelled("End session")).toHaveLength(0);
+    // Not remounted: the hook registered no fresh AppState listener.
+    expect(vi.mocked(AppState.addEventListener).mock.calls.length).toBe(
+      listeners,
+    );
+    await appState("background");
+    expect(state.api.pause).toHaveBeenCalledTimes(1);
+    await appState("active");
+    expect(state.api.resume).toHaveBeenCalledTimes(1);
+
+    // Back on Study, the same session, though the server's list is empty:
+    // a remounted hook would have nothing to adopt and offer Start.
+    await act(async () => showPanel(true));
+    expect(labelled("End session")).toHaveLength(1);
+    expect(labelled("Start studying")).toHaveLength(0);
+    expect(text()).toContain("5:00");
   });
 });
 

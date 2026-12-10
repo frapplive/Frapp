@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { MODULE_OFF_COPY } from "@repo/hooks/study/errors";
 import {
   END_SESSION_CONFIRM,
   useStudySession,
+  type StudySession,
 } from "@/lib/study/use-study-session";
 import { space } from "../theme";
 import { Button } from "../ui/button";
@@ -18,22 +19,22 @@ import { PrimerSheet, ZoneSheet } from "./study/study-sheets";
 import { STUDY_WORDS } from "./study/study-words";
 
 /**
- * Profile › Hours › Study on the phone (#7438, epic #6454 step 3D6): a study
- * session starts, pauses, resumes and stops here, because a session only runs
- * on the phone (R15Profile, "Hours on the phone"). The Hours tab draws the
- * two numbers and the Service / Study switch above it; this is everything
- * under Study: the start line or the running session, then your sessions.
+ * The study session behind Profile › Hours › Study, held by the Profile
+ * screen itself rather than by the panel (#7438). The panel is drawn only
+ * while Profile shows Hours and Hours shows Study, and a session must not
+ * stop with a tap on another tab: the heartbeat and the pause on leaving
+ * the app live in this hook, so it is called once, where Profile is always
+ * mounted, and handed down. The location primer is drawn here too, so the
+ * hook can open and close it whatever tab is up.
  *
- * The behaviour is today's Study hours screen's, the same hook
- * (`useStudySession`): the server owns the clock, leaving the app pauses and
- * coming back resumes, a session ends only by a response saying so, the
- * location primer comes on the first Start, and a refusal withdraws Start
- * with its reason. Only the drawing is new.
+ * `shown` says whether the Study panel is on screen; the proximity loop
+ * reads the member's position only then.
  */
-export function StudyPanel() {
+export function useProfileStudy({ shown }: { shown: boolean }): {
+  study: StudySession;
+  primer: ReactNode;
+} {
   const [primerOpen, setPrimerOpen] = useState(false);
-  const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
-  const [confirmingEnd, setConfirmingEnd] = useState(false);
   const sheets = useMemo(
     () => ({
       presentPrimer: () => setPrimerOpen(true),
@@ -41,7 +42,35 @@ export function StudyPanel() {
     }),
     [],
   );
-  const study = useStudySession(sheets);
+  const study = useStudySession(sheets, { watchProximity: shown });
+  const primer = (
+    <PrimerSheet
+      open={primerOpen}
+      canAskAgain={study.canAskForLocation}
+      onAllow={study.handlePrimerAllow}
+      onClose={() => setPrimerOpen(false)}
+    />
+  );
+  return { study, primer };
+}
+
+/**
+ * Profile › Hours › Study on the phone (#7438, epic #6454 step 3D6): a study
+ * session starts, pauses, resumes and stops here, because a session only runs
+ * on the phone (R15Profile, "Hours on the phone"). The Hours tab draws the
+ * two numbers and the Service / Study switch above it; this is everything
+ * under Study: the start line or the running session, then your sessions.
+ *
+ * The behaviour is today's Study hours screen's, the same hook
+ * (`useStudySession`, held by the Profile screen through `useProfileStudy`
+ * so a session outlives this panel): the server owns the clock, leaving the
+ * app pauses and coming back resumes, a session ends only by a response
+ * saying so, the location primer comes on the first Start, and a refusal
+ * withdraws Start with its reason. Only the drawing is new.
+ */
+export function StudyPanel({ study }: { study: StudySession }) {
+  const [zoneSheetOpen, setZoneSheetOpen] = useState(false);
+  const [confirmingEnd, setConfirmingEnd] = useState(false);
   const {
     zonesQuery,
     sessionsQuery,
@@ -52,6 +81,10 @@ export function StudyPanel() {
     notice,
     failure,
   } = study;
+  const { setZoneSheetOpen: holdDistances } = study;
+  // The picker goes with the panel: a hold left on would stop the distances
+  // for good once the member switched tabs with it up.
+  useEffect(() => () => holdDistances(false), [holdDistances]);
 
   const openZones = (open: boolean) => {
     setZoneSheetOpen(open);
@@ -188,12 +221,6 @@ export function StudyPanel() {
         proximity={study.proximity}
         onPick={study.pickZone}
         onClose={() => openZones(false)}
-      />
-      <PrimerSheet
-        open={primerOpen}
-        canAskAgain={study.canAskForLocation}
-        onAllow={study.handlePrimerAllow}
-        onClose={() => setPrimerOpen(false)}
       />
       <Dialog
         open={confirmingEnd}

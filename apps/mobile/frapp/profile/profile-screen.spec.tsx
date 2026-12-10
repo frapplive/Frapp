@@ -43,6 +43,10 @@ vi.mock("@/frapp/shell/use-leave-preview", () => ({
 vi.mock("@/lib/more/profile-photo", () => ({
   pickAndSetProfilePhoto: vi.fn(() => Promise.resolve({ status: "updated" })),
 }));
+vi.mock("@/frapp/profile/study-panel", () => ({
+  StudyPanel: () => null,
+  useProfileStudy: () => ({ study: { session: null }, primer: null }),
+}));
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   useChapterAccent: () => null,

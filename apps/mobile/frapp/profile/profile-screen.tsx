@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -43,10 +43,11 @@ import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
-import { HoursTab } from "./hours-tab";
+import { HoursTab, type HoursView } from "./hours-tab";
 import { useOwnStatus } from "./own-status";
 import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
+import { useProfileStudy } from "./study-panel";
 
 /**
  * The Profile tab is your page (R9bPhones, #6454 step 3D5, #7437): web's
@@ -93,6 +94,24 @@ export function ProfileScreen() {
     hours: ready && modules.isEnabled("hours"),
   });
   const shownTab = tabs.includes(tab) ? tab : "about";
+  const [hoursView, setHoursView] = useState<HoursView>("service");
+  // The study session lives here, not in the Study panel, so a tap on
+  // another tab or on Service doesn't stop its heartbeat or its pause on
+  // leaving the app (#7438).
+  const { study, primer } = useProfileStudy({
+    shown: shownTab === "hours" && hoursView === "study",
+  });
+  // A running session is never hidden: when one turns up (adopted from the
+  // server on opening, or started here), Profile shows it, once per session.
+  const sessionId = study.session?.id ?? null;
+  const revealedRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!sessionId || revealedRef.current === sessionId) return;
+    revealedRef.current = sessionId;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- open on the session the server just handed back
+    setTab("hours");
+    setHoursView("study");
+  }, [sessionId]);
   const edit = (focus: string | null = null) =>
     router.push(editProfilePath(focus));
 
@@ -290,7 +309,11 @@ export function ProfileScreen() {
                 key === "points" ? (
                   <PointsTab />
                 ) : key === "hours" ? (
-                  <HoursTab />
+                  <HoursTab
+                    view={hoursView}
+                    onView={setHoursView}
+                    study={study}
+                  />
                 ) : (
                   about
                 ),
@@ -301,6 +324,7 @@ export function ProfileScreen() {
         )}
       </View>
       <StatusSheet open={statusOpen} onClose={() => setStatusOpen(false)} />
+      {primer}
     </Screen>
   );
 }

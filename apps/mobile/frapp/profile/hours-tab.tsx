@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { useRouter } from "expo-router";
 import {
@@ -31,9 +30,10 @@ import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { useLogHoursSheet } from "./log-hours-sheet";
 import { useEntryActions } from "./service-entry-screen";
+import type { StudySession } from "@/lib/study/use-study-session";
 import { StudyPanel } from "./study-panel";
 
-type HoursView = "service" | "study";
+export type HoursView = "service" | "study";
 
 /**
  * Your Profile's Hours tab on the phone (#6454 step 3D6, #7438; R9bPhones,
@@ -45,10 +45,21 @@ type HoursView = "service" | "study";
  * the entry's own page (`service-entry-screen.tsx`). Study is the study
  * panel (`study-panel.tsx`), because a session starts and runs only on the
  * phone.
+ *
+ * The switch's place and the study session are the Profile screen's, so a
+ * running session outlives a switch to another tab, and Profile can open on
+ * Study while one runs (#7438).
  */
-export function HoursTab() {
+export function HoursTab({
+  view,
+  onView,
+  study,
+}: {
+  view: HoursView;
+  onView: (view: HoursView) => void;
+  study: StudySession;
+}) {
   const router = useRouter();
-  const [view, setView] = useState<HoursView>("service");
   const standing = useActivityStanding();
   const viewerId = useViewerUserId();
   const entriesQuery = useServiceEntries(viewerId ?? undefined, undefined, {
@@ -81,7 +92,7 @@ export function HoursTab() {
           <ViewSwitch
             label={WORDS.hoursViews}
             value={view}
-            onChange={setView}
+            onChange={onView}
             views={[
               {
                 value: "service",
@@ -109,7 +120,7 @@ export function HoursTab() {
       </View>
 
       {view === "study" ? (
-        <StudyPanel />
+        <StudyPanel study={study} />
       ) : entriesQuery.isError && entriesQuery.data === undefined ? (
         <View style={styles.inset}>
           <ErrorCard

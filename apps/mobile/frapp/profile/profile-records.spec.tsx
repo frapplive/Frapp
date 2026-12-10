@@ -19,6 +19,7 @@ const state = vi.hoisted(() => ({
   proofUrl: vi.fn(),
   pick: vi.fn(),
   upload: vi.fn(),
+  studySession: null as { id: string } | null,
 }));
 
 vi.mock("react-native", async () => {
@@ -53,7 +54,14 @@ vi.mock("@/lib/more/service-proof", async (importOriginal) => ({
 }));
 vi.mock("@/frapp/profile/study-panel", async () => {
   const { Text } = await import("react-native");
-  return { StudyPanel: () => <Text>The study panel</Text> };
+  return {
+    StudyPanel: () => <Text>The study panel</Text>,
+    // The session is the Profile screen's (#7438); here only whether one runs.
+    useProfileStudy: () => ({
+      study: { session: state.studySession },
+      primer: null,
+    }),
+  };
 });
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
@@ -224,6 +232,7 @@ beforeEach(() => {
   state.modules = new Set(["points", "hours"]);
   state.permissions = ["service:log"];
   state.workflows = undefined;
+  state.studySession = null;
   state.entries = [
     entry({ id: "wait", proof_path: "p/1.jpg" }),
     entry({
@@ -319,6 +328,19 @@ describe("Hours", () => {
     await press("Study, 0");
     expect(text()).toContain("The study panel");
     expect(text()).not.toContain("Log hours");
+  });
+});
+
+describe("a running study session", () => {
+  it("opens Profile on Hours, on Study, so a live session is never hidden", async () => {
+    state.studySession = { id: "session-1" };
+    await draw(<ProfileScreen />);
+    expect(text()).toContain("The study panel");
+  });
+
+  it("otherwise Profile opens on About", async () => {
+    await draw(<ProfileScreen />);
+    expect(text()).not.toContain("The study panel");
   });
 });
 

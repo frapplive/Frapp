@@ -155,7 +155,22 @@ export type StudySheets = {
   dismissPrimer: () => void;
 };
 
-export function useStudySession(sheets: StudySheets) {
+/** How the screen holding the hook is drawing it. */
+export type StudySessionOptions = {
+  /**
+   * Whether the Start line is on screen, so the proximity loop may read the
+   * member's position. Defaults to true, for a screen that is all Study. The
+   * new Frapp's Profile holds the hook for as long as the Profile tab is up,
+   * so a session outlives a switch to another tab (#7438), and passes false
+   * while Study isn't shown: no GPS reads for a card nobody sees.
+   */
+  watchProximity?: boolean;
+};
+
+export function useStudySession(
+  sheets: StudySheets,
+  { watchProximity = true }: StudySessionOptions = {},
+) {
   /** The screen's sheet callbacks, readable without re-creating the handlers. */
   const sheetsRef = useRef(sheets);
   useEffect(() => {
@@ -484,6 +499,7 @@ export function useStudySession(sheets: StudySheets) {
    */
   const proximitySeqRef = useRef(0);
   const measuring =
+    watchProximity &&
     isFocused &&
     session === null &&
     zones.length > 0 &&
