@@ -23,13 +23,12 @@
 -- 2. `set_fraternal_order` writes one or two classes' order at once (a drop,
 --    or a drop into another class), all or none, refusing a stale list.
 -- 3. `rank_pledge_classes_by_order_number` orders a class by its typed order
---    numbers. The seeding below uses it, and so does `PUT
---    /v1/pledge-classes/assignments` when a legacy editor changes a number,
---    so a legacy drag or typed number still moves people inside the class.
--- 4. Seeding: every class in which some member has a typed order number is
---    ordered by those numbers now (ties and blanks by last name), so the hand
---    order a chapter already keeps survives. Classes with no numbers stay
---    unordered (A to Z). The rows' values are backed up first.
+--    numbers, for `PUT /v1/pledge-classes/assignments` when a legacy editor
+--    changes a number. The legacy editors and this function are deleted in
+--    the change stacked on this one (#6529, Paul 2026-12-10).
+-- 4. No seeding (Paul, 2026-12-10: "the current system is wrong so let's
+--    drop it"). Every class starts unordered, so it reads A to Z by last name
+--    until an officer drags; the typed numbers decide nothing.
 -- 5. `members:order`, "Manage fraternal order", goes to every tier and role
 --    holding `roles:manage`, the officers who could edit classes until now;
 --    the pledge-class write routes require it from this change on.
@@ -260,8 +259,8 @@ comment on function public.set_fraternal_order(uuid, jsonb) is
 --
 -- Two uses, one function:
 --
---   p_member_ids null (the seeding below): each listed class is renumbered
---   1..n by order number (blanks last), then last name.
+--   p_member_ids null: each listed class is renumbered 1..n by order number
+--   (blanks last), then last name. Nothing in this migration calls it so.
 --
 --   p_member_ids given (a legacy editor's number change, through
 --   `PledgeClassService.assign`): only those members move. Everyone else
@@ -344,7 +343,7 @@ end;
 $$;
 
 comment on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) is
-  'Orders listed pledge classes by typed order numbers: the whole class when p_member_ids is null (seeding), else only those members, placed at their number among the stored order (legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210191314_fraternal_order.sql.';
+  'Orders listed pledge classes by typed order numbers: the whole class when p_member_ids is null, else only those members, placed at their number among the stored order (legacy number edits through PUT /v1/pledge-classes/assignments). See 20261210191314_fraternal_order.sql.';
 
 revoke execute on function public.set_fraternal_order(uuid, jsonb) from public;
 revoke execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) from public;
@@ -368,48 +367,6 @@ begin
     grant execute on function public.rank_pledge_classes_by_order_number(uuid, uuid[], uuid[]) to service_role;
     grant execute on function public.fraternal_name_key(uuid) to service_role;
   end if;
-end
-$$;
-
--- ── 4. Seeding from the numbers chapters already typed ─────────────────────
-
-create table if not exists public._members_order_backup_6529 (
-  member_id uuid primary key,
-  chapter_id uuid not null,
-  pledge_class_id uuid,
-  order_number integer,
-  fraternal_position numeric,
-  backed_up_at timestamptz not null default now()
-);
-alter table public._members_order_backup_6529 enable row level security;
-comment on table public._members_order_backup_6529 is
-  'The members'' class, order number and position just before 20261210191314_fraternal_order.sql seeded fraternal_position (#6529). Drop once the seeded order is confirmed.';
-
-insert into public._members_order_backup_6529
-  (member_id, chapter_id, pledge_class_id, order_number, fraternal_position)
-select m.id, m.chapter_id, m.pledge_class_id, m.order_number, m.fraternal_position
-  from public.members m
- where m.pledge_class_id is not null or m.order_number is not null
-on conflict (member_id) do nothing;
-
-do $$
-declare
-  r record;
-begin
-  for r in
-    select m.chapter_id, array_agg(distinct m.pledge_class_id) as class_ids
-      from public.members m
-     where m.pledge_class_id is not null
-       and m.order_number is not null
-       and not exists (
-         select 1 from public.members p
-          where p.pledge_class_id = m.pledge_class_id
-            and p.fraternal_position is not null
-       )
-     group by m.chapter_id
-  loop
-    perform public.rank_pledge_classes_by_order_number(r.chapter_id, r.class_ids);
-  end loop;
 end
 $$;
 
