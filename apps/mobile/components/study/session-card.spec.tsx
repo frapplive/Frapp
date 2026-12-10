@@ -16,7 +16,7 @@ vi.mock("@/lib/chapter-branding", () => ({
 
 import { SessionCard } from "./session-card";
 import { SessionRow } from "./session-row";
-import type { StudySessionModel } from "@/lib/study/session";
+import type { StudySessionModel } from "@repo/hooks/study/session";
 
 /**
  * These pin the two claims a member reads off this cluster and cannot verify:

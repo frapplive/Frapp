@@ -766,7 +766,7 @@ export function pinProblems(pin, source) {
 // and the mobile walk still catches a Signet in any of them.
 
 export const SETTINGS_SITES = ["apps/mobile/lib/study/location-settings-path.ts"];
-export const SETTINGS_CALLERS = ["apps/mobile/app/(app)/study.tsx", "apps/mobile/components/study/location-primer-sheet.tsx"];
+export const SETTINGS_CALLERS = ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/components/study/location-primer-sheet.tsx"];
 export const SETTINGS_HELPER = { name: "locationSettingsPath", from: "@/lib/study/location-settings-path" };
 
 /** Stands for expo.name in a form's steps. */
@@ -932,7 +932,7 @@ test("the table keeps its floors and roots", () => {
   assert.equal(pinned("apps/landing/app/layout.tsx")[0].exactly, 3);
   assert.equal(pinned("apps/landing/app/page.tsx")[0].exactly, 2);
   assert.deepEqual(SETTINGS_SITES, ["apps/mobile/lib/study/location-settings-path.ts"]);
-  assert.deepEqual(SETTINGS_CALLERS, ["apps/mobile/app/(app)/study.tsx", "apps/mobile/components/study/location-primer-sheet.tsx"]);
+  assert.deepEqual(SETTINGS_CALLERS, ["apps/mobile/lib/study/use-study-session.ts", "apps/mobile/components/study/location-primer-sheet.tsx"]);
   assert.deepEqual(
     SETTINGS_FORMS.map((form) => settingsFormText(form, "Frapp")),
     ["Settings → Frapp → Location", "Settings → Apps → Frapp → Location", "Settings → Apps → Frapp → Permissions → Location"],

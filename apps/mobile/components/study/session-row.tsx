@@ -3,8 +3,8 @@ import { SignetTokens } from "@repo/theme/signet";
 import { typeRole, useFrappTheme } from "@/lib/theme";
 import { HistoryRow } from "@/components/history-row";
 import { formatDayTimeRange, formatMinutesRounded } from "@repo/formatting";
-import type { StudySessionModel } from "@/lib/study/session";
-import { isTerminal } from "@/lib/study/session";
+import type { StudySessionModel } from "@repo/hooks/study/session";
+import { isTerminal, zeroAwardNote } from "@repo/hooks/study/session";
 
 /**
  * One row of s10's session history — zone, when, and how long, drawn by the
@@ -23,11 +23,6 @@ export interface SessionRowProps {
   isLast: boolean;
 }
 
-const ZERO_AWARD_NOTE: Partial<Record<StudySessionModel["status"], string>> = {
-  EXPIRED: "Ended early · no points",
-  LOCATION_INVALID: "Location unconfirmed · no points",
-};
-
 export function SessionRow({ session, zoneName, isLast }: SessionRowProps) {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -35,7 +30,7 @@ export function SessionRow({ session, zoneName, isLast }: SessionRowProps) {
   // When and how long in web's row's words (2026-11-19): "Tuesday, November 3 · 7:00
   // – 9:00 PM" and "1h 30m".
   const range = formatDayTimeRange(session.startTime, session.endTime);
-  const note = ZERO_AWARD_NOTE[session.status] ?? null;
+  const note = zeroAwardNote(session.status);
   const meta = [range, note]
     .filter((part): part is string => !!part)
     .join(" · ");

@@ -11,6 +11,8 @@ import {
   selectSessions,
   settleIfEnded,
   TERMINAL_STATUSES,
+  zeroAward,
+  zeroAwardNote,
 } from "./session";
 
 function session(overrides: Record<string, unknown> = {}) {
@@ -83,7 +85,10 @@ describe("status predicates", () => {
 
   it("does not call a closed session paused, even with paused_at set", () => {
     const expired = narrowSession(
-      session({ status: "PAUSED_EXPIRED", paused_at: "2026-08-18T14:31:00.000Z" }),
+      session({
+        status: "PAUSED_EXPIRED",
+        paused_at: "2026-08-18T14:31:00.000Z",
+      }),
     )!;
     expect(isPaused(expired)).toBe(false);
   });
@@ -122,9 +127,7 @@ describe("selectActiveSession", () => {
   });
 
   it("returns null when everything has closed", () => {
-    expect(
-      selectActiveSession([session({ status: "EXPIRED" })]),
-    ).toBeNull();
+    expect(selectActiveSession([session({ status: "EXPIRED" })])).toBeNull();
   });
 });
 
@@ -209,7 +212,9 @@ describe("settleIfEnded", () => {
   });
 
   it("settles against an unknown holder, so a cold response is not dropped", () => {
-    expect(settleIfEnded(session({ status: "EXPIRED" }), null).ended).toBe(true);
+    expect(settleIfEnded(session({ status: "EXPIRED" }), null).ended).toBe(
+      true,
+    );
   });
 
   it("ignores a body it cannot narrow", () => {
@@ -219,7 +224,9 @@ describe("settleIfEnded", () => {
 
 describe("endedNotice", () => {
   it("does not describe a points-awarding close as a loss", () => {
-    const completed = endedNotice(narrowSession(session({ status: "COMPLETED" }))!);
+    const completed = endedNotice(
+      narrowSession(session({ status: "COMPLETED" }))!,
+    );
     const graceLapsed = endedNotice(
       narrowSession(session({ status: "PAUSED_EXPIRED" }))!,
     );
@@ -228,9 +235,9 @@ describe("endedNotice", () => {
   });
 
   it("says plainly that a zero-award close earned nothing", () => {
-    expect(endedNotice(narrowSession(session({ status: "EXPIRED" }))!)).toContain(
-      "No points",
-    );
+    expect(
+      endedNotice(narrowSession(session({ status: "EXPIRED" }))!),
+    ).toContain("No points");
     expect(
       endedNotice(narrowSession(session({ status: "LOCATION_INVALID" }))!),
     ).toContain("No points");
@@ -258,5 +265,31 @@ describe("isReportingStale", () => {
     const late = new Date("2026-08-18T16:00:00.000Z");
     expect(isReportingStale(paused, late)).toBe(false);
     expect(isReportingStale(done, late)).toBe(false);
+  });
+});
+
+describe("zeroAward", () => {
+  it("gives the word and the reason, in endedNotice's terms", () => {
+    expect(zeroAward("EXPIRED")).toEqual({
+      word: "Ended early",
+      reason: "You left the study zone, or the app stopped reporting",
+    });
+    expect(zeroAward("PAUSED_EXPIRED")).toBeNull();
+    expect(zeroAward("COMPLETED")).toBeNull();
+  });
+});
+
+describe("zeroAwardNote", () => {
+  it("names the two endings that credit nothing", () => {
+    expect(zeroAwardNote("EXPIRED")).toBe("Ended early · no points");
+    expect(zeroAwardNote("LOCATION_INVALID")).toBe(
+      "Location unconfirmed · no points",
+    );
+  });
+
+  it("says nothing for an ending that awards, or a live session", () => {
+    expect(zeroAwardNote("COMPLETED")).toBeNull();
+    expect(zeroAwardNote("PAUSED_EXPIRED")).toBeNull();
+    expect(zeroAwardNote("ACTIVE")).toBeNull();
   });
 });

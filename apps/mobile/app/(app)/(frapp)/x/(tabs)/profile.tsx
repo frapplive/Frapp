@@ -1,6 +1,6 @@
-import { ProfileTab } from "@/frapp/shell/profile-tab";
+import { ProfileScreen } from "@/frapp/profile/profile-screen";
 
-/** Profile: the shell's part of it (#6447). Your page is Stage 3's. */
+/** Profile: your page (3D5, #7437), with the shell's menu and Settings. */
 export default function NewFrappProfile() {
-  return <ProfileTab />;
+  return <ProfileScreen />;
 }
