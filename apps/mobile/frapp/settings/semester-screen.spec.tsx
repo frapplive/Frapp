@@ -246,6 +246,48 @@ describe("the phone's Semester settings", () => {
     expect(nameValue()).toBe("");
   });
 
+  it("stays put when the officer went back while the start was out", async () => {
+    let land!: (value: unknown) => void;
+    state.rollover.mockReturnValue(
+      new Promise((resolve) => {
+        land = resolve;
+      }),
+    );
+    await draw("new-semester");
+    await type("Fall 2026");
+    await press("Start new semester");
+    const buttons = pressables().filter(
+      (node) => node.props.accessibilityLabel === "Start new semester",
+    );
+    await act(async () => buttons[buttons.length - 1]!.props.onPress());
+    await act(async () => tree!.unmount());
+    tree = undefined;
+    await act(async () => land({}));
+    expect(router.back).not.toHaveBeenCalled();
+    expect(router.replace).not.toHaveBeenCalled();
+  });
+
+  it("never promotes for who can't change roles, from a draft that asked to", async () => {
+    await draw("new-semester");
+    await type("Fall 2026");
+    await act(async () => promoteSwitch()!.props.onValueChange(true));
+    await act(async () => tree!.unmount());
+    state.permissions = ["members:view", "semester:rollover"];
+    await draw("new-semester");
+    await press("Start new semester");
+    expect(said()).not.toMatch(/full member/);
+    const buttons = pressables().filter(
+      (node) => node.props.accessibilityLabel === "Start new semester",
+    );
+    await act(async () => buttons[buttons.length - 1]!.props.onPress());
+    expect(state.rollover).toHaveBeenCalledWith(
+      expect.objectContaining({ promote_new_members: false }),
+    );
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.not.stringMatching(/full member/),
+    });
+  });
+
   it("keeps the draft when starting fails, and says so", async () => {
     state.rollover.mockRejectedValue(new Error("boom"));
     await draw("new-semester");

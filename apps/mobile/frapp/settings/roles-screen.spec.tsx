@@ -404,6 +404,66 @@ describe("the phone's Roles and permissions", () => {
       });
     });
 
+    it("puts a permission back to the tier's answer", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      await press("See the full directory for Recruitment Chair");
+      const same = tree!.root.findAll(
+        (node) =>
+          typeof node.type === "string" &&
+          typeof node.props.onPress === "function" &&
+          String(node.props.accessibilityLabel).startsWith("Same as the tier"),
+      )[0];
+      if (!same) throw new Error("No Same as the tier to press");
+      await act(async () => same.props.onPress());
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { permission_overrides: { "members:view": null } },
+      });
+    });
+
+    it("says why On isn't offered for what the viewer's own role doesn't have", async () => {
+      state.permissions = ["members:view", "roles:manage", "events:create"];
+      state.viewer = "u-jordan";
+      await draw(<RolesPageScreen view="role" item="r-stew" />);
+      expect(screenText(tree!)).toContain("Your own role does not have this");
+      await press("See chapter settings for Stewardship Chair");
+      expect(named("Off").length).toBeGreaterThan(0);
+      expect(named("On")).toEqual([]);
+    });
+
+    it("locks the President's role, which only moves by transfer", async () => {
+      await draw(<RolesPageScreen view="role" item="r-pres" />);
+      expect(screenText(tree!)).toMatch(
+        /only moves through Transfer presidency/,
+      );
+      const control = named("Create events for President")[0];
+      expect(control).toBeDefined();
+      expect(
+        control!.props.disabled ?? control!.props.accessibilityState?.disabled,
+      ).toBe(true);
+    });
+
+    it("renames once on Done, not again on leaving, with a quiet check", async () => {
+      await draw(<RolesPageScreen view="role" item="r-rec" />);
+      const name = () =>
+        tree!.root.find(
+          (node) =>
+            typeof node.props.onChangeText === "function" &&
+            node.props.accessibilityLabel === "Name",
+        );
+      await act(async () => name().props.onChangeText("Rush Chair"));
+      await act(async () => {
+        name().props.onSubmitEditing();
+        name().props.onBlur();
+      });
+      expect(state.updateRole).toHaveBeenCalledTimes(1);
+      expect(state.updateRole).toHaveBeenCalledWith({
+        id: "r-rec",
+        body: { name: "Rush Chair" },
+      });
+      expect(named("Saved").length).toBeGreaterThan(0);
+    });
+
     it("saves the @mention switch at once", async () => {
       await draw(<RolesPageScreen view="role" item="r-rec" />);
       await flip("Can be @mentioned", false);
