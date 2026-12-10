@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useRef,
-  useState,
-  type JSX,
-  type ReactNode,
-} from "react";
+import { useEffect, useRef, useState, type JSX, type ReactNode } from "react";
 import {
   ArrowRight,
   ArrowUp,
@@ -27,58 +21,43 @@ import {
 import {
   formatTimeOfDay,
   formatWeekdayDay,
-  localIsoDate,
   parseBareDateLocalNoon,
 } from "@repo/formatting";
-import {
-  rushMemberOptions,
-  rushMovableStages,
-  rushMoveTargets,
-  rushNotesMode,
-  useAddRushNote,
-  useChapterRoster,
-  useClearRushFollowUp,
-  useDeleteRushNote,
-  useEditRushNote,
-  useLogRushContact,
-  useMemberDisplayNames,
-  useRushContacts,
-  useRushNotes,
-  useViewerUserId,
-  type RushContactKind,
-  type RushNote,
-  type RushPipelineAccess,
-  type RushPipelineCandidate,
-  type RushStage,
-  type RushTag,
+import type {
+  RushContactKind,
+  RushPipelineAccess,
+  RushPipelineCandidate,
+  RushStage,
+  RushTag,
 } from "@repo/hooks";
-import {
-  readKeptDraft,
-  useKeptDraftKeys,
-  useKeptFormDraft,
-} from "@repo/hooks/kept-drafts";
-import { useCandidateForm } from "@repo/hooks/use-interest-form";
 import {
   RUSH_MORE_CONTACT_KINDS,
   RUSH_PROSPECT_WORDS as WORDS,
   RUSH_QUICK_CONTACT_KINDS,
   rushContactThreadWords,
-  rushFollowUpStrip,
-  rushNextStage,
   rushProspectMeta,
-  rushProspectOriginLine,
-  rushProspectThread,
-  type RushThreadItem,
 } from "@repo/hooks/rush-prospect";
+import {
+  RUSH_CONTACT_KIND_OPTIONS,
+  rushProspectMoves,
+  useRushContactDraft,
+  useRushNoteComposer,
+  useRushNoteLine,
+  useRushProspectThread,
+  useRushProspectThreadItems,
+  useRushProspectViewer,
+  useRushQuickContact,
+  type RushNoteAction,
+  type RushNoteLineProps,
+  type RushProspectThreadProps,
+  type RushThreadItemsProps,
+  type RushThreadLineProps,
+} from "@repo/hooks/rush-prospect-pane";
 import { size } from "@repo/theme/tokens";
 import {
-  RUSH_CONTACT_KINDS,
-  RUSH_CONTACT_KIND_LABELS,
   RUSH_CONTACT_KIND_PAST,
-  RUSH_CONTACT_LOOKBACK_DAYS,
   RUSH_CONTACT_NOTE_MAX,
   RUSH_NOTE_MAX,
-  shiftRushDayKey,
 } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { Button } from "../ui/button";
@@ -112,7 +91,10 @@ const KIND_ICONS: Record<RushContactKind, ReactNode> = {
   event: <CalendarClock aria-hidden="true" />,
 };
 
-
+const NOTE_ACTION_ICONS: Record<RushNoteAction["action"], ReactNode> = {
+  edit: <Pencil />,
+  delete: <Trash2 />,
+};
 
 /**
  * One prospect opened beside Recruitment's list (R14Prospect, #6457 steps
@@ -160,12 +142,7 @@ export function ProspectPane({
 }): JSX.Element {
   const hold = usePaidWriteHold();
   const writable = hold.hold === null;
-  const viewerId = useViewerUserId();
-  const roster = useChapterRoster();
-  const members = rushMemberOptions(roster.data, viewerId);
-  const viewerName =
-    members.find((member) => member.user_id === viewerId)?.display_name ??
-    null;
+  const { viewerId, members, viewerName } = useRushProspectViewer();
   const { ref, width } = useElementWidth<HTMLDivElement>();
   const stacked = width !== null && width < STACK_WIDTH;
   const name = candidate.display_name;
@@ -179,30 +156,18 @@ export function ProspectPane({
     hold: hold.hold,
     onMove,
   });
-  const next = access.move ? rushNextStage(candidate, stages) : null;
-  // The bid or Reopen takes the main button when it has one; the next
-  // stage then joins the other moves behind "...".
-  const nextIsMain = next !== null && bid.action === null;
-  // An open prospect reaches the closed stages through "...'s" one Close
-  // prospect (`useProspectBid`), which asks which and why; a closed one
-  // moves between them here.
-  const isClosed =
-    stages.find((stage) => stage.key === candidate.stage)?.category ===
-    "closed";
-  const moves: MenuEntry[] =
-    access.move && writable
-      ? rushMoveTargets(candidate, rushMovableStages(stages))
-          .filter(
-            (stage) =>
-              (isClosed || stage.category !== "closed") &&
-              !(nextIsMain && stage.key === next.key),
-          )
-          .map((stage) => ({
-            label: WORDS.moveTo(stage.label),
-            icon: <ArrowRight />,
-            onSelect: () => onMove(candidate, [stage]),
-          }))
-      : [];
+  const { main: next, moves: targets } = rushProspectMoves({
+    candidate,
+    stages,
+    access,
+    writable,
+    bidHasAction: bid.action !== null,
+  });
+  const moves: MenuEntry[] = targets.map((stage) => ({
+    label: WORDS.moveTo(stage.label),
+    icon: <ArrowRight />,
+    onSelect: () => onMove(candidate, [stage]),
+  }));
   const more: MenuEntry[] = [
     ...bid.entries,
     ...moves,
@@ -234,7 +199,7 @@ export function ProspectPane({
         back={back}
         action={
           bid.action ??
-          (nextIsMain ? (
+          (next ? (
             <Button
               variant="main"
               unmet={hold.hold}
@@ -293,24 +258,19 @@ function Thread({
   hold,
   stacked,
   heading,
-}: {
-  candidate: RushPipelineCandidate;
-  stages: readonly RushStage[];
-  access: RushPipelineAccess;
-  today: string;
-  viewerId: string | null;
-  viewerName: string | null;
-  hold: string | null;
+}: RushProspectThreadProps & {
   stacked: boolean;
   heading: { name: string; meta: string } | null;
 }) {
-  const writable = hold === null;
-  const self = viewerId !== null && candidate.user_id === viewerId;
-  const mode = rushNotesMode(access, candidate.user_id, viewerId);
-  const canWork = access.add && !self;
-  const canWrite = !!mode?.write;
-  const strip = rushFollowUpStrip(candidate, today);
-  const clear = useClearRushFollowUp();
+  const thread = useRushProspectThread({
+    candidate,
+    access,
+    today,
+    viewerId,
+    hold,
+    failed,
+  });
+  const { strip } = thread;
 
   return (
     <div
@@ -338,15 +298,11 @@ function Thread({
             <span className="fr:font-semibold">{strip.lead}</span>
             {strip.note ? ` · ${strip.note}` : null}
           </p>
-          {canWork && writable ? (
+          {thread.canClear ? (
             <Button
               size="small"
-              pending={clear.isPending}
-              onClick={() =>
-                clear.mutate(candidate.id, {
-                  onError: failed(WORDS.failed.clearFollowUp),
-                })
-              }
+              pending={thread.clearing}
+              onClick={thread.clearFollowUp}
             >
               {WORDS.done}
             </Button>
@@ -364,23 +320,25 @@ function Thread({
           candidate={candidate}
           access={access}
           viewerId={viewerId}
-          readNotes={!!mode?.read}
-          writable={writable}
+          readNotes={thread.readNotes}
+          writable={thread.writable}
         />
       </div>
 
-      {mode && !mode.read && mode.write ? (
+      {thread.notesHidden ? (
         <p className="fr:m-0 fr:text-meta fr:text-text-muted">
           {WORDS.notesHidden}
         </p>
       ) : null}
-      {!writable && (canWork || canWrite) ? (
-        <p className="fr:m-0 fr:text-meta fr:text-text-muted">{hold}</p>
+      {thread.holdLine !== null ? (
+        <p className="fr:m-0 fr:text-meta fr:text-text-muted">
+          {thread.holdLine}
+        </p>
       ) : null}
-      {writable && canWork ? (
+      {thread.logContact ? (
         <LogContact candidate={candidate} viewerName={viewerName} />
       ) : null}
-      {writable && canWrite ? (
+      {thread.composer ? (
         <NoteComposer
           key={candidate.id}
           candidate={candidate}
@@ -398,35 +356,19 @@ function ThreadItems({
   viewerId,
   readNotes,
   writable,
-}: {
-  candidate: RushPipelineCandidate;
-  access: RushPipelineAccess;
-  viewerId: string | null;
-  readNotes: boolean;
-  writable: boolean;
-}) {
-  const contacts = useRushContacts(candidate.id);
-  const notes = useRushNotes(candidate.id, { enabled: readNotes });
-  // Shares its read with the side column's sign-up form.
-  const form = useCandidateForm(candidate.id, {
-    enabled: candidate.origin === "pnm",
-  });
-  const faces = useMemberDisplayNames();
+}: RushThreadItemsProps) {
+  const items = useRushProspectThreadItems({ candidate, readNotes });
 
-  if (contacts.isError || (readNotes && notes.isError)) {
-    const error = contacts.isError ? contacts.error : notes.error;
+  if (items.status === "error") {
     return (
       <ErrorCard
         title={WORDS.cantLoadThread}
-        error={error}
-        onRetry={() => {
-          if (contacts.isError) void contacts.refetch();
-          if (notes.isError) void notes.refetch();
-        }}
+        error={items.error}
+        onRetry={items.retry}
       />
     );
   }
-  if (contacts.isPending || (readNotes && notes.isPending)) {
+  if (items.status === "pending") {
     return (
       <Skeleton label={WORDS.loading}>
         <SkeletonRow lead="none" size="compact" />
@@ -435,16 +377,7 @@ function ThreadItems({
       </Skeleton>
     );
   }
-
-  const days = rushProspectThread({
-    candidate,
-    contacts: contacts.data,
-    notes: readNotes ? (notes.data ?? []) : [],
-  });
-  const origin = rushProspectOriginLine(
-    candidate,
-    form.data?.source_label ?? null,
-  );
+  const { days, origin, faces } = items;
 
   return (
     <ol
@@ -489,16 +422,7 @@ function ThreadLine({
   canManage,
   writable,
   faces,
-}: {
-  item: RushThreadItem;
-  candidate: RushPipelineCandidate;
-  origin: string;
-  viewerId: string | null;
-  canWrite: boolean;
-  canManage: boolean;
-  writable: boolean;
-  faces: ReturnType<typeof useMemberDisplayNames>;
-}) {
+}: RushThreadLineProps) {
   if (item.kind === "note") {
     return (
       <NoteLine
@@ -586,61 +510,21 @@ function NoteLine({
   canManage,
   writable,
   face,
-}: {
-  note: RushNote;
-  candidateId: string;
-  mine: boolean;
-  /** `rush:notes`. */
-  canWrite: boolean;
-  canManage: boolean;
-  writable: boolean;
-  face: ReactNode;
-}) {
-  const edit = useEditRushNote();
-  const remove = useDeleteRushNote();
-  const [editing, setEditing] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const edited = note.updated_at !== note.created_at;
-
-  const save = () => {
-    const body = editing?.trim();
-    if (!body) return;
-    if (body === note.body) {
-      setEditing(null);
-      return;
-    }
-    edit.mutate(
-      { candidateId, noteId: note.id, body },
-      {
-        onSuccess: () => setEditing(null),
-        onError: failed(WORDS.failed.edit),
-      },
-    );
-  };
-
-  const entries: MenuEntry[] = writable
-    ? [
-        ...(mine && canWrite
-          ? [
-              {
-                label: WORDS.editNote,
-                icon: <Pencil />,
-                onSelect: () => setEditing(note.body),
-              },
-            ]
-          : []),
-        ...((mine && canWrite) || canManage
-          ? [
-              {
-                label: WORDS.deleteNote,
-                icon: <Trash2 />,
-                danger: true,
-                onSelect: () => setDeleting(true),
-              },
-            ]
-          : []),
-      ]
-    : [];
+}: RushNoteLineProps & { face: ReactNode }) {
+  const line = useRushNoteLine({
+    note,
+    candidateId,
+    mine,
+    canWrite,
+    canManage,
+    writable,
+    failed,
+  });
+  const { editing, setEditing, deleting, setDeleting, save } = line;
+  const entries: MenuEntry[] = line.actions.map(({ action, ...entry }) => ({
+    ...entry,
+    icon: NOTE_ACTION_ICONS[action],
+  }));
 
   return (
     <div className="fr:group fr:flex fr:items-start fr:gap-3">
@@ -653,7 +537,7 @@ function NoteLine({
           <span className="fr:tabular-nums">
             {formatTimeOfDay(note.created_at)}
           </span>
-          {edited ? <span>{WORDS.edited}</span> : null}
+          {line.edited ? <span>{WORDS.edited}</span> : null}
         </p>
         {editing !== null ? (
           <form
@@ -685,8 +569,8 @@ function NoteLine({
                 type="submit"
                 size="small"
                 variant="main"
-                pending={edit.isPending}
-                unmet={editing.trim() ? null : WORDS.writeFirst}
+                pending={line.saving}
+                unmet={line.unmet}
               >
                 {WORDS.save}
               </Button>
@@ -718,16 +602,8 @@ function NoteLine({
             <Button
               size="small"
               variant="danger"
-              pending={remove.isPending}
-              onClick={() =>
-                remove.mutate(
-                  { candidateId, noteId: note.id },
-                  {
-                    onSuccess: () => setDeleting(false),
-                    onError: failed(WORDS.failed.delete),
-                  },
-                )
-              }
+              pending={line.removing}
+              onClick={line.remove}
             >
               {WORDS.deleteNote}
             </Button>
@@ -754,18 +630,12 @@ function LogContact({
   candidate: RushPipelineCandidate;
   viewerName: string | null;
 }) {
-  const log = useLogRushContact();
   const [dialog, setDialog] = useState(false);
-  const quick = (kind: RushContactKind) =>
-    log.mutate(
-      {
-        candidateId: candidate.id,
-        kind,
-        contactedOn: todayKey(),
-        byName: viewerName ?? undefined,
-      },
-      { onError: failed(WORDS.failed.contact) },
-    );
+  const quick = useRushQuickContact({
+    candidateId: candidate.id,
+    viewerName,
+    failed,
+  });
   const more: MenuEntry[] = [
     ...RUSH_MORE_CONTACT_KINDS.map((kind) => ({
       label: RUSH_CONTACT_KIND_PAST[kind],
@@ -815,12 +685,6 @@ function LogContact({
   );
 }
 
-function todayKey(): string {
-  return localIsoDate(new Date());
-}
-
-type ContactDraft = { kind: RushContactKind; day: string; note: string };
-
 /**
  * The longer way: which kind, which day (today back to 120 days), and a
  * note. Closing it keeps what was typed for this prospect (rulebook § 4);
@@ -835,43 +699,12 @@ function LogContactDialog({
   viewerName: string | null;
   onClose: () => void;
 }) {
-  const log = useLogRushContact();
-  const keys = useKeptDraftKeys();
-  const form = `rush-contact:${candidate.id}`;
-  const today = todayKey();
-  const [opening] = useState(() =>
-    readKeptDraft<ContactDraft>(keys.draft(form)),
-  );
-  const [draft, setDraft] = useState<ContactDraft>(
-    opening ?? { kind: "text", day: today, note: "" },
-  );
-  const kept = useKeptFormDraft(form, true, draft, {
-    restoredAtMount: opening !== undefined,
+  const { today, earliest, draft, setDraft, submit } = useRushContactDraft({
+    candidate,
+    viewerName,
+    failed,
+    onClose,
   });
-
-  const submit = () => {
-    kept.hold();
-    // `mutateAsync`'s promise, not `mutate`'s callbacks: the dialog closes
-    // at once, and TanStack drops a call's callbacks once the component
-    // that made it has gone, which would lose a refusal and the held draft.
-    log
-      .mutateAsync({
-        candidateId: candidate.id,
-        kind: draft.kind,
-        contactedOn: draft.day,
-        note: draft.note,
-        byName: viewerName ?? undefined,
-      })
-      .then(
-        () => kept.drop(),
-        (error: unknown) => {
-          // Writes the draft back even after the dialog has gone.
-          kept.release();
-          failed(WORDS.failed.contact)(error);
-        },
-      );
-    onClose();
-  };
 
   return (
     <Dialog
@@ -893,17 +726,14 @@ function LogContactDialog({
         <Field label={WORDS.how}>
           <Picker
             value={draft.kind}
-            options={RUSH_CONTACT_KINDS.map((kind) => ({
-              value: kind,
-              label: RUSH_CONTACT_KIND_LABELS[kind],
-            }))}
+            options={RUSH_CONTACT_KIND_OPTIONS}
             onChange={(kind) => setDraft({ ...draft, kind })}
           />
         </Field>
         <Field label={WORDS.when}>
           <DateField
             value={draft.day}
-            min={shiftRushDayKey(today, -RUSH_CONTACT_LOOKBACK_DAYS)}
+            min={earliest}
             max={today}
             onChange={(day) => setDraft({ ...draft, day })}
           />
@@ -935,39 +765,16 @@ function NoteComposer({
   candidate: RushPipelineCandidate;
   draftable: boolean;
 }) {
-  const add = useAddRushNote();
-  const keys = useKeptDraftKeys();
-  const form = `rush-note:${candidate.id}`;
-  const [opening] = useState(() => readKeptDraft<string>(keys.draft(form)));
-  const [draft, setDraft] = useState(opening ?? "");
-  const kept = useKeptFormDraft(draftable ? form : null, true, draft, {
-    restoredAtMount: opening !== undefined,
+  const { draft, setDraft, body, submit } = useRushNoteComposer({
+    candidateId: candidate.id,
+    draftable,
+    failed,
   });
   const field = useRef<HTMLTextAreaElement | null>(null);
-  const body = draft.trim();
 
   useEffect(() => {
     growField(field.current);
   }, [draft]);
-
-  const submit = () => {
-    if (!body || add.isPending) return;
-    kept.hold();
-    // A promise rather than `mutate`'s callbacks, which TanStack drops if
-    // the pane turns to another prospect (it is keyed by one) mid-save.
-    add.mutateAsync({ candidateId: candidate.id, body }).then(
-      () => {
-        kept.drop();
-        setDraft("");
-        // The empty box it is left showing is not a draft.
-        kept.rebase();
-      },
-      (error: unknown) => {
-        kept.release();
-        failed(WORDS.failed.note)(error);
-      },
-    );
-  };
 
   return (
     <form

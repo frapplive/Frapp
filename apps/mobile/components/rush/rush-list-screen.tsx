@@ -45,7 +45,7 @@ import {
   rushListTabs,
   useRushEntry,
   type RushStageTab,
-} from "@/lib/rush/rush-entry";
+} from "@repo/hooks/rush-entry";
 import {
   RUSH_ADD_PROSPECT,
   rushBidBadge,

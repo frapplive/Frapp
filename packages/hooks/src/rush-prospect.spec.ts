@@ -112,13 +112,19 @@ describe("rushContactThreadWords", () => {
 describe("rushProspectOriginLine", () => {
   it("says how they arrived", () => {
     expect(
-      rushProspectOriginLine({ origin: "pnm", created_by_name: null }, "Quad table"),
+      rushProspectOriginLine(
+        { origin: "pnm", created_by_name: null },
+        "Quad table",
+      ),
     ).toBe("Signed up at Quad table");
-    expect(rushProspectOriginLine({ origin: "pnm", created_by_name: null })).toBe(
-      "Signed up",
-    );
     expect(
-      rushProspectOriginLine({ origin: "manual", created_by_name: "Finn Gallagher" }),
+      rushProspectOriginLine({ origin: "pnm", created_by_name: null }),
+    ).toBe("Signed up");
+    expect(
+      rushProspectOriginLine({
+        origin: "manual",
+        created_by_name: "Finn Gallagher",
+      }),
     ).toBe("Added by Finn Gallagher");
   });
 });
@@ -161,12 +167,12 @@ describe("rushNextStage", () => {
   });
 
   it("offers a hidden stage in the picker only while the prospect is in it", () => {
-    expect(rushStageChoices({ stage: "secret" }, stages).map((s) => s.key)).toContain(
-      "secret",
-    );
-    expect(rushStageChoices({ stage: "met" }, stages).map((s) => s.key)).not.toContain(
-      "secret",
-    );
+    expect(
+      rushStageChoices({ stage: "secret" }, stages).map((s) => s.key),
+    ).toContain("secret");
+    expect(
+      rushStageChoices({ stage: "met" }, stages).map((s) => s.key),
+    ).not.toContain("secret");
   });
 });
 

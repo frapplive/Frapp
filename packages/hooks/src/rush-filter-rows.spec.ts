@@ -12,9 +12,27 @@ import {
 
 const stages = [
   { key: "new", label: "New", category: "new", position: 0, hidden: false },
-  { key: "met", label: "Met", category: "contacted", position: 0, hidden: false },
-  { key: "old", label: "Old", category: "contacted", position: 1, hidden: true },
-  { key: "dropped", label: "Dropped", category: "closed", position: 0, hidden: false },
+  {
+    key: "met",
+    label: "Met",
+    category: "contacted",
+    position: 0,
+    hidden: false,
+  },
+  {
+    key: "old",
+    label: "Old",
+    category: "contacted",
+    position: 1,
+    hidden: true,
+  },
+  {
+    key: "dropped",
+    label: "Dropped",
+    category: "closed",
+    position: 0,
+    hidden: false,
+  },
 ] as const;
 
 // Calendar days as strings, so no time zone can move them.
@@ -36,9 +54,23 @@ function candidate(over: Record<string, unknown>) {
   } as never;
 }
 
-const ann = candidate({ id: "ann", owner_id: "me", owner_name: "Me", tag_ids: ["t1"] });
-const bo = candidate({ id: "bo", stage: "met", owner_id: "u2", owner_name: "Zed" });
-const cy = candidate({ id: "cy", stage: "dropped", closed_reason: "not_interested" });
+const ann = candidate({
+  id: "ann",
+  owner_id: "me",
+  owner_name: "Me",
+  tag_ids: ["t1"],
+});
+const bo = candidate({
+  id: "bo",
+  stage: "met",
+  owner_id: "u2",
+  owner_name: "Zed",
+});
+const cy = candidate({
+  id: "cy",
+  stage: "dropped",
+  closed_reason: "not_interested",
+});
 const di = candidate({
   id: "di",
   owner_id: "u3",
@@ -64,13 +96,23 @@ describe("rushFilter", () => {
   });
 
   it("lists only open prospects on the list until Closed is picked", () => {
-    expect(ids(rushFilter(all, RUSH_NO_FILTERS, ctx(true)))).toEqual(["ann", "bo", "di"]);
-    expect(
-      ids(rushFilter(all, { ...RUSH_NO_FILTERS, stage: RUSH_CLOSED_STAGES }, ctx(true))),
-    ).toEqual(["cy", "ed"]);
-    expect(ids(rushFilter(all, { ...RUSH_NO_FILTERS, stage: "met" }, ctx(true)))).toEqual([
+    expect(ids(rushFilter(all, RUSH_NO_FILTERS, ctx(true)))).toEqual([
+      "ann",
       "bo",
+      "di",
     ]);
+    expect(
+      ids(
+        rushFilter(
+          all,
+          { ...RUSH_NO_FILTERS, stage: RUSH_CLOSED_STAGES },
+          ctx(true),
+        ),
+      ),
+    ).toEqual(["cy", "ed"]);
+    expect(
+      ids(rushFilter(all, { ...RUSH_NO_FILTERS, stage: "met" }, ctx(true))),
+    ).toEqual(["bo"]);
   });
 
   it("ignores the stage on the board", () => {
@@ -80,23 +122,33 @@ describe("rushFilter", () => {
   });
 
   it("filters by owner, nobody, tag and the viewer's due follow-ups", () => {
-    expect(ids(rushFilter(all, { ...RUSH_NO_FILTERS, owner: "me" }, ctx(false)))).toEqual([
-      "ann",
-    ]);
     expect(
-      ids(rushFilter(all, { ...RUSH_NO_FILTERS, owner: RUSH_NO_OWNER }, ctx(false))),
+      ids(rushFilter(all, { ...RUSH_NO_FILTERS, owner: "me" }, ctx(false))),
+    ).toEqual(["ann"]);
+    expect(
+      ids(
+        rushFilter(
+          all,
+          { ...RUSH_NO_FILTERS, owner: RUSH_NO_OWNER },
+          ctx(false),
+        ),
+      ),
     ).toEqual(["cy", "ed"]);
-    expect(ids(rushFilter(all, { ...RUSH_NO_FILTERS, tag: "t1" }, ctx(false)))).toEqual([
-      "ann",
-    ]);
-    expect(ids(rushFilter(all, { ...RUSH_NO_FILTERS, followUp: true }, ctx(false)))).toEqual([
-      "di",
-    ]);
+    expect(
+      ids(rushFilter(all, { ...RUSH_NO_FILTERS, tag: "t1" }, ctx(false))),
+    ).toEqual(["ann"]);
+    expect(
+      ids(rushFilter(all, { ...RUSH_NO_FILTERS, followUp: true }, ctx(false))),
+    ).toEqual(["di"]);
   });
 
   it("finds no follow-ups for a viewer the read doesn't know", () => {
     expect(
-      rushFilter(all, { ...RUSH_NO_FILTERS, followUp: true }, { ...ctx(false), viewerId: null }),
+      rushFilter(
+        all,
+        { ...RUSH_NO_FILTERS, followUp: true },
+        { ...ctx(false), viewerId: null },
+      ),
     ).toEqual([]);
   });
 });
@@ -124,7 +176,12 @@ describe("rushFilterRows", () => {
     });
 
   it("lists Owner, Tag, Follow-up and Stage in that order", () => {
-    expect(rows().map((r) => r.key)).toEqual(["owner", "tag", "follow-up", "stage"]);
+    expect(rows().map((r) => r.key)).toEqual([
+      "owner",
+      "tag",
+      "follow-up",
+      "stage",
+    ]);
     expect(rows({ byStage: false }).map((r) => r.key)).toEqual([
       "owner",
       "tag",
@@ -133,7 +190,10 @@ describe("rushFilterRows", () => {
   });
 
   it("leaves out Tag with no tags and Follow-up with no viewer", () => {
-    expect(rows({ tags: [], viewerId: null }).map((r) => r.key)).toEqual(["owner", "stage"]);
+    expect(rows({ tags: [], viewerId: null }).map((r) => r.key)).toEqual([
+      "owner",
+      "stage",
+    ]);
   });
 
   it("puts You first, then nobody, then owners by name", () => {
@@ -155,9 +215,9 @@ describe("rushFilterRows", () => {
       "Met · 1",
       "Closed · 2",
     ]);
-    expect(stage.options.find((o) => o.value === RUSH_CLOSED_STAGES)?.short).toBe(
-      "Closed",
-    );
+    expect(
+      stage.options.find((o) => o.value === RUSH_CLOSED_STAGES)?.short,
+    ).toBe("Closed");
   });
 
   it("writes each row back into the picks", () => {
@@ -176,7 +236,9 @@ describe("rushFilterRows", () => {
   it("counts as on only what is picked", () => {
     expect(filtersOn(rows())).toHaveLength(0);
     expect(
-      filtersOn(rows({ picks: { ...RUSH_NO_FILTERS, followUp: true, owner: "me" } })),
+      filtersOn(
+        rows({ picks: { ...RUSH_NO_FILTERS, followUp: true, owner: "me" } }),
+      ),
     ).toHaveLength(2);
   });
 });

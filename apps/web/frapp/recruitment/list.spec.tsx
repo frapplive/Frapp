@@ -14,6 +14,12 @@ import {
   type RushPipelineCandidate,
   type RushStage,
 } from "@repo/hooks";
+import {
+  RUSH_NO_RESULTS,
+  rushCandidateFixture,
+  RUSH_STAGE_STAMP,
+  rushStageFixture,
+} from "@repo/hooks/rush-fixtures";
 import { ProspectList } from "./list";
 
 /**
@@ -45,17 +51,16 @@ function stage(
   position: number,
   category = key,
 ): RushStage {
-  return {
-    id: `s-${key}`,
-    chapter_id: "c1",
+  return rushStageFixture(
     key,
     label,
-    category,
+    category as RushStage["category"],
     position,
-    hidden: false,
-    created_at: "2026-11-01T12:00:00Z",
-    updated_at: "2026-11-01T12:00:00Z",
-  } as RushStage;
+    {
+      ...RUSH_STAGE_STAMP,
+      id: `s-${key}`,
+    },
+  );
 }
 
 const STAGES = [
@@ -77,46 +82,15 @@ function prospect(
   id: string,
   overrides: Partial<RushPipelineCandidate> = {},
 ): RushPipelineCandidate {
-  return {
+  return rushCandidateFixture({
     id,
     display_name: `Prospect ${id}`,
-    user_id: null,
-    stage: "new",
-    closed_reason: null,
-    bid_status: "none",
     created_by: "u1",
-    created_by_name: "Finn Gallagher",
-    origin: "manual",
     created_at: "2026-11-01T12:00:00Z",
-    tag_ids: [],
-    rating_average: null,
-    rating_count: 0,
-    viewer_rating: null,
-    vote_count: 0,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
+    ...RUSH_NO_RESULTS,
     last_contact_on: TODAY,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none",
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
     ...overrides,
-  } as RushPipelineCandidate;
+  });
 }
 
 // Added on fixed instants (string order, so no time zone moves them):

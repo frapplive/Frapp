@@ -134,6 +134,10 @@ export const SHELL_PATHS = {
   editProfile: "/x/edit-profile",
   /** One of your service entries, pushed over Profile's Hours (3D6, #7438): `serviceEntryPath`. */
   serviceEntry: "/x/service-entry",
+  /** One prospect, pushed over Recruitment's list (3G8, #7501): `prospectPath`. */
+  prospect: "/x/prospect",
+  /** Recruitment's sign-up codes at the table, pushed over its list (3G10, #7502). */
+  recruitmentSignups: "/x/recruitment-signups",
   whatsNew: "/x/whats-new",
   /** What a tile of the plus sheet opens until its family builds it. */
   newThing: "/x/new",
@@ -223,6 +227,14 @@ export const MEMBER_PARAM = "member";
  */
 export function memberPath(userId: string): string {
   return `${SHELL_PATHS.member}?${MEMBER_PARAM}=${encodeURIComponent(userId)}`;
+}
+
+/** The prospect screen's name for who it shows: their candidate id, as web's `?prospect=`. */
+export const PROSPECT_PARAM = "prospect";
+
+/** One prospect's screen, `/x/prospect?prospect=<id>` (3G8, #7501), pushed from Recruitment. */
+export function prospectPath(candidateId: string): string {
+  return `${SHELL_PATHS.prospect}?${PROSPECT_PARAM}=${encodeURIComponent(candidateId)}`;
 }
 
 /** The Directory's name for the list it opens on: `invited`. */

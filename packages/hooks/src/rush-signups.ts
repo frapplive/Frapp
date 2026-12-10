@@ -84,6 +84,8 @@ export const RUSH_SIGNUPS_WORDS = {
   copyLink: "Copy link",
   copied: "Link copied",
   copyFailed: "Couldn't copy the link",
+  /** The phone's Share: the system's share sheet, with the link. */
+  share: "Share",
   download: "Download",
   fullScreen: "Show full screen",
   qrFor: (name: string) => `QR code for ${name}`,

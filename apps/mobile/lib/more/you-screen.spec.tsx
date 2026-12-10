@@ -139,9 +139,7 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
   useSetNewFrappPreview: () => ({ mutate: () => {}, isPending: false }),
   useListChapters: () => ({ isSuccess: true, data: chapterList.value }),
   usePermissionList: () => permissions,
-  useMyPermissions: () => ({
-    data: permissionsLoading ? undefined : { permissions },
-  }),
+  useMyPermissions: () => permissionsRead(),
   // The rule itself is pinned in `@repo/hooks` (`unset-features.spec.tsx`).
   useHiddenUnsetFeatures: (...args: unknown[]) => {
     hiddenFeatureCalls.push(args);
@@ -167,7 +165,15 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     refetch: () => Promise.resolve(),
   }),
   useActivityRecap: () => recapRead,
-  useCurrentChapter: () => ({
+  useCurrentChapter: () => chapterRead(),
+}));
+
+function permissionsRead() {
+  return { data: permissionsLoading ? undefined : { permissions } };
+}
+
+function chapterRead() {
+  return {
     data: !chapterLoaded
       ? undefined
       : {
@@ -181,7 +187,18 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
             "--signet-accent-on-primary": "#FFFFFF",
           },
         },
-  }),
+  };
+}
+
+// `useRushEntry` lives in `@repo/hooks/rush-entry` (#6457) and reads these
+// by their own paths, which the barrel mock above doesn't reach.
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-user")>()),
+  useMyPermissions: () => permissionsRead(),
+}));
+vi.mock("@repo/hooks/use-chapters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-chapters")>()),
+  useCurrentChapter: () => chapterRead(),
 }));
 
 import YouScreen from "@/app/(app)/(tabs)/you";

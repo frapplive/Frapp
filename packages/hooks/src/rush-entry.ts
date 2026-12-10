@@ -2,19 +2,19 @@ import {
   rushBoardColumns,
   rushCandidatesByColumn,
   rushPipelineAccess,
-  useCurrentChapter,
-  useMyPermissions,
   type RushPipelineAccess,
-  type RushPipelineCandidate,
-  type RushStage,
-  rushFollowUpList,
-} from "@repo/hooks";
+} from "./rush-pipeline";
+import { rushFollowUpList } from "./rush-work";
+import { useCurrentChapter } from "./use-chapters";
+import { useMyPermissions } from "./use-user";
+import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
 import { isModuleEnabled, sortRushStages } from "@repo/validation";
 
 /**
  * The phone's recruitment pipeline (#5924): who may open it, what the chapter
- * calls it, and the list's chips. The rules are `@repo/hooks`'
+ * calls it, and the list's chips. Moved here from `apps/mobile/lib/rush` so
+ * the new tree's screens (#6457, 3G7) read it without crossing the fence. The rules are `@repo/hooks`'
  * `rush-pipeline.ts`, which web's page applies too; this only reads them the
  * way the phone's two screens and the You row need them.
  */

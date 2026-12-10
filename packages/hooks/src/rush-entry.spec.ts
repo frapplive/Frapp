@@ -3,9 +3,9 @@ import {
   rushAppliedTags,
   rushOpenProspectCount,
   rushTagOverflow,
-  type RushPipelineCandidate,
-  type RushStage,
-} from "@repo/hooks";
+} from "./rush-pipeline";
+import { rushCandidateFixture, rushStageFixture } from "./rush-fixtures";
+import type { RushStage } from "./use-rush-pipeline";
 import { RUSH_FOLLOW_UP_TAB, rushListTabs, rushStageTabs } from "./rush-entry";
 
 /**
@@ -19,56 +19,19 @@ function stage(
   position: number,
   hidden = false,
 ): RushStage {
-  return {
-    id: key,
-    chapter_id: "c",
-    key,
-    label: key.toUpperCase(),
-    category,
-    position,
+  return rushStageFixture(key, key.toUpperCase(), category, position, {
     hidden,
-    created_at: "",
-    updated_at: "",
-  };
+  });
 }
 
 function candidate(id: string, stageKey: string, day: number) {
-  return {
+  return rushCandidateFixture({
     id,
     display_name: id,
-    user_id: null,
     stage: stageKey,
-    closed_reason: null,
-    bid_status: "none",
-    created_by: "u",
     created_by_name: "U",
-    origin: "manual" as const,
     created_at: `2026-11-${String(day).padStart(2, "0")}T00:00:00.000Z`,
-    tag_ids: [],
-    viewer_rating: null,
-    viewer_has_voted: false,
-    owner_id: null,
-    owner_name: null,
-    last_contact_on: null,
-    last_contact_by: null,
-    last_contact_by_name: null,
-    follow_up_on: null,
-    follow_up_note: null,
-    follow_up_user_id: null,
-    follow_up_user_name: null,
-    bid_state: "none" as const,
-    bid_extended_at: null,
-    bid_extended_by_name: null,
-    bid_expires_at: null,
-    bid_acceptance_recorded_at: null,
-    bid_acceptance_recorded_by_name: null,
-    bid_confirm_emailed: false,
-    bid_answered_at: null,
-    bid_answered_by_name: null,
-    bid_answered_via: null,
-    bid_rescind_reason: null,
-    bid_invite_sent: null,
-  } as RushPipelineCandidate;
+  });
 }
 
 // Out of order on purpose: the chips follow category, then position.

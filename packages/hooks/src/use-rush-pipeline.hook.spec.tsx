@@ -1,5 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { rushCandidateFixture, rushPipelineFixture } from "./rush-fixtures";
 import { createHookWrapper, createTestQueryClient } from "./test-utils";
 import {
   rushPipelineKeys,
@@ -10,49 +11,16 @@ import {
 const CHAPTER = "chapter-1";
 
 function pipeline(tagIds: string[]): RushPipeline {
-  return {
-    stages: [],
-    tags: [],
+  return rushPipelineFixture({
     candidates: [
-      {
+      rushCandidateFixture({
         id: "cand-1",
         display_name: "Jane",
-        user_id: null,
-        stage: "new",
-        closed_reason: null,
-        bid_status: "none",
-        created_by: "u",
         created_by_name: "U",
-        origin: "manual",
-        created_at: "",
         tag_ids: tagIds,
-        viewer_rating: null,
-        viewer_has_voted: false,
-        owner_id: null,
-        owner_name: null,
-        last_contact_on: null,
-        last_contact_by: null,
-        last_contact_by_name: null,
-        follow_up_on: null,
-        follow_up_note: null,
-        follow_up_user_id: null,
-        follow_up_user_name: null,
-        bid_state: "none",
-        bid_extended_at: null,
-        bid_extended_by_name: null,
-        bid_expires_at: null,
-        bid_acceptance_recorded_at: null,
-        bid_acceptance_recorded_by_name: null,
-        bid_confirm_emailed: false,
-        bid_answered_at: null,
-        bid_answered_by_name: null,
-        bid_answered_via: null,
-        bid_rescind_reason: null,
-        bid_invite_sent: null,
-      },
+      }),
     ],
-    stale_days: 7,
-  };
+  });
 }
 
 /**
