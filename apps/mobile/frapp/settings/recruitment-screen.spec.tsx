@@ -1,0 +1,316 @@
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const MANAGE = ["members:view", "rush:view", "rush:manage"];
+
+const state = vi.hoisted(() => ({
+  permissions: [] as string[],
+  on: true,
+  offline: false,
+  pipelineFailed: false,
+  settingsSave: vi.fn(),
+  formUpdate: vi.fn(),
+  stagesSave: vi.fn(),
+  createTag: vi.fn(),
+  nav: vi.fn(),
+}));
+const toast = vi.hoisted(() => vi.fn());
+
+vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
+vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
+vi.mock("@/frapp/face-paint", () => ({
+  FacePaint: ({ children }: { children: React.ReactNode }) => children,
+}));
+vi.mock("@/frapp/ui/toast", () => ({ toast }));
+vi.mock("@/frapp/shell/use-shell-nav", () => ({
+  useShellNav: () => state.nav,
+}));
+vi.mock("@/lib/connection/use-connection", () => ({
+  useConnection: () => ({ isOffline: state.offline }),
+}));
+vi.mock("@repo/hooks", async () => {
+  const actual =
+    await vi.importActual<typeof import("@repo/hooks")>("@repo/hooks");
+  return {
+    ...actual,
+    useChapterAccent: () => null,
+    useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+    useFeatureModule: () => ({
+      ready: true,
+      on: state.on,
+      canManage: true,
+      pending: false,
+      set: vi.fn(),
+    }),
+    useWhoCan: () => ({
+      loading: false,
+      failed: false,
+      retry: vi.fn(),
+      hues: new Map(),
+      rowsFor: () => [],
+      viewOf: () => null,
+    }),
+  };
+});
+vi.mock("@repo/hooks/use-user", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useMyPermissions: () => ({ data: { permissions: state.permissions } }),
+}));
+
+const query = (data: unknown, failed = false) => ({
+  data: failed ? undefined : data,
+  isPending: false,
+  isError: failed,
+  isSuccess: !failed,
+  isFetching: false,
+  error: failed ? new TypeError("Failed to fetch") : null,
+  refetch: vi.fn(),
+});
+const mutation = (fn: ReturnType<typeof vi.fn>) => ({
+  mutate: (
+    value: unknown,
+    handlers?: {
+      onSuccess?: (v: unknown) => void;
+      onError?: (e: unknown) => void;
+    },
+  ) =>
+    Promise.resolve(fn(value)).then(
+      (result) => handlers?.onSuccess?.(result),
+      (error) => handlers?.onError?.(error),
+    ),
+  mutateAsync: fn,
+  isPending: false,
+});
+const stage = (id: string, label: string, category: string) => ({
+  id,
+  key: id,
+  chapter_id: "c",
+  label,
+  category,
+  position: 0,
+  hidden: false,
+  created_at: "",
+  updated_at: "",
+});
+const STAGES = [
+  stage("s1", "New", "new"),
+  stage("s2", "Reached out", "contacted"),
+  stage("s3", "Met", "met"),
+  stage("s3b", "Coffee", "met"),
+  stage("s4", "Engaged", "engaged"),
+  stage("s5", "Bid ready", "bid_ready"),
+  stage("s6", "Closed", "closed"),
+];
+
+vi.mock("@repo/hooks/use-rush-pipeline", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRushPipeline: () =>
+    query(
+      {
+        stale_days: 7,
+        stages: STAGES,
+        tags: [{ id: "t1", chapter_id: "c", label: "legacy", created_at: "" }],
+        candidates: [],
+      },
+      state.pipelineFailed,
+    ),
+  useRushSettings: () =>
+    query({
+      stale_days: 7,
+      bid_expiry_days: 3,
+      new_member_role_id: null,
+      default_new_member_role_id: "pledge",
+      contacts_group_id: null,
+      contacts_group_skipped: [],
+      contacts_role_id: null,
+      contacts_role_skipped: [],
+      card_channel_id: null,
+    }),
+  useSaveRushSettings: () => mutation(state.settingsSave),
+  useSaveRushStages: () => mutation(state.stagesSave),
+  useCreateRushTag: () => mutation(state.createTag),
+  useRenameRushTag: () => mutation(vi.fn()),
+  useDeleteRushTag: () => mutation(vi.fn()),
+}));
+vi.mock("@repo/hooks/use-interest-form", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useInterestFormSettings: () =>
+    query({
+      offered: true,
+      labels: [],
+      form: {
+        id: "f1",
+        slug: "abc",
+        path: "/f/abc",
+        is_open: true,
+        blurb: null,
+        ask_referrer: false,
+        updated_at: "",
+        questions: [
+          { id: "q1", type: "short_answer", title: "Major", required: false },
+        ],
+      },
+    }),
+  useUpdateInterestForm: () => mutation(state.formUpdate),
+  useAddInterestFormLabel: () => mutation(vi.fn()),
+  useRemoveInterestFormLabel: () => mutation(vi.fn()),
+  useReplaceInterestForm: () => mutation(vi.fn()),
+}));
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useRoles: () =>
+    query([{ id: "pledge", name: "New member", permissions: [] }]),
+}));
+vi.mock("@repo/hooks/use-chat", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useChannels: () => query([{ id: "ch1", name: "recruitment" }]),
+}));
+
+import { InterestFormScreen } from "@/frapp/settings/recruitment-form";
+import { StagesScreen, TagsScreen } from "@/frapp/settings/recruitment-lists";
+import { RecruitmentScreen } from "@/frapp/settings/recruitment-screen";
+import { FrappUi } from "@/frapp/ui/provider";
+import { screenText } from "@/test/screen-text";
+
+/** Settings › Chapter › Recruitment on the phone (3F9, #7451). */
+describe("the phone's Chapter › Recruitment", () => {
+  let tree: ReactTestRenderer | undefined;
+  beforeEach(() => {
+    vi.clearAllMocks();
+    state.permissions = MANAGE;
+    state.on = true;
+    state.offline = false;
+    state.pipelineFailed = false;
+    for (const fn of [state.settingsSave, state.formUpdate, state.createTag]) {
+      fn.mockResolvedValue({});
+    }
+    state.stagesSave.mockResolvedValue(STAGES);
+  });
+  afterEach(() => {
+    act(() => tree?.unmount());
+    tree = undefined;
+  });
+  const draw = async (screen: React.ReactNode) => {
+    await act(async () => {
+      tree = create(<FrappUi>{screen}</FrappUi>);
+    });
+    return tree!;
+  };
+  const named = (label: string, handler: string) =>
+    tree!.root.find(
+      (node) =>
+        node.props.accessibilityLabel === label &&
+        typeof node.props[handler] === "function",
+    );
+
+  it("draws Rules and Tools", async () => {
+    await draw(<RecruitmentScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("Rules");
+    expect(said).toContain("Needs follow-up after (days)");
+    expect(said).toContain("Open");
+    expect(said).toContain("7 stages");
+    expect(said).toContain("1 tag");
+  });
+
+  it("shows only the switch while Recruitment is off", async () => {
+    state.on = false;
+    await draw(<RecruitmentScreen />);
+    expect(screenText(tree!)).not.toContain("Stages");
+  });
+
+  it("reads the days to a role that can't change them", async () => {
+    state.permissions = ["members:view", "rush:view"];
+    await draw(<RecruitmentScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("Bids expire after 3 days");
+    expect(said).toContain("Your role can't change this.");
+  });
+
+  it("says a failed read", async () => {
+    state.pipelineFailed = true;
+    await draw(<RecruitmentScreen />);
+    expect(screenText(tree!)).toContain("Couldn't load the stages and tags.");
+  });
+
+  it("opens the stages as their own screen", async () => {
+    await draw(<RecruitmentScreen />);
+    const row = tree!.root.find(
+      (node) =>
+        node.props.title === "Stages" &&
+        typeof node.props.onOpen === "function",
+    );
+    act(() => row.props.onOpen());
+    expect(state.nav).toHaveBeenCalledWith(
+      "/x/settings-page?page=recruitment&view=stages",
+    );
+  });
+
+  it("closes the interest form", async () => {
+    await draw(<InterestFormScreen />);
+    await act(async () =>
+      named("Taking interest", "onValueChange").props.onValueChange(false),
+    );
+    expect(state.formUpdate).toHaveBeenCalledWith({ is_open: false });
+  });
+
+  it("holds the form's writes offline", async () => {
+    state.offline = true;
+    await draw(<InterestFormScreen />);
+    expect(named("Taking interest", "onValueChange").props.disabled).toBe(true);
+  });
+
+  it("saves one question's change into the list", async () => {
+    await draw(<InterestFormScreen item="q1" />);
+    const field = tree!.root.find(
+      (node) =>
+        node.props.value === "Major" &&
+        typeof node.props.onChangeText === "function",
+    );
+    await act(async () => field.props.onChangeText("Minor"));
+    await act(async () =>
+      named("Required", "onValueChange").props.onValueChange(true),
+    );
+    expect(state.formUpdate).toHaveBeenCalledWith({
+      questions: [
+        expect.objectContaining({ id: "q1", title: "Minor", required: true }),
+      ],
+    });
+  });
+
+  it("hides a stage and saves the whole list", async () => {
+    await draw(<StagesScreen />);
+    await act(async () =>
+      named("Show Coffee on the board", "onValueChange").props.onValueChange(
+        false,
+      ),
+    );
+    const sent = state.stagesSave.mock.calls[0]![0] as {
+      label: string;
+      hidden: boolean;
+    }[];
+    expect(sent.find((row) => row.label === "Coffee")?.hidden).toBe(true);
+  });
+
+  it("adds a tag, and says a failed add", async () => {
+    state.createTag.mockRejectedValue(new Error("boom"));
+    await draw(<TagsScreen />);
+    const add = named("Add a tag", "onSubmitEditing");
+    await act(async () => add.props.onChangeText("athlete"));
+    await act(async () =>
+      named("Add a tag", "onSubmitEditing").props.onSubmitEditing(),
+    );
+    expect(state.createTag).toHaveBeenCalledWith("athlete");
+    expect(toast).toHaveBeenCalledWith({
+      line: expect.stringContaining("Couldn't add athlete"),
+    });
+  });
+
+  it("reads the tags to a role that can't change them", async () => {
+    state.permissions = ["members:view", "rush:view"];
+    await draw(<TagsScreen />);
+    const said = screenText(tree!);
+    expect(said).toContain("legacy");
+    expect(said).toContain("Your role can't change this.");
+  });
+});

@@ -24,27 +24,31 @@ import {
 } from "./settings-search";
 
 const on = () => true;
+// As the new Settings asks (`useSettingsPages`): Appearance and the
+// settings only it has are listed.
 const as = (permissions: string[]): SettingsPagesContext => ({
   permissions,
   aiAvailable: true,
   isModuleEnabled: on,
+  newSettings: true,
 });
 const ids = (ctx: SettingsPagesContext) =>
   settingsPagesFor(ctx).map((page) => page.id);
 const USER = [
   "notifications",
   "chat",
+  "appearance",
   "linked-apps",
   "intelligence",
   "account",
 ];
 
 describe("the new Settings' pages", () => {
-  it("are nineteen: five under User and fourteen under Chapter", () => {
-    expect(SETTINGS_PAGES).toHaveLength(19);
+  it("are twenty: six under User and fourteen under Chapter", () => {
+    expect(SETTINGS_PAGES).toHaveLength(20);
     expect(
       SETTINGS_PAGES.filter((page) => page.area === "personal"),
-    ).toHaveLength(5);
+    ).toHaveLength(6);
     expect(chapterSettingsPages(SETTINGS_PAGES)).toHaveLength(14);
   });
 
@@ -57,7 +61,7 @@ describe("the new Settings' pages", () => {
     expect(settingsPageBySlug("personal", "points")).toBeUndefined();
   });
 
-  it("gives a member only the five under User (R12Member)", () => {
+  it("gives a member only the six under User (R12Member)", () => {
     expect(ids(as(["members:view"]))).toEqual(USER);
   });
 
@@ -93,7 +97,10 @@ describe("the new Settings' pages", () => {
       newSettings: true,
     };
     expect(ids(chair)).toEqual([...USER, "recruitment"]);
-    expect(ids({ ...chair, newSettings: false })).toEqual(USER);
+    // Today's search: no Recruitment page, and no Appearance (3F10).
+    expect(ids({ ...chair, newSettings: false })).toEqual(
+      USER.filter((id) => id !== "appearance"),
+    );
     expect(ids(as(["members:view", "rush:view"]))).toEqual(USER);
   });
 
@@ -103,11 +110,12 @@ describe("the new Settings' pages", () => {
         permissions: ["members:view", "geofences:manage"],
         aiAvailable: true,
         isModuleEnabled: (key) => key !== "geofences",
+        newSettings: true,
       }),
     ).toEqual(USER);
   });
 
-  it("gives an exec all nineteen (R12You)", () => {
+  it("gives an exec all twenty (R12You)", () => {
     expect(ids(as(["*"]))).toEqual(SETTINGS_PAGES.map((page) => page.id));
   });
 

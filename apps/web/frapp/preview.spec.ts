@@ -5,6 +5,11 @@ import {
   prepareDestination,
 } from "next/dist/shared/lib/router/utils/prepare-destination";
 import { GOOGLE_CALENDAR_RETURN_PARAMS } from "@repo/hooks";
+import { BUILT_SETTINGS_PAGES } from "@repo/hooks/settings-pages";
+import {
+  oldSettingsWebLink,
+  oldSettingsWebPath,
+} from "@repo/hooks/settings-old-links";
 import nextConfig from "../next.config.js";
 import { CREATE_CHAPTER_PATH } from "../lib/auth/join-visit";
 import {
@@ -24,6 +29,7 @@ import {
   NEW_FRAPP_COOKIE,
   NEW_FRAPP_ROUTES,
   NEW_ADDRESS_ROUTES,
+  PREFERENCES_REDIRECT,
   PREVIEW_ONLY_ROUTES,
   PUBLIC_ROUTES,
   RETURN_ADDRESS_PARAMS,
@@ -150,6 +156,13 @@ describe("new Frapp preview routing", () => {
       // the new tree (3C12 and 3C13, #7304 and #7305).
       ["/documents?view=backwork", "/x/documents"],
       ["/backwork/upload", "/x/backwork/upload"],
+      // Settings' old links open their page in the window (3F10, #7452):
+      // the window's own page reads the query and goes on to the page.
+      ["/settings?tab=roles", "/x/settings"],
+      ["/settings?tab=org&page=mark", "/x/settings"],
+      ["/settings?tab=roles&tier=t1", "/x/settings"],
+      ["/settings?tab=chat&page=reports", "/x/settings"],
+      ["/settings?section=chat", "/x/settings"],
     ])("with the cookie on, %s is served from %s", (address, served) => {
       expect(servedFrom(newFrappRewrites(), address, ON)).toBe(served);
     });
@@ -162,7 +175,13 @@ describe("new Frapp preview routing", () => {
       "/documents?type=x",
       "/members?new=1",
       "/rush?view=follow-up",
-      "/settings?page=roles",
+      // One channel's settings, Discord import, a zone, the ledger on one
+      // member and New stay on today's Chapter settings (3F10, #7452).
+      "/settings?tab=chat&page=chat-admin&channel=c1",
+      "/settings?tab=chat&tool=discord-import",
+      "/settings?tab=geofences&page=study-zones&zone=z1",
+      "/settings?tab=points&page=points-ledger&member=m1",
+      "/settings?tab=roles&new=1",
       // Today's single-file Upload and clean-up list (3C13, #7305).
       "/backwork?panel=upload",
       "/backwork?panel=cleanup",
@@ -288,6 +307,20 @@ describe("new Frapp preview routing", () => {
       "/documents": ["folder", "document", "panel", "access", "view"],
       "/rush": ["prospect"],
       "/members": ["tab", "member", "sort"],
+      "/settings": [
+        "tab",
+        "page",
+        "tier",
+        "role",
+        "group",
+        "groups",
+        "from",
+        "class",
+        "field",
+        "section",
+        "setting",
+        "module",
+      ],
     });
     expect(WEB_ADDRESS_PARAMS.rush.prospect).toBe("prospect");
     expect(Object.values(WEB_ADDRESS_PARAMS.members)).toEqual([
@@ -367,6 +400,8 @@ describe("new Frapp preview routing", () => {
       MOVED_TASK_PARAMS.length +
       CHAPTER_TASK_PARAMS.length +
       8 +
+      // `/preferences` on to Settings (3F10, #7452).
+      1 +
       3 +
       Object.keys(NEW_ADDRESS_ROUTES).length * 3;
     expect(newFrappRedirects().slice(own)).toEqual([
@@ -579,6 +614,98 @@ describe("Activity's addresses in the new Calendar", () => {
       expect(new URL(view!, "http://frapp.test").pathname).toBe("/activity");
     }
     expect(redirectedTo("/events?view=tasks", ON)).toBeNull();
+  });
+});
+
+// Settings' old links (3F10, #7452): each old address reaches the window's
+// own page, which opens its page there (`@repo/hooks/settings-old-links`)
+// or, for a page not built yet, today's page marked for it.
+describe("Settings' old links (3F10, #7452)", () => {
+  const ON = `${NEW_FRAPP_COOKIE}=1`;
+
+  /** Where the window's page sends a query: a path, today's, or nowhere. */
+  function opens(address: string): string | null {
+    const url = new URL(address, "http://frapp.test");
+    expect(servedFrom(newFrappRewrites(), address, ON)).toBe("/x/settings");
+    const link = oldSettingsWebLink(Object.fromEntries(url.searchParams));
+    if (!link) return null;
+    return link.to === "today" ? "today" : oldSettingsWebPath(link);
+  }
+
+  /** A page's path once built, else today's page. */
+  const built = (id: string, path: string) =>
+    (BUILT_SETTINGS_PAGES as readonly string[]).includes(id) ? path : "today";
+
+  it.each([
+    ["/preferences?section=notifications", "/settings/notifications"],
+    ["/preferences?section=chat", "/settings/chat"],
+    ["/preferences?section=blocked", "/settings/chat?view=blocked"],
+    ["/preferences", null],
+  ])("sends %s on to the window, which opens %s", (address, path) => {
+    const sent = redirectedTo(address, ON);
+    const url = new URL(sent!, "http://frapp.test");
+    expect(url.pathname).toBe(PREFERENCES_REDIRECT.to);
+    expect(url.searchParams.get("section")).toBe(
+      new URL(address, "http://frapp.test").searchParams.get("section"),
+    );
+    expect(opens(`${url.pathname}${url.search}`)).toBe(path);
+  });
+
+  it("keeps a section not built yet on today's page, and leaves it there", () => {
+    expect(opens("/settings?section=apps")).toBe("today");
+    const today = currentAppAddress("/preferences", "section=apps");
+    expect(redirectedTo(today, ON)).toBeNull();
+    expect(servedFrom(newFrappRewrites(), today, ON)).toBeNull();
+  });
+
+  it.each([
+    [`/preferences?${CURRENT_APP_PARAM}=0`, ON],
+    ["/preferences?section=chat", ""],
+  ])("leaves %s on today's page (cookie %j)", (address, cookie) => {
+    expect(redirectedTo(address, cookie)).toBeNull();
+  });
+
+  it.each([
+    // `/settings?…`, Chapter settings' rail.
+    ["/settings?tab=org", () => "/settings/chapter/profile"],
+    ["/settings?tab=roles&role=r1", () => "/settings/chapter/roles?view=role&item=r1"],
+    ["/settings?tab=chat&tool=x&page=y", () => "today"],
+    [
+      "/settings?tab=points",
+      () => built("points-and-hours", "/settings/chapter/points?tab=points"),
+    ],
+    // Today's old routes, each as it redirects today: `/chat-admin` to Chat
+    // admin, `/roles` to Roles, `/reports` to the export, `/billing` to
+    // Plan and billing (`components/billing/billing-redirect.tsx`), and a
+    // new report's link (`CHAT_REPORTS_SETTINGS_PATH`).
+    [
+      "/settings?tab=chat&page=chat-admin",
+      () => "/settings/chapter/chat?tab=chat&view=channels",
+    ],
+    ["/settings?tab=roles", () => "/settings/chapter/roles"],
+    [
+      "/settings?tab=reports&page=reports",
+      () => built("reports", "/settings/chapter/reports"),
+    ],
+    [
+      "/settings?tab=billing",
+      () => built("billing", "/settings/chapter/billing"),
+    ],
+    [
+      "/settings?tab=chat&page=reports",
+      () => "/settings/chapter/chat?tab=chat&view=reports",
+    ],
+  ])("serves %s from the window, which opens its page", (address, path) => {
+    if (address.includes("tool=")) {
+      // A tool is today's page's alone: no rewrite takes it.
+      expect(servedFrom(newFrappRewrites(), address, ON)).toBeNull();
+      return;
+    }
+    expect(opens(address)).toBe(path());
+  });
+
+  it("serves the window's own address as the window", () => {
+    expect(opens("/settings")).toBeNull();
   });
 });
 

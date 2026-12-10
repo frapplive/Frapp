@@ -74,6 +74,7 @@ import { NotificationsGlyph } from "@/components/more/more-glyphs";
 import { PlaceEmptyState } from "@/components/place-empty-state";
 import { EMPTY_STATE_HUE } from "@/lib/more/destination-hue";
 import { createUnreadDotStyles, unreadDotSize } from "@/components/unread-dot";
+import { withNotificationsHandoff } from "@/lib/links/settings-handoff";
 
 /**
  * s14 — Notifications (`canvas-screens.dc.html:474`).
@@ -106,7 +107,7 @@ import { createUnreadDotStyles, unreadDotSize } from "@/components/unread-dot";
  * target this build does not recognize resolves to this screen, so it marks
  * itself read and stays put rather than navigating somewhere wrong.
  */
-export default function NotificationsScreen() {
+function NotificationsScreen() {
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const brand = useChapterBranding();
@@ -682,3 +683,6 @@ function createStyles(tokens: SignetTokens) {
     },
   });
 }
+
+// A new report's push opens the new Settings' report queue (3F10, #7452).
+export default withNotificationsHandoff(NotificationsScreen);

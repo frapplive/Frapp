@@ -1,3 +1,4 @@
+import { OLD_PHONE_SETTINGS_ROUTES } from "@repo/hooks/settings-old-links";
 import type { NotificationTarget } from "@/lib/notifications/targets";
 import {
   CALENDAR_TASKS_PATH,
@@ -41,6 +42,11 @@ export const HANDED_OFF_PATHNAMES: readonly string[] = [
   "/activity",
   "/tasks",
   "/events",
+  // Settings' (3F10, #7452): today's settings routes, each to its page in
+  // the new Settings, and the notification list, for a new report's push
+  // (`settings-handoff.tsx`). One channel's settings stays today's.
+  ...OLD_PHONE_SETTINGS_ROUTES.filter((route) => route !== "/channel-settings"),
+  "/notifications",
 ];
 
 /** The routes' last segments, as a link's path or host names them. */

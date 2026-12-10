@@ -16,7 +16,7 @@ import {
 
 /**
  * The new Settings' pages (cutover 3F, #6456; R12Map, R12You, R12Phones):
- * 33 stops become 19, in one list with two groups, User and Chapter. Web
+ * 33 stops become 20, in one list with two groups, User and Chapter. Web
  * draws them in one window and the phone in two lists (Profile › Settings,
  * the chapter's page › Chapter settings), the same pages in the same order
  * under the same words.
@@ -42,7 +42,12 @@ export type SettingsPage = {
   tabs?: readonly { id: SettingsTabId; title: string }[];
 };
 
-/** The nineteen pages, in the list's order (R12You, R12Phones). */
+/**
+ * The twenty pages, in the list's order (R12You, R12Phones). Appearance
+ * joined User in 3F10 (#7452): no board draws it, so it sits after Chat,
+ * beside the other choices about how Frapp looks to you (Chat density),
+ * as Discord's and Slack's settings keep Appearance among your own.
+ */
 export const SETTINGS_PAGES: readonly SettingsPage[] = [
   {
     id: "notifications",
@@ -52,6 +57,13 @@ export const SETTINGS_PAGES: readonly SettingsPage[] = [
     cluster: 0,
   },
   { id: "chat", area: "personal", slug: "chat", title: "Chat", cluster: 0 },
+  {
+    id: "appearance",
+    area: "personal",
+    slug: "appearance",
+    title: "Appearance",
+    cluster: 0,
+  },
   {
     id: "linked-apps",
     area: "personal",
@@ -273,7 +285,7 @@ function listedHere(entry: SettingEntry, ctx: SettingsPagesContext): boolean {
  * (`settingsPageSections`), so no pane is empty. Web's window
  * (`BUILT_PAGE_VIEWS`) and the phone's page screen (`BUILT_PAGE_SCREENS`)
  * each hold a view per id here, their specs hold them to it, and the
- * registry test holds it and its pending list to the nineteen.
+ * registry test holds it and its pending list to the twenty.
  */
 export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   // 3F2 (#7444): Notifications and Chat, under User.
@@ -292,6 +304,8 @@ export const BUILT_SETTINGS_PAGES: readonly SettingsPageId[] = [
   "calendar",
   "meetings",
   "resources",
+  // 3F10 (#7452): Appearance, moved into the window.
+  "appearance",
 ];
 
 export function isSettingsPageBuilt(id: SettingsPageId): boolean {
@@ -350,8 +364,8 @@ export function settingsPageSections(
 
 /**
  * The pages this viewer has, in the list's order: each one holding at least
- * one setting they can change. A member has the five under User, a chair
- * those and their own area, an exec all nineteen (R12Member, R12Chair).
+ * one setting they can change. A member has the six under User, a chair
+ * those and their own area, an exec all twenty (R12Member, R12Chair).
  */
 export function settingsPagesFor(ctx: SettingsPagesContext): SettingsPage[] {
   const listed = new Set(

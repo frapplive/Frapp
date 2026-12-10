@@ -182,6 +182,26 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // exists), and a member open beside the list (`member`). Today's `new`
   // stays on today's page.
   "/members": Object.freeze(["tab", "member", "sort"]),
+  // Settings' old links (3F10, #7452): today's Chapter settings rail
+  // (`tab`, a row's `page`, a tier, role, group, class or field), a search's
+  // `setting`, an old `module` jump, and your own settings' `section` (sent
+  // here from `/preferences`, `PREFERENCES_REDIRECT`) open their page in
+  // the window (`@repo/hooks/settings-old-links`). A page not built yet
+  // goes back to today's, marked for it.
+  "/settings": Object.freeze([
+    "tab",
+    "page",
+    "tier",
+    "role",
+    "group",
+    "groups",
+    "from",
+    "class",
+    "field",
+    "section",
+    "setting",
+    "module",
+  ]),
 });
 
 /**
@@ -345,22 +365,20 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
-  "/settings": Object.freeze([
-    "tab",
-    "page",
-    "channel",
-    "tool",
-    "tier",
-    "role",
-    "group",
-    "groups",
-    "from",
-    "class",
-    "field",
-    "zone",
-    "member",
-    "new",
-  ]),
+  // One channel's settings, Discord import, a study zone's editor, the
+  // ledger on one member and New stay on today's Chapter settings.
+  "/settings": Object.freeze(["channel", "tool", "zone", "member", "new"]),
+});
+
+/**
+ * Your own settings in today's app, `/preferences?section=`: with the switch
+ * on, sent to Settings with its query (3F10, #7452), where the window opens
+ * the section's page, or sends a page not built yet back here marked for
+ * today's app (`CURRENT_APP_PARAM`), which this rule leaves alone.
+ */
+export const PREFERENCES_REDIRECT = Object.freeze({
+  from: "/preferences",
+  to: "/settings",
 });
 
 /**
@@ -416,6 +434,13 @@ export function newFrappRedirects() {
   return [
     ...movedActivityRedirects(),
     ...backworkRedirects(),
+    {
+      source: PREFERENCES_REDIRECT.from,
+      has: ON,
+      missing: [{ type: "query", key: CURRENT_APP_PARAM }],
+      destination: PREFERENCES_REDIRECT.to,
+      permanent: false,
+    },
     // First, so `/x/settings/appearance` without the cookie isn't sent to an
     // address today's app has no page at.
     ...Object.entries(NEW_ADDRESS_ROUTES).flatMap(([address, lands]) => [

@@ -1,0 +1,1009 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  formatDayTime,
+  formatMinutesRounded,
+  formatWeekdayDay,
+} from "@repo/formatting";
+import { memberViewVocabulary, vocab } from "@repo/org-archetypes";
+import {
+  ADJUST_POINTS_LABEL,
+  CONTROL_WORDS,
+  POINT_CATEGORIES,
+  POINTS_ADJUSTMENT_MAX,
+  POINTS_REASON_MAX_LENGTH,
+  STUDY_ZONES_COPY,
+  can,
+  memberFallbackLabel,
+  memberLabel,
+  pointCategoryLabel,
+  signedPoints,
+  type PointCategory,
+} from "@repo/validation";
+import { CHAPTER_CHANNELS_WORDS } from "./chapter-channels";
+import { errorCopy } from "./error-copy";
+import { isRecord, num, records, str } from "./narrow";
+import {
+  readServiceEntry,
+  serviceSymbol,
+  type ServiceEntryModel,
+  type ServiceStatus,
+} from "./profile-records";
+import { SETTINGS_INDEX, settingWebPath } from "./settings-search";
+import { useCurrentChapter } from "./use-chapters";
+import { useMemberDisplayNames, useMembers } from "./use-members";
+import { ORG_POINTS_DEFAULTS, useOrgConfig } from "./use-org-config";
+import { useAdjustPoints, usePointsTransactions } from "./use-points";
+import {
+  useGetServiceProofUrl,
+  useServiceEntries,
+} from "./use-service-entries";
+import {
+  useDeleteGeofence,
+  useGeofences,
+  useUpdateGeofence,
+} from "./use-study";
+import { useMyPermissions, useViewerUserId } from "./use-user";
+
+/**
+ * The three tools of Settings › Chapter › Points and hours (3F9, #7451):
+ * the chapter's points ledger with Adjust points, the chapter's reviewed
+ * service entries, and its study zones. Web's views
+ * (`apps/web/frapp/settings/points-tools.tsx`) and the phone's screens
+ * (`apps/mobile/frapp/settings/points-tools.tsx`) both draw this model, so
+ * the words, the filters and the checks are written once.
+ *
+ * Rebuilt from today's `points-ledger.tsx`, `points-adjustment-form.tsx`,
+ * `service-history.tsx` and `study-zones-manager.tsx` (web, behind the
+ * fence). Who sees each follows today's gates: the ledger `points:view_all`
+ * (Adjust points `points:adjust`), service history `service:approve`, and
+ * study zones `geofences:manage`.
+ */
+
+// ── The chapter's word for a point (#6531) ──────────────────────────────
+
+export type PointWords = { point: string; points: string };
+
+/** "1 point", "12 merits": a count in the chapter's own word. */
+export function countOf(count: number, words: PointWords): string {
+  const size = Math.abs(count);
+  return `${count.toLocaleString("en-US")} ${size === 1 ? words.point : words.points}`;
+}
+
+/** The chapter's words for a point, from the member view every member reads. */
+export function usePointWords(): PointWords {
+  const vocabulary = memberViewVocabulary(useCurrentChapter().data);
+  return {
+    point: vocab("point", vocabulary),
+    points: vocab("points", vocabulary),
+  };
+}
+
+const OFFLINE = CHAPTER_CHANNELS_WORDS.offline;
+
+/** A word with its first letter raised: "points" → "Points". */
+function raised(word: string): string {
+  return word.charAt(0).toUpperCase() + word.slice(1);
+}
+
+// ── Points ledger ───────────────────────────────────────────────────────
+
+export const POINTS_LEDGER_WORDS = {
+  title: "Points ledger",
+  /** The row's value: the chapter's total transactions isn't known, so it says what it opens. */
+  rowMeta: (words: PointWords) => `Every ${words.point} given or taken`,
+  failed: "Couldn't load the ledger.",
+  loading: "Loading the ledger",
+  /** The two limits the chapter enforces (#394). */
+  policy: (threshold: number, perHour: number, words: PointWords) =>
+    `Flags at ±${countOf(threshold, words)} · ${perHour.toLocaleString("en-US")} adjustments per officer an hour. Each flag keeps the limit it was raised under.`,
+  category: "Category",
+  anyCategory: "Any category",
+  member: "Member",
+  anyMember: "Any member",
+  show: "Show",
+  everything: "Every transaction",
+  flaggedOnly: "Flagged only",
+  flagged: "Flagged",
+  none: (words: PointWords) => `No ${words.points} have been recorded yet.`,
+  noneMatch: "No transactions match these filters.",
+  noneFlagged: (threshold: number | null, words: PointWords) =>
+    threshold === null
+      ? "Nothing flagged."
+      : `Nothing flagged. Single adjustments of ${countOf(threshold, words)} or more land here.`,
+  noneOlder: "No older transactions.",
+  clearFilters: "Clear filters",
+  newer: "Newer",
+  older: "Older",
+  unknownMember: "Unknown member",
+  adjust: (words: PointWords) =>
+    words.points === "points" ? ADJUST_POINTS_LABEL : `Adjust ${words.points}`,
+  cantView: (words: PointWords) =>
+    `Your role can't see the ${words.points} ledger.`,
+  offline: OFFLINE,
+} as const;
+
+/** The size of one page of the ledger, as today's. */
+export const LEDGER_PAGE_SIZE = 100;
+
+/** Who reaches the ledger, and who may adjust from it. */
+export function ledgerAccess(
+  permissions: readonly string[] | null | undefined,
+): {
+  canView: boolean;
+  canAdjust: boolean;
+} {
+  const granted = permissions ?? [];
+  return {
+    canView: can("points:view_all", granted),
+    canAdjust: can("points:adjust", granted),
+  };
+}
+
+/**
+ * The cursor for the next (older) page: the oldest `created_at` on a full
+ * page, **verbatim** (#1832, #1480: through `Date` it loses microseconds and
+ * can skip a sibling). A short page, or one whose oldest row has no time,
+ * has nothing older.
+ */
+export function olderLedgerCursor(
+  rows: readonly { created_at?: unknown }[],
+  pageSize: number = LEDGER_PAGE_SIZE,
+): string | undefined {
+  if (rows.length < pageSize) return undefined;
+  const oldest = rows[rows.length - 1]?.created_at;
+  return typeof oldest === "string" && oldest.length > 0 ? oldest : undefined;
+}
+
+export type LedgerLine = {
+  id: string;
+  /** Who it was given to or taken from. */
+  name: string;
+  /** "Fine · Mon, Nov 30, 9:12 PM · Missed chapter". */
+  meta: string;
+  /** "+10", "-5". */
+  amount: string;
+  negative: boolean;
+  flagged: boolean;
+  /** For a screen reader: "Ravi Shah, Fine · …, minus 5 points, flagged". */
+  spoken: string;
+};
+
+/**
+ * A page of `GET /v1/points/transactions` as rows, newest first as sent.
+ * A member the roster no longer holds is named by their id: this is the
+ * audit record, where the id is the officer's handle for a lookup.
+ */
+export function ledgerLines(
+  data: unknown,
+  nameFor: (userId: string) => string | null | undefined,
+  words: PointWords,
+): LedgerLine[] {
+  const lines: LedgerLine[] = [];
+  for (const row of records(data)) {
+    const id = str(row, "id");
+    if (!id) continue;
+    const amount = num(row, "amount") ?? 0;
+    const userId = str(row, "user_id");
+    const name = userId
+      ? (nameFor(userId) ?? userId)
+      : POINTS_LEDGER_WORDS.unknownMember;
+    const meta = [
+      pointCategoryLabel(str(row, "category")),
+      formatDayTime(str(row, "created_at") ?? undefined),
+      str(row, "description")?.trim() || null,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const flagged = isRecord(row.metadata) && row.metadata.flagged === true;
+    lines.push({
+      id,
+      name,
+      meta,
+      amount: signedPoints(amount),
+      negative: amount < 0,
+      flagged,
+      spoken: `${name}${meta ? `, ${meta}` : ""}, ${amount < 0 ? "minus" : "plus"} ${countOf(Math.abs(amount), words)}${flagged ? `, ${POINTS_LEDGER_WORDS.flagged.toLowerCase()}` : ""}`,
+    });
+  }
+  return lines;
+}
+
+export type LedgerShow = "ALL" | "FLAGGED";
+export type LedgerFilters = {
+  category: PointCategory | "ALL";
+  member: string;
+  show: LedgerShow;
+};
+
+const ANY_FILTERS: LedgerFilters = {
+  category: "ALL",
+  member: "ALL",
+  show: "ALL",
+};
+
+export type FilterOption<T extends string> = { value: T; label: string };
+
+export function ledgerCategoryOptions(): FilterOption<PointCategory | "ALL">[] {
+  return [
+    { value: "ALL", label: POINTS_LEDGER_WORDS.anyCategory },
+    ...POINT_CATEGORIES.map((category) => ({
+      value: category,
+      label: pointCategoryLabel(category) ?? category,
+    })),
+  ];
+}
+
+/** Every member by name, then one the filter names who has left. */
+export function ledgerMemberOptions(
+  byId: Readonly<Record<string, unknown>>,
+  nameFor: (userId: string) => string | null | undefined,
+  current: string,
+): FilterOption<string>[] {
+  const ids = Object.keys(byId);
+  const options = ids
+    .map((userId) => ({
+      value: userId,
+      label: nameFor(userId) ?? memberFallbackLabel(userId),
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+  return [
+    { value: "ALL", label: POINTS_LEDGER_WORDS.anyMember },
+    ...options,
+    ...(current !== "ALL" && !ids.includes(current)
+      ? [{ value: current, label: memberFallbackLabel(current) }]
+      : []),
+  ];
+}
+
+export const LEDGER_SHOW_OPTIONS: readonly FilterOption<LedgerShow>[] = [
+  { value: "ALL", label: POINTS_LEDGER_WORDS.everything },
+  { value: "FLAGGED", label: POINTS_LEDGER_WORDS.flaggedOnly },
+];
+
+/**
+ * What an empty page says: past the last full page, nothing older; with
+ * Flagged only, the line that flags; with a filter on, that nothing matches;
+ * else that nothing has been recorded.
+ */
+export function ledgerEmptyLine(
+  filters: LedgerFilters,
+  pagedBack: boolean,
+  threshold: number | null,
+  words: PointWords,
+): { line: string; clears: boolean } {
+  if (pagedBack) return { line: POINTS_LEDGER_WORDS.noneOlder, clears: false };
+  if (filters.show === "FLAGGED") {
+    return {
+      line: POINTS_LEDGER_WORDS.noneFlagged(threshold, words),
+      clears: false,
+    };
+  }
+  if (filters.category === "ALL" && filters.member === "ALL") {
+    return { line: POINTS_LEDGER_WORDS.none(words), clears: false };
+  }
+  return { line: POINTS_LEDGER_WORDS.noneMatch, clears: true };
+}
+
+/**
+ * The ledger: its filters, its pages and its rows, with the chapter's two
+ * limits stated only once the config read answers (a treasurer who holds
+ * `points:view_all` but not `chapter-config:view` gets no line rather than
+ * a guess about a fraud limit).
+ */
+export function usePointsLedger(options?: { member?: string | null }) {
+  const words = usePointWords();
+  const access = ledgerAccess(useMyPermissions().data?.permissions);
+  const [filters, setFilters] = useState<LedgerFilters>({
+    ...ANY_FILTERS,
+    member: options?.member || "ALL",
+  });
+  const [paging, setPaging] = useState<{
+    before: string | undefined;
+    history: (string | undefined)[];
+  }>({ before: undefined, history: [] });
+  const { byId, nameFor } = useMemberDisplayNames();
+  const config = useOrgConfig({ enabled: access.canView });
+  const policy = { ...ORG_POINTS_DEFAULTS, ...config.data?.points };
+  const query = usePointsTransactions({
+    userId: filters.member === "ALL" ? undefined : filters.member,
+    category: filters.category === "ALL" ? undefined : filters.category,
+    flagged: filters.show === "FLAGGED" ? true : undefined,
+    before: paging.before,
+    limit: LEDGER_PAGE_SIZE,
+  });
+  const rows = useMemo(() => records(query.data), [query.data]);
+  const lines = useMemo(
+    () => ledgerLines(rows, nameFor, words),
+    [rows, nameFor, words],
+  );
+  const olderCursor = olderLedgerCursor(rows);
+  const threshold = config.isSuccess ? policy.anomaly_threshold : null;
+  const set = (patch: Partial<LedgerFilters>) => {
+    setFilters((current) => ({ ...current, ...patch }));
+    setPaging({ before: undefined, history: [] });
+  };
+  return {
+    words,
+    ...access,
+    query,
+    lines,
+    filters,
+    set,
+    clear: () => set(ANY_FILTERS),
+    categoryOptions: ledgerCategoryOptions(),
+    memberOptions: ledgerMemberOptions(byId, nameFor, filters.member),
+    policyLine: config.isSuccess
+      ? POINTS_LEDGER_WORDS.policy(
+          policy.anomaly_threshold,
+          policy.adjustment_rate_limit_per_hour,
+          words,
+        )
+      : null,
+    empty: ledgerEmptyLine(
+      filters,
+      paging.history.length > 0,
+      threshold,
+      words,
+    ),
+    canGoNewer: paging.history.length > 0,
+    canGoOlder: olderCursor !== undefined,
+    newer: () =>
+      setPaging((current) =>
+        current.history.length === 0
+          ? current
+          : {
+              before: current.history[current.history.length - 1],
+              history: current.history.slice(0, -1),
+            },
+      ),
+    older: () => {
+      if (olderCursor === undefined) return;
+      setPaging((current) => ({
+        before: olderCursor,
+        history: [...current.history, current.before],
+      }));
+    },
+  };
+}
+
+// ── Adjust points ───────────────────────────────────────────────────────
+
+/** The shortest reason the form takes, for the audit trail. */
+export const ADJUST_REASON_MIN = 8;
+
+export const ADJUST_WORDS = {
+  member: "Member",
+  pickMember: "Pick a member",
+  amount: "Amount",
+  category: "Category",
+  adjustment: "Adjustment",
+  fine: "Fine",
+  reason: "Reason",
+  reasonPlaceholder: "Why, and which rule it follows.",
+  submit: "Submit adjustment",
+  cancel: CONTROL_WORDS.cancel,
+  unmetMember: "Pick a member first.",
+  memberGone: "That member isn't in the chapter anymore. Pick another.",
+  unmetAmount: "Use a whole number other than 0, like 10 or -5.",
+  tooMuch: (words: PointWords) =>
+    `Adjust by at most ${countOf(POINTS_ADJUSTMENT_MAX, words)} at a time.`,
+  unmetReason: `Give a reason of at least ${ADJUST_REASON_MIN} characters, for the ledger.`,
+  done: (amount: number, words: PointWords) =>
+    `${signedPoints(amount)} ${Math.abs(amount) === 1 ? words.point : words.points} recorded.`,
+  failed: (words: PointWords) => `The ${words.points} weren't adjusted.`,
+  reasonMax: POINTS_REASON_MAX_LENGTH,
+} as const;
+
+export type AdjustCategory = "MANUAL" | "FINE";
+export type AdjustDraft = {
+  member: string;
+  amount: string;
+  category: AdjustCategory;
+  reason: string;
+};
+
+/**
+ * The members an officer can adjust, by name. Their own row is left out:
+ * the API refuses an officer's own points. Two members who share a name are
+ * told apart by their email, never by an id (#3983).
+ */
+export function adjustMemberOptions(
+  members: readonly {
+    user_id?: unknown;
+    display_name?: unknown;
+    email?: unknown;
+  }[],
+  viewerId: string | null | undefined,
+): FilterOption<string>[] {
+  const rows = members
+    .map((member) => {
+      const userId = typeof member.user_id === "string" ? member.user_id : "";
+      if (!userId || userId === viewerId) return null;
+      return {
+        userId,
+        name: memberLabel(member.display_name, userId),
+        email: typeof member.email === "string" ? member.email : null,
+      };
+    })
+    .filter((row): row is NonNullable<typeof row> => row !== null);
+  const seen = new Map<string, number>();
+  for (const row of rows) seen.set(row.name, (seen.get(row.name) ?? 0) + 1);
+  return rows
+    .map((row) => ({
+      value: row.userId,
+      label:
+        (seen.get(row.name) ?? 0) > 1 && row.email
+          ? `${row.name} (${row.email})`
+          : row.name,
+    }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+}
+
+/** Why the adjustment can't be sent yet, or `null`: `AdjustPointsDto`'s bounds. */
+export function adjustDraftUnmet(
+  draft: AdjustDraft,
+  members: readonly FilterOption<string>[],
+  words: PointWords,
+): string | null {
+  if (!draft.member) return ADJUST_WORDS.unmetMember;
+  if (!members.some((option) => option.value === draft.member)) {
+    return ADJUST_WORDS.memberGone;
+  }
+  const trimmed = draft.amount.trim();
+  const amount = Number(trimmed);
+  if (!/^-?\d+$/.test(trimmed) || amount === 0) return ADJUST_WORDS.unmetAmount;
+  if (Math.abs(amount) > POINTS_ADJUSTMENT_MAX)
+    return ADJUST_WORDS.tooMuch(words);
+  if (draft.reason.trim().length < ADJUST_REASON_MIN)
+    return ADJUST_WORDS.unmetReason;
+  return null;
+}
+
+/**
+ * One adjustment's form. A new form is a new adjustment (`reset` on mount
+ * drops the last one's idempotency key, #1906); resubmitting after a failure
+ * reuses it, so a lost response replays instead of writing twice.
+ */
+export function useAdjustPointsForm({
+  tell,
+}: {
+  tell: (line: string) => void;
+}) {
+  const words = usePointWords();
+  const adjust = useAdjustPoints();
+  const membersQuery = useMembers();
+  const viewerId = useViewerUserId();
+  const [draft, setDraft] = useState<AdjustDraft>({
+    member: "",
+    amount: "10",
+    category: "MANUAL",
+    reason: "",
+  });
+  const { reset } = adjust;
+  useEffect(() => {
+    reset();
+  }, [reset]);
+  const members = useMemo(
+    () =>
+      adjustMemberOptions(
+        Array.isArray(membersQuery.data) ? membersQuery.data : [],
+        viewerId,
+      ),
+    [membersQuery.data, viewerId],
+  );
+  const unmet = adjustDraftUnmet(draft, members, words);
+  return {
+    words,
+    draft,
+    set: (patch: Partial<AdjustDraft>) =>
+      setDraft((current) => ({ ...current, ...patch })),
+    members,
+    unmet,
+    saving: adjust.isPending,
+    save: async (): Promise<boolean> => {
+      if (unmet || adjust.isPending) return false;
+      const amount = Number(draft.amount.trim());
+      try {
+        await adjust.mutateAsync({
+          target_user_id: draft.member,
+          amount,
+          category: draft.category,
+          reason: draft.reason.trim(),
+        });
+        tell(ADJUST_WORDS.done(amount, words));
+        return true;
+      } catch (error) {
+        tell(errorCopy(error, ADJUST_WORDS.failed(words)));
+        return false;
+      }
+    },
+  };
+}
+
+// ── Service history ─────────────────────────────────────────────────────
+
+export const SERVICE_HISTORY_WORDS = {
+  title: "Service history",
+  count: (count: number) =>
+    count === 1 ? "1 entry" : `${count.toLocaleString("en-US")} entries`,
+  /** Over the list: pending entries are reviewed where they were always. */
+  line: "Every member's approved and not approved hours. Hours waiting for approval are reviewed in Activity.",
+  failed: "Couldn't load the chapter's service hours.",
+  loading: "Loading the service history",
+  member: "Member",
+  anyMember: "Any member",
+  outcome: "Outcome",
+  anyOutcome: "Approved and not approved",
+  none: "Nothing reviewed yet.",
+  noneMatch: "No entries match these filters.",
+  clearFilters: "Clear filters",
+  viewProof: "View proof",
+  proofFailed: "The proof didn't open. Try again in a moment.",
+  reviewerNote: (note: string) => `Reviewer note: ${note}`,
+  cantView: "Your role can't see the chapter's service hours.",
+} as const;
+
+export function canViewServiceHistory(
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return can("service:approve", permissions ?? []);
+}
+
+export type ReviewedEntry = ServiceEntryModel & {
+  userId: string;
+  /** The points its approval recorded, in the chapter's word, or `null`. */
+  awarded: number | null;
+};
+
+/**
+ * The chapter's reviewed entries, newest service day first. Pending ones are
+ * left out: reviewing them is Activity's (`spec/behavior/service-hours.md`
+ * § Approval workflow).
+ */
+export function reviewedEntries(data: unknown): ReviewedEntry[] {
+  const entries: ReviewedEntry[] = [];
+  for (const row of records(data)) {
+    const entry = readServiceEntry(row);
+    const userId = str(row, "user_id");
+    if (!entry || !userId || entry.status === "PENDING") continue;
+    const awarded = num(row, "awarded_points");
+    entries.push({
+      ...entry,
+      userId,
+      awarded:
+        awarded !== null &&
+        Number.isInteger(awarded) &&
+        awarded >= 0 &&
+        entry.status === "APPROVED"
+          ? awarded
+          : null,
+    });
+  }
+  return entries.sort((a, b) =>
+    a.date !== b.date
+      ? a.date < b.date
+        ? 1
+        : -1
+      : (b.createdAt ?? "").localeCompare(a.createdAt ?? ""),
+  );
+}
+
+export type ReviewedOutcome = "ALL" | Exclude<ServiceStatus, "PENDING">;
+
+export const SERVICE_OUTCOME_OPTIONS: readonly FilterOption<ReviewedOutcome>[] =
+  [
+    { value: "ALL", label: SERVICE_HISTORY_WORDS.anyOutcome },
+    { value: "APPROVED", label: serviceSymbol("APPROVED").word },
+    { value: "REJECTED", label: serviceSymbol("REJECTED").word },
+  ];
+
+/** Only the members who have a reviewed entry: the whole roster mostly leads nowhere. */
+export function serviceMemberOptions(
+  entries: readonly ReviewedEntry[],
+  nameFor: (userId: string) => string | null | undefined,
+): FilterOption<string>[] {
+  const ids = [...new Set(entries.map((entry) => entry.userId))];
+  return [
+    { value: "ALL", label: SERVICE_HISTORY_WORDS.anyMember },
+    ...ids
+      .map((userId) => ({
+        value: userId,
+        label: nameFor(userId) ?? memberFallbackLabel(userId),
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label)),
+  ];
+}
+
+/** "Sunday, November 22 · 1 hour · 3 points": the day, how long, what it earned. */
+export function reviewedEntryMeta(
+  entry: ReviewedEntry,
+  words: PointWords,
+  now: Date = new Date(),
+): string {
+  return [
+    formatWeekdayDay(entry.date, now),
+    formatMinutesRounded(entry.minutes),
+    entry.awarded === null
+      ? null
+      : entry.awarded === 0
+        ? `No ${words.points}`
+        : countOf(entry.awarded, words),
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** The signed link in `GET /v1/service-entries/:id/proof-url`'s body, or `null`. */
+export function proofUrlOf(data: unknown): string | null {
+  if (!isRecord(data)) return null;
+  const url = data.url;
+  return typeof url === "string" && url ? url : null;
+}
+
+/**
+ * The chapter's reviewed entries with their filters, and View proof. Proof
+ * opens through a link signed at that moment, by each app's own opener (a
+ * new tab on web, the system browser on the phone), as today's does; never
+ * inside the app as a page (`spec/behavior/chapter-docs.md` § Two links).
+ */
+export function useServiceHistory({
+  openUrl,
+  tell,
+}: {
+  openUrl: (url: string) => void | Promise<unknown>;
+  tell: (line: string) => void;
+}) {
+  const words = usePointWords();
+  const canView = canViewServiceHistory(useMyPermissions().data?.permissions);
+  // Unscoped on purpose: a `service:approve` holder's read is the chapter's.
+  const query = useServiceEntries(undefined, undefined, { enabled: canView });
+  const { nameFor } = useMemberDisplayNames();
+  const proof = useGetServiceProofUrl();
+  const [member, setMember] = useState("ALL");
+  const [outcome, setOutcome] = useState<ReviewedOutcome>("ALL");
+  const reviewed = useMemo(() => reviewedEntries(query.data), [query.data]);
+  const shown = reviewed.filter(
+    (entry) =>
+      (member === "ALL" || entry.userId === member) &&
+      (outcome === "ALL" || entry.status === outcome),
+  );
+  return {
+    words,
+    canView,
+    query,
+    reviewed,
+    shown,
+    member,
+    setMember,
+    outcome,
+    setOutcome,
+    clear: () => {
+      setMember("ALL");
+      setOutcome("ALL");
+    },
+    memberOptions: serviceMemberOptions(reviewed, nameFor),
+    nameOf: (userId: string) => nameFor(userId) ?? memberFallbackLabel(userId),
+    opening: proof.isPending,
+    viewProof: async (entryId: string) => {
+      try {
+        const url = proofUrlOf(await proof.mutateAsync(entryId));
+        if (!url) throw new Error("No proof link");
+        await openUrl(url);
+      } catch {
+        tell(SERVICE_HISTORY_WORDS.proofFailed);
+      }
+    },
+  };
+}
+
+// ── Study zones ─────────────────────────────────────────────────────────
+
+export const STUDY_ZONES_WORDS = {
+  title: "Study zones",
+  count: (count: number) =>
+    count === 1 ? "1 zone" : `${count.toLocaleString("en-US")} zones`,
+  failed: "Couldn't load the study zones.",
+  loading: "Loading the study zones",
+  none: "No study zones yet. Add the library or wherever the chapter studies, and members can start a session there.",
+  newZone: "New zone",
+  editOutline: "Edit outline",
+  /** Over the list: what the map does still opens today's editor. */
+  outlineLine:
+    "Drawing a zone's outline opens today's map, until it's rebuilt.",
+  /** On the phone, where there's no map. */
+  onWeb: "Drawing a zone is on the web.",
+  edit: "Edit zone",
+  name: STUDY_ZONES_COPY.name,
+  earns: STUDY_ZONES_COPY.earns,
+  earnsLine: STUDY_ZONES_COPY.earnsFootnote,
+  on: "On",
+  off: STUDY_ZONES_COPY.off,
+  onLine: "Members can start a study session here.",
+  save: "Save",
+  delete: "Delete zone",
+  deleteTitle: (name: string) => `Delete ${name}?`,
+  deleteLine:
+    "Anyone studying there now has their session ended at the next check.",
+  deleteConfirm: "Delete",
+  nameRequired: "Give the zone a name first.",
+  rulesUnmet:
+    "Each needs a whole number of 1 or more. The shortest session can be 0.",
+  unchanged: "Nothing has changed.",
+  saveFailed: "Couldn't save the zone.",
+  switchFailed: (name: string, on: boolean) =>
+    `Couldn't turn ${name} ${on ? "on" : "off"}. Try again in a moment.`,
+  deleteFailed: "Couldn't delete the zone.",
+  cantChange: "Your role can't manage study zones.",
+  offline: OFFLINE,
+} as const;
+
+export const ZONE_NAME_MAX = 120;
+
+export type StudyZoneRule =
+  | "points_per_interval"
+  | "minutes_per_point"
+  | "min_session_minutes"
+  | "pause_grace_minutes";
+
+/** The Earns rows in reading order, with each one's floor from the DTO's `@Min`. */
+export const STUDY_ZONE_RULES: readonly {
+  key: StudyZoneRule;
+  label: string;
+  unit: "points" | "minutes";
+  min: number;
+}[] = [
+  {
+    key: "points_per_interval",
+    label: STUDY_ZONES_COPY.points,
+    unit: "points",
+    min: 1,
+  },
+  {
+    key: "minutes_per_point",
+    label: STUDY_ZONES_COPY.every,
+    unit: "minutes",
+    min: 1,
+  },
+  {
+    key: "min_session_minutes",
+    label: STUDY_ZONES_COPY.shortestSession,
+    unit: "minutes",
+    min: 0,
+  },
+  {
+    key: "pause_grace_minutes",
+    label: STUDY_ZONES_COPY.pauseGrace,
+    unit: "minutes",
+    min: 1,
+  },
+];
+
+const RULE_DEFAULTS: Record<StudyZoneRule, number> = {
+  points_per_interval: 1,
+  minutes_per_point: 30,
+  min_session_minutes: 15,
+  pause_grace_minutes: 5,
+};
+
+/** The DTOs' `@Max`: points to `POINTS_ADJUSTMENT_MAX`, minutes to an int4. */
+const RULE_MAX: Record<StudyZoneRule, number> = {
+  points_per_interval: POINTS_ADJUSTMENT_MAX,
+  minutes_per_point: 2_147_483_647,
+  min_session_minutes: 2_147_483_647,
+  pause_grace_minutes: 2_147_483_647,
+};
+
+export type StudyZoneModel = {
+  id: string;
+  name: string;
+  active: boolean;
+  rules: Record<StudyZoneRule, number>;
+};
+
+/** `GET /v1/geofences` as zones, in the order sent. */
+export function studyZones(data: unknown): StudyZoneModel[] {
+  const zones: StudyZoneModel[] = [];
+  for (const row of records(data)) {
+    const id = str(row, "id");
+    if (!id) continue;
+    const rules = { ...RULE_DEFAULTS };
+    for (const rule of STUDY_ZONE_RULES) {
+      const value = num(row, rule.key);
+      if (value !== null) rules[rule.key] = value;
+    }
+    zones.push({
+      id,
+      name: str(row, "name") ?? "",
+      active: row.is_active !== false,
+      rules,
+    });
+  }
+  return zones;
+}
+
+/** "1 point every 30 minutes · 15 minute minimum", in the chapter's word. */
+export function studyZoneLine(zone: StudyZoneModel, words: PointWords): string {
+  const minutes = zone.rules.minutes_per_point;
+  const amount = countOf(zone.rules.points_per_interval, words);
+  const rate =
+    minutes === 60
+      ? `${amount} an hour`
+      : `${amount} every ${minutes} ${minutes === 1 ? "minute" : "minutes"}`;
+  const least = zone.rules.min_session_minutes;
+  return [rate, least > 0 ? `${least} minute minimum` : null]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/** An Earns box's unit, agreeing with what's in it, in the chapter's word. */
+export function studyZoneUnit(
+  unit: "points" | "minutes",
+  value: string,
+  words: PointWords,
+): string {
+  const one = value.trim() === "1";
+  if (unit === "points") return one ? words.point : words.points;
+  return one ? "minute" : "minutes";
+}
+
+export type StudyZoneDraft = {
+  name: string;
+  rules: Record<StudyZoneRule, string>;
+};
+
+export function studyZoneDraftOf(zone: StudyZoneModel): StudyZoneDraft {
+  return {
+    name: zone.name,
+    rules: Object.fromEntries(
+      STUDY_ZONE_RULES.map((rule) => [rule.key, String(zone.rules[rule.key])]),
+    ) as Record<StudyZoneRule, string>,
+  };
+}
+
+/**
+ * What a save sends, only what changed, or why it can't: a name left
+ * empty, a box that isn't a whole number at or past its floor, or nothing
+ * changed. The outline is never sent from here (the map's editor owns it).
+ */
+export function studyZoneChange(
+  draft: StudyZoneDraft,
+  zone: StudyZoneModel,
+):
+  | {
+      ok: true;
+      body: { name?: string } & Partial<Record<StudyZoneRule, number>>;
+    }
+  | { ok: false; unmet: string } {
+  const name = draft.name.trim();
+  if (!name) return { ok: false, unmet: STUDY_ZONES_WORDS.nameRequired };
+  const body: { name?: string } & Partial<Record<StudyZoneRule, number>> = {};
+  if (name !== zone.name) body.name = name;
+  for (const rule of STUDY_ZONE_RULES) {
+    const typed = draft.rules[rule.key].trim();
+    const value = Number(typed);
+    if (
+      !/^\d+$/.test(typed) ||
+      value < rule.min ||
+      value > RULE_MAX[rule.key]
+    ) {
+      return { ok: false, unmet: STUDY_ZONES_WORDS.rulesUnmet };
+    }
+    if (value !== zone.rules[rule.key]) body[rule.key] = value;
+  }
+  if (Object.keys(body).length === 0) {
+    return { ok: false, unmet: STUDY_ZONES_WORDS.unchanged };
+  }
+  return { ok: true, body };
+}
+
+/** Who may change the zones: the routes' `geofences:manage`. */
+export function canManageStudyZones(
+  permissions: readonly string[] | null | undefined,
+): boolean {
+  return can("geofences:manage", permissions ?? []);
+}
+
+/**
+ * Today's map editor for a zone (`zone=<id>`) or a new one (`zone=new`):
+ * the address the settings search's `study-zones` entry opens, with the
+ * zone named. The new tree has no map, so drawing stays there.
+ */
+export function studyZoneOutlineAddress(zoneId: string | null): string | null {
+  const entry = SETTINGS_INDEX.find(
+    (candidate) => candidate.id === "study-zones",
+  );
+  const path = entry ? settingWebPath(entry) : null;
+  if (!path) return null;
+  return `${path}&zone=${encodeURIComponent(zoneId ?? "new")}`;
+}
+
+/** The zones, who can change them, and the switch and delete on each. */
+export function useStudyZones({ tell }: { tell: (line: string) => void }) {
+  const words = usePointWords();
+  const canManage = canManageStudyZones(useMyPermissions().data?.permissions);
+  const query = useGeofences({ enabled: canManage });
+  const update = useUpdateGeofence();
+  const remove = useDeleteGeofence();
+  const zones = useMemo(() => studyZones(query.data), [query.data]);
+  // The switch shows the flip at once and goes back if it fails.
+  const [flipped, setFlipped] = useState<Record<string, boolean>>({});
+  return {
+    words,
+    canManage,
+    query,
+    zones: zones.map((zone) =>
+      zone.id in flipped ? { ...zone, active: flipped[zone.id]! } : zone,
+    ),
+    deleting: remove.isPending,
+    setActive: async (zone: StudyZoneModel, active: boolean) => {
+      setFlipped((current) => ({ ...current, [zone.id]: active }));
+      try {
+        await update.mutateAsync({ id: zone.id, body: { is_active: active } });
+      } catch {
+        tell(STUDY_ZONES_WORDS.switchFailed(zone.name, active));
+      } finally {
+        setFlipped((current) => {
+          const next = { ...current };
+          delete next[zone.id];
+          return next;
+        });
+      }
+    },
+    remove: async (zone: StudyZoneModel): Promise<boolean> => {
+      try {
+        await remove.mutateAsync(zone.id);
+        return true;
+      } catch (error) {
+        tell(errorCopy(error, STUDY_ZONES_WORDS.deleteFailed));
+        return false;
+      }
+    },
+  };
+}
+
+/** One zone's name and Earns form. */
+export function useStudyZoneForm({
+  zone,
+  tell,
+}: {
+  zone: StudyZoneModel;
+  tell: (line: string) => void;
+}) {
+  const words = usePointWords();
+  const update = useUpdateGeofence();
+  const [draft, setDraft] = useState<StudyZoneDraft>(() =>
+    studyZoneDraftOf(zone),
+  );
+  const change = studyZoneChange(draft, zone);
+  return {
+    words,
+    draft,
+    setName: (name: string) => setDraft((current) => ({ ...current, name })),
+    setRule: (key: StudyZoneRule, value: string) =>
+      setDraft((current) => ({
+        ...current,
+        rules: { ...current.rules, [key]: value.replace(/[^\d]/g, "") },
+      })),
+    unmet: change.ok ? null : change.unmet,
+    saving: update.isPending,
+    save: async (): Promise<boolean> => {
+      if (!change.ok || update.isPending) return false;
+      try {
+        await update.mutateAsync({ id: zone.id, body: change.body });
+        return true;
+      } catch (error) {
+        tell(errorCopy(error, STUDY_ZONES_WORDS.saveFailed));
+        return false;
+      }
+    },
+  };
+}
+
+/** The Points and hours row titles, raised for a row: "Merits ledger". */
+export function ledgerTitle(words: PointWords): string {
+  return words.points === "points"
+    ? POINTS_LEDGER_WORDS.title
+    : `${raised(words.points)} ledger`;
+}

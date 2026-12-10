@@ -59,6 +59,7 @@ import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { useRolesData } from "@/lib/roles/use-roles-data";
 import { newRolePlacements } from "@/lib/roles/new-role";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { withSettingsHandoff } from "@/lib/links/settings-handoff";
 
 /** A list longer than this gets a search field, as web's does. */
 const SEARCH_FROM = 8;
@@ -93,7 +94,7 @@ function hosted(menu: ItemMenu | null): ItemMenuHandle | null {
  * `roles:manage`). Tier names, and the word for a tier, are the chapter's own
  * (`tierWords(vocab("tier"))`), never a constant.
  */
-export default function ChapterRolesScreen() {
+function ChapterRolesScreen() {
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
@@ -398,3 +399,6 @@ function createStyles(tokens: SignetTokens) {
     },
   });
 }
+
+// An arrival from outside opens its page in the new Settings (3F10, #7452).
+export default withSettingsHandoff("/chapter-roles", ChapterRolesScreen);

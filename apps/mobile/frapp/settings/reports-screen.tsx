@@ -1,0 +1,142 @@
+import { StyleSheet, View } from "react-native";
+import { usePermissionList } from "@repo/hooks";
+import {
+  REPORT_KINDS,
+  REPORTS_PAGE_WORDS as WORDS,
+  reportKindFrom,
+  reportsAccess,
+  useChapterAnalyticsSetting,
+} from "@repo/hooks/reports-settings";
+import { useConnection } from "@/lib/connection/use-connection";
+import { useChapterModules } from "../chat/chapter-modules";
+import { settingsPageRoute } from "../shell/places";
+import { useShellNav } from "../shell/use-shell-nav";
+import { color, space } from "../theme";
+import { Header } from "../ui/header";
+import { Group, Row } from "../ui/row";
+import { Screen } from "../ui/screen";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { Symbol } from "../ui/symbol";
+import { toast } from "../ui/toast";
+import { Footnote } from "./feature-page-screen";
+import { ReportScreen } from "./reports-report";
+import { SETTINGS_LIST_TITLES } from "./settings-list";
+
+function tell(line: string) {
+  toast({ line });
+}
+
+/**
+ * Settings › Chapter › Reports and data on the phone (3F10, #7452;
+ * R15Settings): the same rows, words and order as web's
+ * `apps/web/frapp/settings/reports-page.tsx`, from the one model
+ * (`@repo/hooks/reports-settings`). Each report is its own screen
+ * (`&item=<kind>`, `ReportScreen`); Chapter analytics, moved here from
+ * Privacy, is a switch. Today's phone had no reports: this is new here.
+ */
+export function ReportsScreen({
+  item,
+  straight = false,
+}: {
+  item?: string;
+  /** Opened in its list's place: back names no list. */
+  straight?: boolean;
+}) {
+  const permissions = usePermissionList();
+  const modules = useChapterModules();
+  const access = reportsAccess(
+    permissions,
+    modules.status === "ready" ? modules.isEnabled : undefined,
+  );
+  const kind = reportKindFrom(item);
+  if (kind && access.exports) return <ReportScreen kind={kind} />;
+  return (
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={straight ? undefined : SETTINGS_LIST_TITLES.chapter}
+          title={WORDS.title}
+        />
+      }
+    >
+      <View style={styles.groups}>
+        {access.exports ? <ReportRows /> : null}
+        {access.analytics.reads ? <Analytics /> : null}
+        {!access.exports && !access.analytics.reads ? (
+          <EmptyLine line={WORDS.cantExport} />
+        ) : null}
+      </View>
+    </Screen>
+  );
+}
+
+function ReportRows() {
+  const open = useShellNav();
+  return (
+    <View>
+      <SectionHeader title={WORDS.reports} />
+      <Group>
+        {REPORT_KINDS.map((kind) => (
+          <Row
+            key={kind}
+            title={WORDS.kinds[kind]}
+            meta={WORDS.holds[kind]}
+            trailing={<Symbol name="open" size="small" tint={color.textFaint} />}
+            onOpen={() =>
+              open(settingsPageRoute({ id: "reports" }, { item: kind }))
+            }
+          />
+        ))}
+      </Group>
+    </View>
+  );
+}
+
+function Analytics() {
+  const { isOffline } = useConnection();
+  const analytics = useChapterAnalyticsSetting({ tell });
+  return (
+    <View>
+      <SectionHeader title={WORDS.privacy} />
+      {analytics.status === "error" ? (
+        <ErrorCard
+          title={WORDS.analyticsFailed}
+          error={analytics.error ?? undefined}
+          onRetry={analytics.retry}
+          retrying={analytics.retrying}
+        />
+      ) : (
+        <>
+          <Group>
+            {analytics.status === "loading" ? (
+              <SkeletonRow lead="none" />
+            ) : (
+              <Row
+                title={WORDS.analytics}
+                meta={WORDS.analyticsLine}
+                trailing={
+                  <Switch
+                    label={WORDS.analytics}
+                    checked={analytics.on}
+                    disabled={
+                      !analytics.manages || analytics.pending || isOffline
+                    }
+                    onCheckedChange={(on) => void analytics.set(on)}
+                  />
+                }
+              />
+            )}
+          </Group>
+          <Footnote>{analytics.footnote}</Footnote>
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  groups: { gap: space[4] },
+});

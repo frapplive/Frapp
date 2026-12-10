@@ -17,7 +17,7 @@ import { MODULE_SETTINGS } from "./module-settings";
  * (`find-results.ts`).
  *
  * **Every entry has a home** in the new Settings (cutover 3F, #6456): one of
- * its nineteen pages and, on a feature page, its tab. `settings-pages.ts`
+ * its twenty pages and, on a feature page, its tab. `settings-pages.ts`
  * holds the pages and decides who has which from these entries, and
  * `settings-registry.spec.ts` holds every stored setting key to an entry.
  *
@@ -54,7 +54,12 @@ export type SettingsArea = "chapter" | "personal";
  * who has which are `settings-pages.ts`.
  */
 export type UserSettingsPageId =
-  "notifications" | "chat" | "linked-apps" | "intelligence" | "account";
+  | "notifications"
+  | "chat"
+  | "appearance"
+  | "linked-apps"
+  | "intelligence"
+  | "account";
 
 export type ChapterSettingsPageId =
   | "chapter-profile"
@@ -168,7 +173,7 @@ export type SettingEntry = {
   /** Other words for it: synonyms, what it does, what people call it. */
   keywords: readonly string[];
   /**
-   * Where it lives in the new Settings (3F, #6456): one of the nineteen
+   * Where it lives in the new Settings (3F, #6456): one of the twenty
    * pages, and the tab on a feature page (`settings-pages.ts`). Every entry
    * has one, so no setting is left without a page.
    */
@@ -1283,6 +1288,30 @@ const PERSONAL_ENTRIES: readonly SettingEntry[] = [
     keywords: ["seen", "read status", "privacy"],
     web: { page: "chat", anchor: "read-receipts" },
     phone: { screen: "/preferences", page: "chat", anchor: "read-receipts" },
+  },
+  {
+    // Your corners and spacing (#6720), Appearance's one setting since it
+    // moved into the window (3F10, #7452). Today's Settings has no such
+    // choice, so only the new one lists it; `web` names today's nearest
+    // page, Chat, where today's `?section=appearance` opens.
+    id: "corners-and-spacing",
+    label: "Corners and spacing",
+    area: "personal",
+    section: "Appearance",
+    home: { page: "appearance" },
+    newSettingsOnly: true,
+    keywords: [
+      "appearance",
+      "shape",
+      "corners",
+      "rounded",
+      "square",
+      "spacing",
+      "compact",
+      "roomy",
+      "look",
+    ],
+    web: { page: "chat" },
   },
   {
     id: "linked-apps",
