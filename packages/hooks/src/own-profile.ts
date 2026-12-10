@@ -14,6 +14,7 @@ import {
   PROFILE_FIELD_COPY,
   showsAfterGraduation,
 } from "@repo/validation";
+import { isRecord, num, str } from "./narrow";
 import type { ProfileDraft, ProfileDraftField } from "./profile-draft";
 
 export const OWN_PROFILE_WORDS = {
@@ -340,45 +341,41 @@ export type OwnProfile = {
   nameLocked: boolean;
 };
 
-function field(data: Record<string, unknown>, key: string): string | null {
-  const value = data[key];
-  return typeof value === "string" ? value : null;
-}
-
-function count(data: Record<string, unknown>, key: string): number | null {
-  const value = data[key];
-  return typeof value === "number" && Number.isFinite(value) ? value : null;
-}
-
 /**
- * `GET /v1/users/me`, narrowed at runtime (the route carries no response
- * schema, so the generated type is `never`). `null` before the first answer.
+ * `GET /v1/users/me`'s fields, narrowed at runtime (the route carries no
+ * response schema, so the generated type is `never`), without asking for an
+ * id: today's phone Profile (`selectViewerProfile` in
+ * `apps/mobile/lib/more/profile.ts`) builds on it, with its own initials. A
+ * blank string reads as unset, like a missing one. `null` for no record.
  */
-export function ownProfileOf(data: unknown): OwnProfile | null {
-  if (!data || typeof data !== "object") return null;
-  const row = data as Record<string, unknown>;
-  const id = field(row, "id");
-  if (!id) return null;
+export function ownProfileFields(data: unknown): Omit<OwnProfile, "id"> | null {
+  if (!isRecord(data)) return null;
   return {
-    id,
-    displayName: field(row, "display_name"),
-    firstName: field(row, "first_name"),
-    lastName: field(row, "last_name"),
-    email: field(row, "email"),
-    phone: field(row, "phone"),
-    pronouns: field(row, "pronouns"),
-    major: field(row, "major"),
-    bio: field(row, "bio"),
-    graduationYear: count(row, "graduation_year"),
-    currentCity: field(row, "current_city"),
-    currentCompany: field(row, "current_company"),
-    birthdayMonth: count(row, "birthday_month"),
-    birthdayDay: count(row, "birthday_day"),
-    birthdayYear: count(row, "birthday_year"),
+    displayName: str(data, "display_name"),
+    firstName: str(data, "first_name"),
+    lastName: str(data, "last_name"),
+    email: str(data, "email"),
+    phone: str(data, "phone"),
+    pronouns: str(data, "pronouns"),
+    major: str(data, "major"),
+    bio: str(data, "bio"),
+    graduationYear: num(data, "graduation_year"),
+    currentCity: str(data, "current_city"),
+    currentCompany: str(data, "current_company"),
+    birthdayMonth: num(data, "birthday_month"),
+    birthdayDay: num(data, "birthday_day"),
+    birthdayYear: num(data, "birthday_year"),
     birthdayVisibility: parseBirthdayVisibility(
-      field(row, "birthday_visibility"),
+      str(data, "birthday_visibility"),
     ),
-    photoUrl: field(row, "avatar_url"),
+    photoUrl: str(data, "avatar_url"),
     nameLocked: isDisplayNameLocked(data),
   };
+}
+
+/** Your own `GET /v1/users/me`, as Profile reads it. `null` before the first answer. */
+export function ownProfileOf(data: unknown): OwnProfile | null {
+  const fields = ownProfileFields(data);
+  const id = isRecord(data) ? str(data, "id") : null;
+  return fields && id ? { id, ...fields } : null;
 }
