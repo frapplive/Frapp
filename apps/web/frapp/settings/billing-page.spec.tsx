@@ -210,11 +210,7 @@ describe("Plan and billing", () => {
     setStatus("canceled");
     state.checkout.mockResolvedValue({ url: "https://stripe.test/c" });
     const assign = vi.fn();
-    vi.stubGlobal("location", {
-      ...window.location,
-      assign,
-      origin: "https://app.test",
-    });
+    vi.stubGlobal("location", { ...window.location, assign, origin: "https://app.test" });
     render(<BillingPage />);
     await userEvent.click(
       screen.getByRole("button", { name: "Restart subscription" }),
@@ -244,9 +240,9 @@ describe("Plan and billing", () => {
   it("holds the Stripe action offline", () => {
     state.offline = true;
     render(<BillingPage />);
-    expect(
-      screen.getByRole("button", { name: "Manage in Stripe" }),
-    ).toHaveAttribute("aria-describedby");
+    expect(screen.getByRole("button", { name: "Manage in Stripe" })).toHaveAttribute(
+      "aria-describedby",
+    );
     expect(state.portal).not.toHaveBeenCalled();
   });
 
@@ -262,17 +258,13 @@ describe("Plan and billing", () => {
     setStatus("active");
     render(<BillingPage />);
     expect(screen.queryByText(/Ask an officer/)).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: "Manage in Stripe" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
   });
 
   it("drops Manage in Stripe for a chapter Frapp turned on, and says so", () => {
     state.billing.data = { stripe_customer_id: null };
     render(<BillingPage />);
-    expect(
-      screen.queryByRole("button", { name: "Manage in Stripe" }),
-    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Manage in Stripe" })).toBeNull();
     expect(screen.getByText(/Turned on by Frapp/)).toBeInTheDocument();
     expect(screen.getByText(/nothing to cancel in Stripe/)).toBeInTheDocument();
   });
@@ -296,14 +288,10 @@ describe("Plan and billing", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "What your plan includes" }),
     );
-    const table = screen.getByRole("region", {
-      name: "What your plan includes",
-    });
+    const table = screen.getByRole("region", { name: "What your plan includes" });
     expect(within(table).getByText("Events")).toBeInTheDocument();
     expect(within(table).queryByText("Dues")).toBeNull();
-    await userEvent.click(
-      screen.getByRole("button", { name: "Plan and billing" }),
-    );
+    await userEvent.click(screen.getByRole("button", { name: "Plan and billing" }));
     expect(screen.getByText("Cancel or close")).toBeInTheDocument();
   });
 
@@ -333,9 +321,7 @@ describe("Plan and billing", () => {
       state.overdue = [{ id: "i1" }];
       state.transition.mockResolvedValue({});
       render(<BillingPage view="invoices" />);
-      expect(
-        screen.getByText("1 open · 1 overdue · 0 paid"),
-      ).toBeInTheDocument();
+      expect(screen.getByText("1 open · 1 overdue · 0 paid")).toBeInTheDocument();
       expect(screen.getByText(/^1 invoice past due/)).toBeInTheDocument();
       expect(screen.getAllByText(/Sam Rivera/).length).toBe(2);
       expect(screen.getAllByText("$150.00")).toHaveLength(2);
@@ -378,9 +364,7 @@ describe("Plan and billing", () => {
       state.invoices = [FALL];
       render(<BillingPage view="invoices" />);
       await userEvent.click(screen.getByRole("button", { name: "Paid" }));
-      expect(
-        screen.getByText("No invoices match these filters."),
-      ).toBeInTheDocument();
+      expect(screen.getByText("No invoices match these filters.")).toBeInTheDocument();
     });
   });
 });

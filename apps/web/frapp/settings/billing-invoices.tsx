@@ -92,9 +92,7 @@ export function BillingInvoices() {
   } else if (shown.length === 0) {
     body =
       filter === "all" && !search.trim() ? (
-        <EmptyLine>
-          {list.canManage ? WORDS.empty : WORDS.emptyMember}
-        </EmptyLine>
+        <EmptyLine>{list.canManage ? WORDS.empty : WORDS.emptyMember}</EmptyLine>
       ) : (
         <EmptyLine
           action={
