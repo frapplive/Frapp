@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { BlockState } from "@repo/chat-core/blocks";
 import { HELD_QUOTE_TEXT, TOMBSTONE_TEXT } from "@repo/chat-core/block-copy";
 import type { ChatMessage } from "@repo/chat-core/types";
-import { forwardedFacts, replyQuote } from "./chat-row-facts";
+import { forwardedFacts, replyQuote, threadTitle } from "./chat-row-facts";
 
 const VIEWER = "viewer";
 const BLOCKED = "blocked-member";
@@ -103,5 +103,38 @@ describe("a forwarded copy's facts (#4864)", () => {
 
   it("has none for a message that isn't a copy", () => {
     expect(forwardedFacts(message(), input([]))).toBeNull();
+  });
+});
+
+/** A thread is titled by its first message's first line (#7602). */
+describe("threadTitle", () => {
+  it("is the first line that says anything, flattened as a quote is", () => {
+    expect(
+      threadTitle(
+        message({ content: "\n**Ices** for Saturday\nlmk how many" }),
+        ready(),
+        VIEWER,
+      ),
+    ).toBe("Ices for Saturday");
+  });
+
+  it("names what a message without words holds", () => {
+    expect(
+      threadTitle(
+        message({ content: "", attachment_count: 2 } as Partial<ChatMessage>),
+        ready(),
+        VIEWER,
+      ),
+    ).toBe("2 attachments");
+  });
+
+  it("is none for a message that isn't there, was deleted, or the block list hides", () => {
+    expect(threadTitle(null, ready(), VIEWER)).toBeNull();
+    expect(
+      threadTitle(message({ is_deleted: true }), ready(), VIEWER),
+    ).toBeNull();
+    expect(
+      threadTitle(message({ sender_id: BLOCKED }), ready([BLOCKED]), VIEWER),
+    ).toBeNull();
   });
 });

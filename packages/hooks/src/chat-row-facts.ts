@@ -94,3 +94,28 @@ function sourceChannelName(channels: unknown, id: string | null) {
   const type = typeof found.type === "string" ? found.type : "";
   return isDirectChannel({ type }) ? null : found.name;
 }
+
+/**
+ * A thread's title: the first line of the message that started it (Paul,
+ * 2026-12-10: "the thread should have a title"; he picked the automatic one,
+ * with no name to type, as Slack titles a thread by its first message where
+ * Discord asks for a name). Flattened as a quote is (`replyPreviewText`), so
+ * a photo alone reads "Attachment" and a forward its copy's words.
+ *
+ * `null` when there is nothing to title it by, and the header keeps the
+ * word "Thread": the message hasn't loaded, was deleted, or the viewer's
+ * block list hides it, so a title never shows what the row under it won't.
+ */
+export function threadTitle(
+  root: ChatMessage | null | undefined,
+  blockState: BlockState,
+  viewerId: string | null,
+): string | null {
+  if (!root || root.is_deleted) return null;
+  if (hiddenQuoteText(root, blockState, viewerId) !== null) return null;
+  const shown = withForwardedMasked(root, blockState, viewerId);
+  const firstLine =
+    (shown.content ?? "").split(/\r?\n/).find((line) => line.trim() !== "") ??
+    "";
+  return replyPreviewText({ ...shown, content: firstLine });
+}
