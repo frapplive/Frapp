@@ -59,7 +59,7 @@ import { RushStars } from "@/components/rush/rush-stars";
 import { RushProspectForm } from "@/components/rush/rush-prospect-form";
 import { alertFailure } from "@/lib/failure-alert";
 import { firstParam } from "@/lib/route-params";
-import { useRushEntry } from "@/lib/rush/rush-entry";
+import { useRushEntry } from "@repo/hooks/rush-entry";
 import {
   rushFollowUpFor,
   rushFollowUpLine,

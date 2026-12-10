@@ -3,9 +3,8 @@ import {
   rushAppliedTags,
   rushOpenProspectCount,
   rushTagOverflow,
-  type RushPipelineCandidate,
-  type RushStage,
-} from "@repo/hooks";
+} from "./rush-pipeline";
+import type { RushPipelineCandidate, RushStage } from "./use-rush-pipeline";
 import { RUSH_FOLLOW_UP_TAB, rushListTabs, rushStageTabs } from "./rush-entry";
 
 /**

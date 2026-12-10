@@ -102,6 +102,7 @@ export * from "./roles-page";
 export * from "./rush-bids";
 export * from "./rush-card";
 export * from "./rush-dashboard";
+export * from "./rush-entry";
 export * from "./rush-move";
 export * from "./rush-pipeline";
 export * from "./rush-work";

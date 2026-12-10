@@ -8,6 +8,7 @@ import {
   RUSH_CONTACT_KIND_PAST,
   formatRushDay,
   isRushCandidateStale,
+  isRushFollowUpDue,
   isRushWorkOpen,
   isRushFollowUpForViewer,
   rushStaleOn,
@@ -80,6 +81,62 @@ export function rushFollowUpList<C extends RushPipelineCandidate>(
   const keyOf = (c: C) =>
     due(c) ? `0${c.follow_up_on}` : `1${rushStaleOn(c, staleDays) ?? ""}`;
   return [...mine].sort((a, b) => keyOf(a).localeCompare(keyOf(b)));
+}
+
+/** One of the phone list's three sections (R14Phones), in its order. */
+export type RushWorkSectionKey = "due" | "quiet" | "onTrack";
+
+export const RUSH_WORK_SECTION_TITLES: Record<RushWorkSectionKey, string> = {
+  due: "Due",
+  quiet: "Going quiet",
+  onTrack: "On track",
+};
+
+export type RushWorkSection<C> = {
+  key: RushWorkSectionKey;
+  title: string;
+  candidates: C[];
+};
+
+/**
+ * The phone list's sections (R14Phones, #7500), in the order to work them:
+ * **Due**, a follow-up today or past, oldest day first; **Going quiet**, an
+ * open prospect the chapter's stale days have passed without a contact (the
+ * Summary's "Need a follow-up" rule), longest quiet first; **On track**,
+ * everyone else who isn't closed, newest first. A closed prospect is in none:
+ * the chair's board folds them into its Closed chip. Every section is
+ * returned, empty or not, so each can say it is empty in its own line.
+ */
+export function rushWorkSections<C extends RushPipelineCandidate>(
+  candidates: readonly C[],
+  staleDays: number,
+  today: string,
+): RushWorkSection<C>[] {
+  const due: C[] = [];
+  const quiet: C[] = [];
+  const onTrack: C[] = [];
+  for (const c of candidates) {
+    if (c.closed_reason != null) continue;
+    if (isRushFollowUpDue(c, today)) due.push(c);
+    else if (isRushCandidateStale(c, staleDays, today)) quiet.push(c);
+    else onTrack.push(c);
+  }
+  due.sort((a, b) => (a.follow_up_on ?? "").localeCompare(b.follow_up_on ?? ""));
+  quiet.sort((a, b) =>
+    (rushStaleOn(a, staleDays) ?? "").localeCompare(
+      rushStaleOn(b, staleDays) ?? "",
+    ),
+  );
+  onTrack.sort((a, b) => b.created_at.localeCompare(a.created_at));
+  return [
+    { key: "due", title: RUSH_WORK_SECTION_TITLES.due, candidates: due },
+    { key: "quiet", title: RUSH_WORK_SECTION_TITLES.quiet, candidates: quiet },
+    {
+      key: "onTrack",
+      title: RUSH_WORK_SECTION_TITLES.onTrack,
+      candidates: onTrack,
+    },
+  ];
 }
 
 /** What a row's mark says, and how loudly. */

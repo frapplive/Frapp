@@ -63,7 +63,7 @@ import {
   type YouDestination,
 } from "@/lib/more/destination-hue";
 import { selectHostableEvent } from "@/lib/events/select";
-import { useRushEntry } from "@/lib/rush/rush-entry";
+import { useRushEntry } from "@repo/hooks/rush-entry";
 import { selectViewerProfile } from "@/lib/more/profile";
 import {
   dueChip,
