@@ -121,7 +121,9 @@ export function rushWorkSections<C extends RushPipelineCandidate>(
     else if (isRushCandidateStale(c, staleDays, today)) quiet.push(c);
     else onTrack.push(c);
   }
-  due.sort((a, b) => (a.follow_up_on ?? "").localeCompare(b.follow_up_on ?? ""));
+  due.sort((a, b) =>
+    (a.follow_up_on ?? "").localeCompare(b.follow_up_on ?? ""),
+  );
   quiet.sort((a, b) =>
     (rushStaleOn(a, staleDays) ?? "").localeCompare(
       rushStaleOn(b, staleDays) ?? "",

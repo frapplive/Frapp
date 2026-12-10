@@ -242,10 +242,14 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
       kind: "stale",
       word: "Needs follow-up",
     });
-    expect(rushCardMark({ ...quiet, follow_up_on: "2026-11-23" }, 7, TODAY)?.kind).toBe("due");
+    expect(
+      rushCardMark({ ...quiet, follow_up_on: "2026-11-23" }, 7, TODAY)?.kind,
+    ).toBe("due");
     expect(rushCardMark(CARD, 7, TODAY)).toBeNull();
     // A follow-up not yet due is no symbol.
-    expect(rushCardMark({ ...CARD, follow_up_on: "2026-11-27" }, 7, TODAY)).toBeNull();
+    expect(
+      rushCardMark({ ...CARD, follow_up_on: "2026-11-27" }, 7, TODAY),
+    ).toBeNull();
   });
 
   it("says an open bid's last day, else the last contact, else who added them", () => {
@@ -281,25 +285,36 @@ describe("a board card's symbol and line (R14Board, #7360)", () => {
 });
 
 describe("the phone list's sections", () => {
-  const row = (id: string, extra: Partial<typeof OPEN>) =>
+  const row = (id: string, extra: Partial<RushPipelineCandidate>) =>
     ({ ...OPEN, id, ...extra }) as unknown as RushPipelineCandidate;
 
   it("sorts each prospect into Due, Going quiet or On track, closed in none", () => {
     const sections = rushWorkSections(
       [
-        row("fresh-old", { created_at: "2026-11-20T09:00:00.000Z", last_contact_on: "2026-11-23" }),
+        row("fresh-old", {
+          created_at: "2026-11-20T09:00:00.000Z",
+          last_contact_on: "2026-11-23",
+        }),
         row("due-later", { follow_up_on: TODAY }),
         row("quiet", { created_at: "2026-11-01T09:00:00.000Z" }),
         row("due-first", { follow_up_on: "2026-11-20" }),
-        row("closed", { closed_reason: "withdrew", follow_up_on: "2026-11-20" }),
+        row("closed", {
+          closed_reason: "withdrew",
+          follow_up_on: "2026-11-20",
+        }),
         row("fresh-new", { created_at: "2026-11-23T09:00:00.000Z" }),
         row("quieter", { created_at: "2026-10-01T09:00:00.000Z" }),
-        row("planned", { follow_up_on: "2026-11-30", created_at: "2026-11-01T09:00:00.000Z" }),
+        row("planned", {
+          follow_up_on: "2026-11-30",
+          created_at: "2026-11-01T09:00:00.000Z",
+        }),
       ],
       7,
       TODAY,
     );
-    expect(sections.map((s) => [s.title, s.candidates.map((c) => c.id)])).toEqual([
+    expect(
+      sections.map((s) => [s.title, s.candidates.map((c) => c.id)]),
+    ).toEqual([
       ["Due", ["due-first", "due-later"]],
       ["Going quiet", ["quieter", "quiet", "planned"]],
       ["On track", ["fresh-new", "fresh-old"]],
