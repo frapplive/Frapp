@@ -129,7 +129,8 @@ could, and the API refused everyone else (`403 new_frapp.not_allowed`). The API 
   outside, Android's back or a screen reader's escape (phone) all close it. Closing it records
   `notice_seen_at` on the account's row (`PUT` with `notice_seen: true`, which never changes the
   switch), so seeing it on one app means the other never shows it. A record that fails still closes
-  it, and it shows once more on the next session's read. It is drawn by the new shell, not by the
+  it, and it shows again the next time the switch is read from the API (a new session, or a write
+  that re-reads it). It is drawn by the new shell, not by the
   row, so every way in shows it. What's new waits while it is up, so the two never stack.
 - **Turning it on, web:** the account menu (your name at the foot of the sidebar) shows **New Frapp**. Pressing it turns the switch on and opens `/messages` in the new app. The
   new sidebar's **Back to the current Frapp** turns it off.
@@ -700,7 +701,10 @@ On Paul's go. Everything that decides which app a member gets changes here, and 
 3. The preview machinery goes, since it would now misroute everyone: the rewrites and redirects in
    `apps/web/frapp/preview.js` and their use in `next.config.js`, the `frapp_new` cookie, the `x/`
    gates (web's `PreviewGate`, the phone's `x/_layout.tsx`), the switch rows on both apps, the
-   phone's launch redirect, both apps' read of the switch, and this page's switch section.
+   first-time notice on both apps (`NewFrappNotice`, `useNewFrappNotice`, `NEW_FRAPP_ROW_WORDS`,
+   `NEW_FRAPP_NOTICE_WORDS`, and the phone `WhatsNewHost`'s wait behind it), the phone's launch
+   redirect, both apps' read of the switch, and this page's switch section. The notice names the way
+   back, which this step removes, so it can't outlive it.
 4. The flip PR writes the What's new line; nothing behind the switch does before it.
 
 The flip PR leaves the API route and the table alone: phone builds already installed still read
@@ -727,7 +731,7 @@ The next PR, opened once the flip is merged and staging serves the new app to ev
 6. The API stops reading `public.new_frapp_preview`: `GET` and `PUT /v1/users/me/new-frapp` and what
    is behind them are removed. `npm run check:api-breaking:shipped` decides whether a phone build
    still installed needs the `GET` kept for now; if it does, the route stays and answers
-   `{ allowed: false, on: false }` without touching the table.
+   `{ allowed: false, on: false, notice_seen: true }` without touching the table.
 
 ### Dropping the table
 

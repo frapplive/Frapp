@@ -59,8 +59,8 @@ describe("useSetNewFrappPreview", () => {
     expect(api.GET).toHaveBeenCalledTimes(1);
   });
 
-  // An account taken off the allowlist mid-session still holds "on" in its
-  // cache; the refused or failed write is the first sign of it.
+  // A cached "on" can go stale mid-session (the switch turned off on another
+  // device); the refused or failed write is the first sign of it.
   it.each([
     ["a write the API refused", { error: { code: "new_frapp.not_allowed" } }],
     ["a write that got no answer", new TypeError("Failed to fetch")],
@@ -123,7 +123,7 @@ describe("newFrappFailureCopy", () => {
     expect(newFrappFailureCopy("leave", error).body).toBe(CONNECTION);
   });
 
-  it("tells an account off the allowlist that it can't preview, with no try again", () => {
+  it("tells an account the API refuses that it can't preview, with no try again", () => {
     const refused = { statusCode: 403, code: "new_frapp.not_allowed" };
     expect(newFrappFailureCopy("open", refused)).toEqual({
       title: "Couldn't open the new Frapp",

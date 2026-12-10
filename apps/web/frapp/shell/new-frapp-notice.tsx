@@ -15,7 +15,8 @@ import { Dialog } from "../ui/dialog";
  * Got it, Escape and a click on the dim all close it, and closing records it
  * on the account (`useNewFrappNotice`), so the phone doesn't show it again
  * either. What's new stands down while it is up (`lib/whats-new-decision.ts`
- * waits out any open dialog), so the two never stack.
+ * waits out any open dialog), so the two never stack. Deleted at the flip
+ * (`spec/ui/cutover.md` § The flip PR, step 3).
  */
 export function NewFrappNotice() {
   const { due, close } = useNewFrappNotice();

@@ -165,8 +165,9 @@ export function useSetNewFrappPreview() {
  *
  * `close` hides it at once, by marking the cached answer seen, and records it
  * on the account. A write that fails isn't read again (that would bring the
- * notice straight back); the next session's read shows it once more, so
- * nothing is lost. An API from before the mark answers no `notice_seen`,
+ * notice straight back); the next read of the switch from the API (a new
+ * session, or another write that re-reads it) shows it once more, so nothing
+ * is lost. An API from before the mark answers no `notice_seen`,
  * which is never due.
  */
 export function useNewFrappNotice(): { due: boolean; close: () => void } {

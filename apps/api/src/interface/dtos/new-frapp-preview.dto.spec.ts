@@ -37,4 +37,21 @@ describe('SetNewFrappPreviewDto (#6443, #6484)', () => {
   it('refuses a string for on', async () => {
     await expect(failingProps({ on: 'false' })).resolves.toContain('on');
   });
+
+  it('checks on whenever it is sent, even beside notice_seen', async () => {
+    for (const on of ['false', 'true', 'yes', null]) {
+      await expect(failingProps({ on, notice_seen: true })).resolves.toContain(
+        'on',
+      );
+    }
+  });
+
+  it('refuses a null notice_seen rather than reading it as absent', async () => {
+    await expect(failingProps({ notice_seen: null })).resolves.toContain(
+      'notice_seen',
+    );
+    await expect(
+      failingProps({ on: true, notice_seen: null }),
+    ).resolves.toContain('notice_seen');
+  });
 });

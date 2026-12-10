@@ -93,6 +93,9 @@ describe("the new Frapp's route guard on the phone", () => {
     // nothing while the gate is still deciding (#6697).
     expect(gate.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
     expect(drawn.root.findAllByType("WhatsNewHost" as never)).toHaveLength(1);
+    // The first-time notice too (#6484), so every way in shows it.
+    expect(gate.findAllByType("NewFrappNotice" as never)).toHaveLength(1);
+    expect(drawn.root.findAllByType("NewFrappNotice" as never)).toHaveLength(1);
   });
 
   it("opens the stack on the tabs, so a link to a pushed screen has them under it", () => {

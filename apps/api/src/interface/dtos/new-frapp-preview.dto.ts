@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Equals, IsOptional, ValidateIf } from 'class-validator';
+import { Equals, ValidateIf } from 'class-validator';
 import { IsStrictBoolean } from '../decorators/is-strict-boolean.decorator';
 
 /**
@@ -34,7 +34,11 @@ export class SetNewFrappPreviewDto {
     description:
       'Turn the new app on (true) or off (false). Required unless `notice_seen` is sent.',
   })
-  @ValidateIf((dto: SetNewFrappPreviewDto) => dto.notice_seen === undefined)
+  // Checked whenever it is sent, and required when `notice_seen` isn't.
+  @ValidateIf(
+    (dto: SetNewFrappPreviewDto) =>
+      dto.on !== undefined || dto.notice_seen === undefined,
+  )
   @IsStrictBoolean()
   on?: boolean;
 
@@ -43,7 +47,8 @@ export class SetNewFrappPreviewDto {
       'Record that the caller closed the first-time notice. Only `true`: a seen notice is never unseen. Never changes `on`.',
     enum: [true],
   })
-  @IsOptional()
+  // Not `@IsOptional()`, which would let a null through as if absent.
+  @ValidateIf((dto: SetNewFrappPreviewDto) => dto.notice_seen !== undefined)
   @IsStrictBoolean()
   @Equals(true)
   notice_seen?: true;

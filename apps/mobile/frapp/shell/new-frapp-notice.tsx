@@ -13,7 +13,8 @@ import { Dialog } from "../ui/dialog";
  * Got it, a tap outside, Android's back and a screen reader's escape all
  * close it, and closing records it on the account (`useNewFrappNotice`), so
  * web doesn't show it again either. What's new waits while it is due
- * (`WhatsNewHost`), so the two never stack.
+ * (`WhatsNewHost`), so the two never stack. Deleted at the flip
+ * (`spec/ui/cutover.md` § The flip PR, step 3).
  */
 export function NewFrappNotice() {
   const { due, close } = useNewFrappNotice();

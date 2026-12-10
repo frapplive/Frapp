@@ -258,7 +258,8 @@ export const PREVIEW_WORDS = {
 
 /**
  * The switch's row, in web's account menu and on the phone's You (#6484):
- * the same words on both apps.
+ * the same words on both apps. Goes with the preview switch at the flip, as
+ * `PREVIEW_WORDS` does.
  */
 export const NEW_FRAPP_ROW_WORDS = {
   label: "New Frapp",
@@ -269,7 +270,7 @@ export const NEW_FRAPP_ROW_WORDS = {
  * The notice the new Frapp shows once per account, on arrival after the
  * switch is first turned on (#6484): that it is still being built, and the
  * way back by its own name (`PREVIEW_WORDS.leave`). A fact and the way back,
- * nothing narrated.
+ * nothing narrated. Goes with the preview switch at the flip.
  */
 export const NEW_FRAPP_NOTICE_WORDS = {
   title: "The new Frapp is still being built",
