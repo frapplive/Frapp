@@ -5,7 +5,13 @@ export const INVITE_REPOSITORY = 'INVITE_REPOSITORY';
 export interface EmailedInviteBatch {
   chapterId: string;
   createdBy: string;
-  invites: { token: string; role: string; expires_at: string; email: string }[];
+  invites: {
+    token: string;
+    role: string;
+    role_id: string | null;
+    expires_at: string;
+    email: string;
+  }[];
   since: Date;
   chapterLimit: number;
   inviterLimit: number;

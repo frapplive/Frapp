@@ -2,7 +2,19 @@ export interface Invite {
   id: string;
   token: string;
   chapter_id: string;
+  /**
+   * The role's name when the invite was made. Installed phone builds send and
+   * read names, so it stays; the redeem goes by {@link role_id} when it is
+   * set, and by this name only when it isn't.
+   */
   role: string;
+  /**
+   * The role the invite grants, by id (#7613), so renaming the role after
+   * the invite went out doesn't change what it grants. Null for an invite
+   * made before the column existed whose name matched no role, and for one
+   * whose role was deleted (`on delete set null`).
+   */
+  role_id: string | null;
   expires_at: string;
   created_by: string;
   used_at: string | null;

@@ -57,6 +57,7 @@ import { RbacService } from './rbac.service';
 import type { RankContext } from '#domain/utils/rank-context';
 import {
   CHAPTER_ID,
+  ROLE,
   TIER,
   USER,
   tieredChapterRoles,
@@ -299,6 +300,7 @@ describe('InviteService', () => {
       token: 'test-uuid',
       chapter_id: 'ch-1',
       role: 'Member',
+      role_id: null,
       expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
       created_by: 'user-1',
       used_at: null,
@@ -321,6 +323,7 @@ describe('InviteService', () => {
       token: data.token!,
       chapter_id: data.chapter_id!,
       role: data.role!,
+      role_id: data.role_id ?? null,
       expires_at: data.expires_at!,
       created_by: data.created_by!,
       email: data.email ?? null,
@@ -3526,6 +3529,332 @@ describe('InviteService', () => {
       expect(mockEmailProvider.sendInviteEmail).toHaveBeenCalledWith(
         expect.objectContaining({ role: 'New Member' }),
       );
+    });
+  });
+  // #7613: an invite remembers its role by id, so renaming the role between
+  // sending and redeeming changes nothing. Before, it was matched by name and
+  // a rename silently joined the redeemer with the Everyone role only.
+  describe('invites keep their role through a rename (#7613)', () => {
+    const everyoneRole: Role = roleFixture({
+      id: 'role-everyone',
+      name: 'Everyone',
+      system_key: SystemRoleKeys.EVERYONE,
+      is_system: true,
+      display_order: 8,
+      permissions: ['members:view'],
+    });
+    const committee = (name: string): Role =>
+      roleFixture({
+        id: 'role-committee',
+        name,
+        display_order: 5,
+        permissions: ['members:view'],
+      });
+
+    describe('new invites store the id beside the name', () => {
+      beforeEach(() => {
+        mockRoleRepo.findByChapter.mockResolvedValue([
+          everyoneRole,
+          committee('Committee'),
+        ]);
+        mockInviteRepo.create.mockImplementation((data) =>
+          Promise.resolve(storedInvite(data, 'inv-new')),
+        );
+        mockInviteRepo.createMany.mockImplementation((data) =>
+          Promise.resolve(data.map((d, i) => storedInvite(d, `inv-${i}`))),
+        );
+      });
+
+      it('a share link', async () => {
+        await service.create('ch-1', 'user-1', 'Committee');
+
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role: 'Committee',
+            role_id: 'role-committee',
+          }),
+        );
+      });
+
+      it('a batch', async () => {
+        await service.createBatch('ch-1', 'user-1', 'Committee', 2);
+
+        for (const data of mockInviteRepo.createMany.mock.calls[0][0]) {
+          expect(data).toEqual(
+            expect.objectContaining({
+              role: 'Committee',
+              role_id: 'role-committee',
+            }),
+          );
+        }
+      });
+
+      it('an emailed invite, through create_emailed_invites', async () => {
+        await service.createWithEmails('ch-1', 'user-1', 'Committee', [
+          'invitee@example.com',
+        ]);
+
+        expect(mockInviteRepo.createEmailed.mock.calls[0][0].invites).toEqual([
+          expect.objectContaining({
+            role: 'Committee',
+            role_id: 'role-committee',
+          }),
+        ]);
+      });
+
+      it('a chapter link, and the default role when none is named', async () => {
+        await service.createChapterLink('ch-1', 'user-1');
+
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role: 'Everyone',
+            role_id: 'role-everyone',
+            reusable: true,
+          }),
+        );
+      });
+
+      it("a name from an installed build that isn't the Everyone role's still stores its id", async () => {
+        // Builds in the stores send "Member" for the Everyone role (#4191).
+        await service.create('ch-1', 'user-1', 'Member');
+
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role: 'Everyone',
+            role_id: 'role-everyone',
+          }),
+        );
+      });
+    });
+
+    describe('redeem', () => {
+      beforeEach(() => {
+        arrangeRedeem({
+          roles: [everyoneRole, committee('Committee renamed')],
+          member: memberFixture(),
+        });
+      });
+
+      it('grants the role it was made for after the role is renamed', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          inviteRow({ role: 'Committee', role_id: 'role-committee' }),
+        );
+
+        await service.redeem('test-uuid', 'user-2');
+
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_ids: ['role-committee', 'role-everyone'],
+          }),
+        );
+      });
+
+      it('still redeems by name an invite without an id (made before the column, or by an older API)', async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          inviteRow({ role: 'Committee renamed', role_id: null }),
+        );
+
+        await service.redeem('test-uuid', 'user-2');
+
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role_ids: ['role-committee', 'role-everyone'],
+          }),
+        );
+      });
+
+      it('grants Everyone when the role was deleted, as before', async () => {
+        // `on delete set null` clears the id; the old name matches nothing.
+        mockInviteRepo.findByToken.mockResolvedValue(
+          inviteRow({ role: 'Gone', role_id: null }),
+        );
+
+        await service.redeem('test-uuid', 'user-2');
+
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ role_ids: ['role-everyone'] }),
+        );
+      });
+
+      it("isn't captured by a role that took its old name", async () => {
+        // The invite's role is gone from this read, and another role now
+        // carries the name it was made under: the id decides, so the
+        // newcomer is not granted the other role.
+        mockRoleRepo.findByChapter.mockResolvedValue([
+          everyoneRole,
+          roleFixture({ id: 'role-other', name: 'Committee' }),
+        ]);
+        mockInviteRepo.findByToken.mockResolvedValue(
+          inviteRow({ role: 'Committee', role_id: 'role-committee' }),
+        );
+
+        await service.redeem('test-uuid', 'user-2');
+
+        expect(mockMemberRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({ role_ids: ['role-everyone'] }),
+        );
+      });
+
+      it("the join card names the role's current name", async () => {
+        mockInviteRepo.findByToken.mockResolvedValue(
+          inviteRow({ role: 'Committee', role_id: 'role-committee' }),
+        );
+        mockChapterRepo.findById.mockResolvedValue({
+          id: 'ch-1',
+          name: 'Test Chapter',
+        } as Chapter);
+
+        await expect(service.preview('test-uuid')).resolves.toEqual(
+          expect.objectContaining({ role: 'Committee renamed' }),
+        );
+      });
+    });
+
+    describe('lists and chapter links', () => {
+      beforeEach(() => {
+        mockRoleRepo.findByChapter.mockResolvedValue([
+          everyoneRole,
+          committee('Committee renamed'),
+        ]);
+      });
+
+      it("list the role's current name", async () => {
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({ role: 'Committee', role_id: 'role-committee' }),
+          inviteRow({ id: 'inv-2', role: 'Gone', role_id: null }),
+        ]);
+
+        const rows = await service.findByChapter('ch-1', 'user-1');
+
+        expect(rows.map((row) => row.role)).toEqual([
+          'Committee renamed',
+          // A deleted role's invite keeps the name it was made under.
+          'Gone',
+        ]);
+      });
+
+      it('making a link for the renamed role turns off the link made under its old name', async () => {
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'link-old',
+            role: 'Committee',
+            role_id: 'role-committee',
+            reusable: true,
+          }),
+          inviteRow({
+            id: 'link-everyone',
+            role: 'Everyone',
+            role_id: 'role-everyone',
+            reusable: true,
+          }),
+        ]);
+        mockInviteRepo.create.mockImplementation((data) =>
+          Promise.resolve(storedInvite(data, 'link-new')),
+        );
+
+        await service.createChapterLink('ch-1', 'user-1', 'Committee renamed');
+
+        expect(mockInviteRepo.markRevoked).toHaveBeenCalledTimes(1);
+        expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('link-old');
+        expect(mockInviteRepo.create).toHaveBeenCalledWith(
+          expect.objectContaining({
+            role: 'Committee renamed',
+            role_id: 'role-committee',
+          }),
+        );
+      });
+
+      it('a link without an id is still found by name', async () => {
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'link-old',
+            role: 'Committee renamed',
+            role_id: null,
+            reusable: true,
+          }),
+        ]);
+        mockInviteRepo.create.mockImplementation((data) =>
+          Promise.resolve(storedInvite(data, 'link-new')),
+        );
+
+        await service.createChapterLink('ch-1', 'user-1', 'Committee renamed');
+
+        expect(mockInviteRepo.markRevoked).toHaveBeenCalledWith('link-old');
+      });
+
+      it("the link view's default-role link follows a rename", async () => {
+        chapterDefaultRoleId = 'role-committee';
+        mockInviteRepo.findChapterLinks.mockResolvedValue([
+          inviteRow({
+            id: 'link-old',
+            role: 'Committee',
+            role_id: 'role-committee',
+            reusable: true,
+          }),
+        ]);
+
+        const view = await service.findChapterLinkView('ch-1', 'user-1');
+
+        expect(view.defaultRole).toBe('Committee renamed');
+        expect(view.link).toEqual(
+          expect.objectContaining({
+            id: 'link-old',
+            role: 'Committee renamed',
+          }),
+        );
+      });
+    });
+
+    describe('who may see and revoke follows the id', () => {
+      beforeEach(() => {
+        mockRoleRepo.findByChapter.mockResolvedValue(tieredChapterRoles());
+        mockRbac.getRankContext.mockResolvedValue(
+          tieredRankContext(USER.riskChair),
+        );
+      });
+
+      it("hides an officer's invite made under a name the role no longer has", async () => {
+        // Made for the Vice President's role while it carried another name.
+        // By name it matched nothing and read as an Everyone invite, which a
+        // chair could copy; by id it is the board's.
+        mockInviteRepo.findByChapter.mockResolvedValue([
+          inviteRow({
+            id: 'inv-vp',
+            chapter_id: CHAPTER_ID,
+            role: 'Old officer name',
+            role_id: ROLE.vicePresident,
+          }),
+          inviteRow({
+            id: 'inv-brother',
+            chapter_id: CHAPTER_ID,
+            role: 'Old brother name',
+            role_id: ROLE.brother,
+          }),
+        ]);
+
+        const rows = await service.findByChapter(CHAPTER_ID, USER.riskChair);
+
+        expect(rows.map((row) => [row.id, row.role])).toEqual([
+          ['inv-brother', 'Brother'],
+        ]);
+      });
+
+      it("won't let a chair revoke it either", async () => {
+        mockInviteRepo.findById.mockResolvedValue(
+          inviteRow({
+            id: 'inv-vp',
+            chapter_id: CHAPTER_ID,
+            // Its old name is now a role the chair could reach.
+            role: 'Brother',
+            role_id: ROLE.vicePresident,
+          }),
+        );
+
+        await expect(
+          service.revoke('inv-vp', CHAPTER_ID, USER.riskChair),
+        ).rejects.toBeInstanceOf(NotFoundException);
+        expect(mockInviteRepo.markRevoked).not.toHaveBeenCalled();
+      });
     });
   });
 });
