@@ -2,7 +2,7 @@
 
 import { FolderPlus, Wrench } from "lucide-react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useDeferredValue, useState } from "react";
+import { useDeferredValue, useEffect, useState } from "react";
 import {
   BACKWORK_WORDS,
   RESOURCES_WORDS,
@@ -10,7 +10,7 @@ import {
   isMinutesPlace,
   isResourcesDayOne,
   minutesFilterRow,
-  placeFromParam,
+  placeFromAddress,
   resourcesViews,
   useMinutesList,
   useNowDate,
@@ -18,7 +18,11 @@ import {
   useResourcesData,
   type MinutesListFilter,
 } from "@repo/hooks";
-import { WEB_ADDRESS_PARAMS } from "@repo/validation";
+import {
+  MINUTES_TYPE_PARAM_VALUE,
+  ONE_SHOT_ADDRESS_PARAMS,
+  WEB_ADDRESS_PARAMS,
+} from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
@@ -85,6 +89,12 @@ const VIEW_LABELS: Record<ResourcesView, string> = {
  * edit or a file's Who can see (3C9, #7301): the addresses today's page
  * opens the same jobs at. The Drive symbol beside the title is 3C11's
  * (#7303); `?panel=drive` is Drive's settings (3C13, #7505).
+ *
+ * Today's last two addresses land here too (3C13, #7305): its Minutes view,
+ * `?type=minutes`, stands in the Minutes folder (`placeFromAddress`), and
+ * New's Upload, `?new=1`, is replaced by Upload over the place, the
+ * one-shot mark taken off as today's page takes it. `new=minutes` (New
+ * minutes) is today's form still: `preview.js` keeps that address there.
  */
 export function ResourcesPage() {
   const router = useRouter();
@@ -101,7 +111,10 @@ export function ResourcesPage() {
   const { hold } = usePaidWriteHold();
   const data = useResourcesData({ enabled: views.includes("documents") });
   const folderParam = params.get(WEB_ADDRESS_PARAMS.documents.folder);
-  const place = data.index ? placeFromParam(data.index, folderParam) : undefined;
+  const typeParam = params.get(WEB_ADDRESS_PARAMS.documents.type);
+  const place = data.index
+    ? placeFromAddress(data.index, folderParam, typeParam)
+    : undefined;
   const fileParam = params.get(WEB_ADDRESS_PARAMS.documents.document);
   const menu = useResourceMenu(data, place?.key ?? null, fileParam);
   const library = useResourceSearchLibrary(data.index);
@@ -143,6 +156,16 @@ export function ResourcesPage() {
     : [];
 
   const mayUpload = data.viewer.uploads || data.viewer.manages;
+  // New's Upload (`?new=1`): once the library has read, so the place it
+  // stands in is the one Upload opens over.
+  const newIntent = params.get(ONE_SHOT_ADDRESS_PARAMS.new);
+  const opensUpload =
+    newIntent !== null && newIntent !== MINUTES_TYPE_PARAM_VALUE;
+  const uploadOver = place?.folder?.name ?? folderParam;
+  const settled = !!data.index || data.failed;
+  useEffect(() => {
+    if (opensUpload && settled) router.replace(uploadPath(uploadOver));
+  }, [opensUpload, settled, uploadOver, router]);
   // A folder's address names it in full, as today's page does, so leaving
   // the preview (or a link opened without it) lands on the same folder; the
   // "…" row, which no name opens, goes by its key.

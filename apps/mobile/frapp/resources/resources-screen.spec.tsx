@@ -286,11 +286,11 @@ describe("the phone's Resources", () => {
     tree = undefined;
   });
 
-  const draw = async (folderKey: string | null = null) => {
+  const draw = async (folderKey: string | null = null, type: string | null = null) => {
     await act(async () => {
       tree = create(
         <FrappUi>
-          <ResourcesScreen folder={folderKey} />
+          <ResourcesScreen folder={folderKey} type={type} />
         </FrappUi>,
       );
     });
@@ -664,6 +664,15 @@ describe("the phone's Resources", () => {
       expect(text).toContain("Spring minutes.pdf");
       expect(named("Chapter,")).toBeDefined();
       // The series folder keeps its row, and its menu, under Series.
+      expect(text).toContain("Series");
+    });
+
+    // Today's Minutes view handed off from outside (3C13, #7305).
+    it("stands in the Minutes folder for today's Minutes view, every series in its list", async () => {
+      await draw(null, "minutes");
+      const text = screenText(tree!);
+      expect(text).toContain("Chapter, Sunday, November 29");
+      expect(text).toContain("Cabinet Meeting, Monday, November 23");
       expect(text).toContain("Series");
     });
 

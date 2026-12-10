@@ -5,6 +5,8 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 import {
   CHAT_LINK_CHANNEL_PARAM,
   CHAT_LINK_MESSAGE_PARAM,
+  DOCUMENTS_TYPE_PARAM,
+  MINUTES_TYPE_PARAM_VALUE,
   NEW_ACTION_LABELS,
   SHELL_PLACE_NAMES,
   SHELL_WORDS,
@@ -264,6 +266,17 @@ export function resourcesPath(key: string | null): string {
     ? `${PLACE_PATHS.resources}?${RESOURCES_FOLDER_PARAM}=${encodeURIComponent(key)}`
     : PLACE_PATHS.resources;
 }
+
+/**
+ * Resources opened on today's Minutes view (3C13, #7305), the phone's twin of
+ * web's `/documents?type=minutes`: the param and value both apps share
+ * (`@repo/validation` `document-links`). With no folder named it stands in
+ * the Minutes folder (`placeFromAddress`).
+ */
+export const RESOURCES_TYPE_PARAM = DOCUMENTS_TYPE_PARAM;
+
+/** Resources standing in the Minutes folder, for a hand-off from today's routes. */
+export const RESOURCES_MINUTES_PATH = `${PLACE_PATHS.resources}?${RESOURCES_TYPE_PARAM}=${MINUTES_TYPE_PARAM_VALUE}`;
 
 /** Resources' Who can see screen's name for its folder or file (3C9). */
 export const RESOURCE_ACCESS_ID_PARAM = "id";

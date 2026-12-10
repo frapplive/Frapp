@@ -60,6 +60,13 @@ const accessQuery = vi.hoisted(() => ({
   isError: false,
 }));
 
+// An arrival from outside hands off to the new Resources (3C13, #7305);
+// these cases open today's screen from inside the app
+// (`link-arrival.spec.ts`, `link-handoff.spec.tsx`).
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: () => false,
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   usePermissionList: () => permissions,

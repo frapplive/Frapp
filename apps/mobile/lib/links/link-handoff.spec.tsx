@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   activityHandoff,
   calendarDayHandoff,
+  documentsHandoff,
   taskHandoff,
 } from "./link-arrival";
 import { useLinkHandoff, useTaskLinkHandoff } from "./link-handoff";
@@ -136,5 +137,38 @@ describe("a day's link from outside the app", () => {
   it("keeps today's day with the switch off", () => {
     world.preview = OFF;
     expect(render(<Day day="2026-12-03" />)).toBe("today");
+  });
+});
+
+// Resources' old routes (3C13, #7305): today's Documents, bare or on its
+// Minutes view, from outside the app.
+describe("a Documents or Minutes link from outside the app", () => {
+  function Documents({ type, byLink = true }: { type?: string; byLink?: boolean }) {
+    return useLinkHandoff(documentsHandoff(type), byLink) ? null : "today";
+  }
+
+  it("opens the new Resources' Minutes with the switch on, with nothing to read", () => {
+    world.preview = ON;
+    expect(render(<Documents type="minutes" />)).toBeNull();
+    expect(render(<Documents />)).toBeNull();
+    expect(world.replaced).toEqual([
+      "/x/resources?type=minutes",
+      "/x/resources",
+    ]);
+  });
+
+  it("keeps today's Documents with the switch off, or from inside the app", () => {
+    world.preview = OFF;
+    expect(render(<Documents type="minutes" />)).toBe("today");
+    world.preview = ON;
+    expect(render(<Documents type="minutes" byLink={false} />)).toBe("today");
+    expect(world.replaced).toEqual([]);
+  });
+
+  it("holds, drawing nothing, while the switch is read", () => {
+    world.preview = { isPending: true };
+    expect(render(<Documents type="minutes" />)).toBeNull();
+    expect(world.held).toContain(true);
+    expect(world.replaced).toEqual([]);
   });
 });

@@ -190,13 +190,19 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // file in its viewer (3C7, #7299) by `document`; Upload over a place
   // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
   // (`access`, 3C9, #7301) are the new page's too, and so is its Backwork
-  // view (`view=backwork`, 3C12, #7304).
+  // view (`view=backwork`, 3C12, #7304). Today's last two (3C13, #7305):
+  // its Minutes view (`type=minutes`, where `/meetings` and a meeting's way
+  // back land) stands in the Minutes folder, and New's Upload (`new=1`)
+  // opens Upload over the place; New minutes (`new=minutes`) stays on
+  // today's page (`LEGACY_ADDRESS_VALUES`).
   "/documents": Object.freeze([
     "folder",
     "document",
     "panel",
     "access",
     "view",
+    "type",
+    "new",
   ]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
@@ -385,13 +391,25 @@ export const LEGACY_ADDRESS_PARAMS = Object.freeze({
   "/messages": Object.freeze([]),
   "/chat": Object.freeze(["new", ...RETURN_ADDRESS_PARAMS["/chat"]]),
   "/events": Object.freeze(["hours", ...RETURN_ADDRESS_PARAMS["/events"]]),
-  "/documents": Object.freeze(["type", "new"]),
+  "/documents": Object.freeze([]),
   "/members": Object.freeze(["new"]),
   "/rush": Object.freeze(["view", "new"]),
   "/profile": Object.freeze(["open", "new"]),
   // One channel's settings, Discord import, a study zone's editor, the
   // ledger on one member and New stay on today's Chapter settings.
   "/settings": Object.freeze(["channel", "tool", "zone", "member", "new"]),
+});
+
+/**
+ * A learned parameter at a value only today's page opens, by route: the
+ * address stays there at that value and no other. Resources opens Upload at
+ * `new=1`, but has no New minutes form, so today's Documents keeps
+ * `new=minutes` (New's New minutes, and `/meetings?new=1`, both at
+ * `/documents?type=minutes&new=minutes`) until the new look builds one.
+ * Each value is matched whole (Next anchors a `missing` value).
+ */
+export const LEGACY_ADDRESS_VALUES = Object.freeze({
+  "/documents": Object.freeze({ new: Object.freeze(["minutes"]) }),
 });
 
 /**
@@ -451,11 +469,17 @@ export function newFrappRewrites() {
 
 /**
  * A rewrite applies only when none of these is in the query: the mark for
- * today's app, and for the route itself the keys only today's page can open.
+ * today's app, and for the route itself the keys only today's page can open,
+ * and the values of a learned key it still can't (`LEGACY_ADDRESS_VALUES`).
  */
 function missingParams(route) {
   const keys = [CURRENT_APP_PARAM, ...(LEGACY_ADDRESS_PARAMS[route] ?? [])];
-  return { missing: keys.map((key) => ({ type: "query", key })) };
+  const values = Object.entries(LEGACY_ADDRESS_VALUES[route] ?? {}).flatMap(
+    ([key, kept]) => kept.map((value) => ({ type: "query", key, value })),
+  );
+  return {
+    missing: [...keys.map((key) => ({ type: "query", key })), ...values],
+  };
 }
 
 /**

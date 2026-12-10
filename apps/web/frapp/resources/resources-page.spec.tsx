@@ -799,6 +799,32 @@ describe("Upload (3C6)", () => {
   });
 });
 
+// New's Upload (`?new=1`, today's and the new New's) lands on Upload over
+// the place, the one-shot mark replaced so Back never opens it again (3C13).
+describe("New's Upload (3C13)", () => {
+  it("replaces `new=1` with Upload over the top", () => {
+    state.params = new URLSearchParams("new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).toHaveBeenCalledWith("/documents?panel=upload");
+  });
+
+  it("opens Upload over the folder the address stands in", () => {
+    state.params = new URLSearchParams("folder=House&new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).toHaveBeenCalledWith("/documents?folder=House&panel=upload");
+  });
+
+  it("waits for the library before it moves", () => {
+    state.data = resources({
+      ...officerLibrary(),
+      over: { index: null, loading: true },
+    });
+    state.params = new URLSearchParams("new=1");
+    render(<ResourcesPage />);
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+});
+
 describe("Who can see and edit (3C9)", () => {
   it("draws a row per tier and role and saves the levels", async () => {
     const library = officerLibrary();
@@ -1265,6 +1291,26 @@ describe("Minutes as one dated list (R7Find)", () => {
     expect(
       await screen.findByRole("button", { name: "Spring minutes.pdf" }),
     ).toBeInTheDocument();
+  });
+
+  // Today's Minutes view (3C13, #7305): `/meetings`, a meeting's way back
+  // and New's New minutes all write `/documents?type=minutes`.
+  it("lands today's Minutes view, `type=minutes`, on the one list of every series", () => {
+    state.params = new URLSearchParams("type=minutes");
+    render(<ResourcesPage />);
+    expect(
+      within(section("Posted"))
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Chapter, Sunday, November 29", "Cabinet Meeting, Monday, November 23"]);
+    expect(screen.getByPlaceholderText("Search in Minutes")).toBeInTheDocument();
+    expect(state.replace).not.toHaveBeenCalled();
+  });
+
+  it("leaves New minutes' mark alone: today's page holds that form", () => {
+    state.params = new URLSearchParams("type=minutes&new=minutes");
+    render(<ResourcesPage />);
+    expect(state.replace).not.toHaveBeenCalled();
   });
 
   it("draws a series folder's address as the list for that series", () => {

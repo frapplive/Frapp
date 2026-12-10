@@ -31,9 +31,11 @@ import { Button } from "../ui/button";
  * New uses (`components/ask/new-actions.tsx`), so there is one form per job.
  * Until a page's stage builds its form, an address carrying `new` is served
  * by today's app (`LEGACY_ADDRESS_PARAMS` in `preview.js`): New message
- * stays in the new app, and so do New event and New task (3A9, #7008);
- * minutes, upload and hours open today's form. The rest of the shared list belong to the phone or to
- * another row (`WEB_NEW_ACTIONS`).
+ * stays in the new app, and so do New event and New task (3A9, #7008) and
+ * Upload, which Resources opens over its top (3C13, #7305); minutes and
+ * hours open today's form (`LEGACY_ADDRESS_VALUES` keeps `new=minutes`
+ * there). The rest of the shared list belong to the phone or to another
+ * row (`WEB_NEW_ACTIONS`).
  */
 const ACTIONS: Partial<
   Record<NewActionKey, { href: string; icon: LucideIcon }>
