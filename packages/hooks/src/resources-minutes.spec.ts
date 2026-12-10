@@ -14,7 +14,9 @@ import {
   minutesListTitle,
   minutesOpening,
   minutesOpeningWebHref,
+  minutesRootPlace,
   minutesRowOpening,
+  placeFromAddress,
   type MinutesListFilter,
 } from "./resources-minutes";
 import type { ResourcesPlace } from "./resources-view";
@@ -172,6 +174,40 @@ describe("isMinutesPlace", () => {
     expect(isMinutesPlace(placeNamed("Minutes / Scans"))).toBe(false);
     expect(isMinutesPlace(placeNamed("Rush"))).toBe(false);
     expect(isMinutesPlace(null)).toBe(false);
+  });
+});
+
+describe("today's Minutes view's address (3C13)", () => {
+  it("lands `type=minutes` on the Minutes folder, whatever it is called, every series in it", () => {
+    const index = library();
+    const root = minutesRootPlace(index);
+    expect(root?.folder?.name).toBe("Minutes");
+    expect(placeFromAddress(index, null, "minutes")).toBe(root);
+    // A renamed Minutes folder is still the one the link names.
+    const renamed = buildResourceIndex(
+      [
+        folderRow("Meeting notes", { minutes_series_key: "root" }),
+        folderRow("Meeting notes / Chapter", {
+          minutes_series_key: "series-chapter",
+        }),
+      ],
+      [],
+    );
+    expect(placeFromAddress(renamed, null, "minutes")?.folder?.name).toBe(
+      "Meeting notes",
+    );
+  });
+
+  it("lets a named folder win, and opens the top without a Minutes folder or another type", () => {
+    const index = library();
+    expect(placeFromAddress(index, "Rush", "minutes")?.folder?.name).toBe(
+      "Rush",
+    );
+    expect(placeFromAddress(index, null, "pdf")).toBeUndefined();
+    expect(placeFromAddress(index, null, null)).toBeUndefined();
+    const none = buildResourceIndex([folderRow("Rush")], []);
+    expect(minutesRootPlace(none)).toBeNull();
+    expect(placeFromAddress(none, null, "minutes")).toBeUndefined();
   });
 });
 

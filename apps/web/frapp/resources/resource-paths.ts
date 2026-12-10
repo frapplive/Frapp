@@ -43,9 +43,18 @@ export function accessPath(id: string, folder: string | null): string {
 }
 
 /**
+ * Google Drive's settings over Resources (3C13, #7505): for a Documents
+ * officer who manages the folder but can't open Settings' Resources page
+ * (`drive-status.tsx`).
+ */
+export function drivePanelPath(): string {
+  return folderWith(null, { [WEB_ADDRESS_PARAMS.documents.panel]: "drive" });
+}
+
+/**
  * Today's Documents page at `path`, marked to stay on today's app: what the
- * new look hands off to until its own step builds the job. Since 3C6 to
- * 3C11 only Drive's settings still go there (`drive-status.tsx`, #7505).
+ * new look hands off to until its own step builds the job. Since 3C13 only
+ * Backwork's clean-up list still goes there (`resources-page.tsx`).
  */
 export function todaysPage(path: string): string {
   const [pathname = PLACE_PATHS.resources, search = ""] = path.split("?");

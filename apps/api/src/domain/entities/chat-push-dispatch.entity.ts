@@ -28,3 +28,18 @@ export interface ApiWake {
   poked_at: string | null;
   updated_at: string;
 }
+
+/**
+ * The reaction-notification claim (`20261210153314_chat_reaction_pushes.sql`,
+ * #7559): one row per message someone reacted to, naming when its author was
+ * last pinged and the in-app row that ping wrote. Reactions within
+ * `REACTION_FOLD_WINDOW_MS` of `pushed_at` fold into that row instead of
+ * pinging again. Deleted with its message.
+ *
+ * API-only (service role).
+ */
+export interface ChatReactionPush {
+  message_id: string;
+  pushed_at: string;
+  notification_id: string | null;
+}

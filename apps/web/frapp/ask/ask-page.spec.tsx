@@ -187,6 +187,22 @@ describe("New and Frapp Intelligence (3E4)", () => {
     state.report.mockResolvedValue({ already_reported: false });
   });
 
+  // Resources reads both (3C13, #7305): `type=minutes` stands in Minutes and
+  // `new=1` opens Upload; `new=minutes` stays on today's page
+  // (`LEGACY_ADDRESS_VALUES`, held by `preview.spec.ts`).
+  it("starts New minutes and Upload at the addresses Resources and today's page read", () => {
+    state.access = "no";
+    state.permissions = ["meetings:record", "chapter_docs:upload"];
+    render(<AskPage />);
+    const starts = screen.getByRole("list", { name: "Start something new" });
+    expect(
+      within(starts).getByRole("link", { name: "New minutes" }),
+    ).toHaveAttribute("href", "/documents?type=minutes&new=minutes");
+    expect(
+      within(starts).getByRole("link", { name: "Upload" }),
+    ).toHaveAttribute("href", "/documents?new=1");
+  });
+
   it("is New, with the greeting and what they can start and no field, for a member without it (R15Ask)", () => {
     state.access = "no";
     render(<AskPage />);

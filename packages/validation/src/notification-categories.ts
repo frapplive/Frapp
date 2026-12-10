@@ -22,8 +22,9 @@ import {
  *
  * Grepping `category: '…'` across `apps/api/src` yields the notification
  * categories (beside Frapp Intelligence's unrelated safety ones), and the recap push
- * names its own, `recap`, through `RECAP_NOTIFICATION_CATEGORY` (#4985).
- * Seven are here. The chat reminder's `reminder` answers a reminder the member
+ * names its own, `recap`, through `RECAP_NOTIFICATION_CATEGORY` (#4985), as
+ * reaction notifications name `reactions` through
+ * `REACTION_NOTIFICATION_CATEGORY` (#7559). Eight are here. The chat reminder's `reminder` answers a reminder the member
  * set themselves, so it has no switch. Recruitment's `rush` (#5934) has none
  * either: a follow-up someone set for the member, or the stale alert on a
  * prospect they own, is the work itself, not noise around it
@@ -175,6 +176,17 @@ export const NOTIFICATION_CATEGORIES = [
     audience: MEMBER_JOINED_AUDIENCE,
   },
   {
+    // "<Name> reacted 👍 to your message" (#7559), to the message's author
+    // only. A switch of its own, as WhatsApp's "Reaction notifications", so a
+    // member can keep chat and drop these. On for everyone (Paul, 2026-12-10).
+    // A channel or DM the member set to Off sends none either
+    // (`ChatReactionNotifyService`).
+    key: "reactions",
+    label: "Reactions to your messages",
+    description: "When someone reacts to a message you sent.",
+    defaultEnabled: true,
+  },
+  {
     // Sunday morning's push of last week's figures (#4985), the line
     // Activity's "Last week" card shows. Its own switch, so a member can keep
     // the task and event pushes and drop the digest, as Slack and Linear let
@@ -186,6 +198,10 @@ export const NOTIFICATION_CATEGORIES = [
     audience: RECAP_PUSH_AUDIENCE,
   },
 ] as const satisfies readonly NotificationCategory[];
+
+/** The category reaction notifications go out on (#7559). */
+export const REACTION_NOTIFICATION_CATEGORY =
+  "reactions" satisfies NotificationCategoryKey;
 
 /** The `key` of a category a member can actually switch. */
 export type NotificationCategoryKey =

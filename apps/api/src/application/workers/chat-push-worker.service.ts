@@ -44,6 +44,7 @@ import {
 } from '#domain/repositories/chapter.repository.interface';
 import {
   chatPushPreview,
+  chatPushThreadId,
   type ChatPushForwardedCopy,
 } from '../services/chat-push-preview';
 import {
@@ -150,14 +151,6 @@ export const CHAT_PUSH_CATCH_UP_MAX_PAGES = 10;
  * which would push every member already looking at the conversation.
  */
 export const CHAT_PUSH_CATCH_UP_PRESENCE_SYNC_MS = 1_500;
-
-/**
- * The iOS stack a chat push joins (`PushPayload.threadId`): one per channel,
- * which for a DM is one per person.
- */
-function chatPushThreadId(channelId: string): string {
-  return `chat:${channelId}`;
-}
 
 /**
  * A stored message in the shape Realtime delivers it, for the catch-up

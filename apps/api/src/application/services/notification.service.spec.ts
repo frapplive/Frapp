@@ -66,6 +66,7 @@ describe('NotificationService', () => {
       createMany: jest.fn(),
       findByUser: jest.fn(),
       findById: jest.fn(),
+      update: jest.fn(),
       markRead: jest.fn(),
       markChatChannelRead: jest.fn(),
       markAllRead: jest.fn(),
@@ -495,7 +496,7 @@ describe('NotificationService', () => {
           body: 'Body',
           category: 'events',
         }),
-      ).resolves.toBeUndefined();
+      ).resolves.toBe('n-1');
 
       expect(mockNotificationRepo.create).toHaveBeenCalled();
       expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
@@ -880,7 +881,7 @@ describe('NotificationService', () => {
             body: 'Body',
             category: 'events',
           }),
-        ).resolves.toBeUndefined();
+        ).resolves.toBe('n-1');
 
         expect(warnSpy).toHaveBeenCalledWith(
           expect.stringContaining('Failed to prune invalid push token'),
@@ -924,7 +925,7 @@ describe('NotificationService', () => {
 
         await expect(
           service.notifyUser('u-1', 'ch-1', { title: 'Test', body: 'Body' }),
-        ).resolves.toBeUndefined();
+        ).resolves.toBe('n-1');
 
         expect(mockNotificationRepo.create).toHaveBeenCalledWith(
           expect.objectContaining({ user_id: 'u-1', title: 'Test' }),
@@ -2075,6 +2076,52 @@ describe('NotificationService', () => {
       );
       expect(result).toEqual({ cleared: 7 });
       jest.useRealTimers();
+    });
+  });
+
+  describe('foldIntoRow (#7559)', () => {
+    it("retitles the member's row, keeps its data, and marks it unread", async () => {
+      mockNotificationRepo.findById.mockResolvedValue({
+        ...baseNotification,
+        data: { target: { screen: 'chat', channelId: 'c-1' }, senderId: 'a' },
+        read_at: '2026-12-10T12:00:00.000Z',
+      });
+
+      await expect(
+        service.foldIntoRow('n-1', 'u-1', 'ch-1', {
+          title: 'Sam and Alex reacted to your message',
+          data: { senderId: 'b' },
+        }),
+      ).resolves.toBe(true);
+
+      expect(mockNotificationRepo.update).toHaveBeenCalledWith(
+        'n-1',
+        'u-1',
+        'ch-1',
+        {
+          title: 'Sam and Alex reacted to your message',
+          data: { target: { screen: 'chat', channelId: 'c-1' }, senderId: 'b' },
+          read_at: null,
+          created_at: expect.any(String),
+        },
+      );
+      expect(mockPushProvider.sendToUser).not.toHaveBeenCalled();
+    });
+
+    it("leaves a row that is gone, or someone else's, alone", async () => {
+      mockNotificationRepo.findById.mockResolvedValueOnce(null);
+      await expect(
+        service.foldIntoRow('n-1', 'u-1', 'ch-1', { title: 't', data: {} }),
+      ).resolves.toBe(false);
+
+      mockNotificationRepo.findById.mockResolvedValueOnce({
+        ...baseNotification,
+        user_id: 'u-2',
+      });
+      await expect(
+        service.foldIntoRow('n-1', 'u-1', 'ch-1', { title: 't', data: {} }),
+      ).resolves.toBe(false);
+      expect(mockNotificationRepo.update).not.toHaveBeenCalled();
     });
   });
 

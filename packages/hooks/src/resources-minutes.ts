@@ -12,6 +12,8 @@ import {
   minutesRowTags,
   minutesStateWho,
   minutesWebHref,
+  MINUTES_ROOT_SERIES_KEY,
+  MINUTES_TYPE_PARAM_VALUE,
   type MeetingType,
 } from "@repo/validation";
 import type { ActivityMinutesToWrite } from "./activity-rows";
@@ -24,7 +26,12 @@ import { useActivity } from "./use-activity";
 import { useMemberDisplayNames } from "./use-members";
 import { useMeetings, type MeetingSummary } from "./use-meetings";
 import { usePermissionList, useViewerUserId } from "./use-user";
-import type { ResourceDocumentRow, ResourcesPlace } from "./resources-view";
+import {
+  placeFromParam,
+  type ResourceDocumentRow,
+  type ResourcesIndex,
+  type ResourcesPlace,
+} from "./resources-view";
 
 /**
  * Resources › Minutes as one dated list (cutover 3C10 + 3B10, #7302 and
@@ -155,6 +162,40 @@ export function isMinutesPlace(
   return !!place?.folder?.minutes_series_key;
 }
 
+
+/**
+ * The chapter's Minutes folder, which every series folder sits in, or null
+ * when this member's library holds none (no minutes filed yet, or none they
+ * may see). Found by its key, never its name, which an officer may change.
+ */
+export function minutesRootPlace(index: ResourcesIndex): ResourcesPlace | null {
+  for (const place of index.byKey.values()) {
+    if (place.folder?.minutes_series_key === MINUTES_ROOT_SERIES_KEY) {
+      return place;
+    }
+  }
+  return null;
+}
+
+/**
+ * The place a Resources address stands in: `?folder=` as `placeFromParam`
+ * reads it, and, with no folder named, today's Minutes view
+ * (`?type=minutes`, `DOCUMENTS_TYPE_PARAM`; 3C13, #7305) as the Minutes
+ * folder. That one dated list already flattens every series folder in it,
+ * so a chapter with several series lands on all of them at once. Without
+ * a Minutes folder the link opens the top, as an unknown type does.
+ */
+export function placeFromAddress(
+  index: ResourcesIndex,
+  folder: string | null | undefined,
+  type: string | null | undefined,
+): ResourcesPlace | null | undefined {
+  if ((folder === null || folder === undefined) && type === MINUTES_TYPE_PARAM_VALUE) {
+    return minutesRootPlace(index) ?? undefined;
+  }
+  return placeFromParam(index, folder);
+}
+
 /** "Chapter, Sunday, November 29": the meeting, then its day. */
 export function minutesListTitle(
   name: string,
@@ -225,7 +266,7 @@ export function minutesList({
   query,
 }: MinutesListInput): MinutesList {
   const seriesKey = place.folder?.minutes_series_key ?? null;
-  const atRoot = seriesKey === "root";
+  const atRoot = seriesKey === MINUTES_ROOT_SERIES_KEY;
   const found = {
     minutes: [] as ResourceDocumentRow[],
     files: [] as ResourceDocumentRow[],

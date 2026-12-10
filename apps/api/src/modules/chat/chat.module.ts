@@ -18,6 +18,9 @@ import { ChatNotificationPreferenceService } from '../../application/services/ch
 import { ChannelAccessListService } from '../../application/services/channel-access-list.service';
 import { ChatCategoryService } from '../../application/services/chat-category.service';
 import { ChatReactionService } from '../../application/services/chat-reaction.service';
+import { ChatReactionNotifyService } from '../../application/services/chat-reaction-notify.service';
+import { CHAT_REACTION_PUSH_REPOSITORY } from '#domain/repositories/chat-reaction-push.repository.interface';
+import { SupabaseChatReactionPushRepository } from '../../infrastructure/supabase/repositories/supabase-chat-reaction-push.repository';
 import { ChatBookmarkService } from '../../application/services/chat-bookmark.service';
 import { ChatReportService } from '../../application/services/chat-report.service';
 import { ChatSidebarService } from '../../application/services/chat-sidebar.service';
@@ -201,6 +204,12 @@ import { CHAT_SCHEDULED_MESSAGE_REPOSITORY } from '#domain/repositories/chat-sch
     // The chapter's channel and category order (owner, 2026-11-11).
     ChatChannelOrderService,
     ChatReactionService,
+    // Reaction notifications to a message's author (#7559).
+    ChatReactionNotifyService,
+    {
+      provide: CHAT_REACTION_PUSH_REPOSITORY,
+      useClass: SupabaseChatReactionPushRepository,
+    },
     // Form cards' private answers (#3926 step 3).
     ChatFormService,
     // Find a time (#6335): linking the event its organizer made to the card.

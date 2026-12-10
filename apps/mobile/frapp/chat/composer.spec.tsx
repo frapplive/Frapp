@@ -112,7 +112,7 @@ import {
 import { FORWARD_UNAVAILABLE_BODY } from "@repo/hooks/forward-destinations";
 import { forgetCreateDrafts, keepCreateDraft } from "@repo/hooks/create-drafts";
 import { screenText } from "@/test/screen-text";
-import { opacity } from "@/frapp/theme";
+import { opacity, radius, size } from "@/frapp/theme";
 import { FrappUi } from "@/frapp/ui/provider";
 import { Composer } from "./composer";
 import { plusCreateRows } from "@repo/chat-core/plus-menu";
@@ -239,6 +239,26 @@ describe("the composer's plus on the phone", () => {
       )
       .map((node) => node.props.accessibilityLabel as string);
   const sendButton = () => byLabel(COMPOSER_WORDS.send)[0]!;
+
+  // #7560: one line is a pill, but the corner stops there as a long draft
+  // grows, so the bar is a rounded rectangle rather than a stretched capsule.
+  it("rounds its bar with the composer's corner, not a search field's round ends", async () => {
+    await draw();
+    const flat = (style: unknown): Record<string, unknown> =>
+      Array.isArray(style)
+        ? Object.assign({}, ...style.map(flat))
+        : style && typeof style === "object"
+          ? (style as Record<string, unknown>)
+          : {};
+    const bars = tree!.root.findAll(
+      (node) =>
+        typeof node.type === "string" &&
+        flat(node.props.style).minHeight === size.composer,
+    );
+    expect(bars).toHaveLength(1);
+    expect(flat(bars[0]!.props.style).borderRadius).toBe(radius.composer);
+    expect(radius.composer).toBeLessThan(radius.field);
+  });
 
   it("draws no plus without anything to add", async () => {
     await draw();

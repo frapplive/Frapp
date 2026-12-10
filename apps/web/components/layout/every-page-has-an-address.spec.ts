@@ -5,6 +5,7 @@ import { WEB_ADDRESSES, webAddressRow } from "@repo/validation";
 import { dashboardRoutes } from "@/components/layout/dashboard-routes";
 import {
   LEGACY_ADDRESS_PARAMS,
+  LEGACY_ADDRESS_VALUES,
   MEETING_ADDRESSES,
   NEW_ADDRESS_ROUTES,
   PREVIEW_ONLY_ROUTES,
@@ -115,9 +116,10 @@ const NEW_TREE_OWES: Readonly<Record<string, string>> = {
     "Resources, served at /documents, opens a folder (`folder`) since 3C2 " +
     "(#7294), a file in its viewer (`document`) since 3C7 (#7299), Upload " +
     "(`panel`) and Who can see (`access`) since 3C6 and 3C9 (#7298, #7301), " +
-    "and its Backwork view (`view`) since 3C12 (#7304). The Minutes filter " +
-    "(`type`) and New's upload (`new`) stay on today's page until 3C10 " +
-    "(#7302) builds Minutes.",
+    "its Backwork view (`view`) since 3C12 (#7304), and today's Minutes " +
+    "view (`type=minutes`) and New's Upload (`new=1`) since 3C13 (#7305). " +
+    "New minutes (`new=minutes`) stays on today's page until the new look " +
+    "has a New minutes form.",
   "/x/members":
     "The Directory, served at /members: it opens a list (`tab`), a sort " +
     "(`sort`) and a member beside it (`member`) since 3D2 to 3D4 (#7434 to " +
@@ -207,6 +209,9 @@ const NEW_TREE_PAGES = NEW_TREE_ROUTES.filter(
     !(route in NEW_TREE_PUBLIC),
 );
 const kept: Readonly<Record<string, readonly string[]>> = LEGACY_ADDRESS_PARAMS;
+const keptValues: Readonly<
+  Record<string, Readonly<Record<string, readonly string[]>>>
+> = LEGACY_ADDRESS_VALUES;
 
 describe("every new-tree page has an address", () => {
   it("finds the new tree's pages", () => {
@@ -224,7 +229,10 @@ describe("every new-tree page has an address", () => {
   it.each(NEW_TREE_PAGES)(
     "%s opens its address's parameters, or is named with what its stage owes",
     (route) => {
-      const stillOnTodaysPage = (kept[realPathFor(route)] ?? []).length > 0;
+      const address = realPathFor(route);
+      const stillOnTodaysPage =
+        (kept[address] ?? []).length > 0 ||
+        Object.keys(keptValues[address] ?? {}).length > 0;
       expect(route in NEW_TREE_OWES).toBe(stillOnTodaysPage);
     },
   );

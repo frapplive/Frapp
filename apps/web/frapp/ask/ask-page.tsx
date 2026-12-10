@@ -108,7 +108,7 @@ function AskLoading() {
   return (
     <div className="fr:flex fr:min-h-0 fr:flex-1 fr:flex-col fr:justify-end fr:px-pane-pad fr:pb-6">
       <Skeleton label="Loading Frapp Intelligence" className={COLUMN_CLASS}>
-        <SkeletonLine width="full" className="fr:h-composer fr:rounded-field" />
+        <SkeletonLine width="full" className="fr:h-composer fr:rounded-composer" />
       </Skeleton>
     </div>
   );

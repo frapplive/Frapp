@@ -204,6 +204,12 @@ const WEB_PLUMBING_MODULES = [
   // rows and the new pages both call, so a return is finished one way
   // whichever tree it lands on.
   "linked-apps/returns",
+  // Google's own folder picker for the chapter's Drive folder (3C13, #7505):
+  // its sign-in (`drive.file`), loading Google's two scripts once per page,
+  // and the pick. Today's Drive panel and the new Connect Google Drive both
+  // call it, so a browser loads Google's scripts and holds one sign-in
+  // whichever app is showing. It imports only `@sentry/nextjs`.
+  "google-drive-picker",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

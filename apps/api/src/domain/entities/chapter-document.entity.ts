@@ -1,3 +1,4 @@
+import { MINUTES_ROOT_SERIES_KEY } from '@repo/validation';
 export interface ChapterDocument {
   id: string;
   chapter_id: string;
@@ -167,7 +168,7 @@ export type ChapterDocumentFolderInsideResult =
   | { status: 'missing' };
 
 /** `ChapterDocumentFolder.minutes_series_key` of the chapter's Minutes folder. */
-export const MINUTES_ROOT_FOLDER_KEY = 'root';
+export const MINUTES_ROOT_FOLDER_KEY = MINUTES_ROOT_SERIES_KEY;
 
 /** Whether the folder is a repeating meeting's own, made by the minutes flow. */
 export function isMinutesSeriesFolder(

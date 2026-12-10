@@ -60,6 +60,19 @@ const accessQuery = vi.hoisted(() => ({
   isError: false,
 }));
 
+// An arrival from outside hands off to the new Resources (3C13, #7305);
+// these cases open today's screen from inside the app
+// (`link-arrival.spec.ts`, `link-handoff.spec.tsx`).
+const handoffCalls = vi.hoisted(
+  () => [] as { handoff: unknown; byLink: boolean }[],
+);
+vi.mock("@/lib/links/link-handoff", () => ({
+  useLinkHandoff: (handoff: unknown, byLink: boolean) => {
+    handoffCalls.push({ handoff, byLink });
+    return false;
+  },
+}));
+
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
   usePermissionList: () => permissions,
@@ -1807,6 +1820,23 @@ describe("Documents with minutes filed in it (#5949)", () => {
   });
   afterEach(() => {
     params.mockReturnValue({});
+  });
+
+  // The route's wiring into the hand-off (3C13, #7305): an arrival from
+  // outside on the Minutes view goes to the new Resources' Minutes; one from
+  // inside the app never hands off.
+  it("hands an outside arrival on `type=minutes` to the new Resources' Minutes", () => {
+    handoffCalls.length = 0;
+    params.mockReturnValue({ type: "minutes", from: "link" });
+    render();
+    expect(handoffCalls.at(-1)).toEqual({
+      handoff: { path: "/x/resources?type=minutes", subject: null },
+      byLink: true,
+    });
+    handoffCalls.length = 0;
+    params.mockReturnValue({ type: "minutes" });
+    render();
+    expect(handoffCalls.at(-1)?.byLink).toBe(false);
   });
 
   it("opens the minutes on a tap, never the download or the share sheet", async () => {

@@ -694,11 +694,13 @@ const PUSH_LEDGER: Record<string, Entry> = {
       test: 'does not notify a recipient who has blocked the sender',
     },
   },
-  'reactions (no push exists)': {
+  // Reaction notifications (#7559): only the message's author, and never
+  // between members where either has blocked the other.
+  'reactions (chat_message_actions, to the author)': {
     status: 'masked',
     proof: {
-      spec: CHAT_REACTION_SERVICE_SPEC,
-      test: 'does not notify on a hot-path reaction action',
+      spec: 'application/services/chat-reaction-notify.service.spec.ts',
+      test: 'sends nothing when the author blocked the reactor',
     },
   },
 };
@@ -779,6 +781,19 @@ const NOTIFY_EMITTERS: Record<string, { calls: number; entries: Entry[] }> = {
       // The hand-off to `FinancialInvoiceService.notifyStripePaymentFailure`,
       // whose body quotes the invoice title.
       MEMBER_TEXT,
+    ],
+  },
+  'application/services/chat-reaction-notify.service.ts': {
+    calls: 2,
+    entries: [PUSH_LEDGER['reactions (chat_message_actions, to the author)']],
+  },
+  'application/services/chat-reaction.service.ts': {
+    calls: 1,
+    entries: [
+      {
+        status: 'no-foreign-content',
+        why: 'Hands a new reaction to `ChatReactionNotifyService.onReaction` (#7559), listed above; it writes no notification itself.',
+      },
     ],
   },
   'application/services/chat-report.service.ts': {
@@ -1634,7 +1649,6 @@ describe('chat read-surface ledger (#2324)', () => {
     expect(claimed.filter((entry) => entry === undefined)).toEqual([]);
     expect(
       Object.entries(PUSH_LEDGER)
-        .filter(([key]) => key !== 'reactions (no push exists)')
         .filter(([, entry]) => !claimed.includes(entry))
         .map(([key]) => key),
     ).toEqual([]);

@@ -677,7 +677,7 @@ export function Composer({
   const box = (
     <div
       className={cn(
-        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-field fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-mark",
+        "fr:relative fr:flex fr:min-h-composer fr:items-end fr:gap-2.5 fr:rounded-composer fr:border fr:bg-fill-field fr:py-1.5 fr:pr-1.5 fr:focus-within:border-control-mark",
         plus ? "fr:pl-1.5" : "fr:pl-5",
         dragging ? "fr:border-control-mark" : "fr:border-field-edge",
       )}

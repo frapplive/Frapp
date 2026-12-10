@@ -13,7 +13,7 @@ import {
 import { Button } from "../ui/button";
 import { Face } from "../ui/face";
 import { Group, Row } from "../ui/row";
-import { ConnectDriveDialog } from "./drive-status";
+import { ConnectDriveDialog } from "./drive-connect";
 import type { useResourceMenu } from "./resource-menu";
 import { uploadPath } from "./resource-paths";
 

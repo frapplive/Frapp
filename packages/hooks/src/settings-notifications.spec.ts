@@ -34,6 +34,17 @@ describe("notificationCategoryRows", () => {
     expect(rows.length).toBeLessThanOrEqual(NOTIFICATION_CATEGORIES.length);
   });
 
+  // A catalog key missing from the row order draws no switch in the new look
+  // at all, as "Reactions to your messages" nearly didn't (#7559). Billing is
+  // the one row hidden while dues is beta-off.
+  it("draws a row for every catalog key an officer can switch", () => {
+    const keys = new Set(notificationCategoryRows(["*"]).map((row) => row.key));
+    const missing = NOTIFICATION_CATEGORIES.map((category) => category.key)
+      .filter((key) => key !== "billing")
+      .filter((key) => !keys.has(key));
+    expect(missing).toEqual([]);
+  });
+
   it("keeps the board's order and words", () => {
     const labels = notificationCategoryRows(["*"]).map((row) => row.label);
     expect(labels.slice(0, 4)).toEqual([

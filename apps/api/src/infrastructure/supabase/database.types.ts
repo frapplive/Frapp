@@ -74,6 +74,7 @@ import type {
   ChatMute,
   ChatNotificationPreference,
   ChatPushDispatch,
+  ChatReactionPush,
   ChatScheduledMessage,
   ChatSidebarPin,
   ChatSidebarPreferences,
@@ -305,6 +306,7 @@ export interface Database {
       chat_mutes: TableDefinition<ChatMute>;
       chat_notification_preferences: TableDefinition<ChatNotificationPreference>;
       chat_push_dispatches: TableDefinition<ChatPushDispatch>;
+      chat_reaction_pushes: TableDefinition<ChatReactionPush>;
       chat_scheduled_messages: TableDefinition<ChatScheduledMessage>;
       chat_sidebar_pins: TableDefinition<ChatSidebarPin>;
       chat_sidebar_preferences: TableDefinition<ChatSidebarPreferences>;
