@@ -17,9 +17,9 @@ import {
   resolutionFailureMessage,
 } from "@repo/hooks/chat-report-copy";
 import { reportedMessageTimeline } from "@repo/chat-core/reported-message-reads";
+import { featurePage } from "@repo/hooks/settings-feature-page";
 import {
   CHAPTER_CHAT_WORDS,
-  featurePage,
   memberFallbackLabel,
   resolveAuthorLabel,
   useChannels,
@@ -640,7 +640,7 @@ const styles = StyleSheet.create({
     backgroundColor: color.raised,
   },
   head: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
-  author: { ...text("body"), fontWeight: "600", color: color.text },
+  author: { ...text("body", "semibold"), color: color.text },
   age: { marginLeft: "auto" },
   quote: {
     ...text("body"),

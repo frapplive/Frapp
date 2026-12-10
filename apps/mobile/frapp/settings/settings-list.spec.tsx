@@ -40,6 +40,17 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
+// Chapter › Chat is built (3F7, #7449) and reads the API: its own spec draws
+// it. Here a stand-in says whether it was opened in its list's place.
+const opened = vi.hoisted(() => vi.fn());
+vi.mock("./chapter-chat-screen", () => ({
+  ChapterChatScreen: (props: { straight?: boolean }) => {
+    opened(props);
+    return null;
+  },
+  ChannelsScreen: () => null,
+  ReportQueueScreen: () => null,
+}));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 
 import { openSetting } from "@/lib/settings/settings-search";
@@ -153,7 +164,9 @@ describe("the phone's Settings lists", () => {
   it("backs out of a chair's one area to the chapter's page, not a list of one", async () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsPageScreen id="chapter-chat" straight />);
-    expect(names()).not.toContain("Back to Chapter settings");
+    expect(opened).toHaveBeenCalledWith(
+      expect.objectContaining({ straight: true }),
+    );
   });
 
   it("calls nothing someone else's until the AI read answers", async () => {
