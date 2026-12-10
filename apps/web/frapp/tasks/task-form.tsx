@@ -27,20 +27,24 @@ import {
   useCreateTask,
   useMemberDisplayNames,
   useMyPermissions,
+  useAcceptAiSuggestion,
   useUpdateTask,
   useViewerUserId,
 } from "@repo/hooks";
+import { suggestedTaskRefusal } from "@repo/hooks/suggested-task-card";
 import { useCreateDraft } from "@repo/hooks/create-drafts";
 import { errorCopy } from "@repo/hooks/error-copy";
 import { useWhoChoices } from "@repo/hooks/event-who-choices";
 import { taskFormStoredOfRow, type TaskRowModel } from "@repo/hooks/task-page";
 import {
+  AI_SUGGESTION_COPY,
   can,
   CREATE_CARD_WORDS,
   TASK_SERIES_SCOPE_COPY,
   TASK_TITLE_MAX_LENGTH,
   taskFirstDue,
   taskSeriesBody,
+  taskWhoSuggestionFields,
   type TaskProofKind,
 } from "@repo/validation";
 import { calendarFormKey } from "@repo/chat-core/event-form";
@@ -170,6 +174,105 @@ export function NewTaskPane({
       onDiscard={kept.discard}
       failure={kept.failure}
       changed={kept.changed}
+    />
+  );
+}
+
+/** A suggested task as Change before creating opens it. */
+export interface SuggestionFormSeed {
+  suggestionId: string;
+  title: string;
+  description: string | null;
+  assigneeIds: string[];
+  due: string | null;
+}
+
+/**
+ * Change before creating (cutover 3B7, #7289; `spec/behavior/meetings.md`
+ * § Suggested tasks): New task's own form, opened on the suggestion as the
+ * card stood, whose Create task accepts the suggestion with exactly what the
+ * form holds, so the task is made under the officer's permission, keeps the
+ * minutes' id and is no longer offered.
+ */
+export function SuggestionTaskPane({
+  seed,
+  onClose,
+  onCreated,
+  back,
+}: {
+  seed: SuggestionFormSeed;
+  onClose: () => void;
+  onCreated: () => void;
+  back?: { to: string; onBack: () => void };
+}) {
+  const accept = useAcceptAiSuggestion();
+  const paid = usePaidWriteHold();
+  const [draft, setDraft] = useState<TaskFormDraft>(() => ({
+    ...taskFormDraftFrom({
+      title: seed.title,
+      assigneeIds: seed.assigneeIds,
+      due: seed.due,
+    }),
+    description: seed.description ?? "",
+  }));
+  const [changed, setChanged] = useState(false);
+  const [problem, setProblem] = useState<Problem>(null);
+  const [failure, setFailure] = useState<string | null>(null);
+
+  const submit = async () => {
+    const checked = checkTaskForm(draft, new Date());
+    if (!checked.ok) {
+      setProblem({ field: checked.field, text: checked.problem });
+      return;
+    }
+    setProblem(null);
+    setFailure(null);
+    const body = checked.value;
+    try {
+      await accept.mutateAsync({
+        id: seed.suggestionId,
+        task: {
+          title: body.title,
+          description: body.description ?? null,
+          ...taskWhoSuggestionFields({
+            kind: "each",
+            target: { kind: "people", userIds: draft.assigneeIds },
+          }),
+          due_date: body.due_date ?? null,
+          due_at: body.due_at ?? null,
+          point_reward: body.point_reward ?? null,
+          proof_kind: body.proof_kind ?? null,
+          recurrence_rule: body.recurrence_rule ?? null,
+        },
+      });
+      toast({ line: AI_SUGGESTION_COPY.created });
+      onCreated();
+    } catch (error) {
+      setFailure(suggestedTaskRefusal(error));
+    }
+  };
+
+  return (
+    <TaskFormFrame
+      heading={AI_SUGGESTION_COPY.change}
+      actionLabel={AI_SUGGESTION_COPY.accept}
+      draft={draft}
+      update={(next) => {
+        setProblem(null);
+        setChanged(true);
+        setDraft(next);
+      }}
+      problem={problem}
+      hold={paid.hold}
+      pending={accept.isPending || paid.loading}
+      onAction={() => void submit()}
+      onClose={onClose}
+      back={back}
+      width="fill"
+      restored={false}
+      onDiscard={onClose}
+      failure={failure}
+      changed={changed}
     />
   );
 }

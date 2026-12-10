@@ -3,7 +3,6 @@
 import {
   useEffect,
   useLayoutEffect,
-  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -11,7 +10,7 @@ import {
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { formatClockShort, formatDayTimeRange } from "@repo/formatting";
-import { memberLabel, useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
+import { useMemberDisplayNames, useViewerUserId } from "@repo/hooks";
 import {
   useMinutesEditor,
   type MinutesEditor,
@@ -30,8 +29,11 @@ import {
   type MeetingDecision,
   type MeetingTabledItem,
   type MeetingVote,
+  actionItemWhoOf,
+  withActionItemWho,
 } from "@repo/validation";
 import { closeToAddress } from "@/lib/address/address";
+import { ActionItemWhoChip } from "../events/action-item-who";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { BulletBox } from "../ui/bullet-box";
 import { Button } from "../ui/button";
@@ -44,7 +46,7 @@ import { growField } from "../ui/grow-field";
 import { IconButton } from "../ui/icon-button";
 import { PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
-import { Picker, PickerPill, type PickerOption } from "../ui/picker";
+import { PickerPill } from "../ui/picker";
 import { Popover } from "../ui/popover";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import {
@@ -58,8 +60,6 @@ import { toast } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
 
 const COPY = MINUTES_PAGE_EDITOR_COPY;
-/** A task's Nobody, in its picker. */
-const NOBODY = "";
 
 /**
  * Minutes on one page, top to bottom in the order members read them
@@ -96,7 +96,7 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  useFailureToast(ready?.failure ?? null);
+  useMinutesFailureToast(ready?.failure ?? null);
 
   return (
     <Pane>
@@ -155,8 +155,11 @@ export function MinutesEditorPage({ meetingId }: { meetingId: string }) {
   );
 }
 
-/** Each failure the editor reports, said once as a toast. */
-function useFailureToast(failure: MinutesEditorFailure | null) {
+/**
+ * Each failure the editor reports, said once as a toast: here, and on the
+ * event page that holds a draft under its tabs (3B7).
+ */
+export function useMinutesFailureToast(failure: MinutesEditorFailure | null) {
   const said = useRef<MinutesEditorFailure | null>(null);
   useEffect(() => {
     if (!failure || failure === said.current) return;
@@ -559,19 +562,6 @@ function Tasks({
   onAdd: () => void;
 }) {
   const [focusAt, setFocusAt] = useFocusAt();
-  const { byId } = useMemberDisplayNames();
-  const people = useMemo<PickerOption<string>[]>(
-    () => [
-      { value: NOBODY, label: COPY.nobody },
-      ...Object.keys(byId)
-        .map((userId) => ({
-          value: userId,
-          label: memberLabel(byId[userId], userId),
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    ],
-    [byId],
-  );
   return (
     <section className="fr:flex fr:flex-col fr:gap-2">
       <SectionHeader title={COPY.tasks} count={items.length || undefined} />
@@ -585,22 +575,12 @@ function Tasks({
               focus={focusAt === index}
               onChange={(text) => onChange(replaceAt(items, index, { ...item, text }))}
             />
-            <Picker
-              size="chip"
-              align="end"
+            <ActionItemWhoChip
               label={COPY.who}
               placeholder={COPY.nobody}
-              value={item.owner_user_id ?? NOBODY}
-              options={people}
-              onChange={(owner) =>
-                onChange(
-                  replaceAt(items, index, {
-                    ...item,
-                    owner_user_id: owner === NOBODY ? null : owner,
-                    assignee_ids: null,
-                    audience: null,
-                  }),
-                )
+              who={actionItemWhoOf(item)}
+              onChange={(who) =>
+                onChange(replaceAt(items, index, withActionItemWho(item, who)))
               }
             />
             <DateField

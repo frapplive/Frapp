@@ -27,6 +27,7 @@ import {
   useMeetings,
   useMembers,
   useMyPermissions,
+  isWaitingTask,
   useSendAiSuggestionToNextAgenda,
   useUndoAiSuggestionNextAgenda,
   existingTaskLine,
@@ -133,9 +134,7 @@ export interface RowEdits {
   due?: string;
 }
 
-export function isWaitingTask(item: AiSuggestion): item is WaitingSuggestion {
-  return item.kind === "task" && item.task !== null;
-}
+export { isWaitingTask };
 
 export function dueEntryOf(task: SuggestedTask): string {
   return task.due_date

@@ -1,9 +1,10 @@
 /**
- * `useEventMinutes` and `useMinutesPart` (3B2 and 3B4, #7280 and #7287):
- * an event's posted minutes as its page lays them out, and nothing for an
- * event with none or with only a draft, so it keeps the no-tabs body (R15).
+ * `useEventMinutes` and `useMinutesPart` (3B2, 3B4 and 3B7, #7280, #7287
+ * and #7289): an event's posted minutes as its page lays them out, the
+ * reader's own draft under the same tabs, and nothing for an event with none
+ * or with someone else's draft, so it keeps the no-tabs body (R15).
  */
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_MEETING_CONTENT } from "@repo/validation";
 import { useEventMinutes, useMinutesPart } from "./event-minutes";
@@ -17,7 +18,12 @@ const state = vi.hoisted(() => ({
   tracking: [] as unknown[],
   on: true,
   enabled: [] as boolean[],
+  drafting: null as unknown,
+  update: vi.fn(),
 }));
+
+/** Stored minutes are read through their schema, which takes ids as UUIDs. */
+const TESS_ID = "11111111-1111-4111-8111-111111111111";
 
 const query = (data: unknown, error: unknown = null) => ({
   data,
@@ -50,6 +56,9 @@ vi.mock("./use-meetings", () => ({
   useMeeting: (id: string | null) =>
     query(id ? state.meeting : undefined, id ? state.meetingError : null),
   useMeetingActionItemTasks: () => query(state.marks),
+  useMeetingDraft: () => query(state.drafting),
+  useUpdateMeeting: () => ({ mutateAsync: state.update }),
+  usePostMeeting: () => ({ mutateAsync: vi.fn() }),
 }));
 
 function meeting(fields: Record<string, unknown> = {}) {
@@ -103,6 +112,8 @@ beforeEach(() => {
   state.tracking = [{ event: { id: "e2" }, tasks: [] }, { event: null, tasks: [] }];
   state.on = true;
   state.enabled = [];
+  state.drafting = null;
+  state.update = vi.fn();
 });
 
 describe("useEventMinutes", () => {
@@ -111,7 +122,82 @@ describe("useEventMinutes", () => {
     expect(renderHook(() => useEventMinutes("e1")).result.current).toEqual({
       status: "none",
     });
-    state.list = [{ id: "m1", status: "draft" }];
+    // Someone else's draft is theirs until it posts.
+    state.list = [{ id: "m1", status: "draft", created_by: "poster" }];
+    state.meeting = meeting({ status: "draft", can_edit: true });
+    expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
+      "none",
+    );
+  });
+
+  it("is none for the reader's own draft while Frapp drafts it, or while it is empty", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = meeting({ status: "draft", can_edit: true });
+    state.drafting = { status: "drafting" };
+    expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
+      "none",
+    );
+    state.drafting = null;
+    state.meeting = meeting({
+      status: "draft",
+      can_edit: true,
+      content: EMPTY_MEETING_CONTENT,
+    });
+    expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
+      "none",
+    );
+  });
+
+  it("lays out the reader's own draft under the tabs, its action items by who (3B7)", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = meeting({
+      status: "draft",
+      can_edit: true,
+      posted_at: null,
+      posted_by: null,
+      updated_at: "2026-11-29T22:00:00.000Z",
+      content: {
+        ...meeting().content,
+        action_items: [
+          { text: "Order chairs", owner_user_id: TESS_ID, due_date: "2026-12-11" },
+          { text: "Ask about a washer", owner_user_id: null, due_date: null },
+          { text: "Submit your housing form", owner_user_id: null, due_date: null, audience: "invited" },
+        ],
+      },
+    });
+    const { result } = renderHook(() => useEventMinutes("e1"));
+    const minutes = result.current;
+    if (minutes.status !== "draft") throw new Error(minutes.status);
+    expect(minutes.tabs).toEqual(["summary", "notes", "tasks", "people"]);
+    expect(minutes.summary.yours).toEqual([]);
+    // Read only: a draft offers no event from Coming up.
+    expect(minutes.summary.comingUp.map((row) => row.eventId)).toEqual([null, null]);
+    expect(minutes.notes.decisions).toHaveLength(2);
+    expect(minutes.tasks.named.map((row) => row.title)).toEqual([
+      "Order chairs",
+      "Submit your housing form",
+    ]);
+    expect(minutes.tasks.named[1]?.whoLabel).toBe("Everyone invited");
+    expect(minutes.tasks.nobody.map((row) => row.title)).toEqual([
+      "Ask about a washer",
+    ]);
+
+    // A name set on the tab shows at once, through the editor's draft.
+    act(() => {
+      const items = minutes.editor.draft.content.action_items.map((item, index) =>
+        index === 1 ? { ...item, owner_user_id: TESS_ID } : item,
+      );
+      minutes.editor.edit({ action_items: items });
+    });
+    const after = result.current;
+    if (after.status !== "draft") throw new Error(after.status);
+    expect(after.tasks.nobody).toEqual([]);
+    expect(after.tasks.named.map((row) => row.index)).toEqual([0, 1, 2]);
+  });
+
+  it("reads a draft nobody here may edit as none", () => {
+    state.list = [{ id: "m1", status: "draft", created_by: "me" }];
+    state.meeting = meeting({ status: "draft", can_edit: false });
     expect(renderHook(() => useEventMinutes("e1")).result.current.status).toBe(
       "none",
     );

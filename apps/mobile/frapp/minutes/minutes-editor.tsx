@@ -1,9 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useRouter } from "expo-router";
 import { formatClockShort } from "@repo/formatting";
 import {
-  useChapterRoster,
   useMemberDisplayNames,
   useViewerUserId,
 } from "@repo/hooks";
@@ -36,8 +35,8 @@ import { Button, IconButton } from "../ui/button";
 import { Chip } from "../ui/chip";
 import { DateField } from "../ui/date-field";
 import { Field, TextArea, TextField } from "../ui/field";
+import { ActionItemWhoChip } from "../events/action-item-who";
 import { Header } from "../ui/header";
-import { Picker, type PickerOption } from "../ui/picker";
 import { useAccent } from "../ui/provider";
 import { Screen } from "../ui/screen";
 import { Group, Row } from "../ui/row";
@@ -53,9 +52,6 @@ import {
 import { Symbol } from "../ui/symbol";
 import { toast, toastLine } from "../ui/toast";
 import { useUnsavedGuard } from "../ui/unsaved-guard";
-
-/** The task picker's value for nobody named. */
-const NOBODY = "";
 
 /**
  * The one-page minutes editor on the phone (cutover 3B6, #7288;
@@ -121,6 +117,29 @@ function failureTitle(kind: "save" | "post" | "load"): string {
       : MINUTES_EDITOR_COPY.loadFailed;
 }
 
+/**
+ * Each failure the editor reports, said once as a toast; the words stay on
+ * screen. A failed save stays set, so the bar reads Not saved until the
+ * next keystroke. Here, and on the event screen that holds a draft under
+ * its tabs (3B7).
+ */
+export function useMinutesFailureToast(
+  editor: Pick<MinutesEditor, "failure" | "clearFailure"> | null,
+) {
+  const failure = editor?.failure ?? null;
+  const clearFailure = useRef(editor?.clearFailure);
+  useLayoutEffect(() => {
+    clearFailure.current = editor?.clearFailure;
+  });
+  useEffect(() => {
+    if (!failure) return;
+    toast({
+      line: toastLine(failureTitle(failure.kind), errorCopy(failure.error)),
+    });
+    if (failure.kind !== "save") clearFailure.current?.();
+  }, [failure]);
+}
+
 function Editor({ editor }: { editor: MinutesEditor }) {
   const router = useRouter();
   const viewerId = useViewerUserId();
@@ -131,20 +150,8 @@ function Editor({ editor }: { editor: MinutesEditor }) {
     changed: editor.dirty && (!isDraft || editor.stale),
   });
 
-  // A failure is said once, as a toast; the words stay on screen. A failed
-  // save stays set, so the bar reads Not saved until the next keystroke.
+  useMinutesFailureToast(editor);
   const { failure } = editor;
-  const clearFailure = useRef(editor.clearFailure);
-  useLayoutEffect(() => {
-    clearFailure.current = editor.clearFailure;
-  });
-  useEffect(() => {
-    if (!failure) return;
-    toast({
-      line: toastLine(failureTitle(failure.kind), errorCopy(failure.error)),
-    });
-    if (failure.kind !== "save") clearFailure.current();
-  }, [failure]);
 
   // Back goes where the header says: the event, or Calendar for minutes
   // with no meeting (a cold link's stack has the tabs' first place under
@@ -522,7 +529,10 @@ function DecisionRow({
   );
 }
 
-/** A task: what needs doing, then who and by when, and x. */
+/**
+ * A task: what needs doing, then who (one member, several, or everyone
+ * invited, #7289) and by when, and x.
+ */
 function TaskRow({
   n,
   item,
@@ -534,7 +544,6 @@ function TaskRow({
   onChange: (patch: Partial<MeetingActionItem>) => void;
   onRemove: () => void;
 }) {
-  const people = usePeopleOptions();
   return (
     <View style={styles.editRow}>
       <View style={styles.editWords}>
@@ -545,16 +554,15 @@ function TaskRow({
           label={MINUTES_EDITOR_COPY.actionItem.label(n)}
         />
         <View style={styles.pickers}>
-          <Picker<string>
-            size="chip"
+          <ActionItemWhoChip
+            item={item}
             label={MINUTES_PAGE_EDITOR_COPY.who}
-            value={item.owner_user_id ?? NOBODY}
-            options={people}
-            onChange={(picked) =>
+            placeholder={MINUTES_PAGE_EDITOR_COPY.nobody}
+            onChange={(next) =>
               onChange({
-                owner_user_id: picked === NOBODY ? null : picked,
-                assignee_ids: null,
-                audience: null,
+                owner_user_id: next.owner_user_id,
+                assignee_ids: next.assignee_ids,
+                audience: next.audience,
               })
             }
           />
@@ -574,23 +582,6 @@ function TaskRow({
         onPress={onRemove}
       />
     </View>
-  );
-}
-
-/** Nobody, then the chapter's members by name. */
-function usePeopleOptions(): PickerOption<string>[] {
-  const roster = useChapterRoster();
-  return useMemo(
-    () => [
-      { value: NOBODY, label: MINUTES_PAGE_EDITOR_COPY.nobody },
-      ...(roster.data ?? [])
-        .map((member) => ({
-          value: member.user_id,
-          label: memberLabel(member.display_name, member.user_id),
-        }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    ],
-    [roster.data],
   );
 }
 

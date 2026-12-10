@@ -50,18 +50,38 @@ vi.mock("@repo/hooks", () => ({
   useCurrentChapter: () => ({ data: undefined }),
   useViewerUserId: () => "me",
   useMemberDisplayNames: () => ({
-    nameFor: (id: string) => (id === "u2" ? "Tess Vaughn" : null),
-  }),
-  useChapterRoster: () => ({
-    data: [{ user_id: "u2", display_name: "Tess Vaughn", title: null }],
+    nameFor: (id: string) =>
+      id === "u2" ? "Tess Vaughn" : id === "u3" ? "Sam Whitlock" : null,
   }),
 }));
+vi.mock("@repo/hooks/event-who-choices", async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import("@repo/hooks/event-who-choices")>();
+  const members = [
+    { user_id: "u2", display_name: "Tess Vaughn" },
+    { user_id: "u3", display_name: "Sam Whitlock" },
+  ];
+  return {
+    ...real,
+    useWhoChoices: () => ({
+      ...real.whoChoicesFrom([], [], members, {
+        people: true,
+        roles: false,
+        rolesLoaded: true,
+        tiersLoaded: true,
+      }),
+      loading: false,
+      failed: false,
+    }),
+  };
+});
 
 import { formatClockShort } from "@repo/formatting";
 import {
   EMPTY_MEETING_CONTENT,
   MEETING_COPY,
   MINUTES_EDITOR_COPY,
+  MINUTES_DRAFT_COPY,
   MINUTES_PAGE_EDITOR_COPY,
   UNSAVED_CHANGES_WORDS,
   type MeetingContent,
@@ -71,6 +91,17 @@ import { FrappUi } from "@/frapp/ui/provider";
 import { screenText } from "@/test/screen-text";
 
 type Ready = Extract<MinutesEditorRead, { status: "ready" }>;
+
+/** The words under a node, joined: a checkbox's label. */
+function screenTextOf(node: { children: unknown[] }): string {
+  return node.children
+    .map((child) =>
+      typeof child === "string"
+        ? child
+        : screenTextOf(child as { children: unknown[] }),
+    )
+    .join("");
+}
 
 const CONTENT: MeetingContent = {
   ...EMPTY_MEETING_CONTENT,
@@ -344,6 +375,61 @@ describe("the minutes editor on the phone", () => {
     ).toBeGreaterThan(0);
     await press(MINUTES_PAGE_EDITOR_COPY.addTask);
     expect(read.addRow).toHaveBeenCalledWith("action_items");
+  });
+
+  it("keeps a task's several people, and adds one more from the finder (#7289)", async () => {
+    const read = ready({
+      draft: {
+        meeting_type: "chapter",
+        other_label: "",
+        content: {
+          ...CONTENT,
+          action_items: [
+            { text: "Order twelve chairs", owner_user_id: null, due_date: null, assignee_ids: ["u2"] },
+          ],
+        },
+      },
+    });
+    state.read = read;
+    await draw();
+    await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
+    const sam = tree!.root.find(
+      (node) =>
+        typeof node.props.onCheckedChange === "function" &&
+        screenTextOf(node) === "Sam Whitlock",
+    );
+    await act(async () => sam.props.onCheckedChange(true));
+    expect(read.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        expect.objectContaining({
+          owner_user_id: null,
+          assignee_ids: ["u2", "u3"],
+          audience: null,
+        }),
+      ],
+    });
+  });
+
+  it("gives a task to everyone invited from the finder", async () => {
+    const read = ready();
+    state.read = read;
+    await draw();
+    await press(`${MINUTES_PAGE_EDITOR_COPY.who}, Tess Vaughn`);
+    const everyone = tree!.root.find(
+      (node) =>
+        typeof node.props.onCheckedChange === "function" &&
+        screenTextOf(node) === MINUTES_DRAFT_COPY.everyoneInvited,
+    );
+    await act(async () => everyone.props.onCheckedChange(true));
+    expect(read.edit).toHaveBeenLastCalledWith({
+      action_items: [
+        expect.objectContaining({
+          owner_user_id: null,
+          assignee_ids: null,
+          audience: "invited",
+        }),
+      ],
+    });
   });
 
   it("opens Announcements on Add, and Tabled with a row to fill in", async () => {

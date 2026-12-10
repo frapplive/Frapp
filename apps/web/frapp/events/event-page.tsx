@@ -17,8 +17,11 @@ import {
 import {
   EVENT_PAGE_COPY,
   eventWebHref,
+  MEETING_COPY,
+  MINUTES_DRAFT_COPY,
   MINUTES_PAGE_COPY,
   WEB_ADDRESS_PARAMS,
+  minutesTabAddressValue,
 } from "@repo/validation";
 import { pushAddress, replaceAddress } from "@/lib/address/address";
 import { usePaidWriteHold } from "../chat/chapter-modules";
@@ -36,6 +39,9 @@ import {
 } from "../ui/states";
 import { EventAgenda } from "./event-agenda";
 import { AskExcuseDialog, EventExcuses, MyExcuse } from "./event-excuses";
+import { useMinutesFailureToast } from "../minutes/minutes-editor";
+import { SuggestionTaskPane, type SuggestionFormSeed } from "../tasks/task-form";
+import { toast } from "../ui/toast";
 import { EventMinutes } from "./event-minutes";
 import { openMinutesEditor } from "./minutes-not-yet";
 import { EventPeople } from "./event-people";
@@ -44,6 +50,8 @@ import { EventPeople } from "./event-people";
 const EXCUSE_PARAM = WEB_ADDRESS_PARAMS.events.excuse;
 /** Take / Edit attendance over the event (`?attend=1`, 3A7, #7006). */
 const ATTEND_PARAM = WEB_ADDRESS_PARAMS.events.attend;
+/** The minutes' tab (`&tab=tasks`). */
+const TAB_PARAM = WEB_ADDRESS_PARAMS.events.tab;
 
 /** Edit, the new form over the event's place (`&edit=1`, 3A9, #7008). */
 function editorPath(eventId: string): string {
@@ -70,6 +78,12 @@ type Ready = Extract<EventPageData, { status: "ready" }>;
  * edit them (R15: the event's Edit stays the event's), which opens the
  * one-page editor (`/events?minutes=<id>`, 3B6, #7288). Edit opens the
  * event's form (`&edit=1`, 3A9, #7008).
+ *
+ * The reader's own draft (3B7, #7289; R7Draft) takes the header: Edit opens
+ * the one-page editor and Post minutes is the one main button, posting with
+ * the named action items made tasks and landing on Tasks; the event's own
+ * Edit moves to the ⋯. A suggested task's Change before creating opens New
+ * task's form on it in the page's place, and Back comes here again.
  */
 export function EventPage({ eventId }: { eventId: string }) {
   const router = useRouter();
@@ -78,11 +92,25 @@ export function EventPage({ eventId }: { eventId: string }) {
   const minutes = useEventMinutes(eventId);
   const minutesPeople = useMinutesPeople(
     page,
-    minutes.status === "posted" ? minutes.meeting : null,
+    minutes.status === "posted" || minutes.status === "draft"
+      ? minutes.meeting
+      : null,
   );
   const hold = usePaidWriteHold();
   const calendar = shellPage(PLACE_PATHS.calendar);
   const [asking, setAsking] = useState(false);
+  const [changing, setChanging] = useState<SuggestionFormSeed | null>(null);
+  const draft = minutes.status === "draft" ? minutes : null;
+  useMinutesFailureToast(draft?.editor.failure ?? null);
+  // A draft saves itself as typing rests; leaving the tab within that pause
+  // asks first, as the editor does.
+  const draftDirty = !!draft?.editor.dirty;
+  useEffect(() => {
+    if (!draftDirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [draftDirty]);
 
   // `?excuse=1` (a notification's or a chat card's Can't make it) opens the
   // ask once it can be asked, then leaves the address.
@@ -102,6 +130,20 @@ export function EventPage({ eventId }: { eventId: string }) {
   }, [wantsAsk, offer, settled]);
 
   const title = page.status === "ready" ? page.event.name : calendar.title;
+  if (changing) {
+    return (
+      <SuggestionTaskPane
+        seed={changing}
+        back={{ to: title, onBack: () => setChanging(null) }}
+        onClose={() => setChanging(null)}
+        onCreated={() => setChanging(null)}
+      />
+    );
+  }
+  const editEvent =
+    page.status === "ready" && page.canEdit
+      ? () => router.push(editorPath(eventId))
+      : null;
   return (
     <Pane>
       <PaneHeader
@@ -111,24 +153,56 @@ export function EventPage({ eventId }: { eventId: string }) {
           onBack: () => router.push(PLACE_PATHS.calendar),
         }}
         action={
-          page.status === "ready" && page.canEdit ? (
-            <Button unmet={hold.hold} onClick={() => router.push(editorPath(eventId))}>
+          page.status === "ready" && draft ? (
+            <div className="fr:flex fr:items-center fr:gap-2">
+              <Button onClick={() => openMinutesEditor(draft.meeting.id)}>
+                {MINUTES_DRAFT_COPY.edit}
+              </Button>
+              <Button
+                variant="main"
+                pending={draft.editor.posting}
+                onClick={async () => {
+                  if (!(await draft.editor.post())) return;
+                  toast({ line: MINUTES_DRAFT_COPY.postedToast });
+                  // Posted minutes open on Tasks, where the named items now
+                  // stand as tasks.
+                  replaceAddress({
+                    [TAB_PARAM]: minutesTabAddressValue("tasks", draft.tabs),
+                  });
+                }}
+              >
+                {draft.editor.posting
+                  ? MINUTES_DRAFT_COPY.posting
+                  : MINUTES_DRAFT_COPY.post}
+              </Button>
+            </div>
+          ) : editEvent ? (
+            <Button unmet={hold.hold} onClick={editEvent}>
               {EVENT_PAGE_WORDS.edit}
             </Button>
           ) : undefined
         }
         more={
-          page.status === "ready" &&
-          minutes.status === "posted" &&
-          minutes.canEdit
-            ? [
-                {
-                  label: MINUTES_PAGE_COPY.editMinutes,
-                  icon: <Pencil />,
-                  onSelect: () => openMinutesEditor(minutes.meeting.id),
-                },
-              ]
-            : undefined
+          page.status !== "ready"
+            ? undefined
+            : minutes.status === "posted" && minutes.canEdit
+              ? [
+                  {
+                    label: MINUTES_PAGE_COPY.editMinutes,
+                    icon: <Pencil />,
+                    onSelect: () => openMinutesEditor(minutes.meeting.id),
+                  },
+                ]
+              : draft && editEvent
+                ? [
+                    {
+                      label: MINUTES_DRAFT_COPY.editEvent,
+                      icon: <Pencil />,
+                      onSelect: editEvent,
+                      disabled: hold.hold !== null,
+                    },
+                  ]
+                : undefined
         }
         onClose={calendar.closes ? () => router.push(CHAT_PATH) : undefined}
       />
@@ -139,6 +213,7 @@ export function EventPage({ eventId }: { eventId: string }) {
           minutesPeople={minutesPeople}
           onAsk={() => setAsking(true)}
           onAttend={() => pushAddress({ [ATTEND_PARAM]: "1" })}
+          onChangeSuggestion={setChanging}
         />
       </PaneBody>
       {page.status === "ready" ? (
@@ -160,12 +235,14 @@ function EventPageBody({
   minutesPeople,
   onAsk,
   onAttend,
+  onChangeSuggestion,
 }: {
   page: EventPageData;
   minutes: EventMinutesData;
   minutesPeople: MinutesPeople | null;
   onAsk: () => void;
   onAttend: () => void;
+  onChangeSuggestion: (seed: SuggestionFormSeed) => void;
 }) {
   switch (page.status) {
     case "loading":
@@ -185,14 +262,39 @@ function EventPageBody({
       // Posted minutes hold who came in their People tab, Edit attendance
       // with it, so the page doesn't say it twice (3B3). A chapter that
       // shows readers no attendance has no People tab, and keeps the page's.
-      const peopleInTab = minutes.status === "posted" && minutesPeople !== null;
+      const peopleInTab =
+        (minutes.status === "posted" || minutes.status === "draft") &&
+        minutesPeople !== null;
       const editInTab = peopleInTab && minutesPeople?.status === "ready";
       return (
         <>
           <EventHead
             page={page}
-            posted={minutes.status === "posted" ? minutes.postedLine : null}
+            posted={
+              minutes.status === "posted"
+                ? minutes.postedLine
+                : minutes.status === "draft"
+                  ? minutes.savedLine
+                  : null
+            }
+            draft={minutes.status === "draft"}
           />
+          {minutes.status === "draft" && minutes.editor.stale ? (
+            <div
+              role="alert"
+              className="fr:flex fr:items-center fr:gap-3 fr:rounded-group fr:border fr:border-warn-edge fr:bg-warn-wash fr:px-control-inset fr:py-3"
+            >
+              <p className="fr:m-0 fr:min-w-0 fr:flex-1 fr:text-label fr:text-text">
+                {MEETING_COPY.stale}
+              </p>
+              <Button
+                size="small"
+                onClick={() => void minutes.editor.loadTheirs()}
+              >
+                {MEETING_COPY.loadTheirs}
+              </Button>
+            </div>
+          ) : null}
           {page.live || (page.phase === "live" && page.attendanceAction) ? (
             <LiveCard
               live={page.live}
@@ -216,6 +318,7 @@ function EventPageBody({
             people={minutesPeople}
             peopleWaiting={<EventPeople page={page} />}
             onAttend={onAttend}
+            onChangeSuggestion={onChangeSuggestion}
           />
           {/* Keyed by meeting: a half-typed item, or a change still waiting
               to save, must not carry over to another event. */}
@@ -240,12 +343,21 @@ function EventPageBody({
  * by who posted the minutes once they are (R7Meeting). The name is the
  * header's `h1` too, read aloud there, so here it is drawn only.
  */
-function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
+function EventHead({
+  page,
+  posted,
+  draft,
+}: {
+  page: Ready;
+  posted: string | null;
+  /** The reader's own draft: its chip by the type (R7Draft). */
+  draft: boolean;
+}) {
   const color = eventColorOf(page.type?.color ?? null);
   const meta = [posted, page.meta].filter(Boolean).join(" · ");
   return (
     <div className="fr:flex fr:flex-col fr:gap-1">
-      {page.type || page.required ? (
+      {page.type || page.required || draft ? (
         <div className="fr:flex fr:items-center fr:gap-2 fr:text-label fr:text-text-muted">
           {page.type ? (
             <span className="fr:flex fr:items-center fr:gap-2">
@@ -254,6 +366,7 @@ function EventHead({ page, posted }: { page: Ready; posted: string | null }) {
             </span>
           ) : null}
           {page.required ? <Chip>{EVENT_PAGE_COPY.required}</Chip> : null}
+          {draft ? <Chip>{MINUTES_DRAFT_COPY.badge}</Chip> : null}
         </div>
       ) : null}
       <p aria-hidden="true" className="fr:m-0 fr:text-display fr:text-text">

@@ -29,6 +29,8 @@ import {
  *   when it last saved; Post saves first and a failure keeps every word.
  * - Posted minutes keep Cancel and Save: an edit there changes what members
  *   already read.
+ * - Post asks for the tasks (`create_tasks`): each action item that names
+ *   someone becomes a task as the minutes post (#6449, #7289).
  * - Every save names the version it was read from. A refusal
  *   (`meeting.stale`) keeps the typing on screen and sets `stale`, so the
  *   page says someone else saved and offers Load their version
@@ -310,9 +312,12 @@ export function useMinutesEditorOver(
           ? (await save())?.updated_at
           : loadedAtRef.current;
         if (!expected) return false;
+        // The new look's post makes the named action items tasks as it posts
+        // (#6449; R7Draft: "Lines with a name become tasks when it posts").
         const posted = await postMutation.mutateAsync({
           id: meeting.id,
           expectedUpdatedAt: expected,
+          createTasks: true,
         });
         adopt(posted);
         return true;

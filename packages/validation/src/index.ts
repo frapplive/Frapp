@@ -220,6 +220,7 @@ export * from "./minutes-event-patch";
 // Minutes drafted first: start, drafting and review, in both apps' words.
 export * from "./minutes-flow";
 // A meeting with no posted minutes, and the one-page editor, in the new app (#7281, #7288).
+export * from "./minutes-draft-tasks";
 export * from "./minutes-not-yet";
 // A posted meeting's tabs and parts on its event page, and the transcript's find (#7280).
 export * from "./minutes-parts";

@@ -11,7 +11,9 @@ import {
   type MinutesTaskRow,
   type MinutesTasksFilter,
   type MinutesYoursRow,
+  type DraftMinutes,
   type PostedMinutes,
+  type TabbedMinutes,
 } from "@repo/hooks/event-minutes";
 import {
   MINUTES_DECISIONS_SHOWN,
@@ -23,6 +25,9 @@ import {
   MINUTES_PAGE_COPY,
   MINUTES_TAB_COPY,
   MINUTES_YOURS_STATUS,
+  MINUTES_DRAFT_COPY,
+  type MeetingActionItem,
+  type MinutesDraftTaskRow,
   type MinutesPart,
   type MinutesTab,
 } from "@repo/validation";
@@ -31,9 +36,11 @@ import { useComingUpTracking } from "@repo/hooks/coming-up-tracking";
 import { asRoute } from "@/lib/href";
 import { eventPath, newEventPath, taskPath } from "../shell/places";
 import { color, radius, size, space, text } from "../theme";
+import { DateField } from "../ui/date-field";
 import { TaskCircle } from "../ui/day-list";
 import { Face, FaceStack } from "../ui/face";
 import { FilterButton } from "../ui/filter-button";
+import { MoreMenu } from "../ui/menu";
 import { Group, Row } from "../ui/row";
 import { LinkButton, SectionHeader } from "../ui/section-header";
 import { Choice, Tabs } from "../ui/segments";
@@ -45,6 +52,7 @@ import {
 } from "../ui/states";
 import { StatusSymbol } from "../ui/status-symbol";
 import { Symbol } from "../ui/symbol";
+import { ActionItemWhoChip } from "./action-item-who";
 
 /**
  * A posted meeting's tabs on its event screen (cutover 3B2 and 3B3, #7280
@@ -58,6 +66,11 @@ import { Symbol } from "../ui/symbol";
  * A Notes row pushes its part on its own screen (3B4, `minutes-part.tsx`).
  * Edit attendance stays the screen's action bar, beside who came (3A7), so
  * People draws no second button for it.
+ *
+ * The author's own draft is reviewed under the same tabs before it posts
+ * (3B7, #7289; R7Phones 8): Summary and Notes as they will read, Coming up
+ * read only, and Tasks as the action items stand, each with its who and its
+ * date to set, saved through the draft's editor (`DraftMinutes.editor`).
  */
 export function MinutesTabs({
   minutes,
@@ -67,7 +80,7 @@ export function MinutesTabs({
   onTab,
   onOpenPart,
 }: {
-  minutes: PostedMinutes;
+  minutes: TabbedMinutes;
   /** `null` where the chapter shows readers no attendance: no People tab. */
   people: MinutesPeople | null;
   /** What People draws while the taker's roster is on its way, or failed. */
@@ -77,9 +90,16 @@ export function MinutesTabs({
   onOpenPart: (part: MinutesPart) => void;
 }) {
   const content = {
-    summary: <MinutesSummary summary={minutes.summary} />,
+    summary: (
+      <MinutesSummary summary={minutes.summary} draft={"editor" in minutes} />
+    ),
     notes: <MinutesNotes notes={minutes.notes} onOpenPart={onOpenPart} />,
-    tasks: <MinutesTasksTab tasks={minutes.tasks} />,
+    tasks:
+      "editor" in minutes ? (
+        <DraftTasksTab minutes={minutes} />
+      ) : (
+        <MinutesTasksTab tasks={minutes.tasks} />
+      ),
     people: people ? (
       <MinutesPeopleTab people={people} waiting={peopleWaiting} />
     ) : null,
@@ -92,6 +112,10 @@ export function MinutesTabs({
       tabs={minutesTabsShown(minutes.tabs, people).map((value) => ({
         value,
         label: MINUTES_TAB_COPY.tabs[value],
+        // A draft's Tasks counts its action items (R7Phones 8: "Tasks 18").
+        ...(value === "tasks" && "editor" in minutes && minutes.tasks.total > 0
+          ? { count: minutes.tasks.total }
+          : {}),
         content: <View style={styles.tab}>{content[value]}</View>,
       }))}
     />
@@ -109,9 +133,19 @@ export function minutesTabsShown(
   return people ? tabs : tabs.filter((tab) => tab !== "people");
 }
 
-/** Summary (R7Phones 2): yours, In short, Coming up. */
-function MinutesSummary({ summary }: { summary: PostedMinutes["summary"] }) {
-  const canAddEvents = useComingUpTracking(NO_DATES).canCreateEvents;
+/**
+ * Summary (R7Phones 2): yours, In short, Coming up. A draft's Coming up is
+ * read only: nothing goes on the calendar before it posts.
+ */
+function MinutesSummary({
+  summary,
+  draft = false,
+}: {
+  summary: TabbedMinutes["summary"];
+  draft?: boolean;
+}) {
+  const canAddEvents =
+    useComingUpTracking(NO_DATES).canCreateEvents && !draft;
   return (
     <>
       {summary.yours.length > 0 ? (
@@ -232,7 +266,7 @@ function MinutesNotes({
   notes,
   onOpenPart,
 }: {
-  notes: PostedMinutes["notes"];
+  notes: TabbedMinutes["notes"];
   onOpenPart: (part: MinutesPart) => void;
 }) {
   return (
@@ -489,6 +523,105 @@ function MinutesTasksTab({ tasks }: { tasks: PostedMinutes["tasks"] }) {
 }
 
 /**
+ * A draft's Tasks (R7Phones 8, R7Draft): Has someone, the items that become
+ * tasks when it posts, then Nobody named, in the minutes and not yet tasks.
+ * Three show in each, then Show all. Each row's who and date are set in
+ * place, and its ⋯ removes it; every change is the draft's editor's.
+ */
+function DraftTasksTab({ minutes }: { minutes: DraftMinutes }) {
+  const { tasks, editor } = minutes;
+  const items = editor.draft.content.action_items;
+  const change = (index: number, next: MeetingActionItem) =>
+    editor.edit({
+      action_items: items.map((item, at) => (at === index ? next : item)),
+    });
+  const remove = (index: number) =>
+    editor.edit({ action_items: items.filter((_, at) => at !== index) });
+  const render = (row: MinutesDraftTaskRow) => {
+    const item = items[row.index];
+    return item ? (
+      <DraftTaskRow
+        key={row.index}
+        row={row}
+        item={item}
+        onChange={(next) => change(row.index, next)}
+        onRemove={() => remove(row.index)}
+      />
+    ) : null;
+  };
+  return (
+    <>
+      {tasks.total === 0 ? <EmptyLine line={MINUTES_DRAFT_COPY.none} /> : null}
+      {tasks.named.length > 0 ? (
+        <CutSection
+          title={MINUTES_DRAFT_COPY.hasSomeone}
+          count={tasks.named.length}
+          rows={tasks.named}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+      {tasks.nobody.length > 0 ? (
+        <CutSection
+          title={MINUTES_DRAFT_COPY.nobodyNamed}
+          count={`${tasks.nobody.length} · ${MINUTES_DRAFT_COPY.notYetTasks}`}
+          rows={tasks.nobody}
+          shown={MINUTES_TASKS_SHOWN}
+          render={render}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** One of a draft's action items: its words, who, when, and ⋯. */
+function DraftTaskRow({
+  row,
+  item,
+  onChange,
+  onRemove,
+}: {
+  row: MinutesDraftTaskRow;
+  item: MeetingActionItem;
+  onChange: (next: MeetingActionItem) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <View style={styles.draftRow}>
+      <View style={styles.draftWords}>
+        <Text style={styles.draftTitle}>{row.title}</Text>
+        <View style={styles.draftChips}>
+          <ActionItemWhoChip
+            item={item}
+            label={MINUTES_DRAFT_COPY.who(row.title)}
+            onChange={onChange}
+          />
+          <DateField
+            size="chip"
+            label={MINUTES_DRAFT_COPY.due(row.title)}
+            placeholder={MINUTES_DRAFT_COPY.addDate}
+            value={row.due}
+            onChange={(due_date) => onChange({ ...item, due_date })}
+          />
+        </View>
+      </View>
+      <MoreMenu
+        label={MINUTES_DRAFT_COPY.more(row.title)}
+        size="base"
+        entries={[
+          {
+            label: MINUTES_DRAFT_COPY.remove,
+            icon: "delete",
+            danger: true,
+            onSelect: onRemove,
+          },
+        ]}
+      />
+    </View>
+  );
+}
+
+/**
  * A section of rows that shows its first few, then Show all (the minutes'
  * preview rule, `minutesPreviewCuts`): Tasks' and People's sections.
  */
@@ -667,6 +800,18 @@ const styles = StyleSheet.create({
   decisionVote: { ...text("meta"), color: color.textMuted },
   chevronOpen: { transform: [{ rotate: "180deg" }] },
   inset: { paddingHorizontal: size.screenInset },
+  draftRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: space[2],
+    minHeight: size.row,
+    paddingLeft: size.controlInset,
+    paddingRight: space[1],
+    paddingVertical: space[2.5],
+  },
+  draftWords: { flex: 1, gap: space[2] },
+  draftTitle: { ...text("body", "semibold"), color: color.text },
+  draftChips: { flexDirection: "row", flexWrap: "wrap", gap: space[2] },
   filterLine: {
     flexDirection: "row",
     alignItems: "center",
