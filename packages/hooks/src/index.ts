@@ -51,6 +51,7 @@ export * from "./event-minutes";
 export * from "./event-page";
 export * from "./event-roster";
 export * from "./event-series";
+export * from "./event-types-settings";
 export * from "./event-who-choices";
 export * from "./everyones-tasks";
 export * from "./field-reveal";

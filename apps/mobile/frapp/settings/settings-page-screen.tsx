@@ -20,6 +20,7 @@ import {
   ChapterChatScreen,
   ReportQueueScreen,
 } from "./chapter-chat-screen";
+import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import {
   ConversationsYouChangedScreen,
@@ -99,6 +100,13 @@ export const BUILT_PAGE_SCREENS: Partial<
       <ChannelsScreen />
     ) : (
       <ChapterChatScreen tab={tab} can={can} straight={straight} />
+    ),
+  // 3F8 (#7450): Calendar, Meetings and Resources.
+  calendar: ({ view, tab, can, straight }) =>
+    view === "event-types" ? (
+      <CalendarEventTypesScreen />
+    ) : (
+      <CalendarScreen tab={tab} can={can} straight={straight} />
     ),
 };
 

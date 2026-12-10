@@ -93,7 +93,11 @@ export type SettingsTabId =
  * list opens it, not the page around it.
  */
 export type SettingsPageView =
-  "conversations" | "blocked" | "channels" | "reports";
+  | "conversations"
+  | "blocked"
+  | "channels"
+  | "reports"
+  | "event-types";
 
 /** Where a setting lives: its page, its tab on a feature page, and its list. */
 export type SettingHome = {

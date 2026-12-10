@@ -51,6 +51,10 @@ vi.mock("./chapter-chat-screen", () => ({
   ChannelsScreen: () => null,
   ReportQueueScreen: () => null,
 }));
+vi.mock("./calendar-screen", () => ({
+  CalendarScreen: () => null,
+  CalendarEventTypesScreen: () => null,
+}));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 
 import { openSetting } from "@/lib/settings/settings-search";
