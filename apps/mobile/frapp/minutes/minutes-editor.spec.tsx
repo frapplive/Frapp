@@ -42,7 +42,8 @@ vi.mock("@/frapp/ui/toast", async () => {
     );
   return { ...actual, toast: state.toast };
 });
-vi.mock("@repo/hooks/minutes-editor", () => ({
+vi.mock("@repo/hooks/minutes-editor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/minutes-editor")>()),
   useMinutesEditor: () => state.read,
 }));
 vi.mock("@repo/hooks", () => ({
