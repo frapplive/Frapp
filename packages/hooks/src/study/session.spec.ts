@@ -85,7 +85,10 @@ describe("status predicates", () => {
 
   it("does not call a closed session paused, even with paused_at set", () => {
     const expired = narrowSession(
-      session({ status: "PAUSED_EXPIRED", paused_at: "2026-08-18T14:31:00.000Z" }),
+      session({
+        status: "PAUSED_EXPIRED",
+        paused_at: "2026-08-18T14:31:00.000Z",
+      }),
     )!;
     expect(isPaused(expired)).toBe(false);
   });
@@ -124,9 +127,7 @@ describe("selectActiveSession", () => {
   });
 
   it("returns null when everything has closed", () => {
-    expect(
-      selectActiveSession([session({ status: "EXPIRED" })]),
-    ).toBeNull();
+    expect(selectActiveSession([session({ status: "EXPIRED" })])).toBeNull();
   });
 });
 
@@ -211,7 +212,9 @@ describe("settleIfEnded", () => {
   });
 
   it("settles against an unknown holder, so a cold response is not dropped", () => {
-    expect(settleIfEnded(session({ status: "EXPIRED" }), null).ended).toBe(true);
+    expect(settleIfEnded(session({ status: "EXPIRED" }), null).ended).toBe(
+      true,
+    );
   });
 
   it("ignores a body it cannot narrow", () => {
@@ -221,7 +224,9 @@ describe("settleIfEnded", () => {
 
 describe("endedNotice", () => {
   it("does not describe a points-awarding close as a loss", () => {
-    const completed = endedNotice(narrowSession(session({ status: "COMPLETED" }))!);
+    const completed = endedNotice(
+      narrowSession(session({ status: "COMPLETED" }))!,
+    );
     const graceLapsed = endedNotice(
       narrowSession(session({ status: "PAUSED_EXPIRED" }))!,
     );
@@ -230,9 +235,9 @@ describe("endedNotice", () => {
   });
 
   it("says plainly that a zero-award close earned nothing", () => {
-    expect(endedNotice(narrowSession(session({ status: "EXPIRED" }))!)).toContain(
-      "No points",
-    );
+    expect(
+      endedNotice(narrowSession(session({ status: "EXPIRED" }))!),
+    ).toContain("No points");
     expect(
       endedNotice(narrowSession(session({ status: "LOCATION_INVALID" }))!),
     ).toContain("No points");

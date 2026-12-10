@@ -210,7 +210,8 @@ const menuInk = (label: string) => {
     )
     .at(0)!;
   const word = row.find(
-    (node) => (node.type as unknown) === "Text" && node.props.children === label,
+    (node) =>
+      (node.type as unknown) === "Text" && node.props.children === label,
   );
   const styles = [word.props.style].flat(Infinity) as ({
     color?: string;
@@ -354,9 +355,7 @@ describe("a service entry", () => {
     await press("View");
     expect(state.proofUrl).toHaveBeenCalledWith("no", expect.anything());
     await press("Log it again");
-    expect(field("What you did").props.value).toBe(
-      "Tabling for the toy drive",
-    );
+    expect(field("What you did").props.value).toBe("Tabling for the toy drive");
   });
 
   it("waiting: Withdraw is last, red, and asked first", async () => {

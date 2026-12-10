@@ -281,7 +281,7 @@ function EditProfileForm({
                   label={WORDS.birthdayMonth}
                   placeholder={WORDS.birthdayMonth}
                   value={draft.birthdayMonth || null}
-                    options={BIRTHDAY_MONTH_OPTIONS}
+                  options={BIRTHDAY_MONTH_OPTIONS}
                   onChange={setMonth}
                 />
                 <View style={styles.part}>

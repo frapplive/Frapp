@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -115,10 +115,12 @@ const REFUSED = {
  * The Profile screen's part, cut down: it holds the session
  * (`useProfileStudy`) and draws the panel only while Study is shown.
  */
-let showPanel: (shown: boolean) => void = () => undefined;
+const panel: { show: (shown: boolean) => void } = { show: () => undefined };
 function Host() {
   const [shown, setShown] = useState(true);
-  showPanel = setShown;
+  useEffect(() => {
+    panel.show = setShown;
+  }, []);
   const { study, primer } = useProfileStudy({ shown });
   return (
     <>
@@ -286,7 +288,7 @@ describe("StudyPanel: the session outlives the panel", () => {
     const listeners = vi.mocked(AppState.addEventListener).mock.calls.length;
 
     // A tap on another tab: the panel goes, the session doesn't.
-    await act(async () => showPanel(false));
+    await act(async () => panel.show(false));
     expect(labelled("End session")).toHaveLength(0);
     // Not remounted: the hook registered no fresh AppState listener.
     expect(vi.mocked(AppState.addEventListener).mock.calls.length).toBe(
@@ -299,7 +301,7 @@ describe("StudyPanel: the session outlives the panel", () => {
 
     // Back on Study, the same session, though the server's list is empty:
     // a remounted hook would have nothing to adopt and offer Start.
-    await act(async () => showPanel(true));
+    await act(async () => panel.show(true));
     expect(labelled("End session")).toHaveLength(1);
     expect(labelled("Start studying")).toHaveLength(0);
     expect(text()).toContain("5:00");

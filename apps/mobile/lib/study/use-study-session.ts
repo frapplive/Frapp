@@ -67,7 +67,10 @@ import {
   locationSettingsPath,
   turnOnLocationStep,
 } from "./location-settings-path";
-import { useKeepScreenAwake, useKeepScreenOnPreference } from "./keep-screen-on";
+import {
+  useKeepScreenAwake,
+  useKeepScreenOnPreference,
+} from "./keep-screen-on";
 
 /**
  * A study session on the phone: the state machine behind today's Study hours

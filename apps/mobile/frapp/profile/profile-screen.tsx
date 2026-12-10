@@ -108,7 +108,6 @@ export function ProfileScreen() {
   useEffect(() => {
     if (!sessionId || revealedRef.current === sessionId) return;
     revealedRef.current = sessionId;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- open on the session the server just handed back
     setTab("hours");
     setHoursView("study");
   }, [sessionId]);
