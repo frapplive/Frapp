@@ -209,6 +209,9 @@ describe("opensThread", () => {
 const KIT: RowKit = {
   viewerId: "u1",
   authorOf: () => ({ name: "Elias Brandt", src: null, tint: null }),
+  openProfile: null,
+  mentionedIn: () => null,
+  forwardOf: () => null,
   nameOf: () => "Tess Vaughn",
   reactionsOf: (message) => message.reactions,
   quoteOf: () => null,

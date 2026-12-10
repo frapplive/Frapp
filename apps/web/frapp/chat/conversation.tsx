@@ -46,7 +46,6 @@ import { loadedReachesCursor } from "@repo/chat-core/deleted";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   otherMemberId,
-  resolveAuthorAvatar,
   resolveAuthorLabel,
   useBookmarkedMessageIds,
   useBookmarkMessage,
@@ -151,6 +150,8 @@ import { RemindDialog } from "./remind-dialog";
 import { ReportDialog } from "./report-dialog";
 import { useOpenMark, useReadCursor, useReceipt } from "./read-cursor";
 import { SearchPane, type SearchHit } from "./search-pane";
+import { PersonPane } from "./person-pane";
+import { useRowPeople } from "./row-people";
 import { sidePaneFor, useMembersShown, type AskedPane } from "./side-pane";
 import { ThreadPane, type ThreadTools } from "./thread-pane";
 import { useComposerMentions } from "./composer-mentions";
@@ -262,6 +263,7 @@ export function Conversation({
   const [membersShown, setMembersShown] = useMembersShown();
   const [membersHere, setMembersHere] = useState(false);
   const [asked, setAsked] = useState<AskedPane | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
   const remembers = !narrow && !direct;
   const side = sidePaneFor({
     threadId: params.get(CHAT_THREAD_PARAM),
@@ -269,6 +271,7 @@ export function Conversation({
     hasMembers,
     membersShown: remembers ? membersShown : membersHere,
     asked,
+    person,
     channel: !direct,
   });
   const membersOpen = side?.kind === "members";
@@ -284,12 +287,14 @@ export function Conversation({
   // A header symbol opens its pane, and closes it when it is the one open.
   // Over a thread it takes the pane, and the thread closes.
   const ask = (kind: AskedPane) => {
+    setPerson(null);
     if (side?.kind === "thread") {
       closeThread();
       setAsked(kind);
     } else setAsked(side?.kind === kind ? null : kind);
   };
   const showMembers = () => {
+    setPerson(null);
     if (side?.kind === "thread") closeThread();
     setAsked(null);
     setMembers(true);
@@ -717,16 +722,27 @@ export function Conversation({
   const readers = direct ? (channel.member_ids?.length ?? null) : memberCount;
   const { act: answer } = chat;
 
+  const people = useRowPeople({
+    channelId,
+    messages: chat.messages,
+    blockState,
+    viewerId,
+  });
+  // A profile takes the pane; one opened from a thread's row takes it from
+  // the thread, as a header pane does.
+  const openProfile = useCallback(
+    (userId: string) => {
+      if (params.get(CHAT_THREAD_PARAM)) closeAddress([CHAT_THREAD_PARAM]);
+      setPerson(userId);
+    },
+    [params, setPerson],
+  );
+
   const kit = useMemo<RowKit>(
     () => ({
       viewerId,
-      authorOf: (message) => ({
-        name: authorName(message),
-        src: resolveAuthorAvatar(message, avatarFor, undefined),
-        tint: message.sender_id ? avatarTintFor(message.sender_id) : null,
-      }),
-      nameOf: (userId) =>
-        resolveAuthorLabel({ sender_id: userId }, nameFor, null),
+      ...people,
+      openProfile,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       quoteOf: (message) => {
@@ -767,10 +783,6 @@ export function Conversation({
       albumOffer,
       viewerId,
       blockState,
-      authorName,
-      avatarFor,
-      avatarTintFor,
-      nameFor,
       byId,
       menuOf,
       canReply,
@@ -787,6 +799,9 @@ export function Conversation({
       takesAnswers,
       answer,
       readers,
+      people,
+      openProfile,
+      authorName,
     ],
   );
 
@@ -798,6 +813,9 @@ export function Conversation({
       viewerId,
       authorOf: kit.authorOf,
       nameOf: kit.nameOf,
+      openProfile,
+      mentionedIn: kit.mentionedIn,
+      forwardOf: kit.forwardOf,
       isMember,
       canManage,
       canReply: canReplyInThread,
@@ -826,6 +844,9 @@ export function Conversation({
       viewerId,
       kit.authorOf,
       kit.nameOf,
+      openProfile,
+      kit.mentionedIn,
+      kit.forwardOf,
       isMember,
       canManage,
       canReplyInThread,
@@ -860,9 +881,11 @@ export function Conversation({
         onBack: () =>
           side?.kind === "thread"
             ? closeThread()
-            : side?.kind === "members"
-              ? setMembers(false)
-              : setAsked(null),
+            : side?.kind === "person"
+              ? setPerson(null)
+              : side?.kind === "members"
+                ? setMembers(false)
+                : setAsked(null),
       }
     : undefined;
   // The pinned messages the conversation holds: the pinned list is read
@@ -886,6 +909,13 @@ export function Conversation({
         heldRoot={byId.get(side.rootId) ?? null}
         tools={threadTools}
         onClose={closeThread}
+        back={backToConversation}
+      />
+    ) : side?.kind === "person" ? (
+      <PersonPane
+        userId={side.userId}
+        viewerId={viewerId}
+        onClose={() => setPerson(null)}
         back={backToConversation}
       />
     ) : side?.kind === "members" ? (

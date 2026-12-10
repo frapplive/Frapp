@@ -13,6 +13,7 @@ import type { CreateKind } from "@repo/hooks/create-drafts";
 export type SidePane =
   | { kind: "members" }
   | { kind: "thread"; rootId: string }
+  | { kind: "person"; userId: string }
   | { kind: AskedPane };
 
 /**
@@ -46,6 +47,12 @@ export function sidePaneFor(input: {
   /** The pane the member opened from the header, if any. */
   asked?: AskedPane | null;
   /**
+   * A member whose profile a press on a name, face or chip opened (#3726):
+   * it takes the pane as a header pane does, and a thread opened after it
+   * takes it back.
+   */
+  person?: string | null;
+  /**
    * The details are a channel's. A direct conversation has none: its three
    * dots are a menu, which is also where its pinned list opens from.
    */
@@ -54,6 +61,7 @@ export function sidePaneFor(input: {
   if (input.threadId && input.threads) {
     return { kind: "thread", rootId: input.threadId };
   }
+  if (input.person) return { kind: "person", userId: input.person };
   if (input.asked && (input.asked !== "details" || input.channel)) {
     return { kind: input.asked };
   }

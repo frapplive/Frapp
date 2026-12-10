@@ -87,7 +87,8 @@ export const MESSAGE_WORDS = {
   /** A reaction's chip, for a screen reader: "2 reacted with" and the emoji. */
   reactedWith: (count: number, emoji: string) =>
     `${count} reacted with ${emoji}`,
-  /** Over a copy of a message from somewhere else. */
+  /** A sender's face, which opens their profile (#3726). */
+  openProfile: (name: string) => `Open ${name}'s profile`,
   /** A message the outbox hasn't confirmed yet, for a screen reader. */
   sending: "Sending",
   /** A message that pings the viewer, for a screen reader (its row is tinted). */

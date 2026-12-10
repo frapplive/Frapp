@@ -55,6 +55,10 @@ export type ThreadTools = {
   /** The conversation's own: a sender's name and face, a person's name. */
   authorOf: RowKit["authorOf"];
   nameOf: RowKit["nameOf"];
+  /** A name, face or chip's profile, and the copies' facts (#7590). */
+  openProfile: RowKit["openProfile"];
+  mentionedIn: RowKit["mentionedIn"];
+  forwardOf: RowKit["forwardOf"];
   /** Who is still in the chapter, for a menu's Report (`rosterMembership`). */
   isMember: MemberLookup;
   /** `channels:manage`: pin and unpin the first message. */
@@ -229,6 +233,9 @@ export function ThreadPane({
   const {
     authorOf,
     nameOf,
+    openProfile,
+    mentionedIn,
+    forwardOf,
     react,
     unreact,
     edit,
@@ -345,6 +352,9 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      openProfile,
+      mentionedIn,
+      forwardOf,
       reactionsOf: (message) =>
         visibleReactions(message.reactions, blockState, viewerId),
       // A thread holds no quotes: a reply answers the thread.
@@ -387,6 +397,9 @@ export function ThreadPane({
       viewerId,
       authorOf,
       nameOf,
+      openProfile,
+      mentionedIn,
+      forwardOf,
       blockState,
       menuOf,
       canReply,

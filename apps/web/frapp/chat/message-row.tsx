@@ -40,6 +40,8 @@ import { ContextMenu, MoreMenu } from "../ui/menu";
 import { AlbumOfferLine } from "./album-offer";
 import { recordEmojiUse, useQuickReactions } from "./emoji-choices";
 import { EmojiPicker } from "./emoji-picker";
+import { ForwardedCard, type ForwardedFacts } from "./forwarded-card";
+import { LinkPreviewCard } from "./link-preview";
 import { MessageBody } from "./message-body";
 import { MessageCard } from "./message-card";
 import { MessageFiles } from "./message-files";
@@ -203,13 +205,20 @@ function SentMessageBody({
       )}
     >
       {startsRun ? (
-        <Face
-          name={author.name}
-          src={author.src}
-          tint={author.tint}
-          size="large"
-          className={RUN_START_FACE_CLASS}
-        />
+        <ProfileOpener
+          userId={author.profileId ?? null}
+          kit={kit}
+          label={author.name}
+          className={cn("fr:self-start", RUN_START_FACE_CLASS)}
+          spoken={false}
+        >
+          <Face
+            name={author.name}
+            src={author.src}
+            tint={author.tint}
+            size="large"
+          />
+        </ProfileOpener>
       ) : (
         <span className="fr:w-face-large fr:shrink-0" />
       )}
@@ -239,9 +248,24 @@ function SentMessageBody({
         ) : null}
         {startsRun ? (
           <div className="fr:flex fr:items-baseline fr:gap-2">
-            <span className="fr:truncate fr:text-body fr:font-semibold">
-              <EmojiText text={author.name} />
-            </span>
+            <ProfileOpener
+              userId={author.profileId ?? null}
+              kit={kit}
+              label={author.name}
+              className="fr:min-w-0 fr:text-body fr:font-semibold fr:text-text"
+            >
+              {/* A role colour `roleColorOrNull` passed, contrast-checked
+                  against the conversation's surfaces (#7189). */}
+              <span
+                data-slot="author-name"
+                className="fr:truncate"
+                style={
+                  author.roleColor ? { color: author.roleColor } : undefined
+                }
+              >
+                <EmojiText text={author.name} />
+              </span>
+            </ProfileOpener>
             <HoverWord word={fullTime}>
               <time
                 dateTime={message.created_at}
@@ -261,7 +285,19 @@ function SentMessageBody({
               WORDS_STATE_CLASSES[wordsState],
             )}
           >
-            <Words message={message} chips={chips} />
+            <Words
+              message={message}
+              chips={chips}
+              onChip={
+                kit.openProfile
+                  ? (handle) => {
+                      const id = kit.mentionedIn(message, handle);
+                      if (id) kit.openProfile?.(id);
+                    }
+                  : undefined
+              }
+              forward={kit.forwardOf(message)}
+            />
             {showsEditedMarker(message) ? (
               <span className="fr:ml-1.5 fr:text-small fr:text-text-faint">
                 {MESSAGE_WORDS.edited}
@@ -280,6 +316,16 @@ function SentMessageBody({
             message={message}
             confirmed={confirmed}
             sender={author}
+          />
+        ) : null}
+        {/* The link's card (#4806): the server clears it on a deleted or
+            masked row; the deleted check covers a cached row it hasn't
+            reached yet. */}
+        {message.link_preview && !message.is_deleted ? (
+          <LinkPreviewCard
+            preview={message.link_preview}
+            channelId={message.channel_id}
+            messageId={message.id}
           />
         ) : null}
         {albumOffer ? <AlbumOfferLine offer={albumOffer} /> : null}
@@ -394,9 +440,18 @@ function SentMessageBody({
 export function Words({
   message,
   chips,
+  onChip,
+  forward,
 }: {
   message: ChatMessage;
   chips: (token: string) => boolean;
+  /** A press on an `@` chip (`MessageBody`). */
+  onChip?: (handle: string) => void;
+  /**
+   * A forwarded copy's facts, which draw its whole card (#4864); without
+   * them a copy is drawn as its words under "Forwarded" (the pinned list).
+   */
+  forward?: ForwardedFacts | null;
 }) {
   if (message.is_deleted) {
     return <span className="fr:text-text-faint">{MESSAGE_WORDS.deleted}</span>;
@@ -412,9 +467,15 @@ export function Words({
   return (
     <>
       {message.content.trim() ? (
-        <MessageBody content={message.content} chips={chips} />
+        <MessageBody content={message.content} chips={chips} onChip={onChip} />
       ) : null}
-      {copy && !copy.deleted && !copy.sender_blocked ? (
+      {copy && forward ? (
+        <ForwardedCard
+          forwarded={copy}
+          facts={forward}
+          gif={(gif) => <Gif gif={gif} />}
+        />
+      ) : copy && !copy.deleted && !copy.sender_blocked ? (
         <span className="fr:mt-1 fr:block fr:border-l-2 fr:border-line-strong fr:pl-3">
           <span className="fr:block fr:text-small fr:text-text-faint">
             {FORWARDED_LABEL}
@@ -423,6 +484,48 @@ export function Words({
         </span>
       ) : null}
     </>
+  );
+}
+
+/**
+ * A sender's face or name, which opens their profile beside the
+ * conversation (#3726), as Slack and Discord open a member's card from
+ * either. Plain where no one is behind it (`authorProfileUserId`).
+ */
+function ProfileOpener({
+  userId,
+  kit,
+  label,
+  className,
+  spoken = true,
+  children,
+}: {
+  userId: string | null;
+  kit: RowKit;
+  label: string;
+  className?: string;
+  /** The name is read with the row; the face beside it isn't read twice. */
+  spoken?: boolean;
+  children: ReactNode;
+}) {
+  const { openProfile } = kit;
+  if (!userId || !openProfile) {
+    return <span className={cn("fr:flex", className)}>{children}</span>;
+  }
+  return (
+    <button
+      type="button"
+      onClick={() => openProfile(userId)}
+      aria-label={spoken ? undefined : MESSAGE_WORDS.openProfile(label)}
+      tabIndex={spoken ? undefined : -1}
+      className={cn(
+        "fr:flex fr:cursor-pointer fr:border-0 fr:bg-transparent fr:p-0 fr:text-left fr:hover:underline",
+        FOCUS_CLASS,
+        className,
+      )}
+    >
+      {children}
+    </button>
   );
 }
 

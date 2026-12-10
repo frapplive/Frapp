@@ -160,7 +160,10 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     nameFor: (id: string) => `Person ${id}`,
     avatarFor: () => null,
     avatarTintFor: () => null,
+    roleColorFor: () => null,
   }),
+  useAuthorAvatars: () => ({ data: undefined }),
+  useChannels: () => ({ data: [] }),
   useMyPermissions: () => ({ data: { permissions: page.permissions } }),
   useCurrentChapter: () => ({
     data: { enabled_modules: page.modules },

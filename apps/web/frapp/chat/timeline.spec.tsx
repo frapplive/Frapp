@@ -76,6 +76,9 @@ function rows(messages: ChatMessage[]): DecoratedRow<ThreadRow>[] {
 const KIT: RowKit = {
   viewerId: VIEWER,
   authorOf: () => ({ name: "Jordan Hale", src: null, tint: null }),
+  openProfile: null,
+  mentionedIn: () => null,
+  forwardOf: () => null,
   nameOf: () => "Jordan Hale",
   reactionsOf: (message) => message.reactions,
   quoteOf: () => null,
