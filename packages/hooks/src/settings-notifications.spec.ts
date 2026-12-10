@@ -153,9 +153,9 @@ describe("settingNewWebPath", () => {
     );
   });
 
-  it("opens a pending page's setting where it lives today", () => {
+  it("opens a Chapter page's setting on its new page once built (3F10)", () => {
     expect(settingNewWebPath(settingEntryById("logs")!)).toMatch(
-      /^\/settings\?tab=logs/,
+      /^\/settings\/chapter\/logs/,
     );
   });
 });

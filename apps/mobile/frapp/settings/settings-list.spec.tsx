@@ -8,6 +8,8 @@ const state = vi.hoisted(() => ({
   aiKnown: true,
 }));
 
+// Recruitment's interest form draws a QR code (a JSX package vitest won't parse).
+vi.mock("react-native-qrcode-svg", () => ({ default: () => null }));
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("@/frapp/face-paint", () => ({
   FacePaint: ({ children }: { children: React.ReactNode }) => children,
@@ -40,6 +42,29 @@ vi.mock("@repo/hooks", async () => {
   };
 });
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
+// Chapter › Chat is built (3F7, #7449) and reads the API: its own spec draws
+// it. Here a stand-in says whether it was opened in its list's place.
+const opened = vi.hoisted(() => vi.fn());
+vi.mock("./chapter-chat-screen", () => ({
+  ChapterChatScreen: (props: { straight?: boolean }) => {
+    opened(props);
+    return null;
+  },
+  ChannelsScreen: () => null,
+  ReportQueueScreen: () => null,
+}));
+vi.mock("./resources-screen", () => ({
+  ResourcesScreen: () => null,
+  DriveScreen: () => null,
+}));
+vi.mock("./meetings-screen", () => ({
+  MeetingsScreen: () => null,
+  MeetingSectionsScreen: () => null,
+}));
+vi.mock("./calendar-screen", () => ({
+  CalendarScreen: () => null,
+  CalendarEventTypesScreen: () => null,
+}));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
 // 3F3's pages (#7445) reach the auth session and the sign-in sheets; their
 // own specs draw them, so here each is its name.
@@ -164,7 +189,9 @@ describe("the phone's Settings lists", () => {
   it("backs out of a chair's one area to the chapter's page, not a list of one", async () => {
     state.permissions = ["members:view", "channels:manage"];
     await draw(<SettingsPageScreen id="chapter-chat" straight />);
-    expect(names()).not.toContain("Back to Chapter settings");
+    expect(opened).toHaveBeenCalledWith(
+      expect.objectContaining({ straight: true }),
+    );
   });
 
   it("holds a built Chapter page in its shape until the grants are read", async () => {
@@ -213,20 +240,6 @@ describe("the phone's Settings lists", () => {
     expect(said).not.toContain("Terms and privacy");
   });
 
-  it("lists a page's settings under its tabs, each opening where it lives today", async () => {
-    state.permissions = ["*"];
-    await draw(<SettingsPageScreen id="points-and-hours" />);
-    const said = screenText(tree!);
-    expect(said).toContain("Points and hours");
-    expect(said).toContain("Service hours");
-    await press("Service hours rules");
-    expect(vi.mocked(openSetting)).toHaveBeenCalledWith(
-      router,
-      expect.objectContaining({ id: "service-rules" }),
-      expect.objectContaining({ chapterFeatures: true }),
-    );
-  });
-
   it("opens a match on a built page there, not where it is today (3F2, #7444)", async () => {
     await draw(<SettingsListScreen area="personal" />);
     await type("quiet");
@@ -250,19 +263,5 @@ describe("the phone's Settings lists", () => {
     expect(router.push).toHaveBeenCalledWith(
       "/x/settings-page?page=chat&view=blocked",
     );
-  });
-
-  it("says a page only the web dashboard changes is changed there", async () => {
-    state.permissions = ["*"];
-    await draw(<SettingsPageScreen id="billing" />);
-    expect(screenText(tree!)).toContain("Changed on the web dashboard.");
-  });
-
-  it("says so at a page the viewer has nothing on", async () => {
-    await draw(<SettingsPageScreen id="logs" />);
-    expect(screenText(tree!)).toContain(
-      "Your role can't change anything on this page.",
-    );
-    expect(names()).toContain("Back to Chapter settings");
   });
 });

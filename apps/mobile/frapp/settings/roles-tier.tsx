@@ -6,7 +6,6 @@ import {
   useReorderRoleTiers,
   useUpdateRoleTier,
 } from "@repo/hooks";
-import { usePermissionOverlay } from "@repo/hooks/permission-overlay";
 import {
   ROLES_PAGE_WORDS,
   roleHoldersValue,
@@ -50,6 +49,7 @@ import {
   useOffline,
 } from "./roles-parts";
 import { SavedField, savedOrSaid } from "./saved-field";
+import { useTierPermissionToggle } from "@repo/hooks/use-who-can";
 
 /**
  * A tier, opened, on the phone (3F5, #7447; `view=tier&item=<id>`): the
@@ -114,11 +114,8 @@ function TierBody({
   const [rolesOpen, setRolesOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const holdersList = useMemo(() => [tier], [tier]);
-  const overlay = usePermissionOverlay(
-    holdersList,
-    (holder, next) =>
-      updateTier.mutateAsync({ id: holder.id, body: { permissions: next } }),
-    (holder, error) => failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
+  const overlay = useTierPermissionToggle(holdersList, (holder, error) =>
+    failed(ROLES_PAGE_WORDS.saveFailed(holder.name), error),
   );
   const tierRoles = roles
     .filter((role) => role.tier_id === tier.id)

@@ -28,7 +28,7 @@ import {
  * setting that exists today is findable"). It collects every setting key
  * the app stores, from the schemas that write them, and holds each to an
  * entry of the search index (`settings-search.ts`) that has a page among
- * the nineteen (`settings-pages.ts`) and that Search settings finds by its
+ * the twenty (`settings-pages.ts`) and that Search settings finds by its
  * own label. A key with no entry fails here until it gets one, or is named
  * below with why it is not a setting of the window.
  */
@@ -64,6 +64,8 @@ const KEY_ENTRY: Readonly<Record<string, string>> = {
   quiet_hours_tz: "quiet-hours",
   read_receipts: "read-receipts",
   autoplay_gifs: "autoplay-gifs",
+  // Appearance, in the window since 3F10 (#7452).
+  shape: "corners-and-spacing",
   // PERSONAL_SETTINGS_PAGES: each of today's pages, by a setting on it.
   "page.notifications": "quiet-hours",
   "page.chat": "chat-density",
@@ -103,8 +105,6 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
   status_expires_at: "Your status's end, set with it.",
   custom_status: "Your status line, set with your status.",
   custom_status_expires_at: "Your status line's end, set with it.",
-  shape:
-    "Appearance, opened from your menu until Settings holds it (#6456, 3F10).",
   desktop_app_windows: "Reported by the desktop app, never chosen.",
   desktop_app_mac: "Reported by the desktop app, never chosen.",
   desktop_app_version: "Reported by the desktop app, never chosen.",
@@ -116,18 +116,7 @@ const NOT_IN_THE_WINDOW: Readonly<Record<string, string>> = {
  * its settings, opening today's page. Each step of 3F moves its pages from
  * here to `BUILT_SETTINGS_PAGES`, and 3F10 empties it.
  */
-const PENDING_PAGES: readonly SettingsPageId[] = [
-  "billing",
-  "chapter-chat",
-  "calendar",
-  "points-and-hours",
-  "meetings",
-  "resources",
-  "recruitment",
-  "chapter-intelligence",
-  "logs",
-  "reports",
-];
+const PENDING_PAGES: readonly SettingsPageId[] = [];
 
 /** A schema's own keys, through its optional and nullable wrappers. */
 type Schema = { unwrap?: () => unknown; shape?: Record<string, unknown> };

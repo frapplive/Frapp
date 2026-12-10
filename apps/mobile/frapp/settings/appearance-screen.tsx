@@ -15,6 +15,7 @@ import { RadioGroup, RadioRow } from "../ui/row";
 import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { toast } from "../ui/toast";
+import { SETTINGS_LIST_TITLES } from "./settings-list";
 
 /**
  * A set, drawn: a pane holding a button and a field, in that set's own
@@ -44,8 +45,8 @@ function ShapePreview({ set }: { set: ShapeSetName }) {
 
 /**
  * Appearance on the phone: the member's own corners and spacing (#6720),
- * the same group, drawings, names and check as web's page. Profile's "..."
- * opens it until your Settings are built and hold it (#6456).
+ * the same group, drawings, names and check as web's page. A page of your
+ * Settings under User since 3F10 (#7452); Profile's "..." still opens it.
  *
  * The pick is the member's own, saved on their account. The phone builds
  * its styles when it starts, so a pick here saves and then starts the app
@@ -83,7 +84,15 @@ export function AppearanceScreen() {
   };
 
   return (
-    <Screen header={<Header lead="back" title={SHELL_WORDS.appearance} />}>
+    <Screen
+      header={
+        <Header
+          lead="back"
+          backTo={SETTINGS_LIST_TITLES.personal}
+          title={SHELL_WORDS.appearance}
+        />
+      }
+    >
       <SectionHeader title={SHAPE_WORDS.title} />
       <RadioGroup label={SHAPE_WORDS.title} value={picked} onChange={choose}>
         {SHAPE_SET_ORDER.map((set) => (

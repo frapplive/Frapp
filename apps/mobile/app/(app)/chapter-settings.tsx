@@ -77,6 +77,7 @@ import { usePledgeClassTerms } from "@/lib/directory/pledge-class";
 import { useChapterBranding } from "@/lib/chapter-branding";
 import { useChapterTab } from "@/lib/settings/chapter-tab";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { withSettingsHandoff } from "@/lib/links/settings-handoff";
 
 /**
  * Chapter settings, on the phone (#4074): the chapter's side of settings, as
@@ -133,7 +134,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * (`components/settings/settings-search.tsx`). A `setting` param, from that
  * search or from Search, lights its row (`SettingAnchor`).
  */
-export default function ChapterSettingsScreen() {
+function ChapterSettingsScreen() {
   const router = useRouter();
   const { tokens } = useFrappTheme();
   const { accent } = useChapterBranding();
@@ -695,3 +696,6 @@ function createStyles(tokens: SignetTokens) {
     },
   });
 }
+
+// An arrival from outside opens its page in the new Settings (3F10, #7452).
+export default withSettingsHandoff("/chapter-settings", ChapterSettingsScreen);

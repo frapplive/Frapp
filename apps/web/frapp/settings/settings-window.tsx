@@ -36,7 +36,18 @@ import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountPage } from "./account-page";
+import { AppearanceSettings } from "./appearance";
 import { ChapterProfilePage } from "./chapter-profile-page";
+import { ChapterChatPage } from "./chapter-chat-page";
+import { CalendarPage } from "./calendar-page";
+import { MeetingsPage } from "./meetings-page";
+import { ResourcesPage } from "./resources-page";
+import { PointsPage } from "./points-page";
+import { RecruitmentPage } from "./recruitment-page";
+import { ChapterIntelligencePage } from "./chapter-intelligence-page";
+import { BillingPage } from "./billing-page";
+import { LogsPage } from "./logs-page";
+import { ReportsPage } from "./reports-page";
 import { ChatPage } from "./chat-page";
 import { IntelligencePage } from "./intelligence-page";
 import { LinkedAppsPage } from "./linked-apps-page";
@@ -51,8 +62,8 @@ import { SemesterPage } from "./semester-page";
  * on the left in two groups, User and Chapter, and the open page on the
  * right. Your menu opens it at User and the chapter's name at Chapter
  * (Paul, 2026-11-30). The list holds only the pages the viewer can change
- * something on (`settingsPagesFor`), so a member sees five and an exec
- * nineteen; a chair whose Chapter group is one page opens straight to it.
+ * something on (`settingsPagesFor`), so a member sees six and an exec
+ * twenty; a chair whose Chapter group is one page opens straight to it.
  *
  * Search settings sits over the list and draws its matches where the page
  * would be, under the two groups' names, each with where it lives.
@@ -85,6 +96,8 @@ export const BUILT_PAGE_VIEWS: Partial<
   "linked-apps": LinkedAppsPage,
   intelligence: IntelligencePage,
   account: AccountPage,
+  // 3F10 (#7452): Appearance, moved into the window.
+  appearance: AppearanceSettings,
   // 3F4 (#7446).
   "chapter-profile": ChapterProfilePage,
   semester: SemesterPage,
@@ -92,6 +105,20 @@ export const BUILT_PAGE_VIEWS: Partial<
   roles: RolesPage,
   // 3F6 (#7448).
   members: MembersPage,
+  // 3F7 (#7449).
+  "chapter-chat": ChapterChatPage,
+  // 3F8 (#7450).
+  calendar: CalendarPage,
+  meetings: MeetingsPage,
+  resources: ResourcesPage,
+  // 3F9 (#7451).
+  "points-and-hours": PointsPage,
+  recruitment: RecruitmentPage,
+  "chapter-intelligence": ChapterIntelligencePage,
+  // 3F10 (#7452).
+  billing: BillingPage,
+  logs: LogsPage,
+  reports: ReportsPage,
 };
 
 /**

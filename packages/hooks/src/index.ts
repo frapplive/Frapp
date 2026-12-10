@@ -26,6 +26,7 @@ export * from "./channel-notification-level";
 export * from "./channel-row-actions";
 export * from "./channel-sections";
 export * from "./channel-sidebar";
+export * from "./chapter-channels";
 export * from "./chapter-gates";
 export * from "./chapter-goals";
 export * from "./chapter-logs";
@@ -42,6 +43,7 @@ export * from "./directory-page";
 export * from "./display-names";
 export * from "./dm-search";
 export * from "./document-download";
+export * from "./drive-settings";
 export * from "./error-copy";
 export * from "./event-agenda";
 export * from "./event-card-check-in";
@@ -50,6 +52,7 @@ export * from "./event-minutes";
 export * from "./event-page";
 export * from "./event-roster";
 export * from "./event-series";
+export * from "./event-types-settings";
 export * from "./event-who-choices";
 export * from "./everyones-tasks";
 export * from "./field-reveal";
@@ -66,6 +69,7 @@ export * from "./landing-channel";
 export * from "./legal-acceptance";
 export * from "./linked-apps";
 export * from "./meeting-capture";
+export * from "./meeting-sections-settings";
 export * from "./member-assignments";
 export * from "./member-avatar-color";
 export * from "./member-avatar-paint";
@@ -115,9 +119,11 @@ export * from "./service-points-preview";
 export * from "./service-totals";
 // The new Settings' Chapter profile page (3F4, #7446).
 export * from "./settings-chapter-profile";
+// The new Settings' feature pages: tabs, switch, Who can (3F7, #7449).
+export * from "./settings-feature-page";
 // The new Settings' Notifications and Chat pages (3F2, #7444).
 export * from "./settings-notifications";
-// The new Settings' nineteen pages and who has which (3F, #6456).
+// The new Settings' twenty pages and who has which (3F, #6456).
 export * from "./settings-pages";
 export * from "./settings-search";
 export * from "./settings-user-pages";
@@ -199,6 +205,7 @@ export * from "./use-event-invitees";
 export * from "./use-event-types";
 export * from "./use-events";
 export * from "./use-events-now";
+export * from "./use-feature-module";
 export * from "./use-frapp-client";
 export * from "./use-frapp-links";
 export * from "./use-gifs";
@@ -251,4 +258,5 @@ export * from "./use-task-extensions";
 export * from "./use-tasks";
 export * from "./use-type-editor";
 export * from "./use-user";
+export * from "./use-who-can";
 export * from "./whats-new-seen";

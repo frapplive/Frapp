@@ -61,6 +61,17 @@ vi.mock("@repo/hooks", () => ({
   useGroups: () => ({ data: state.groups, isPending: false, refetch: vi.fn() }),
 }));
 
+// The tier and role pages' toggles (`@repo/hooks/use-who-can`) import these
+// modules directly, so mocking the barrel doesn't reach them.
+vi.mock("@repo/hooks/use-roles", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-roles")>()),
+  useUpdateRole: () => mutation(state.updateRole),
+}));
+vi.mock("@repo/hooks/use-role-tiers", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-role-tiers")>()),
+  useUpdateRoleTier: () => mutation(state.updateTier),
+}));
+
 vi.mock("@repo/hooks/roles-page", async () => {
   const actual = await vi.importActual<typeof import("@repo/hooks/roles-page")>(
     "@repo/hooks/roles-page",

@@ -30,8 +30,9 @@ export default async function NewFrappChapterSettingsPage({
 }: Props) {
   const { page } = await params;
   if (!settingsPageBySlug("chapter", page)) notFound();
-  // `?view=`: a page the page opens of its own, where a search for it lands;
-  // `?item=`: the tier, role or group it opens (3F4–3F6).
+  // `?view=`: a page the page opens of its own, where a search for it lands
+  // (Chat's report queue, 3F7); `?item=`: the tier, role or group it opens
+  // (3F4–3F6).
   const { view, item } = await searchParams;
   return (
     <SettingsWindow

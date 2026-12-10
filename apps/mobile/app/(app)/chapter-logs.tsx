@@ -28,6 +28,7 @@ import { Chip, ChipRow, MenuChip } from "@/components/filter-chips";
 import { OptionSheet } from "@/components/option-sheet";
 import { ErrorState, SkeletonRegion } from "@/components/state-block";
 import { typeRole, useFrappTheme } from "@/lib/theme";
+import { withSettingsHandoff } from "@/lib/links/settings-handoff";
 
 /**
  * Chapter settings → Logs on the phone (Paul, 2026-11-21): the chapter's
@@ -40,7 +41,7 @@ import { typeRole, useFrappTheme } from "@/lib/theme";
  * (`chapterLogFilterRows`): Kind, Person, When, each a chip that opens its
  * choices in a sheet, as Documents' Type and Google Drive's chips do.
  */
-export default function ChapterLogsScreen() {
+function ChapterLogsScreen() {
   const { tokens } = useFrappTheme();
   const styles = createStyles(tokens);
   const [filters, setFilters] = useState<ChapterLogFilters>(
@@ -203,3 +204,6 @@ function createStyles(tokens: SignetTokens) {
     },
   });
 }
+
+// An arrival from outside opens its page in the new Settings (3F10, #7452).
+export default withSettingsHandoff("/chapter-logs", ChapterLogsScreen);

@@ -32,9 +32,16 @@ import { LinkButton, SectionHeader } from "../ui/section-header";
 import { ViewSwitch } from "../ui/segments";
 import { EmptyLine, ErrorCard, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol, type SymbolName } from "../ui/symbol";
-import { notificationPath } from "./places";
+import { CHAT_REPORTS_HOME } from "@repo/hooks/settings-old-links";
+import { notificationPath, settingsPageRoute } from "./places";
 import { useShellAccess } from "./use-shell-access";
 import { useShellNav } from "./use-shell-nav";
+
+/** Chapter › Chat's report queue, a screen of its own (3F7, #7449). */
+const REPORT_QUEUE_PATH = settingsPageRoute(
+  { id: CHAT_REPORTS_HOME.page },
+  { tab: CHAT_REPORTS_HOME.tab, view: CHAT_REPORTS_HOME.view },
+);
 
 type NotificationRow = {
   id: string;
@@ -147,10 +154,11 @@ export function NotificationsScreen() {
             const title = notificationTitle(row.title);
             const when = notificationWhen(row.created_at, now);
             const unread = entry.unreadIds.length > 0;
-            const path = notificationPath(
-              NOTIFICATION_PLACE[look.kind],
-              places,
-            );
+            // A new report opens the report queue in Settings (3F10, #7452).
+            const path =
+              look.kind === "reports"
+                ? REPORT_QUEUE_PATH
+                : notificationPath(NOTIFICATION_PLACE[look.kind], places);
             const kind = NOTIFICATION_KIND_LABEL[look.kind];
             return (
               <Row

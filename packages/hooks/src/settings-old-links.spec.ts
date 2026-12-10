@@ -1,0 +1,286 @@
+import { describe, expect, it, vi } from "vitest";
+
+// As at the end of 3F (#6456): every page built but the three of User that
+// 3F3 (#7445) builds, so the map is read against the built list, not a
+// written-out one.
+vi.mock("./settings-pages", async (importOriginal) => {
+  const real = await importOriginal<typeof import("./settings-pages")>();
+  const pending = ["linked-apps", "intelligence", "account"];
+  return {
+    ...real,
+    BUILT_SETTINGS_PAGES: real.SETTINGS_PAGES.map((page) => page.id).filter(
+      (id) => !pending.includes(id),
+    ),
+  };
+});
+
+import {
+  CHAT_REPORTS_HOME,
+  OLD_PHONE_SETTINGS_ROUTES,
+  oldPhoneSettingsLink,
+  oldSettingsWebLink,
+  oldSettingsWebPath,
+  oldSettingsWebRoute,
+  type OldSettingsLink,
+} from "./settings-old-links";
+import { SETTINGS_INDEX, settingWebPath } from "./settings-search";
+
+/** An old web address's query, as the page reads it. */
+function web(search: string): string | "today" | null {
+  const link = oldSettingsWebLink(
+    Object.fromEntries(new URLSearchParams(search)),
+  );
+  if (!link) return null;
+  return link.to === "today" ? "today" : oldSettingsWebPath(link);
+}
+
+function phone(
+  route: (typeof OLD_PHONE_SETTINGS_ROUTES)[number],
+  query: Record<string, string> = {},
+): OldSettingsLink {
+  return oldPhoneSettingsLink(route, query);
+}
+
+describe("old Chapter settings links on web (/settings?tab=)", () => {
+  it.each([
+    // Today's rail, tab by tab.
+    ["tab=org", "/settings/chapter/profile"],
+    ["tab=org&page=mark", "/settings/chapter/profile?view=mark"],
+    ["tab=org&page=vocabulary", "/settings/chapter/profile?view=vocabulary"],
+    ["tab=semester", "/settings/chapter/semester"],
+    ["tab=billing", "/settings/chapter/billing"],
+    ["tab=dues", "/settings/chapter/billing"],
+    ["tab=roles", "/settings/chapter/roles"],
+    ["tab=classes", "/settings/chapter/members?view=classes"],
+    ["tab=fields", "/settings/chapter/members?view=fields"],
+    ["tab=logs", "/settings/chapter/logs"],
+    ["tab=privacy", "/settings/chapter/reports"],
+    ["tab=ai", "/settings/chapter/intelligence"],
+    // Module pages, on their feature page's tab.
+    ["tab=chat", "/settings/chapter/chat?tab=chat"],
+    ["tab=announcements", "/settings/chapter/chat?tab=announcements"],
+    ["tab=polls", "/settings/chapter/chat?tab=polls"],
+    ["tab=events", "/settings/chapter/calendar?tab=events"],
+    ["tab=tasks", "/settings/chapter/calendar?tab=tasks"],
+    ["tab=points", "/settings/chapter/points?tab=points"],
+    ["tab=hours", "/settings/chapter/points?tab=service"],
+    ["tab=geofences", "/settings/chapter/points?tab=study"],
+    ["tab=meetings", "/settings/chapter/meetings"],
+    ["tab=documents", "/settings/chapter/resources?tab=documents"],
+    ["tab=backwork", "/settings/chapter/resources?tab=backwork"],
+    ["tab=rush", "/settings/chapter/recruitment"],
+    ["tab=reports", "/settings/chapter/reports"],
+    // A page a row opens (`&page=`), and a tool.
+    [
+      "tab=chat&page=chat-admin",
+      "/settings/chapter/chat?tab=chat&view=channels",
+    ],
+    ["tab=chat&page=reports", "/settings/chapter/chat?tab=chat&view=reports"],
+    ["tab=chat&page=background", "/settings/chapter/profile?view=background"],
+    ["tab=reports&page=reports", "/settings/chapter/reports"],
+    [
+      "tab=points&page=points-ledger",
+      "/settings/chapter/points?tab=points&view=ledger",
+    ],
+    [
+      "tab=hours&page=service-history",
+      "/settings/chapter/points?tab=service&view=service-history",
+    ],
+    [
+      "tab=geofences&page=study-zones",
+      "/settings/chapter/points?tab=study&view=study-zones",
+    ],
+    [
+      "tab=hours&page=goal-study",
+      "/settings/chapter/points?tab=study&view=goal-study",
+    ],
+    ["tab=meetings&page=sections", "/settings/chapter/meetings?view=sections"],
+    ["tab=rush&page=stages", "/settings/chapter/recruitment?view=stages"],
+    // A page today's row opens that the new page doesn't: its page.
+    ["tab=points&page=can-points", "/settings/chapter/points?tab=points"],
+    // Roles' and Members' items.
+    ["tab=roles&tier=t1", "/settings/chapter/roles?view=tier&item=t1"],
+    ["tab=roles&role=r1", "/settings/chapter/roles?view=role&item=r1"],
+    ["tab=roles&groups=1", "/settings/chapter/roles?view=groups"],
+    ["tab=classes&class=c1", "/settings/chapter/members?view=classes&item=c1"],
+    ["tab=fields&field=f1", "/settings/chapter/members?view=fields&item=f1"],
+    // A search's own link, and an old module jump.
+    ["tab=org&setting=accent", "/settings/chapter/profile?view=accent"],
+    ["module=points", "/settings/chapter/points?tab=points"],
+    // A tab no page holds lands on Chapter.
+    ["tab=gone", "/settings/chapter"],
+    ["tab=gone&from=app", "/settings/chapter"],
+  ])("/settings?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
+  });
+
+  it.each([
+    // Only today's page opens one channel's settings, Discord import, a
+    // study zone's editor, the ledger on one member and New.
+    "tab=chat&page=chat-admin&channel=c1",
+    "tab=chat&tool=discord-import",
+    "tab=chat&tool=discord-import&discord=ok",
+    "tab=geofences&page=study-zones&zone=z1",
+    "tab=points&page=points-ledger&member=m1",
+    "tab=roles&new=1",
+    // Stripe's return.
+    "tab=billing&checkout=success",
+  ])("keeps /settings?%s on today's page", (search) => {
+    expect(web(search)).toBe("today");
+    expect(
+      oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search))),
+    ).toBe("/settings");
+  });
+
+  it("leaves the window's own address alone", () => {
+    expect(web("")).toBeNull();
+    expect(web("from=app")).toBeNull();
+  });
+
+  it("opens a new report's link on the report queue", () => {
+    expect(oldSettingsWebPath({ to: "page", home: CHAT_REPORTS_HOME })).toBe(
+      "/settings/chapter/chat?tab=chat&view=reports",
+    );
+  });
+});
+
+describe("old personal settings links on web (/preferences?section=)", () => {
+  it.each([
+    ["section=notifications", "/settings/notifications"],
+    ["section=chat", "/settings/chat"],
+    ["section=blocked", "/settings/chat?view=blocked"],
+    ["section=alerts", "/settings/notifications"],
+    // Today's alias: Appearance folded into Chat (#6032).
+    ["section=appearance", "/settings/chat"],
+    ["section=gone", "/settings"],
+    ["section=chat&setting=read-receipts", "/settings/chat"],
+  ])("/preferences?%s opens %s", (search, path) => {
+    expect(web(search)).toBe(path);
+  });
+
+  it.each([
+    // Pages not built yet (3F3, #7445) keep today's.
+    "section=apps",
+    "section=calendar",
+    "section=discord",
+    "section=ai",
+    "section=account",
+    "section=invoices",
+    // A sign-in's return only today's page spends.
+    "section=chat&linked=google",
+  ])("keeps /preferences?%s on today's page", (search) => {
+    expect(web(search)).toBe("today");
+    expect(
+      oldSettingsWebRoute(Object.fromEntries(new URLSearchParams(search))),
+    ).toBe("/preferences");
+  });
+});
+
+describe("every setting's old address opens its own page", () => {
+  it.each(
+    SETTINGS_INDEX.filter((entry) => entry.web).map(
+      (entry) => [entry.id, entry] as const,
+    ),
+  )("%s", (_id, entry) => {
+    const old = new URL(settingWebPath(entry)!, "https://frapp.test");
+    const link = oldSettingsWebLink(Object.fromEntries(old.searchParams));
+    // Not built yet (3F3, #7445), or Discord import, whose wizard is
+    // today's page's (the new Chat page's row opens it there).
+    if (
+      ["linked-apps", "intelligence", "account"].includes(entry.home.page) ||
+      entry.web?.params?.tool
+    ) {
+      expect(link).toEqual({ to: "today" });
+      return;
+    }
+    expect(link).toMatchObject({ to: "page", home: entry.home });
+  });
+});
+
+describe("old settings routes on the phone", () => {
+  it.each<[string, Record<string, string>, OldSettingsLink]>([
+    ["/preferences", {}, { to: "group", area: "personal" }],
+    [
+      "/preferences",
+      { page: "notifications" },
+      { to: "page", home: { page: "notifications" } },
+    ],
+    ["/preferences", { page: "chat" }, { to: "page", home: { page: "chat" } }],
+    ["/preferences", { page: "apps" }, { to: "today" }],
+    ["/preferences", { page: "account" }, { to: "today" }],
+    ["/chapter-settings", {}, { to: "group", area: "chapter" }],
+    [
+      "/chapter-settings",
+      { setting: "accent" },
+      { to: "page", home: { page: "chapter-profile", view: "accent" } },
+    ],
+    [
+      "/chapter-mark",
+      {},
+      { to: "page", home: { page: "chapter-profile", view: "mark" } },
+    ],
+    [
+      "/chapter-identity",
+      {},
+      { to: "page", home: { page: "chapter-profile", view: "identity" } },
+    ],
+    [
+      "/chapter-type",
+      {},
+      { to: "page", home: { page: "chapter-profile", view: "type" } },
+    ],
+    [
+      "/chapter-vocabulary",
+      {},
+      { to: "page", home: { page: "chapter-profile", view: "vocabulary" } },
+    ],
+    ["/chapter-roles", {}, { to: "page", home: { page: "roles" } }],
+    ["/chapter-logs", {}, { to: "page", home: { page: "logs" } }],
+    ["/chapter-privacy", {}, { to: "page", home: { page: "reports" } }],
+    ["/chapter-ai", {}, { to: "page", home: { page: "chapter-intelligence" } }],
+    [
+      "/module-settings",
+      { module: "points" },
+      { to: "page", home: { page: "points-and-hours", tab: "points" } },
+    ],
+    [
+      "/module-settings",
+      { module: "hours", page: "goal-service" },
+      {
+        to: "page",
+        home: {
+          page: "points-and-hours",
+          tab: "service",
+          view: "goal-service",
+        },
+      },
+    ],
+    [
+      "/module-settings",
+      { module: "rush", page: "stages" },
+      { to: "page", home: { page: "recruitment", view: "stages" } },
+    ],
+    [
+      "/module-settings",
+      { module: "meetings", page: "sections" },
+      { to: "page", home: { page: "meetings", view: "sections" } },
+    ],
+    [
+      "/module-settings",
+      { module: "chat" },
+      { to: "page", home: { page: "chapter-chat", tab: "chat" } },
+    ],
+    ["/module-settings", { module: "gone" }, { to: "group", area: "chapter" }],
+    ["/channel-settings", { channelId: "c1" }, { to: "today" }],
+    [
+      "/chapter-roles",
+      { from: "link" },
+      { to: "page", home: { page: "roles" } },
+    ],
+    ["/preferences", { page: "chat", code: "x" }, { to: "today" }],
+  ])("%s %j opens %j", (route, query, link) => {
+    expect(
+      phone(route as (typeof OLD_PHONE_SETTINGS_ROUTES)[number], query),
+    ).toEqual(link);
+  });
+});

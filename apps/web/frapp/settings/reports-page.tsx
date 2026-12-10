@@ -1,0 +1,128 @@
+"use client";
+
+import { ChevronRight } from "lucide-react";
+import { useState } from "react";
+import type { SettingsPagesContext, SettingsPageView } from "@repo/hooks";
+import {
+  REPORT_KINDS,
+  REPORTS_PAGE_WORDS as WORDS,
+  reportKindFrom,
+  reportsAccess,
+  useChapterAnalyticsSetting,
+} from "@repo/hooks/reports-settings";
+import type { ReportKindKey } from "@repo/validation";
+import { useNetwork } from "@/lib/providers/network-provider";
+import { Group, Row } from "../ui/row";
+import { SectionHeader } from "../ui/section-header";
+import { EmptyLine, ErrorCard, SkeletonRow } from "../ui/states";
+import { Switch } from "../ui/switch";
+import { toast } from "../ui/toast";
+import { ReportView } from "./reports-report";
+
+function tell(line: string) {
+  toast({ line });
+}
+
+/**
+ * Settings › Chapter › Reports and data (3F10, #7452; R15Settings): the four
+ * reports as rows, each opening inside the window with a way back
+ * (`ReportView`), and Chapter analytics, moved here from Privacy. Not a
+ * feature page: the window's title over it, as Semester.
+ *
+ * The report rows are for `reports:export` while the chapter has Reports on
+ * (today's gate); Chapter analytics is for whoever reads the chapter's
+ * config, and changes for `chapter-config:manage`, as today's Privacy page.
+ * A link opens a report by `?item=` (the report's key). The model is
+ * `@repo/hooks/reports-settings`, which the phone's screens
+ * (`apps/mobile/frapp/settings/reports-screen.tsx`) draw too.
+ */
+export function ReportsPage({
+  context,
+  item,
+}: {
+  context?: SettingsPagesContext;
+  view?: SettingsPageView;
+  item?: string;
+}) {
+  const access = reportsAccess(context?.permissions, context?.isModuleEnabled);
+  const [open, setOpen] = useState<ReportKindKey | undefined>(() =>
+    reportKindFrom(item),
+  );
+  if (open && access.exports) {
+    return <ReportView kind={open} onBack={() => setOpen(undefined)} />;
+  }
+  if (!access.exports && !access.analytics.reads) {
+    return <EmptyLine>{WORDS.cantExport}</EmptyLine>;
+  }
+  return (
+    <div className="fr:flex fr:flex-col fr:gap-6">
+      {access.exports ? (
+        <section id="settings-reports" className="fr:flex fr:flex-col fr:gap-1">
+          <SectionHeader title={WORDS.reports} />
+          <Group>
+            {REPORT_KINDS.map((kind) => (
+              <Row
+                key={kind}
+                title={WORDS.kinds[kind]}
+                meta={WORDS.holds[kind]}
+                onOpen={() => setOpen(kind)}
+                trailing={
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="fr:size-icon-small fr:text-text-faint"
+                  />
+                }
+              />
+            ))}
+          </Group>
+        </section>
+      ) : null}
+      {access.analytics.reads ? <Analytics /> : null}
+    </div>
+  );
+}
+
+/** Chapter analytics: one switch, saved the moment it flips. */
+function Analytics() {
+  const { isOffline } = useNetwork();
+  const analytics = useChapterAnalyticsSetting({ tell });
+  return (
+    <section id="settings-privacy" className="fr:flex fr:flex-col fr:gap-1">
+      <SectionHeader title={WORDS.privacy} />
+      {analytics.status === "error" ? (
+        <ErrorCard
+          title={WORDS.analyticsFailed}
+          error={analytics.error ?? undefined}
+          onRetry={analytics.retry}
+          retrying={analytics.retrying}
+        />
+      ) : (
+        <>
+          <Group>
+            {analytics.status === "loading" ? (
+              <SkeletonRow lead="none" />
+            ) : (
+              <Row
+                title={WORDS.analytics}
+                meta={WORDS.analyticsLine}
+                trailing={
+                  <Switch
+                    label={WORDS.analytics}
+                    checked={analytics.on}
+                    disabled={
+                      !analytics.manages || analytics.pending || isOffline
+                    }
+                    onCheckedChange={(on) => void analytics.set(on)}
+                  />
+                }
+              />
+            )}
+          </Group>
+          <p className="fr:m-0 fr:px-1 fr:text-meta fr:text-text-muted">
+            {analytics.footnote}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

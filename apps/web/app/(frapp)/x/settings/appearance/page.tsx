@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { AppearancePage } from "@/frapp/settings/appearance";
+import { SettingsWindow } from "@/frapp/settings/settings-window";
 import { shellPage } from "@/frapp/shell/pages";
 
 const PATH = "/settings/appearance";
@@ -7,10 +7,10 @@ const PATH = "/settings/appearance";
 export const metadata: Metadata = { title: shellPage(PATH).title };
 
 /**
- * Appearance in the new Frapp: the member's own corners and spacing
- * (#6720). Served at `/settings/appearance` to an account previewing the
- * new app; your menu at the foot of the sidebar opens it.
+ * Appearance, your corners and spacing (#6720): since 3F10 (#7452) a page
+ * of the Settings window under User, at the address it had on its own, so
+ * your menu's row and an old link still open it.
  */
 export default function NewFrappAppearancePage() {
-  return <AppearancePage />;
+  return <SettingsWindow area="personal" slug="appearance" />;
 }

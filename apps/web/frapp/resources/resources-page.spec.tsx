@@ -30,6 +30,7 @@ import { ResourcesPage } from "./resources-page";
 const NOW = new Date(2026, 11, 8, 12, 0);
 
 const state = vi.hoisted(() => ({
+  permissionList: [] as string[],
   data: null as unknown,
   params: new URLSearchParams(),
   push: vi.fn(),
@@ -106,6 +107,8 @@ vi.mock("@repo/hooks", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@repo/hooks")>();
   return {
     ...actual,
+    // Drive's Settings link reads who holds the chapter's config permissions.
+    useMyPermissions: () => ({ data: { permissions: state.permissionList } }),
     useMinutesMeetings: () => ({
       meetings: state.meetings,
       byId: new Map(state.meetings.map((row) => [row.id, row])),

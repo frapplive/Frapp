@@ -17,7 +17,29 @@ import { Screen } from "../ui/screen";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { AccountScreen } from "./account-screen";
+import { AppearanceScreen } from "./appearance-screen";
 import { ChapterProfilePageScreen } from "./chapter-profile-screen";
+import {
+  ChannelsScreen,
+  ChapterChatScreen,
+  ReportQueueScreen,
+} from "./chapter-chat-screen";
+import { CalendarEventTypesScreen, CalendarScreen } from "./calendar-screen";
+import { MeetingSectionsScreen, MeetingsScreen } from "./meetings-screen";
+import { DriveScreen, ResourcesScreen } from "./resources-screen";
+import { PointsScreen } from "./points-screen";
+import { GoalScreen } from "./goal-view";
+import {
+  PointsLedgerScreen,
+  ServiceHistoryScreen,
+  StudyZonesScreen,
+} from "./points-tools";
+import { RecruitmentScreen, RecruitmentViewScreen } from "./recruitment-screen";
+import { ChapterIntelligenceScreen } from "./chapter-intelligence-screen";
+import { BillingScreen } from "./billing-screen";
+import { LogsScreen } from "./logs-screen";
+import { ReportsScreen } from "./reports-screen";
+import { goalOfView } from "@repo/hooks/points-hours-settings";
 import { BlockedMembersScreen, ChatScreen } from "./chat-screen";
 import { IntelligenceScreen } from "./intelligence-screen";
 import { LinkedAppsScreen } from "./linked-apps-screen";
@@ -44,6 +66,8 @@ export function SettingsPageScreen({
   straight = false,
   view,
   item,
+  tab,
+  can,
 }: {
   id: string | undefined;
   /** Opened in its list's place (a chair's one area): back is the chapter's page. */
@@ -52,6 +76,10 @@ export function SettingsPageScreen({
   view?: string;
   /** The tier, role or group that screen opens. */
   item?: string;
+  /** A feature page's tab (3F7, #7449). */
+  tab?: string;
+  /** One permission's Who can on a feature page. */
+  can?: string;
 }) {
   const { ready } = useSettingsPages("phone");
   const page = SETTINGS_PAGES.find((candidate) => candidate.id === id);
@@ -84,7 +112,13 @@ export function SettingsPageScreen({
     );
   }
   return (
-    <Built view={opened} item={settingsPageItem(item)} straight={straight} />
+    <Built
+      view={opened}
+      item={settingsPageItem(item)}
+      tab={tab}
+      can={can}
+      straight={straight}
+    />
   );
 }
 
@@ -92,6 +126,10 @@ export function SettingsPageScreen({
 export type BuiltPageProps = {
   view?: SettingsPageView;
   item?: string;
+  /** A feature page's tab (3F7, #7449). */
+  tab?: string;
+  /** One permission's Who can on a feature page. */
+  can?: string;
   /**
    * Opened in its list's place (`settings-list.tsx` replaces the list with
    * it): its header's back names no list.
@@ -105,6 +143,7 @@ export type BuiltPageProps = {
  * (`@repo/hooks`), which the spec holds this to, as web's window holds
  * `BUILT_PAGE_VIEWS`. Every other page is a `PendingPageScreen`.
  */
+
 export const BUILT_PAGE_SCREENS: Partial<
   Record<SettingsPageId, ComponentType<BuiltPageProps>>
 > = {
@@ -121,6 +160,8 @@ export const BUILT_PAGE_SCREENS: Partial<
   "linked-apps": LinkedAppsScreen,
   intelligence: IntelligenceScreen,
   account: AccountScreen,
+  // 3F10 (#7452): Appearance, moved into your Settings.
+  appearance: () => <AppearanceScreen />,
   // 3F4 (#7446).
   "chapter-profile": ({ view, straight }) => (
     <ChapterProfilePageScreen view={view} straight={straight} />
@@ -130,6 +171,54 @@ export const BUILT_PAGE_SCREENS: Partial<
   roles: RolesPageScreen,
   // 3F6 (#7448).
   members: MembersPageScreen,
+  // 3F7 (#7449): the feature pages' frame, and Chapter › Chat.
+  "chapter-chat": ({ view, tab, can, straight }) =>
+    view === "reports" ? (
+      <ReportQueueScreen />
+    ) : view === "channels" ? (
+      <ChannelsScreen />
+    ) : (
+      <ChapterChatScreen tab={tab} can={can} straight={straight} />
+    ),
+  // 3F8 (#7450): Calendar, Meetings and Resources.
+  calendar: ({ view, tab, can, straight }) =>
+    view === "event-types" ? (
+      <CalendarEventTypesScreen />
+    ) : (
+      <CalendarScreen tab={tab} can={can} straight={straight} />
+    ),
+  meetings: ({ view, can, straight }) =>
+    view === "sections" ? (
+      <MeetingSectionsScreen />
+    ) : (
+      <MeetingsScreen can={can} straight={straight} />
+    ),
+  resources: ({ view, tab, can, straight }) =>
+    view === "drive" ? (
+      <DriveScreen />
+    ) : (
+      <ResourcesScreen tab={tab} can={can} straight={straight} />
+    ),
+  // 3F9 (#7451): Points and hours, Recruitment, chapter Frapp Intelligence.
+  "points-and-hours": ({ view, tab, can, straight }) => {
+    const metric = goalOfView(view);
+    if (metric) return <GoalScreen metric={metric} />;
+    if (view === "ledger") return <PointsLedgerScreen />;
+    if (view === "service-history") return <ServiceHistoryScreen />;
+    if (view === "study-zones") return <StudyZonesScreen />;
+    return <PointsScreen tab={tab} can={can} straight={straight} />;
+  },
+  recruitment: ({ view, item, can, straight }) =>
+    view === "interest-form" || view === "stages" || view === "tags" ? (
+      <RecruitmentViewScreen view={view} item={item} />
+    ) : (
+      <RecruitmentScreen can={can} straight={straight} />
+    ),
+  "chapter-intelligence": ChapterIntelligenceScreen,
+  // 3F10 (#7452): Plan and billing (read-only on the phone), Logs, Reports.
+  billing: BillingScreen,
+  logs: LogsScreen,
+  reports: ReportsScreen,
 };
 
 /**

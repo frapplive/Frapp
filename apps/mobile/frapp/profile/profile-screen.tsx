@@ -27,7 +27,11 @@ import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
 import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
 import { useChapterModules } from "../chat/chapter-modules";
-import { SHELL_PATHS, editProfilePath } from "../shell/places";
+import {
+  SHELL_PATHS,
+  editProfilePath,
+  settingsPageRoute,
+} from "../shell/places";
 import { useLeavePreview } from "../shell/use-leave-preview";
 import { useShellNav } from "../shell/use-shell-nav";
 import { color, size, space, text } from "../theme";
@@ -148,7 +152,7 @@ export function ProfileScreen() {
     {
       label: SHELL_WORDS.appearance,
       icon: "edit",
-      onSelect: () => open(SHELL_PATHS.appearance),
+      onSelect: () => open(settingsPageRoute({ id: "appearance" })),
     },
     "separator",
     {

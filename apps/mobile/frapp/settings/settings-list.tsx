@@ -57,9 +57,13 @@ export function openNewSetting(
   },
 ): void {
   if (isSettingsPageBuilt(entry.home.page)) {
-    // A setting that is a list the page opens lands on the list.
+    // A feature page's setting opens on its tab; a list the page opens
+    // lands on the list.
     options.open(
-      settingsPageRoute({ id: entry.home.page }, { view: entry.home.view }),
+      settingsPageRoute(
+        { id: entry.home.page },
+        { tab: entry.home.tab, view: entry.home.view },
+      ),
     );
     return;
   }

@@ -77,6 +77,8 @@ const mutation = () => ({
 
 vi.mock("@repo/hooks", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@repo/hooks")>()),
+  // Drive's Settings link reads who holds the chapter's config permissions.
+  useMyPermissions: () => ({ data: { permissions: [] } }),
   useResourcesData: () => state.data,
   useMinutesMeetings: () => ({
     meetings: [],
