@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -10,12 +10,16 @@ import {
   type NativeScrollEvent,
   type NativeSyntheticEvent,
 } from "react-native";
-import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
-import { CONTROL_WORDS, MESSAGE_WORDS } from "@repo/validation";
+import {
+  CONTROL_WORDS,
+  MESSAGE_WORDS,
+  PHOTO_LOAD_FAILED,
+} from "@repo/validation";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { PhotoImage } from "@/lib/photo-image";
 import { color, size, space, text } from "../theme";
 import { Layer } from "../ui/layer";
 import { Symbol } from "../ui/symbol";
@@ -37,7 +41,8 @@ const STEP_ACTIONS = [
  *
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
- * loads. Save to Photos is #6770's.
+ * loads. A photo that can't load says so in the words every phone photo
+ * viewer uses. Save to Photos is #6770's.
  */
 export function PhotoViewer({
   photos,
@@ -89,6 +94,7 @@ function Pages({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const pager = useRef<ScrollView>(null);
+  const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const total = photos.length;
   const photo = photos[index]!;
   // A step from a screen reader's action scrolls the pager there; a swipe
@@ -164,25 +170,31 @@ function Pages({
             key={page.id}
             style={[styles.page, { width, paddingBottom: insets.bottom }]}
           >
-            <Image
-              source={{
-                uri: page.download_url,
-                cacheKey: chatPhotoCacheKey(page.id, "original"),
-              }}
-              placeholder={
-                page.preview_url
-                  ? {
-                      uri: page.preview_url,
-                      cacheKey: chatPhotoCacheKey(page.id, "preview"),
-                    }
-                  : undefined
-              }
-              placeholderContentFit="contain"
-              contentFit="contain"
-              recyclingKey={page.id}
-              style={styles.picture}
-              accessible={false}
-            />
+            {failed.has(page.id) ? (
+              <Text style={styles.failed}>{PHOTO_LOAD_FAILED}</Text>
+            ) : (
+              <PhotoImage
+                source={{
+                  uri: page.download_url,
+                  cacheKey: chatPhotoCacheKey(page.id, "original"),
+                }}
+                placeholderSource={
+                  page.preview_url
+                    ? {
+                        uri: page.preview_url,
+                        cacheKey: chatPhotoCacheKey(page.id, "preview"),
+                      }
+                    : null
+                }
+                placeholderContentFit="contain"
+                contentFit="contain"
+                recyclingKey={page.id}
+                style={styles.picture}
+                onFailed={() =>
+                  setFailed((before) => new Set(before).add(page.id))
+                }
+              />
+            )}
           </View>
         ))}
       </ScrollView>
@@ -210,4 +222,11 @@ const styles = StyleSheet.create({
   pager: { flex: 1 },
   page: { flex: 1, padding: space[2] },
   picture: { flex: 1 },
+  failed: {
+    ...text("body"),
+    color: color.textMuted,
+    textAlign: "center",
+    marginTop: "auto",
+    marginBottom: "auto",
+  },
 });

@@ -108,15 +108,17 @@ export const MESSAGE_WORDS = {
     ]
       .filter(Boolean)
       .join(", "),
-  /** A message's files before anything says which are photos. */
-  attachments: (count: number) =>
-    count === 1 ? "1 attachment" : `${count} attachments`,
   /** A GIF in a message, for a screen reader: "GIF: Happy dance". */
   gif: (title: string) => (title ? `GIF: ${title}` : "GIF"),
   /** The mark on a GIF held still (Play GIFs automatically is off). */
   gifBadge: "GIF",
   playGif: "Plays the GIF",
   pauseGif: "Pauses the GIF",
+  /** The GIF's tap, as a screen reader's action on the phone's row. */
+  playGifAction: "Play GIF",
+  pauseGifAction: "Pause GIF",
+  /** A message's file whose link wouldn't open. */
+  fileOpenFailed: "Couldn't open that file. Try again.",
   /** The row that holds back messages from a member you blocked. */
   hiddenCount: (count: number) =>
     count === 1

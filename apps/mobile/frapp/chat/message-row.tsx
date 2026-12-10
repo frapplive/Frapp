@@ -42,6 +42,7 @@ import {
   MessageGifTile,
   openChatFile,
   spokenFiles,
+  type GifControl,
 } from "./message-files";
 import { PhotoViewer } from "./photo-viewer";
 import type { RowKit } from "./row-kit";
@@ -190,6 +191,7 @@ export const MessageRow = memo(function MessageRow({
   const closeViewer = useCallback(() => setViewing(null), []);
   const hasFiles = !quiet && message.attachment_count > 0;
   const gif = quiet ? null : (message.gif ?? null);
+  const [gifControl, setGifControl] = useState<GifControl | null>(null);
   const shownFiles = hasFiles ? read : null;
   // A blocked member's row is one line: no way into their thread from it,
   // as web's row draws none.
@@ -199,6 +201,7 @@ export const MessageRow = memo(function MessageRow({
       ...(opens ? [MESSAGE_ACTIONS_ACTION] : []),
       ...(actions ?? []),
       ...(shownFiles ? fileActions(shownFiles) : []),
+      ...(gif && gifControl ? [gifAction(gifControl)] : []),
       ...(replies ? [threadAction(replies.count)] : []),
       ...(reactionsOn ? reactionActions(reactions) : []),
       ...(pickHere ? [PICK_REACTION_ACTION] : []),
@@ -209,6 +212,8 @@ export const MessageRow = memo(function MessageRow({
     opens,
     actions,
     shownFiles,
+    gif,
+    gifControl,
     replies,
     reactionsOn,
     reactions,
@@ -347,7 +352,12 @@ export const MessageRow = memo(function MessageRow({
     />
   ) : null;
   const gifNode = gif ? (
-    <MessageGifTile gif={gif} own={own} onLongPress={hold} />
+    <MessageGifTile
+      gif={gif}
+      own={own}
+      onLongPress={hold}
+      onControl={setGifControl}
+    />
   ) : null;
   const summary = replies ? (
     <ThreadSummary message={message} replies={replies} kit={kit} own={own} />
@@ -464,6 +474,10 @@ export const MessageRow = memo(function MessageRow({
                 return;
               }
               if (links?.length && runLinkAction(links, name)) return;
+              if (name === GIF_ACTION) {
+                gifControl?.toggle();
+                return;
+              }
               if (shownFiles) {
                 const file = fileOfAction(shownFiles, name);
                 if (file) {
@@ -521,6 +535,17 @@ export const MessageRow = memo(function MessageRow({
 });
 
 const FILE_ACTION = "open-file:";
+const GIF_ACTION = "toggle-gif";
+
+/** A still GIF's tap, as an action on the row. */
+function gifAction(control: GifControl) {
+  return {
+    name: GIF_ACTION,
+    label: control.playing
+      ? MESSAGE_WORDS.pauseGifAction
+      : MESSAGE_WORDS.playGifAction,
+  };
+}
 
 /** Each photo and file as an action on the row, named as its tile is. */
 function fileActions(files: readonly MessageAttachment[]) {
