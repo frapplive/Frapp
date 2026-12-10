@@ -450,7 +450,8 @@ Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/p
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
 #7294 to #7297; its Backwork view at `/documents?view=backwork` and Backwork's bulk upload at
-`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view),
+`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view;
+its Minutes folder as one dated list built 2026-12-10, #7302 and #7284),
 Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their

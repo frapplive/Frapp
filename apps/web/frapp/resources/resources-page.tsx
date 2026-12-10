@@ -7,18 +7,24 @@ import {
   BACKWORK_WORDS,
   RESOURCES_WORDS,
   backworkViewer,
+  isMinutesPlace,
   isResourcesDayOne,
+  minutesFilterRow,
   placeFromParam,
   resourcesViews,
+  useMinutesList,
+  useNowDate,
   useResourceSearchLibrary,
   useResourcesData,
+  type MinutesListFilter,
 } from "@repo/hooks";
 import { WEB_ADDRESS_PARAMS } from "@repo/validation";
 import { usePaidWriteHold } from "../chat/chapter-modules";
 import { CHAT_PATH, PLACE_PATHS, shellPage } from "../shell/pages";
 import { useShellAccess } from "../shell/use-shell-access";
 import { Button } from "../ui/button";
-import { PaneHeader } from "../ui/pane-header";
+import { ActiveFilterChips, FilterRowsBody } from "../ui/active-filter-chips";
+import { FilterButton, PaneHeader } from "../ui/pane-header";
 import { Pane, PaneBody } from "../ui/pane";
 import { ViewSwitch } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
@@ -37,6 +43,7 @@ import { folderPath, todaysPage, uploadPath } from "./resource-paths";
 import { ResourceUploadPane } from "./resource-upload";
 import { DriveStatusButton } from "./drive-status";
 import { ResourcesEmpty } from "./resources-empty";
+import { ResourcesMinutes } from "./resources-minutes";
 import { ResourcesPlaceHead, ResourcesPlaceList } from "./resources-place";
 import { ResourcesSearch, ResourcesSearchField } from "./resources-search";
 import { ResourcesTopView } from "./resources-top";
@@ -62,6 +69,13 @@ const VIEW_LABELS: Record<ResourcesView, string> = {
  * files that match. Stepping in pushes `?folder=<key>`, so Back steps out.
  * What each part lists is worked out once for web and the phone
  * (`@repo/hooks/resources-view`).
+ *
+ * The Minutes folder and a series folder in it (`minutes_series_key`) are
+ * drawn as one dated list instead of folder rows (3C10 + 3B10, #7302 and
+ * #7284; R7Find, `resources-minutes.tsx`): its All | Chapter | Exec |
+ * Committees is the header's Filter, and the field searches the minutes'
+ * titles and their In short line. Both are the page's own state, as
+ * Gallery's are, never the address.
  *
  * `?document=<id>` opens that file in the pane instead (3C7, #7299;
  * `resource-file.tsx`), the address a file's Copy link and a Frapp link to
@@ -99,14 +113,33 @@ export function ResourcesPage() {
 
   // What is typed is the place's own: stepping somewhere else starts clean.
   const [typed, setTyped] = useState("");
+  const [minutesFilter, setMinutesFilter] = useState<MinutesListFilter>("all");
   const [typedAt, setTypedAt] = useState(folderParam);
   if (typedAt !== folderParam) {
     setTypedAt(folderParam);
     setTyped("");
+    setMinutesFilter("all");
   }
   // 3C1 timed a search at 40 to 75 ms over 4,172 documents: the field keeps
   // up with the keys, and the list follows a moment behind.
   const query = useDeferredValue(typed);
+  const now = useNowDate();
+  // The Minutes folder's dated list (R7Find), null anywhere else.
+  const { list: minutesList, reread: rereadMinutes } = useMinutesList({
+    place: place ?? null,
+    filter: minutesFilter,
+    query,
+    now,
+  });
+  const minutesFilters = minutesList
+    ? [
+        minutesFilterRow({
+          counts: minutesList.counts,
+          value: minutesFilter,
+          onChange: setMinutesFilter,
+        }),
+      ]
+    : [];
 
   const mayUpload = data.viewer.uploads || data.viewer.manages;
   // A folder's address names it in full, as today's page does, so leaving
@@ -190,7 +223,25 @@ export function ResourcesPage() {
   } else if (place === undefined && isResourcesDayOne(data.index)) {
     body = <ResourcesEmpty viewer={data.viewer} menu={menu} />;
   } else {
-    const list = query.trim() ? (
+    const list =
+      minutesList && place && isMinutesPlace(place) && selectingAt !== place.key ? (
+        <>
+          <ActiveFilterChips filters={minutesFilters} />
+          <ResourcesMinutes
+            list={minutesList}
+            index={data.index}
+            data={data}
+            menu={menu}
+            filtered={minutesFilter !== "all" || query.trim() !== ""}
+            reread={rereadMinutes}
+            onClearFilter={() => {
+              setMinutesFilter("all");
+              setTyped("");
+            }}
+            onOpenPlace={open}
+          />
+        </>
+      ) : query.trim() ? (
       <ResourcesSearch
         index={data.index}
         library={library}
@@ -251,6 +302,13 @@ export function ResourcesPage() {
               value={view}
               onChange={setView}
             />
+          ) : undefined
+        }
+        filter={
+          view === "documents" && minutesList && minutesList.total > 0 ? (
+            <FilterButton count={minutesFilter === "all" ? 0 : 1}>
+              <FilterRowsBody filters={minutesFilters} />
+            </FilterButton>
           ) : undefined
         }
         panes={
