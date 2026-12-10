@@ -21,7 +21,7 @@ import {
   type LocalPhoto,
 } from "@/lib/chat/local-photos";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
-import { PhotoImage, type PhotoSource } from "@/components/photo-image";
+import { PhotoImage, type PhotoSource } from "@/lib/photo-image";
 
 /**
  * Files attached to one message, in the s05 thread.
