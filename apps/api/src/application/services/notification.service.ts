@@ -337,11 +337,17 @@ export class NotificationService {
     private readonly chatBlocks: ChatBlockService,
   ) {}
 
+  /**
+   * Write one member's in-app row and send its push, through their category
+   * switch and quiet hours. Answers the row's id, or null when nothing was
+   * written (the switch is off, or the quoted message was deleted meanwhile),
+   * so a caller can fold later news into the same row (#7559).
+   */
   async notifyUser(
     userId: string,
     chapterId: string,
     sent: NotifyPayload,
-  ): Promise<void> {
+  ): Promise<string | null> {
     let payload = cleanText(sent);
     const category = payload.category ?? 'default';
     const priority = payload.priority ?? 'NORMAL';
@@ -364,7 +370,7 @@ export class NotificationService {
         category,
       );
       if (pref && !pref.is_enabled) {
-        return;
+        return null;
       }
     }
 
@@ -381,7 +387,7 @@ export class NotificationService {
     );
     // The message this row quotes was deleted while it was being sent (#4418):
     // the database dropped the row, and the push would carry the same words.
-    if (!notification) return;
+    if (!notification) return null;
 
     // Push is best-effort, and the token lookup is part of it. Once the
     // notification row above is committed the user *has* been notified in
@@ -412,6 +418,29 @@ export class NotificationService {
         error: err,
       });
     }
+    return notification.id;
+  }
+
+  /**
+   * Fold later news into a row this member already has (#7559): a new title,
+   * the person it is now from, and unread again, without another push. A
+   * desktop app raises its banner on a new row, never an updated one, so this
+   * pings nobody. Answers whether the row was still there to fold into.
+   */
+  async foldIntoRow(
+    id: string,
+    userId: string,
+    chapterId: string,
+    fold: { title: string; data: Record<string, unknown> },
+  ): Promise<boolean> {
+    const row = await this.notificationRepo.findById(id, chapterId);
+    if (!row || row.user_id !== userId) return false;
+    await this.notificationRepo.update(id, userId, chapterId, {
+      title: withoutObjectReplacement(fold.title).trim(),
+      data: { ...(row.data ?? {}), ...fold.data },
+      read_at: null,
+    });
+    return true;
   }
 
   /**

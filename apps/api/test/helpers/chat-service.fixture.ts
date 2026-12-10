@@ -35,6 +35,7 @@ import { ChatAttachmentService } from '../../src/application/services/chat-attac
 import { ChatNotificationPreferenceService } from '../../src/application/services/chat-notification-preference.service';
 import { ChatCategoryService } from '../../src/application/services/chat-category.service';
 import { ChatReactionService } from '../../src/application/services/chat-reaction.service';
+import { ChatReactionNotifyService } from '../../src/application/services/chat-reaction-notify.service';
 import { NotificationService } from '../../src/application/services/notification.service';
 import { ActivationService } from '../../src/application/services/activation.service';
 import { RbacService } from '../../src/application/services/rbac.service';
@@ -327,6 +328,11 @@ export async function createChatServiceFixture() {
   mockMessageRepo.findById.mockResolvedValue(baseMessage);
   mockRbac.getEffectivePermissions.mockResolvedValue([]);
 
+  // Reaction notifications (#7559) have their own spec; here they are a seam.
+  const mockReactionNotify: jest.Mocked<
+    Pick<ChatReactionNotifyService, 'onReaction'>
+  > = { onReaction: jest.fn().mockResolvedValue(undefined) };
+
   const module: TestingModule = await Test.createTestingModule({
     providers: [
       ChatService,
@@ -340,6 +346,7 @@ export async function createChatServiceFixture() {
       ChatNotificationPreferenceService,
       ChatCategoryService,
       ChatReactionService,
+      { provide: ChatReactionNotifyService, useValue: mockReactionNotify },
       { provide: CHAT_CHANNEL_REPOSITORY, useValue: mockChannelRepo },
       { provide: CHAT_CATEGORY_REPOSITORY, useValue: mockCategoryRepo },
       { provide: CHAT_MESSAGE_REPOSITORY, useValue: mockMessageRepo },
@@ -405,6 +412,7 @@ export async function createChatServiceFixture() {
     mockActionRepo,
     mockAttachmentRepo,
     mockReactionRepo,
+    mockReactionNotify,
     mockReadReceiptRepo,
     mockStorageProvider,
     mockNotificationService,

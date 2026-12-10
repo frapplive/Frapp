@@ -38,6 +38,7 @@ import { ChannelAccessService } from './channel-access.service';
 import { assertModuleEnabled, type EnabledModules } from './module-gate';
 import { ChatBlockService } from './chat-block.service';
 import { isFromBlockedSender } from './chat-block-mask';
+import { ChatReactionNotifyService } from './chat-reaction-notify.service';
 
 /**
  * Applies the shared poll rules to a chat-card vote, translating a rejection
@@ -126,6 +127,7 @@ export class ChatReactionService {
     private readonly actionRepo: IChatMessageActionRepository,
     private readonly channelAccess: ChannelAccessService,
     private readonly chatBlocks: ChatBlockService,
+    private readonly reactionNotify: ChatReactionNotifyService,
   ) {}
 
   async toggleReaction(
@@ -286,6 +288,14 @@ export class ChatReactionService {
         action_type: input.action_type,
         payload: stored,
       });
+      // A new emoji reaction tells the message's author (#7559). Awaited, as
+      // the other notices are, but it never throws: the reaction is saved.
+      await this.reactionNotify.onReaction(
+        message,
+        chapterId,
+        userId,
+        input.action_type,
+      );
       return { action, deduplicated: false };
     } catch (error) {
       if (!(error instanceof ChatMessageActionDuplicateError)) throw error;

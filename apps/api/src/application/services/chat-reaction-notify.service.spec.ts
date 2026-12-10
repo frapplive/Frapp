@@ -1,0 +1,349 @@
+import { SYSTEM_SENDER_ID } from '@repo/validation';
+import type {
+  ChatMessage,
+  ChatMessageAction,
+} from '#domain/entities/chat.entity';
+import type { ChatReactionPushClaim } from '#domain/repositories/chat-reaction-push.repository.interface';
+import {
+  ChatReactionNotifyService,
+  REACTION_FOLD_WINDOW_MS,
+  reactionTitle,
+} from './chat-reaction-notify.service';
+
+const AUTHOR = 'user-author';
+const REACTOR = 'user-reactor';
+
+const message: ChatMessage = {
+  id: 'msg-1',
+  channel_id: 'chan-1',
+  sender_id: AUTHOR,
+  content: 'Who is driving Friday?',
+  type: 'TEXT',
+  kind: 'text',
+  reply_to_id: null,
+  metadata: {},
+  is_pinned: false,
+  pinned_at: null,
+  edited_at: null,
+  is_deleted: false,
+  created_at: '2026-12-10T12:00:00.000Z',
+};
+
+const channel = {
+  id: 'chan-1',
+  chapter_id: 'chapter-1',
+  name: 'general',
+  type: 'PUBLIC',
+  is_read_only: false,
+  default_notification_level: null,
+};
+
+function reaction(
+  userId: string,
+  emoji: string,
+  at: string,
+): ChatMessageAction {
+  return {
+    id: `${userId}-${emoji}`,
+    message_id: 'msg-1',
+    user_id: userId,
+    action_type: `reaction:${emoji}`,
+    payload: {},
+    created_at: at,
+  };
+}
+
+function setup(claim: ChatReactionPushClaim = { outcome: 'push' }) {
+  const claims = {
+    claim: jest.fn().mockResolvedValue(claim),
+    recordNotification: jest.fn().mockResolvedValue(undefined),
+  };
+  const actionRepo = {
+    findEveryActionOnMessages: jest.fn().mockResolvedValue([]),
+  };
+  const channelRepo = { findById: jest.fn().mockResolvedValue(channel) };
+  const prefRepo = { findForUsers: jest.fn().mockResolvedValue(new Map()) };
+  const names: Record<string, string> = {
+    [REACTOR]: 'Sam',
+    'user-alex': 'Alex',
+    'user-jo': 'Jo',
+  };
+  const userRepo = {
+    findDisplayIdentitiesByIds: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        ids.map((id) => ({
+          id,
+          display_name: names[id] ?? null,
+          avatar_url: null,
+        })),
+      ),
+    ),
+  };
+  const channelAccess = { canRead: jest.fn().mockResolvedValue(true) };
+  const chatBlocks = { listBlockedUserIds: jest.fn().mockResolvedValue([]) };
+  const notifications = {
+    notifyUser: jest.fn().mockResolvedValue('notif-1'),
+    foldIntoRow: jest.fn().mockResolvedValue(true),
+  };
+  const service = new ChatReactionNotifyService(
+    claims,
+    actionRepo as never,
+    channelRepo as never,
+    prefRepo as never,
+    userRepo as never,
+    channelAccess as never,
+    chatBlocks as never,
+    notifications as never,
+  );
+  return {
+    service,
+    claims,
+    actionRepo,
+    prefRepo,
+    channelAccess,
+    chatBlocks,
+    notifications,
+  };
+}
+
+describe('reactionTitle', () => {
+  it('names one reactor with their emoji', () => {
+    expect(reactionTitle(['Sam'], 1, '👍')).toBe(
+      'Sam reacted 👍 to your message',
+    );
+  });
+  it('names two reactors', () => {
+    expect(reactionTitle(['Sam', 'Alex'], 2, null)).toBe(
+      'Sam and Alex reacted to your message',
+    );
+  });
+  it('counts the rest past two', () => {
+    expect(reactionTitle(['Sam', 'Alex'], 4, null)).toBe(
+      'Sam and 3 others reacted to your message',
+    );
+  });
+});
+
+describe('ChatReactionNotifyService', () => {
+  it('pings the author on the first reaction, quoting their message', async () => {
+    const t = setup();
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.claim).toHaveBeenCalledWith(
+      'msg-1',
+      REACTION_FOLD_WINDOW_MS,
+    );
+    expect(t.notifications.notifyUser).toHaveBeenCalledWith(
+      AUTHOR,
+      'chapter-1',
+      expect.objectContaining({
+        title: 'Sam reacted 👍 to your message',
+        body: 'Who is driving Friday?',
+        category: 'reactions',
+        chatMessageId: 'msg-1',
+        data: {
+          target: { screen: 'chat', channelId: 'chan-1' },
+          senderId: REACTOR,
+          reaction: true,
+        },
+      }),
+    );
+    expect(t.claims.recordNotification).toHaveBeenCalledWith(
+      'msg-1',
+      'notif-1',
+    );
+  });
+
+  it('opens a thread reply in its thread', async () => {
+    const t = setup();
+
+    await t.service.onReaction(
+      { ...message, thread_root_id: 'root-1' },
+      'chapter-1',
+      REACTOR,
+      'reaction:👍',
+    );
+
+    expect(t.notifications.notifyUser.mock.calls[0][2].data.target).toEqual({
+      screen: 'chat',
+      channelId: 'chan-1',
+      threadRootId: 'root-1',
+    });
+  });
+
+  it.each([
+    ['your own message', { ...message }, AUTHOR],
+    ['an imported message', { ...message, sender_id: null }, REACTOR],
+    ['a system message', { ...message, sender_id: SYSTEM_SENDER_ID }, REACTOR],
+  ])('sends nothing for %s', async (_label, msg, reactor) => {
+    const t = setup();
+
+    await t.service.onReaction(msg, 'chapter-1', reactor, 'reaction:👍');
+
+    expect(t.claims.claim).not.toHaveBeenCalled();
+    expect(t.notifications.notifyUser).not.toHaveBeenCalled();
+  });
+
+  it('ignores a vote, which is not a reaction', async () => {
+    const t = setup();
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'vote');
+    expect(t.claims.claim).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the author blocked the reactor', async () => {
+    const t = setup();
+    t.chatBlocks.listBlockedUserIds.mockImplementation(
+      (_c: string, who: string) =>
+        Promise.resolve(who === AUTHOR ? [REACTOR] : []),
+    );
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.claim).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing when the reactor blocked the author', async () => {
+    const t = setup();
+    t.chatBlocks.listBlockedUserIds.mockImplementation(
+      (_c: string, who: string) =>
+        Promise.resolve(who === REACTOR ? [AUTHOR] : []),
+    );
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.claim).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing to an author who can no longer read the channel', async () => {
+    const t = setup();
+    t.channelAccess.canRead.mockResolvedValue(false);
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.claim).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing in a channel the author set to Off', async () => {
+    const t = setup();
+    t.prefRepo.findForUsers.mockResolvedValue(
+      new Map([
+        [
+          AUTHOR,
+          [
+            {
+              user_id: AUTHOR,
+              chapter_id: 'chapter-1',
+              scope: 'channel',
+              scope_id: 'chan-1',
+              scope_kind: null,
+              level: 'off',
+            },
+          ],
+        ],
+      ]),
+    );
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.claim).not.toHaveBeenCalled();
+  });
+
+  it('still tells an author whose channel is on Mentions', async () => {
+    const t = setup();
+    t.prefRepo.findForUsers.mockResolvedValue(
+      new Map([
+        [
+          AUTHOR,
+          [
+            {
+              user_id: AUTHOR,
+              chapter_id: 'chapter-1',
+              scope: 'channel',
+              scope_id: 'chan-1',
+              scope_kind: null,
+              level: 'mentions',
+            },
+          ],
+        ],
+      ]),
+    );
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.notifications.notifyUser).toHaveBeenCalled();
+  });
+
+  it('records no row when the author switched reactions off', async () => {
+    const t = setup();
+    t.notifications.notifyUser.mockResolvedValue(null);
+
+    await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+    expect(t.claims.recordNotification).not.toHaveBeenCalled();
+  });
+
+  describe('within the window', () => {
+    const since = '2026-12-10T12:05:00.000Z';
+
+    it('folds into the first row, newest reactor first, without a ping', async () => {
+      const t = setup({ outcome: 'fold', since, notificationId: 'notif-1' });
+      t.actionRepo.findEveryActionOnMessages.mockResolvedValue([
+        // Before the window: not counted.
+        reaction('user-jo', '🔥', '2026-12-10T11:00:00.000Z'),
+        reaction('user-alex', '👍', '2026-12-10T12:05:00.000Z'),
+        reaction(REACTOR, '❤️', '2026-12-10T12:06:00.000Z'),
+        // A second emoji from the same member counts them once.
+        reaction(REACTOR, '😂', '2026-12-10T12:06:30.000Z'),
+        // The author's own reaction is never counted.
+        reaction(AUTHOR, '👍', '2026-12-10T12:07:00.000Z'),
+      ]);
+
+      await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:😂');
+
+      expect(t.notifications.notifyUser).not.toHaveBeenCalled();
+      expect(t.notifications.foldIntoRow).toHaveBeenCalledWith(
+        'notif-1',
+        AUTHOR,
+        'chapter-1',
+        {
+          title: 'Sam and Alex reacted to your message',
+          data: { senderId: REACTOR },
+        },
+      );
+    });
+
+    it('counts the reaction that opened the window, saved a moment earlier', async () => {
+      const t = setup({ outcome: 'fold', since, notificationId: 'notif-1' });
+      t.actionRepo.findEveryActionOnMessages.mockResolvedValue([
+        reaction('user-alex', '👍', '2026-12-10T12:04:59.900Z'),
+        reaction('user-jo', '👍', '2026-12-10T12:05:10.000Z'),
+        reaction(REACTOR, '👍', '2026-12-10T12:05:20.000Z'),
+      ]);
+
+      await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+      expect(t.notifications.foldIntoRow.mock.calls[0][3].title).toBe(
+        'Sam and 2 others reacted to your message',
+      );
+    });
+
+    it('folds nothing when the first row was never written', async () => {
+      const t = setup({ outcome: 'fold', since, notificationId: null });
+
+      await t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍');
+
+      expect(t.notifications.foldIntoRow).not.toHaveBeenCalled();
+      expect(t.notifications.notifyUser).not.toHaveBeenCalled();
+    });
+  });
+
+  it('never throws at the member who reacted', async () => {
+    const t = setup();
+    t.claims.claim.mockRejectedValue(new Error('db down'));
+
+    await expect(
+      t.service.onReaction(message, 'chapter-1', REACTOR, 'reaction:👍'),
+    ).resolves.toBeUndefined();
+  });
+});

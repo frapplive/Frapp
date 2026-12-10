@@ -32,6 +32,7 @@ describe('ChatReactionService', () => {
   let mockMemberRepo: ChatServiceFixture['mockMemberRepo'];
   let mockNotificationService: ChatServiceFixture['mockNotificationService'];
   let mockChatBlocks: ChatServiceFixture['mockChatBlocks'];
+  let mockReactionNotify: ChatServiceFixture['mockReactionNotify'];
 
   beforeEach(async () => {
     ({
@@ -43,6 +44,7 @@ describe('ChatReactionService', () => {
       mockMemberRepo,
       mockNotificationService,
       mockChatBlocks,
+      mockReactionNotify,
     } = await createChatServiceFixture());
   });
 
@@ -171,7 +173,7 @@ describe('ChatReactionService', () => {
       expect(mockNotificationService.notifyChapter).not.toHaveBeenCalled();
     });
 
-    it('does not notify on a hot-path reaction action', async () => {
+    it("writes no notice itself on a hot-path reaction, leaving the author's to its own service", async () => {
       mockActionRepo.create.mockResolvedValue({
         id: 'act-1',
         message_id: 'msg-1',
@@ -261,6 +263,45 @@ describe('ChatReactionService', () => {
       expect(mockActionRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({ action_type: 'reaction:👍', payload: {} }),
       );
+    });
+
+    // #7559: a new reaction tells the message's author; a repeat of one the
+    // member already left is not news.
+    it('hands a new reaction to the author notice, with the message', async () => {
+      mockActionRepo.create.mockResolvedValue(baseAction);
+
+      await reactions.recordMessageAction(
+        'msg-1',
+        'ch-1',
+        'user-1',
+        { action_type: 'reaction:👍' },
+        null,
+      );
+
+      expect(mockReactionNotify.onReaction).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 'msg-1' }),
+        'ch-1',
+        'user-1',
+        'reaction:👍',
+      );
+    });
+
+    it('sends no author notice for a reaction already there', async () => {
+      mockActionRepo.create.mockRejectedValue(
+        new ChatMessageActionDuplicateError('msg-1', 'user-1', 'reaction:👍'),
+      );
+      mockActionRepo.findOne.mockResolvedValue(baseAction);
+
+      const result = await reactions.recordMessageAction(
+        'msg-1',
+        'ch-1',
+        'user-1',
+        { action_type: 'reaction:👍' },
+        null,
+      );
+
+      expect(result.deduplicated).toBe(true);
+      expect(mockReactionNotify.onReaction).not.toHaveBeenCalled();
     });
 
     // #4695: a claim and a vote are writes, so a channel nobody can write in
