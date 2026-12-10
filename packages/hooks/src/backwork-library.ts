@@ -1,4 +1,3 @@
-import type { FilterOption } from "@/components/shared/filter-chip";
 import {
   ASSIGNMENT_TYPES,
   DOCUMENT_VARIANTS,
@@ -14,11 +13,14 @@ import {
   normalizeWords,
   withNumeralVariants,
   type FuzzyResult,
-} from "@repo/hooks/fuzzy-match";
+} from "./fuzzy-match";
+import type { FilterRowOption } from "./filter-rows";
 
 /**
- * The `/backwork` library's search, filters and ordering, kept free of React
- * so they can be tested on plain rows.
+ * The Backwork library's search, filters and ordering, kept free of React
+ * so they can be tested on plain rows. Read by today's `/backwork` and by
+ * Resources' Backwork view in the new look on web and the phone (3C12,
+ * #7304), so all three search and filter one way.
  *
  * All of it runs on the client: `GET /v1/backwork` returns the chapter's
  * whole library in one response (the API reads it in pages, so a library past
@@ -486,11 +488,11 @@ export function liveFilters(filters: LibraryFilters, options: Options): LibraryF
  * choice leads to an empty list.
  */
 export function filterOptions(rows: readonly LibraryRow[]): {
-  course: FilterOption[];
-  professor: FilterOption[];
-  term: FilterOption[];
-  type: FilterOption[];
-  variant: FilterOption[];
+  course: FilterRowOption[];
+  professor: FilterRowOption[];
+  term: FilterRowOption[];
+  type: FilterRowOption[];
+  variant: FilterRowOption[];
 } {
   const courses = new Map<string, string>();
   const departments = new Map<string, { code: string; courses: Set<string> }>();
@@ -518,7 +520,7 @@ export function filterOptions(rows: readonly LibraryRow[]): {
     if (row.resource.assignment_type) types.add(row.resource.assignment_type);
     if (row.resource.document_variant) variants.add(row.resource.document_variant);
   }
-  const byLabel = (a: FilterOption, b: FilterOption) => a.label.localeCompare(b.label);
+  const byLabel = (a: FilterRowOption, b: FilterRowOption) => a.label.localeCompare(b.label);
   return {
     // Each course, plus "every course" for a department that has more than
     // one, which sorts first among its courses ("COGS · all courses" before
@@ -545,7 +547,7 @@ export function filterOptions(rows: readonly LibraryRow[]): {
   };
 }
 
-function inEnumOrder(found: ReadonlySet<string>, order: readonly string[]): FilterOption[] {
+function inEnumOrder(found: ReadonlySet<string>, order: readonly string[]): FilterRowOption[] {
   const rank = (value: string) => {
     const index = order.indexOf(value);
     return index === -1 ? order.length : index;

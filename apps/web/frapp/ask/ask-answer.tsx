@@ -29,7 +29,6 @@ import {
   useChannels,
   useFetchBackworkResource,
   useSmoothText,
-  selectDownloadUrl,
   type AskExchange,
 } from "@repo/hooks";
 import { askPlainWords, type AskMarker } from "@repo/chat-core/ask-markdown";
@@ -67,6 +66,7 @@ import { toast } from "../ui/toast";
 import { AskMarkdown, AskPreviewMarkdown } from "./ask-markdown";
 import { AskSteps } from "./ask-steps";
 import { ReportAnswerDialog } from "./report-answer-dialog";
+import { saveBackworkFile } from "../resources/backwork/backwork-file";
 import { askSourceHref } from "./source-href";
 
 /**
@@ -505,18 +505,8 @@ function SourceOpener({
           if (pending) return;
           opened?.();
           setPending(true);
-          const tab = window.open("", "_blank");
-          void fetchResource(backworkId)
-            .then((resource) => {
-              const url = selectDownloadUrl(resource);
-              if (!url || !tab) throw new Error("No download URL returned.");
-              tab.opener = null;
-              tab.location.href = url;
-            })
-            .catch(() => {
-              tab?.close();
-              toast({ line: ASK_SOURCE_OPEN_FAILED });
-            })
+          void saveBackworkFile(fetchResource, backworkId)
+            .catch(() => toast({ line: ASK_SOURCE_OPEN_FAILED }))
             .finally(() => setPending(false));
         }}
       >

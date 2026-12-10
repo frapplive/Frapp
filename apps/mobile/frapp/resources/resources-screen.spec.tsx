@@ -16,6 +16,35 @@ const state = vi.hoisted(() => ({
   deleteFile: vi.fn(),
   move: vi.fn(),
   createFolder: vi.fn(),
+  permissions: ["backwork:upload"] as string[],
+  hold: null as string | null,
+  backwork: [] as unknown[],
+  drafts: [] as unknown[],
+  fetchBackwork: vi.fn(async (id: string) => ({ id, downloadUrl: "https://files.test/a" })),
+}));
+
+vi.mock("@/frapp/shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: { permissions: state.permissions, enabledModules: {} },
+    places: new Set(),
+  }),
+}));
+vi.mock("@/frapp/chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: state.hold, loading: false }),
+}));
+// Backwork's reads, at their own path so the shared view's reads are these.
+vi.mock("@repo/hooks/use-backwork", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@repo/hooks/use-backwork")>()),
+  useBackworkResources: () => ({ data: state.backwork, isError: false }),
+  useDepartments: () => ({
+    data: [{ id: "d-math", code: "MATH", name: "Mathematics" }],
+    isError: false,
+  }),
+  useProfessors: () => ({ data: [], isError: false }),
+  useBackworkCourses: () => ({ data: [], isError: false }),
+  useBackworkDrafts: () => ({ data: state.drafts }),
+  useFetchBackworkResource: () => state.fetchBackwork,
+  useDeleteBackworkResource: () => ({ mutate: vi.fn(), isPending: false }),
 }));
 
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
@@ -185,6 +214,27 @@ describe("the phone's Resources", () => {
     vi.clearAllMocks();
     nextId = 0;
     state.data = resources(library());
+    state.permissions = ["backwork:upload"];
+    state.hold = null;
+    state.drafts = [];
+    state.backwork = [
+      {
+        id: "bw-1",
+        title: "Midterm 2",
+        department_id: "d-math",
+        course_number: "1010",
+        professor_id: null,
+        year: 2025,
+        semester: "Fall",
+        assignment_type: "Midterm",
+        assignment_number: 2,
+        document_variant: "Student Copy",
+        tags: null,
+        is_redacted: true,
+        storage_path: "chapters/c/backwork/bw-1/m.pdf",
+        created_at: "2026-01-01T00:00:00Z",
+      },
+    ];
   });
   afterEach(() => {
     act(() => tree?.unmount());
@@ -365,5 +415,96 @@ describe("the phone's Resources", () => {
     await press("More");
     await press("Who can see and edit");
     expect(router.push).toHaveBeenCalledWith("/x/resource-access?id=folder-3");
+  });
+
+  describe("Backwork (3C12)", () => {
+    it("is offered only to a member who may browse it", async () => {
+      state.permissions = [];
+      await draw();
+      expect(screenText(tree!)).not.toContain("Backwork");
+    });
+
+    it("lists the files, and a tap hands one to the share sheet", async () => {
+      await draw();
+      await press("Backwork");
+      const text = screenText(tree!);
+      expect(text).toContain("1 file");
+      expect(
+        tree!.root.findAll((node) => node.props.placeholder === "Search 1 file").length,
+      ).toBeGreaterThan(0);
+      expect(text).toContain("Midterm 2");
+      expect(text).toContain("MATH 1010 · Mathematics · Midterm 2 · Student Copy · Fall 2025");
+      await press("Midterm 2");
+      expect(state.fetchBackwork).toHaveBeenCalledWith("bw-1");
+      expect(shareDocumentFile).toHaveBeenCalledWith(
+        "bw-1",
+        expect.anything(),
+        expect.any(Function),
+      );
+    });
+
+    it("keeps its long press to saving, Details and an admin's Delete", async () => {
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      let text = screenText(tree!);
+      expect(text).toContain("Save or share");
+      expect(text).toContain("Details");
+      expect(text).not.toContain("Delete");
+      act(() => tree?.unmount());
+      state.permissions = ["backwork:upload", "backwork:admin"];
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      text = screenText(tree!);
+      expect(text).toContain("Delete");
+      expect(text).not.toContain("Rename");
+    });
+
+    it("presents only the latest tap's share sheet", async () => {
+      state.backwork = [
+        ...state.backwork,
+        { ...(state.backwork[0] as object), id: "bw-2", title: "Final 1", storage_path: "chapters/c/backwork/bw-2/f.pdf" },
+      ];
+      const asked: Array<() => boolean> = [];
+      vi.mocked(shareDocumentFile).mockImplementation(async (_id, _read, shouldPresent) => {
+        asked.push(shouldPresent);
+        return true;
+      });
+      // The first file's link arrives only after the second tap.
+      type Read = { id: string; downloadUrl: string };
+      let release: (value: Read) => void = () => {};
+      state.fetchBackwork.mockImplementationOnce(
+        () => new Promise<Read>((resolve) => (release = resolve)),
+      );
+      await draw();
+      await press("Backwork");
+      await press("Midterm 2");
+      await press("Final 1");
+      await act(async () => release({ id: "bw-1", downloadUrl: "https://files.test/a" }));
+      expect(asked).toHaveLength(2);
+      // The second's sheet was asked for first; the first, once its link
+      // came, is not presented over it.
+      expect(asked[1]!()).toBe(false);
+    });
+
+    it("greys an admin's Delete on a lapsed chapter", async () => {
+      state.permissions = ["backwork:upload", "backwork:admin"];
+      state.hold = "This chapter's plan has lapsed";
+      await draw();
+      await press("Backwork");
+      await longPress("Midterm 2");
+      const del = named("Delete");
+      expect(del?.props.accessibilityState).toMatchObject({ disabled: true });
+    });
+
+    it("says drafts wait on the web", async () => {
+      state.drafts = [{ id: "d1" }];
+      await draw();
+      await press("Backwork");
+      expect(screenText(tree!)).toContain(
+        "1 of your uploads is a draft only you can see. Finish them on the web.",
+      );
+    });
   });
 });

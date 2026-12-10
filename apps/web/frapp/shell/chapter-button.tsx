@@ -20,6 +20,7 @@ import { HoverWord } from "../ui/hover-word";
 import { Menu, type MenuEntry } from "../ui/menu";
 import { toast } from "../ui/toast";
 import { ChapterMark } from "./chapter-mark";
+import { useConfirmDropUploads } from "./confirm-drop-uploads";
 import { CHAT_PATH } from "./pages";
 
 const CHAPTER_NAME_CLASS = "fr:truncate fr:text-body-large fr:font-semibold";
@@ -88,6 +89,7 @@ export function ChapterButton({
   form: "full" | "rail";
   onOpenSettings: () => void;
 }) {
+  const { confirmDrop, dialog: dropDialog } = useConfirmDropUploads();
   const chapter = useCurrentChapter().data as
     | {
         id?: string;
@@ -120,10 +122,14 @@ export function ChapterButton({
     others,
     onOpenSettings,
     onSwitch: (chapterId) => {
-      void selectChapter(chapterId).then((opened) => {
-        // A full load: every read on screen belongs to the chapter left.
-        if (opened) window.location.assign(CHAT_PATH);
-        else toast({ line: SWITCH_CHAPTER_FAILED });
+      // Bulk upload's batch ends with the chapter: ask first (#3499).
+      void confirmDrop("switch").then((agreed) => {
+        if (!agreed) return;
+        void selectChapter(chapterId).then((opened) => {
+          // A full load: every read on screen belongs to the chapter left.
+          if (opened) window.location.assign(CHAT_PATH);
+          else toast({ line: SWITCH_CHAPTER_FAILED });
+        });
       });
     },
   });
@@ -155,37 +161,40 @@ export function ChapterButton({
 
   const label = name ? `${name}, chapter menu` : "Chapter menu";
   return (
-    <Menu
-      label={label}
-      align="start"
-      entries={entries}
-      trigger={
-        rail ? (
-          <button
-            type="button"
-            aria-label={label}
-            className={cn(
-              "fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0",
-              FOCUS_CLASS,
-            )}
-          >
-            {mark}
-          </button>
-        ) : (
-          <button
-            type="button"
-            aria-label={label}
-            className={cn(CHAPTER_BUTTON_CLASS, FOCUS_CLASS)}
-          >
-            {mark}
-            <span className={CHAPTER_NAME_CLASS}>{name}</span>
-            <ChevronDown
-              aria-hidden="true"
-              className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
-            />
-          </button>
-        )
-      }
-    />
+    <>
+      {dropDialog}
+      <Menu
+        label={label}
+        align="start"
+        entries={entries}
+        trigger={
+          rail ? (
+            <button
+              type="button"
+              aria-label={label}
+              className={cn(
+                "fr:cursor-pointer fr:rounded-tile fr:border-0 fr:bg-transparent fr:p-0",
+                FOCUS_CLASS,
+              )}
+            >
+              {mark}
+            </button>
+          ) : (
+            <button
+              type="button"
+              aria-label={label}
+              className={cn(CHAPTER_BUTTON_CLASS, FOCUS_CLASS)}
+            >
+              {mark}
+              <span className={CHAPTER_NAME_CLASS}>{name}</span>
+              <ChevronDown
+                aria-hidden="true"
+                className="fr:size-icon-small fr:shrink-0 fr:text-text-faint"
+              />
+            </button>
+          )
+        }
+      />
+    </>
   );
 }

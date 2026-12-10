@@ -53,6 +53,17 @@ const pdf = vi.hoisted(() => ({
 
 vi.mock("../ui/pdf", () => pdf);
 
+// The page's Documents view, with no Backwork and nothing held.
+vi.mock("../shell/use-shell-access", () => ({
+  useShellAccess: () => ({
+    access: { permissions: [], enabledModules: {} },
+    places: new Set(),
+  }),
+}));
+vi.mock("../chat/chapter-modules", () => ({
+  usePaidWriteHold: () => ({ hold: null, loading: false }),
+}));
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: state.push, replace: state.replace }),
   useSearchParams: () => state.params,

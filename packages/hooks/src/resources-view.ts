@@ -77,8 +77,6 @@ export const RESOURCES_WORDS = {
   /** A burst row's when: the board's "This month". */
   thisMonth: "This month",
   emptyFolder: "Nothing in this folder yet",
-  /** Backwork's list is 3C12's. */
-  backworkSoon: "Backwork's list is still to come in the new look.",
   loading: "Loading Resources",
   cantLoad: "Resources didn't load",
   /** A folder named in the address that this member doesn't have. */

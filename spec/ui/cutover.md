@@ -251,7 +251,13 @@ the gate's baseline can't record one.
   bound and the words, until the sweep deletes it. Step 3b opened a photo or file sent from chat: the
   one upload both trees' composers call (`chat/chat-upload`, moved out of today's composer), what it
   goes through (`chat/photo-preview`, `photo-upload`), and the files a paste carries
-  (`chat/clipboard-files`; added 2026-12-04, #6450). One sign-in, one stored chapter and one realtime connection serve both apps
+  (`chat/clipboard-files`; added 2026-12-04, #6450). Backwork opened its zip of a narrowed list
+  (`backwork-zip`) and bulk upload's batch with everything it goes through (`bulk-upload/*`'s queue,
+  read, hash and stall, and `backwork-bulk/*`: the session, the PDF, the suggested boxes, the
+  flattener, the drafts, the AI fill), with the hooks both trees now draw the workspace, the box
+  editor, Check pages and the drafts with, moved out of today's components into
+  `lib/backwork-bulk/` (added 2026-12-09, #7304 and #7305): one batch per tab, whichever app is
+  showing. One sign-in, one stored chapter and one realtime connection serve both apps
   while a tester moves between them, so these are one implementation, not a copy per tree. A module
   crosses only by being added to that file on purpose; no folder and no pattern is open. The chain
   rule still fails any of them that leads to a legacy component, the legacy theme or a `lib/` module
@@ -466,8 +472,9 @@ the new tree, served at today's address (Calendar at `/events`, Resources at `/d
 Directory at `/members`, Recruitment at `/rush`, New at `/ask`, and `/chat`, `/profile`,
 `/settings`, `/whats-new`), and every page but the gallery, chat, Messages, Calendar (built
 2026-12-08, #7002 and #7003; its Tasks view is still to come, #7004), Resources (built 2026-12-08,
-#7294 to #7297; its Backwork view is still to come, #6453), Recruitment (#7360), the Directory
-(built 2026-12-09, #7434 to #7436),
+#7294 to #7297; its Backwork view at `/documents?view=backwork` and Backwork's bulk upload at
+`/backwork/upload` built 2026-12-09, #7304 and #7305, with today's `/backwork` sent to the view),
+Recruitment (#7360), the Directory (built 2026-12-09, #7434 to #7436),
 Appearance (`/settings/appearance`, built 2026-12-06, #6720) and Settings (the window at `/settings`,
 `/settings/<page>` and `/settings/chapter/<page>`, since 3F1, #6456: its pages not yet built list their
 settings, each opening today's page; Notifications and Chat built 2026-12-09, #7444) is a placeholder that

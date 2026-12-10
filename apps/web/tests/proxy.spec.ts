@@ -205,8 +205,15 @@ describe("apps/web/proxy.ts", () => {
     const { PROTECTED_ROUTE_PREFIXES } = await import("../proxy");
     const { NEW_FRAPP_ROUTES } = await import("../frapp/preview.js");
     expect(NEW_FRAPP_ROUTES.length).toBeGreaterThan(0);
+    // Gated by its own entry, or by the entry it sits under
+    // (`/backwork/upload` under `/backwork`, 3C13 #7305).
     for (const route of NEW_FRAPP_ROUTES) {
-      expect(PROTECTED_ROUTE_PREFIXES, route).toContain(route);
+      expect(
+        PROTECTED_ROUTE_PREFIXES.some(
+          (prefix) => route === prefix || route.startsWith(`${prefix}/`),
+        ),
+        route,
+      ).toBe(true);
     }
   });
 

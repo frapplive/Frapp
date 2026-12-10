@@ -1,0 +1,58 @@
+import { act, cleanup, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { useEffect } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { useConfirmDropUploads } from "./confirm-drop-uploads";
+
+/**
+ * The new shell asks before a chapter switch or a sign-out drops Bulk
+ * upload documents that aren't uploaded yet, as today's does (#3499).
+ */
+
+const state = vi.hoisted(() => ({ notice: null as string | null }));
+vi.mock("@/lib/backwork-bulk/session", () => ({
+  bulkDropNotice: () => state.notice,
+}));
+
+type Confirm = ReturnType<typeof useConfirmDropUploads>["confirmDrop"];
+const held: { confirm: Confirm | null } = { confirm: null };
+const confirm: Confirm = (action) => held.confirm!(action);
+function Host() {
+  const { confirmDrop, dialog } = useConfirmDropUploads();
+  // Handed out from an effect, not during render.
+  useEffect(() => {
+    held.confirm = confirmDrop;
+  });
+  return dialog;
+}
+
+afterEach(cleanup);
+
+describe("dropping unsaved uploads", () => {
+  it("doesn't ask when nothing would be lost", async () => {
+    state.notice = null;
+    render(<Host />);
+    await expect(confirm("switch")).resolves.toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("asks, and goes on only on the member's yes", async () => {
+    state.notice = "Bulk upload has 2 documents that aren't uploaded yet. Signing out drops them.";
+    render(<Host />);
+    let answer: Promise<boolean> | undefined;
+    act(() => {
+      answer = confirm("sign-out");
+    });
+    expect(screen.getByRole("dialog", { name: "Drop documents that aren't uploaded?" })).toHaveTextContent(
+      "Signing out drops them.",
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    await expect(answer).resolves.toBe(true);
+
+    act(() => {
+      answer = confirm("switch");
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await expect(answer).resolves.toBe(false);
+  });
+});
