@@ -10,6 +10,49 @@ import { Glyph } from "./glyph";
 
 const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
+/**
+ * True once the page's ending (the closing band's form, or the footer on a
+ * page without one) has scrolled up to the nav. The nav then steps aside:
+ * the form is the same action as its Join button, and the footer carries
+ * the same links, so nothing is lost and nothing sits under the pill
+ * (Paul, 2026-12-09: the pill covered the closing form near the footer).
+ */
+function useAtEnd(own: React.RefObject<HTMLElement | null>) {
+  const [atEnd, setAtEnd] = useState(false);
+  useEffect(() => {
+    // The nav's bottom while it shows. Hiding lifts it 14px, so the test
+    // keeps using this resting value rather than the lifted one, or the
+    // nav would flicker at the line.
+    let rest = 0;
+    let away = false;
+    const check = () => {
+      const el = own.current;
+      const end =
+        document.querySelector(".closing .acts") ?? document.querySelector(".foot");
+      if (!el || !end) return;
+      if (!away) rest = el.getBoundingClientRect().bottom;
+      // Never hide the nav out from under focus: a keyboard or screen
+      // reader user on one of its links keeps it until they move on.
+      const wrap = el.parentElement ?? el;
+      away =
+        end.getBoundingClientRect().top < rest + 16 && !wrap.contains(document.activeElement);
+      setAtEnd(away);
+    };
+    check();
+    window.addEventListener("scroll", check, { passive: true });
+    window.addEventListener("resize", check);
+    document.addEventListener("focusin", check);
+    document.addEventListener("focusout", check);
+    return () => {
+      window.removeEventListener("scroll", check);
+      window.removeEventListener("resize", check);
+      document.removeEventListener("focusin", check);
+      document.removeEventListener("focusout", check);
+    };
+  }, [own]);
+  return atEnd;
+}
+
 const SECONDARY = [
   { name: "Chapters", href: ROUTES.chapters },
   { name: "Apps", href: ROUTES.apps },
@@ -52,6 +95,7 @@ function WideNav({
 }) {
   const nav = useRef<HTMLElement>(null);
   const [docked, setDocked] = useState(false);
+  const atEnd = useAtEnd(nav);
 
   // The docked pill animates to its own content width, so that width is
   // measured once with transitions off and kept as `--navw`.
@@ -81,7 +125,7 @@ function WideNav({
   }, []);
 
   return (
-    <div className="navrow only-wide">
+    <div className={atEnd ? "navrow only-wide away" : "navrow only-wide"}>
       <nav
         ref={nav}
         className={docked ? "nav docked" : "nav"}
@@ -141,6 +185,8 @@ function NarrowNav({
   pathname: string;
 }) {
   const [open, setOpen] = useState(false);
+  const glass = useRef<HTMLElement>(null);
+  const atEnd = useAtEnd(glass) && !open;
   // A link in the sheet navigates; the sheet closes with the page change
   // (state adjusted during render, React's pattern for a changed prop).
   const [openedOn, setOpenedOn] = useState(pathname);
@@ -150,8 +196,8 @@ function NarrowNav({
   }
 
   return (
-    <div className="bar only-narrow">
-      <nav className="glass" aria-label="Site">
+    <div className={atEnd ? "bar only-narrow away" : "bar only-narrow"}>
+      <nav ref={glass} className="glass" aria-label="Site">
         <Link className="mark" href={ROUTES.home}>
           <Crest />
           Frapp

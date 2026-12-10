@@ -28,7 +28,11 @@ export function FrappCard({
   );
 }
 
-/** A demo button that flips to its done word once pressed. */
+/**
+ * A demo button that flips to its done word once pressed. Both words sit in
+ * the same cell, the idle one hidden, so the button is as wide as the longer
+ * word from the start and nothing beside it moves when it flips.
+ */
 export function FlipButton({
   label,
   done,
@@ -52,7 +56,8 @@ export function FlipButton({
         onFlip?.();
       }}
     >
-      {on ? done : label}
+      <span className={on ? "pw off" : "pw"}>{label}</span>
+      <span className={on ? "pw" : "pw off"}>{done}</span>
     </button>
   );
 }
