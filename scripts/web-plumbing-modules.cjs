@@ -190,6 +190,20 @@ const WEB_PLUMBING_MODULES = [
   "backwork-bulk/use-check-pages",
   "backwork-bulk/use-bulk-workspace",
   "backwork-bulk/use-drafts-review",
+  // Settings' Account and Linked apps (3F3, #7445): linking Google or Apple
+  // to the account through the same `/auth/callback` exchange a sign-in
+  // uses, the return address and error mark that exchange writes, and the
+  // Discord routes' member-facing refusals. One round trip for both trees,
+  // so a link started from either comes back the same way. They import
+  // only `@repo/hooks` and `@repo/chat-core`.
+  "auth/link-identity",
+  "auth/redirect",
+  "discord-error-copy",
+  // The three returns' reading, stripping and spend-once (Google
+  // Calendar's code, Discord's handshake, Link's outcome), which today's
+  // rows and the new pages both call, so a return is finished one way
+  // whichever tree it lands on.
+  "linked-apps/returns",
   // Which desktop shell the API client names in `X-Client-Version` (#6611):
   // `frapp-client-provider` sets it on the one client both trees share.
   "desktop/client-version",

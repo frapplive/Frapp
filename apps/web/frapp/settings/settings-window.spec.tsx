@@ -41,6 +41,15 @@ vi.mock("@repo/hooks", async () => {
 vi.mock("./notifications-page", () => ({
   NotificationsPage: () => <p>notifications page</p>,
 }));
+vi.mock("./linked-apps-page", () => ({
+  LinkedAppsPage: () => <p>linked apps page</p>,
+}));
+vi.mock("./intelligence-page", () => ({
+  IntelligencePage: () => <p>intelligence page</p>,
+}));
+vi.mock("./account-page", () => ({
+  AccountPage: () => <p>account page</p>,
+}));
 vi.mock("./chat-page", async () => {
   const { useState } = await import("react");
   // A page with a page of its own opened from a row (state, not the address).
@@ -99,11 +108,18 @@ describe("the Settings window", () => {
   });
 
   it("lists an unbuilt page's settings, each opening today's page lit at it", () => {
-    render(<SettingsWindow area="personal" slug="linked-apps" />);
-    expect(screen.getByRole("link", { name: "Linked apps" })).toHaveAttribute(
+    state.permissions = ["*"];
+    render(<SettingsWindow area="chapter" slug="logs" />);
+    expect(screen.getByRole("link", { name: "Logs" })).toHaveAttribute(
       "href",
-      "/preferences?section=apps&setting=linked-apps",
+      "/settings?tab=logs&setting=logs",
     );
+  });
+
+  it("draws Linked apps, Frapp Intelligence and Account in the new look (3F3, #7445)", () => {
+    render(<SettingsWindow area="personal" slug="linked-apps" />);
+    expect(screen.getByText("linked apps page")).toBeInTheDocument();
+    expect(screen.queryByText(/Each of these opens/)).toBeNull();
   });
 
   it("draws a built page in its new look (3F2, #7444)", () => {

@@ -35,8 +35,11 @@ import { LayerHost, useLayerHost } from "../ui/layer-host";
 import { Group, Row } from "../ui/row";
 import { SectionHeader } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
+import { AccountPage } from "./account-page";
 import { ChapterProfilePage } from "./chapter-profile-page";
 import { ChatPage } from "./chat-page";
+import { IntelligencePage } from "./intelligence-page";
+import { LinkedAppsPage } from "./linked-apps-page";
 import { MembersPage } from "./members-page";
 import { NotificationsPage } from "./notifications-page";
 import { RolesPage } from "./roles-page";
@@ -78,6 +81,10 @@ export const BUILT_PAGE_VIEWS: Partial<
   // 3F2 (#7444).
   notifications: NotificationsPage,
   chat: ChatPage,
+  // 3F3 (#7445).
+  "linked-apps": LinkedAppsPage,
+  intelligence: IntelligencePage,
+  account: AccountPage,
   // 3F4 (#7446).
   "chapter-profile": ChapterProfilePage,
   semester: SemesterPage,

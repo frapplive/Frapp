@@ -41,6 +41,17 @@ vi.mock("@repo/hooks", async () => {
 });
 vi.mock("@/lib/tenant-kind", () => ({ useIsCouncil: () => state.council }));
 vi.mock("@/lib/settings/settings-search", () => ({ openSetting: vi.fn() }));
+// 3F3's pages (#7445) reach the auth session and the sign-in sheets; their
+// own specs draw them, so here each is its name.
+vi.mock("@/frapp/settings/linked-apps-screen", () => ({
+  LinkedAppsScreen: () => "LinkedAppsScreen",
+}));
+vi.mock("@/frapp/settings/intelligence-screen", () => ({
+  IntelligenceScreen: () => "IntelligenceScreen",
+}));
+vi.mock("@/frapp/settings/account-screen", () => ({
+  AccountScreen: () => "AccountScreen",
+}));
 
 import { openSetting } from "@/lib/settings/settings-search";
 import { SettingsListScreen } from "@/frapp/settings/settings-list";
@@ -179,8 +190,9 @@ describe("the phone's Settings lists", () => {
   });
 
   it("calls nothing someone else's until the AI read answers", async () => {
+    state.permissions = ["*"];
     state.aiKnown = false;
-    await draw(<SettingsPageScreen id="intelligence" />);
+    await draw(<SettingsPageScreen id="chapter-intelligence" />);
     expect(screenText(tree!)).not.toContain("Your role can't");
   });
 

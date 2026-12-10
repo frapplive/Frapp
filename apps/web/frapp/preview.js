@@ -133,6 +133,24 @@ export const RETURN_ADDRESS_PARAMS = Object.freeze({
 });
 
 /**
+ * Today's own settings (`/preferences?section=`) where an outside sign-in
+ * comes back to a page the new Settings has built (3F3, #7445): Google
+ * Calendar's and Discord's to Linked apps (the API's
+ * `GOOGLE_CALENDAR_WEB_RETURNS.linked_apps` and `AUTHOR_LINK_RETURN_PATH`),
+ * and Link a sign-in method's to Account (`linkReturnPath` in
+ * `lib/auth/link-identity.ts`). With the switch on, each is served from the
+ * new page, which finishes the handshake on arrival, so a previewer who
+ * pressed Connect there is not dropped on today's page halfway through.
+ * The query rides along (`gcal_code`, `handshake`, `linking`, `linkError`).
+ * Every other `/preferences` address stays today's until Settings' old-link
+ * map (3F10, #7452).
+ */
+export const PREFERENCES_RETURNS = Object.freeze({
+  apps: "/settings/linked-apps",
+  account: "/settings/account",
+});
+
+/**
  * The parameters a new page has learned to open, so they no longer keep its
  * address on today's page. The Messages pilot (#6450) opens a conversation
  * named by `channel` on `/chat` and `/messages`, since its second step the
@@ -173,7 +191,13 @@ export const LEARNED_ADDRESS_PARAMS = Object.freeze({
   // (`panel=upload`, 3C6, #7298) and a folder's or a file's Who can see
   // (`access`, 3C9, #7301) are the new page's too, and so is its Backwork
   // view (`view=backwork`, 3C12, #7304).
-  "/documents": Object.freeze(["folder", "document", "panel", "access", "view"]),
+  "/documents": Object.freeze([
+    "folder",
+    "document",
+    "panel",
+    "access",
+    "view",
+  ]),
   // Recruitment opens a prospect beside its board or list (3G3, #7474).
   // Today's `view` (All / Follow up) and `new` stay on today's page.
   "/rush": Object.freeze(["prospect"]),
@@ -383,20 +407,28 @@ const ON = [{ type: "cookie", key: NEW_FRAPP_COOKIE, value: "1" }];
  * page.
  */
 export function newFrappRewrites() {
-  return [...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
-    {
-      source: route,
-      has: ON,
-      ...missingParams(route),
-      destination: `${NEW_FRAPP_PREFIX}${route}`,
-    },
-    {
-      source: `${route}/:path+`,
-      has: ON,
+  return [
+    ...[...NEW_FRAPP_ROUTES, ...PUBLIC_ROUTES].flatMap((route) => [
+      {
+        source: route,
+        has: ON,
+        ...missingParams(route),
+        destination: `${NEW_FRAPP_PREFIX}${route}`,
+      },
+      {
+        source: `${route}/:path+`,
+        has: ON,
+        ...missingParams(),
+        destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
+      },
+    ]),
+    ...Object.entries(PREFERENCES_RETURNS).map(([section, page]) => ({
+      source: "/preferences",
+      has: [...ON, { type: "query", key: "section", value: section }],
       ...missingParams(),
-      destination: `${NEW_FRAPP_PREFIX}${route}/:path+`,
-    },
-  ]);
+      destination: `${NEW_FRAPP_PREFIX}${page}`,
+    })),
+  ];
 }
 
 /**

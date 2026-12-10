@@ -1,3 +1,4 @@
+import type { StatusSymbolName } from "@repo/validation";
 import type { GoogleCalendarStatus } from "./use-google-calendar";
 
 /**
@@ -63,6 +64,19 @@ export function discordLinkedState(
   // whether this chapter imported, so the row can't assume the member knows.
   return { tone: "off", detail: "Link to claim your imported messages" };
 }
+
+/**
+ * The status symbol a row's state draws in the new Frapp (3F3, #7445): a
+ * green check, a red mark, a grey circle. Web and the phone read it here,
+ * so the two never draw a state differently.
+ */
+export const LINKED_STATUS_SYMBOL: Readonly<
+  Record<LinkedAppTone, StatusSymbolName>
+> = {
+  connected: "done",
+  expired: "absent",
+  off: "excused",
+};
 
 /** What a status mark is read as, on web and the phone alike. */
 export function linkedStatusLabel(tone: LinkedAppTone): string {
