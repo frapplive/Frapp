@@ -92,11 +92,11 @@ answers, which is a page of member data on screen first. What the gate does with
 | ---------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | A read has not answered                        | Draws nothing                                                                     | Draws nothing                                                             |
 | A read failed with nothing to go on            | An error card with Try again, in place of the app                                 | The same                                                                  |
-| In no chapter                                  | Hands the account to today's `/join`                                              | Hands the account to today's `/join`                                      |
+| In no chapter                                  | Hands the account to `/join`, the new tree's since 4.2 (#6560)                    | Hands the account to the new join, `/x/join` (4.2, #6560)                 |
 | The current Terms are not agreed to            | The Terms page in the new look (`frapp/gate/terms-page.tsx`), in place of the app | Hands the account to today's `/terms`                                     |
 | In several chapters with none chosen           | A list of them to open one; a member of one has it opened for them                | Hands the account to today's `/chapter-picker`                            |
 | Roles grant nothing in an only chapter         | Hands the account to today's `/no-access`                                         | Its own page, in place of the app: "No access yet", Check again, Sign out |
-| Joined, but the welcome was never finished     | Hands the account to today's `/welcome`, except on Settings                       | Hands the account to today's `/welcome`                                   |
+| Joined, but the welcome was never finished     | Hands the account to `/welcome`, the new tree's since 4.2, except on Settings     | Hands the account to the new welcome, `/x/welcome` (4.2, #6560)           |
 | A council's space, on a page it does not serve | The app's first page, inside the new tree                                         | The first tab, Chat                                                       |
 | A chapter's space, on a council's own page     | The app's first page, inside the new tree (`/chapters`, #7695)                    | No council page exists on the phone (web only: Paul, 2026-12-11, #6458)   |
 
@@ -107,7 +107,15 @@ tabs full of refusals), so the phone's gate says what is true, offers one way to
 role may have been given since, and Sign out (`apps/mobile/frapp/gate/app-gate.tsx`; Stage 4 redraws
 it). The phone has no Terms page in the new look yet either, so it hands over to today's.
 Today's root-level redirects (`useOnboardingRedirect`) still run over every phone route and send the
-same accounts to the same screens; the gate is what keeps a new screen from drawing first. Founding a chapter (today's chapter
+same accounts to the same screens; the gate is what keeps a new screen from drawing first.
+
+Joining on the phone (Cutover 4.2, #6560) lives outside the shell and its gate, in
+`app/(auth)/(frapp)/x/` (`/x/join`, `/x/welcome`), because an invite's house shows before sign-in.
+Today's `/join`, `/join-another` and `/welcome` hand a previewer there (`app/(auth)/_layout.tsx`),
+the invite kept, so the invite link and `+native-intent` are unchanged. Signed out there is no
+switch to read, so the phone remembers the switch's last answer on the device, as web's cookie does,
+and keeps it across a sign-out; once the flow has opened in the new Frapp it stays there until the
+chapter (`frapp/onboarding/join/join-preview.ts`). Founding a chapter (today's chapter
 wizard) is onboarding's too: an account in no chapter is sent to join, where today's app takes over.
 
 ## The preview switch

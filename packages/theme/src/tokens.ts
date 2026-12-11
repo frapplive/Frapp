@@ -447,6 +447,13 @@ export const size = {
   /** The grab handle at the top of a phone sheet. */
   grabWidth: 40,
   grabHeight: 4,
+  /**
+   * Joining on the phone (#6560): one dash per question over Your room and
+   * Notifications, the lit ones answered (the "Jordan joining" lane of
+   * `O-Paths`).
+   */
+  stepDash: 24,
+  stepDashHeight: 4,
   /** A round tile in the phone's plus sheet: one thing to start. */
   quickAction: 56,
   /** The widest a dialog gets on a phone. */
@@ -1090,6 +1097,12 @@ export const timing = {
    * itself. Go inside skips it.
    */
   frontDoorBeat: 1600,
+  /**
+   * Joining on the phone (#6560): how long Notifications waits for the
+   * phone to say whether it can ask, before it asks anyway, so a slow read
+   * never strands a joiner on a blank step (today's welcome waits as long).
+   */
+  pushAskWait: 4000,
   /**
    * The phone: how long a sheet opening and the keyboard closing under it
    * take to come to rest, before what it stands over is measured (#5479,

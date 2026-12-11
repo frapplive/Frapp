@@ -7,13 +7,8 @@ import {
   useDirectory,
   useMemberByUserId,
   useMemberDisplayNames,
-  useConfirmAvatar,
-  useRemoveAvatar,
-  useRequestAvatarUploadUrl,
-  useActiveChapterId,
 } from "@repo/hooks";
 import { cutChips } from "@repo/hooks/member-assignments";
-import { errorCopy } from "@repo/hooks/error-copy";
 import {
   ADD_FOCUS,
   OWN_PROFILE_WORDS as WORDS,
@@ -25,7 +20,6 @@ import { profileTabs, type ProfileTab } from "@repo/hooks/profile-records";
 import { formatPhone } from "@repo/formatting";
 import { PREVIEW_WORDS, SHELL_WORDS } from "@repo/validation";
 import { useAuthSession } from "@/lib/auth-session";
-import { pickAndSetProfilePhoto } from "@/lib/more/profile-photo";
 import { useChapterModules } from "../chat/chapter-modules";
 import { useRingProofAllowed } from "../dev/ring-proof";
 import {
@@ -47,9 +41,9 @@ import { Tabs } from "../ui/segments";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, Skeleton, SkeletonRow } from "../ui/states";
 import { Symbol } from "../ui/symbol";
-import { toast, toastLine } from "../ui/toast";
 import { HoursTab, type HoursView } from "./hours-tab";
 import { useOwnStatus } from "./own-status";
+import { usePhotoChange } from "./photo-change";
 import { PointsTab } from "./points-tab";
 import { StatusSheet } from "./status-sheet";
 import { useProfileStudy } from "./study-panel";
@@ -360,46 +354,6 @@ function FactLine({ fact, onAdd }: { fact: OwnFact; onAdd: () => void }) {
       )}
     </View>
   );
-}
-
-/**
- * Change photo and Remove photo, the phone's form of web's
- * `frapp/profile/photo-change.tsx`: the pick, the crop to a square, the
- * upload and the confirm are `pickAndSetProfilePhoto`, today's Profile's
- * own, so a photo set from either is the same file.
- */
-function usePhotoChange() {
-  const chapterId = useActiveChapterId();
-  const requestUrl = useRequestAvatarUploadUrl();
-  const confirm = useConfirmAvatar();
-  const remove = useRemoveAvatar();
-  const [busy, setBusy] = useState(false);
-  const pick = () => {
-    if (!chapterId) {
-      toast({ line: WORDS.photoNeedsChapter });
-      return;
-    }
-    setBusy(true);
-    void pickAndSetProfilePhoto({
-      requestUploadUrl: (body) => requestUrl.mutateAsync(body),
-      confirm: (path) => confirm.mutateAsync(path),
-    }).then((result) => {
-      setBusy(false);
-      if (result.status === "updated") toast({ line: WORDS.photoUpdated });
-      if (result.status === "refused")
-        toast({ line: toastLine(WORDS.photoFailed, result.reason) });
-    });
-  };
-  const drop = () => {
-    setBusy(true);
-    remove.mutate(undefined, {
-      onSuccess: () => toast({ line: WORDS.photoRemoved }),
-      onError: (error) =>
-        toast({ line: toastLine(WORDS.photoFailed, errorCopy(error)) }),
-      onSettled: () => setBusy(false),
-    });
-  };
-  return { busy, pick, drop };
 }
 
 const styles = StyleSheet.create({

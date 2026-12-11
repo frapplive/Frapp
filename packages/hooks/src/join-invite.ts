@@ -12,6 +12,7 @@
  * faces.
  */
 import type { components } from "@repo/api-sdk";
+import { JOIN_WORDS } from "@repo/validation";
 import {
   blueprintHouseInput,
   type HouseInput,
@@ -188,4 +189,61 @@ export function joinInviteFrom(
       : null,
     newestClass: house ? newestClassOf(house) : null,
   };
+}
+
+/**
+ * The house the invite draws, or, once joined, with your face in your room
+ * (`arriving`: the ring and the count turning over). Web's and the phone's
+ * join flows both draw it from here. `me` is `GET /v1/users/me` once the
+ * join has landed, else null.
+ */
+export function arrivedHouse(
+  joinInvite: JoinInvite,
+  me: unknown,
+  now: Date = new Date(),
+): { input: HouseInput; state: HouseState } {
+  const live = joinInvite.houseState === "lit";
+  if (!me || !live) {
+    return {
+      input: joinInvite.house,
+      state:
+        joinInvite.case === "already-member" || !live
+          ? joinInvite.houseState
+          : "building",
+    };
+  }
+  const user = me as {
+    id?: string;
+    display_name?: string | null;
+    avatar_url?: string | null;
+  };
+  const you = "you";
+  return {
+    input: {
+      ...joinInvite.house,
+      residents: [
+        ...joinInvite.house.residents,
+        {
+          id: you,
+          name: user.display_name ?? null,
+          photo: user.avatar_url ?? null,
+          classId: null,
+          joinedAt: now.toISOString(),
+          userId: user.id ?? null,
+        },
+      ],
+      viewer: { memberId: you },
+    },
+    state: "arriving",
+  };
+}
+
+/** The line over the ways in, by case: the newest class months later, else the count. */
+export function invitePanelLine(joinInvite: JoinInvite): string | null {
+  if (joinInvite.case === "months-later" && joinInvite.newestClass) {
+    const { name, movedIn, of } = joinInvite.newestClass;
+    return JOIN_WORDS.classLine(name, movedIn, of);
+  }
+  const counts = joinInvite.home;
+  return counts ? JOIN_WORDS.homeLine(counts.home, counts.of) : null;
 }

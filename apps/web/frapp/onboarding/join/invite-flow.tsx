@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import { codeOf, statusOf } from "@repo/api-sdk";
 import {
   askForLinkHref,
+  arrivedHouse,
   askForNewLinkCopy,
   deadInviteCopy,
   EXISTING_MEMBER_COPY,
@@ -13,6 +14,7 @@ import {
   joinFirstName,
   joinInviteFrom,
   joinRedeemBody,
+  invitePanelLine,
   possibleExistingMemberLine,
   redeemChapterId,
   useAccessibleChapters,
@@ -25,7 +27,6 @@ import {
   type InviteDetails,
   type JoinInvite,
 } from "@repo/hooks";
-import type { HouseInput, HouseState } from "@repo/hooks/house-layout";
 import {
   inviteJoinFailureReason,
   JOIN_WORDS,
@@ -498,57 +499,6 @@ export function InviteFlow({ token }: { token: string }) {
       {confirmDropDialog}
     </>
   );
-}
-
-/** The house the invite draws, or, once joined, with your face in your room. */
-export function arrivedHouse(
-  joinInvite: JoinInvite,
-  me: unknown,
-): { input: HouseInput; state: HouseState } {
-  const live = joinInvite.houseState === "lit";
-  if (!me || !live) {
-    return {
-      input: joinInvite.house,
-      state:
-        joinInvite.case === "already-member" || !live
-          ? joinInvite.houseState
-          : "building",
-    };
-  }
-  const user = me as {
-    id?: string;
-    display_name?: string | null;
-    avatar_url?: string | null;
-  };
-  const you = "you";
-  return {
-    input: {
-      ...joinInvite.house,
-      residents: [
-        ...joinInvite.house.residents,
-        {
-          id: you,
-          name: user.display_name ?? null,
-          photo: user.avatar_url ?? null,
-          classId: null,
-          joinedAt: new Date().toISOString(),
-          userId: user.id ?? null,
-        },
-      ],
-      viewer: { memberId: you },
-    },
-    state: "arriving",
-  };
-}
-
-/** The line over the ways in, by case. */
-export function invitePanelLine(joinInvite: JoinInvite): string | null {
-  if (joinInvite.case === "months-later" && joinInvite.newestClass) {
-    const { name, movedIn, of } = joinInvite.newestClass;
-    return JOIN_WORDS.classLine(name, movedIn, of);
-  }
-  const counts = joinInvite.home;
-  return counts ? JOIN_WORDS.homeLine(counts.home, counts.of) : null;
 }
 
 function InviteHeading({

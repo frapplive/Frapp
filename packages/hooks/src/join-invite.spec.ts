@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { faceInitials } from "@repo/validation";
 import {
   MONTHS_LATER_DAYS,
+  arrivedHouse,
+  invitePanelLine,
   inviteSharerName,
   joinInviteFrom,
   type InviteHouse,
@@ -160,5 +162,42 @@ describe("inviteSharerName", () => {
     expect(inviteSharerName({ ...MARCUS, last_initial: null })).toBe("Marcus");
     expect(inviteSharerName({ ...MARCUS, first_name: null })).toBeNull();
     expect(inviteSharerName(null)).toBeNull();
+  });
+});
+
+describe("arrivedHouse", () => {
+  const now = new Date("2026-11-30T20:00:00Z");
+  it("draws the house building until the join lands, and your face once it has", () => {
+    const joinInvite = joinInviteFrom(card(), { now });
+    expect(arrivedHouse(joinInvite, null).state).toBe("building");
+    const arrived = arrivedHouse(
+      joinInvite,
+      { id: "u-jordan", display_name: "Jordan Reyes", avatar_url: null },
+      now,
+    );
+    expect(arrived.state).toBe("arriving");
+    expect(arrived.input.viewer).toEqual({ memberId: "you" });
+    expect(arrived.input.residents.at(-1)).toMatchObject({
+      id: "you",
+      name: "Jordan Reyes",
+      userId: "u-jordan",
+      joinedAt: now.toISOString(),
+    });
+  });
+
+  it("keeps a dead link grey, and a member's own house lit", () => {
+    const dead = joinInviteFrom(card({ state: "expired", house: null }), { now });
+    expect(arrivedHouse(dead, { id: "u" }).state).toBe("greyed");
+    const member = joinInviteFrom(card(), { now, viewerMemberId: "m-1" });
+    expect(arrivedHouse(member, null).state).toBe("lit");
+  });
+});
+
+describe("invitePanelLine", () => {
+  it("counts who is home on a live link, and says nothing on a dead one", () => {
+    const live = joinInviteFrom(card(), {});
+    expect(invitePanelLine(live)).toMatch(/ are home\. Your room is by the door\.$/);
+    const dead = joinInviteFrom(card({ state: "expired", house: null }), {});
+    expect(invitePanelLine(dead)).toBeNull();
   });
 });

@@ -62,3 +62,13 @@ describe("JOIN_WORDS", () => {
     expect(joinShortDate("not a date")).toBe("");
   });
 });
+
+describe("JOIN_WORDS notifications (the phone's step)", () => {
+  it("puts the chapter on the lock screen, and names what arrives without inventing anyone", () => {
+    expect(JOIN_WORDS.notifyTitle("Northfield")).toBe("Northfield, on your lock screen");
+    const samples = JOIN_WORDS.notifySamples("Northfield");
+    expect(samples).toHaveLength(3);
+    expect(samples[0].title).toBe("Northfield");
+    expect(JOIN_WORDS.stepOf(2, 2)).toBe("Step 2 of 2");
+  });
+});

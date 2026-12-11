@@ -149,6 +149,30 @@ export const JOIN_WORDS = {
   changePhoto: "Change photo",
   continue: "Continue",
 
+  /** Where the questions are, for a screen reader: the dashes over each. */
+  stepOf: (step: number, of: number) => `Step ${step} of ${of}`,
+
+  /**
+   * Notifications, on the phone only (the "Jordan joining" lane of
+   * `O-Paths`, 4): the chapter on the lock screen, the OS ask, and Not now.
+   */
+  notifyTitle: (chapter: string) => `${chapter}, on your lock screen`,
+  /**
+   * What the board's three notifications stand for. Before anything has
+   * been sent there is nothing real to show, so they say what arrives, not
+   * a message nobody wrote.
+   */
+  notifySamples: (chapter: string) =>
+    [
+      { title: chapter, line: "When someone mentions you in chat" },
+      { title: "Chapter meeting", line: "A reminder before events you're going to" },
+      { title: "Tasks", line: "When a task is yours, or due soon" },
+    ] as const,
+  turnOnNotifications: "Turn on notifications",
+  /** Notifications were turned off in the phone's settings: the ask can't show. */
+  openSettings: "Open Settings",
+  notNow: "Not now",
+
   /** The front door (`M-Join` 4), once per person. */
   doorTitle: (first: string | null) =>
     first ? `You're in, ${first}.` : "You're in.",
