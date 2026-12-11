@@ -12,6 +12,15 @@
 .cf a{color:inherit}
 .cf .add{color:var(--ok)}
 .cf .del{color:var(--bad)}
+/* A plan's claims from its brief (#7617), first under the headline: a refuted one carries the bad colour on its edge. */
+.ccl{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.cclr{display:grid;grid-template-columns:20px 18px minmax(0,1fr);align-items:start;gap:10px;padding:8px 12px;font-size:13.5px}
+.cclr+.cclr{border-top:1px solid var(--line)}
+.cclr.bad{box-shadow:inset 3px 0 0 var(--bad)}
+.ccln{color:var(--mut2);font-variant-numeric:tabular-nums}
+.cclr .s{margin-top:3px}
+.cclt{display:flex;flex-direction:column;gap:2px;min-width:0;overflow-wrap:anywhere}
+.ccle{color:var(--mut);font-size:12.5px}
 .cc{display:flex;flex-direction:column;margin:0;padding:0;list-style:none;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .cr{display:grid;grid-template-columns:minmax(0,160px) minmax(0,1fr) 18px minmax(0,1fr);align-items:center;gap:10px;min-height:40px;padding:8px 12px;font-size:13.5px}
 .cr+.cr{border-top:1px solid var(--line)}

@@ -518,11 +518,11 @@ describe("the tools", () => {
     await console_();
     const { client } = await connected();
     const { tools } = await client.listTools();
-    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report_gap", "list_starts", "ask", "get_card", "list_cards", "answer_card", "list_errors"]);
+    expect(tools.map((tool) => tool.name)).toEqual(["whoami", "check_in", "list_board", "list_pulls", "find_issues", "get_issue", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "find_lessons", "add_lesson", "confirm_lesson", "dispute_lesson", "list_graduates", "waiting_on", "list_agents", "post_note", "read_notes", "send_message", "read_inbox", "read_channel", "post_reply", "get_start", "list_calls", "get_call", "list_accounts", "start_agent", "queue_add", "queue_list", "fix_conflicts", "investigate", "post_plan", "get_plan", "list_journeys", "report", "report_gap", "list_starts", "ask", "get_card", "list_cards", "answer_card", "list_errors"]);
     for (const tool of tools) {
       expect(tool.name.length).toBeLessThanOrEqual(64);
       expect(tool.title).toBeTruthy();
-      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
+      expect(tool.annotations?.readOnlyHint).toBe(!["check_in", "create_issue", "add_comment", "set_priority", "set_state", "set_hold", "close_issue", "reopen_issue", "add_lesson", "confirm_lesson", "dispute_lesson", "post_note", "send_message", "read_inbox", "post_reply", "get_start", "start_agent", "queue_add", "fix_conflicts", "investigate", "post_plan", "report", "report_gap", "ask", "get_card", "answer_card"].includes(tool.name));
       expect(tool.annotations?.destructiveHint).toBe(false);
       expect(tool.inputSchema).toMatchObject({ type: "object", additionalProperties: false });
     }

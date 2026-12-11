@@ -24,7 +24,7 @@ import { jsonOf, pickedLabel, quietAnswers, RESUME_HELD, resumeChecked, resumeTa
 import type { Db } from "./db.js";
 import { clean as withoutControls, NotAllowed, NotValid } from "./github-act.js";
 import { buildInLine, NO_BUILD_REASON } from "./plan-standing.js";
-import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
+import { holdsSecret, NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type Depth, type Placed, type PlanCard } from "./starts.js";
@@ -239,6 +239,82 @@ export async function describePlanCard(db: Db, plan: number, facts: PlanFacts): 
   ]);
 }
 
+// ── What a plan says of its brief's claims (#7617) ──────────────────────────
+
+/** How a plan found each row of its brief's "Already known: verify, don't redo" table (docs/guides/agent-handoff.md § What a brief holds). */
+export const CLAIM_VERDICTS = ["CONFIRMED", "REFUTED", "UNCHECKED"] as const;
+export type ClaimVerdict = (typeof CLAIM_VERDICTS)[number];
+export const CLAIMS_MOST = 12;
+/** A claim and its evidence are each one line. */
+export const CLAIM_MOST = 300;
+export const EVIDENCE_MOST = 300;
+
+export interface PlanClaim {
+  /** The row's number in the brief's table. */
+  n: number;
+  claim: string;
+  verdict: ClaimVerdict;
+  evidence: string;
+}
+
+/** The claims as an agent sends them, before they are checked. */
+interface ClaimAsk {
+  n: number;
+  claim: string;
+  verdict: string;
+  evidence: string;
+}
+
+/**
+ * A plan's claims, checked: at most twelve rows, each numbered as the brief numbers it, with one line of claim and one of
+ * evidence, a verdict of CONFIRMED, REFUTED or UNCHECKED, and nothing shaped like a token or a key (refused, never stored).
+ */
+export function planClaims(sent: readonly ClaimAsk[] = []): PlanClaim[] {
+  if (sent.length > CLAIMS_MOST) throw new NotValid(`"claims" has ${sent.length} rows; the most is ${CLAIMS_MOST}.`);
+  const seen = new Set<number>();
+  return sent.map((row, index) => {
+    const where = `"claims" ${index + 1}`;
+    if (holdsSecret(row.claim) || holdsSecret(row.evidence)) throw new NotValid(`${where} looks like it holds a token or a key. Nothing was posted. Say where the secret lives, never its value.`);
+    const [claim, evidence] = [clean(row.claim), clean(row.evidence)];
+    if (!claim || !evidence) throw new NotValid(`${where} needs "claim" and "evidence".`);
+    if (claim.length > CLAIM_MOST) throw new NotValid(`${where} "claim" is ${claim.length} characters; the most is ${CLAIM_MOST}. One line, as the brief's table has it.`);
+    if (evidence.length > EVIDENCE_MOST) throw new NotValid(`${where} "evidence" is ${evidence.length} characters; the most is ${EVIDENCE_MOST}. One line: the file and line, or the command and what it showed.`);
+    const verdict = CLAIM_VERDICTS.find((one) => one === row.verdict);
+    if (!verdict) throw new NotValid(`${where} "verdict" is not one of: ${CLAIM_VERDICTS.join(", ")}.`);
+    if (seen.has(row.n)) throw new NotValid(`${where} repeats row ${row.n}. Each of the brief's rows is sent once.`);
+    seen.add(row.n);
+    return { n: row.n, claim, verdict, evidence };
+  });
+}
+
+/** True when a brief's words hold its claims table: the heading docs/guides/agent-handoff.md § What a brief holds gives it. */
+export const briefHasClaims = (texts: readonly (string | null)[]): boolean => texts.some((text) => text !== null && /already known:\s*verify,?\s*don['’]t redo/i.test(text));
+
+/** The brief a plan works from: the newest comment headed "Agent brief" (oldest first in `comments`), else the issue's body. */
+export const newestBrief = (body: string | null, comments: readonly string[]): string | null =>
+  comments.filter((text) => /^\s*#{1,6}\s*agent brief\b/im.test(text)).at(-1) ?? body;
+
+/** A table cell: one line, its pipes kept from closing the cell. */
+const cell = (text: string) => text.replace(/\|/g, "\\|");
+
+/** The claims as the Markdown table a plan's comment opens with, so the issue's reader sees what was checked before the plan. */
+export const claimsTable = (claims: readonly PlanClaim[]): string =>
+  [
+    "**Claims (from the brief)**",
+    "| # | Claim | Verdict | Evidence |",
+    "|---|-------|---------|----------|",
+    ...claims.map((row) => `| ${row.n} | ${cell(row.claim)} | ${row.verdict === "REFUTED" ? "**REFUTED**" : row.verdict} | ${cell(row.evidence)} |`),
+  ].join("\n");
+
+/**
+ * Writes a plan's claims onto its card, and whether its issue's brief has a claims table the plan sent none for. Kept
+ * apart from the card's own insert, as `describePlanCard` is: if this fails, the card is there without them.
+ */
+export async function describePlanClaims(db: Db, plan: number, claims: readonly PlanClaim[], missing: boolean): Promise<void> {
+  if (!claims.length && !missing) return;
+  await db.query("update console.agent_cards set claims = $2::jsonb, claims_missing = $3 where plan_id = $1", [plan, claims.length ? JSON.stringify(claims) : null, missing]);
+}
+
 /** The pull request a card is about, as the console's copy of GitHub last read it. */
 export interface CardPull {
   number: number;
@@ -286,6 +362,10 @@ export interface Card {
   askedAt: Date;
   /** What its plan says will change (#7054); every part empty on a card posted without them. */
   facts: PlanFacts;
+  /** What its plan found of its brief's claims (#7617), in the brief's order; empty on a card posted without them. */
+  claims: PlanClaim[];
+  /** True when its issue's brief has a claims table and its plan sent none (#7617). */
+  claimsMissing: boolean;
   /** The pull request it is about: the one its plan named, else the newest open one that closes its issue. */
   pull: CardPull | null;
   /** The build that never checked in, when the card was opened again because of it (#7087, starts.ts `giveBack`). */
@@ -491,6 +571,8 @@ interface CardRecord {
   you_will_see: string[] | string | null;
   pull: number | null;
   size: PlanSize | string | null;
+  claims: PlanClaim[] | string | null;
+  claims_missing: boolean | null;
   pr_number: number | null;
   pr_state: string | null;
   pr_merged: boolean | null;
@@ -518,7 +600,7 @@ const CARD_SELECT =
   // Whether a build may be switched to deep (#7010): some open account has a deep task.
   "(c.plan_id is not null and exists (select 1 from console.agent_start_addresses d join console.agent_connections k on k.github_id = d.github_id and k.label = d.label " +
   "where d.depth = 'deep' and k.revoked_at is null)) as deep_ready, c.question, c.options, c.reason, c.state, " +
-  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.answer_said, c.relayed_by_connection_id, c.relayed_by_label, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, " +
+  "c.answer_option, c.answer_text, c.answered_by_login, c.answered_at, c.answer_said, c.relayed_by_connection_id, c.relayed_by_label, c.created_at, c.outcome, c.changes, c.you_will_see, c.pull, c.size, c.claims, c.claims_missing, " +
   "pr.number as pr_number, pr.state as pr_state, pr.merged as pr_merged, pr.additions as pr_additions, pr.deletions as pr_deletions, pr.changed_files as pr_files, " +
   "c.returned_start, rs.account_label as returned_account, c.go_id, c.carry_on, c.asked_from, c.answer_handed_at, c.answered_by_github_id, c.resume_start, ms.account_label as resume_account, ms.bound_session as resume_session, " +
   `${RESUME_HELD} as resume_held, exists (select 1 from console.agent_queue q where q.resume_card = c.id and q.state in ('needs_yes', 'waiting', 'held', 'starting')) as resume_waiting, ` +
@@ -561,6 +643,8 @@ const toCard = (row: CardRecord): Card => ({
       : { connectionId: Number(row.relayed_by_connection_id), label: row.relayed_by_label ?? "" },
   askedAt: new Date(row.created_at),
   facts: { outcome: row.outcome, changes: jsonOf(row.changes) ?? [], youWillSee: jsonOf(row.you_will_see) ?? [], pull: row.pull, size: jsonOf(row.size) },
+  claims: jsonOf(row.claims) ?? [],
+  claimsMissing: row.claims_missing === true,
   pull:
     row.pr_number === null
       ? null

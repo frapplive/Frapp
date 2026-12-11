@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { MODEL_ASK } from "./tools-hub.js";
 
-import { askCard, buildOption, createCards, LABEL_MOST, planCard, planFacts } from "./cards.js";
+import { askCard, briefHasClaims, buildOption, newestBrief, createCards, LABEL_MOST, planCard, planClaims, planFacts } from "./cards.js";
+import { channelForEpic } from "./hub.js";
+import { hubLine, readReport, reportComment, sendOnward } from "./report.js";
 import { checkIn } from "./agent-door.js";
 import { inboxFor } from "./agent-talk.js";
 import { cardView, resumeLine } from "./http/card-data.js";
@@ -239,20 +241,20 @@ describe("the card a plan is posted with", () => {
   it("is given to the plans that were already waiting when cards arrived", async () => {
     const { db, cards } = await desk();
     // The database as it was the night before: no cards table, one plan waiting and one built.
-    // 0023, 0028, 0037, 0046 and 0048 add to the cards table, so they run again after it; 0028's columns on starts, and 0048's table and plan columns, go too, since each adds them once.
+    // 0023, 0028, 0037, 0046, 0048 and 0050 add to the cards table, so they run again after it; 0028's columns on starts, and 0048's table and plan columns, go too, since each adds them once.
     await db.exec(
       "alter table console.agent_starts drop constraint agent_starts_resume_card, drop column card, drop column resumes_start, drop column resumes; " +
         "alter table console.agent_queue drop constraint agent_queue_resume_card, drop column resume_card, drop column resumes_start; " +
         "drop table console.agent_cards; alter table console.agent_starts drop column taken_at, drop column given_back_at; " +
         "drop table console.epic_goes; alter table console.agent_plans drop column files_steps, drop column new_decision; " +
-        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql', '0046_card_said.sql', '0048_epic_goes.sql');",
+        "delete from console_meta.migrations where name in ('0009_cards.sql', '0023_plan_card_facts.sql', '0028_silent_accounts.sql', '0037_ask_cards.sql', '0040_resume_starts.sql', '0046_card_said.sql', '0048_epic_goes.sql', '0050_plan_claims.sql');",
     );
     const { rows } = await db.query<{ id: number }>(
       "insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, by_session) values (1, 'Waited through the night.', $1, $2, 'Account A', 'planner') returning id",
       [OWNER.id, OWNER.login],
     );
     await db.query("insert into console.agent_plans (issue, body, by_github_id, by_login, by_label, state) values (2, 'Built already.', $1, $2, 'Account A', 'built')", [OWNER.id, OWNER.login]);
-    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql", "0046_card_said.sql", "0048_epic_goes.sql"]);
+    expect(await migrate(db, readMigrations(MIGRATIONS))).toEqual(["0009_cards.sql", "0023_plan_card_facts.sql", "0028_silent_accounts.sql", "0037_ask_cards.sql", "0040_resume_starts.sql", "0046_card_said.sql", "0048_epic_goes.sql", "0050_plan_claims.sql"]);
     const now = await cards.open();
     expect(now).toHaveLength(1);
     expect(now[0]).toMatchObject({ issue: 1, planId: Number(rows[0]?.id), byLabel: "Account A", bySession: "planner", question: "Build the plan for #1?" });
@@ -328,6 +330,152 @@ describe("what a plan's card says will change", () => {
     await run("post_plan", "planner", { issue: 2, plan: "Fix up #10.", outcome: "Land it", pull: 10 });
     const [named] = await cards.open();
     expect(named).toMatchObject({ issue: 2, facts: { pull: 10 }, pull: { number: 10, additions: 120, deletions: 30, files: 7 } });
+  });
+});
+
+const CLAIMS = [
+  { n: 1, claim: "post_plan has no claims field", verdict: "CONFIRMED", evidence: "tools-agents.ts post_plan input" },
+  { n: 2, claim: "The Hub posts to #dev", verdict: "REFUTED", evidence: "hub-switch.ts HUB_ENABLED = false | #7172" },
+  { n: 3, claim: "The owner picked epic routing", verdict: "UNCHECKED", evidence: "not re-read" },
+];
+const BRIEF = "### Agent brief\n\n**Already known: verify, don't redo**\n| # | Claim |\n|---|---|\n| 1 | A thing |";
+
+describe("a plan's claims from its brief (#7617)", () => {
+  it("is refused past 12 rows, a repeated row, a long line, a bad verdict or a token-shaped value", () => {
+    const row = { n: 1, claim: "A claim", verdict: "CONFIRMED", evidence: "file.ts:1" };
+    expect(planClaims()).toEqual([]);
+    expect(() => planClaims(Array.from({ length: 13 }, (_, index) => ({ ...row, n: index + 1 })))).toThrow(/"claims" has 13 rows; the most is 12/);
+    expect(() => planClaims([row, row])).toThrow(/"claims" 2 repeats row 1/);
+    expect(() => planClaims([{ ...row, claim: "x".repeat(301) }])).toThrow(/"claims" 1 "claim" is 301 characters; the most is 300/);
+    expect(() => planClaims([{ ...row, evidence: " " }])).toThrow(/"claims" 1 needs "claim" and "evidence"/);
+    expect(() => planClaims([{ ...row, verdict: "PROBABLY" }])).toThrow(/"verdict" is not one of: CONFIRMED, REFUTED, UNCHECKED/);
+    expect(() => planClaims([{ ...row, evidence: `key ${"sk-ant-oat01-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}` }])).toThrow(/looks like it holds a token or a key/);
+  });
+
+  it("finds a brief's claims table by its heading", () => {
+    expect(briefHasClaims([null, "Just words.", BRIEF])).toBe(true);
+    expect(briefHasClaims(["**Already known: verify, don’t redo**"])).toBe(true);
+    expect(briefHasClaims([null, "Already known things."])).toBe(false);
+    // The newest comment headed as a brief wins over the body and older briefs, so a brief replaced without a table flags nothing.
+    expect(newestBrief("Body.", ["Talk.", BRIEF, "### Agent brief\nNo table now.", "More talk."])).toBe("### Agent brief\nNo table now.");
+    expect(newestBrief("Body.", ["Talk about **Already known: verify, don't redo** tables."])).toBe("Body.");
+  });
+
+  it("reads the newest brief from the issue's comments when its body has none", async () => {
+    const { context } = await desk([issue(1, { comments: 2 })]);
+    const post = toolNamed("post_plan");
+    const withComments = (bodies: string[]) => ({ ...context("planner"), comments: () => Promise.resolve({ comments: bodies.map((body) => ({ author: "someone", body, at: NOON })), more: false }) });
+    const flagged = (await post?.run(withComments(["Hello.", BRIEF]), { issue: 1, plan: "Build it." }))?.result;
+    expect(flagged).toMatchObject({ claims_missing: true });
+    const replaced = (await post?.run(withComments([BRIEF, "### Agent brief\nNo claims this time."]), { issue: 1, plan: "Build it again." }))?.result;
+    expect(replaced).not.toHaveProperty("claims_missing");
+  });
+
+  it("opens the comment, is kept with the card, comes first from get_plan and on the card, with a refuted row marked", async () => {
+    const { run, cards, github } = await desk();
+    const posted = await run("post_plan", "planner", { issue: 1, plan: "Build it.", claims: CLAIMS });
+    expect(posted).toMatchObject({ claims: 3, refuted: [2] });
+    const body = github.comments.get(1)?.at(-1)?.body ?? "";
+    expect(body).toMatch(/^## Plan\n\n\*\*Claims \(from the brief\)\*\*\n\| # \| Claim \| Verdict \| Evidence \|/);
+    expect(body).toContain("| 2 | The Hub posts to #dev | **REFUTED** | hub-switch.ts HUB_ENABLED = false \\| #7172 |");
+    expect(body).toMatch(/\|\n\nBuild it\.\n/);
+    const [card] = await cards.open();
+    expect(card?.claims.map((row) => [row.n, row.verdict])).toEqual([[1, "CONFIRMED"], [2, "REFUTED"], [3, "UNCHECKED"]]);
+    expect(card?.claimsMissing).toBe(false);
+    const view = cardView(card as NonNullable<typeof card>);
+    expect(view.claims.find((row) => row.verdict === "REFUTED")?.claim).toBe("The Hub posts to #dev");
+    expect(view.claimsMissing).toBeNull();
+    const plan = await run("get_plan", null, { plan: Number(posted.plan) });
+    expect(Object.keys(plan).indexOf("claims")).toBeLessThan(Object.keys(plan).indexOf("text"));
+    expect(plan.text).toBe("Build it.");
+    expect(plan).not.toHaveProperty("claims_missing");
+  });
+
+  it("leaves a plan without claims as it was, and says so only when the issue's brief has a table", async () => {
+    const { run, cards, github } = await desk([issue(1), issue(2, { body: BRIEF })]);
+    const plain = await run("post_plan", "planner", { issue: 1, plan: "Build it." });
+    expect(plain).not.toHaveProperty("claims");
+    expect(plain).not.toHaveProperty("claims_missing");
+    expect(github.comments.get(1)?.at(-1)?.body).toMatch(/^## Plan\n\nBuild it\.\n/);
+    const briefed = await run("post_plan", "planner", { issue: 2, plan: "Build it." });
+    expect(briefed).toMatchObject({ claims_missing: true });
+    const byIssue = new Map((await cards.open()).map((card) => [card.issue, card]));
+    expect(byIssue.get(1)).toMatchObject({ claims: [], claimsMissing: false });
+    expect(cardView(byIssue.get(1) as NonNullable<ReturnType<typeof byIssue.get>>).claimsMissing).toBeNull();
+    expect(cardView(byIssue.get(2) as NonNullable<ReturnType<typeof byIssue.get>>).claimsMissing).toMatch(/this plan sent none/);
+    expect(await run("get_plan", null, { plan: Number(briefed.plan) })).toMatchObject({ claims_missing: true });
+  });
+
+  it("refuses a token in a claim and leaves nothing on the issue", async () => {
+    const { run, github } = await desk();
+    await expect(run("post_plan", "planner", { issue: 1, plan: "Build it.", claims: [{ ...CLAIMS[0], evidence: `ghp_${"a1B2".repeat(9)}` }] })).rejects.toThrow(/token or a key/);
+    expect(github.comments.size).toBe(0);
+  });
+});
+
+describe("one report back (#7617)", () => {
+  const REPORT = { kind: "pr", status: "The pull request is green.", changed: "https://github.com/frapplive/Frapp/pull/9", checks_run: ["npm run test -w apps/console → passed"] } as const;
+
+  it("is written in the guide's shape, with none where nothing was sent", () => {
+    const report = readReport({ kind: "done", status: "Done.", claims: [{ n: 2, verdict: "REFUTED", evidence: "the Hub is off" }] });
+    expect(reportComment(7, report)).toBe(
+      ["### Report: done · #7", "Status: Done.", "Claims: 2 REFUTED: the Hub is off", "Changed: nothing yet", "Checks run: none", "Needs a person: none", "Brief gaps: none"].join("\n"),
+    );
+    expect(reportComment(7, readReport(REPORT)).split("\n")[0]).toBe("### Report: PR · #7");
+    // What was tried and the options keep their lines, under the report's.
+    expect(reportComment(7, readReport({ kind: "question", status: "Stuck.", details: "Tried:\n- A\n- B" })).endsWith("Brief gaps: none\n\nTried:\n- A\n- B")).toBe(true);
+    expect(() => readReport({ kind: "plan", status: `ghp_${"a1B2".repeat(9)}` })).toThrow(/token or a key/);
+    expect(() => readReport({ kind: "plan", status: "x".repeat(301) })).toThrow(/"status" is 301 characters/);
+  });
+
+  it("posts a question to the Hub only when a person must answer, and picks the channel from the epic", () => {
+    expect(hubLine(7, readReport({ kind: "question", status: "Stuck." }), "u")).toBeNull();
+    expect(hubLine(7, readReport({ kind: "question", status: "Stuck.", needs_a_person: "Pick A or B." }), "u")).toBe("#7 needs a person: Pick A or B. u");
+    expect(hubLine(7, readReport({ kind: "plan", status: "Ready." }), "u")).toBe("Plan for #7 waits for a yes: u");
+    expect(hubLine(7, readReport({ kind: "stopped", status: "Could not reach X." }), "u")).toBe("#7 stopped: Could not reach X. u");
+    expect(channelForEpic(null)).toBe("dev");
+    expect(channelForEpic(6608)).toBe("dev");
+    expect(channelForEpic(6608, new Map([[6608, "dev"]]))).toBe("dev");
+    // A channel the Hub does not have falls back too, so a stale row cannot lose a report.
+    expect(channelForEpic(6608, new Map([[6608, "nowhere"]]))).toBe("dev");
+  });
+
+  it("writes the comment and the briefing connection's line, not the Hub's while it is off, and once for a key", async () => {
+    const { db, run, github } = await desk();
+    // The owner's chat starts the agent; the agent's session takes the start (get_start binds it).
+    const started = await run("start_agent", "hub-chat", { issue: 1, kind: "plan" });
+    await db.query("update console.agent_starts set bound_session = 'agent-session' where id = $1", [started.start]);
+    const first = await run("report", "agent-session", { issue: 1, ...REPORT, key: "report-key-1" }, "teammate");
+    expect(first).toMatchObject({ issue: 1, kind: "pr", comment: true, inbox: { sent: true, to: "Account A" }, hub: "off (#7172)" });
+    expect(github.comments.get(1)?.map((comment) => comment.body)).toEqual([expect.stringMatching(/^### Report: PR · #1\nStatus: The pull request is green\./)]);
+    // To the session that asked for the start, not every session of its connection.
+    const { rows } = await db.query<{ body: string; to_session_id: string | null; to_connection_id: string | null }>("select body, to_session_id, to_connection_id from console.agent_messages");
+    expect(rows).toEqual([{ body: "Report: PR on #1. The pull request is green.", to_session_id: "hub-chat", to_connection_id: null }]);
+    expect((await db.query("select 1 from console.hub_messages")).rows).toEqual([]);
+    // The same key again makes no second comment and no second line.
+    expect(await run("report", "agent-session", { issue: 1, ...REPORT, key: "report-key-1" }, "teammate")).toEqual(first);
+    expect(github.comments.get(1)).toHaveLength(1);
+    expect((await db.query("select 1 from console.agent_messages")).rows).toHaveLength(1);
+    // A session nobody's connection started says so, tells the agent to send the line itself, and still writes the comment.
+    expect(await run("report", "own-chat", { issue: 2, kind: "done", status: "Done." })).toMatchObject({ comment: true, inbox: { sent: false, why: expect.stringMatching(/send_message/) } });
+    // A plan's report writes no second comment: post_plan's is the report.
+    expect(await run("report", "agent-session", { issue: 1, kind: "plan", status: "Plan ready." }, "teammate")).toMatchObject({ comment: false, inbox: { sent: true } });
+    expect(github.comments.get(1)).toHaveLength(1);
+  });
+
+  it("posts the Hub line to the epic's channel when the Hub is on", async () => {
+    const { db } = await desk();
+    const writer = { login: OWNER.login, connectionId: 1, label: "Account A", sessionId: null };
+    const sent = await sendOnward(db, writer, { issue: 1, epic: null, url: "https://github.com/frapplive/Frapp/issues/1", report: readReport({ kind: "done", status: "Done." }) }, NOON, { hub: true });
+    expect(sent.hub).toMatchObject({ posted: true, channel: "dev" });
+    const { rows } = await db.query<{ channel: string; body: string }>("select channel, body from console.hub_messages");
+    expect(rows).toEqual([{ channel: "dev", body: "#1 done: Done. https://github.com/frapplive/Frapp/issues/1" }]);
+  });
+
+  it("refuses a token-shaped value before anything is written", async () => {
+    const { run, github } = await desk();
+    await expect(run("report", "agent-session", { issue: 1, kind: "done", status: "Done.", brief_gaps: `ghp_${"a1B2".repeat(9)}` })).rejects.toThrow(/token or a key/);
+    expect(github.comments.size).toBe(0);
   });
 });
 
