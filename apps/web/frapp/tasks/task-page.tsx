@@ -51,8 +51,8 @@ import {
 import {
   EMPTY_PROOF,
   HandedIn,
+  OpenableTaskPhoto,
   ProofFields,
-  TaskPhoto,
   type ProofDraft,
 } from "./task-proof";
 import { CALENDAR_TASKS_PATH, taskEditPath, taskPagePath } from "./task-paths";
@@ -330,7 +330,11 @@ function TaskPageBody({
             </section>
           ) : null}
           {page.handedIn ? (
-            <HandedIn taskId={page.task.id} handedIn={page.handedIn} />
+            <HandedIn
+              taskId={page.task.id}
+              title={page.task.title}
+              handedIn={page.handedIn}
+            />
           ) : null}
           {page.mine || page.controls.markDone ? (
             <MyMoves
@@ -556,8 +560,9 @@ function People({
             trailing={
               <>
                 {person.review && person.photo ? (
-                  <TaskPhoto
+                  <OpenableTaskPhoto
                     taskId={person.taskId}
+                    title={page.task.title}
                     photo={person.photo}
                     size="thumb"
                   />

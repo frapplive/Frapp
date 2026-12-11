@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { localIsoDate } from "@repo/formatting";
+import { TASK_PAGE_WORDS } from "@repo/hooks/use-task-page";
 import { TaskPage } from "./task-page";
 
 /**
@@ -23,6 +24,7 @@ const state = vi.hoisted(() => ({
   tasks: [] as unknown[],
   viewer: "me",
   permissions: [] as string[],
+  photoLinks: false,
   push: vi.fn(),
   update: vi.fn(() => Promise.resolve()),
   confirm: vi.fn(),
@@ -90,7 +92,11 @@ vi.mock("@repo/hooks", async (importOriginal) => ({
     avatarFor: () => null,
     avatarTintFor: () => null,
   }),
-  useTaskPhotoUrl: () => ({ data: undefined, isError: false }),
+  useTaskPhotoUrl: (_taskId: string, photo: { id: string } | null) => ({
+    data:
+      photo && state.photoLinks ? `https://signed.test/${photo.id}` : undefined,
+    isError: false,
+  }),
   useConfirmTask: () => ({ mutate: state.confirm, isPending: false }),
   useRejectTask: () => ({ mutateAsync: state.reject, isPending: false }),
   useApproveTaskExtension: () => ({ mutate: state.approve, isPending: false }),
@@ -127,6 +133,7 @@ beforeEach(() => {
   state.tasks = [];
   state.viewer = "me";
   state.permissions = [];
+  state.photoLinks = false;
   for (const mock of [
     state.push,
     state.update,
@@ -307,6 +314,7 @@ describe("an officer's task given to many", () => {
       completed_at: at(0, 0),
       completed_by: "jordan",
       proof_kind: "photo",
+      photos: [{ id: "ph-1", kind: "proof", storage_path: "t-1/ph-1.jpg" }],
     }),
     taskRead({
       id: "t-2",
@@ -357,6 +365,25 @@ describe("an officer's task given to many", () => {
     ).toBeTruthy();
     expect(screen.getByRole("button", { name: "Decline" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Approve" })).toBeTruthy();
+  });
+
+  it("opens a reviewer's proof thumbnail large, with Download (#6770)", async () => {
+    state.photoLinks = true;
+    const user = userEvent.setup();
+    draw();
+    const jordan = screen.getByRole("listitem", { current: true });
+    await user.click(
+      within(jordan).getByRole("button", {
+        name: TASK_PAGE_WORDS.proofPhoto(1, 1),
+      }),
+    );
+    const dialog = screen.getByRole("dialog");
+    expect(within(dialog).getByRole("img").getAttribute("src")).toBe(
+      "https://signed.test/ph-1",
+    );
+    expect(
+      within(dialog).getByRole("button", { name: "Download" }),
+    ).toBeTruthy();
   });
 
   it("confirms, approves, and sends back with a reason", async () => {

@@ -28,10 +28,10 @@ import { CAMERA_ROLL_NAME } from "@/lib/save-photos";
 import { useSavePhotos, type SaveState } from "@/lib/use-save-photos";
 import { color, opacity, radius, size, space, text } from "../theme";
 import { ActionBar } from "../ui/action-bar";
-import { IconButton } from "../ui/button";
 import { Header } from "../ui/header";
 import { LongPress, type MenuEntry } from "../ui/menu";
 import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
+import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
 import { Screen } from "../ui/screen";
 import { LinkButton } from "../ui/section-header";
 import { EmptyLine, ErrorCard, Skeleton } from "../ui/states";
@@ -395,16 +395,13 @@ function AlbumPage({
         onClose={() => setViewing(null)}
         lead={<PhotoPagesLead title={album.title} />}
         actions={
-          saver.available && shown ? (
-            <IconButton
-              symbol="save"
-              label={`Save to ${CAMERA_ROLL_NAME}`}
-              held={saver.stateFor(shown.id)?.status === "saving"}
-              onPress={() => void saver.save(shown.id, [shown])}
-            />
-          ) : null
+          <PhotoSaveAction
+            saver={saver}
+            saveKey={shown?.id ?? null}
+            photos={shown ? [shown] : []}
+          />
         }
-        note={<SaveLine state={shown ? saver.stateFor(shown.id) : null} />}
+        note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
       />
       <AddPhotosSheet
         open={adding}
@@ -450,19 +447,6 @@ function useSaveToasts(states: readonly (SaveState | null)[]) {
   }, [key]);
 }
 
-/** Under the viewer's top bar: how saving the photo shown went. */
-function SaveLine({ state }: { state: SaveState | null }) {
-  if (!state?.message) return null;
-  return (
-    <Text
-      accessibilityLiveRegion="polite"
-      style={[styles.saveLine, state.status === "failed" && styles.saveFailed]}
-    >
-      {state.message}
-    </Text>
-  );
-}
-
 /** An album loading: three lines of grey squares in the grid's own places. */
 function PhotosSkeleton() {
   return (
@@ -500,11 +484,4 @@ const styles = StyleSheet.create({
     paddingBottom: space[3],
   },
   pickWords: { ...text("label"), color: color.text },
-  saveLine: {
-    ...text("meta"),
-    color: color.textMuted,
-    paddingHorizontal: size.screenInset,
-    paddingBottom: space[2],
-  },
-  saveFailed: { color: color.bad },
 });

@@ -1,7 +1,9 @@
 import { formatDayTime } from "@repo/formatting";
 import type { MessageAttachment } from "@repo/hooks";
 import { chatPhotoCacheKey } from "@/lib/chat/photo-cache";
+import { useSavePhotos } from "@/lib/use-save-photos";
 import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
+import { PhotoSaveAction, PhotoSaveLine } from "../ui/photo-save";
 
 /**
  * A message's photos full screen on the phone (#7570), web's `PhotoViewer`
@@ -11,7 +13,9 @@ import { PhotoPages, PhotoPagesLead, type PhotoPage } from "../ui/photo-pages";
  *
  * It draws the links the row already read, so opening it mints none: the
  * original, with the preview the row drew under it while the original
- * loads. Save to Photos is #6770's.
+ * loads. Save in the top bar puts the photo shown in the camera roll
+ * (#6770), dated when its message was sent, as the row's long-press Save
+ * dates it; a line under the bar says how it went.
  */
 export function PhotoViewer({
   photos,
@@ -29,6 +33,7 @@ export function PhotoViewer({
   sender: string;
   sentAt: string;
 }) {
+  const saver = useSavePhotos();
   const pages: PhotoPage[] = photos.map((photo) => ({
     id: photo.id,
     label: photo.filename,
@@ -43,6 +48,7 @@ export function PhotoViewer({
         }
       : null,
   }));
+  const shown = openId ? photos.find((photo) => photo.id === openId) : null;
   return (
     <PhotoPages
       pages={pages}
@@ -52,6 +58,26 @@ export function PhotoViewer({
       lead={
         <PhotoPagesLead title={sender} meta={formatDayTime(sentAt) ?? ""} />
       }
+      actions={
+        <PhotoSaveAction
+          saver={saver}
+          saveKey={shown?.id ?? null}
+          photos={
+            shown
+              ? [
+                  {
+                    id: shown.id,
+                    url: shown.download_url,
+                    filename: shown.filename,
+                    contentType: shown.content_type,
+                    sentAt,
+                  },
+                ]
+              : []
+          }
+        />
+      }
+      note={<PhotoSaveLine state={shown ? saver.stateFor(shown.id) : null} />}
     />
   );
 }

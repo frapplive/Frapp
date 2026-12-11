@@ -629,7 +629,7 @@ async function savePhotosOf(
   photos: readonly ViewerImage[],
 ): Promise<void> {
   // A second press while this message's save runs does nothing, as
-  // `useSavePhotos` holds it: two runs would share one cache file.
+  // `useSavePhotos` holds it: two runs would put every photo in twice.
   if (savingMessages.has(message.id)) return;
   savingMessages.add(message.id);
   try {

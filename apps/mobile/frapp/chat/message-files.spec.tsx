@@ -12,6 +12,9 @@ const state = vi.hoisted(() => ({
   },
   autoplay: true,
   toasts: [] as string[],
+  canSave: true,
+  saved: [] as unknown[],
+  saveOutcome: { kind: "saved", saved: 1 } as { kind: string; saved?: number },
 }));
 
 vi.mock("react-native", async () => {
@@ -20,6 +23,14 @@ vi.mock("react-native", async () => {
 });
 vi.mock("@expo/vector-icons", () => ({ Feather: "Feather" }));
 vi.mock("./open-link", () => ({ openBodyLink: vi.fn() }));
+vi.mock("@/lib/save-photos", () => ({
+  CAMERA_ROLL_NAME: "Photos",
+  canSavePhotos: () => state.canSave,
+  savePhotos: async (photos: unknown[]) => {
+    state.saved.push(...photos);
+    return state.saveOutcome;
+  },
+}));
 vi.mock("@/frapp/ui/toast", () => ({
   toast: (message: { line: string }) => state.toasts.push(message.line),
 }));
@@ -171,6 +182,15 @@ const rowOf = (drawn: ReactTestRenderer) =>
       node.props.testID === undefined,
   )[0]!;
 
+/** The viewer's Save, by its label. */
+const saveButtons = (drawn: ReactTestRenderer) =>
+  drawn.root.findAll(
+    (node) =>
+      typeof node.type === "string" &&
+      node.props.accessibilityLabel === "Save to Photos" &&
+      typeof node.props.onPress === "function",
+  );
+
 const flat = (style: unknown) =>
   Object.assign({}, ...[style].flat(Infinity).filter(Boolean)) as Record<
     string,
@@ -182,6 +202,9 @@ beforeEach(() => {
   state.result = { isPending: true, data: undefined };
   state.autoplay = true;
   state.toasts = [];
+  state.canSave = true;
+  state.saved = [];
+  state.saveOutcome = { kind: "saved", saved: 1 };
   clearLocalPhotosForTest();
   vi.mocked(WebBrowser.openBrowserAsync).mockClear();
 });
@@ -317,6 +340,46 @@ describe("a message's photos and files on the phone (#7570)", () => {
     )[0]!;
     act(() => close.props.onPress());
     expect(byTestId(drawn, "photo-viewer")).toHaveLength(0);
+  });
+
+  it("saves the photo shown to Photos from the viewer's top bar, dated when it was sent (#6770)", async () => {
+    state.result = {
+      isPending: false,
+      data: [file("a", "IMG_1.jpg"), file("b", "IMG_2.jpg")],
+    };
+    const drawn = draw(message({ attachment_count: 2 }));
+    act(() => byTestId(drawn, "message-photo")[1]!.props.onPress());
+    const save = saveButtons(drawn);
+    expect(save).toHaveLength(1);
+    await act(async () => save[0]!.props.onPress());
+    expect(state.saved).toEqual([
+      {
+        id: "b",
+        url: "https://files.example/b",
+        filename: "IMG_2.jpg",
+        contentType: "image/jpeg",
+        sentAt: "2026-12-04T18:00:00Z",
+      },
+    ]);
+    expect(screenText(drawn)).toContain("Saved to Photos");
+  });
+
+  it("says why a save from the viewer failed", async () => {
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    state.saveOutcome = { kind: "failed" };
+    const drawn = draw(message({ attachment_count: 1 }));
+    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    await act(async () => saveButtons(drawn)[0]!.props.onPress());
+    expect(screenText(drawn)).toContain("Couldn't save. Try again.");
+  });
+
+  it("draws no Save in the viewer on a build without the media library", () => {
+    state.canSave = false;
+    state.result = { isPending: false, data: [file("a", "IMG_1.jpg")] };
+    const drawn = draw(message({ attachment_count: 1 }));
+    act(() => byTestId(drawn, "message-photo")[0]!.props.onPress());
+    expect(byTestId(drawn, "photo-viewer")).toHaveLength(1);
+    expect(saveButtons(drawn)).toHaveLength(0);
   });
 
   it("draws a file as a row with its name and size, which opens its link", () => {
