@@ -31,7 +31,7 @@ const ROLES = [
   system_key: null,
   locked: false,
   everyone: false,
-  selfAssignable: true,
+  self_assignable: true,
   display_order: 0,
   tier_id: null,
   joinable: true,

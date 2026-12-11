@@ -20,9 +20,8 @@
  * `MemberProfile` and the phone's untyped rows of the same response both fit.
  */
 import {
-  isActiveRole,
   matchesPhoneReachFilter,
-  topRoleTitle,
+  officeTitle,
   type PhoneReach,
   type PhoneReachFilter,
   type RankableRole,
@@ -240,11 +239,13 @@ export function directorySortComparator<M extends FraternalOrderMember>(
  * then their pledge class, joined by " · ", with a missing fact left out
  * rather than drawn as a placeholder. `null` when neither is known.
  *
- * The office is `topRoleTitle`: tier first, then the role's order in its
- * tier, and never the Everyone role, so a floor role never stands in as one.
- * Nor the Actives base role: R8Dir's actives read only their class
- * ("Spring 2025"), since every active holds it, while New Member stays
- * ("New Member · Fall 2026"), because it tells a new member apart.
+ * The office is `officeTitle` (#7635): a role in one of the chapter's tiers,
+ * never a tag outside them ("21+"), a role members pick themselves, the
+ * Everyone role or the Actives base role. R8Dir's actives with no office read
+ * only their class ("Spring 2025"), since every active holds Actives, while
+ * New Member, in its tier, stays ("New Member · Fall 2026"), because it tells
+ * a new member apart. Without `positions` only the President's wildcard
+ * role counts as an office.
  */
 export function directoryRowLine(input: {
   roles: readonly RankableRole[];
@@ -253,10 +254,10 @@ export function directoryRowLine(input: {
   /** The member's class name, or `null` when they have none or it's unknown. */
   className: string | null;
 }): string | null {
-  const office = topRoleTitle(
-    input.roles.filter((role) => !isActiveRole(role)),
+  const office = officeTitle(
+    input.roles,
     input.roleIds,
-    input.positions,
+    input.positions ?? new Map(),
   );
   const parts = [office, input.className].filter(
     (part): part is string => !!part,
