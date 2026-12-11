@@ -48,10 +48,12 @@ import {
 import { SidebarPreview } from "./sidebar-preview";
 import {
   bulkVisibilityState,
+  sharedRestriction,
+  withVisibility,
   type BulkVisibilityState,
+  type ChannelPatch,
 } from "@repo/hooks/discord-import/bulk-visibility";
 
-type Visibility = NonNullable<ChannelChoice["visibility"]>;
 type ReadersOf = (channel: StagedChannel) => SameAsDiscordReaders | null;
 
 export type { ChannelChoice } from "@repo/hooks/discord-import/mapping-issues";
@@ -697,49 +699,6 @@ function PrivacyBadge({ channel }: { channel: StagedChannel }) {
   return label ? <Badge variant="outline">{label}</Badge> : null;
 }
 
-type ChannelPatch = (
-  current: ChannelChoice,
-  channel: StagedChannel,
-) => ChannelChoice;
-
-/**
- * A bulk patch setting who can read every new channel it reaches.
- *
- * "Same as Discord" means what Discord did: a private channel whose readers
- * the scan named takes their roles, a channel that was public takes the
- * whole chapter, and one whose privacy is unknown is left for its row.
- * `keepRestricted` leaves a channel already restricted on its own
- * permissions, so picking Restricted never wipes what a row set by hand.
- */
-function withVisibility(
-  visibility: Visibility,
-  permissions: ReadonlySet<string>,
-  readersOf: ReadersOf,
-  keepRestricted = false,
-): ChannelPatch {
-  return (current, channel) => {
-    if (current.action !== "create_new") return current;
-    if (visibility === "discord" && !readersOf(channel)) {
-      return channel.privateInDiscord === false
-        ? { ...current, visibility: "chapter", requiredPermissions: undefined }
-        : current;
-    }
-    if (
-      visibility === "restricted" &&
-      keepRestricted &&
-      current.visibility === "restricted"
-    ) {
-      return current;
-    }
-    return {
-      ...current,
-      visibility,
-      requiredPermissions:
-        visibility === "restricted" ? [...permissions] : undefined,
-    };
-  };
-}
-
 interface BulkVisibility {
   /** What the channels in reach share now, or null when none is new. */
   state: BulkVisibilityState | null;
@@ -798,28 +757,6 @@ function useBulkVisibility(
       apply(withVisibility("restricted", next, readersOf));
     },
   };
-}
-
-/** The permissions every new channel in scope is restricted to, if all are. */
-function sharedRestriction(
-  targets: readonly StagedChannel[],
-  choices: Record<string, ChannelChoice>,
-): ReadonlySet<string> {
-  const creating = targets
-    .map((channel) => choices[channel.channelId])
-    .filter((choice) => choice?.action === "create_new");
-  if (
-    creating.length === 0 ||
-    creating.some((choice) => choice?.visibility !== "restricted")
-  ) {
-    return new Set();
-  }
-  let shared = new Set(creating[0]?.requiredPermissions ?? []);
-  for (const choice of creating.slice(1)) {
-    const held = new Set(choice?.requiredPermissions ?? []);
-    shared = new Set([...shared].filter((permission) => held.has(permission)));
-  }
-  return shared;
 }
 
 const BULK_LABELS: Record<Exclude<BulkVisibilityState, "unset">, string> = {

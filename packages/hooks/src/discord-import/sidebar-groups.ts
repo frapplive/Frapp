@@ -75,6 +75,9 @@ type PreviewChoice = RowChoice & {
   requiredPermissions?: string[];
 };
 
+/** Rows a preview section lists before it says how many more it holds. */
+export const PREVIEW_ROWS = 6;
+
 /** One section of the preview, as the chat sidebar will head it. */
 export interface PreviewSection {
   key: string;

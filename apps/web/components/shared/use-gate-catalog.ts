@@ -2,6 +2,10 @@
 
 import { useMemo } from "react";
 import { useRoles } from "@repo/hooks";
+import {
+  gateCatalog,
+  gateHolders,
+} from "@repo/hooks/discord-import/gate-catalog";
 import { asArray } from "@/lib/utils";
 import type { PermissionCatalogEntry } from "./permission-checkbox-grid";
 
@@ -32,28 +36,13 @@ export function useGateCatalog(systemCatalog: PermissionCatalogEntry[]): {
     () => asArray<{ name?: string; permissions?: string[] }>(rolesQuery.data),
     [rolesQuery.data],
   );
-  const catalog = useMemo(() => {
-    const known = new Set(systemCatalog.map((entry) => entry.permission));
-    const extra: PermissionCatalogEntry[] = [];
-    for (const role of roles) {
-      for (const permission of role.permissions ?? []) {
-        if (permission === "*" || known.has(permission)) continue;
-        known.add(permission);
-        extra.push({ key: permission, permission });
-      }
-    }
-    return [...systemCatalog, ...extra];
-  }, [systemCatalog, roles]);
+  const catalog = useMemo(
+    () => gateCatalog(systemCatalog, roles),
+    [systemCatalog, roles],
+  );
   const rolesLoaded = rolesQuery.data !== undefined;
   const holders = useMemo(() => {
-    if (!rolesLoaded) return undefined;
-    const map = new Map<string, string[]>();
-    for (const role of roles) {
-      for (const permission of role.permissions ?? []) {
-        map.set(permission, [...(map.get(permission) ?? []), role.name ?? ""]);
-      }
-    }
-    return map;
+    return rolesLoaded ? gateHolders(roles) : undefined;
   }, [roles, rolesLoaded]);
   return { catalog, holders };
 }

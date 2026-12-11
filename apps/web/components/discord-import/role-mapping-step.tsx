@@ -35,23 +35,21 @@ import type {
   RoleChoice,
   RoleIssue,
 } from "@repo/hooks/discord-import/role-matching";
+import {
+  asNewRole,
+  pileRowsShown,
+  problemsByRole,
+  readsLabel,
+  roleCounts,
+  rolePiles,
+  type PileKey,
+  type RoleStepLock,
+} from "@repo/hooks/discord-import/role-piles";
 
-/**
- * Why every role is held on Skip: the viewer cannot manage roles, or the
- * roles (or the viewer's permissions) could not be loaded, which a retry may
- * fix. An all-Skip mapping is always accepted, so either way the import can
- * go on, with each private channel's readers chosen by hand.
- */
-export type RoleStepLock =
-  { reason: "permission" } | { reason: "unavailable"; retry: () => void };
+export type { RoleStepLock } from "@repo/hooks/discord-import/role-piles";
 
 const NEW = "__new__";
 const IGNORE = "__ignore__";
-
-/** Rows an open pile shows before "Show N more". */
-const PILE_LIMIT = 15;
-
-type PileKey = "access" | "matched" | "none";
 
 /**
  * Which Frapp role each Discord role becomes (#2818), asked before the
@@ -102,27 +100,12 @@ export function RoleMappingStep({
   lock: RoleStepLock | null;
   onChange: (roleId: string, next: RoleChoice) => void;
 }) {
-  const problems = useMemo(() => {
-    const map = new Map<string, string[]>();
-    for (const issue of issues) {
-      map.set(issue.roleId, [...(map.get(issue.roleId) ?? []), issue.message]);
-    }
-    return map;
-  }, [issues]);
+  const problems = useMemo(() => problemsByRole(issues), [issues]);
 
-  const piles = useMemo(() => {
-    const reads = (role: StagedRole) => privateReads.get(role.roleId) ?? 0;
-    const sorted = [...roles].sort((a, b) => reads(b) - reads(a));
-    const access: StagedRole[] = [];
-    const matched: StagedRole[] = [];
-    const none: StagedRole[] = [];
-    for (const role of sorted) {
-      if (startingMatches[role.roleId]) matched.push(role);
-      else if (reads(role) > 0) access.push(role);
-      else none.push(role);
-    }
-    return { access, matched, none };
-  }, [roles, privateReads, startingMatches]);
+  const piles = useMemo(
+    () => rolePiles(roles, privateReads, startingMatches),
+    [roles, privateReads, startingMatches],
+  );
 
   const [selected, setSelected] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -130,10 +113,7 @@ export function RoleMappingStep({
   const disabled = lock !== null;
   const maxReads = Math.max(1, ...privateReads.values());
 
-  const counts = { existing: 0, new: 0, ignore: 0 };
-  for (const role of roles) {
-    counts[choices[role.roleId]?.action ?? "ignore"] += 1;
-  }
+  const counts = roleCounts(roles, choices);
 
   function setMany(
     targets: readonly StagedRole[],
@@ -141,12 +121,8 @@ export function RoleMappingStep({
   ) {
     for (const role of targets) onChange(role.roleId, next(role));
   }
-  const asNew = (role: StagedRole): RoleChoice => {
-    const current = choices[role.roleId];
-    return current?.action === "new"
-      ? current
-      : { action: "new", name: role.roleName.trim() };
-  };
+  const asNew = (role: StagedRole): RoleChoice =>
+    asNewRole(role, choices[role.roleId]);
   const asSkip = (): RoleChoice => ({ action: "ignore" });
 
   function toggle(roleId: string) {
@@ -343,12 +319,11 @@ function Pile({
   // A problem keeps the pile open and its row on screen, past the limit too:
   // Continue waits on it, and a hidden reason is no reason.
   const open = forceOpen || (opened ?? defaultOpen);
-  const shown = all
-    ? roles
-    : roles.filter(
-        (role, index) =>
-          index < PILE_LIMIT || rowProps(role).problems.length > 0,
-      );
+  const shown = pileRowsShown(
+    roles,
+    new Map(roles.map((role) => [role.roleId, rowProps(role).problems])),
+    all,
+  );
   const bodyId = `role-pile-${pileKey}`;
 
   return (
@@ -585,10 +560,7 @@ function RoleRow({
 
 /** How many private channels a role could read, as a number and a bar. */
 function ReadsMeter({ reads, max }: { reads: number; max: number }) {
-  const label =
-    reads > 0
-      ? `Could read ${reads} private channel${reads === 1 ? "" : "s"}`
-      : "Could read no private channel";
+  const label = readsLabel(reads);
   return (
     <span
       className="hidden shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground @xl:flex"

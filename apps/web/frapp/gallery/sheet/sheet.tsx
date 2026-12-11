@@ -7,7 +7,6 @@ import { Group, Row } from "../../ui/row";
 import { SectionHeader } from "../../ui/section-header";
 import { BackworkUploadSheet } from "./backwork-upload";
 import { CouncilHomeSheet, StartCouncilSheet } from "./council";
-import { DiscordChannelsSheet, DiscordImportSheet } from "./discord-import";
 import { GetTheAppSheet, ShellExtrasSheet } from "./shell-extras";
 import { ErrorSheet, LoadingSheet, NotFoundSheet } from "./system";
 import { WhatsNewSheet } from "./whats-new";
@@ -32,8 +31,6 @@ export const SHEET_SCREENS: readonly {
   { key: "not-found", title: "Not found", draw: () => <NotFoundSheet /> },
   { key: "loading", title: "Loading", draw: () => <LoadingSheet /> },
   { key: "backwork-upload", title: "Backwork: upload", draw: () => <BackworkUploadSheet /> },
-  { key: "discord-import", title: "Discord import", draw: () => <DiscordImportSheet /> },
-  { key: "discord-channels", title: "Discord import: channels", draw: () => <DiscordChannelsSheet /> },
   { key: "shell-extras", title: "Desktop app bar and role preview", draw: () => <ShellExtrasSheet /> },
   { key: "get-the-app", title: "Get the app, in a phone's browser", draw: () => <GetTheAppSheet /> },
 ];

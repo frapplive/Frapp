@@ -27,7 +27,12 @@ describe("deleteImportConfirmation (#2944)", () => {
     const request = deleteImportConfirmation(row({ imported_messages: 3 }));
     expect(request.tone).toBe("destructive");
     expect(request.confirmLabel).toBe("Delete import");
-    expect(request.cancelLabel).toBeUndefined();
+    expect(Object.keys(request).sort()).toEqual([
+      "confirmLabel",
+      "description",
+      "title",
+      "tone",
+    ]);
   });
 
   it("counts in the singular, and leaves out attachments it has none of", () => {
