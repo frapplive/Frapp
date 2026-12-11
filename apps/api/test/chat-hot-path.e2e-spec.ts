@@ -253,6 +253,9 @@ describe('Chat hot path (e2e)', () => {
   const channelCacheMock = {
     get: jest.fn(),
     set: jest.fn(),
+    getChannel: jest.fn(),
+    setChannel: jest.fn(),
+    getEpoch: jest.fn(),
     invalidate: jest.fn(),
   };
   const rbacServiceMock = {
@@ -336,6 +339,8 @@ describe('Chat hot path (e2e)', () => {
       createSupabaseQueryBuilder(),
     );
     channelRepoMock.findById.mockResolvedValue(generalChannel);
+    channelCacheMock.getChannel.mockReturnValue(null);
+    channelCacheMock.getEpoch.mockReturnValue(0);
     memberRepoMock.findByUserAndChapter.mockResolvedValue(baseMember);
     memberRepoMock.findChapterMemberIdentities.mockResolvedValue([]);
     rbacServiceMock.getEffectivePermissions.mockResolvedValue([]);
