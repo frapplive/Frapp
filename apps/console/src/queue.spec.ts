@@ -546,7 +546,7 @@ describe("the start queue", () => {
     expect(await queue.line()).toEqual([]);
     const { rows: gone } = await db.query<{ issue: number; state: string; reason: string }>("select issue, state, reason from console.agent_queue where issue in (6, 7) order by issue");
     expect(gone).toEqual([
-      { issue: 6, state: "refused", reason: "#6 is parked by its owner." },
+      { issue: 6, state: "refused", reason: "#6 is on hold: held on GitHub." },
       { issue: 7, state: "refused", reason: "The connection that asked for it has been ended." },
     ]);
   });

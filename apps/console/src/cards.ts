@@ -28,6 +28,7 @@ import { NOT_RECORDED, withoutSecretShapes } from "./secret-shapes.js";
 import { sessionIdIn } from "./session-key.js";
 import type { Queue } from "./queue.js";
 import { NotStarted, notStartable, type Depth, type Placed, type PlanCard } from "./starts.js";
+import { onHoldWords } from "./hold-words.js";
 import { item as readItem } from "./work.js";
 import { recordGo } from "./goes.js";
 
@@ -327,7 +328,11 @@ export interface Answerer extends Actor {
 
 /** The option picked, counted from 0, or the words typed under "Something else". */
 /** With an option, the depth its build runs at when the person switched it (#7010). */
-type CardPick = ({ option: number; depth?: Depth } | { text: string }) & { said?: string | null };
+/**
+ * `heldStaysOpen`: a build picked on a held issue is refused and the card stays open, as any other refusal (#7035). Set by
+ * the answers no person picked one by one (Start all, an epic's go), so the card still waits for a person once the hold ends.
+ */
+type CardPick = ({ option: number; depth?: Depth; heldStaysOpen?: boolean } | { text: string }) & { said?: string | null };
 
 /** The most a relayed answer's `said` keeps: a link to the person's message, or their words (#7019). */
 export const SAID_MOST = 1_000;
@@ -356,6 +361,8 @@ interface Answered {
    * `already` when that build was in line before this press (#7187): the yes had been given, and nothing new was queued.
    */
   queued: { row: number; place: number | null; already?: true } | null;
+  /** Set when the pick was a build on a held issue (#7035): the card is answered and nothing started, for this reason. */
+  notStarted?: string;
   /** The start queue's own answer for the build this answer put in line, for a tool that reports it as it reports any start. */
   placed?: Placed;
 }
@@ -644,12 +651,18 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       // What the person said, passed on by the session they speak to (#7019): cleaned as typed words are. Only an agent relays.
       const said = by.agent && pick.said ? withoutSecretShapes(withoutControls(pick.said).trim(), NOT_RECORDED).slice(0, SAID_MOST) || null : null;
       const relay = by.agent ? { connectionId: by.agent.connectionId, label: by.agent.label } : null;
-      const builds = option !== null && card.options[option]?.builds === true && card.planId !== null;
-      if (builds && card.state === "open") {
+      const picksBuild = option !== null && card.options[option]?.builds === true && card.planId !== null;
+      // A build picked on a held issue (#7035): the pick is kept and the card answered, and nothing starts. The plan still
+      // waits, so it is built from the issue's page once the hold is released. Any other refusal takes nothing, and so does
+      // a hold when the answer was not one person's pick of this card (`heldStaysOpen`).
+      let notStarted: string | null = null;
+      if (picksBuild && card.state === "open") {
         const found = await readItem(db, card.issue);
         const refusal = found ? notStartable(found, "build") : `The console's copy of GitHub has no #${card.issue}.`;
-        if (refusal) throw new NotStarted(refusal);
+        if (refusal && found && refusal === onHoldWords(found.number, found.hold) && !("heldStaysOpen" in pick && pick.heldStaysOpen)) notStarted = refusal;
+        else if (refusal) throw new NotStarted(refusal);
       }
+      const builds = picksBuild && notStarted === null;
 
       const at = now();
       // The card is taken in one step, so of two presses one answers it and the other finds it answered.
@@ -712,11 +725,11 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
       }
       // An answer that starts no build (#7187) leaves none waiting for a yes: the plan's own row goes from the line. A later
       // yes from the issue's page or start_agent still builds it, with a row of its own (queue.ts `enter`).
-      if (!builds && card.planId !== null) {
+      if (!picksBuild && card.planId !== null) {
         await db.query("update console.agent_queue set state = 'removed', reason = $2, changed_at = $3 where plan_id = $1 and kind = 'build' and state = 'needs_yes'", [card.planId, NO_BUILD_REASON, at]);
       }
       // An answer given on an epic's go (#7017) says so: no person pressed it, and the go names who gave the yes it stands on.
-      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, ...(relay ? { relayed_by: relay.connectionId, said: said !== null } : {}), start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(by.go !== undefined ? { go: by.go } : {}) });
+      await audit(db, "card_answered", by, { card: id, issue: card.issue, option, typed: text !== null, ...(relay ? { relayed_by: relay.connectionId, said: said !== null } : {}), start: started?.id ?? null, ...(queued ? { queue_row: queued.row } : {}), ...(by.go !== undefined ? { go: by.go } : {}), ...(notStarted ? { held: true } : {}) });
       // An `ask` card's answer to a session that has stopped starts one that picks its work up (#6887 step 2b). A failure
       // to start leaves the card answered, and the sweep tries again.
       let resumed: Resumed | null = null;
@@ -727,7 +740,7 @@ export function createCards({ db, queue, now = () => new Date(), log = () => {} 
           log(JSON.stringify({ event: "resume_not_started", card: id, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }));
         }
       }
-      return { done: true, card: (await get(id)) ?? card, started, queued, resumed, ...(placedRow ? { placed: placedRow } : {}) };
+      return { done: true, card: (await get(id)) ?? card, started, queued, resumed, ...(placedRow ? { placed: placedRow } : {}), ...(notStarted ? { notStarted } : {}) };
     },
     async ask(issue, card, by, carryOn) {
       const from = by.link ? sessionIdIn(by.link) : null;

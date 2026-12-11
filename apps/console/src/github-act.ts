@@ -22,7 +22,9 @@
  * under the name that person gave the connection, and both are written. Two
  * things on the tracker stay a person's and are refused to an agent: an
  * `incident` issue is never closed or moved by one, and an issue its owner
- * has parked stays where it is.
+ * has parked stays where it is. Holding (`park`) is the owner's: an agent
+ * holds only when its connection acts for the owner. Releasing (`unpark`) is
+ * the owner's own, never an agent's.
  */
 
 import { audit, type Actor } from "./audit.js";
@@ -30,6 +32,8 @@ import { dayIn } from "./day.js";
 import type { Db } from "./db.js";
 import { GithubRefused, type GithubApp } from "./github-app.js";
 import { storeItems, type GithubIssue } from "./github-copy.js";
+import { holdReason } from "./hold-words.js";
+import { recordHold, recordRelease } from "./hold-record.js";
 import { isByHand, isPriority, STATE_LABEL, STATE_LABELS, type BoardState, type Priority } from "./work.js";
 
 /** The priority labels and the board's state labels are defined in work.ts, which reads them too. */
@@ -135,12 +139,21 @@ export interface Acts {
    */
   release(asker: Asker, number: number, facts: ReleaseFacts): Promise<boolean>;
   /**
-   * Parks an open issue (the Roadmap's Park, #7068): adds the owner's hold,
-   * `parked`, and nothing else. Only the owner parks (`owner` is whether the
-   * asker is the owner, which the caller reads from the allowlist), and an
-   * agent never does. Already parked is not an error.
+   * Holds an open issue (#7035; the Roadmap's Park, #7068, and `set_hold`): records who held it and why (holds.ts),
+   * adds the owner's hold, `parked`, and says so in one comment on the issue. Only the owner holds (`owner` is whether
+   * the person asking, or the person an agent's connection acts for, is the owner, which the caller reads from the
+   * allowlist). Already held is not an error: the holder and the reason are written again. The agents on it are told by
+   * the hold sweep (holds.ts `sweepHolds`), which the copy's change starts. On an issue already held, a press with no
+   * reason (the Roadmap's Park) changes nothing, so the recorded reason stands. False when nothing was changed.
    */
-  park(asker: Asker, number: number, owner: boolean): Promise<void>;
+  park(asker: Asker, number: number, owner: boolean, reason?: string | null): Promise<boolean>;
+  /**
+   * Releases a hold (#7035): takes `parked` off, records who released it, and says so in one comment; the sweep tells
+   * the agents that were told of the hold. Only the owner releases, and never through an agent: a hold exists to stop
+   * agents, so one of them never lifts it, even one acting for the owner. Releasing starts nothing. Not held is not an
+   * error: false when it was not held.
+   */
+  unpark(asker: Asker, number: number, owner: boolean): Promise<boolean>;
 }
 
 /** What a release says on the issue. */
@@ -317,13 +330,55 @@ export function createActs({ db, app, now = () => new Date(), log = () => {} }: 
       await keepAgain(number);
     },
 
-    async park(asker, number, owner) {
-      if (asker.agent || !owner) throw new NotAllowed("Parking is the owner's hold: only the owner parks an issue. Nothing was changed.");
+    async park(asker, number, owner, reason = null) {
+      if (!owner) throw new NotAllowed("A hold is the owner's: only the owner holds an issue. Nothing was changed.");
+      const why = holdReason(reason);
       const { issue, labels } = await issueNow(number);
-      if (issue.state !== "open") throw new NotValid("That issue is closed. Only an open one is parked.");
-      if (!labels.includes(PARKED)) await addLabel(number, PARKED);
-      await noted("issue_parked", asker, { number });
+      if (issue.state !== "open") throw new NotValid("That issue is closed. Only an open one is held.");
+      const already = labels.includes(PARKED);
+      if (already && why === null) {
+        await keep(issue);
+        return false;
+      }
+      // The record first, so the sweep never takes the label for one set by hand on GitHub; taken back if the label fails.
+      const undo = await recordHold(db, number, { login: asker.login, name: asker.name }, why, now(), already);
+      if (!already) {
+        try {
+          await addLabel(number, PARKED);
+        } catch (error) {
+          await undo().catch(() => {});
+          throw error;
+        }
+      }
+      await noted("issue_parked", asker, { number, reason: why !== null });
+      // Held, whatever follows: a comment GitHub refuses is logged, never thrown, or the hold would look undone.
+      await app
+        .send("POST", `/issues/${number}/comments`, { body: `Held by ${asker.name}${why ? `: ${why}${/[.!?]$/.test(why) ? "" : "."}` : "."} No agent is started on it, and no pull request that closes it is queued, until the hold is released.\n\n_${signedAs(asker)}, from the Frapp console_` })
+        .catch((error: unknown) => log(JSON.stringify({ event: "hold_comment_failed", number, reason: (error as Error).message.slice(0, 200) })));
       await keepAgain(number);
+      return true;
+    },
+
+    async unpark(asker, number, owner) {
+      if (!owner) throw new NotAllowed("A hold is the owner's: only the owner releases one. Nothing was changed.");
+      if (asker.agent) throw new NotAllowed("A hold stops agents, so no agent releases one, even for the owner: the owner releases it in the console. Nothing was changed.");
+      const { issue, labels } = await issueNow(number);
+      const held = labels.includes(PARKED);
+      if (!held) {
+        // A record still open is closed too, so nothing reads it as held afterwards.
+        await recordRelease(db, number, { login: asker.login, name: asker.name }, now(), { open: true });
+        await keep(issue);
+        return false;
+      }
+      // The label first: while it is on, the issue is held, and a release that fails is pressed again.
+      await removeLabel(number, PARKED);
+      await recordRelease(db, number, { login: asker.login, name: asker.name }, now());
+      await noted("issue_unparked", asker, { number });
+      await app
+        .send("POST", `/issues/${number}/comments`, { body: `Hold released by ${asker.name}. Nothing was started by the release.\n\n_${signedAs(asker)}, from the Frapp console_` })
+        .catch((error: unknown) => log(JSON.stringify({ event: "release_comment_failed", number, reason: (error as Error).message.slice(0, 200) })));
+      await keepAgain(number);
+      return true;
     },
 
     async close(asker, number, reason) {
