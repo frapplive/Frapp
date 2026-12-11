@@ -5,6 +5,10 @@ import {
   directoryRowFixture,
   directoryRowsFixture,
 } from "@repo/hooks/directory-fixtures";
+import {
+  DIRECTORY_SCALE,
+  scaleRows,
+} from "@repo/hooks/directory-scale-fixtures";
 
 /**
  * The Directory on the phone (#6454, 3D2 to 3D4; R8Phones, R15Directory),
@@ -541,5 +545,35 @@ describe("the Directory's fraternal order on the phone", () => {
           node.props.accessibilityLabel.startsWith("More for Spring"),
       ),
     ).toHaveLength(0);
+  });
+
+  // 3D7's scale check (#7439), as web's: every row drawn, each name and
+  // line on one line, cut short rather than wrapped.
+  it.each([
+    ["actives", DIRECTORY_SCALE.actives],
+    ["alumni", DIRECTORY_SCALE.alumni],
+  ] as const)("draws all of a %s list of %i, each name and line on one line", async (list, count) => {
+    const rows = scaleRows(list);
+    state.dir = directory({ list, rows, shown: rows.length, total: rows.length });
+    await draw();
+    for (const each of [rows[0]!, rows.at(-1)!]) {
+      const name = tree!.root.find(
+        (node) =>
+          (node.type as unknown) === "Text" && node.props.children === each.name,
+      );
+      expect(name.props.numberOfLines).toBe(1);
+      const lines = tree!.root.findAll(
+        (node) =>
+          (node.type as unknown) === "Text" && node.props.children === each.line,
+      );
+      expect(lines.length).toBeGreaterThan(0);
+      for (const line of lines) expect(line.props.numberOfLines).toBe(1);
+    }
+    const names = tree!.root.findAll(
+      (node) =>
+        (node.type as unknown) === "Text" &&
+        rows.some((each) => each.name === node.props.children),
+    );
+    expect(new Set(names.map((node) => node.props.children)).size).toBe(count);
   });
 });

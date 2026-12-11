@@ -245,6 +245,20 @@ describe("a member's page on the phone", () => {
     expect(text()).toContain("Role 5");
   });
 
+  it("shows a member holding 14 roles as three, then 11 more (3D7 scale)", async () => {
+    const held = Array.from({ length: 14 }, (_, i) => ({
+      id: `h${i}`,
+      name: `Director of Alumni Relations and Chapter Advancement ${i + 1}`,
+    }));
+    state.dir = directory({ heldRolesOf: () => held, roles: held });
+    state.profile = { ...COLE, role_ids: held.map((role) => role.id) };
+    await draw();
+    expect(text()).toContain(held[2]!.name);
+    expect(text()).not.toContain(held[3]!.name);
+    await press(WORDS.moreRoles(11));
+    expect(text()).toContain(held[13]!.name);
+  });
+
   it("opens the conversation from Message", async () => {
     await draw();
     await press(WORDS.message);

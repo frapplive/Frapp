@@ -206,6 +206,21 @@ describe("MemberPane", () => {
     expect(screen.getByText("212 · 3rd of 47")).toBeInTheDocument();
   });
 
+  it("shows a member holding 14 roles as three, then 11 more (3D7 scale)", async () => {
+    const ids = Array.from({ length: 14 }, (_, i) => `r${i}`);
+    const roles = ids.map((id, i) => ({
+      id,
+      name: `Director of Alumni Relations and Chapter Advancement ${i + 1}`,
+    }));
+    state.member = { ...COLE, role_ids: ids };
+    open({ heldRolesOf: () => roles, roles });
+    expect(screen.getByText(roles[0]!.name)).toBeInTheDocument();
+    expect(screen.getByText(roles[2]!.name)).toBeInTheDocument();
+    expect(screen.queryByText(roles[3]!.name)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "11 more" }));
+    expect(screen.getByText(roles[13]!.name)).toBeInTheDocument();
+  });
+
   it("opens the conversation with them on Message", async () => {
     state.dm.mockImplementation(
       (_body: unknown, { onSuccess }: { onSuccess: (d: unknown) => void }) =>

@@ -5,6 +5,11 @@ import {
   directoryFixture,
   directoryRowFixture,
 } from "@repo/hooks/directory-fixtures";
+import {
+  DIRECTORY_SCALE,
+  scaleName,
+  scaleRows,
+} from "@repo/hooks/directory-scale-fixtures";
 import { DirectoryPage } from "./directory-page";
 
 /**
@@ -355,5 +360,38 @@ describe("DirectoryPage", () => {
     render(<DirectoryPage />);
     expect(screen.queryByText("Order view stand-in")).toBeNull();
     expect(screen.getByText("Class of 2024")).toBeInTheDocument();
+  });
+
+  // 3D7's scale check (#7439): the real read over this size has its own
+  // spec (`use-directory.hook.spec.tsx`); here, every row is drawn, and a
+  // long name and line each keep to one truncated line.
+  it.each([
+    ["actives", DIRECTORY_SCALE.actives],
+    ["alumni", DIRECTORY_SCALE.alumni],
+  ] as const)("draws all of a %s list of %i, each name and line on one truncated line", (list, count) => {
+    const rows = scaleRows(list);
+    state.dir = directory({
+      list,
+      rows,
+      shown: rows.length,
+      total: rows.length,
+      roles: Array.from({ length: DIRECTORY_SCALE.roles }, (_, i) => ({
+        id: `r${i}`,
+        name: `Role ${i}`,
+      })),
+    });
+    render(<DirectoryPage />);
+    const drawn = within(
+      screen.getByRole("list", { name: "Directory" }),
+    ).getAllByRole("listitem");
+    expect(drawn).toHaveLength(count);
+    const last = drawn.at(-1)!;
+    const name = within(last).getByText(rows.at(-1)!.name);
+    expect(name.closest(".fr\\:truncate")).not.toBeNull();
+    expect(name.textContent).toBe(scaleName(
+      (list === "actives" ? 0 : DIRECTORY_SCALE.actives) + count - 1,
+    ));
+    const line = within(last).getByText(rows.at(-1)!.line!);
+    expect(line.closest(".fr\\:truncate")).not.toBeNull();
   });
 });
